@@ -13872,3 +13872,25 @@
 - Tests: test_round16_wp19_records.py 17 passed (three tests strengthened; they fail on the 28bca27 docs); 1,869 records, docs, knowledge, version and help tests passed, 1 skipped; check_version as the branch and the v0.2.0 tag; check_docs (90 pages); build_app_knowledge --check (1,136 chunks); build_release_notes --check; mkdocs build --strict; no forbidden character or host path in the added lines.
 - Status: in progress: the second fix goes to #148; then CI, then the user's decision to merge.
 - Next: when #148 is green, ask the user before merging; the maintainer actions follow in the order the release page states.
+
+### 2026-11-27 08:45Z - orchestrator - Release preparation merged into Testing (#148)
+- Context: PR #148, the frozen 0.2.0 release preparation, was green on its head cdd5c61 after two review rounds.
+- Did: the user merged #148 into Testing as the squash commit ec35ae6, whose tree equals cdd5c61. Testing was merged into claude/round16 with no tree change.
+- Tests: the CI passed aggregate was green on cdd5c61 before the merge.
+- Status: done.
+- Next: promote the exact Testing tree to main.
+
+### 2026-11-30 06:15Z - orchestrator - 0.2.0 promotion into main (#149)
+- Context: GitHub could not merge Testing into main automatically, because the two histories diverge by design (each promotion is a squash). The 0.1.12 promotion (#72) used a tree replacement.
+- Did: built one commit on main whose tree is Testing's (ec35ae6) and opened it as #149 into main, with the user's approval. The user merged it as 55ffc8f; the tree of main now equals Testing's. The automated review of #149 reported one finding: a late runbook read on a case's Response tab could replace a step update or Start runbook shown a moment before; it was confirmed as display-only (the server refuses a stale write with 409) and left for a change through Testing, because main's tree must equal Testing's.
+- Tests: the CI passed aggregate was green on the promotion head, including the pull-request-into-main check_version context.
+- Status: done; the v0.2.0 tag has not been created.
+- Next: re-date the release to the actual tag day and fix the runbook finding through Testing, then promote again.
+
+### 2026-11-30 07:15Z - orchestrator - Pre-tag change: dates to 2026-11-30 and the runbook stale read
+- Context: the tag was not created on 2026-11-27. The user chose one pull request into Testing that re-dates the release to 2026-11-30 and fixes the #149 review finding, then a fresh promotion into main.
+- Did: the CHANGELOG [0.2.0] heading, the notes date, the newest update's date (id 0.2.0.2026-12, unchanged) and the release page's intended tag date are now 2026-11-30; the Console release notes, the Help Center What's new page and the knowledge corpus were regenerated. Dated observations from 2026-11-27 (the default branch was still Testing) stay as written. useCaseRunbooks keeps what is shown when a read's case revision is older than the revision shown, so a completed step and a newly attached run survive a read that answers late. CHANGELOG Fixed line and SPEC 8.2 PTD line added.
+- Did (test fix): one chat golden test asked for the case trend from 2026-08-01 to 2026-09-30, which by the end of November lay outside the 60-day seeded Demo history, so the answer offered no follow-up chip and the test failed on Testing too. Its range is now 55 to 3 days back, as the file's other date-relative questions already are.
+- Tests: useCaseRunbooks.stale-read.test.tsx 3 passed; on the old hook the two late-read tests fail and the control passes. The golden test fails on the base tree and passes with the relative range. The release notes and knowledge generators pass with --check.
+- Status: in progress: gates, an independent review, then the pull request into Testing.
+- Next: after the merge, a fresh tree-replacement promotion into main, the maintainer actions, then the v0.2.0 tag with the user's approval.

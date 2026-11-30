@@ -3344,6 +3344,22 @@ reverting.
   maintainer-action order, and the tag-slip rule's dates and generators), and its
   default-branch scan now covers `AGENTS.md` and `CONTRIBUTING.md`; the receipt's identity
   line and the large-table pre-step have no test.
+- **PTD, the pre-tag change** (after #148 merged as `ec35ae6` and the promotion #149 merged
+  into `main` as `55ffc8f`, whose tree equals `Testing`'s). The tag was not created on
+  2026-11-27, so the CHANGELOG `[0.2.0]` heading, the notes date, the newest update's date
+  and the release page's intended tag date move to 2026-11-30, and both generators ran
+  again; update ids are unchanged. It also fixes the one finding of the automated review of
+  #149: on a case's Response tab, a runbook read that started before a step update or Start
+  runbook could answer late and replace the newer state until the next refresh (the write's
+  `case.runbook` frame was skipped as not newer than the merged answer). `useCaseRunbooks`
+  now keeps what is shown when a read's case revision is older than the one shown; the
+  server already refused a stale step write with `409 runbook_conflict`, so no work was
+  lost. Regression: `useCaseRunbooks.stale-read.test.tsx` (a completed step and a newly
+  attached run survive a late read, both fail on the old hook; a read at the same or a newer
+  revision still replaces). One chat golden test also follows today's date now: its fixed
+  range (2026-08-01 to 2026-09-30) fell outside the 60-day seeded Demo history at the end of
+  November, so the answer offered no follow-up chip and the test failed on any tree; the
+  range is now 55 to 3 days back, which still reads as a weekly trend.
 
 ### 8.3 Known limitations
 

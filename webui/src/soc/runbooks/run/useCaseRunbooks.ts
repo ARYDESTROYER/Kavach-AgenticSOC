@@ -4,7 +4,8 @@
  * Overview's Next step card, the facts rail and the close dialog read the SAME runs.
  *
  * - Read when the case opens (and again on `refresh`); a slow answer for an earlier case
- *   never replaces the newer case's runs.
+ *   never replaces the newer case's runs, and a read older than the case revision shown
+ *   (a write's answer merged while it was in flight) never replaces the newer state.
  * - A write's answer (`RunbookRunUpdate`, `RunbookAttachResult`) is merged at once.
  * - A `case.runbook` frame for this case with a newer revision reads the runs again; while
  *   no stream is open, a run whose lookups are still being collected is read again a few
@@ -122,7 +123,10 @@ export function useCaseRunbooks(caseId: string | null | undefined, opts: { enabl
     try {
       const next = await getCaseRunbooks(id);
       if (activeRef.current !== id || seq !== seqRef.current) return;
-      setData(next);
+      // A write's answer merged while this read was in flight is newer than the read, and
+      // that write's frame was skipped as not newer than it: keep what is shown. The
+      // view and every write's answer carry the same case revision, which only grows.
+      setData((prev) => (prev && (prev.revision ?? 0) > (next.revision ?? 0) ? prev : next));
       setError(null);
     } catch (err) {
       if (activeRef.current !== id || seq !== seqRef.current) return;

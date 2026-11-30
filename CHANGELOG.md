@@ -14,7 +14,7 @@ History is reconstructed from `git log`.
 
 No changes yet.
 
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-11-30
 
 The first release of the 0.2 line, and the first since v0.1.1 to carry the work built on
 `Testing` after 0.1.12, the never-tagged 0.1.13 candidate included. It brings Workspace Chat
@@ -675,6 +675,12 @@ additive audit mapping upgrade too), and no new runtime dependency. Bug ids refe
   - Settings, Sessions & activity shows one plain sentence for each sign-in, password,
     two-factor and session event, never the raw audit text, and its Activity table fits a
     phone screen without cutting off the When column.
+- **A case's runbooks keep a step you just finished.** When a background read of the case's
+  runbooks was still in flight as you completed a step or started a runbook, its older answer
+  could replace what you had just done, until the next refresh. A read older than the case's
+  runbook revision shown is now dropped, so the finished step and the new run stay. The
+  server already refused an edit made against an older step (`409 runbook_conflict`), so no
+  work was lost.
 
 #### Removed
 

@@ -121,6 +121,11 @@ _DIRECTION = r"re:^(?:\*\*(?:Better|Worse|No change)\*\*: |There is no direction
 _INSIDE_CHIP = _NOW - timedelta(days=45)
 _STRADDLES_CHIP = _NOW - timedelta(days=90)
 _CHIP_90D = {"time_range": {"from": "now-90d", "to": "now"}}
+#: A dated range that lies inside the seeded history on any day the suite runs (the
+#: demo seeds HISTORY_DAYS of finished cases back from now). It spans 52 days, more
+#: than the 45 that a day-by-day trend reads best in, so a trend over it is weekly.
+_TREND_RANGE = (f"Show the case trend from {_NOW - timedelta(days=55):%Y-%m-%d} "
+                f"to {_NOW - timedelta(days=3):%Y-%m-%d}")
 #: A count compared with the period before: the compared rows, or (both periods
 #: empty, as at the very start of a week) the one sentence that says so.
 _COMPARED = r"re:Compared with the previous period:|, and none in .+ either\."
@@ -786,7 +791,7 @@ REGRESSIONS = [
     # A trend over an open or ISO range is bucketed by a sensible unit, never by hour.
     G("Case volume trend since August", tools=("case_stats",), forbid=(P("case_stats", bucket="hour"),),
       params=(P("case_stats", bucket="re:^(?:day|week|month)$", window=r"re:\d{4}-08-01"),)),
-    G("Show the case trend from 2026-08-01 to 2026-09-30", tools=("case_stats",),
+    G(_TREND_RANGE, tools=("case_stats",),
       forbid=(P("case_stats", bucket="hour"),), params=(P("case_stats", bucket="week"),)),
 ]
 
@@ -3099,7 +3104,7 @@ _FOLLOWED = [
     "Cases by severity in the last 7 days", "Which ATT&CK techniques show up in our cases?",
     "What do we know about 198.51.100.7?", "Compare this month vs last month: cases, FP rate, MTTR",
     "Show me the MTTR trend over the last 30 days", "Are any log sources silent?",
-    "Give me an investigation brief for case demo-00000539-0052", "Show the case trend from 2026-08-01 to 2026-09-30",
+    "Give me an investigation brief for case demo-00000539-0052", _TREND_RANGE,
     "How many open critical false positives this week?",
     # Round 13 review (F1, F17): chips whose words define a filter the answer must use.
     "Show me the noise reduction funnel", "Show the audit trail for today", "List the escalated cases",
