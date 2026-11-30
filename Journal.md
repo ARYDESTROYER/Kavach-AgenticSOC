@@ -13908,3 +13908,10 @@
 - Tests: with frames delayed 40 ms in a scratch copy, the case failed 30 of 30 runs before and 0 of 30 after. The unmodified file under 4 and 8 parallel runs: 0 of 30 and 0 of 16 before (load hides it), 0 of 30 after. The new test fails without the fix (re-checked by the orchestrator) and passes with it. vitest run src/soc/runbooks: 388 passed; CaseDetail tabs plus casedetail: 634 passed; eslint and tsc clean.
 - Status: done.
 - Next: the other requestAnimationFrame focus calls in webui/src run from a key press or click and target a fixed element; none has the same pattern.
+
+### 2026-11-30 11:20Z - orchestrator - Pre-tag change gates; pull request into Testing
+- Context: the pre-tag change (dates, the runbook re-read, the reveal focus fix, the Demo month word, the date-bound golden tests) is complete on claude/round16.
+- Did: ran the gates on the final tree and opened the pull request into Testing.
+- Tests: the full backend suite with the clock pinned to 2026-12-04 and to 2027-03-15: 14,072 passed, 29 skipped, 0 failed each. npm run test:strict: 9,974 tests clean; the one failing file, bundle-first-paint.test.ts, read a stale local dist from 2026-11-24 and passes 30 of 30 on a fresh npm run build (3,622 modules, entry 317.87 kB). tsc, eslint (0 warnings), npm run gates, fatal ruff, mkdocs --strict, check_docs (90 pages), check_version in four contexts, and both generators' --check pass.
+- Status: in progress: CI on the pull request, then the user's decision to merge.
+- Next: after the merge, a fresh tree-replacement promotion into main; the v0.2.0 tag only after main's push aggregate is green and with the user's approval.
