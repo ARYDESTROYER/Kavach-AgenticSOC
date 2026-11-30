@@ -3344,6 +3344,43 @@ reverting.
   maintainer-action order, and the tag-slip rule's dates and generators), and its
   default-branch scan now covers `AGENTS.md` and `CONTRIBUTING.md`; the receipt's identity
   line and the large-table pre-step have no test.
+- **PTD, the pre-tag change** (after #148 merged as `ec35ae6` and the promotion #149 merged
+  into `main` as `55ffc8f`, whose tree equals `Testing`'s). The tag was not created on
+  2026-11-27, so the CHANGELOG `[0.2.0]` heading, the notes date, the newest update's date
+  and the release page's intended tag date move to 2026-11-30, and both generators ran
+  again; update ids are unchanged. It also fixes the one finding of the automated review of
+  #149: on a case's Response tab, a runbook read that started before a step update or Start
+  runbook could answer late and replace the newer state until the next refresh (the write's
+  `case.runbook` frame was skipped as not newer than the merged answer). `useCaseRunbooks`
+  now counts the write answers it merges, and a read that was in flight across one is made
+  again; a read that starts after the answer arrived sees the write and every other change.
+  The server already refused a stale step write with `409 runbook_conflict`, so no work was
+  lost. A first version kept the shown state whenever a read's case revision was older; an
+  independent review (three lenses, two refuters per finding) showed it could hide another
+  runbook's or task's change made in the meantime, because a write's answer carries one run
+  but the whole case's revision, and that after a Demo re-seed (a new store, so the revision
+  restarts) it never took a read again. Regression: `useCaseRunbooks.stale-read.test.tsx`
+  (five tests: a completed step, a newly attached run, another run's change, a lower
+  revision after a re-seed, and the same or a newer revision; three fail on the original
+  hook and four on the first version). The review also found the Journal's #149 entry
+  missing the main push run's second red lane (an intermittent Vitest failure) and three
+  date-bound test failures, two of them older than this change: one chat golden test's
+  fixed range (2026-08-01 to 2026-09-30) fell outside the 60-day seeded Demo history at the
+  end of November, so it now runs 55 to 3 days back; the T15 figure checker read a signed
+  change ("+50%") as the true-positive rate on about the 4th and 5th of a month, so a signed
+  number no longer names a figure; and the users question asked over "this quarter", which
+  early in a quarter holds only a few weeks, so it now asks over 90 days. Checking those
+  fixes with the clock pinned to 1 April 2027 found a product bug: the Demo planner wrote
+  March as "Mar" but did not read "mar" back as a month, so every March date in its own
+  suggestions lost its window; "mar" is now in its month word, with a round-trip test for
+  every short month. The second red lane on `main` (55ffc8f), "folds Not applicable, Blocked
+  and Assign into More on a phone" in `run-regressions.test.tsx`, was a product focus bug:
+  `PhaseTabs` moved focus to a revealed step on an animation frame it never cancelled,
+  searching the whole document, so a reveal from the test before (a stale save) could land
+  inside the next test after More had focus and before Enter. The frame is now cancelled
+  when the panel goes; with frames delayed 40 ms the case failed 30 of 30 runs before and 0
+  of 30 after, and a new test ("moves no focus once the panel that asked to open a step is
+  gone") fails without the fix.
 
 ### 8.3 Known limitations
 
