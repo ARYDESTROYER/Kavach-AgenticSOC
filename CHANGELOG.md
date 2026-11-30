@@ -677,10 +677,15 @@ additive audit mapping upgrade too), and no new runtime dependency. Bug ids refe
     phone screen without cutting off the When column.
 - **A case's runbooks keep a step you just finished.** When a background read of the case's
   runbooks was still in flight as you completed a step or started a runbook, its older answer
-  could replace what you had just done, until the next refresh. A read older than the case's
-  runbook revision shown is now dropped, so the finished step and the new run stay. The
-  server already refused an edit made against an older step (`409 runbook_conflict`), so no
-  work was lost.
+  could replace what you had just done, until the next refresh. Such a read is now made
+  again once your change has landed, so the finished step and the new run stay, and a change
+  someone else made to another runbook or task in the meantime still appears. The server
+  already refused an edit made against an older step (`409 runbook_conflict`), so no work was
+  lost.
+- **Demo chat reads March dates again.** The Demo's chat suggestions write March as "Mar"
+  ("since 31 Mar 2027 10:00"), but the Demo planner did not read "Mar" back as a month, so
+  from the first March date on such a question lost its time window and its follow-up chips
+  covered all time. Every short month it writes is now read back.
 
 #### Removed
 

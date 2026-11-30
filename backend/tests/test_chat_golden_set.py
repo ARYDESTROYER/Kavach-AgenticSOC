@@ -857,9 +857,12 @@ REGRESSIONS_R2 = [
     # Round 16 (B62): a seeded case's risk is computed from its own inputs, and only an
     # IP has a reputation factor, so the highest-risk Demo cases are IP cases. The users
     # question then says honestly that no user is on them; the IPs question counts each
-    # candidate's cases exactly.
-    G("Which users had the most cases this quarter?", tools=("search_cases",),
-      params=(P("search_cases", window="this_quarter", sort_field="risk_score"),),
+    # candidate's cases exactly. The users question asks over 90 days, which hold the whole
+    # seeded history on any day: early in a quarter "this quarter" holds a few weeks, the
+    # fresh preseed then outranks it, and users are on the riskiest cases (both answers are
+    # honest, but only this one is the B62 sentence).
+    G("Which users had the most cases in the last 90 days?", tools=("search_cases",),
+      params=(P("search_cases", window="now-90d", sort_field="risk_score"),),
       forbid=(P("log_stats"),), contains=("is recorded against a user", "is not ranked here")),
     G("Which IPs had the most cases this quarter?", tools=("search_cases", "case_stats"),
       params=(P("search_cases", window="this_quarter"), P("case_stats", window="this_quarter", entity="re:.")),
@@ -1332,7 +1335,9 @@ def _t15_keywords(item: dict[str, Any]) -> set[str]:
 
 
 def _t15_named(clause: str, form: str) -> bool:
-    lead = r"(?<![\w.,$])" if form[0].isdigit() else r"(?<![\w.,])"
+    # A signed number ("+50%", "-2", "−2") is a change, never the figure itself: the
+    # true-positive count's "(+1, +50%)" does not name a true-positive rate of 50%.
+    lead = r"(?<![\w.,$+\-−])" if form[0].isdigit() else r"(?<![\w.,])"
     return re.search(lead + re.escape(form) + r"(?![\w%]|[.,]\d)", clause) is not None
 
 
@@ -1387,6 +1392,18 @@ def test_the_takeaway_check_reads_label_and_value_as_one_clause() -> None:
                                "- False-positive rate: **29%** in W43 vs 43% in W42.", rates)
     assert _t15_violations("- Cases: **7** in W43.\n- False-positive rate: **29%** in W43.\n"
                            "- True-positive rate: **43%** in W43.", rates)
+    # A signed change is not the figure: "(+1, +50%)" on the true-positive count does not
+    # name a true-positive rate that happens to be 50% (it failed on the 4th of a month).
+    signed = [{"type": "kpi_group", "title": "Critical cases", "items": [
+        {"label": "Cases", "value": 6, "unit": "count"},
+        {"label": "False-positive rate", "value": 0, "unit": "percent"},
+        {"label": "True-positive rate", "value": 50, "unit": "percent"}]}]
+    change = ("Critical cases: **6** in Dec 2026 to date vs 2 in Nov 2026 to date (+4, +200%).\n"
+              "False-positive rate: **0%** in Dec 2026 to date.\n"
+              "- True positive: **3** in Dec 2026 to date vs 2 in Nov 2026 to date (+1, +50%).")
+    assert not _t15_violations(change, signed)
+    assert not _t15_violations(change.replace("+50%", "−50%"), signed)
+    assert _t15_violations(change + "\nTrue-positive rate: **50%**.", signed)
 
 
 def _t15_violations(answer: str, blocks: Any) -> list[tuple[Any, list[Any]]]:

@@ -3352,14 +3352,28 @@ reverting.
   #149: on a case's Response tab, a runbook read that started before a step update or Start
   runbook could answer late and replace the newer state until the next refresh (the write's
   `case.runbook` frame was skipped as not newer than the merged answer). `useCaseRunbooks`
-  now keeps what is shown when a read's case revision is older than the one shown; the
-  server already refused a stale step write with `409 runbook_conflict`, so no work was
-  lost. Regression: `useCaseRunbooks.stale-read.test.tsx` (a completed step and a newly
-  attached run survive a late read, both fail on the old hook; a read at the same or a newer
-  revision still replaces). One chat golden test also follows today's date now: its fixed
-  range (2026-08-01 to 2026-09-30) fell outside the 60-day seeded Demo history at the end of
-  November, so the answer offered no follow-up chip and the test failed on any tree; the
-  range is now 55 to 3 days back, which still reads as a weekly trend.
+  now counts the write answers it merges, and a read that was in flight across one is made
+  again; a read that starts after the answer arrived sees the write and every other change.
+  The server already refused a stale step write with `409 runbook_conflict`, so no work was
+  lost. A first version kept the shown state whenever a read's case revision was older; an
+  independent review (three lenses, two refuters per finding) showed it could hide another
+  runbook's or task's change made in the meantime, because a write's answer carries one run
+  but the whole case's revision, and that after a Demo re-seed (a new store, so the revision
+  restarts) it never took a read again. Regression: `useCaseRunbooks.stale-read.test.tsx`
+  (five tests: a completed step, a newly attached run, another run's change, a lower
+  revision after a re-seed, and the same or a newer revision; three fail on the original
+  hook and four on the first version). The review also found the Journal's #149 entry
+  missing the main push run's second red lane (an intermittent Vitest failure) and three
+  date-bound test failures, two of them older than this change: one chat golden test's
+  fixed range (2026-08-01 to 2026-09-30) fell outside the 60-day seeded Demo history at the
+  end of November, so it now runs 55 to 3 days back; the T15 figure checker read a signed
+  change ("+50%") as the true-positive rate on about the 4th and 5th of a month, so a signed
+  number no longer names a figure; and the users question asked over "this quarter", which
+  early in a quarter holds only a few weeks, so it now asks over 90 days. Checking those
+  fixes with the clock pinned to 1 April 2027 found a product bug: the Demo planner wrote
+  March as "Mar" but did not read "mar" back as a month, so every March date in its own
+  suggestions lost its window; "mar" is now in its month word, with a round-trip test for
+  every short month.
 
 ### 8.3 Known limitations
 
