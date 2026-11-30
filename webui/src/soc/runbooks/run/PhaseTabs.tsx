@@ -71,12 +71,15 @@ export function PhaseTabs({ phase, onPhaseChange, narrow }: PhaseTabsProps) {
   // A request to open one step (from the Overview card or the "steps left" list).
   const reveal = ctx.revealRequest;
   React.useEffect(() => {
-    if (!reveal) return;
+    if (!reveal) return undefined;
     const target = steps.find((s) => s.step.id === reveal.stepId);
-    if (!target) return;
+    if (!target) return undefined;
     if (target.step.phase !== phase) onPhaseChange(target.step.phase);
     if (next?.step.id !== target.step.id) setExpanded(target.step.id);
-    requestAnimationFrame(() => {
+    // The row renders a frame late, so focus lands on the next frame. A panel gone before
+    // that frame (another case or tab took its place) cancels it, or it would move focus
+    // to whatever run view is on the page by then, away from where the person is.
+    const frame = requestAnimationFrame(() => {
       const button =
         Array.from(document.querySelectorAll<HTMLElement>('[data-step-button]')).find(
           (el) => el.dataset.stepButton === target.step.id,
@@ -84,6 +87,7 @@ export function PhaseTabs({ phase, onPhaseChange, narrow }: PhaseTabsProps) {
       if (button) focusHeading(button);
       else focusHeading(document.querySelector<HTMLElement>('[data-next-step-heading]'));
     });
+    return () => cancelAnimationFrame(frame);
     // Only a new request moves anything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal?.tick]);

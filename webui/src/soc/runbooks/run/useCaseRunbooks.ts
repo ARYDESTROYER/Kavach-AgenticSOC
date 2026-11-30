@@ -4,7 +4,8 @@
  * Overview's Next step card, the facts rail and the close dialog read the SAME runs.
  *
  * - Read when the case opens (and again on `refresh`); a slow answer for an earlier case
- *   never replaces the newer case's runs.
+ *   never replaces the newer case's runs, and a read that was in flight while a write's
+ *   answer was merged is read again, so it never replaces the write with older state.
  * - A write's answer (`RunbookRunUpdate`, `RunbookAttachResult`) is merged at once.
  * - A `case.runbook` frame for this case with a newer revision reads the runs again; while
  *   no stream is open, a run whose lookups are still being collected is read again a few
@@ -114,14 +115,26 @@ export function useCaseRunbooks(caseId: string | null | undefined, opts: { enabl
   const dataRef = React.useRef<CaseRunbooks | null>(null);
   dataRef.current = data;
   const seqRef = React.useRef(0);
+  // How many write answers were merged: a read in flight across one may predate it.
+  const writesRef = React.useRef(0);
 
   const refresh = React.useCallback(async () => {
     if (!enabled || !id) return;
     const seq = ++seqRef.current;
     setLoading(true);
     try {
-      const next = await getCaseRunbooks(id);
-      if (activeRef.current !== id || seq !== seqRef.current) return;
+      let next: CaseRunbooks;
+      for (;;) {
+        const writes = writesRef.current;
+        next = await getCaseRunbooks(id);
+        if (activeRef.current !== id || seq !== seqRef.current) return;
+        // No write's answer was merged while this read was in flight: it is current.
+        if (writesRef.current === writes) break;
+        // One was: the read may predate that write, whose own frame was skipped as not
+        // newer than the merged answer. Keep what is shown and read again; a read that
+        // starts after the answer arrived sees the write and every other change (another
+        // run's step, a task, a lookup). The revision is not compared: it can restart.
+      }
       setData(next);
       setError(null);
     } catch (err) {
@@ -145,6 +158,7 @@ export function useCaseRunbooks(caseId: string | null | undefined, opts: { enabl
   const applyUpdate = React.useCallback(
     (update: RunbookRunUpdate) => {
       if (!update?.run || update.run.case_id !== activeRef.current) return;
+      writesRef.current += 1;
       setData((prev) => (prev ? mergeRun(prev, update.run, update.progress, update.revision, roleLabelsFrom(update)) : prev));
     },
     [],
@@ -157,6 +171,7 @@ export function useCaseRunbooks(caseId: string | null | undefined, opts: { enabl
         void refresh();
         return;
       }
+      writesRef.current += 1;
       setData((prev) => (prev ? mergeRun(prev, run, result.progress, result.revision) : prev));
     },
     [refresh],

@@ -1642,8 +1642,10 @@ _MONTH_LONG = ("January", "February", "March", "April", "May", "June", "July", "
 _MONTH_SHORT = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 # Full month names, plus the short forms that are never ordinary words. "May" and
 # "March" are verbs too, so alone they count only after a preposition or before a year.
+# "mar" is here as the planner's own short month ("since 31 Mar 2027 10:00", _MONTH_SHORT):
+# without it every March date it writes is read back as no window at all.
 _MONTH_WORD = (r"(?:january|february|march|april|may|june|july|august|september|october|november|"
-               r"december|jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec)")
+               r"december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)")
 _SAFE_MONTH_WORD = (r"(?:january|february|april|june|july|august|september|october|november|december|"
                     r"jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec)")
 _UNIT_LETTER = {"m": "m", "h": "h", "d": "d", "w": "w", "M": "M", "y": "y"}
