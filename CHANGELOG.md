@@ -14,7 +14,7 @@ History is reconstructed from `git log`.
 
 No changes yet.
 
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-11-30
 
 The first release of the 0.2 line, and the first since v0.1.1 to carry the work built on
 `Testing` after 0.1.12, the never-tagged 0.1.13 candidate included. It brings Workspace Chat
@@ -675,6 +675,22 @@ additive audit mapping upgrade too), and no new runtime dependency. Bug ids refe
   - Settings, Sessions & activity shows one plain sentence for each sign-in, password,
     two-factor and session event, never the raw audit text, and its Activity table fits a
     phone screen without cutting off the When column.
+- **A case's runbooks keep a step you just finished.** When a background read of the case's
+  runbooks was still in flight as you completed a step or started a runbook, its older answer
+  could replace what you had just done, until the next refresh. Such a read is now made
+  again once your change has landed, so the finished step and the new run stay, and a change
+  someone else made to another runbook or task in the meantime still appears. The server
+  already refused an edit made against an older step (`409 runbook_conflict`), so no work was
+  lost.
+- **Focus stays where you are after a runbook step opens.** When a runbook asked to open a
+  step (after a stale save, or from a "steps left" link) and its panel went away within one
+  frame, for example because you switched case or tab, focus still moved on the next frame
+  to the runbook view that took its place. The frame is now cancelled when its panel goes.
+  This also caused an intermittent Console test failure on `main`.
+- **Demo chat reads March dates again.** The Demo's chat suggestions write March as "Mar"
+  ("since 31 Mar 2027 10:00"), but the Demo planner did not read "Mar" back as a month, so
+  from the first March date on such a question lost its time window and its follow-up chips
+  covered all time. Every short month it writes is now read back.
 
 #### Removed
 

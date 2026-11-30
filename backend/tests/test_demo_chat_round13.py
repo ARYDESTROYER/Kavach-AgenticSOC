@@ -990,3 +990,16 @@ def test_demo_figures_round_half_up_like_the_gauge() -> None:
     assert demo_chat._count(None) == "0"
     assert demo_chat._plural(0.5, "case") == "1 case"
     assert demo_chat._plural(2.5, "case") == "3 cases"
+
+
+@pytest.mark.parametrize("short", list(demo_chat._MONTH_SHORT))
+def test_every_short_month_the_planner_writes_is_read_back(short: str) -> None:
+    """The 0.2.0 pre-tag review: the planner writes March as "Mar" (_MONTH_SHORT) in its own
+    "since" chips and starters, but "mar" was missing from the month word, so every March
+    date it wrote was read back as no window at all (the golden starter and rebucket chip
+    tests failed from the first March anchor on)."""
+    month = demo_chat._MONTH_SHORT.index(short) + 1
+    since = demo_chat.classify(f"Which of the cases since 3 {short} 2027 10:00 are critical?")
+    assert since.win is not None and since.win.spec == {"from": f"2027-{month:02d}-03T10:00"}, short
+    named = demo_chat.classify(f"How many cases in {short} 2027?")
+    assert named.win is not None and named.win.spec == f"2027-{month:02d}", short

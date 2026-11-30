@@ -7,9 +7,10 @@
  * recorded action waiting for approval moves focus on; a rejected action can be recorded again; a
  * Decision on the card can be marked Not applicable, Blocked or assigned; a stale save
  * keeps what was typed even when the card moves on; focus requests are handled once and
- * land where they say; the phone layout survives the panel moving from loading to the run;
- * runbooks turned off make the run read only; Approve is held back from a viewer without
- * the step's approval role; Demo cases render the same.
+ * land where they say, and one whose panel is gone moves no focus; the phone layout
+ * survives the panel moving from loading to the run; runbooks turned off make the run read
+ * only; Approve is held back from a viewer without the step's approval role; Demo cases
+ * render the same.
  */
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -648,6 +649,19 @@ describe('focus requests', () => {
     const heading = screen.getByRole('heading', { level: 3, name: 'Other tasks' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(onHandled).toHaveBeenCalledWith(3);
+  });
+
+  it('moves no focus once the panel that asked to open a step is gone', async () => {
+    const first = render(<Harness initial={makeData([completedRun()])} />);
+    // Opening a step from the card lands focus on its row a frame later...
+    fireEvent.click(within(card()).getByRole('button', { name: /Record the containment/ }));
+    // ...but the panel goes before that frame, and another one is in its place.
+    first.unmount();
+    render(<Harness initial={makeData([makeRun({}, { success: { ai_draft: null } })])} />);
+    const markDone = within(card()).getByRole('button', { name: 'Mark done' });
+    act(() => markDone.focus());
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(document.activeElement).toBe(markDone);
   });
 });
 
