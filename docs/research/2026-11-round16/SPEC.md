@@ -3373,7 +3373,14 @@ reverting.
   fixes with the clock pinned to 1 April 2027 found a product bug: the Demo planner wrote
   March as "Mar" but did not read "mar" back as a month, so every March date in its own
   suggestions lost its window; "mar" is now in its month word, with a round-trip test for
-  every short month.
+  every short month. The second red lane on `main` (55ffc8f), "folds Not applicable, Blocked
+  and Assign into More on a phone" in `run-regressions.test.tsx`, was a product focus bug:
+  `PhaseTabs` moved focus to a revealed step on an animation frame it never cancelled,
+  searching the whole document, so a reveal from the test before (a stale save) could land
+  inside the next test after More had focus and before Enter. The frame is now cancelled
+  when the panel goes; with frames delayed 40 ms the case failed 30 of 30 runs before and 0
+  of 30 after, and a new test ("moves no focus once the panel that asked to open a step is
+  gone") fails without the fix.
 
 ### 8.3 Known limitations
 

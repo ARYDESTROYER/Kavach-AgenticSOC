@@ -682,6 +682,11 @@ additive audit mapping upgrade too), and no new runtime dependency. Bug ids refe
   someone else made to another runbook or task in the meantime still appears. The server
   already refused an edit made against an older step (`409 runbook_conflict`), so no work was
   lost.
+- **Focus stays where you are after a runbook step opens.** When a runbook asked to open a
+  step (after a stale save, or from a "steps left" link) and its panel went away within one
+  frame, for example because you switched case or tab, focus still moved on the next frame
+  to the runbook view that took its place. The frame is now cancelled when its panel goes.
+  This also caused an intermittent Console test failure on `main`.
 - **Demo chat reads March dates again.** The Demo's chat suggestions write March as "Mar"
   ("since 31 Mar 2027 10:00"), but the Demo planner did not read "Mar" back as a month, so
   from the first March date on such a question lost its time window and its follow-up chips
