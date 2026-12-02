@@ -12,7 +12,24 @@ History is reconstructed from `git log`.
 
 ## [Unreleased]
 
-No changes yet.
+### Changed
+
+- **The case Summary tab replaces the Brief** (Round 17). The first case tab is the
+  **Summary** again, drawn as calm modules in the manner of an incident overview: the **AI
+  summary** leads (the model's reading in at most three sentences and the recommended action
+  while the case is open), then the runbook's **Next step**, the **Decision** (the decision
+  line and the auto-close reading in one explainer, the authority sentence, and **View
+  record**, which opens the policy inputs and the automation applied beside the case), the
+  **Detection** (the trigger, the primary entity with Copy and Ask AI, and the events), the
+  **Context** (MITRE ATT&CK techniques and related cases, when there are any) and a five-row
+  **Timeline** whose **How this case was built** opens the six-stage story beside the case.
+  The modules sit in one, two or three columns by the width of the case pane, and the
+  Summary never repeats the header's verdict, confidence, risk, status, outcome or owner.
+  `tab=summary` opens it in a link (the id stays `overview`), and `section=entities` opens
+  Evidence on Entities. `GET /api/cases/{case_id}/triage` adds `mitre` and `mitre_total`
+  from the bundled corpus (read only). The AI investigation tab shows the recommended action
+  ("Recommended at triage" once the case ended), and its advisory line points at the
+  Decision on the Summary.
 
 ## [0.2.0] - 2026-12-02
 

@@ -133,6 +133,13 @@ export const PANEL_TEXT_AXES = ['--foreground', '--muted-foreground', '--seconda
 export const PANEL_MUTED_TEXT_AXES = ['--muted-foreground', '--secondary-foreground', '--primary'];
 /** The panel against the canvas it sits on. */
 export const PANEL_SEPARATION = 1.08;
+/**
+ * Round 17: the case Summary's modules are panels on the case pane, which is
+ * `--background`, not the canvas. Each provenance icon tag (WCAG 1.4.11 graphical object,
+ * 3:1) is measured on the panel and on the hovered row, through the tokens the panel
+ * re-points (`--info-text` becomes `--panel-info-text` inside `.surface-panel`).
+ */
+export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
@@ -263,6 +270,11 @@ export function checkContrast() {
         );
       }
     }
+    // Round 17: the provenance icon tags on the case Summary's panels (bar 4, 3:1).
+    for (const t of PANEL_ICON_AXES) {
+      push(results, theme, `${t.slice(2)} icon on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(t, map), panel);
+      push(results, theme, `${t.slice(2)} icon on panel-hover`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(t, map), panelHover);
+    }
     // The panel's structural line: its `--input` / `--border-strong` (and increased
     // contrast's `--border`) against the panel, and its edge against the canvas.
     const structural = resolveTokenRgb('--panel-border-strong', map);
@@ -270,6 +282,7 @@ export function checkContrast() {
     push(results, theme, 'panel-border-strong (edge) on canvas', 'panel-nontext', AA_NONTEXT, structural, canvas);
     const separations = [
       ['panel vs canvas', PANEL_SEPARATION, panel, canvas],
+      ['panel vs background (case pane)', PANEL_SEPARATION, panel, resolveTokenRgb('--background', map)],
       ['panel-muted vs panel', PANEL_MUTED_SEPARATION, panelMuted, panel],
       ['panel-hover vs panel', PANEL_HOVER_SEPARATION, panelHover, panel],
       ['panel-hover vs panel-muted', PANEL_STEP_SEPARATION, panelHover, panelMuted],

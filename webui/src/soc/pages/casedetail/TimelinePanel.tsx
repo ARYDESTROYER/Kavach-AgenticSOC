@@ -5,8 +5,9 @@
  * investigate → decide). Since Round 16 (SPEC D8) it has two homes, and owns the content
  * rail of neither:
  *
- *   - the Brief's folded "How this case was built": every stage, the one place where the
- *     source, AI and code lanes meet;
+ *   - "How this case was built", the sheet the Summary's Timeline opens (Round 17; the
+ *     Brief's fold before it): every stage, the one place where the source, AI and code
+ *     lanes meet;
  *   - Evidence's "What happened": only the ingestion stage (`kinds={['input']}`), the
  *     source evidence blocks, so the source lane never shows the AI's or the code's work.
  *

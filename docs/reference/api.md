@@ -920,7 +920,15 @@ written by 0.2 or later carry their rates and `price_basis` (see
 - `sla`: the case's SLA reading (the clock, its target, start, due time, stop and
   state), or `null`;
 - `asset_cidr`, only for a `settings:read` holder: today's internal network range that
-  holds the entity, labelled as today's configuration.
+  holds the entity, labelled as today's configuration;
+- `mitre` and `mitre_total` (Round 17): the case's MITRE ATT&CK techniques as the bundled
+  corpus names them, `{id, name, tactics}` in the order the case recorded them, at most
+  eight, with `mitre_total` counting all of them. An id the corpus does not know is left
+  out, and a sub-technique the corpus does not list reads as its parent, as the Threat
+  context does. Both are empty (`[]`, `0`) for a case without techniques, when the threat
+  context or its MITRE mapping is switched off, and on the not-found shell. The read calls
+  no enrichment provider and writes nothing; the case's Summary shows the techniques from
+  it.
 
 The risk calculation of a case says `weight_basis: "recorded_at_scoring"` when the case
 kept its inputs (`risk_breakdown.inputs`), else `current_preferences`. The decision span

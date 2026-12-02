@@ -50,7 +50,9 @@ SHIFT_WIDGET_TSX = WEBUI / "soc" / "dashboard" / "widgets" / "shift.tsx"
 RUN_DEMO_SH = REPO_ROOT / "scripts" / "run-demo.sh"
 ACTIVITY_TEXT_TS = WEBUI / "soc" / "components" / "caseActivityText.ts"
 TRACE_TSX = WEBUI / "soc" / "components" / "TraceTimeline.tsx"
-OVERVIEW_PANEL_TSX = WEBUI / "soc" / "pages" / "casedetail" / "OverviewPanel.tsx"
+# The sentence the Summary's Timeline adds to a replaced close (Round 17; the Brief's
+# People lane before it).
+SUMMARY_MODEL_TS = WEBUI / "soc" / "pages" / "casedetail" / "summary" / "model.ts"
 DECISION_TS = WEBUI / "lib" / "explain" / "decision.ts"
 
 
@@ -139,7 +141,7 @@ def test_the_trace_records_name_the_runbook_actor_and_filter() -> None:
 
 def test_the_people_lane_note_is_in_the_help_center() -> None:
     note = "The AI investigation then replaced the close."
-    assert note in _read(OVERVIEW_PANEL_TSX)
+    assert note in _read(SUMMARY_MODEL_TS)
     assert note in _flat(_read(CASE_MANAGER_MD))
 
 

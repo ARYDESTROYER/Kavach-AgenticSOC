@@ -42,6 +42,7 @@ import {
 import {
   KPI_HOVER_WASH_ALPHA,
   PANEL_HOVER_SEPARATION,
+  PANEL_ICON_AXES,
   PANEL_MUTED_SEPARATION,
   PANEL_MUTED_TEXT_AXES,
   PANEL_SEPARATION,
@@ -311,8 +312,10 @@ describe('the contrast gate measures the panel', () => {
     expect(of('panel-text')).toHaveLength((PANEL_TEXT_AXES.length * 2 + PANEL_MUTED_TEXT_AXES.length + 1) * 2);
     // Every semantic text step on its wash over the resting panel AND the hovered row.
     expect(of('panel-text-wash')).toHaveLength(TEXT_WASH_AXES.length * 2 * 2);
-    expect(of('panel-nontext')).toHaveLength(2 * 2);
-    expect(of('separation')).toHaveLength(7 * 2);
+    // The structural line twice, and (Round 17) each provenance icon tag on the panel and
+    // on its hovered row.
+    expect(of('panel-nontext')).toHaveLength((2 + PANEL_ICON_AXES.length * 2) * 2);
+    expect(of('separation')).toHaveLength(8 * 2);
     for (const r of [...of('panel-text'), ...of('panel-text-wash'), ...of('panel-nontext'), ...of('separation')]) {
       expect(r.pass, `${r.theme} ${r.name} ${r.ratio}`).toBe(true);
     }
@@ -343,6 +346,14 @@ describe('the contrast gate measures the panel', () => {
     expect(pick('light', 'panel vs canvas')?.ratio).toBe(1.09);
     expect(pick('dark', 'panel vs canvas')?.ratio).toBe(1.12);
     expect(pick('light', 'panel vs canvas')?.bar).toBe(PANEL_SEPARATION);
+    // Round 17: the case Summary's panels on the case pane (`--background`), and the
+    // provenance icon tags on them, worst on a hovered row (3:1, WCAG 1.4.11).
+    expect(pick('light', 'panel vs background (case pane)')?.ratio).toBe(1.12);
+    expect(pick('dark', 'panel vs background (case pane)')?.ratio).toBe(1.12);
+    expect(pick('light', 'panel-info-text icon on panel')?.ratio).toBe(5.93);
+    expect(pick('light', 'primary icon on panel-hover')?.ratio).toBe(4.6);
+    expect(pick('light', 'muted-foreground icon on panel-hover')?.ratio).toBe(4.7);
+    expect(pick('dark', 'panel-info-text icon on panel-hover')?.ratio).toBe(5.77);
     // Hover inside a panel stays as visible as on the canvas.
     expect(pick('light', 'panel-hover vs panel')?.ratio).toBe(1.14);
     expect(pick('dark', 'panel-hover vs panel')?.ratio).toBe(1.15);

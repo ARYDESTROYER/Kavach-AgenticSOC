@@ -2203,6 +2203,16 @@ export interface paths {
          *     ``settings:read`` holder only, ``asset_cidr`` (the internal network range of
          *     today's configuration that holds the entity, labelled so). Everything reads the
          *     active execution preferences, so Demo Mode reads its sandbox.
+         *
+         *     Round 17 (the case Summary) adds ``mitre`` and ``mitre_total``: the MITRE ATT&CK
+         *     techniques the case names, resolved against the bundled curated corpus exactly as
+         *     the threat context's MITRE section resolves them (``engine/mitre.map_many``: unknown
+         *     ids dropped, a sub-technique the corpus lacks read as its parent, de-duplicated in
+         *     first-seen order), at most eight ``{id, name, tactics}`` entries, and how many the
+         *     threat context lists in all. Both follow the threat-context switches, so the Summary
+         *     never names a technique that the Evidence tab's Threat context leaves out. Bundled
+         *     corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
+         *     the not-found shell.
          */
         get: operations["case_triage_api_cases__case_id__triage_get"];
         put?: never;

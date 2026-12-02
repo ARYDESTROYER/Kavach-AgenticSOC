@@ -11,6 +11,9 @@
  *     `tab=investigation` alone is unchanged (the audit log's "Open case trace").
  *   - The same holds for an in-app navigate and for a link pasted while the queue is open.
  *   - `review` is a durable Case Manager key with a closed set of values.
+ *   - Round 17: `tab=summary` (the first tab's label) opens the Summary, whose id stays
+ *     `overview`, and `section=entities` opens Evidence on Entities (the Summary's
+ *     Detection module links there).
  */
 import * as React from 'react';
 import { act, render, screen } from '@testing-library/react';
@@ -19,7 +22,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { NavOpts } from '@/lib/types';
 import { optsFromHash, pageFromHash, pageHash, redirectRoute, RouterProvider, useRoute } from '../router';
 import type { PageId } from '../nav';
-import { CASE_SECTION_TABS, CASE_TABS, LEGACY_CASE_TABS, isCaseTab } from '../case-tabs';
+import { CASE_SECTION_TABS, CASE_TAB_ALIASES, CASE_TABS, LEGACY_CASE_TABS, isCaseTab } from '../case-tabs';
 
 let route: ReturnType<typeof useRoute>;
 
@@ -49,7 +52,7 @@ afterEach(() => {
 });
 
 describe('the six case tabs (Round 16, D8)', () => {
-  it('lists Brief, Evidence, AI investigation, Response, Activity and Chat, Chat last', () => {
+  it('lists Summary, Evidence, AI investigation, Response, Activity and Chat, Chat last', () => {
     expect([...CASE_TABS]).toEqual(['overview', 'evidence', 'investigation', 'runbook', 'collab', 'chat']);
     // Alt+N indexes this list: Alt+2 Evidence, Alt+4 Response, Alt+5 Activity, Alt+6 Chat.
     expect(CASE_TABS.indexOf('evidence')).toBe(1);
@@ -70,6 +73,43 @@ describe('the six case tabs (Round 16, D8)', () => {
       'what-happened': 'evidence',
       'threat-context': 'evidence',
       'related-cases': 'evidence',
+      entities: 'evidence',
+    });
+  });
+});
+
+describe('the Summary by its label (Round 17)', () => {
+  it('accepts tab=summary as the Summary and keeps the id overview in the tab list', () => {
+    expect(CASE_TAB_ALIASES).toEqual({ summary: 'overview' });
+    expect(isCaseTab('summary')).toBe(false);
+    expect(CASE_TABS[0]).toBe('overview');
+    expect(parse('#/case_manager?caseId=case-214&tab=summary')).toEqual({
+      page: 'case_manager',
+      opts: { caseId: 'case-214', tab: 'overview' },
+    });
+    expect(redirectRoute('case_manager', { caseId: 'case-214', tab: 'summary' })).toEqual({
+      page: 'case_manager',
+      opts: { caseId: 'case-214', tab: 'overview' },
+      redirected: true,
+    });
+  });
+
+  it('replaces a pasted tab=summary address with the id', () => {
+    mount('#/case_manager?caseId=case-214&tab=summary');
+    expect(probe()).toBe('case_manager|{"caseId":"case-214","tab":"overview"}');
+    expect(window.location.hash).toBe('#/case_manager?caseId=case-214&tab=overview');
+  });
+
+  it('opens Evidence on Entities for section=entities, whatever tab the request names', () => {
+    expect(redirectRoute('case_manager', { caseId: 'case-12', tab: 'overview', section: 'entities' })).toEqual({
+      page: 'case_manager',
+      opts: { caseId: 'case-12', tab: 'evidence', section: 'entities' },
+      redirected: true,
+    });
+    expect(redirectRoute('case_manager', { caseId: 'case-12', tab: 'summary', section: 'entities' })).toEqual({
+      page: 'case_manager',
+      opts: { caseId: 'case-12', tab: 'evidence', section: 'entities' },
+      redirected: true,
     });
   });
 });

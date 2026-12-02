@@ -123,7 +123,7 @@ describe('CaseDetail: single panel-dismiss control (BUG-3)', () => {
     expect(screen.queryByRole('dialog', { name: 'Case detail' })).not.toBeInTheDocument();
     // Round 16 (D8): six tabs, one lane each, Chat last.
     expect(screen.getAllByRole('tab')).toHaveLength(6);
-    for (const label of ['Brief', 'Evidence', 'AI investigation', 'Response', 'Activity', 'Chat']) {
+    for (const label of ['Summary', 'Evidence', 'AI investigation', 'Response', 'Activity', 'Chat']) {
       expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
     }
     for (const gone of ['Overview', 'Runbook', 'Investigation', 'Collaboration', 'Timeline', 'Threat context']) {

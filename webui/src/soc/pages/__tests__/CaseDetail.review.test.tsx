@@ -151,11 +151,11 @@ beforeEach(() => {
 });
 
 describe('a pending sample of the agent closes', () => {
-  it('shows the review chip, the Brief note and Start review as the one primary action, with Reopen in Take action', async () => {
+  it('shows the review chip, the Summary note and Start review as the one primary action, with Reopen in Take action', async () => {
     await renderCase();
     // Round 16 (WP03): the band left the header (118px for every case); its sentence is
-    // the Brief's first block and the review chip's hover.
-    const note = await screen.findByTestId('brief-review-note');
+    // the Summary's first block and the review chip's hover.
+    const note = await screen.findByTestId('summary-review-note');
     expect(note).toHaveTextContent(
       'Picked at random for auto-close review. Classify it yourself, then compare with the AI.',
     );
@@ -201,7 +201,7 @@ describe('a case the agent closed with no pending review', () => {
     env.review = reviewState({ state: 'none', review_id: null, sampled_at: null, expires_at: null });
     await renderCase();
     await waitFor(() => expect(getCaseReviewState).toHaveBeenCalled());
-    expect(screen.queryByTestId('brief-review-note')).toBeNull();
+    expect(screen.queryByTestId('summary-review-note')).toBeNull();
     expect(screen.queryByTestId('case-review-chip')).toBeNull();
     expect(screen.getByTestId('case-primary-action')).toHaveTextContent('Reopen');
     const items = await takeActionItems();
@@ -242,7 +242,7 @@ describe('no review where none can be recorded', () => {
     env.case = { ...(AGENT_CLOSED as object), status: 'open' };
     await renderCase();
     expect(screen.getByTestId('case-primary-action')).toHaveTextContent('Close case');
-    expect(screen.queryByTestId('brief-review-note')).toBeNull();
+    expect(screen.queryByTestId('summary-review-note')).toBeNull();
     expect(screen.queryByTestId('case-review-chip')).toBeNull();
     const items = await takeActionItems();
     expect(items).not.toContain('Review this auto-close');
@@ -253,7 +253,7 @@ describe('no review where none can be recorded', () => {
     env.grants = new Set(READER);
     await renderCase();
     await waitFor(() => expect(getCaseReviewState).toHaveBeenCalled());
-    expect(screen.queryByTestId('brief-review-note')).toBeNull();
+    expect(screen.queryByTestId('summary-review-note')).toBeNull();
     expect(screen.queryByTestId('case-review-chip')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start review' })).toBeNull();
     const lines = await screen.findAllByTestId('facts-review');

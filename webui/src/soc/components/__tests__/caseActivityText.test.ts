@@ -506,7 +506,7 @@ describe('activityActorLabel', () => {
   });
 });
 
-describe('decisionRecordSentence (XFCM: the Brief decision line)', () => {
+describe('decisionRecordSentence (XFCM: the Summary decision line)', () => {
   it('says who settled the case and how, from the enum tokens only', () => {
     expect(
       decisionRecordSentence(

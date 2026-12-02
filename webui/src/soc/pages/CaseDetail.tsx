@@ -13,8 +13,10 @@
  *     that never wraps (`CaseHeaderMeta`: case number, severity, status or outcome, the
  *     Risk chip, the AI verdict with the AI run chip, the owner, the SLA and the review
  *     chip); then the 36px tabs;
- *   - six tabs, one lane each (D8): Brief (`overview`: the Next step row, the four lanes
- *     and the folded story of how the case was built), Evidence (`evidence`: what
+ *   - six tabs, one lane each (D8): Summary (`overview`, Round 17: the AI summary, the
+ *     next step, the decision, the detection, the context and a short timeline as
+ *     modules; the decision record and how the case was built open in non-blocking
+ *     sheets beside it), Evidence (`evidence`: what
  *     happened, the events, entities, threat context, related cases, baseline), AI
  *     investigation (`investigation`: the assessment, the inputs, the trace and the
  *     gradings), Response (`runbook`: the runbook for a viewer who may read it, and the
@@ -24,7 +26,7 @@
  *   - the inspector (the facts rail) beside every tab from a 52rem pane, shown or hidden
  *     with `]` and kept per viewer; narrower panes open it in a non-blocking side sheet;
  *   - the auto-close review (Round 15): on a pending sample, the meta strip's review chip,
- *     the Brief's review note and Start review as the primary action; on any other case
+ *     the Summary's review note and Start review as the primary action; on any other case
  *     the agent closed, "Review this auto-close" in Take action in place of Set
  *     disposition. Both open the review card in a non-blocking side sheet;
  *   - the Activity tab's Files and the close dialog's "Add screenshots", both lazy chunks
@@ -32,8 +34,8 @@
  *   - the shared confirm-action dialog (every lifecycle action), the Reinvestigate dialog
  *     (`ReinvestigateDialog`) and Notify.
  *
- * The case's runbook runs are read once here and shared by the Response tab, the Brief's
- * Next step row and People lane, and the close dialog (which asks why when required steps
+ * The case's runbook runs are read once here and shared by the Response tab, the Summary's
+ * Next step module, and the close dialog (which asks why when required steps
  * are open). The settings are read only for a holder of `settings:read`; without it, the
  * auto-close entry for the case's verdict and the SLA reading come from the triage read
  * (C60), so a person who may read cases never writes an Access denied row by opening one.
@@ -190,12 +192,20 @@ import {
   planCloseAction,
   policyForVerdict,
 } from './casedetail/shared';
-import { OverviewPanel } from './casedetail/OverviewPanel';
+import { SummaryPanel } from './casedetail/summary/SummaryPanel';
+import { DecisionRecordSheet } from './casedetail/summary/DecisionRecordSheet';
+import { BuildStorySheet } from './casedetail/summary/BuildStorySheet';
 import { EvidencePanel } from './casedetail/EvidencePanel';
 import { TimelinePanel } from './casedetail/TimelinePanel';
 import { InvestigationPanel } from './casedetail/InvestigationPanel';
 import { ThreatContextPanel } from './casedetail/ThreatContextPanel';
-import { triageAssetCidr, triageAutoClosePolicy, triageSla } from './casedetail/triageReads';
+import {
+  readTriageMitre,
+  triageAssetCidr,
+  triageAutoClosePolicy,
+  triageSla,
+  type TriageMitre,
+} from './casedetail/triageReads';
 import { CollaborationThreadTab } from './casedetail/CollaborationPanel';
 import { ChatTab } from './casedetail/CaseChatPanel';
 import { ConfirmActionDialog } from './casedetail/ConfirmActionDialog';
@@ -576,7 +586,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   // Advisory only (#3/#4): a campaign is a reporting grouping that never closes /
   // escalates / re-clusters the case. Best-effort: campaigns may be disabled.
   const [campaign, setCampaign] = React.useState<Campaign | null>(null);
-  // A requested tab opens on the first paint (no Brief flash).
+  // A requested tab opens on the first paint (no Summary flash).
   const [tab, setTab] = React.useState<CaseTab>(() => requestedTab ?? 'overview');
   // Round 12 (SPEC D13): "Open" on a case-chat toast lands on this case's Chat tab.
   useCaseChatRequest(open ? id : null, () => setTab('chat'));
@@ -606,8 +616,11 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     }
   }, []);
 
-  // Round 3: triage chips (#12), eager so the overview header is honest on open.
+  // Round 3: triage chips (#12), eager so the header is honest on open.
   const [triage, setTriage] = React.useState<TriageChips | null>(null);
+  // Round 17: the case's MITRE techniques from the same triage read (the Summary's Context
+  // module), reset with the case so a switched case never shows the previous one's.
+  const [triageMitre, setTriageMitre] = React.useState<TriageMitre | null>(null);
 
   // Round 3: typed ReAct timeline (#12), lazy on the Investigation tab (powers the
   // DecisionCard's policy clause and the collapsible full trace).
@@ -616,10 +629,17 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   const [timelineError, setTimelineError] = React.useState<unknown>(null);
 
   // The six-stage narrative, lazy: Evidence's "What happened" (its ingestion stage) and the
-  // Brief's folded "How this case was built" (every stage) read it (Round 16, D8).
+  // Summary's "How this case was built" sheet (every stage) read it (Round 17).
   const [stages, setStages] = React.useState<TimelineStagesResponse | null>(null);
-  const [storyOpen, setStoryOpen] = React.useState(false);
   const [stagesLoading, setStagesLoading] = React.useState(false);
+
+  // Round 17: the Summary's two side sheets, one at a time: the Decision record (the trace
+  // loads while it is open) and "How this case was built" (the stages load while it is
+  // open). Both belong to the Summary: they close on a case switch, when the tab changes,
+  // and when the facts sheet or the review sheet opens. Focus returns to the control that
+  // opened one.
+  const [summarySheet, setSummarySheet] = React.useState<'decision' | 'story' | null>(null);
+  const summarySheetOpenerRef = React.useRef<HTMLElement | null>(null);
   const [stagesError, setStagesError] = React.useState<unknown>(null);
 
   // Round 3: collaboration thread (#4), lazy on the Collaboration tab.
@@ -941,8 +961,6 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   const pendingMenuEditorRef = React.useRef<'owner' | 'tags' | null>(null);
   // A finding's "Cites N events" narrows Evidence's events to them (cleared by the table).
   const [eventFilter, setEventFilter] = React.useState<string[] | null>(null);
-  // The Decision lane's "Policy inputs" reads the trace: it loads when they open.
-  const [timelineWanted, setTimelineWanted] = React.useState(false);
   const titleRef = React.useRef<HTMLHeadingElement | null>(null);
   const headerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -1013,12 +1031,14 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     setThreatError(null);
     setThreatLoading(false);
     setTriagePolicy(null);
+    setTriageMitre(null);
     setServerSla(null);
     setAssetRange(null);
     setEventFilter(null);
-    setTimelineWanted(false);
-    // A review belongs to the case it was opened on; the Files count is read again.
+    // A review and the Summary's sheets belong to the case they were opened on (J and K,
+    // a queue click); the Files count is read again.
     setReviewOpen(false);
+    setSummarySheet(null);
     setFilesCount(null);
     // The active tab is kept across case switches: an analyst browsing the queue on
     // AI investigation stays on AI investigation (Defender's Up/Down behaviour).
@@ -1028,7 +1048,8 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   // Triage chips (#12), eager so the inspector's Signal section reflects the four honest
   // signals as soon as the case opens. Best-effort: a failure leaves the chips null and
   // the inspector falls back to the case's own fields. The same read carries the
-  // auto-close entry for the verdict and the SLA reading (C60, WP10), read defensively.
+  // auto-close entry for the verdict and the SLA reading (C60, WP10), and the case's MITRE
+  // techniques for the Summary (Round 17), each read defensively.
   const loadTriage = React.useCallback(async () => {
     if (!id || activeIdRef.current !== id) return;
     try {
@@ -1038,6 +1059,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       setTriagePolicy(triageAutoClosePolicy(res));
       setServerSla(triageSla(res));
       setAssetRange(triageAssetCidr(res));
+      setTriageMitre(readTriageMitre(res));
     } catch {
       if (activeIdRef.current === id) setTriage(null);
     }
@@ -1086,7 +1108,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     };
   }, [open, canListUsers]);
 
-  // Typed ReAct timeline (#12): lazy on the AI investigation tab and the Brief's policy inputs.
+  // Typed ReAct timeline (#12): lazy on the AI investigation tab and the Summary's Decision record.
   const loadTimeline = React.useCallback(async () => {
     if (!id || activeIdRef.current !== id) return;
     setTimelineLoading(true);
@@ -1102,12 +1124,12 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     }
   }, [id]);
 
-  // Lazy on the AI investigation tab, and once the Brief's "Policy inputs" open.
+  // Lazy on the AI investigation tab, and while the Summary's Decision record is open.
   // `!timelineError` in the guard stops a failed fetch from re-firing forever (the loading
   // flag flips back to false on failure, which would otherwise re-satisfy
   // `timeline === null && !loading` and hammer the backend). The Retry affordance still
   // works: loadTimeline clears the error before refetching.
-  const wantsTimeline = tab === 'investigation' || (tab === 'overview' && timelineWanted);
+  const wantsTimeline = tab === 'investigation' || summarySheet === 'decision';
   React.useEffect(() => {
     if (open && wantsTimeline && timeline === null && !timelineLoading && !timelineError) {
       void loadTimeline();
@@ -1201,14 +1223,29 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     }
   }, [id]);
 
-  // Lazy on the Evidence tab (its "What happened") and while the Brief's "How this case
+  // Lazy on the Evidence tab (its "What happened") and while the Summary's "How this case
   // was built" is open (same error-guard rationale as loadTimeline above).
-  const wantsStages = tab === 'evidence' || (tab === 'overview' && storyOpen);
+  const wantsStages = tab === 'evidence' || summarySheet === 'story';
   React.useEffect(() => {
     if (open && wantsStages && stages === null && !stagesLoading && !stagesError) {
       void loadStages();
     }
   }, [open, wantsStages, stages, stagesLoading, stagesError, loadStages]);
+
+  // The Summary's sheets belong to the Summary (Round 17): leaving the tab closes them, and
+  // so does opening another right-edge sheet (the narrow-pane facts sheet, the review).
+  React.useEffect(() => {
+    if (tab !== 'overview') setSummarySheet(null);
+  }, [tab]);
+  React.useEffect(() => {
+    if (detailsOpen || reviewOpen) setSummarySheet(null);
+  }, [detailsOpen, reviewOpen]);
+  const openSummarySheet = React.useCallback((sheet: 'decision' | 'story', opener: HTMLElement | null) => {
+    summarySheetOpenerRef.current = opener;
+    setDetailsOpen(false);
+    setReviewOpen(false);
+    setSummarySheet(sheet);
+  }, []);
 
   // ---- Activity: thread + activity (#4) --------------------------------- //
   const loadThread = React.useCallback(async () => {
@@ -1393,7 +1430,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     }
   }, [id]);
 
-  // The Brief's AI lane and the AI investigation's assessment read the model's reasoning,
+  // The Summary's AI summary and the AI investigation's assessment read the model's reasoning,
   // so it loads with either tab (and at once in Case Manager).
   React.useEffect(() => {
     const needsRationale = tab === 'investigation' || tab === 'overview' || presentation === 'embedded';
@@ -2573,7 +2610,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
               {/* The tabs (36px), one lane each (D8), on Alt+1 to Alt+6. */}
               <TabsList variant="underline" density="compact" className="mt-1.5" aria-label="Case sections">
                 <TabsTrigger value="overview" aria-keyshortcuts="Alt+1" disabled={!c}>
-                  Brief
+                  Summary
                 </TabsTrigger>
                 <TabsTrigger value="evidence" aria-keyshortcuts="Alt+2" disabled={!c}>
                   Evidence
@@ -2645,35 +2682,22 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                   >
                     <TabsContent value="overview" className="mt-0">
                       <TabPanelMotion>
-                        <OverviewPanel
+                        {/* The Summary (Round 17): the AI summary, the next step, the decision,
+                            the detection, the context and a short timeline, as modules. The
+                            decision record and the build story open in sheets beside it. */}
+                        <SummaryPanel
                           c={c}
                           rationale={rationale}
-                          onNavigate={onNavigate}
                           onOpenTab={setTab}
+                          onOpenSection={openTabSection}
                           reviewPending={layout.startReview}
                           runbookRun={canReadRunbooks ? shownRun : null}
                           onOpenRunbook={(stepId) => requestRunbook(stepId ? { kind: 'step', stepId } : { kind: 'card' })}
-                          runbookProgress={canReadRunbooks ? runbookProgress : null}
-                          runbookRuns={canReadRunbooks ? (runbookData?.runs ?? null) : null}
-                          messageCount={messageCount}
-                          filesCount={filesCount ? filesCount.count : null}
-                          timeline={timeline}
                           policy={verdictPolicy}
-                          canOpenApprovals={canReadProposals}
-                          onNeedTimeline={() => setTimelineWanted(true)}
-                          buildStoryOpen={storyOpen}
-                          onBuildStoryOpenChange={setStoryOpen}
-                          buildStory={
-                            /* The six-stage story, folded: every stage, the one place the
-                               lanes meet. Its stages load when it opens. */
-                            <TimelinePanel
-                              stages={stages}
-                              stagesLoading={stagesLoading}
-                              stagesError={stagesError}
-                              onRetryStages={loadStages}
-                              onOpenInvestigation={() => setTab('investigation')}
-                            />
-                          }
+                          triageMitre={triageMitre}
+                          aiRun={aiRun}
+                          onOpenDecisionRecord={(opener) => openSummarySheet('decision', opener)}
+                          onOpenBuildStory={(opener) => openSummarySheet('story', opener)}
                         />
                       </TabPanelMotion>
                     </TabsContent>
@@ -2978,6 +3002,27 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
               )
             : undefined
         }
+      />
+
+      {/* The Summary's sheets (Round 17): non-blocking, one right-edge sheet at a time. */}
+      <DecisionRecordSheet
+        open={summarySheet === 'decision'}
+        onOpenChange={(next) => setSummarySheet(next ? 'decision' : null)}
+        caseData={c && shownIsCurrent ? c : null}
+        rationale={rationale}
+        timeline={timeline}
+        onOpenApprovals={canReadProposals && onNavigate ? () => onNavigate('approvals') : undefined}
+        returnFocusRef={summarySheetOpenerRef}
+      />
+      <BuildStorySheet
+        open={summarySheet === 'story' && Boolean(c && shownIsCurrent)}
+        onOpenChange={(next) => setSummarySheet(next ? 'story' : null)}
+        stages={stages}
+        stagesLoading={stagesLoading}
+        stagesError={stagesError}
+        onRetryStages={loadStages}
+        onOpenInvestigation={() => setTab('investigation')}
+        returnFocusRef={summarySheetOpenerRef}
       />
 
       {/* The auto-close review (D6.6, D6.9, D6.12): a non-blocking side sheet. */}

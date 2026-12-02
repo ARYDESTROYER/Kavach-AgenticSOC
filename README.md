@@ -120,7 +120,7 @@ What it is not:
 ### Work as a team
 
 - **Case Manager:** an Active, Mine, Review and All queue beside the full case, with a
-  compact header, Brief, Evidence, AI investigation, Response, Activity and Chat tabs, the
+  compact header, Summary, Evidence, AI investigation, Response, Activity and Chat tabs, the
   case facts beside every tab, a close dialog that records the disposition and the actions
   taken, screenshots on the case, and bulk actions that run as background jobs. While the AI
   investigates a case, the header, the queue row and the navigation show it, and the close
@@ -175,8 +175,8 @@ dark theme by default. Select a thumbnail to open it full size.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with a false-positive case the AI closed automatically, open on its Brief tab: the Evidence lane, the Assessment lane, labelled AI, with the model's reading, and the Decision lane, labelled Code, which records that the case policy closed it."></a><br>
-      <sub><b>Case Manager.</b> On the Brief tab, the AI's advisory reading (AI) sits above the code's decision (Code).</sub>
+      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab: the AI summary, labelled AI, with the model's reading and its recommended action, the runbook's next step, then the Decision, labelled Code, which records that the case policy sent it to an analyst, beside the Detection, the Context and the Timeline."></a><br>
+      <sub><b>Case Manager.</b> On the Summary tab, the AI's advisory reading (AI) leads and the code's decision (Code) follows.</sub>
     </td>
     <td width="33%" valign="top">
       <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat at the end of an answer about new cases, showing a new-cases-by-severity table with top rules, the answer's lookups, time and simulated cost, and three suggested follow-up questions."></a><br>

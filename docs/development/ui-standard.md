@@ -710,8 +710,8 @@ outcome badge is never cut: when the outcome gives way, the `Analyst` tag drops 
 at any pane width (a long case number leaves the line short on a wide pane too), then the
 badge's words end in an ellipsis inside its whole border, and the whole outcome is its hover
 title. A review
-sample has no band in the header: its sentence is the review chip's hover and the Brief's
-first block. Tags, the campaign, the factor reading of the risk, Ask AI about the case
+sample has no band in the header: its sentence is the review chip's hover and the
+Summary's first block. Tags, the campaign, the factor reading of the risk, Ask AI about the case
 and the Sample mark live in the inspector. The primary action follows the status: Acknowledge when new; Close case while open,
 investigating or awaiting an analyst (Escalate is in Take action, and C opens the close
 dialog wherever a close is allowed); Resume when on hold; Mark resolved when escalated;
@@ -730,50 +730,64 @@ investigator runbook, the classification history and "View all fields"). T and "
 tags" open a hidden column first when it fits, and the sheet first when it does not; they
 open a folded Tags and campaign section and bring it into view, so the editor is never
 out of sight. The
-record sections are six underline tabs, one lane each: Brief, Evidence, AI
-investigation, Response, Activity and Chat, on Alt+1 to Alt+6. Older links still land:
+record sections are six underline tabs, one lane each: Summary, Evidence, AI
+investigation, Response, Activity and Chat, on Alt+1 to Alt+6. The Summary keeps the id
+`overview`, and a link may name it `tab=summary`. Older links still land:
 the retired Timeline tab and the "what happened" section open Evidence there, and so do
 the retired Threat context tab and the threat-context and related-cases sections.
 
-**Case tab bodies.** Every tab body is flat: sections divided by one hairline, each under
-a plain `text-base` heading (no icon, no card, no tinted panel), with a section's
-secondary detail behind a disclosure rather than a nested card. The parts of one section
-(Threat context's MITRE techniques, indicator reputation, clustering and asset context)
-are set apart by space under a smaller heading, never by a second hairline that would
-read as a sibling section. A link to a section holds it at the top of the pane while the
-content above it loads, and lets go when the analyst scrolls. A fact has one home: a
-tab never repeats the verdict, confidence, risk, status or owner the header and inspector
-already show. The **Brief** opens with the review sentence on a review sample and, on an
-open case, the runbook's next step as one 48px row, then four lanes, each tagged with who
-wrote it: Evidence (source: the trigger sentence and one quiet line of events, entity,
-times and source), Assessment (ai: the model's own reasoning, its first two or three
-sentences, and the recommendation while the case is open; once the case ended, the
-recommendation at triage is folded under it), Decision (code, or analyst when a person
-settled it, named "Analyst policy" when an operator's declared-benign rule closed it: the
-decision line, the auto-close reading against the policy entry for the case's verdict,
-the authority sentence once, with Policy inputs and Automation applied one disclosure
-away each) and People (analyst: the last thing a person did, then the runbook's progress
-and the counts of messages and screenshots). The decision line is a sentence about who
-settled the case and how, never the `key=value` record, which Policy inputs keeps word
-for word: "Escalated by the system." or "Closed by the AI agent." from the case
-manager's record, and "Sent to an analyst by the case policy." for every routing to a
-person, whether the lane reads the record or the rationale `decide()` wrote. The reason
-the code recorded ("Confidence was below the auto-close bar.") follows it only when there
-is no auto-close reading to say why. On a person's close the decision line is what the
-policy recorded before them ("Before the analyst: ..."), or nothing; the outcome, the
-person and the time are in the header, the inspector and the People lane. The People
-lane's last action is the newer of a person's last History entry (a status change, an
-owner change or a review) and the last runbook step a person finished, with when it
-happened. When a run decided after a person's close and the case is open again, it adds
-"The AI investigation then replaced the close." Work without either (messages,
-screenshots, steps with no name) reads "No status change by a person yet.", and a case
-nobody touched reads "No one has worked on this case yet." The Evidence, Assessment and
-People lanes link to their tabs. The Assessment lane never falls back to the
-deterministic decision's text, which belongs to the code and is shown, attributed to the
-code, only under the Brief's Decision lane (G17). A case the AI did not assess shows its
-system summary, untagged. While nobody has settled a case, the inspector's Outcome reads
-"Not classified yet" rather than repeat the AI verdict the header shows. "How this case
-was built" (the six-stage story) is folded at the end. **Evidence** is what the sources
+**Case tab bodies.** Every tab body except the Summary is flat: sections divided by one
+hairline, each under a plain `text-base` heading (no icon, no card, no tinted panel), with
+a section's secondary detail behind a disclosure rather than a nested card. The parts of
+one section (Threat context's MITRE techniques, indicator reputation, clustering and asset
+context) are set apart by space under a smaller heading, never by a second hairline that
+would read as a sibling section. A link to a section holds it at the top of the pane while
+the content above it loads, and lets go when the analyst scrolls. A fact has one home: no
+tab repeats what the header's meta strip shows (severity, status or outcome, risk, the AI
+verdict and confidence, owner, SLA). The inspector is a digest beside the tabs, so a tab
+may name what it lists (the Summary's entity and related cases). The **Summary** (Round 17,
+the Brief before it) is the one case tab drawn as modules, in the manner of an incident
+overview: each module is the design system's `Panel` (the tinted borderless
+`.surface-panel`, a 14px semibold `h3` title, at most one provenance tag, one quiet link to
+the tab or section that holds the whole of it, and at most one action), on a grid that
+follows the case pane through `@container/summary`: one column, two from a 36rem pane,
+three from 64rem, with a 16px gap (20px from 64rem). The order is fixed in the DOM: the
+review note and an investigation error as notices above the grid, then **AI summary**
+(ai: the hero, the model's own reading in at most three sentences at 15px, clamped to five
+lines, and the recommended action while the case is open; a case the AI has not assessed
+is titled "Summary", untagged, with its system summary; a queued or running run adds one
+muted line in the queue's words), **Next step** (the runbook's next required step on an
+open case, its title clamped to two lines over one muted line with the runbook's name, the
+phase and the step's number, with "Open step"), **Decision** (code, or analyst when a person settled it,
+named "Analyst policy" when an operator's declared-benign rule closed it: the decision
+line and the auto-close reading in one explain trigger, the authority sentence once at the
+module's foot, and "View record", with the automation count, which opens the Decision
+record sheet), **Detection** (source: the trigger sentence, clamped to three lines, the
+primary entity with its scope words, Copy and Ask AI, and the events with two recorded
+times; no rule or source rows, which the title and the inspector hold), **Context** (the
+MITRE techniques from the triage read, up to four, tagged ai, and the related cases,
+tagged code; absent when the case has neither) and **Timeline** (five rows at most, oldest
+first, each with an icon tag for the source, the code or a person; events that arrived
+together fold into one row, the newest person row always shows, and a replaced close says
+"The AI investigation then replaced the close."). The hero and the next step span the
+row; the last module of an unfinished row fills it, so a missing module never leaves a
+hole. The decision line is a sentence about who settled the case and how, never the
+`key=value` record, which the Decision record keeps word for word: "Escalated by the
+system." or "Closed by the AI agent." from the case manager's record, and "Sent to an
+analyst by the case policy." for every routing to a person. The reason the code recorded
+follows it only when there is no auto-close reading to say why. On a person's close the
+decision line is what the policy recorded before them ("Before the analyst: ..."), or
+nothing. The AI summary never falls back to the deterministic decision's text, which
+belongs to the code and is shown, attributed to the code, only in the Decision (G17).
+Every number on the Summary is a raw count, a recorded time, an id or quoted data
+(`data-summary-value`), or sits inside an explain trigger. The Decision record and "How
+this case was built" (the six-stage story) open beside the case in non-modal right sheets
+(34rem), one right-edge sheet at a time: either closes the other, the facts sheet and the
+review, and a tab change or a case switch closes them. Each focuses its title on open and
+gives focus back to the control that opened it. The trace loads only when the Decision
+record opens and the stages only when the story opens. While nobody has settled a case,
+the inspector's Outcome reads "Not classified yet" rather than repeat the AI verdict the
+header shows. **Evidence** is what the sources
 said, and nothing the AI or the code made of it: What happened (the trigger, the source
 stage and the case's events, filtered when a finding's "Cites N events" opened the tab),
 Entities, Threat context, Related cases and the baseline. The events table is fixed

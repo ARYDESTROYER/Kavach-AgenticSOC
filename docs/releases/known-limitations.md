@@ -589,8 +589,8 @@ says so and shows the open queue by assignee.
 
 ### Case chat is a sixth tab
 
-A case has six tabs this release: Brief, Evidence, AI investigation, Response, Activity
-and Chat. Alt+2, Alt+4 and Alt+5 open different tabs than in earlier releases, and Chat
+A case has six tabs this release: Summary (the Brief in 0.2.0), Evidence, AI
+investigation, Response, Activity and Chat. Alt+2, Alt+4 and Alt+5 open different tabs than in earlier releases, and Chat
 moved to Alt+6. A later release is planned to move case chat into the case facts column,
 which brings the tabs back to five and changes the keys again.
 

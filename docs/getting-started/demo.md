@@ -67,7 +67,7 @@ the two disagree until you undo the change.
 
 1. Open **Overview** and inspect source coverage, the Human-vs-AI close
    attribution, and the Noise-Reduction flow.
-2. Open **Case Manager**, compare the Brief, Evidence, AI investigation, Response,
+2. Open **Case Manager**, compare the Summary, Evidence, AI investigation, Response,
    Activity and Chat tabs, then try queue selection. The legacy **Cases**
    table remains available for comparison.
 3. Open **Workspace Chat**: the start screen says what changed in the demo data since

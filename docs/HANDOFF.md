@@ -7,7 +7,14 @@
 > Everything in here is verified against the repo as of the date below — not from memory.
 
 - **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-11-26
-- **Round 16 (newest, 2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
+- **Round 17 (newest, 2026-12):** in progress on `claude/round17` (from `2e5f1835` on
+  `Testing`), built as separate packages, each independently reviewed. The first, the case
+  Summary tab, replaces the Brief: the AI summary leads, then the runbook's next step, the
+  Decision, the Detection, the Context and a short Timeline, each on a calm panel with one
+  link to the tab that holds the rest, and the Decision record and how the case was built
+  open in sheets beside the case. Its measurement script is in
+  `docs/research/2026-12-round17/case-summary/`; see the Round 17 bullet in `AGENTS.md`.
+- **Round 16 (2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
   heading to `Testing` through a pull request and then to the 0.2.0 release. It is built as
   the SPEC's work packages, each in its own worktree and independently reviewed; the
   integration, the cross-cutting review, an acceptance pass of every operator ask from the
@@ -25,8 +32,9 @@
     open_case_exists`). A per-case write lock keeps a person's change and an AI run from
     erasing each other. One EventSource per page carries every live update.
   - **A segregated Case Manager.** No page header; `[` folds the queue; a counted empty pane;
-    six case tabs, one lane each (Brief, Evidence, AI investigation, Response, Activity and
-    Chat on Alt+1 to Alt+6; Alt+2, Alt+4 and Alt+5 changed meaning); a 118 px header with one
+    six case tabs, one lane each (Brief, renamed Summary in Round 17, Evidence, AI
+    investigation, Response, Activity and Chat on Alt+1 to Alt+6; Alt+2, Alt+4 and Alt+5
+    changed meaning); a 118 px header with one
     meta strip; and the case facts inspector (`]`) in place of the facts rail.
   - **A quiet sign-in page** on Console tokens, one short entrance, and "Remember me" with no
     duration; the login accents gate was retired as subject removal.
@@ -642,7 +650,7 @@ webui/src/
                    `docs/analyst/case-manager.md`),
                    CaseDetail (Round-5 split from a 4210-line god-file into ~1529 LOC +
                    sub-components; **6 tabs since Round 16**, one lane each: overview
-                   (Brief) | evidence (Evidence) | investigation (AI investigation) |
+                   (Summary) | evidence (Evidence) | investigation (AI investigation) |
                    runbook (Response) | collab (Activity) | chat (Chat) on Alt+1 to
                    Alt+6, where Evidence holds What happened, Threat context and related
                    cases, and `tab=timeline` and `tab=threat` links open those sections;

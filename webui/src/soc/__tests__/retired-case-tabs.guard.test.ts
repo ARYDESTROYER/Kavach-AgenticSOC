@@ -1,8 +1,8 @@
 /**
- * Console copy names the case tabs as the case shows them (WP16 review): Brief, Evidence,
+ * Console copy names the case tabs as the case shows them (WP16 review): Summary, Evidence,
  * AI investigation, Response, Activity and Chat. The retired Overview, Timeline, Threat
- * context, Runbook and Collaboration tabs are gone, so no string a viewer reads may send
- * them to one. This test reads the product source (tests and comments aside) and fails
+ * context, Runbook and Collaboration tabs are gone, and so is the Brief (Round 17: the
+ * Summary replaced it), so no string a viewer reads may send them to one. This test reads the product source (tests and comments aside) and fails
  * on "the <retired> tab" in any string or JSX text.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SOC = path.resolve(__dirname, '..');
-const RETIRED = /\b(Overview|Timeline|Threat context|Runbook|Collaboration) tab\b/;
+const RETIRED = /\b(Overview|Timeline|Threat context|Runbook|Collaboration|Brief) tab\b/;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -74,8 +74,9 @@ describe('retired case tab names', () => {
         "const a = 'Open the Response tab';",
         '{/* the Timeline tab */}',
         "const b = 'the Threat context tab on each case';",
+        "const c = 'Open the Brief tab';",
       ].join('\n'),
     ).filter(({ text }) => RETIRED.test(text));
-    expect(lines.map((l) => l.line)).toEqual([4]);
+    expect(lines.map((l) => l.line)).toEqual([4, 5]);
   });
 });

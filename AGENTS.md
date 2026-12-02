@@ -720,8 +720,10 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      split-pane queue, persisted accessible desktop resize, selection +
                      permission-gated bulk work submitted as immutable background-job
                      snapshots; since Round 16 no page header, the `[` queue fold and
-                     the counted empty pane, and a six-tab detail (Brief, Evidence, AI
-                     investigation, Response, Activity, Chat on Alt+1 to Alt+6) under a
+                     the counted empty pane, and a six-tab detail (Summary, the Brief
+                     until Round 17, Evidence, AI investigation, Response, Activity, Chat
+                     on Alt+1 to Alt+6; Round 17 `casedetail/summary/**` draws the
+                     Summary as Panel modules with two side sheets) under a
                      118 px header with the case facts inspector (`]`); Cases list
                      hands an opened row to the exact Case Manager record) + Chat
                      (searchable 264px desktop history rail/mobile Sheet, newest-first
@@ -1127,8 +1129,12 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**Round 16 is the newest work**, in progress on branch `claude/round16` (from `3cfd5c0` on
-`Testing`) and heading to `Testing` through a pull request, then to the 0.2.0 release: the AI
+**Round 17 is the newest work**, in progress on branch `claude/round17` (from `2e5f1835` on
+`Testing`) as separate packages, each independently reviewed. The first, the case Summary tab
+that replaces the Brief, is the Round 17 bullet in the round summary below; its measurement
+script is in `docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch
+`claude/round16` (from `3cfd5c0` on `Testing`) and merged into `Testing` as `72eafaf4` (PR
+#144), heading to the 0.2.0 release: the AI
 agent's work shown live on a case, a cleaner and segregated Case Manager, a quiet sign-in page,
 every number explainable on hover or click, every stored record reachable, a What's new screen
 and a Communication page that tracks every release, the 81 confirmed bug-hunt fixes, version
@@ -1565,6 +1571,18 @@ a retelling — do not re-derive round detail from here.
   bug hunt in `docs/research/2026-11-round16/review/bug-hunt.md`, the acceptance pass in
   `docs/research/2026-11-round16/acceptance/acceptance-pass.md`, and the Round 16
   `Journal.md` entries.
+- **Round 17, the case Summary** (2026-12-02, branch `claude/round17`): the operator found the
+  Brief cluttered and asked for a premium summary page in the manner of Microsoft Sentinel and
+  Cortex. The first case tab is the **Summary** again (id `overview`, `tab=summary` accepted
+  in a link): `casedetail/summary/**` draws the AI summary as the hero, then Next step,
+  Decision, Detection, Context and a five-row Timeline as design-system `Panel` modules on a
+  `@container/summary` grid (one, two or three columns by pane width, the last module of a
+  row filling it); the Decision record and "How this case was built" open in non-modal side
+  sheets that return focus to their opener; the triage read gains `mitre` and
+  `mitre_total` from the bundled corpus (read only, no enrichment call); the AI
+  investigation tab carries the recommendation line; `OverviewPanel` and `DecisionLane` are
+  gone. `decide()` and `engine/risk.py` untouched (#3); no new model call (#6); no new store,
+  index or KV namespace (#12); no new dependency.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

@@ -18,6 +18,7 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  Copy,
   Eye,
   PauseCircle,
   PlayCircle,
@@ -28,6 +29,7 @@ import {
 import type { components } from '@/lib/api-types.gen';
 import type { AutoClosePolicy, Case } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { copyText } from '@/lib/clipboard';
 
 import { isAutoClosedByAI } from '@/soc/components/badges';
 
@@ -497,6 +499,56 @@ export function confidenceCalibration(
 
 /** A severity-ish tone for a verdict or an automation entry. */
 export type ScoreTone = 'critical' | 'high' | 'medium' | 'low' | 'info';
+
+/* ------------------------------------------------------------- copy chip --- */
+
+/**
+ * A dependency-free "copy this value" chip (#9-safe: copies a plain string). Evidence's
+ * Entities and the Summary's Detection module share it (Round 17); `compact` is the
+ * Summary's quiet icon button (24px, named by `label`, "Copied" once it worked).
+ */
+export const CopyChip: React.FC<{ value: string; label: string; compact?: boolean }> = ({ value, label, compact = false }) => {
+  const [copied, setCopied] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const onCopy = React.useCallback(() => {
+    void copyText(value).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1500);
+    });
+  }, [value]);
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={onCopy}
+        aria-label={copied ? 'Copied' : label}
+        title={copied ? 'Copied' : label}
+        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {copied ? <Check className="h-3.5 w-3.5 text-success" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      aria-label={copied ? 'Copied' : label}
+      className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {copied ? <Check className="h-3 w-3 text-success" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
+      {copied ? 'Copied' : 'Copy'}
+    </button>
+  );
+};
 
 /* ------------------------------------------------------------- meta item --- */
 
