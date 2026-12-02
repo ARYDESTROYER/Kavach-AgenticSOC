@@ -979,6 +979,11 @@ monthly SOC report, or a posture review. Every figure in it comes from the read-
 lookups of the answer it was added from, and the report keeps the window, sources, and
 query behind each one.
 
+How reports work, in short: chat creates a report when you ask for one or type
+`/report`, **Add to report** puts any later answer in it, the report panel holds your
+notes and an optional AI summary, and **Export** downloads it. Every report you own is in
+**Triage → Workspace → Reports**.
+
 ### Reports from chat
 
 Ask for a report and chat creates it for you. A question such as "Create a monthly SOC

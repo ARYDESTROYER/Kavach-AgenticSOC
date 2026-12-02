@@ -2901,8 +2901,10 @@
    "page": "analyst/chat.md",
    "anchor": "reports",
    "heading": "Reports",
-   "text": "A report collects results from a conversation into one document you can annotate,\nsummarize, and share: a shift handoff, a hunt write-up, an investigation record, a\nmonthly SOC report, or a posture review. Every figure in it comes from the read-only\nlookups of the answer it was added from, and the report keeps the window, sources, and\nquery behind each one.",
-   "console": []
+   "text": "A report collects results from a conversation into one document you can annotate,\nsummarize, and share: a shift handoff, a hunt write-up, an investigation record, a\nmonthly SOC report, or a posture review. Every figure in it comes from the read-only\nlookups of the answer it was added from, and the report keeps the window, sources, and\nquery behind each one.\n\nHow reports work, in short: chat creates a report when you ask for one or type\n`/report`, **Add to report** puts any later answer in it, the report panel holds your\nnotes and an optional AI summary, and **Export** downloads it. Every report you own is in\n**Triage → Workspace → Reports**.",
+   "console": [
+    "page:reports"
+   ]
   },
   {
    "id": "analyst/chat#reports-from-chat:0",
