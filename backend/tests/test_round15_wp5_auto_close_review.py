@@ -1230,10 +1230,11 @@ def test_the_review_store_and_engine_never_reach_model_facing_code() -> None:
             assert not name.startswith("app.stores.auto_close_review"), f"{path} imports the review ledger"
     # engine/auto_close_review only from the pipeline, the state, the Demo runtime, its
     # route, and (judgement call, recorded in the WP5 report) the Demo seed that writes
-    # entries as the sampler does.
+    # entries as the sampler does. Round 17: a runbook trial's worker asks for a blind
+    # review of a close it disagrees with (``request_trial_review``, the operator day).
     allowed = {
         "agents/pipeline.py", "state.py", "engine/demo_runtime.py", "api/routes_auto_close_review.py",
-        "engine/demo_generator.py",
+        "engine/demo_generator.py", "engine/runbook_trial_shadow.py",
     }
     for path in _app_files():
         rel = path.relative_to(APP).as_posix()

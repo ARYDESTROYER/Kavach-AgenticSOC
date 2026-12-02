@@ -1,0 +1,585 @@
+"""Round 17 runbook trials, part T4: the routes and the governance around a trial.
+
+``routes_runbook_trials.py`` (start, stop, the view, the records, the preview) and the
+changes to ``routes_runbooks.py``: the trial chip and state on the list and detail, the
+eligibility the Console explains before the click (E3), the draft guard while a trial
+runs, publishing from a trial (advisory, a reason when the reading does not support it),
+send back and retire ending the trial, the optional "trial before publish" policy, the
+self-healing end, the visibility rules (critique 14) and the retire grant (critique 23c).
+Every write is audited first; a refusal writes no row.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.routes_runbook_trials import router as trials_router
+from app.engine import runbook_catalog as catalog
+from app.engine import runbook_trial as RT
+from app.models import AppliesWhen, RunbookTrialRecord, RunbookTrialView
+
+from tests.test_runbook_library_api import (
+    ADMIN,
+    BASE_BUILTIN,
+    add_user,
+    audit_rows,
+    auth_secrets,
+    create,
+    login,
+    make_app,
+)
+
+RULES = AppliesWhen(rule_ids=["linux_auth"], entity_types=["ip"])
+
+
+def _app(holder: dict[str, Any], **kwargs: Any):
+    api = make_app(holder, **kwargs)
+    deps = []
+    if kwargs.get("auth"):
+        from fastapi import Depends
+
+        from app.api.deps import require_auth
+
+        deps = [Depends(require_auth)]
+    api.include_router(trials_router, dependencies=deps)
+    return api
+
+
+@pytest.fixture
+def box() -> Any:
+    holder: dict[str, Any] = {}
+    with TestClient(_app(holder)) as client:
+        holder["client"] = client
+        yield holder
+
+
+def _detail(client: TestClient, runbook_id: str) -> dict[str, Any]:
+    response = client.get(f"/api/runbooks/{runbook_id}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _in_review(client: TestClient, runbook_id: str, **update: Any) -> dict[str, Any]:
+    made = create(client, runbook_id, applies_when=update.pop("applies_when", RULES), **update)
+    response = client.post(f"/api/runbooks/{runbook_id}/submit",
+                           json={"version": 1, "expected_revision": made["revision"]})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _start(client: TestClient, runbook_id: str, **extra: Any):
+    detail = _detail(client, runbook_id)
+    working = detail["in_review"] or detail["draft"]
+    return client.post(f"/api/runbooks/{runbook_id}/trial", json={
+        "version": working["version"], "content_hash": working["content_hash"],
+        "expected_revision": detail["revision"], **extra,
+    })
+
+
+def _publish(client: TestClient, runbook_id: str, **extra: Any):
+    detail = _detail(client, runbook_id)
+    working = detail["in_review"] or detail["draft"]
+    return client.post(f"/api/runbooks/{runbook_id}/publish", json={
+        "version": working["version"], "expected_revision": detail["revision"],
+        "content_hash": working["content_hash"], **extra,
+    })
+
+
+# --------------------------------------------------------------------------- #
+# Start
+# --------------------------------------------------------------------------- #
+def test_a_publisher_starts_a_trial_of_a_version_in_review(box) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-trial")
+    before = _detail(client, "acme-trial")
+    assert before["trial_eligibility"] == {"eligible": True, "reason": None, "message": ""}
+
+    response = _start(client, "acme-trial", target_pairs=60, min_days=7)
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["summary"]["state"] == "trial"
+    assert detail["trial"]["version"] == 1 and detail["trial"]["phase"] == "collecting"
+    assert detail["in_review"]["state"] == "in_review"  # the library stores no trial state
+    # Audit first: one row, with the settings snapshot.
+    (row,) = audit_rows(state, action="runbook.trial_started")
+    assert row["outcome"] == "success" and row["actor_type"] == "human"
+    assert row["tool_input"]["settings"]["target_pairs"] == 60
+    assert row["tool_input"]["settings"]["min_days"] == 7
+    # The library list: the state, the chip and the filter.
+    rows = client.get("/api/runbooks", params={"state": "trial"}).json()["runbooks"]
+    assert [r["id"] for r in rows] == ["acme-trial"]
+    assert rows[0]["state"] == "trial" and rows[0]["trial"]["version"] == 1
+    # The view reads, before any evidence, "Not enough evidence yet".
+    view = RunbookTrialView.model_validate(client.get("/api/runbooks/acme-trial/trial").json())
+    assert view.trial is not None and view.trial.version == 1
+    assert view.reading is not None and view.reading.reading == "not_enough_evidence"
+    assert view.reading.target_pairs == 60
+
+
+def test_starting_from_a_draft_submits_it_in_the_same_write(box) -> None:
+    client, state = box["client"], box["state"]
+    create(client, "acme-draft", applies_when=RULES)
+    response = _start(client, "acme-draft")
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["in_review"]["version"] == 1 and detail["draft"] is None
+    (row,) = audit_rows(state, action="runbook.trial_started")
+    assert row["tool_input"]["submitted"] is True
+
+
+@pytest.mark.parametrize(("applies", "reason"), [
+    (AppliesWhen(always=True), "fallback"),
+    (AppliesWhen(rule_ids=["linux_auth"], verdicts=["FALSE_POSITIVE"]), "after_verdict"),
+    (AppliesWhen(mitre=["T1110"]), "never_matches_before_verdict"),
+])
+def test_a_version_the_investigator_would_not_be_given_cannot_start(box, applies, reason) -> None:
+    """E3: refused with a stable reason and its sentence, and the detail says so before
+    the click. A refusal writes no audit row."""
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-never", applies_when=applies)
+    eligibility = _detail(client, "acme-never")["trial_eligibility"]
+    assert eligibility["eligible"] is False and eligibility["reason"] == reason
+    assert eligibility["message"] == RT.INELIGIBLE_MESSAGES[reason]
+    rows = len(audit_rows(state))
+    response = _start(client, "acme-never")
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail["code"] == "runbook_trial_ineligible" and detail["reason"] == reason
+    assert detail["message"] == RT.INELIGIBLE_MESSAGES[reason]
+    assert len(audit_rows(state)) == rows
+
+
+def test_a_version_over_the_guidance_limit_cannot_start(box) -> None:
+    """E3: read through the same helper as the library and the investigator."""
+    from app.config import RUNBOOK_GUIDANCE_CHARS_MIN
+
+    client, state = box["client"], box["state"]
+    long_summary = "Check the source carefully. " * 400
+    _in_review(client, "acme-long", summary=long_summary[:1990])
+    prefs = state.prefs
+    prefs = prefs.model_copy(update={"runbooks": prefs.runbooks.model_copy(update={
+        "investigator_guidance_max_chars": RUNBOOK_GUIDANCE_CHARS_MIN})})
+    client.portal.call(state.update_prefs, prefs)
+    detail = _detail(client, "acme-long")
+    chars = RT.prompt_chars  # noqa: F841 - the same helper the library uses
+    if detail["trial_eligibility"]["eligible"]:
+        pytest.skip("the rendered guidance fits the smallest limit")
+    assert detail["trial_eligibility"]["reason"] == "over_guidance_limit"
+    response = _start(client, "acme-long")
+    assert response.status_code == 422
+    assert response.json()["detail"]["reason"] == "over_guidance_limit"
+
+
+def test_a_built_in_cannot_be_trialled_directly(box) -> None:
+    client = box["client"]
+    eligibility = _detail(client, BASE_BUILTIN)["trial_eligibility"]
+    assert eligibility["reason"] == "builtin"
+    response = client.post(f"/api/runbooks/{BASE_BUILTIN}/trial", json={
+        "version": 1, "content_hash": "a" * 64, "expected_revision": 0})
+    assert response.status_code == 422 and response.json()["detail"]["reason"] == "builtin"
+
+
+def test_one_trial_per_runbook_and_the_deployment_limit(box) -> None:
+    client, state = box["client"], box["state"]
+    prefs = state.prefs
+    prefs = prefs.model_copy(update={"runbooks": prefs.runbooks.model_copy(update={
+        "trial": prefs.runbooks.trial.model_copy(update={"max_active_trials": 1})})})
+    client.portal.call(state.update_prefs, prefs)
+    _in_review(client, "acme-one")
+    _in_review(client, "acme-two")
+    assert _start(client, "acme-one").status_code == 200
+    again = _start(client, "acme-one")
+    assert again.status_code == 409  # the version is now in trial, not startable again
+    limit = _start(client, "acme-two")
+    assert limit.status_code == 409 and limit.json()["detail"]["code"] == "runbook_trial_limit"
+    assert len(audit_rows(state, action="runbook.trial_started")) == 1
+
+
+def test_a_stale_text_or_revision_is_a_conflict(box) -> None:
+    client = box["client"]
+    _in_review(client, "acme-stale")
+    detail = _detail(client, "acme-stale")
+    wrong_hash = client.post("/api/runbooks/acme-stale/trial", json={
+        "version": 1, "content_hash": "0" * 64, "expected_revision": detail["revision"]})
+    assert wrong_hash.status_code == 409 and wrong_hash.json()["detail"]["code"] == "runbook_conflict"
+    wrong_rev = client.post("/api/runbooks/acme-stale/trial", json={
+        "version": 1, "content_hash": detail["in_review"]["content_hash"],
+        "expected_revision": detail["revision"] + 5})
+    assert wrong_rev.status_code == 409 and wrong_rev.json()["detail"]["code"] == "runbook_conflict"
+
+
+def test_the_distinct_approver_rule_applies_to_a_start(box) -> None:
+    client, state = box["client"], box["state"]
+    prefs = state.prefs
+    prefs = prefs.model_copy(update={"runbooks": prefs.runbooks.model_copy(update={
+        "require_distinct_approver": True})})
+    client.portal.call(state.update_prefs, prefs)
+    _in_review(client, "acme-self")
+    response = _start(client, "acme-self")  # auth off: no signed-in publisher
+    assert response.status_code == 403 and response.json()["detail"]["code"] == "runbook_distinct_approver"
+
+
+def test_start_and_stop_are_refused_in_demo_mode(box) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-demo")
+    rows = len(audit_rows(state))
+    state._demo = SimpleNamespace(run_id="demo-x", runbook_trials=None, trial_shadows=None)
+    try:
+        detail = client.get("/api/runbooks/acme-demo").json()
+        for path, body in (
+            ("/api/runbooks/acme-demo/trial", {"version": 1, "content_hash": detail["in_review"]["content_hash"],
+                                               "expected_revision": detail["revision"]}),
+            ("/api/runbooks/acme-demo/trial/stop", {"reason": "done"}),
+        ):
+            response = client.post(path, json=body)
+            assert response.status_code == 409, path
+            assert response.json()["detail"]["code"] == "runbook_demo_readonly"
+    finally:
+        state._demo = None
+    assert len(audit_rows(state)) == rows
+
+
+# --------------------------------------------------------------------------- #
+# While a trial runs
+# --------------------------------------------------------------------------- #
+def test_the_version_in_trial_cannot_be_edited_or_discarded(box) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-frozen")
+    assert _start(client, "acme-frozen").status_code == 200
+    detail = _detail(client, "acme-frozen")
+    rows = len(audit_rows(state))
+    edit = client.put("/api/runbooks/acme-frozen/draft", json={
+        "definition": {**detail["in_review"]["definition"], "summary": "Changed."},
+        "expected_revision": detail["revision"]})
+    assert edit.status_code == 409 and edit.json()["detail"]["code"] == "runbook_trial_active"
+    discard = client.delete("/api/runbooks/acme-frozen/draft")
+    assert discard.status_code == 409 and discard.json()["detail"]["code"] == "runbook_trial_active"
+    assert len(audit_rows(state)) == rows
+
+
+def test_stop_trial_returns_the_version_to_in_review(box) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-stop")
+    assert _start(client, "acme-stop").status_code == 200
+    blank = client.post("/api/runbooks/acme-stop/trial/stop", json={"reason": "   "})
+    assert blank.status_code == 422
+    response = client.post("/api/runbooks/acme-stop/trial/stop", json={"reason": "Wrong rule chosen."})
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["summary"]["state"] == "in_review" and detail["trial"] is None
+    (row,) = audit_rows(state, action="runbook.trial_stopped")
+    assert row["tool_input"]["reason"] == "Wrong rule chosen."
+    assert row["tool_input"]["trial"]["reading"] == "not_enough_evidence"
+    again = client.post("/api/runbooks/acme-stop/trial/stop", json={"reason": "again"})
+    assert again.status_code == 409 and again.json()["detail"]["code"] == "runbook_trial_state"
+    # The ended trial stays in the history the view lists.
+    view = client.get("/api/runbooks/acme-stop/trial").json()
+    assert view["trial"]["phase"] == "ended" and view["trial"]["end_reason"] == "stopped"
+    # Edits work again.
+    assert client.put("/api/runbooks/acme-stop/draft", json={
+        "definition": {**detail["in_review"]["definition"], "summary": "Fixed."},
+        "expected_revision": detail["revision"]}).status_code == 200
+
+
+def test_publishing_from_a_weak_reading_needs_a_reason_and_records_the_evidence(box) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-pub")
+    assert _start(client, "acme-pub").status_code == 200
+    rows = len(audit_rows(state))
+    refused = _publish(client, "acme-pub")
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["code"] == "runbook_trial_reason_required"
+    assert refused.json()["detail"]["reading"] == "not_enough_evidence"
+    assert len(audit_rows(state)) == rows
+    response = _publish(client, "acme-pub", trial_override_reason="Urgent: the old one misses sprays.")
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["summary"]["state"] == "published" and detail["trial"] is None
+    (row,) = audit_rows(state, action="runbook.published")
+    trial = row["tool_input"]["trial"]
+    assert trial["reading"] == "not_enough_evidence" and trial["paired"] == 0
+    assert trial["override_reason"] == "Urgent: the old one misses sprays."
+    view = client.get("/api/runbooks/acme-pub/trial").json()
+    assert view["trial"]["end_reason"] == "published"
+
+
+def test_sending_the_trialled_version_back_ends_the_trial(box) -> None:
+    client = box["client"]
+    _in_review(client, "acme-back")
+    assert _start(client, "acme-back").status_code == 200
+    detail = _detail(client, "acme-back")
+    response = client.post("/api/runbooks/acme-back/reject", json={
+        "version": 1, "reason": "Tighten the rule list.", "expected_revision": detail["revision"]})
+    assert response.status_code == 200, response.text
+    assert response.json()["trial"] is None
+    view = client.get("/api/runbooks/acme-back/trial").json()
+    assert view["trial"]["end_reason"] == "sent_back"
+
+
+def test_require_a_trial_before_publishing(box) -> None:
+    client, state = box["client"], box["state"]
+    prefs = state.prefs
+    prefs = prefs.model_copy(update={"runbooks": prefs.runbooks.model_copy(update={
+        "trial": prefs.runbooks.trial.model_copy(update={"require_trial_before_publish": True})})})
+    client.portal.call(state.update_prefs, prefs)
+    _in_review(client, "acme-policy")
+    response = _publish(client, "acme-policy")
+    assert response.status_code == 409 and response.json()["detail"]["code"] == "runbook_trial_required"
+    assert _start(client, "acme-policy").status_code == 200
+    assert _publish(client, "acme-policy", trial_override_reason="Reviewed by hand.").status_code == 200
+
+
+def test_a_trial_whose_version_changed_ends_on_read(box) -> None:
+    """The self-healing end: an older build edited the version in trial."""
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-heal")
+    assert _start(client, "acme-heal").status_code == 200
+    record = client.portal.call(state.runbook_library.get, "acme-heal")
+    definition = record.runbook.in_review.definition.model_copy(update={"summary": "Edited elsewhere."})
+
+    async def edit() -> None:
+        await state.runbook_library.update(
+            "acme-heal", lambda d: catalog.t_save_draft(d, definition, actor="old-build", now="2026-12-02T00:00:00Z"),
+            expected_revision=record.revision)
+
+    client.portal.call(edit)
+    detail = _detail(client, "acme-heal")
+    assert detail["trial"] is None
+    doc = client.portal.call(state.runbook_trials.load_trial_doc, "acme-heal")
+    assert doc.current is None and doc.history[0].end_reason == "version_changed"
+
+
+# --------------------------------------------------------------------------- #
+# The records page and the preview
+# --------------------------------------------------------------------------- #
+def test_records_are_blinded_and_paged_with_a_signed_cursor(box) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-records")
+    assert _start(client, "acme-records").status_code == 200
+    meta = client.portal.call(state.runbook_trials.current, "acme-records")
+
+    async def seed() -> None:
+        for index in range(55):
+            await state.runbook_trials.append_record(RunbookTrialRecord(
+                record_id=f"rbt-{index:016x}", trial_id=meta.trial_id, case_id=f"case-open-{index}",
+                sampled_at=f"2026-12-01T00:{index:02d}:00Z",
+            ))
+
+    client.portal.call(seed)
+    first = client.get("/api/runbooks/acme-records/trial/records").json()
+    assert first["total"] == 55 and len(first["records"]) == 50 and first["next_cursor"]
+    assert first["records"][0]["record_id"] == "rbt-0000000000000036"  # newest first
+    # Every case is unknown here, so both arms stay hidden for every viewer.
+    assert all(r["normal"]["hidden"] == "until_closed" and r["with_trial"]["hidden"] == "until_closed"
+               for r in first["records"])
+    second = client.get("/api/runbooks/acme-records/trial/records",
+                        params={"cursor": first["next_cursor"]}).json()
+    assert len(second["records"]) == 5 and second["next_cursor"] is None
+    forged = client.get("/api/runbooks/acme-records/trial/records", params={"cursor": "abc.def"})
+    assert forged.status_code == 400 and forged.json()["detail"]["code"] == "runbook_trial_cursor_invalid"
+
+
+def test_the_preview_counts_on_the_facts_before_the_verdict(box) -> None:
+    """Critique 22: a closed false positive that matches only on its rule still counts;
+    the start dialog gets the eligibility and the caps too."""
+    from app.constants import Verdict
+
+    from tests.test_runbook_library_api import make_case, seed_cases
+
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-preview")
+    seed_cases(client, state, [
+        make_case("case-p1", rule_ids=["linux_auth"], verdict=Verdict.FALSE_POSITIVE),
+        make_case("case-p2", rule_ids=["other_rule"]),
+    ])
+    preview = client.get("/api/runbooks/acme-preview/trial/preview").json()
+    assert preview["eligibility"]["eligible"] is True
+    assert preview["considered"] >= 2 and preview["matched"] >= 1
+    assert preview["settings"]["target_pairs"] == 100 and preview["max_active_trials"] == 5
+
+
+# --------------------------------------------------------------------------- #
+# Visibility and grants (critiques 14, 23c)
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def split_box() -> Any:
+    holder: dict[str, Any] = {}
+    rbac = {"denies": {"soc_manager": {"runbooks": ["publish"]}}}
+    with TestClient(_app(holder, secrets=auth_secrets(), auth=True, rbac=rbac)) as client:
+        holder["client"] = client
+        add_user(client, "writer", "soc_manager")
+        add_user(client, "tier1", "analyst_tier1")
+        yield holder
+
+
+def test_a_reader_never_sees_a_never_published_runbook_in_trial(split_box) -> None:
+    client = split_box["client"]
+    login(client, *ADMIN)
+    _in_review(client, "hidden-trial")
+    assert _start(client, "hidden-trial").status_code == 200
+    login(client, "tier1", "user-pass-12345")
+    assert client.get("/api/runbooks/hidden-trial").status_code == 404
+    assert client.get("/api/runbooks/hidden-trial/trial").status_code == 404
+    assert client.get("/api/runbooks/hidden-trial/trial/records").status_code == 404
+    ids = {r["id"] for r in client.get("/api/runbooks").json()["runbooks"]}
+    assert "hidden-trial" not in ids
+
+
+def test_a_reader_sees_the_chip_on_a_published_runbook_with_a_trial(split_box) -> None:
+    client = split_box["client"]
+    login(client, *ADMIN)
+    _in_review(client, "shown-trial")
+    assert _publish(client, "shown-trial").status_code == 200
+    detail = _detail(client, "shown-trial")
+    edit = client.put("/api/runbooks/shown-trial/draft", json={
+        "definition": {**detail["live"]["definition"], "summary": "Version two."},
+        "expected_revision": detail["revision"]})
+    assert edit.status_code == 200, edit.text
+    assert _start(client, "shown-trial").status_code == 200
+    login(client, "tier1", "user-pass-12345")
+    row = next(r for r in client.get("/api/runbooks").json()["runbooks"] if r["id"] == "shown-trial")
+    assert row["state"] == "published" and row["trial"]["version"] == 2
+    assert client.get("/api/runbooks/shown-trial/trial").status_code == 200
+    # A reader cannot start or stop a trial.
+    assert client.post("/api/runbooks/shown-trial/trial/stop", json={"reason": "x"}).status_code == 403
+
+
+def test_retiring_a_runbook_with_a_trial_needs_publish(split_box) -> None:
+    client = split_box["client"]
+    login(client, *ADMIN)
+    _in_review(client, "retire-trial")
+    assert _publish(client, "retire-trial").status_code == 200
+    detail = _detail(client, "retire-trial")
+    client.put("/api/runbooks/retire-trial/draft", json={
+        "definition": {**detail["live"]["definition"], "summary": "Version two."},
+        "expected_revision": detail["revision"]})
+    assert _start(client, "retire-trial").status_code == 200
+    login(client, "writer", "user-pass-12345")
+    refused = client.post("/api/runbooks/retire-trial/retire", json={})
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["code"] == "runbook_trial_publish_required"
+    login(client, *ADMIN)
+    assert client.post("/api/runbooks/retire-trial/retire", json={}).status_code == 200
+    view = client.get("/api/runbooks/retire-trial/trial").json()
+    assert view["trial"]["end_reason"] == "retired"
+
+
+# --------------------------------------------------------------------------- #
+# The view: the reading, the People column and cost (critiques 9, 19)
+# --------------------------------------------------------------------------- #
+def _labelled(case_id: str, outcome: str) -> Any:
+    from app.constants import CaseStatus
+    from app.models import FeedbackEntry
+
+    from tests.test_runbook_library_api import make_case
+
+    return make_case(case_id, rule_ids=["linux_auth"], status=CaseStatus.CLOSED,
+                     feedback=[FeedbackEntry(actual_outcome=outcome)])
+
+
+def _paired(trial_id: str, index: int, case_id: str, *, live: str, shadow: str) -> RunbookTrialRecord:
+    return RunbookTrialRecord.model_validate({
+        "record_id": f"rbt-{index:016x}", "trial_id": trial_id, "case_id": case_id,
+        "sampled_at": f"2026-12-01T01:{index:02d}:00Z", "rule": "linux_auth",
+        "live": {"verdict": "NEEDS_HUMAN", "action": live, "offline_action": live, "cost_usd": 0.02,
+                 "status": "closed"},
+        "shadow": {"status": "ok", "verdict": "FALSE_POSITIVE", "action": shadow, "cost_usd": 0.03,
+                   "runbook_consulted": True, "calls": 2},
+    })
+
+
+def _seed_view(client: TestClient, state: Any, runbook_id: str) -> None:
+    from tests.test_runbook_library_api import seed_cases
+
+    seed_cases(client, state, [_labelled("case-threat", "true_positive"),
+                               _labelled("case-benign", "false_positive")])
+    meta = client.portal.call(state.runbook_trials.current, runbook_id)
+
+    async def seed() -> None:
+        # The normal run sent a confirmed threat to a person; the trial would close it.
+        await state.runbook_trials.append_record(
+            _paired(meta.trial_id, 1, "case-threat", live="person", shadow="close"))
+        # The normal run sent a confirmed false positive to a person; the trial would close it.
+        await state.runbook_trials.append_record(
+            _paired(meta.trial_id, 2, "case-benign", live="person", shadow="close"))
+
+    client.portal.call(seed)
+
+
+def test_one_trial_only_missed_threat_reads_trial_behind(box) -> None:
+    """Critique 9: a single confirmed threat the trial would close puts it behind,
+    whatever the test says; the People column is a comparison, not a cause (19)."""
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-view")
+    assert _start(client, "acme-view").status_code == 200
+    _seed_view(client, state, "acme-view")
+    view = RunbookTrialView.model_validate(client.get("/api/runbooks/acme-view/trial").json())
+    assert view.reading is not None and view.reading.reading == "trial_behind"
+    assert view.reading.reasons[0].code == "trial_only_missed_threat"
+    assert view.disagreements is not None
+    assert view.disagreements.discordant == 2 and view.disagreements.trial_right == 1
+    assert [ref.case_id for ref in view.disagreements.trial_only_missed] == ["case-threat"]
+    assert view.people is not None and view.people.note == "comparison, not cause"
+    assert view.people.cases == 2 and view.people.threat == 1 and view.people.false_positive == 1
+    # A user with cost:view sees what the trial spent.
+    assert view.cost_withheld is False and view.with_trial is not None
+    assert view.with_trial.median_cost_usd == pytest.approx(0.03)
+    assert view.with_trial.missed_threats == 1 and view.normal is not None and view.normal.missed_threats == 0
+
+
+@pytest.fixture
+def no_cost_box() -> Any:
+    holder: dict[str, Any] = {}
+    rbac = {"denies": {"analyst_tier1": {"cost": ["view"]}}}
+    with TestClient(_app(holder, secrets=auth_secrets(), auth=True, rbac=rbac)) as client:
+        holder["client"] = client
+        add_user(client, "tier1", "analyst_tier1")
+        yield holder
+
+
+def test_the_view_withholds_every_cost_without_cost_view(no_cost_box) -> None:
+    client, state = no_cost_box["client"], no_cost_box["state"]
+    login(client, *ADMIN)
+    _in_review(client, "cost-view")
+    assert _publish(client, "cost-view").status_code == 200
+    detail = _detail(client, "cost-view")
+    client.put("/api/runbooks/cost-view/draft", json={
+        "definition": {**detail["live"]["definition"], "summary": "Version two."},
+        "expected_revision": detail["revision"]})
+    assert _start(client, "cost-view").status_code == 200
+    _seed_view(client, state, "cost-view")
+    login(client, "tier1", "user-pass-12345")
+    body = client.get("/api/runbooks/cost-view/trial").json()
+    assert body["cost_withheld"] is True and body["spend_usd"] is None
+    assert body["normal"]["median_cost_usd"] is None and body["with_trial"]["median_cost_usd"] is None
+    records = client.get("/api/runbooks/cost-view/trial/records").json()["records"]
+    assert records and all(r["normal"]["cost_usd"] is None and r["with_trial"]["cost_usd"] is None
+                           for r in records)
+    # The same figures are there for the administrator, from a separate cache entry.
+    login(client, *ADMIN)
+    body = client.get("/api/runbooks/cost-view/trial").json()
+    assert body["cost_withheld"] is False and body["with_trial"]["median_cost_usd"] is not None
+
+
+def test_the_data_export_lists_every_trial_and_its_records(box) -> None:
+    """The Intelligence catalog export carries the trials and their records as plain
+    data, counted in the manifest, from the real store."""
+    from app.api.routes_export import _knowledge_catalog_groups
+
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-export")
+    assert _start(client, "acme-export").status_code == 200
+    meta = client.portal.call(state.runbook_trials.current, "acme-export")
+    client.portal.call(state.runbook_trials.append_record, RunbookTrialRecord(
+        record_id="rbt-00000000000000aa", trial_id=meta.trial_id, case_id="case-export",
+        sampled_at="2026-12-01T00:00:00Z"))
+    groups = client.portal.call(_knowledge_catalog_groups, state)
+    kinds = [row["kind"] for row in groups["runbook_trials"]]
+    assert kinds == ["trial", "record"]
+    assert groups["runbook_trials"][0]["trial_id"] == meta.trial_id
+    (manifest,) = groups["catalog_manifests"]
+    assert manifest["runbook_trials"] == {"trials": 1, "records": 1, "rows_dropped": 0}

@@ -14807,6 +14807,210 @@
         "title": "RunbookSummary",
         "type": "object"
       },
+      "RunbookTrialArm": {
+        "description": "One column of the comparison: ``normal`` (the live run) or ``trial``. Shares are\nof the paired cases; agreement is with people's classification on the classified\npaired cases only. ``made_no_call`` counts classified cases where the arm's verdict\nwas \"needs a person\". Costs are ``None`` without ``cost:view``.",
+        "properties": {
+          "agreed_with_people": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "arm": {
+            "enum": [
+              "normal",
+              "trial"
+            ],
+            "title": "Arm",
+            "type": "string"
+          },
+          "left_for_person": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "made_no_call": {
+            "default": 0,
+            "title": "Made No Call",
+            "type": "integer"
+          },
+          "median_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Cost Usd"
+          },
+          "median_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds"
+          },
+          "missed_threats": {
+            "default": 0,
+            "title": "Missed Threats",
+            "type": "integer"
+          },
+          "right_calls": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "would_close": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "would_escalate": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          }
+        },
+        "required": [
+          "arm"
+        ],
+        "title": "RunbookTrialArm",
+        "type": "object"
+      },
+      "RunbookTrialCaseRef": {
+        "description": "A case named by a trial figure (only labelled, therefore classified, cases).",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_number": {
+            "default": "",
+            "title": "Case Number",
+            "type": "string"
+          },
+          "rule": {
+            "default": "",
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "RunbookTrialCaseRef",
+        "type": "object"
+      },
+      "RunbookTrialCounters": {
+        "description": "A trial's running counts: the cases its version matched (its population), the\ncases sampled, the records written, the records left out by reason, the matched\ncases not sampled by reason, and the operator days on which the trial's daily cap\nwas reached.",
+        "properties": {
+          "cap_days": {
+            "default": 0,
+            "title": "Cap Days",
+            "type": "integer"
+          },
+          "excluded": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Excluded",
+            "type": "object"
+          },
+          "population": {
+            "default": 0,
+            "title": "Population",
+            "type": "integer"
+          },
+          "recorded": {
+            "default": 0,
+            "title": "Recorded",
+            "type": "integer"
+          },
+          "sampled": {
+            "default": 0,
+            "title": "Sampled",
+            "type": "integer"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skipped",
+            "type": "object"
+          }
+        },
+        "title": "RunbookTrialCounters",
+        "type": "object"
+      },
+      "RunbookTrialDisagreements": {
+        "description": "Between the arms: the same verdict on ``same_verdict`` of ``paired``; a different\naction on ``discordant``; of those, people classified ``classified`` (the trial made\nthe right call ``trial_right`` times, the normal investigation ``normal_right``\ntimes), ``waiting`` can still get a label and ``unlabelled`` cannot (the case is\nclosed with no classification and no review pending). ``trial_only_missed`` lists\nthe cases the trial would close, the normal investigation did not, and people\nconfirmed as a threat. ``work_off_people``: cases the trial would close that the\nnormal investigation sent to a person, with how people classified them.",
+        "properties": {
+          "classified": {
+            "default": 0,
+            "title": "Classified",
+            "type": "integer"
+          },
+          "discordant": {
+            "default": 0,
+            "title": "Discordant",
+            "type": "integer"
+          },
+          "normal_right": {
+            "default": 0,
+            "title": "Normal Right",
+            "type": "integer"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "reviews_requested": {
+            "default": 0,
+            "title": "Reviews Requested",
+            "type": "integer"
+          },
+          "same_verdict": {
+            "default": 0,
+            "title": "Same Verdict",
+            "type": "integer"
+          },
+          "trial_only_missed": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialCaseRef"
+            },
+            "title": "Trial Only Missed",
+            "type": "array"
+          },
+          "trial_right": {
+            "default": 0,
+            "title": "Trial Right",
+            "type": "integer"
+          },
+          "unlabelled": {
+            "default": 0,
+            "title": "Unlabelled",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "work_off_people": {
+            "default": 0,
+            "title": "Work Off People",
+            "type": "integer"
+          },
+          "work_off_people_false_positive": {
+            "default": 0,
+            "title": "Work Off People False Positive",
+            "type": "integer"
+          },
+          "work_off_people_threat": {
+            "default": 0,
+            "title": "Work Off People Threat",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialDisagreements",
+        "type": "object"
+      },
       "RunbookTrialEligibility": {
         "description": "Whether a version can start a trial (Round 17). ``reason`` is a stable code and\n``message`` the plain sentence the Console shows before the click; a refused start\nanswers ``422 runbook_trial_ineligible`` with the same two.",
         "properties": {
@@ -14846,6 +15050,883 @@
           }
         },
         "title": "RunbookTrialEligibility",
+        "type": "object"
+      },
+      "RunbookTrialIncumbentRow": {
+        "description": "The comparison broken down by the guidance the normal investigation had.",
+        "properties": {
+          "discordant": {
+            "default": 0,
+            "title": "Discordant",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "none",
+              "earlier_version",
+              "other_runbook"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "normal_right": {
+            "default": 0,
+            "title": "Normal Right",
+            "type": "integer"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "trial_right": {
+            "default": 0,
+            "title": "Trial Right",
+            "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "RunbookTrialIncumbentRow",
+        "type": "object"
+      },
+      "RunbookTrialLookupTotals": {
+        "description": "The Lookup dry run over the trial: records with a dry run and counts by status.",
+        "properties": {
+          "empty": {
+            "default": 0,
+            "title": "Empty",
+            "type": "integer"
+          },
+          "error": {
+            "default": 0,
+            "title": "Error",
+            "type": "integer"
+          },
+          "not_applicable": {
+            "default": 0,
+            "title": "Not Applicable",
+            "type": "integer"
+          },
+          "ok": {
+            "default": 0,
+            "title": "Ok",
+            "type": "integer"
+          },
+          "partial": {
+            "default": 0,
+            "title": "Partial",
+            "type": "integer"
+          },
+          "records": {
+            "default": 0,
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialLookupTotals",
+        "type": "object"
+      },
+      "RunbookTrialMetaView": {
+        "description": "A trial as the trial view shows it (no record, no case).",
+        "properties": {
+          "content_hash": {
+            "default": "",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/RunbookTrialCounters"
+          },
+          "end_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Note"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "published",
+                  "stopped",
+                  "sent_back",
+                  "retired",
+                  "version_changed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "phase": {
+            "default": "collecting",
+            "enum": [
+              "collecting",
+              "complete",
+              "ended"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RunbookTrialSettings"
+          },
+          "started_at": {
+            "default": "",
+            "title": "Started At",
+            "type": "string"
+          },
+          "started_by": {
+            "default": "",
+            "title": "Started By",
+            "type": "string"
+          },
+          "trial_id": {
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trial_id",
+          "version"
+        ],
+        "title": "RunbookTrialMetaView",
+        "type": "object"
+      },
+      "RunbookTrialPeople": {
+        "description": "The People column: the paired cases the normal investigation left for a person\nor escalated, how people classified them, their median time to resolve, and how\noften each AI path's verdict matched people's call. A comparison, not a cause:\npeople saw the normal investigation's result, never the trial's.",
+        "properties": {
+          "cases": {
+            "default": 0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "classified": {
+            "default": 0,
+            "title": "Classified",
+            "type": "integer"
+          },
+          "false_positive": {
+            "default": 0,
+            "title": "False Positive",
+            "type": "integer"
+          },
+          "median_resolve_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Resolve Seconds"
+          },
+          "normal_matched": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "note": {
+            "const": "comparison, not cause",
+            "default": "comparison, not cause",
+            "title": "Note"
+          },
+          "resolved": {
+            "default": 0,
+            "title": "Resolved",
+            "type": "integer"
+          },
+          "threat": {
+            "default": 0,
+            "title": "Threat",
+            "type": "integer"
+          },
+          "trial_matched": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          }
+        },
+        "title": "RunbookTrialPeople",
+        "type": "object"
+      },
+      "RunbookTrialPreview": {
+        "description": "``GET /api/runbooks/{id}/trial/preview`` (Round 17, critique 22): what a trial of\n``version`` would sample, for the Start trial dialog. ``matched`` of ``considered``\nrecent cases (the last ``days`` days) would have been in its population on the\nfacts as they stood before the verdict, about ``per_day`` a day; ``at_least`` is\ntrue when the read was capped, so the counts are lower bounds. ``eligibility`` says\nwhether the version can start, and the settings and caps are what a start would\nsnapshot (``spend`` fields only with ``cost:view``).",
+        "properties": {
+          "active_trials": {
+            "default": 0,
+            "title": "Active Trials",
+            "type": "integer"
+          },
+          "at_least": {
+            "default": false,
+            "title": "At Least",
+            "type": "boolean"
+          },
+          "budget_headroom": {
+            "default": 0.8,
+            "title": "Budget Headroom",
+            "type": "number"
+          },
+          "considered": {
+            "default": 0,
+            "title": "Considered",
+            "type": "integer"
+          },
+          "daily_spend_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Spend Usd"
+          },
+          "days": {
+            "default": 30,
+            "title": "Days",
+            "type": "integer"
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/RunbookTrialEligibility"
+          },
+          "matched": {
+            "default": 0,
+            "title": "Matched",
+            "type": "integer"
+          },
+          "max_active_trials": {
+            "default": 5,
+            "title": "Max Active Trials",
+            "type": "integer"
+          },
+          "max_shadow_runs_per_day": {
+            "default": 100,
+            "title": "Max Shadow Runs Per Day",
+            "type": "integer"
+          },
+          "per_day": {
+            "default": 0.0,
+            "title": "Per Day",
+            "type": "number"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RunbookTrialSettings"
+          },
+          "trials_enabled": {
+            "default": true,
+            "title": "Trials Enabled",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RunbookTrialPreview",
+        "type": "object"
+      },
+      "RunbookTrialReadingReason": {
+        "description": "One reason behind the reading, as a stable code with the numbers it compares\n(``have`` against ``need``), so the Console words the sentence.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "have": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Have"
+          },
+          "need": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "RunbookTrialReadingReason",
+        "type": "object"
+      },
+      "RunbookTrialReadingView": {
+        "description": "The verdict line: the reading, its reasons, the progress toward the target and\nthe days running against the minimum.",
+        "properties": {
+          "alpha": {
+            "default": 0.01,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "days_running": {
+            "default": 0,
+            "title": "Days Running",
+            "type": "integer"
+          },
+          "interim": {
+            "default": true,
+            "title": "Interim",
+            "type": "boolean"
+          },
+          "min_days": {
+            "default": 14,
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "reading": {
+            "default": "not_enough_evidence",
+            "enum": [
+              "trial_behind",
+              "not_enough_evidence",
+              "trial_ahead",
+              "no_clear_difference"
+            ],
+            "title": "Reading",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialReadingReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "target_pairs": {
+            "default": 100,
+            "title": "Target Pairs",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialReadingView",
+        "type": "object"
+      },
+      "RunbookTrialRecordArmView": {
+        "description": "One arm of a record as the records table shows it. ``hidden`` is\n``until_closed`` while the case is open and has no confirmed outcome, for every\nviewer: the verdict, the action and the status are then withheld (blinding).",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "close",
+                  "escalate",
+                  "person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "const": "until_closed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "title": "RunbookTrialRecordArmView",
+        "type": "object"
+      },
+      "RunbookTrialRecordView": {
+        "description": "One record, blinded (``engine.runbook_trial_stats.blind``).",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_number": {
+            "default": "",
+            "title": "Case Number",
+            "type": "string"
+          },
+          "excluded": {
+            "default": false,
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "policy_drift",
+                  "trial_lost_match",
+                  "lost_on_restart",
+                  "failed",
+                  "timeout",
+                  "budget",
+                  "kill_switch",
+                  "spend_cap",
+                  "headroom",
+                  "reset",
+                  "trial_ended"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclusion Reason"
+          },
+          "incumbent_kind": {
+            "default": "none",
+            "enum": [
+              "none",
+              "earlier_version",
+              "other_runbook"
+            ],
+            "title": "Incumbent Kind",
+            "type": "string"
+          },
+          "normal": {
+            "$ref": "#/components/schemas/RunbookTrialRecordArmView"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "enum": [
+                  "false_positive",
+                  "true_positive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "review_requested": {
+            "default": false,
+            "title": "Review Requested",
+            "type": "boolean"
+          },
+          "rule": {
+            "default": "",
+            "title": "Rule",
+            "type": "string"
+          },
+          "sampled_at": {
+            "default": "",
+            "title": "Sampled At",
+            "type": "string"
+          },
+          "with_trial": {
+            "$ref": "#/components/schemas/RunbookTrialRecordArmView"
+          }
+        },
+        "required": [
+          "record_id",
+          "case_id"
+        ],
+        "title": "RunbookTrialRecordView",
+        "type": "object"
+      },
+      "RunbookTrialRecordsPage": {
+        "description": "``GET /api/runbooks/{id}/trial/records``: 50 blinded records a page, newest\nfirst, with a signed cursor.",
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialRecordView"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialRecordsPage",
+        "type": "object"
+      },
+      "RunbookTrialRuleRow": {
+        "description": "One rule identity (untrusted text) among the top 10 by paired cases.",
+        "properties": {
+          "discordant": {
+            "default": 0,
+            "title": "Discordant",
+            "type": "integer"
+          },
+          "normal_right": {
+            "default": 0,
+            "title": "Normal Right",
+            "type": "integer"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "trial_right": {
+            "default": 0,
+            "title": "Trial Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rule"
+        ],
+        "title": "RunbookTrialRuleRow",
+        "type": "object"
+      },
+      "RunbookTrialSeparate": {
+        "description": "What is shown apart from the test: pairs the runbook could not change (the\nrouter's benign shortcut), pairs whose separate investigation never consulted the\nrunbook, records still running, and records left out by reason.",
+        "properties": {
+          "excluded": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Excluded",
+            "type": "object"
+          },
+          "identical_by_construction": {
+            "default": 0,
+            "title": "Identical By Construction",
+            "type": "integer"
+          },
+          "not_consulted": {
+            "default": 0,
+            "title": "Not Consulted",
+            "type": "integer"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialSeparate",
+        "type": "object"
+      },
+      "RunbookTrialSettings": {
+        "description": "The settings snapshotted on a trial when it starts (a later settings change\napplies to new trials, except ``runbooks.trial.enabled``, which pauses every one).\n``sample_rate`` ``None`` is automatic (aimed at ``max_cases_per_day``).",
+        "properties": {
+          "disagreement_review": {
+            "default": true,
+            "title": "Disagreement Review",
+            "type": "boolean"
+          },
+          "lookup_dry_run": {
+            "default": true,
+            "title": "Lookup Dry Run",
+            "type": "boolean"
+          },
+          "max_cases_per_day": {
+            "default": 20,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Cases Per Day",
+            "type": "integer"
+          },
+          "max_days": {
+            "default": 90,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "min_days": {
+            "default": 14,
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          },
+          "target_pairs": {
+            "default": 100,
+            "maximum": 2000.0,
+            "minimum": 30.0,
+            "title": "Target Pairs",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialSettings",
+        "type": "object"
+      },
+      "RunbookTrialShare": {
+        "description": "``count`` of ``of``. ``rate`` and its Wilson 95% ``interval`` (``[low, high]``)\nare given only from ``minimum`` cases: no rate without its n, and none below 30.",
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval"
+          },
+          "minimum": {
+            "default": 30,
+            "title": "Minimum",
+            "type": "integer"
+          },
+          "of": {
+            "default": 0,
+            "title": "Of",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "title": "RunbookTrialShare",
+        "type": "object"
+      },
+      "RunbookTrialStartBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/runbooks/{id}/trial`` (Round 17): start a trial of the version in\nreview (or of a draft, which the start submits first), bound to the reviewed text\nlike a publish. ``target_pairs`` and ``min_days`` default to the settings.",
+        "properties": {
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "min_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Days"
+          },
+          "target_pairs": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pairs"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "content_hash",
+          "expected_revision"
+        ],
+        "title": "RunbookTrialStartBody",
+        "type": "object"
+      },
+      "RunbookTrialStopBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/runbooks/{id}/trial/stop`` (Round 17): end the trial with a reason;\nthe version returns to In review.",
+        "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "reason": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RunbookTrialStopBody",
         "type": "object"
       },
       "RunbookTrialSummary": {
@@ -14925,6 +16006,206 @@
           "version"
         ],
         "title": "RunbookTrialSummary",
+        "type": "object"
+      },
+      "RunbookTrialTest": {
+        "description": "The paired test on the classified decision-discordant pairs: exact two-sided\nMcNemar on ``(b, c)`` (``b`` normal right, ``c`` trial right), the\ncontinuity-corrected chi-square beside it, and the threshold in force (the stricter\ninterim one before ``target_pairs``).",
+        "properties": {
+          "alpha": {
+            "default": 0.01,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "b": {
+            "default": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "c": {
+            "default": 0,
+            "title": "C",
+            "type": "integer"
+          },
+          "chi2_corrected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chi2 Corrected"
+          },
+          "interim": {
+            "default": true,
+            "title": "Interim",
+            "type": "boolean"
+          },
+          "p_exact": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Exact"
+          },
+          "significant": {
+            "default": false,
+            "title": "Significant",
+            "type": "boolean"
+          }
+        },
+        "title": "RunbookTrialTest",
+        "type": "object"
+      },
+      "RunbookTrialView": {
+        "description": "``GET /api/runbooks/{id}/trial``: the current or last trial with its reading,\nboth arms, the disagreements and the test, the People column, the incumbent and\nper-rule breakdowns, the Lookup dry run, what is shown apart, and the last five\ntrials. ``cost_withheld`` is true (and every cost ``None``) without ``cost:view``.",
+        "properties": {
+          "cost_withheld": {
+            "default": false,
+            "title": "Cost Withheld",
+            "type": "boolean"
+          },
+          "disagreements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialDisagreements"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "default": "",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "incumbents": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialIncumbentRow"
+            },
+            "title": "Incumbents",
+            "type": "array"
+          },
+          "lookups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialLookupTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialPeople"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per_rule": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialRuleRow"
+            },
+            "title": "Per Rule",
+            "type": "array"
+          },
+          "previous": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialSummary"
+            },
+            "title": "Previous",
+            "type": "array"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialReadingView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runbook_id": {
+            "title": "Runbook Id",
+            "type": "string"
+          },
+          "separate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialSeparate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spend_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Usd"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialMetaView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "with_trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runbook_id"
+        ],
+        "title": "RunbookTrialView",
         "type": "object"
       },
       "RunbookValidation": {
@@ -32919,6 +34200,258 @@
           }
         },
         "summary": "Submit Runbook"
+      }
+    },
+    "/api/runbooks/{runbook_id}/trial": {
+      "get": {
+        "description": "The current or last trial of a runbook and its reading.",
+        "operationId": "get_trial_api_runbooks__runbook_id__trial_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookTrialView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trial"
+      },
+      "post": {
+        "description": "Start a trial of the version in review (or of a draft, which the start sends for\nreview in the same write). Refused, with no audit row, in Demo Mode, on a built-in,\non a stale revision or text, on a version the investigator would not be given\n(``422 runbook_trial_ineligible`` with the reason and its sentence), when the\npublisher wrote the version and a second approver is required, when the runbook\nalready has a trial, and at ``max_active_trials``.",
+        "operationId": "start_trial_api_runbooks__runbook_id__trial_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunbookTrialStartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Trial"
+      }
+    },
+    "/api/runbooks/{runbook_id}/trial/preview": {
+      "get": {
+        "description": "What a trial of the working version would sample: the cases of the last 30 days\nthat the version would have guided on the facts as they stood before their verdict\n(at least, when the read was capped), whether it can start and why not, and the\nsettings a start would snapshot.",
+        "operationId": "get_trial_preview_api_runbooks__runbook_id__trial_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookTrialPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trial Preview"
+      }
+    },
+    "/api/runbooks/{runbook_id}/trial/records": {
+      "get": {
+        "description": "The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a\npage, blinded: both arms read \"Hidden until the case is closed\" while the case is\nopen and unclassified, for every viewer.",
+        "operationId": "get_trial_records_api_runbooks__runbook_id__trial_records_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trial_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trial Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookTrialRecordsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trial Records"
+      }
+    },
+    "/api/runbooks/{runbook_id}/trial/stop": {
+      "post": {
+        "description": "Stop the running trial with a reason; the version stays In review, ready to be\npublished or sent back. The final figures are recorded on the audit row.",
+        "operationId": "stop_trial_api_runbooks__runbook_id__trial_stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunbookTrialStopBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Trial"
       }
     },
     "/api/runbooks/{runbook_id}/versions/{version}": {

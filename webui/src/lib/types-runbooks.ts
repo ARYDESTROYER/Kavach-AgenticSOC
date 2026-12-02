@@ -1028,7 +1028,8 @@ export type RunbookTrialExclusion =
   | 'kill_switch'
   | 'spend_cap'
   | 'headroom'
-  | 'reset';
+  | 'reset'
+  | 'trial_ended';
 export type RunbookTrialIncumbentKind = 'none' | 'earlier_version' | 'other_runbook';
 
 /** Whether a version can start a trial, with the sentence shown before the click. */
@@ -1272,6 +1273,30 @@ export interface RunbookTrialRecordsPage {
   records: RunbookTrialRecordView[];
   total: number;
   next_cursor: string | null;
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/preview` (`cases:read`, and `runbooks:manage` or `runbooks:publish`):
+ * what a trial of `version` would sample, for the Start trial dialog. `matched` of `considered`
+ * cases from the last `days` days would have been in its population on the facts as they stood
+ * before the verdict, about `per_day` a day; `at_least` marks lower bounds from a capped read.
+ * `daily_spend_usd` is null without `cost:view`.
+ */
+export interface RunbookTrialPreview {
+  version: number;
+  considered: number;
+  matched: number;
+  days: number;
+  per_day: number;
+  at_least: boolean;
+  eligibility: RunbookTrialEligibility;
+  settings: RunbookTrialSettings;
+  max_shadow_runs_per_day: number;
+  daily_spend_usd: number | null;
+  budget_headroom: number;
+  active_trials: number;
+  max_active_trials: number;
+  trials_enabled: boolean;
 }
 
 /** `POST /api/runbooks/{id}/trial`. */

@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 307 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 311 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -235,7 +235,7 @@ holder of `runbooks:manage` or `runbooks:publish`; for anyone else it does not e
 
 | Operation | Contract |
 | --- | --- |
-| `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see. `prompt_budget` is the investigator guidance limit in force (`runbooks.investigator_guidance_max_chars`); each Published row carries `prompt_chars` (its live version's guidance length) and `over_guidance_budget` (over that limit, so it guides people only; never set for a fallback). The library's `over_guidance_budget` counts the Published runbooks over that limit, or over `guidance_budget` (3,000 to 30,000, the Settings preview) when one is given; the rows always use the limit in force |
+| `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `trial`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see. `prompt_budget` is the investigator guidance limit in force (`runbooks.investigator_guidance_max_chars`); each Published row carries `prompt_chars` (its live version's guidance length) and `over_guidance_budget` (over that limit, so it guides people only; never set for a fallback). The library's `over_guidance_budget` counts the Published runbooks over that limit, or over `guidance_budget` (3,000 to 30,000, the Settings preview) when one is given; the rows always use the limit in force |
 | `GET /api/runbooks/metrics?window=` | Runs, completion times, skipped steps, coverage of cases that needed a person, rules with no runbook, and the with and without cohorts (a comparison, not a cause). Also needs `cases:read`. Each figure states its population; `partial` marks a lower bound. `400 runbook_window_invalid` for a window it cannot read |
 | `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length (`prompt_chars`) against the limit in force (`prompt_budget`, the setting `runbooks.investigator_guidance_max_chars`). Writes nothing |
 | `POST /api/runbooks/match-preview` | Which of the last 500 cases of the last 30 days a definition (or a stored runbook, by `id`) would get, where another runbook wins, and the near misses. Also needs `cases:read`. Attaches nothing |
@@ -248,9 +248,9 @@ holder of `runbooks:manage` or `runbooks:publish`; for anyone else it does not e
 | `DELETE /api/runbooks/{id}/draft?expected_revision=` | Discard the draft or the version in review. A runbook that was never published disappears; published history is never deleted |
 | `POST /api/runbooks/{id}/duplicate` | Copy a built-in or operator runbook into a new draft (`<id>-custom`). A built-in's copy replaces the built-in for matching once it is Published |
 | `POST /api/runbooks/{id}/submit` | `{version, expected_revision?}`: send a valid draft for review |
-| `POST /api/runbooks/{id}/publish` | `{version, expected_revision, content_hash?}`: make that version live. The revision (and the content hash, when sent) is the one the publisher reviewed, so text changed since is never published unseen (`409 runbook_conflict`). No fresh sign-in is needed |
-| `POST /api/runbooks/{id}/reject` | `{version, reason, expected_revision?}`: send a version in review back to draft; a missing or blank reason is `422 runbook_invalid` |
-| `POST /api/runbooks/{id}/retire` | Retire the live version: it stops matching and stops guiding the investigator; runs that use it keep working |
+| `POST /api/runbooks/{id}/publish` | `{version, expected_revision, content_hash?, trial_override_reason?}`: make that version live. The revision (and the content hash, when sent) is the one the publisher reviewed, so text changed since is never published unseen (`409 runbook_conflict`). No fresh sign-in is needed. Publishing a version in trial ends the trial; when its reading is "Not enough evidence yet" or "Trial behind", a `trial_override_reason` is required (`422 runbook_trial_reason_required`), and the publish row records the trial's evidence and the reason. With `runbooks.trial.require_trial_before_publish` on, an operator version can be published only from a trial (`409 runbook_trial_required`) |
+| `POST /api/runbooks/{id}/reject` | `{version, reason, expected_revision?}`: send a version in review back to draft; a missing or blank reason is `422 runbook_invalid`. Sending back a version in trial ends the trial |
+| `POST /api/runbooks/{id}/retire` | Retire the live version: it stops matching and stops guiding the investigator; runs that use it keep working. While a trial runs, retiring ends it and needs `runbooks:publish` (`403 runbook_trial_publish_required`) |
 | `POST /api/runbooks/{id}/restore` | Republish the last live version of a retired runbook (`runbooks:publish`) |
 | `POST /api/runbooks/{id}/reviewed` | Mark reviewed: records the reviewer and the time without a new version |
 | `POST /api/runbooks/{id}/versions/{n}/restore` | A new draft from an earlier version (`runbooks:manage`); audited as a draft change, never as `runbook.restored` |
@@ -267,6 +267,30 @@ codes: `413 runbook_body_too_large` (a body over 5 MiB), `422 runbook_invalid` (
 runbook_state` (a transition that does not apply), `409 runbook_limit`, `503
 runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics and the
 match preview while row-level data scope is on.
+
+### Trials
+
+A trial runs a version that is in review in a separate investigation beside the normal
+one, on a sample of the new cases it would guide once published, and compares what
+Agentic SOC would do with each. It never changes a case, a verdict or what Agentic SOC
+decides. See [Runbook trials](../intelligence/runbooks.md#trials).
+
+| Operation | Contract |
+| --- | --- |
+| `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write |
+| `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). Both arms read `hidden: until_closed` while the case is open and unclassified, for every viewer |
+| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, and the settings a start would snapshot. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
+| `POST /api/runbooks/{id}/trial` | `{version, content_hash, expected_revision, target_pairs?, min_days?}` (`runbooks:publish`): start a trial of the version in review, or of a draft, which the start sends for review in the same write. A version the investigator would not be given cannot start: `422 runbook_trial_ineligible` with `reason` (`fallback`, `after_verdict`, `never_matches_before_verdict`, `over_guidance_limit`, `invalid`, `builtin`, `guidance_off`, `trials_off`, ...) and the sentence. Also `409 runbook_trial_state` (a trial is already running), `409 runbook_trial_limit` (`runbooks.trial.max_active_trials`), `403 runbook_distinct_approver`, `409 runbook_conflict` |
+| `POST /api/runbooks/{id}/trial/stop` | `{reason, expected_revision?}` (`runbooks:publish`): stop the trial; the version stays In review. `409 runbook_trial_state` when no trial runs |
+
+While a trial runs, its version cannot be edited or discarded (`409
+runbook_trial_active`: stop the trial to edit it). A trial whose version changed by other
+means ends on the next read (`version_changed`). A viewer without `runbooks:manage` or
+`runbooks:publish` never sees a runbook that was never published, nor its trial (`404`).
+Start and stop are audited first (`runbook.trial_started`, `runbook.trial_stopped`); every
+separate investigation writes one `runbook.trial_shadow_run` row and one
+`runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model
+calls are on the `runbook_trial` usage surface.
 
 ### Runs on cases
 

@@ -4748,6 +4748,36 @@
    "console": []
   },
   {
+   "id": "intelligence/runbooks#trials:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "trials",
+   "heading": "Trials",
+   "text": "A trial measures what a new version would change before you publish it. It runs the\nversion's guidance in a separate investigation beside the normal one, on a sample of the\nnew cases it would guide once published, and compares what Agentic SOC would do with each.\nIt never changes a case, a verdict or what Agentic SOC decides, and it measures the AI\ninvestigation only: the steps people follow are measured after you publish.",
+   "console": [
+    "settings:runbooks"
+   ]
+  },
+  {
+   "id": "intelligence/runbooks#trials:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "trials",
+   "heading": "Trials",
+   "text": "- **Start trial** (`runbooks:publish`) works on a version in review, or a draft, which it\n  sends for review first. A version the investigator would not be given cannot start a\n  trial, and the editor says why before you click: a fallback (**Applies when: always**), a\n  runbook that applies only after the verdict (it names a verdict or a case status), one that\n  names techniques or tags but no rule, one over the investigator guidance limit, or one\n  with problems to fix. Built-ins are trialled through a copy (**Duplicate to customise**).\n- While a trial runs its version cannot be edited; **Stop trial** returns it to In review.\n  **Publish** from a trial records the trial's evidence; when the reading is **Not enough\n  evidence yet** or **Trial behind**, you give a reason. Sending the version back or\n  retiring the runbook ends the trial too.\n- Only first investigations of new cases are sampled, at most a set number a day, and no\n  separate investigation starts once the day's AI spend reaches the budget headroom or the\n  trials' own daily cap (**Settings → Integrations → Runbooks**, `runbooks.trial`). Its\n  model calls appear on the **Runbook trial** line of the Cost page.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue, without being told why.",
+   "console": [
+    "settings:runbooks"
+   ]
+  },
+  {
+   "id": "intelligence/runbooks#trials:2",
+   "page": "intelligence/runbooks.md",
+   "anchor": "trials",
+   "heading": "Trials",
+   "text": "The trial page reads **Trial ahead**, **No clear difference**, **Trial behind** or **Not\nenough evidence yet**, with the number of paired cases and the progress toward the target.\nBoth answers on a sampled case stay hidden until the case is closed or classified.",
+   "console": [
+    "settings:runbooks"
+   ]
+  },
+  {
    "id": "intelligence/runbooks#the-built-in-library:0",
    "page": "intelligence/runbooks.md",
    "anchor": "the-built-in-library",

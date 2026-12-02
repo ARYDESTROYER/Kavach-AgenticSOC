@@ -159,6 +159,11 @@ async def reset_service(
     attempted: list[str] = []
     failed: list[str] = []
 
+    # Round 17 (runbook trials, critique 18): cancel every queued and running separate
+    # investigation first, so none of them writes a record after the trial store is
+    # cleared below (each holds a copy of a case this reset removes).
+    await _cancel_trial_shadows(app_state)
+
     # ---- Tier 1: cases + case-adjacent KV + live-tail rings (all tiers). ---------
     attempted.append("cases")
     n, cases_ok = await _clear_cases(
@@ -558,6 +563,27 @@ async def _clear_runbook_runs(app_state: Any) -> tuple[int, bool]:
     except Exception as exc:  # noqa: BLE001 - reported; the cases reset continues
         logger.warning("runbook run clear failed (%s); cleared %d so far", exc, removed)
         return removed, False
+
+
+async def _cancel_trial_shadows(app_state: Any) -> int:
+    """Cancel the real (and the active Demo) runbook trial work. Best effort: returns
+    how many tasks were cancelled."""
+    cancelled = 0
+    seen: set[int] = set()
+    for name in ("real_trial_shadows", "trial_shadows"):
+        try:
+            service = getattr(app_state, name, None)
+        except Exception:  # noqa: BLE001 - a property that cannot build has nothing to cancel
+            service = None
+        cancel = getattr(service, "cancel_all", None)
+        if service is None or id(service) in seen or not callable(cancel):
+            continue
+        seen.add(id(service))
+        try:
+            cancelled += int(await cancel() or 0)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("runbook trial work not cancelled (%s); continuing", exc)
+    return cancelled
 
 
 async def _clear_runbook_trials(app_state: Any) -> tuple[int, bool]:

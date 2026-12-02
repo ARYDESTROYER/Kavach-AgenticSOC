@@ -6319,10 +6319,11 @@ RunbookTrialShadowStatus = Literal[
 #: ``lost_on_restart``: the process restarted before it ran; ``failed``, ``timeout``,
 #: ``budget`` and ``kill_switch``: the separate investigation ended that way;
 #: ``spend_cap`` and ``headroom``: refused before any provider call; ``reset``: a cases
-#: or factory reset ran while it was queued.
+#: or factory reset ran while it was queued; ``trial_ended``: the trial ended (stopped,
+#: published, sent back) while the case waited, so nothing was spent on it.
 RunbookTrialExclusion = Literal[
     "policy_drift", "trial_lost_match", "lost_on_restart", "failed", "timeout", "budget",
-    "kill_switch", "spend_cap", "headroom", "reset",
+    "kill_switch", "spend_cap", "headroom", "reset", "trial_ended",
 ]
 #: Which guidance the normal investigation had: none, an earlier version of the same
 #: runbook, or another runbook.
@@ -6724,6 +6725,31 @@ class RunbookTrialRecordView(BaseModel):
     exclusion_reason: RunbookTrialExclusion | None = None
 
 
+class RunbookTrialPreview(BaseModel):
+    """``GET /api/runbooks/{id}/trial/preview`` (Round 17, critique 22): what a trial of
+    ``version`` would sample, for the Start trial dialog. ``matched`` of ``considered``
+    recent cases (the last ``days`` days) would have been in its population on the
+    facts as they stood before the verdict, about ``per_day`` a day; ``at_least`` is
+    true when the read was capped, so the counts are lower bounds. ``eligibility`` says
+    whether the version can start, and the settings and caps are what a start would
+    snapshot (``spend`` fields only with ``cost:view``)."""
+
+    version: int
+    considered: int = 0
+    matched: int = 0
+    days: int = 30
+    per_day: float = 0.0
+    at_least: bool = False
+    eligibility: RunbookTrialEligibility = Field(default_factory=RunbookTrialEligibility)
+    settings: RunbookTrialSettings = Field(default_factory=RunbookTrialSettings)
+    max_shadow_runs_per_day: int = 100
+    daily_spend_usd: float | None = None
+    budget_headroom: float = 0.8
+    active_trials: int = 0
+    max_active_trials: int = 5
+    trials_enabled: bool = True
+
+
 class RunbookTrialRecordsPage(BaseModel):
     """``GET /api/runbooks/{id}/trial/records``: 50 blinded records a page, newest
     first, with a signed cursor."""
@@ -6731,7 +6757,6 @@ class RunbookTrialRecordsPage(BaseModel):
     records: list[RunbookTrialRecordView] = Field(default_factory=list)
     total: int = 0
     next_cursor: str | None = None
-
 
 
 def _json_text_chars(value: Any) -> int:

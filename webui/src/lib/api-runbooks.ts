@@ -32,6 +32,7 @@ import type {
   RunbookStepDraftResult,
   RunbookStepUpdate,
   RunbookSuggestion,
+  RunbookTrialPreview,
   RunbookTrialRecordsPage,
   RunbookTrialStartBody,
   RunbookTrialStopBody,
@@ -332,6 +333,15 @@ export function getRunbookTrialRecords(
   signal?: AbortSignal,
 ): Promise<RunbookTrialRecordsPage> {
   return request<RunbookTrialRecordsPage>('GET', `runbooks/${id(runbookId)}/trial/records`, { query, signal });
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/preview` (`cases:read`, and `runbooks:manage` or
+ * `runbooks:publish`): the expected sample, eligibility, settings and caps a trial of the working
+ * version would start with.
+ */
+export function getRunbookTrialPreview(runbookId: string, signal?: AbortSignal): Promise<RunbookTrialPreview> {
+  return request<RunbookTrialPreview>('GET', `runbooks/${id(runbookId)}/trial/preview`, { signal });
 }
 
 /** `POST /api/runbooks/{id}/trial` (`runbooks:publish`): start a trial of the version in review. */

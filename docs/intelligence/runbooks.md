@@ -310,6 +310,35 @@ you work on it as usual. Restoring a version as a draft from **History** is how 
 retired runbook's next version: the draft waits beside the retired version until someone with
 `runbooks:publish` restores the runbook.
 
+## Trials
+
+A trial measures what a new version would change before you publish it. It runs the
+version's guidance in a separate investigation beside the normal one, on a sample of the
+new cases it would guide once published, and compares what Agentic SOC would do with each.
+It never changes a case, a verdict or what Agentic SOC decides, and it measures the AI
+investigation only: the steps people follow are measured after you publish.
+
+- **Start trial** (`runbooks:publish`) works on a version in review, or a draft, which it
+  sends for review first. A version the investigator would not be given cannot start a
+  trial, and the editor says why before you click: a fallback (**Applies when: always**), a
+  runbook that applies only after the verdict (it names a verdict or a case status), one that
+  names techniques or tags but no rule, one over the investigator guidance limit, or one
+  with problems to fix. Built-ins are trialled through a copy (**Duplicate to customise**).
+- While a trial runs its version cannot be edited; **Stop trial** returns it to In review.
+  **Publish** from a trial records the trial's evidence; when the reading is **Not enough
+  evidence yet** or **Trial behind**, you give a reason. Sending the version back or
+  retiring the runbook ends the trial too.
+- Only first investigations of new cases are sampled, at most a set number a day, and no
+  separate investigation starts once the day's AI spend reaches the budget headroom or the
+  trials' own daily cap (**Settings → Integrations → Runbooks**, `runbooks.trial`). Its
+  model calls appear on the **Runbook trial** line of the Cost page.
+- When the normal investigation closed a case and the trial would not have, a person may be
+  asked to review it in the auto-close review queue, without being told why.
+
+The trial page reads **Trial ahead**, **No clear difference**, **Trial behind** or **Not
+enough evidence yet**, with the number of paired cases and the progress toward the target.
+Both answers on a sampled case stay hidden until the case is closed or classified.
+
 ## The built-in library
 
 Twelve runbooks ship with Agentic SOC and are updated with its releases: phishing, malware

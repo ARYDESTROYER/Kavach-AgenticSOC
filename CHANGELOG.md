@@ -31,6 +31,35 @@ History is reconstructed from `git log`.
   case is open). The two McNemar functions moved to `engine/stats.py` unchanged; a replay
   result is byte-identical. The audit catalog names the trial actions and the
   `runbook_trial` actor, an agent that Team activity never counts.
+- **Runbook trials run, and a publisher can start, read and end one** (Round 17,
+  R17-TRIAL part 2). After a case's first investigation is saved and decided, a sampled
+  case of a running trial gets a separate investigation with the trial version's guidance,
+  on an isolated stack beside the live one: its own case store, audit trail and event bus,
+  a retrieval view that leaves out the trialled runbook, and the live connector anchored to
+  the live run's start. It never writes the live case, its trace, usage or history, and it
+  never changes a decision (`decide()` and `engine/risk.py` unchanged). Every model call
+  goes through the one gateway on its own `runbook_trial` usage surface, counts inside the
+  daily AI budget, stops at 80% of it and at the trial's own daily cap, and is refused
+  before the call once a cap is reached. Each step of the separate investigation and the
+  run itself are audited append-only (a query is recorded by its hash, never its text). A
+  case the router already found benign is an identical pair at no cost. A cases reset
+  cancels queued work, a restart leaves an in-flight case out as lost, and Demo Mode pauses
+  real trials. When the trial would not close a case that Agentic SOC closed automatically,
+  a blind review is requested in the auto-close review queue. New routes:
+  `GET /api/runbooks/{id}/trial` (the reading, both arms, the disagreements, the People
+  column, by incumbent and by rule; costs only with `cost:view`),
+  `GET /api/runbooks/{id}/trial/records` (blinded while a case is open, 50 a page, signed
+  cursor), `GET /api/runbooks/{id}/trial/preview`, `POST /api/runbooks/{id}/trial` (Start
+  trial) and `POST /api/runbooks/{id}/trial/stop` (Stop trial), under `runbooks:publish` to
+  start or stop. A version the investigator would never be given answers `422
+  runbook_trial_ineligible` with the reason. While a version is in trial it cannot be
+  edited (`409 runbook_trial_active`); publishing it from a reading that does not support
+  it needs a reason (`422 runbook_trial_reason_required`) and records the evidence; sending
+  it back or retiring the runbook ends the trial, and retiring one in trial needs
+  `runbooks:publish`. An optional policy requires a trial before publishing (`409
+  runbook_trial_required`). The library and the editor show **In trial** and a trial chip; a
+  reader sees a trial only on a runbook that is already published. The data export lists
+  the trials and their records. No new index, table or dependency.
 
 ### Changed
 

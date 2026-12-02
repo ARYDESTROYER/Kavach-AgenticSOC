@@ -311,6 +311,16 @@ backend/app/
                      audit row shapes) · runbook_trial_stats (pure: paired figures, the
                      exact McNemar reading with the interim and final thresholds, the
                      People column and the incumbent breakdown, blinding; never a score)
+                     · runbook_trial_shadow (the separate investigation: after a first
+                     investigation is saved and decided, the pipeline's post-decision
+                     hook hands a snapshot to a sampled trial; it runs on an isolated
+                     stack beside the live run [own case store, audit, bus, a frozen
+                     retrieval view without the trialled runbook, the live connector
+                     anchored to the live run's start], through the one gateway on the
+                     `runbook_trial` usage surface, inside the daily budget with its own
+                     caps, and never writes the live case #3/#6; each step and the run
+                     are audited append-only; reset cancels it, a restart excludes it,
+                     Demo pauses real trials)
                      · chunking · case_id (customizable
                      case-XXXX nomenclature; KV sequence + template) ·
                      time_windows (Round 12: the ONE window grammar — all time,
@@ -434,7 +444,9 @@ backend/app/
                      · stack (per-CELL isolated stack on the DemoStack pattern with a
                      REAL gateway, a frozen capture-anchored log source, a frozen corpus
                      + memory + enrichment cache, a dual usage store tagging the real
-                     ledger with the single low-cardinality `replay` surface, and a spend
+                     ledger with the single low-cardinality `replay` surface [Round 17:
+                     the surface and the isolated case store's tags are parameters, so
+                     runbook trials reuse them], and a spend
                      limiter checked pre-flight on an estimate) · scoring (offline
                      production `decide()` (#3-safe, read-only), two-sided exact-binomial
                      McNemar over discordant cells, MEASURED self-consistency floor
@@ -564,7 +576,7 @@ backend/app/
                      POST /chat + per-user /chat/conversations list/detail/rename/delete;
                      Round-4: acknowledge → INVESTIGATING + GET /api/logs [unified
                      scatter-gather over browse-capable sources] + /cases/{id}/forwarding
-                     + /sources/health) + **46 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage), ALL
+                     + /sources/health) + **47 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage; Round 17 added routes_runbook_trials), ALL
                      auto-discovered at boot (`main.py::discover_feature_routers()` walks
                      `app.api.routes_*`, requires a top-level `router: APIRouter` — no
                      manual registration needed): Round-3's routes_metrics ·
@@ -664,6 +676,12 @@ backend/app/
                      steps, approvals, read-only lookups under the caller's grants, the
                      AI draft and suggestion), `POST /api/runbooks/progress` and
                      `/lookup-test`; audit-first; `case.runbook` frames on `runbooks`] ·
+                     routes_runbook_trials [Round 17: `GET /api/runbooks/{id}/trial`
+                     (the reading, both arms, the People column; costs need `cost:view`;
+                     60 s per-viewer cache), `/trial/records` (blinded, signed cursor),
+                     `/trial/preview`, and Start trial and Stop trial under
+                     `runbooks:publish`; an ineligible version answers `422
+                     runbook_trial_ineligible`; audit-first] ·
                      routes_rbac [Round 15: `GET/PUT /api/rbac`, the role-based access
                      switch: stored Super admin role, strict fresh sign-in, audited as a
                      settings change to RBAC; `PUT /api/settings` answers `409

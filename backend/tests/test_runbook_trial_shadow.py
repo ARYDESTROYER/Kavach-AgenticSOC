@@ -1,0 +1,572 @@
+"""Round 17 runbook trials, part T3: the separate investigation.
+
+A trial measures an in-review version on real traffic without ever acting on it. These
+tests run the real pipeline offline (mock model) with an active trial and check:
+
+* isolation: the live case, its audit rows and its usage rows are untouched; the
+  separate investigation runs under its own case id on its own stack, its model calls
+  land on the ``runbook_trial`` surface, and its trace never reaches the live case (#3,
+  #6, critique 13);
+* sampling: first investigations only, event detections and drained candidates
+  included (critique 1); re-investigations are not; the router's benign shortcut is an
+  identical pair at $0 (critique 2); spend refusals happen before any call (critique
+  16); live runs that ended in the kill switch are left out;
+* safety: the investigation gate at a cap of one never deadlocks (critique 4); a reset
+  cancels queued work and leaves no record behind (critique 18); a restart marks lost
+  records (``lost_on_restart``); real trials pause while Demo Mode is on (critique 5);
+* fidelity: the live connector is anchored to the live run's start (critique 11); the
+  retrieval view hides the trialled runbook's chunks and refuses writes (critique 12);
+* audit: one durable summary row with no verdict and no case id, and one step row per
+  tool call carrying a query hash, never the query (critiques 9, 10);
+* the blind review request when the live path closed and the trial would not.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from app.constants import (
+    AUDIT_INDEX,
+    REVIEW_REASON_RUNBOOK_TRIAL,
+    RUNBOOK_TRIAL_LEDGER_SURFACE,
+    USAGE_INDEX,
+    EntityType,
+    SourceSurface,
+)
+from app.engine import runbook_catalog as catalog
+from app.engine import runbook_model as RM
+from app.engine import runbook_trial as RT
+from app.engine import runbook_trial_shadow as SH
+from app.models import (
+    AppliesWhen,
+    RunbookDefinition,
+    RunbookStep,
+    RunbookTrialMeta,
+    RunbookTrialRecord,
+    RunbookTrialSettings,
+)
+from app.utils import iso_now
+
+from tests.replay_support import make_cluster
+
+TRIAL_TITLE = "Trial brute force guidance"
+
+
+# --------------------------------------------------------------------------- #
+# Harness
+# --------------------------------------------------------------------------- #
+def _definition(runbook_id: str = "op-trial", *, rule: str = "linux_auth", title: str = TRIAL_TITLE) -> RunbookDefinition:
+    defn = RunbookDefinition(
+        id=runbook_id, title=title, summary="Check the source before closing.", priority=100,
+        applies_when=AppliesWhen(rule_ids=[rule]), phases=["triage"],
+        steps=[RunbookStep(id="first", phase="triage", kind="check", title="Is the source known?",
+                           focus="Compare the source with last week.")],
+    )
+    return RM.normalise_definition(defn)
+
+
+async def _trial(state, *, runbook_id: str = "op-trial", rule: str = "linux_auth",
+                 settings: RunbookTrialSettings | None = None) -> RunbookTrialMeta:
+    """An operator runbook in review and an active trial of it (straight in the stores)."""
+    now = iso_now()
+    doc = catalog.new_operator_runbook(_definition(runbook_id, rule=rule), actor="author", now=now)
+    await state.runbook_library.create(doc)
+    record = await state.runbook_library.update(
+        runbook_id, lambda d: catalog.t_submit(d, 1, actor="author", now=now), expected_revision=1,
+    )
+    in_review = record.runbook.in_review
+    assert in_review is not None
+    meta = RunbookTrialMeta(
+        trial_id=RT.new_trial_id(), runbook_id=runbook_id, version=1,
+        content_hash=catalog.stored_hash(in_review), started_at=now, started_by="publisher",
+        settings=settings or RunbookTrialSettings(sample_rate=1.0),
+    )
+    await state.real_runbook_trials.start(meta, max_active=5)
+    state.real_trial_shadows.note_trials_changed()
+    return meta
+
+
+async def _settled(state) -> None:
+    """Let the startup runbook projection finish (it could land mid-test)."""
+    task = getattr(state, "_runbook_projection_task", None)
+    if task is not None and not task.done():
+        await asyncio.wait_for(asyncio.shield(task), timeout=30)
+
+
+async def _investigate(state, *, ip: str = "203.0.113.70", **kwargs: Any):
+    from app.engine import runbook_runs
+
+    case = await state._real_pipeline.investigate_cluster(
+        make_cluster(ip=ip), SourceSurface.AUTOMATED_SCAN, state.prefs, **kwargs,
+    )
+    # The live path's own background work (the attached runbook's lookups) settles
+    # first, so what follows is the trial's alone.
+    await runbook_runs.wait_for_background_lookups()
+    return case
+
+
+async def _drain(state) -> None:
+    await asyncio.wait_for(state.real_trial_shadows.drain(), timeout=30)
+
+
+def _rows(es, prefix: str) -> list[dict[str, Any]]:
+    return [
+        source for index, docs in es.docs.items() if index.startswith(prefix)
+        for source in docs.values()
+    ]
+
+
+async def _records(state, meta: RunbookTrialMeta) -> list[RunbookTrialRecord]:
+    return await state.real_runbook_trials.records(meta.trial_id)
+
+
+async def _prefs(state, **updates: Any) -> None:
+    prefs = state.prefs
+    for dotted, value in updates.items():
+        section, _, field = dotted.partition("__")
+        if field:
+            block = getattr(prefs, section)
+            prefs = prefs.model_copy(update={section: block.model_copy(update={field: value})})
+        else:
+            prefs = prefs.model_copy(update={section: value})
+    await state.update_prefs(prefs)
+
+
+# --------------------------------------------------------------------------- #
+# Isolation (#3, #6, critique 13)
+# --------------------------------------------------------------------------- #
+@pytest.mark.asyncio
+async def test_a_matching_new_case_gets_a_separate_investigation_and_the_live_case_is_untouched(
+    app_state, mock_provider,
+):
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    calls_before = len(mock_provider.calls)
+    live = await _investigate(app_state)
+    stored_after_live = (await app_state._real_cases.get(live.case_id)).model_dump(mode="json")
+    live_audit = [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("case_id") == live.case_id]
+    live_usage = [r for r in _rows(app_state.es, USAGE_INDEX) if r.get("case_id") == live.case_id]
+
+    await _drain(app_state)
+
+    # The live case, its trace and its usage are exactly what the live run left (#3).
+    assert (await app_state._real_cases.get(live.case_id)).model_dump(mode="json") == stored_after_live
+    assert [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("case_id") == live.case_id] == live_audit
+    assert [r for r in _rows(app_state.es, USAGE_INDEX) if r.get("case_id") == live.case_id] == live_usage
+    assert all(r.get("surface") != RUNBOOK_TRIAL_LEDGER_SURFACE for r in live_usage)
+
+    (record,) = await _records(app_state, meta)
+    assert record.case_id == live.case_id and record.trial_id == meta.trial_id
+    assert record.shadow.status == "ok" and record.excluded is False
+    shadow_id = record.shadow.shadow_case_id
+    assert shadow_id and shadow_id != live.case_id
+    # The separate investigation ran on its own stack: no real case and no real trace
+    # row carries its case id; its model calls are on the trial surface (#6).
+    assert await app_state._real_cases.get(shadow_id) is None
+    assert not [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("case_id") == shadow_id]
+    shadow_usage = [r for r in _rows(app_state.es, USAGE_INDEX) if r.get("case_id") == shadow_id]
+    assert shadow_usage and {r["surface"] for r in shadow_usage} == {RUNBOOK_TRIAL_LEDGER_SURFACE}
+    # Every call of the separate investigation (the query embedding carries no case
+    # id) is one ledger row on the trial surface, and there are no others.
+    trial_rows = [r for r in _rows(app_state.es, USAGE_INDEX) if r.get("surface") == RUNBOOK_TRIAL_LEDGER_SURFACE]
+    assert record.shadow.calls == len(trial_rows) and {r.get("case_id") for r in trial_rows} <= {shadow_id, None}
+    # The trial version was the shadow's runbook: its title reached the investigator.
+    # The live investigator was never given it (the version is not published).
+    investigator = [c for c in mock_provider.calls[calls_before:] if c["role"] == "investigator"]
+    with_title = [c for c in investigator if TRIAL_TITLE in json.dumps(c["messages"])]
+    assert len(investigator) == 2 and len(with_title) == 1
+    # Both arms through decide() offline: NEEDS_HUMAN leaves the case for a person.
+    assert record.live.action == "person" and record.live.offline_action == "person"
+    assert record.shadow.action == "person" and record.shadow.runbook_consulted is True
+    # The trial counted it.
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.population == 1 and current.counters.sampled == 1
+    assert current.counters.recorded == 1
+
+
+@pytest.mark.asyncio
+async def test_the_summary_row_names_no_case_and_no_verdict_and_withholds_nothing_else(app_state):
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _investigate(app_state, ip="203.0.113.71")
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    rows = [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("action") == "runbook.trial_shadow_run"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert not row.get("case_id")
+    assert row["actor"] == "runbook_trial" and row["actor_type"] == "agent"
+    assert row["tool_input"]["record_id"] == record.record_id
+    assert row["tool_input"]["outcome"] == "recorded"
+    text = json.dumps(row)
+    assert "NEEDS_HUMAN" not in text and "verdict" not in text
+    # The spend sits in the summary text, where the cost rule withholds it (critique 9).
+    assert row["result_summary"].startswith("runbook trial shadow record=")
+    assert "cost=" in row["result_summary"] and "cost_usd" not in row["tool_input"]
+
+
+@pytest.mark.asyncio
+async def test_each_tool_step_is_audited_durably_with_a_query_hash_never_the_query(app_state, mock_provider):
+    """Critique 10: the separate investigation reads production logs, so each tool step
+    leaves a durable append-only row; the query text (attacker-influenceable) never."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    # The live run answers at once; the separate investigation calls the query tool once.
+    mock_provider.push("investigator", mock_provider._default("investigator", []))
+    mock_provider.push("investigator", json.dumps({
+        "action": "tool", "tool": "es_query", "input": {"ip": "203.0.113.72", "contains": "secret-marker"},
+    }))
+    await _investigate(app_state, ip="203.0.113.72")
+    await _drain(app_state)
+    steps = [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("action") == "runbook.trial_shadow_step"]
+    assert len(steps) == 1, steps
+    step = steps[0]
+    assert not step.get("case_id") and step["actor"] == "runbook_trial"
+    assert step["tool_input"]["tool"] == "es_query" and len(step["tool_input"]["query_sha"]) == 16
+    assert step["tool_input"]["trial_id"] == meta.trial_id
+    assert "secret-marker" not in json.dumps(step) and "203.0.113.72" not in json.dumps(step)
+
+
+# --------------------------------------------------------------------------- #
+# Which live runs are sampled
+# --------------------------------------------------------------------------- #
+@pytest.mark.asyncio
+async def test_without_an_active_trial_a_live_run_builds_no_snapshot_after_the_first_read(app_state, monkeypatch):
+    built = {"n": 0}
+    original = app_state._real_pipeline._trial_snapshot
+
+    def counting(**kwargs: Any):
+        built["n"] += 1
+        return original(**kwargs)
+
+    monkeypatch.setattr(app_state._real_pipeline, "_trial_snapshot", counting)
+    await _investigate(app_state, ip="203.0.113.73")
+    await _drain(app_state)
+    assert built["n"] == 1  # the first run reads the store once and learns no trial runs
+    await _investigate(app_state, ip="203.0.113.74")
+    await _drain(app_state)
+    assert built["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_reinvestigation_is_never_sampled(app_state):
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    live = await _investigate(app_state, ip="203.0.113.75")
+    await _drain(app_state)
+    await app_state._real_pipeline.investigate_cluster(
+        make_cluster(ip="203.0.113.75"), SourceSurface.INVESTIGATE, app_state.prefs,
+        force=True, target_case_id=live.case_id,
+    )
+    await _drain(app_state)
+    records = await _records(app_state, meta)
+    assert len(records) == 1
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("reinvestigation") == 1
+
+
+@pytest.mark.asyncio
+async def test_an_event_detection_candidate_is_a_first_investigation(app_state):
+    """Critique 1: event detection registers a candidate, then investigates it; the
+    candidate has no verdict and no decision yet, so it is sampled."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    cluster = make_cluster(ip="203.0.113.76")
+    candidate = await app_state._real_pipeline.register_candidate(cluster, SourceSurface.AUTOMATED_SCAN, app_state.prefs)
+    await app_state._real_pipeline.investigate_cluster(
+        make_cluster(ip="203.0.113.76"), SourceSurface.AUTOMATED_SCAN, app_state.prefs,
+        trigger="detection", known_case_id=candidate.case_id,
+    )
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    assert record.case_id == candidate.case_id
+
+
+@pytest.mark.asyncio
+async def test_the_router_benign_shortcut_is_an_identical_pair_at_no_cost(app_state, mock_provider):
+    """Critique 2: the runbook never reaches the cheap benign path, so the pair is
+    recorded as identical by construction and no separate investigation runs."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    mock_provider.push("router", json.dumps({"bucket": "obviously_benign", "confidence": 0.99, "reason": "scanner"}))
+    calls_before = len(mock_provider.calls)
+    live = await _investigate(app_state, ip="203.0.113.77")
+    await _drain(app_state)
+    # One model call in all: the live router. None for the trial.
+    assert [c["role"] for c in mock_provider.calls[calls_before:]] == ["router"]
+    (record,) = await _records(app_state, meta)
+    assert record.case_id == live.case_id
+    assert record.shadow.status == "identical" and record.shadow.cost_usd == 0.0
+    assert record.shadow.consultation_path == RT.ROUTER_SHORTCUT_PATH
+    # Shown apart from the test, never paired.
+    from app.engine.runbook_trial_stats import kind_of
+
+    assert kind_of(record) == "identical"
+
+
+@pytest.mark.asyncio
+async def test_a_kill_switch_run_is_left_out_as_ineligible(app_state):
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, caps__kill_switch=True)
+    await _investigate(app_state, ip="203.0.113.78")
+    await _drain(app_state)
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("ineligible_live") == 1
+
+
+@pytest.mark.asyncio
+async def test_the_trial_spend_cap_refuses_before_any_call(app_state, mock_provider):
+    """Critique 16: the trial cap is measured on the budget's UTC day on the trial
+    surface; a refused sample makes no record and no model call."""
+    from app.models import UsageDoc
+
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, runbooks=app_state.prefs.runbooks.model_copy(update={
+        "trial": app_state.prefs.runbooks.trial.model_copy(update={"daily_spend_usd": 0.01}),
+    }))
+    await app_state._real_usage_store.write(UsageDoc(
+        role="investigator", provider="mock", model="mock", surface=RUNBOOK_TRIAL_LEDGER_SURFACE,
+        prompt_tokens=1, completion_tokens=1, total_tokens=2, cost=0.05,
+    ))
+    await _investigate(app_state, ip="203.0.113.79")
+    calls = len(mock_provider.calls)
+    await _drain(app_state)
+    assert len(mock_provider.calls) == calls
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("spend_cap") == 1
+
+
+@pytest.mark.asyncio
+async def test_no_separate_investigation_starts_past_the_budget_headroom(app_state, mock_provider):
+    from app.models import UsageDoc
+
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, budget__enabled=True, budget__daily_usd=1.0)
+    await app_state._real_usage_store.write(UsageDoc(
+        role="investigator", provider="mock", model="mock", surface="automated_scan",
+        prompt_tokens=1, completion_tokens=1, total_tokens=2, cost=0.85,
+    ))
+    await _investigate(app_state, ip="203.0.113.80")
+    await _drain(app_state)
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("headroom") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_cap_of_one_on_the_investigation_gate_never_deadlocks(app_state):
+    """Critique 4: the worker holds no permit of its own; the isolated pipeline takes the
+    shared gate once, at background priority."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, caps__max_concurrent=1)
+    await _investigate(app_state, ip="203.0.113.81")
+    await asyncio.wait_for(app_state.real_trial_shadows.drain(), timeout=20)
+    (record,) = await _records(app_state, meta)
+    assert record.shadow.status == "ok"
+
+
+# --------------------------------------------------------------------------- #
+# The blind review request (critiques 6, 7)
+# --------------------------------------------------------------------------- #
+@pytest.mark.asyncio
+async def test_a_close_the_trial_would_not_make_gets_a_blind_review_request(app_state, mock_provider):
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, auto_close=app_state.prefs.auto_close.model_copy(update={
+        "false_positive": app_state.prefs.auto_close.false_positive.model_copy(update={
+            "enabled": True, "min_confidence": 0.5, "max_risk_score": 100.0,
+        }),
+    }))
+    verdict = {"verdict": "FALSE_POSITIVE", "confidence": 0.95, "evidence": [], "mitre": [],
+               "recommended_action": "close", "reproduce_query": ""}
+    mock_provider.push("investigator", json.dumps({"action": "final", "reasoning": "benign", "verdict": verdict}))
+    mock_provider.push("formatter", json.dumps(verdict))
+    live = await _investigate(app_state, ip="203.0.113.82")
+    assert live.status.value == "closed"
+    stored = (await app_state._real_cases.get(live.case_id)).model_dump(mode="json")
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    assert record.live.action == "close" and record.shadow.action == "person"
+    assert record.review_id
+    ledger = await app_state.real_auto_close_review.load()
+    entry = ledger.entry_for_case(live.case_id)
+    assert entry is not None and entry.reason == REVIEW_REASON_RUNBOOK_TRIAL
+    # The review request writes no case field (#3).
+    after = (await app_state._real_cases.get(live.case_id)).model_dump(mode="json")
+    assert after == stored
+    # The request row is the blind shape: no score, no reason.
+    rows = [r for r in _rows(app_state.es, AUDIT_INDEX)
+            if r.get("action") == "case.review_requested" and r.get("case_id") == live.case_id]
+    assert rows and "reason" not in rows[0]["tool_input"] and "score" not in rows[0]["tool_input"]
+
+
+# --------------------------------------------------------------------------- #
+# Lifecycle: reset, restart, Demo
+# --------------------------------------------------------------------------- #
+@pytest.mark.asyncio
+async def test_a_cases_reset_cancels_queued_work_and_leaves_no_record(app_state, monkeypatch):
+    """Critique 18."""
+    from app.engine.reset import reset_service
+
+    await _settled(app_state)
+    await _trial(app_state)
+    gate = asyncio.Event()
+    waiting = asyncio.Event()
+    original = SH.TrialGateway.complete
+
+    async def slow(self, *args, **kwargs):
+        waiting.set()
+        await gate.wait()
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(SH.TrialGateway, "complete", slow)
+    await _investigate(app_state, ip="203.0.113.83")
+    await asyncio.wait_for(waiting.wait(), timeout=10)  # the separate investigation waits on the model
+    await reset_service(app_state, "cases")
+    gate.set()
+    await _drain(app_state)
+    assert await app_state.real_runbook_trials.active_trials() == []
+    rows = [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("action") == "runbook.trial_shadow_run"]
+    assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_records_a_restart_lost_are_excluded_and_counted(app_state):
+    meta = await _trial(app_state)
+    store = app_state.real_runbook_trials
+    await store.append_record(RunbookTrialRecord(record_id=RT.new_record_id(), trial_id=meta.trial_id,
+                                                 case_id="case-lost"))
+    assert await app_state.real_trial_shadows.sweep_lost() == 1
+    (record,) = await store.records(meta.trial_id)
+    assert record.excluded and record.exclusion_reason == "lost_on_restart"
+    current = await store.current(meta.runbook_id)
+    assert current.counters.excluded == {"lost_on_restart": 1}
+
+
+@pytest.mark.asyncio
+async def test_real_trials_pause_while_demo_mode_is_on(app_state):
+    """Critique 5: nothing real is sampled while the Console shows Demo data."""
+    meta = await _trial(app_state)
+    demo_store = object()
+    app_state._demo = SimpleNamespace(run_id="demo-x", runbook_trials=demo_store, trial_shadows=None)
+    try:
+        service = app_state.real_trial_shadows
+        assert service.wants_snapshot() is False
+        assert app_state.runbook_trials is demo_store
+    finally:
+        app_state._demo = None
+    assert app_state.real_trial_shadows.wants_snapshot() is True
+    assert app_state.runbook_trials is app_state.real_runbook_trials
+    assert (await app_state.real_runbook_trials.current(meta.runbook_id)) is not None
+
+
+# --------------------------------------------------------------------------- #
+# Fidelity primitives (critiques 11, 12, 17)
+# --------------------------------------------------------------------------- #
+@pytest.mark.asyncio
+async def test_the_live_connector_is_anchored_to_the_live_run_start():
+    seen: dict[str, Any] = {}
+
+    class _Delegate:
+        connector_id = "live"
+
+        async def search(self, prefs, query):
+            seen["query"] = query
+            return "ok"
+
+    anchor = datetime(2026, 11, 30, 10, 0, tzinfo=timezone.utc)
+    source = SH.AnchoredLogSource(_Delegate(), anchor)
+    from app.connectors.base import StructuredQuery
+
+    assert await source.search(None, StructuredQuery(time_from="now-24h", time_to="now")) == "ok"
+    q = seen["query"]
+    assert datetime.fromisoformat(q.time_to) == anchor
+    assert datetime.fromisoformat(q.time_from) == anchor - timedelta(hours=24)
+
+
+@pytest.mark.asyncio
+async def test_the_retrieval_view_hides_the_trialled_runbook_and_refuses_writes():
+    from app.tools.rag import runbook_document_id
+    from app.tools.vectorstore import InMemoryVectorStore, StoredChunk
+
+    inner = InMemoryVectorStore()
+    mine = StoredChunk(text="old guidance", source="runbook", embedding=[1.0, 0.0], dim=2,
+                       metadata={"document_id": runbook_document_id("op-trial", 1, "a" * 12)}, doc_id="m")
+    other = StoredChunk(text="other guidance", source="runbook", embedding=[1.0, 0.0], dim=2,
+                        metadata={"document_id": runbook_document_id("op-other", 1, "b" * 12)}, doc_id="o")
+    await inner.add([mine, other])
+    view = SH.TrialVectorView(inner, exclude_runbook_id="op-trial")
+    found = await view.search([1.0, 0.0], 5)
+    assert [c.text for c, _ in found] == ["other guidance"]
+    await view.add([StoredChunk(text="new", source="x", embedding=[0.0, 1.0], dim=2)])
+    await view.clear()
+    assert await view.delete_document("whatever") == 0
+    assert await inner.count() == 2
+
+
+@pytest.mark.parametrize(("kwargs", "expected"), [
+    ({"guard_tripped": "spend_cap"}, ("budget", "spend_cap")),
+    ({"guard_tripped": "headroom"}, ("budget", "headroom")),
+    ({"guard_tripped": "budget"}, ("budget", None)),
+    ({"gateway_errors": ["budget"]}, ("budget", None)),
+    ({"observed": SH.ShadowObservation(consultation_path="kill_switch")}, ("kill_switch", None)),
+    ({"observed": SH.ShadowObservation(timed_out=True, error_rows=1)}, ("timeout", None)),
+    ({"observed": SH.ShadowObservation(error_rows=1)}, ("failed", None)),
+    ({"gateway_errors": ["failed"]}, ("failed", None)),
+    ({"crashed": True}, ("failed", None)),
+    ({"observed": SH.ShadowObservation(selected_id="other", selected_version=1, selected_used=True)},
+     ("ok", "trial_lost_match")),
+    ({"observed": SH.ShadowObservation(selected_id="op-trial", selected_version=1, selected_used=False)},
+     ("ok", "trial_lost_match")),
+    ({}, ("ok", None)),
+])
+def test_every_way_a_separate_investigation_can_end_is_detected(kwargs, expected):
+    """Critique 17: a budget block, the kill switch, the time cap and a failure are each
+    recorded as such, never scored as "left for a person"."""
+    trial = RunbookTrialMeta(trial_id="trial-000000000000", runbook_id="op-trial", version=1)
+    base = {
+        "case": SimpleNamespace(error=None), "crashed": False,
+        "observed": SH.ShadowObservation(selected_id="op-trial", selected_version=1, selected_used=True),
+        "gateway_errors": [], "guard_tripped": None, "trial": trial,
+    }
+    base.update(kwargs)
+    assert SH.classify(**base) == expected
+
+
+def test_the_live_and_offline_actions():
+    from app.constants import CaseStatus, DecisionBy
+
+    assert SH.live_action(SimpleNamespace(status=CaseStatus.CLOSED, decision_by=DecisionBy.AGENT)) == "close"
+    assert SH.live_action(SimpleNamespace(status=CaseStatus.CLOSED, decision_by=DecisionBy.ANALYST)) == "person"
+    assert SH.live_action(SimpleNamespace(status=CaseStatus.ESCALATED, decision_by=DecisionBy.AGENT)) == "escalate"
+    assert SH.live_action(SimpleNamespace(status=CaseStatus.NEEDS_HUMAN, decision_by=DecisionBy.AGENT)) == "person"
+    from app.config import Preferences
+    from app.constants import Verdict
+
+    prefs = Preferences()
+    assert SH.offline_action(None, 0.9, 10, prefs) is None
+    assert SH.offline_action(Verdict.NEEDS_HUMAN, 0.0, 10, prefs) == "person"
+    assert SH.offline_action(Verdict.FALSE_POSITIVE, 0.99, 5, prefs) == "close"
+
+
+def test_the_shadow_module_reaches_decide_only_through_the_offline_projection():
+    """The spine rule: a trial never decides a case. The separate investigation reaches
+    ``decide()`` only through ``replay.scoring.offline_decision`` and its own isolated
+    stack; it never imports the case manager directly."""
+    from pathlib import Path
+
+    text = (Path(SH.__file__)).read_text(encoding="utf-8")
+    assert "case_manager" not in text.replace("``engine/case_manager.py``", "")
+    assert "from .replay.scoring import offline_decision" in text
