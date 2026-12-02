@@ -78,6 +78,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 
 import Runbooks, { PAGE_HELP, attachedBy, migrationText, nameLine, recentRunLine, stateText, stepsText } from '../Runbooks';
 import { makeSummary } from '@/soc/runbooks/editor/__tests__/fixtures';
+import { PEOPLE_ONLY_GUIDANCE_TEXT } from '@/soc/runbooks/shared/labels';
 
 const LIBRARY = [
   makeSummary({ id: 'brute-force-password-spray', title: 'Brute force and password spray', origin: 'builtin', state: 'published', draft_version: null, live_version: 1 }),
@@ -152,6 +153,27 @@ describe('Runbooks library', () => {
     expect(within(table).getByText('+2')).toBeInTheDocument();
     // A long rule id is cut to the chip width, so the chip carries the whole id as its title.
     expect(within(table).getByText('mail_reported_phish')).toHaveAttribute('title', 'mail_reported_phish');
+  });
+
+  it('flags a Published runbook too long for the AI investigator, quietly, and no other (Round 17)', async () => {
+    const long = makeSummary({
+      id: 'long-one', title: 'Long one', state: 'published', draft_version: null, live_version: 2,
+      prompt_chars: 7_819, over_guidance_budget: true,
+    });
+    const fits = makeSummary({
+      id: 'fits-one', title: 'Fits one', state: 'published', draft_version: null, live_version: 1,
+      prompt_chars: 2_000, over_guidance_budget: false,
+    });
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, long, fits], migration: null, prompt_budget: 6_000 });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    const flags = within(table).getAllByText(PEOPLE_ONLY_GUIDANCE_TEXT);
+    expect(flags).toHaveLength(1);
+    expect(flags[0].closest('tr')).toHaveTextContent('Long one');
+    // Quiet: secondary text, never an alert or a warning colour.
+    expect(flags[0]).toHaveClass('text-muted-foreground');
+    expect(flags[0].closest('[role="alert"]')).toBeNull();
+    expect(PEOPLE_ONLY_GUIDANCE_TEXT).toBe('Too long for the AI investigator: people only');
   });
 
   it('filters by search and state, and clears back to the full list', async () => {

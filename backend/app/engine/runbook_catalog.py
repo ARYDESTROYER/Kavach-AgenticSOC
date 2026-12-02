@@ -74,6 +74,7 @@ from ..models import (
     RunbookDefinition,
     RunbookDetail,
     RunbookIssue,
+    RunbookGuidanceOverBudget,
     RunbookLibrary,
     RunbookMetrics,
     RunbookMetricsCohort,
@@ -322,6 +323,7 @@ def builtin_summary(
         applies_to=applies_to(defn),
         replaced_by=replaced_by,
         runs_30d=runs_30d,
+        prompt_chars=item.prompt_chars,
     )
 
 
@@ -431,6 +433,8 @@ def operator_detail(
                                runs_30d=runs_30d)
     if summary is None:
         raise not_found(doc.id)
+    if doc.live is not None:
+        summary.prompt_chars = int(doc.live.prompt_chars)
     versions = _visible_versions(doc, can_see_unpublished)
     return RunbookDetail(
         summary=summary,
@@ -747,14 +751,55 @@ def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[Runbo
 
 
 def validation(defn: RunbookDefinition, parse_issues: Iterable[RunbookIssue] = (),
-               *, origin: str = "operator", version: int | None = None) -> RunbookValidation:
+               *, origin: str = "operator", version: int | None = None,
+               prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS) -> RunbookValidation:
     """``POST /api/runbooks/validate``: every issue (the parser's first) and the
-    investigator guidance length against its budget (a measure for the editor's meter,
-    never an issue: a version over the budget can be published for people, and the
-    investigator is not given it). Nothing is written."""
+    investigator guidance length against ``prompt_budget``, the investigator guidance
+    limit in force (``runbooks.investigator_guidance_max_chars``, read by the route at
+    run time). The length is a measure for the editor's meter, never an issue: a
+    version over the limit can be published for people, and the investigator is not
+    given it. Nothing is written."""
     issues = [*parse_issues, *validate_runbook(defn, origin=origin, version=version)]
     return RunbookValidation(issues=issues, prompt_chars=prompt_chars(defn, version),
-                             prompt_budget=MAX_RUNBOOK_PROMPT_CHARS)
+                             prompt_budget=int(prompt_budget))
+
+
+def apply_guidance_budget(summaries: Iterable[RunbookSummary], live_chars: Mapping[str, int],
+                          budget: int) -> None:
+    """Mark each library row with its live version's investigator rendering length and
+    whether it is over ``budget`` (Round 17): such a runbook guides people only.
+    ``live_chars`` maps an operator runbook id to its live version's ``prompt_chars``
+    (a built-in row already carries its own). A row without a live version is never
+    marked."""
+    for summary in summaries:
+        if summary.live_version is None or summary.state != "published":
+            summary.prompt_chars = None
+            summary.over_guidance_budget = False
+            continue
+        if summary.origin != "builtin":
+            chars = live_chars.get(summary.id)
+            summary.prompt_chars = int(chars) if chars is not None else None
+        summary.over_guidance_budget = summary.prompt_chars is not None and summary.prompt_chars > int(budget)
+
+
+def guidance_over_budget(snap: "CatalogSnapshot", live_chars: Mapping[str, int],
+                         budget: int) -> RunbookGuidanceOverBudget:
+    """The Published runbooks the investigator would not be given at ``budget`` (Round
+    17): every live operator version and every built-in no Published copy replaces
+    whose investigator rendering is longer than ``budget``. Counted from the stored
+    ``prompt_chars``; nothing is rendered or written."""
+    over: list[str] = []
+    for item in snap.builtins:
+        if item.id not in snap.replaced_by and int(item.prompt_chars) > int(budget):
+            over.append(item.id)
+    for row in snap.rows:
+        if row.id in BUILTIN_RUNBOOK_IDS or row.live_version is None:
+            continue
+        chars = live_chars.get(row.id)
+        if chars is not None and int(chars) > int(budget):
+            over.append(row.id)
+    over.sort()
+    return RunbookGuidanceOverBudget(budget=int(budget), count=len(over), runbook_ids=over)
 
 
 def publishable_issues(defn: RunbookDefinition, *, origin: str, version: int) -> list[RunbookIssue]:
@@ -938,9 +983,9 @@ def t_publish(doc: Any, number: int, *, actor: str, now: str, expected_hash: str
     when a second approver is required and the publisher wrote any of the version
     (``runbook_distinct_approver``, :func:`version_editors`), and when the version has
     any validation issue (``runbook_invalid``): only valid, reviewed text is ever
-    trusted (#9). A version over the investigator's budget can be published (Round
-    17): people run it, and the investigator is not given it (``over_budget``). The previous live version becomes
-    ``superseded``; a retired one is superseded too (publishing un-retires the
+    trusted (#9). A version over the investigator guidance limit can be published
+    (Round 17): people run it, and the investigator is not given it (``over_budget``).
+    The previous live version becomes ``superseded``; a retired one is superseded too (publishing un-retires the
     runbook). Publishing counts as a review: the next review falls due
     ``review_every_days`` from now."""
     version = _require_version(doc, number)

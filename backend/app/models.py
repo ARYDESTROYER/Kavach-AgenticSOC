@@ -5423,8 +5423,8 @@ RUNBOOK_DEFAULT_LOOKUP_WINDOW = "case_first_seen-1h..case_last_seen+1h"
 # roles), the numeric ranges (priority, review cadence, target minutes, minimum
 # events), the lookup execution bounds (filters, group by, window, rows: what one
 # lookup asks of a log source) and the library's capacity (runbooks, versions, runs
-# per case). The investigator's 3,000-character budget is not a field limit either
-# (``engine.runbook_model.MAX_RUNBOOK_PROMPT_CHARS``).
+# per case). The investigator guidance limit is not a field limit either: it is the
+# setting ``runbooks.investigator_guidance_max_chars`` (default 6,000, 3,000 to 30,000).
 RUNBOOK_MAX_TITLE_CHARS = 120                  # unchanged in Round 17: the title
 RUNBOOK_MAX_SUMMARY_CHARS = 2_800
 RUNBOOK_MAX_USE_WHEN_CHARS = 5_000
@@ -5827,6 +5827,12 @@ class RunbookSummary(BaseModel):
     updated_at: str | None = None
     updated_by: str | None = None
     migrated_from: RunbookMigratedFrom | None = None
+    #: The live (Published) version's investigator rendering length, and whether it is
+    #: over the investigator guidance limit in force (Round 17,
+    #: ``runbooks.investigator_guidance_max_chars``): such a runbook guides people only,
+    #: and the investigator is not given it. ``None`` and false without a live version.
+    prompt_chars: int | None = None
+    over_guidance_budget: bool = False
 
 
 class RunbookReviewNote(BaseModel):
@@ -5840,7 +5846,8 @@ class RunbookReviewNote(BaseModel):
 class RunbookVersionDoc(BaseModel):
     """One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the
     SHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the
-    investigator rendering's length (the budget is 3,000, E10)."""
+    investigator rendering's length (measured against the investigator guidance limit
+    in force, ``runbooks.investigator_guidance_max_chars``, Round 17)."""
 
     version: int = Field(ge=1)
     state: RunbookVersionState
@@ -5883,7 +5890,9 @@ class RunbookDetail(BaseModel):
     every reader of the runbook, as its published history is.
     ``open_runs_by_version`` maps a version to the active runs pinned to it.
     ``revision`` is the library document's CAS revision, sent back as
-    ``expected_revision``."""
+    ``expected_revision``. ``prompt_budget`` is the investigator guidance limit in force
+    (Round 17), so a reader's meter never needs the settings: a version whose
+    ``prompt_chars`` is over it guides people only."""
 
     summary: RunbookSummary
     live: RunbookVersionDoc | None = None
@@ -5893,6 +5902,7 @@ class RunbookDetail(BaseModel):
     versions: list[RunbookVersionListItem] = Field(default_factory=list)
     open_runs_by_version: dict[int, int] = Field(default_factory=dict)
     revision: int = 0
+    prompt_budget: int = 0
 
 
 class RunbookMigrationNotice(BaseModel):
@@ -5907,11 +5917,26 @@ class RunbookMigrationNotice(BaseModel):
     skipped: int = 0
 
 
+class RunbookGuidanceOverBudget(BaseModel):
+    """How many Published runbooks are over an investigator guidance limit (Round 17):
+    each guides people only. ``budget`` is the limit counted against (the setting in
+    force, or the ``guidance_budget`` the request asked about); ``runbook_ids`` names
+    them, by id."""
+
+    budget: int
+    count: int = 0
+    runbook_ids: list[str] = Field(default_factory=list)
+
+
 class RunbookLibrary(BaseModel):
     """``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There
-    is no empty library: the 12 built-ins are always listed."""
+    is no empty library: the 12 built-ins are always listed. ``prompt_budget`` is the
+    investigator guidance limit in force and ``over_guidance_budget`` the Published
+    runbooks over a limit (Round 17)."""
 
     runbooks: list[RunbookSummary] = Field(default_factory=list)
+    prompt_budget: int = 0
+    over_guidance_budget: RunbookGuidanceOverBudget | None = None
     migration: RunbookMigrationNotice | None = None
     #: Retired procedure id to the runbook id the one-shot migration gave it (the
     #: marker's ``id_map`` for the procedure sources, ``runbook_migration.

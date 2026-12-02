@@ -68,7 +68,7 @@ import type { RunbookCarriedEdits } from '@/soc/runbooks/editor/RunbookEditor';
 import { Mono } from '@/soc/runbooks/shared/chips';
 import { formatDay, isReviewDue, reviewDueState, reviewDueWords } from '@/soc/runbooks/shared/dates';
 import { isCaseFiguresHidden, runbookFailure } from '@/soc/runbooks/shared/errors';
-import { ORIGIN_LABEL, RUNBOOK_LIMITS, RUNBOOK_STATE_LABEL, countNoun } from '@/soc/runbooks/shared/labels';
+import { ORIGIN_LABEL, PEOPLE_ONLY_GUIDANCE_TEXT, RUNBOOK_LIMITS, RUNBOOK_STATE_LABEL, countNoun } from '@/soc/runbooks/shared/labels';
 
 const RunbookEditor = React.lazy(() => import('@/soc/runbooks/editor/RunbookEditor'));
 
@@ -207,6 +207,12 @@ function StateCell({ r }: { r: RunbookSummary }) {
       <span className="text-sm text-foreground">{text}</span>
       {r.state === 'published' && r.draft_version != null ? (
         <span className="text-xs text-muted-foreground">{`Draft v${r.draft_version.toLocaleString()} in progress`}</span>
+      ) : null}
+      {/* Round 17: the live version is over the investigator guidance limit in force. */}
+      {r.state === 'published' && r.over_guidance_budget ? (
+        <span className="text-xs text-muted-foreground" data-guidance-flag="">
+          {PEOPLE_ONLY_GUIDANCE_TEXT}
+        </span>
       ) : null}
     </span>
   );

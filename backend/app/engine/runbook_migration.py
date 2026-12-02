@@ -705,8 +705,12 @@ def _finish(
         ]
         candidate = defn.model_copy(update={"steps": shortened})
         if prompt_chars(candidate, 1) <= MAX_RUNBOOK_PROMPT_CHARS:
+            # Round 17: the limit is a setting, and the migration measures against its
+            # floor, so the note names the floor and says why.
             b.note(f"Focus lines were shortened to {limit} characters so the investigator "
-                   f"guidance fits its {MAX_RUNBOOK_PROMPT_CHARS:,}-character budget.")
+                   f"guidance fits within {MAX_RUNBOOK_PROMPT_CHARS:,} characters, the floor "
+                   f"of the investigator guidance limit, and guides the investigator at "
+                   f"every setting.")
             return normalise_definition(candidate)
         limit -= FOCUS_STEP_CHARS
     floor = [
@@ -715,7 +719,8 @@ def _finish(
         for s in steps
     ]
     b.note(f"Focus lines were shortened to {FOCUS_FLOOR_CHARS} characters, and the investigator "
-           "guidance is still over its budget.")
+           f"guidance is still over {MAX_RUNBOOK_PROMPT_CHARS:,} characters, the floor of the "
+           f"investigator guidance limit.")
     return normalise_definition(defn.model_copy(update={"steps": floor}))
 
 
@@ -1264,7 +1269,10 @@ def convert_source(
     # Validation no longer reports the investigator's budget (Round 17: a version a
     # person publishes may be over it). The migration publishes without a person, so it
     # keeps its rule: a migrated runbook is Published only when the investigator is
-    # given it whole; one over the budget is a Draft with the problem to fix.
+    # given it whole; one over the budget is a Draft with the problem to fix. It
+    # measures against the 3,000 floor (MAX_RUNBOOK_PROMPT_CHARS), never the configured
+    # runbooks.investigator_guidance_max_chars, so a migrated runbook guides the
+    # investigator at every setting and the conversion does not depend on the settings.
     budget = prompt_budget_issue(defn, 1)
     issues = tuple(validate_runbook(defn, origin="imported", version=1)) + ((budget,) if budget else ())
     notes = [*plan.notes, *conversion.notes]

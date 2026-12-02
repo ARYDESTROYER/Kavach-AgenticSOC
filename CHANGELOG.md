@@ -19,13 +19,35 @@ History is reconstructed from `git log`.
   instructions 20,000, its focus, escalate and benign lines 3,000 each, a runbook up to 400
   steps, a decision up to 60 options, Applies when up to 500 rules, 500 techniques, 200
   sources and 200 tags, up to 50 search phrases and 100 references, and the Markdown file
-  640 KiB. On a case, a step's note takes 40,000 characters and a reason 5,000. The
-  runbook's title and a step's title keep their limits. The investigator's 3,000-character
-  budget stays: a version over it can now be published for people to run, and the
-  investigator is not given it (never part of it), which the editor's meter says before
-  publishing. Storage bounds grew with the content (20 MiB per runbook's history, 10 MiB
-  per case's runs, 5 MiB per library request). See
-  [Runbooks](docs/intelligence/runbooks.md#limits).
+  640 KiB. On a case, a step's note takes 40,000 characters and a reason 5,000. Storage
+  bounds grew with the content (20 MiB per runbook's history, 10 MiB per case's runs,
+  5 MiB per library request, which the bundled Web UI proxy allows on the runbook paths).
+  See [Runbooks](docs/intelligence/runbooks.md#limits).
+- What did not grow tenfold, and why: the runbook's title and a step's title (a title
+  names the runbook in lists, chips and the investigator's first line); identifiers and
+  match values with a fixed grammar or vocabulary (runbook and case ids, the case statuses
+  Applies when can name); the six phases (the incident response model, each once); what one
+  lookup asks of a log source and the library's capacity (bounds on work and storage, not
+  on text); and the investigator's guidance limit, which is now a setting instead.
+- **The investigator guidance limit is a setting**,
+  `runbooks.investigator_guidance_max_chars` (Settings → Integrations → Runbooks →
+  Investigator guidance limit): 6,000 characters by default, 3,000 to 30,000, repaired on
+  load and refused with `422` on an out-of-range write. A Published version over it guides
+  people only: the investigator is not given it (never part of it), and the editor's meter,
+  the library row and the runbook's page say so ("Too long for the AI investigator: people
+  only"). Settings counts the Published runbooks over the value entered
+  (`GET /api/runbooks?guidance_budget=`); the library and each runbook carry
+  `prompt_budget`, and each library row `prompt_chars` and `over_guidance_budget`. Every
+  1,000 characters adds about 250 tokens to each investigation step: raise `caps.max_tokens`
+  with a higher limit. The one-shot migration and the built-in runbooks keep the
+  3,000-character floor.
+- The case queue's runbook progress reads a small per-case summary (`progress:<case_id>`
+  beside the case's runs, same namespace) instead of each case's whole run document, and a
+  runbook's knowledge projection holds at most 24 passages with each distinct text
+  embedded once. Long instructions in a run show about twelve lines with **Show all
+  instructions**, the Next step card's focus line three lines with **Show more**, long chips
+  are cut on screen, and each runbook counter names its limit to a screen reader and
+  announces the count from nine tenths of it once typing stops.
 
 ## [0.2.0] - 2026-12-02
 

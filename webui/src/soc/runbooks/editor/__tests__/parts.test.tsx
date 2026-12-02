@@ -28,6 +28,7 @@ import { MatchResults } from '../MatchPanel';
 import { DETAILS_ID, Outline } from '../Outline';
 import { StepForm } from '../StepForm';
 import { makeBuiltinDetail, makeDefinition, makeDetail, makeSummary, makeVersion } from './fixtures';
+import { PEOPLE_ONLY_GUIDANCE_TEXT } from '../../shared/labels';
 
 const NOW = Date.parse('2026-10-29T12:00:00Z');
 
@@ -47,6 +48,30 @@ describe('governance strip', () => {
     expect(screen.getByText('3 open cases stay on v1')).toBeInTheDocument();
     expect(screen.getByText(/Nov 2, 2026, in 4 days/)).toBeInTheDocument();
     expect(screen.getByText('Detection engineering')).toBeInTheDocument();
+  });
+
+  it('says a Published version too long for the AI investigator guides people only (Round 17)', () => {
+    const live = makeVersion(3, 'published', makeDefinition(), { prompt_chars: 7_819 });
+    const detail = makeDetail({
+      summary: makeSummary({ state: 'published', draft_version: null, live_version: 3, over_guidance_budget: true }),
+      live,
+      draft: null,
+      prompt_budget: 6_000,
+    });
+    const { unmount } = wrap(<GovernanceStrip detail={detail} username="asha" isNew={false} dirty={false} now={NOW} />);
+    expect(screen.getByText(`${PEOPLE_ONLY_GUIDANCE_TEXT} (7,819 of 6,000 characters)`)).toBeInTheDocument();
+    unmount();
+    // Within the limit (the server says so), no flag.
+    wrap(
+      <GovernanceStrip
+        detail={{ ...detail, summary: { ...detail.summary, over_guidance_budget: false } }}
+        username="asha"
+        isNew={false}
+        dirty={false}
+        now={NOW}
+      />,
+    );
+    expect(screen.queryByText(new RegExp(PEOPLE_ONLY_GUIDANCE_TEXT))).toBeNull();
   });
 
   it('says a version in review needs a second person', () => {
@@ -427,13 +452,24 @@ describe('Preview as analyst', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('marks guidance over the budget and says people can still run it (Round 17)', () => {
-    wrap(<AnalystPreview defn={makeDefinition()} cases={[]} guidance={{ chars: 3_200, budget: 3_000 }} />);
-    expect(screen.getByRole('meter', { name: 'Investigator guidance length' })).toHaveAttribute('aria-valuetext', '3,200 of 3,000 characters');
+  it('marks guidance over the limit and says people can still run it (Round 17)', () => {
+    wrap(<AnalystPreview defn={makeDefinition()} cases={[]} guidance={{ chars: 6_200, budget: 6_000 }} />);
+    expect(screen.getByRole('meter', { name: 'Investigator guidance length' })).toHaveAttribute('aria-valuetext', '6,200 of 6,000 characters');
     expect(screen.getByText(OVER_BUDGET_GUIDANCE_TEXT)).toBeInTheDocument();
-    // A version over the budget can be published for people; the investigator is not given it.
-    expect(OVER_BUDGET_GUIDANCE_TEXT).toMatch(/^Over the budget: people can run this version, but the investigator is not given it\./);
+    // A version over the limit can be published for people; the investigator is not given it.
+    expect(OVER_BUDGET_GUIDANCE_TEXT).toMatch(/^Over the limit: people can run this version, but the investigator is not given it\./);
+    expect(OVER_BUDGET_GUIDANCE_TEXT).toMatch(/raise the limit in Settings\.$/);
     expect(OVER_BUDGET_GUIDANCE_TEXT).not.toMatch(/before publishing/);
+  });
+
+  it('measures against whatever limit the server sends, never a fixed one (Round 17)', () => {
+    const { unmount } = wrap(<AnalystPreview defn={makeDefinition()} cases={[]} guidance={{ chars: 4_500, budget: 6_000 }} />);
+    expect(screen.getByRole('meter', { name: 'Investigator guidance length' })).toHaveAttribute('aria-valuemax', '6000');
+    expect(screen.getByText('Investigator guidance: 4,500 of 6,000 characters')).toBeInTheDocument();
+    expect(screen.queryByText(OVER_BUDGET_GUIDANCE_TEXT)).toBeNull();
+    unmount();
+    wrap(<AnalystPreview defn={makeDefinition()} cases={[]} guidance={{ chars: 4_500, budget: 4_000 }} />);
+    expect(screen.getByText(OVER_BUDGET_GUIDANCE_TEXT)).toBeInTheDocument();
   });
 
   it('says a fallback runbook is never given to the investigator instead of measuring it', () => {

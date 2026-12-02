@@ -117,12 +117,15 @@ logger = logging.getLogger("tlsoc.engine.runbook_model")
 # --------------------------------------------------------------------------- #
 # Vocabulary and limits
 # --------------------------------------------------------------------------- #
-#: The investigator rendering's budget (E10). One constant for the editor's meter,
-#: the investigator's selection and the prompt itself, which never truncates. It is a
-#: bound on what one investigation reads, not a field limit, so Round 17 kept it when
-#: it raised the field limits tenfold: a Published version over it is a checklist for
-#: people that the investigator is not given (``agents.investigator``, ``over_budget``),
-#: which the editor's meter says before it is published.
+#: The investigator rendering's Round 14 budget (E10), which Round 17 made the FLOOR of
+#: a setting: the investigator reads at most ``runbooks.investigator_guidance_max_chars``
+#: characters (3,000 to 30,000, default 6,000; ``config.runbook_guidance_budget``), read
+#: at run time by the investigator, the Demo investigator, validation and the library.
+#: This floor stays the budget of the one-shot migration (:func:`prompt_budget_issue`)
+#: and of the built-in library (a test), so both guide the investigator whatever the
+#: setting. A bound on what one investigation reads, never a field limit: a Published
+#: version over the limit in force is a checklist for people that the investigator is
+#: not given (``agents.investigator``, ``over_budget``); the prompt never truncates.
 MAX_RUNBOOK_PROMPT_CHARS = 3_000
 
 #: Console labels of the five step kinds.
@@ -1289,11 +1292,12 @@ def validate_runbook(
 
 def prompt_budget_issue(defn: RunbookDefinition, version: int | None = None) -> RunbookIssue | None:
     """The ``prompt_budget`` issue when the investigator rendering of ``defn`` is over
-    :data:`MAX_RUNBOOK_PROMPT_CHARS`, else ``None``. :func:`validate_runbook` no longer
-    reports it (Round 17: a person may publish such a version for people, and the
-    investigator is not given it). The one-shot migration, which publishes without a
-    person, still does: it publishes a migrated runbook only when the investigator is
-    given it whole (``engine.runbook_migration``)."""
+    :data:`MAX_RUNBOOK_PROMPT_CHARS` (the 3,000 floor, whatever the setting), else
+    ``None``. :func:`validate_runbook` no longer reports it (Round 17: a person may
+    publish such a version for people, and the investigator is not given it). The
+    one-shot migration, which publishes without a person, still does: it publishes a
+    migrated runbook only when the investigator is given it whole at ANY setting, so it
+    measures against the floor, never the configured limit (``engine.runbook_migration``)."""
     length = prompt_chars(defn, version)
     if length <= MAX_RUNBOOK_PROMPT_CHARS:
         return None

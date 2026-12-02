@@ -72,7 +72,9 @@ describe('the runbook limits the editor counts against (Round 17)', () => {
   });
 
   it('keep the bounds that are not field limits', () => {
-    expect(RUNBOOK_LIMITS.promptBudget).toBe(3_000);
+    // The investigator guidance limit is a setting the server sends (Round 17), never a
+    // constant the Console could fall back on.
+    expect('promptBudget' in RUNBOOK_LIMITS).toBe(false);
     expect(RUNBOOK_LIMITS.optionsMin).toBe(2);
     expect(RUNBOOK_LIMITS.statuses).toBe(10);
     expect(RUNBOOK_LIMITS.filters).toBe(8);

@@ -7,6 +7,15 @@ Storage shape (KV only: no new index, table or migration, #12). Namespace
   :data:`app.models.MAX_RUNS_PER_CASE`), with live step progress, under the opaque
   ``runbook_runs_json`` string. At most :data:`RUNBOOK_CASE_DOC_MAX_BYTES` (10 MiB), of
   which kept lookup tables at most :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` (5 MiB).
+* ``progress:<case_id>``: the case's progress summary (Round 17), a few hundred bytes
+  under ``runbook_progress_json``: ``{doc_rev, progress, pending}``, written beside the
+  case document on every run write (``pending`` first, then the result), so
+  ``POST /api/runbooks/progress`` reads 100 small summaries instead of up to 100 run
+  documents of up to 10 MiB each. A missing or pending summary (a case written before
+  this change, or a write that stopped between the two) falls back to the case
+  document once and is written then. After a rollback, a version that does not write
+  summaries can leave one behind its case until that case's runbook changes again (a
+  progress chip is advisory; the run itself is read from the case document).
 * ``ledger:<yyyy-mm>``: one compact row per run (:class:`RunbookLedgerRow`), keyed
   on the UTC month the run STARTED, written only on run-level transitions (attach,
   complete, abandon, version switch). At most
@@ -72,6 +81,7 @@ from ..constants import (
     RUNBOOK_RUNS_CASE_KEY_PREFIX,
     RUNBOOK_RUNS_LEDGER_KEY_PREFIX,
     RUNBOOK_RUNS_NS,
+    RUNBOOK_RUNS_PROGRESS_KEY_PREFIX,
 )
 from ..models import (
     MAX_RUNS_PER_CASE,
@@ -81,6 +91,7 @@ from ..models import (
     RUNBOOK_LEDGER_MONTHS_KEPT,
     RUNBOOK_STEP_MAX_EVIDENCE,
     LookupResult,
+    RunbookProgress,
     RunbookRun,
     StepEvidence,
     StepState,
@@ -111,6 +122,7 @@ STORE_FIELD = "runbook_store"
 CASE_FIELD = "runbook_case_id"
 RUNS_FIELD = "runbook_runs_json"
 LEDGER_FIELD = "runbook_ledger_json"
+PROGRESS_FIELD = "runbook_progress_json"
 MONTH_FIELD = "runbook_month"
 DELETED_FIELD = "runbook_deleted"
 REV_FIELD = "_rev"
@@ -266,6 +278,16 @@ def case_key(case_id: str) -> str:
     return f"{RUNBOOK_RUNS_CASE_KEY_PREFIX}~{digest}"
 
 
+def progress_key(case_id: str) -> str:
+    """The KV key of one case's progress summary: ``progress:<case_id>``, keyed on the
+    SHA-256 like :func:`case_key` when the id is too long for the SQL key column."""
+    key = f"{RUNBOOK_RUNS_PROGRESS_KEY_PREFIX}{case_id}"
+    if len(key) <= KV_KEY_MAX_CHARS:
+        return key
+    digest = hashlib.sha256(case_id.encode("utf-8", "surrogatepass")).hexdigest()
+    return f"{RUNBOOK_RUNS_PROGRESS_KEY_PREFIX}~{digest}"
+
+
 def ledger_key(month: str) -> str:
     """The KV key of one ledger month: ``ledger:<yyyy-mm>``."""
     return f"{RUNBOOK_RUNS_LEDGER_KEY_PREFIX}{month}"
@@ -402,6 +424,59 @@ def decode_case(doc: Any) -> tuple[RunbookRun, ...]:
         raise RunbookStoreUnavailable("A case's runbook record could not be read.") from exc
 
 
+def _progress_of(runs: Iterable[RunbookRun]) -> RunbookProgress | None:
+    """The case's progress (``engine.runbook_runs.case_progress``, the one rule the
+    Console's chip reads), imported when used: the engine imports this store."""
+    from ..engine.runbook_runs import case_progress
+
+    return case_progress(runs)
+
+
+def encode_progress(case_id: str, doc_rev: int, progress: RunbookProgress | None, *,
+                    pending: bool = False) -> dict[str, Any]:
+    """The progress summary document of a case (Round 17): the case document revision
+    it describes, the progress (``None`` when no run is active) and whether a write of
+    the case document is in flight (``pending``: read the case document instead)."""
+    return {
+        SCHEMA_FIELD: _SCHEMA_VERSION,
+        STORE_FIELD: RUNBOOK_RUNS_NS,
+        CASE_FIELD: stored_case_label(case_id),
+        DELETED_FIELD: False,
+        PROGRESS_FIELD: _canonical({
+            "doc_rev": int(doc_rev),
+            "pending": bool(pending),
+            "progress": progress.model_dump(mode="json") if progress is not None else None,
+        }),
+    }
+
+
+@dataclass(frozen=True)
+class ProgressSummary:
+    """A decoded progress summary: the case document revision it describes, the
+    progress (``None``: no active run) and whether it is ``pending``."""
+
+    doc_rev: int
+    progress: RunbookProgress | None
+    pending: bool
+
+
+def decode_progress(doc: Any) -> ProgressSummary | None:
+    """The summary a stored progress document holds, or ``None`` when there is none
+    or it cannot be read (the reader then falls back to the case document)."""
+    if not isinstance(doc, dict) or doc.get(DELETED_FIELD) is True:
+        return None
+    data = _load_json(doc.get(PROGRESS_FIELD))
+    if not isinstance(data, dict):
+        return None
+    try:
+        raw = data.get("progress")
+        progress = RunbookProgress.model_validate(raw) if raw is not None else None
+        return ProgressSummary(doc_rev=max(0, int(data.get("doc_rev", 0) or 0)), progress=progress,
+                               pending=bool(data.get("pending")))
+    except Exception:  # noqa: BLE001 - an unreadable summary is no summary
+        return None
+
+
 def _decode_ledger(doc: Any) -> tuple[list[RunbookLedgerRow], int]:
     if not isinstance(doc, dict) or doc.get(DELETED_FIELD) is True:
         return [], 0
@@ -534,6 +609,38 @@ class RunbookRunStore:
         doc = await self._get(case_key(case_id))
         return CaseRuns(case_id=case_id, runs=decode_case(doc), revision=_rev(doc))
 
+    # ----- progress summaries (Round 17) ----------------------------------- #
+    async def _put_summary(self, case_id: str, doc: dict[str, Any]) -> None:
+        """Write a progress summary, best effort: a summary that could not be written
+        is logged; the reader falls back to the case document when it finds none, or
+        a pending one."""
+        writer = getattr(self._kv, "put_strict", None) or self._kv.put
+        try:
+            await writer(RUNBOOK_RUNS_NS, progress_key(case_id), doc)
+        except Exception as exc:  # noqa: BLE001 - a summary is advisory
+            logger.info("runbook progress summary for %s not written: %s", case_id[:80], exc)
+
+    async def read_progress(self, case_id: str) -> RunbookProgress | None:
+        """The case's progress for the queue chip (``POST /api/runbooks/progress``):
+        from its progress summary, a few hundred bytes, never the run document. A
+        case with no summary (written before Round 17), or a pending one (a write that
+        stopped between the case document and its summary), is read from the case
+        document once, under the case's lock, and its summary is written then. ``None``
+        when the case has no active run."""
+        case_id = _require_case_id(case_id)
+        summary = decode_progress(await self._get(progress_key(case_id)))
+        if summary is not None and not summary.pending:
+            return summary.progress
+        async with self._case_lock(case_id):
+            summary = decode_progress(await self._get(progress_key(case_id)))
+            if summary is not None and not summary.pending:
+                return summary.progress
+            case = await self.get(case_id)
+            progress = _progress_of(case.runs)
+            if case.revision > 0:
+                await self._put_summary(case_id, encode_progress(case_id, case.revision, progress))
+            return progress
+
     async def get_many(self, case_ids: Iterable[str], *, concurrency: int = 8) -> dict[str, CaseRuns]:
         """:meth:`get` for several cases with at most ``concurrency`` reads at once
         (``POST /api/runbooks/progress`` reads at most 8 at once). Unknown or invalid
@@ -581,7 +688,13 @@ class RunbookRunStore:
                 proposed[REV_FIELD] = revision + 1
                 if _bytes(proposed) > RUNBOOK_CASE_DOC_MAX_BYTES:
                     raise RunDocumentFull("size")
+                # The progress summary says a write is in flight first, so a reader that
+                # meets it between the two writes reads the case document instead.
+                await self._put_summary(case_id, encode_progress(
+                    case_id, revision + 1, _progress_of(proposed_runs), pending=True))
                 if await self._put_if(case_key(case_id), proposed, revision):
+                    await self._put_summary(case_id, encode_progress(
+                        case_id, revision + 1, _progress_of(proposed_runs)))
                     return result, CaseRuns(
                         case_id=case_id, runs=tuple(proposed_runs), revision=revision + 1,
                     )
@@ -665,6 +778,7 @@ class RunbookRunStore:
                     REV_FIELD: revision + 1,
                 }
                 if await self._put_if(case_key(case_id), tomb, revision):
+                    await self._put_summary(case_id, encode_progress(case_id, revision + 1, None))
                     return True
             raise RunbookStoreUnavailable("This case's runbook changed too quickly; try again.")
 

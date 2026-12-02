@@ -929,7 +929,8 @@ export function RunbookEditor({
         issues: mergeIssues(failure.issues, v && sameDefinition(v.defn, working) ? v.issues : []),
         defn: working,
         chars: v?.chars ?? 0,
-        budget: v?.budget ?? RUNBOOK_LIMITS.promptBudget,
+        // The limit the server last said (validation, else the detail); 0 shows no meter.
+        budget: v?.budget ?? detail?.prompt_budget ?? 0,
       }));
       setAttempted(true);
       setValidateNonce((n) => n + 1);
@@ -1268,11 +1269,15 @@ export function RunbookEditor({
     : [];
   const testCases = previewCases.map((c) => ({ case_id: c.case_id, case_number: c.case_number, title: c.title }));
   const canTest = canManage && canSources && canCases && !demo && !readOnly;
+  // The investigator guidance limit is the server's (a setting, Round 17), never a constant: a
+  // stored version is measured against the detail's `prompt_budget`, an edit against the
+  // validation's. An older server that sends none shows no meter.
+  const serverBudget = detail?.prompt_budget ?? 0;
   const guidance = !shouldValidate
-    ? version
-      ? { chars: version.prompt_chars, budget: RUNBOOK_LIMITS.promptBudget }
+    ? version && serverBudget > 0
+      ? { chars: version.prompt_chars, budget: serverBudget }
       : null
-    : validation
+    : validation && validation.budget > 0
       ? { chars: validation.chars, budget: validation.budget }
       : null;
   const savedStamp = dirty

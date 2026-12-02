@@ -165,6 +165,51 @@ new case. Add tests for retries of one incident, distinct rules on the same enti
 NAT/shared IPs, distant/reopened activity, legacy migration, and cross-source
 related-but-not-merged cases.
 
+## Next release (unreleased)
+
+These entries describe changes in the `[Unreleased]` section of the changelog. They move
+under their version when it is cut.
+
+### Rolling back to 0.2.0 after the runbook limits grew
+
+Runbook fields and the investigator guidance limit grew in this release, and every change
+is additive: 0.2.0 reads every runbook and every run on a case that this release writes.
+After an image-only rollback to 0.2.0:
+
+- **Published runbooks over 3,000 characters of investigator guidance stop guiding the
+  AI.** 0.2.0's limit is fixed at 3,000 characters. It keeps the
+  `runbooks.investigator_guidance_max_chars` setting in the stored preferences (it keeps
+  preference keys it does not know) but does not read it, so the investigator is not
+  given such a version. People still see and run it.
+- **Large writes are refused.** 0.2.0 refuses a library write once a runbook's stored
+  history is over 2 MiB, and a step change once a case's runbook runs are over 1 MiB
+  (this release allows 20 MiB and 10 MiB).
+- **Long text cannot be edited.** A step note over 4,000 characters or a reason over 500
+  stays readable but cannot be saved again on 0.2.0. A draft with more than 40 steps or
+  Markdown over 64 KiB cannot be saved there, and a version with a field over 0.2.0's
+  field limits, or over 3,000 characters of investigator guidance, cannot be submitted or
+  published there.
+- **Progress chips can lag after the return.** This release keeps a small progress
+  summary beside each case's runs, which the case queue reads. 0.2.0 does not write it,
+  so back on this release a case whose run changed on 0.2.0 shows its earlier progress
+  chip until its runbook changes again. The run itself is always read from the case's
+  runs.
+
+**Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned
+rollback, or edit it after the return.
+
+### Large runbook documents are indexed as text on Elasticsearch
+
+With the Elasticsearch state backend, the runbook library and the runs on cases live in
+the shared config index, in fields that are mapped dynamically as text. This release
+changes no mapping, so a runbook history of up to 20 MiB or a case's runs of up to
+10 MiB is analysed as text when it is written: the largest writes take longer and use
+more index space than before. PostgreSQL and SQLite store the same documents as JSON
+text.
+
+**Required change:** a later release can map these fields as stored and never indexed,
+as the screenshot content field already is.
+
 ## Version 0.2 constraints
 
 ### One-click updates support one deployment profile

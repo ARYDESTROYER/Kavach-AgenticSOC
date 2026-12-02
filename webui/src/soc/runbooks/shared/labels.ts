@@ -336,8 +336,10 @@ export function isValidRunbookId(id: string): boolean {
  * Limits of the runbook model (SPEC §4.10.2), mirrored for the editor's counters. Round 17
  * raised every field limit tenfold, and every count of a runbook's own content with it,
  * except the titles (`title`, `stepTitle`). The phases, the fewest options, the statuses,
- * the lookup execution bounds (`filters`, `groupBy`, `limitMax`, `searchRows`), the review
- * cadence and the investigator's `promptBudget` stay as they were (`backend/app/models.py`).
+ * the lookup execution bounds (`filters`, `groupBy`, `limitMax`, `searchRows`) and the review
+ * cadence stay as they were (`backend/app/models.py`). The investigator guidance limit is no
+ * constant: it is a setting (`runbooks.investigator_guidance_max_chars`), and every meter reads
+ * the server's `prompt_budget` (`RunbookDetail`, `RunbookLibrary`, `RunbookValidation`).
  */
 export const RUNBOOK_LIMITS = {
   title: 120,
@@ -370,11 +372,17 @@ export const RUNBOOK_LIMITS = {
   reviewMin: 30,
   reviewMax: 730,
   reviewDefault: 180,
-  promptBudget: 3_000,
   sourceBytes: 655_360,
   /** A reviewer's reason for sending a version back (`RUNBOOK_STEP_MAX_REASON_CHARS`). */
   reason: 5_000,
 } as const;
+
+/**
+ * The quiet flag on a Published runbook whose investigator guidance is over the limit in
+ * force (Round 17, the server's `over_guidance_budget`): people run it as usual, and the
+ * investigator is not given it.
+ */
+export const PEOPLE_ONLY_GUIDANCE_TEXT = 'Too long for the AI investigator: people only';
 
 /** The default lookup window, relative to the case. */
 export const DEFAULT_LOOKUP_WINDOW = 'case_first_seen-1h..case_last_seen+1h';

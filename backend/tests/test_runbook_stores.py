@@ -989,9 +989,13 @@ async def test_runs_twenty_concurrent_cases_never_touch_the_ledger() -> None:
         await store.record_lookup_result(case_id, "run-rb", "step-1", _lookup())
 
     await asyncio.gather(*(_one(i) for i in range(20)))
-    assert len(spy.writes) == 40
-    assert all(key.startswith("case:") for _ns, key in spy.writes)
-    assert not any(key.startswith("ledger:") for _ns, key in spy.reads)
+    cases = [key for _ns, key in spy.writes if key.startswith("case:")]
+    assert len(cases) == 40
+    # Round 17: each run write also writes the case's progress summary, pending before
+    # the document and final after it (``progress:<case_id>``, same namespace).
+    summaries = [key for _ns, key in spy.writes if key.startswith("progress:")]
+    assert len(summaries) == 80 and len(cases) + len(summaries) == len(spy.writes)
+    assert not any(key.startswith("ledger:") for _ns, key in spy.reads + spy.writes)
 
 
 async def test_runs_two_processes_writing_one_case_both_land() -> None:
@@ -1206,7 +1210,8 @@ async def _seed_runs_and_library(state: AppState) -> None:
 
 
 async def _assert_runs_cleared_library_kept(state: AppState, receipt: dict[str, Any]) -> None:
-    assert "kv:runbook_runs:3" in receipt["cleared"], receipt
+    # Two case documents, their two progress summaries (Round 17) and one ledger month.
+    assert "kv:runbook_runs:5" in receipt["cleared"], receipt
     assert not any(f.startswith("kv:runbook_runs") for f in receipt.get("failed", []))
     fresh = RunbookRunStore(state.kv)
     assert (await fresh.get("case-1")).runs == () and (await fresh.get("case-2")).runs == ()

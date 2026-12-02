@@ -35,6 +35,8 @@ from ..build_identity import build_identity_advisories, build_stamp
 from ..config import (
     AUTO_CLOSE_REVIEW_BOUNDS,
     CAPS_MINIMUMS,
+    RUNBOOK_GUIDANCE_CHARS_MAX,
+    RUNBOOK_GUIDANCE_CHARS_MIN,
     Preferences,
     SourceInstance,
     SuppressionRule,
@@ -2065,6 +2067,30 @@ def _reject_out_of_range_auto_close_review(body: Any) -> None:
         )
 
 
+def _reject_out_of_range_runbooks(body: Any) -> None:
+    """422 on an out-of-range or malformed ``runbooks.investigator_guidance_max_chars``
+    in a REQUEST BODY (Round 17). ``RunbookConfig`` clamps a stored value on load so one
+    bad number never resets the block; a live edit asking for 50,000 must not silently
+    get 30,000. Like :func:`_reject_out_of_range_auto_close_review` it reads the BODY,
+    never the merged document."""
+    if not isinstance(body, dict):
+        return
+    block = body.get("runbooks")
+    if not isinstance(block, dict) or "investigator_guidance_max_chars" not in block:
+        return
+    raw = block["investigator_guidance_max_chars"]
+    whole = isinstance(raw, int) and not isinstance(raw, bool)
+    if whole and RUNBOOK_GUIDANCE_CHARS_MIN <= raw <= RUNBOOK_GUIDANCE_CHARS_MAX:
+        return
+    raise HTTPException(
+        status_code=422,
+        detail=(
+            "Invalid settings: runbooks.investigator_guidance_max_chars must be a whole number "
+            f"from {RUNBOOK_GUIDANCE_CHARS_MIN:,} to {RUNBOOK_GUIDANCE_CHARS_MAX:,} (received {raw!r})"
+        ),
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Round 15 (SPEC D1.3): role-based access through PUT /api/settings
 # --------------------------------------------------------------------------- #
@@ -2304,6 +2330,7 @@ async def put_settings(
         _reject_out_of_range_caps(body)
         _reject_out_of_range_remember_me(body)
         _reject_out_of_range_auto_close_review(body)
+        _reject_out_of_range_runbooks(body)
         # Round 16 (B51): values that would save but cannot work answer 422.
         _reject_incoherent_settings(body, current)
         # Round 14 (SPEC §4.10.19): a retired runbook key the body CHANGES

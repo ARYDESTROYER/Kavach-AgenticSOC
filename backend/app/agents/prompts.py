@@ -487,12 +487,13 @@ def render_runbook_block(runbook: str | None) -> str:
     below. Any marker-shaped token inside it is still neutralised, so the text can
     never close the block early (publish validation already refuses such text).
 
-    It is never truncated (SPEC §4.10.9): the budget,
-    ``runbook_model.MAX_RUNBOOK_PROMPT_CHARS``, is held by a test for each bundled
-    runbook and by the investigator's selection, which gives no runbook rather than an
-    over-budget one (an operator version over the budget can be published for people
-    since Round 17, and the editor's meter says the investigator will not read it). A
-    runbook can only GUIDE; the deterministic policy decides close and escalate (#3)."""
+    It is never truncated (SPEC §4.10.9): the investigator guidance limit in force
+    (``runbooks.investigator_guidance_max_chars`` since Round 17, at least the 3,000
+    floor ``runbook_model.MAX_RUNBOOK_PROMPT_CHARS`` a test holds every bundled runbook
+    to) is applied by the investigator's selection, which gives no runbook rather than
+    an over-limit one (an operator version over it can be published for people, and the
+    editor's meter and the library say the investigator will not read it). A runbook can
+    only GUIDE; the deterministic policy decides close and escalate (#3)."""
     text = _neutralise_markers(runbook).strip() if runbook else ""
     if not text:
         return ""

@@ -21,6 +21,7 @@ import { Textarea } from '@/ui/textarea';
 import { RUNBOOK_LINK_MAX_CHARS, RunbookExternalLink, safeHttpsUrl } from '../shared/links';
 import { RESERVED_RUNBOOK_IDS, RUNBOOK_ID_PATTERN, RUNBOOK_LIMITS } from '../shared/labels';
 import type { PlacedIssue } from './draft';
+import { Counter, counterHintId } from './Counter';
 import { fieldDomId } from './fieldIds';
 
 const TECHNIQUE_RE = /^T\d{4}(?:\.\d{3})?$/;
@@ -55,15 +56,6 @@ function Errors({ list }: { list: string[] }) {
         </span>
       ))}
     </>
-  );
-}
-
-function Counter({ value, max }: { value: string | null | undefined; max: number }) {
-  const length = (value ?? '').length;
-  return (
-    <span className={cn('text-xs tabular-nums', length > max ? 'text-critical-text' : 'text-muted-foreground')}>
-      {length.toLocaleString()} of {max.toLocaleString()}
-    </span>
   );
 }
 
@@ -103,10 +95,11 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
           label="Title"
           required
           error={err('title')}
-          labelAction={<Counter value={defn.title} max={RUNBOOK_LIMITS.title} />}
+          labelAction={<Counter value={defn.title} max={RUNBOOK_LIMITS.title} controlId={id('title')} />}
         >
           <Input
             id={id('title')}
+            aria-describedby={counterHintId(id('title'))}
             value={defn.title}
             onChange={(e) => set({ title: e.target.value })}
             onBlur={() => onTouch('title')}
@@ -139,10 +132,11 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
           required
           description="One line, shown in the library and the Start runbook picker."
           error={err('summary')}
-          labelAction={<Counter value={defn.summary} max={RUNBOOK_LIMITS.summary} />}
+          labelAction={<Counter value={defn.summary} max={RUNBOOK_LIMITS.summary} controlId={id('summary')} />}
         >
           <Textarea
             id={id('summary')}
+            aria-describedby={counterHintId(id('summary'))}
             rows={2}
             value={defn.summary}
             onChange={(e) => set({ summary: e.target.value })}
@@ -153,10 +147,11 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
           label="Use when"
           description="When an analyst should reach for this runbook. The investigator reads it."
           error={err('use_when')}
-          labelAction={<Counter value={defn.use_when} max={RUNBOOK_LIMITS.useWhen} />}
+          labelAction={<Counter value={defn.use_when} max={RUNBOOK_LIMITS.useWhen} controlId={id('use_when')} />}
         >
           <Textarea
             id={id('use_when')}
+            aria-describedby={counterHintId(id('use_when'))}
             rows={2}
             value={defn.use_when}
             onChange={(e) => set({ use_when: e.target.value })}
@@ -167,10 +162,11 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
           label="Prerequisites"
           description="What must be in place first, such as access or a ticket queue. For people only."
           error={err('prerequisites')}
-          labelAction={<Counter value={defn.prerequisites} max={RUNBOOK_LIMITS.prerequisites} />}
+          labelAction={<Counter value={defn.prerequisites} max={RUNBOOK_LIMITS.prerequisites} controlId={id('prerequisites')} />}
         >
           <Textarea
             id={id('prerequisites')}
+            aria-describedby={counterHintId(id('prerequisites'))}
             rows={2}
             value={defn.prerequisites}
             onChange={(e) => set({ prerequisites: e.target.value })}
@@ -204,10 +200,11 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
           label="Owner"
           description="The person who keeps this runbook current. Shown, never enforced."
           error={err('owner')}
-          labelAction={<Counter value={defn.owner} max={RUNBOOK_LIMITS.owner} />}
+          labelAction={<Counter value={defn.owner} max={RUNBOOK_LIMITS.owner} controlId={id('owner')} />}
         >
           <Input
             id={id('owner')}
+            aria-describedby={counterHintId(id('owner'))}
             value={defn.owner ?? ''}
             onChange={(e) => set({ owner: e.target.value || null })}
             onBlur={() => onTouch('owner')}

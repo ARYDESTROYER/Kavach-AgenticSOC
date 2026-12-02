@@ -23,6 +23,7 @@ import type { Preferences } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import {
+  RUNBOOK_GUIDANCE_CHARS_BOUNDS,
   RUNBOOK_REVIEW_DAYS_BOUNDS,
   RUNBOOK_SETTINGS_DEFAULTS,
   RunbooksSection,
@@ -67,9 +68,20 @@ describe('runbooksConfig mirrors the backend RunbookConfig', () => {
     expect(CONFIG_PY).toMatch(/\nRUNBOOK_REVIEW_DAYS_MIN = 30\n/);
     expect(CONFIG_PY).toMatch(/\nRUNBOOK_REVIEW_DAYS_MAX = 730\n/);
     expect(RUNBOOK_SETTINGS_DEFAULTS.review_every_days_default).toBe(180);
+    // Round 17: the investigator guidance limit, 3,000 to 30,000 characters, default 6,000.
+    expect(src).toMatch(/investigator_guidance_max_chars: int = Field\(\s*default=RUNBOOK_GUIDANCE_CHARS_DEFAULT,/);
+    expect(CONFIG_PY).toMatch(/\nRUNBOOK_GUIDANCE_CHARS_DEFAULT = 6_000\n/);
+    expect(CONFIG_PY).toMatch(/\nRUNBOOK_GUIDANCE_CHARS_MIN = 3_000\n/);
+    expect(CONFIG_PY).toMatch(/\nRUNBOOK_GUIDANCE_CHARS_MAX = 30_000\n/);
+    expect(RUNBOOK_SETTINGS_DEFAULTS.investigator_guidance_max_chars).toBe(6_000);
+    expect(RUNBOOK_GUIDANCE_CHARS_BOUNDS).toEqual([3_000, 30_000]);
     // Every boolean field of the model has a row in the editor's defaults.
     const fields = [...src.matchAll(/\n\s{4}(\w+): bool = /g)].map((m) => m[1]).sort();
-    expect(Object.keys(RUNBOOK_SETTINGS_DEFAULTS).filter((k) => k !== 'review_every_days_default').sort()).toEqual(fields);
+    const numbers = ['review_every_days_default', 'investigator_guidance_max_chars'];
+    expect(Object.keys(RUNBOOK_SETTINGS_DEFAULTS).filter((k) => !numbers.includes(k)).sort()).toEqual(fields);
+    // And every number field of the model is one of those two.
+    const ints = [...src.matchAll(/\n\s{4}(\w+): int = /g)].map((m) => m[1]).filter((k) => k !== 'runbooks_config_version');
+    expect(ints.sort()).toEqual([...numbers].sort());
   });
 
   it('fills a missing block with the defaults', () => {

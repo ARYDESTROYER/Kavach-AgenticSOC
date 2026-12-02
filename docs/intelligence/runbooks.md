@@ -130,8 +130,8 @@ has three views of the same runbook:
 - **Preview as analyst** shows the case's runbook as an analyst will see it before anyone
   starts. **Fill with** a recent matching case resolves the lookup values from that case (a
   screen reader hears when they arrive and which values the case does not have), and
-  the meter shows the investigator guidance against its budget, for example "Investigator
-  guidance: 2,140 of 3,000 characters". A version over it can be published, but the
+  the meter shows the investigator guidance against its limit, for example "Investigator
+  guidance: 2,140 of 6,000 characters". A version over it can be published, but the
   investigator is not given it. A fallback runbook shows no meter: it is a checklist for
   people and the investigator is never given it as guidance.
 - **Source** shows the Markdown. Chips and front matter are the same fields; edit either, and
@@ -217,9 +217,9 @@ ticket reference up to 1,200), and a recorded action's where and outcome up to 2
 5,000. An AI draft a person confirms as the note holds up to 20,000 characters. A case keeps
 up to five runbook runs and 10 MiB of runbook records.
 
-The investigator reads at most 3,000 characters of a runbook (see
-[The Markdown format](#the-markdown-format)): that budget is not a field limit, and long
-fields count toward it.
+The investigator reads a runbook only up to its guidance limit, 6,000 characters unless an
+administrator changes it (see [The Markdown format](#the-markdown-format)): that limit is
+not a field limit, and long fields count toward it.
 
 ## Lookups
 
@@ -396,10 +396,20 @@ Record where you blocked it (firewall, WAF or ticket number).
 
 The investigator reads the title, summary and use when, then the kind, title, focus, escalate
 and benign lines of each Triage and Investigate step, then the step titles of the later phases.
-That guidance has a budget of 3,000 characters. A version over the budget can be published,
-and people run it as usual, but the investigator is not given it, never only part of it: a
-later step's "Escalate if" can never be left out while an earlier "Benign if" stays in. The
-investigation records why, and the editor's meter shows the length before you publish.
+That guidance has a limit: 6,000 characters unless an administrator sets another, from
+3,000 to 30,000, in **Investigator guidance limit** under Settings → Integrations → Runbooks.
+A version over the limit can be published, and people run it as usual, but the investigator
+is not given it, never only part of it: a later step's "Escalate if" can never be left out
+while an earlier "Benign if" stays in. The investigation records why. The editor's meter,
+the library and the runbook's page say so ("Too long for the AI investigator: people
+only"), and the setting counts the Published runbooks over the value you enter.
+
+A higher limit costs tokens: every 1,000 characters of guidance adds about 250 tokens to each
+model step of an investigation, which the per-case token cap (`caps.max_tokens`, 20,000 by
+default) counts. At the default an investigation makes the same steps it made at 3,000.
+With 12 events and 20 knowledge passages, a four-step investigation reaches the cap past
+about 8,000 characters and goes to a person, so raise the cap with the limit: a five-step
+investigation at 30,000 characters uses about 65,000 tokens.
 
 ## Coming from an earlier version
 

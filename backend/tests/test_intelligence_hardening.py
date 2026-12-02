@@ -139,10 +139,11 @@ async def test_a_legacy_catalog_with_a_malformed_row_is_read_without_a_write(
 
 def test_a_runbook_beyond_the_investigator_prompt_budget_never_reaches_the_investigator() -> None:
     """Round 14 successor of the procedure prompt budget (SPEC §4.10.9, E10), as Round
-    17 left it: the investigator reads at most 3,000 characters of runbook guidance. A
-    version over the budget can be published for people (its fields may now be ten
+    17 left it: the investigator reads runbook guidance only up to the limit in force
+    (``runbooks.investigator_guidance_max_chars``, default 6,000, at least 3,000). A
+    version over the limit can be published for people (its fields may now be ten
     times longer), but the investigator is never given it, neither whole nor cut, and
-    the selection says why."""
+    the selection says why, naming the limit. The limit is set to its 3,000 floor here."""
     from app.agents.investigator import GUIDANCE_OVER_BUDGET, select_investigator_runbook
     from app.config import Preferences
     definition = _operator_definition("too-large-for-prompt")
@@ -163,14 +164,18 @@ def test_a_runbook_beyond_the_investigator_prompt_budget_never_reaches_the_inves
     assert issues == [] and blocking_error_code(issues) is None  # publishable for people
     prefs = Preferences()
     prefs.runbooks.fallback = False
+    prefs.runbooks.investigator_guidance_max_chars = MAX_RUNBOOK_PROMPT_CHARS
     rule = big.applies_when.rule_ids[0]
-    guidance = select_investigator_runbook(
-        _cluster(rule), prefs, [MatchableRunbook(id=big.id, version=1, origin="operator", definition=big)],
-    )
+    catalog = [MatchableRunbook(id=big.id, version=1, origin="operator", definition=big)]
+    guidance = select_investigator_runbook(_cluster(rule), prefs, catalog)
     assert guidance.status == GUIDANCE_OVER_BUDGET and guidance.text is None and not guidance.selected
     assert guidance.prompt_chars > MAX_RUNBOOK_PROMPT_CHARS
-    assert f"{MAX_RUNBOOK_PROMPT_CHARS:,}" in guidance.reason
-    # Every built-in fits the same budget.
+    assert f"{MAX_RUNBOOK_PROMPT_CHARS:,} character limit" in guidance.reason
+    # At the default limit the same version is given whole.
+    assert prompt_chars(big, 1) <= Preferences().runbooks.investigator_guidance_max_chars
+    prefs.runbooks.investigator_guidance_max_chars = Preferences().runbooks.investigator_guidance_max_chars
+    assert select_investigator_runbook(_cluster(rule), prefs, catalog).selected
+    # Every built-in fits the floor, so it guides the investigator at every setting.
     for item in load_builtin_runbooks():
         assert prompt_chars(item.definition, item.version) <= MAX_RUNBOOK_PROMPT_CHARS, item.id
 

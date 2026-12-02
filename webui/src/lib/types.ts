@@ -1451,9 +1451,9 @@ export interface CaseLifecycleParams {
   status?: CaseStatus | null;
   /**
    * Round 14 (SPEC §4.10.15, D34): the bulk dialog's one shared reason for closing
-   * cases whose active runbook still has required steps open (1 to 500 characters;
-   * whitespace collapses and a blank reason is absent). Optional: a bulk close never
-   * fails an item for open steps.
+   * cases whose active runbook still has required steps open (1 to 5,000 characters
+   * since Round 17; whitespace collapses and a blank reason is absent). Optional: a bulk
+   * close never fails an item for open steps.
    */
   open_steps_reason?: string | null;
 }
@@ -2839,8 +2839,9 @@ export interface CaseActionInput {
   level?: number;
   /**
    * Round 14 (SPEC §4.10.15, D34): why a person closes with required runbook steps
-   * still open (at most 500 characters, audited on `case.closed_with_open_steps`). The
-   * server collapses runs of whitespace and treats a blank reason as absent. Also a
+   * still open (at most 5,000 characters since Round 17, audited on
+   * `case.closed_with_open_steps`). The server collapses runs of whitespace and treats a
+   * blank reason as absent. Also a
    * `case_lifecycle` job param ({@link CaseLifecycleParams}), where one shared reason
    * covers the whole bulk close.
    */

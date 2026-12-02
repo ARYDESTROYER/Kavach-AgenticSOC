@@ -698,7 +698,8 @@ def test_validate_reports_issues_and_the_guidance_length_and_stores_nothing(box)
     client, state = box["client"], box["state"]
     before = kv_snapshot(state)
     ok = client.post("/api/runbooks/validate", json={"definition": definition("check-me")}).json()
-    assert ok["issues"] == [] and ok["prompt_budget"] == 3000 and 0 < ok["prompt_chars"] <= 3000
+    # The investigator guidance limit in force (Round 17: a setting, default 6,000).
+    assert ok["issues"] == [] and ok["prompt_budget"] == 6000 and 0 < ok["prompt_chars"] <= 3000
     bad = client.post("/api/runbooks/validate", json={"definition": definition("check-me", steps=[])}).json()
     assert bad["issues"] and all({"path", "code", "message"} <= set(i) for i in bad["issues"])
     md = client.post("/api/runbooks/validate", json={"source": source("check-md").replace(

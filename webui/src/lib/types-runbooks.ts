@@ -307,9 +307,10 @@ export type RunAttachedBy = 'rule' | 'fallback' | 'person' | 'suggestion';
  * `fallback` (the Generic incident runbook, tier 0: chosen and attached for people,
  * never given to the investigator), `no_match`, `guidance_off` (investigator guidance
  * turned off), `runbooks_off`, `library_unavailable` (fail closed), `selection_failed`
- * and `over_budget` (the winner's guidance is over the 3,000 character budget, so it
- * was not used: such a version can be published for people since Round 17, and the
- * investigator is never given it, whole or cut).
+ * and `over_budget` (the winner's guidance is over the investigator guidance limit in
+ * force, `runbooks.investigator_guidance_max_chars`, so it was not used: such a version
+ * can be published for people since Round 17, and the investigator is never given it,
+ * whole or cut).
  */
 export type RunbookGuidanceStatus =
   | 'matched'
@@ -416,6 +417,17 @@ export interface RunbookSummary {
   updated_at: string | null;
   updated_by: string | null;
   migrated_from: RunbookMigratedFrom | null;
+  /**
+   * The live version's investigator guidance length (Round 17); `null` without a live
+   * version. Absent from an older server.
+   */
+  prompt_chars?: number | null;
+  /**
+   * Whether the live version is over the investigator guidance limit in force, so it
+   * guides people only and the investigator is not given it (Round 17). Absent from an
+   * older server.
+   */
+  over_guidance_budget?: boolean;
 }
 
 export interface RunbookReviewNote {
@@ -443,7 +455,10 @@ export interface RunbookVersionDoc {
   retired_at: string | null;
   review_notes: RunbookReviewNote[];
   import_notes: string[];
-  /** Investigator guidance length; the budget is 3,000 characters. */
+  /**
+   * Investigator guidance length, measured against the investigator guidance limit in
+   * force (`RunbookDetail.prompt_budget`).
+   */
   prompt_chars: number;
 }
 
@@ -466,7 +481,9 @@ export interface RunbookVersionListItem {
  * runbook (its last published text, with `retired_by` and `retired_at`), which the editor
  * shows read only and Restore makes live again; it is null otherwise. `revision` is sent
  * back as `expected_revision`. JSON object keys are strings, so `open_runs_by_version` is
- * keyed by the version number written as text.
+ * keyed by the version number written as text. `prompt_budget` is the investigator
+ * guidance limit in force (Round 17, `runbooks.investigator_guidance_max_chars`), which
+ * every guidance meter reads; absent or 0 from an older server, which held 3,000.
  */
 export interface RunbookDetail {
   summary: RunbookSummary;
@@ -477,6 +494,18 @@ export interface RunbookDetail {
   versions: RunbookVersionListItem[];
   open_runs_by_version: Record<string, number>;
   revision: number;
+  prompt_budget?: number;
+}
+
+/**
+ * The Published runbooks over an investigator guidance limit (Round 17): each guides
+ * people only. `budget` is the limit counted against (the one in force, or the
+ * `guidance_budget` the request asked about).
+ */
+export interface RunbookGuidanceOverBudget {
+  budget: number;
+  count: number;
+  runbook_ids: string[];
 }
 
 /** The one-shot migration's counts, for the Runbooks page's dismissible intro. */
@@ -499,6 +528,13 @@ export interface RunbookLibrary {
    * nothing was migrated, or when the server could not read the migration record.
    */
   migrated_procedures: Record<string, string>;
+  /** The investigator guidance limit in force (Round 17). Absent from an older server. */
+  prompt_budget?: number;
+  /**
+   * The Published runbooks over the limit in force, or over `guidance_budget` when the
+   * request named one (Round 17). Absent from an older server.
+   */
+  over_guidance_budget?: RunbookGuidanceOverBudget | null;
 }
 
 /** Query of `GET /api/runbooks`. */
@@ -507,6 +543,12 @@ export interface RunbookLibraryQuery {
   state?: RunbookState;
   origin?: RunbookOrigin;
   show_replaced?: boolean;
+  /**
+   * Count the Published runbooks over this investigator guidance limit (3,000 to 30,000)
+   * instead of the one in force: the Settings field's preview. The rows keep the limit in
+   * force.
+   */
+  guidance_budget?: number;
 }
 
 export interface RunbookIssue {
@@ -872,9 +914,10 @@ export type RunbookErrorCode =
   /** 422 with `issues[]`. */
   | 'runbook_invalid'
   /**
-   * 422 with `length` and `budget`: the investigator guidance was over 3,000 characters.
-   * No longer answered since Round 17 (a version over the budget can be published, and the
-   * investigator is not given it); kept so an older server's answer still reads.
+   * 422 with `length` and `budget`: the investigator guidance was over the fixed limit of
+   * an older server. No longer answered since Round 17 (a version over the limit can be
+   * published, and the investigator is not given it); kept so an older server's answer
+   * still reads.
    */
   | 'runbook_prompt_budget'
   /** 409: built-ins are read-only (duplicate one instead). */

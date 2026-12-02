@@ -13156,7 +13156,7 @@
         "type": "object"
       },
       "RunbookDetail": {
-        "description": "``GET /api/runbooks/{id}`` (SPEC §4.10.15a). ``draft`` and ``in_review`` are\npresent only to a holder of ``runbooks:manage`` or ``runbooks:publish``.\n``retired`` is the retired version of a retired runbook (its last published text,\nwith ``retired_by`` and ``retired_at``), which the editor shows read only and\nRestore makes live again; ``None`` otherwise. A retired version is readable by\nevery reader of the runbook, as its published history is.\n``open_runs_by_version`` maps a version to the active runs pinned to it.\n``revision`` is the library document's CAS revision, sent back as\n``expected_revision``.",
+        "description": "``GET /api/runbooks/{id}`` (SPEC §4.10.15a). ``draft`` and ``in_review`` are\npresent only to a holder of ``runbooks:manage`` or ``runbooks:publish``.\n``retired`` is the retired version of a retired runbook (its last published text,\nwith ``retired_by`` and ``retired_at``), which the editor shows read only and\nRestore makes live again; ``None`` otherwise. A retired version is readable by\nevery reader of the runbook, as its published history is.\n``open_runs_by_version`` maps a version to the active runs pinned to it.\n``revision`` is the library document's CAS revision, sent back as\n``expected_revision``. ``prompt_budget`` is the investigator guidance limit in force\n(Round 17), so a reader's meter never needs the settings: a version whose\n``prompt_chars`` is over it guides people only.",
         "properties": {
           "draft": {
             "anyOf": [
@@ -13194,6 +13194,11 @@
             },
             "title": "Open Runs By Version",
             "type": "object"
+          },
+          "prompt_budget": {
+            "default": 0,
+            "title": "Prompt Budget",
+            "type": "integer"
           },
           "retired": {
             "anyOf": [
@@ -13294,6 +13299,32 @@
         "title": "RunbookDraftBody",
         "type": "object"
       },
+      "RunbookGuidanceOverBudget": {
+        "description": "How many Published runbooks are over an investigator guidance limit (Round 17):\neach guides people only. ``budget`` is the limit counted against (the setting in\nforce, or the ``guidance_budget`` the request asked about); ``runbook_ids`` names\nthem, by id.",
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "integer"
+          },
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "runbook_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Runbook Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "budget"
+        ],
+        "title": "RunbookGuidanceOverBudget",
+        "type": "object"
+      },
       "RunbookIssue": {
         "description": "One validation problem: where (``steps[3].lookup.filter``), a stable code and\na plain sentence naming the fix.",
         "properties": {
@@ -13319,7 +13350,7 @@
         "type": "object"
       },
       "RunbookLibrary": {
-        "description": "``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There\nis no empty library: the 12 built-ins are always listed.",
+        "description": "``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There\nis no empty library: the 12 built-ins are always listed. ``prompt_budget`` is the\ninvestigator guidance limit in force and ``over_guidance_budget`` the Published\nrunbooks over a limit (Round 17).",
         "properties": {
           "migrated_procedures": {
             "additionalProperties": {
@@ -13337,6 +13368,21 @@
                 "type": "null"
               }
             ]
+          },
+          "over_guidance_budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookGuidanceOverBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt_budget": {
+            "default": 0,
+            "title": "Prompt Budget",
+            "type": "integer"
           },
           "runbooks": {
             "items": {
@@ -14566,6 +14612,11 @@
             "title": "Origin",
             "type": "string"
           },
+          "over_guidance_budget": {
+            "default": false,
+            "title": "Over Guidance Budget",
+            "type": "boolean"
+          },
           "owner": {
             "anyOf": [
               {
@@ -14591,6 +14642,17 @@
             },
             "title": "Phases",
             "type": "array"
+          },
+          "prompt_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Chars"
           },
           "replaced_by": {
             "anyOf": [
@@ -14750,7 +14812,7 @@
         "type": "object"
       },
       "RunbookVersionDoc": {
-        "description": "One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the\nSHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the\ninvestigator rendering's length (the budget is 3,000, E10).",
+        "description": "One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the\nSHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the\ninvestigator rendering's length (measured against the investigator guidance limit\nin force, ``runbooks.investigator_guidance_max_chars``, Round 17).",
         "properties": {
           "author": {
             "default": "",
@@ -31545,7 +31607,7 @@
     },
     "/api/runbooks": {
       "get": {
-        "description": "The runbook library: every built-in and operator runbook the caller may see.\n``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape\n(Published runbooks only) with deprecation headers.",
+        "description": "The runbook library: every built-in and operator runbook the caller may see.\n``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape\n(Published runbooks only) with deprecation headers. Each Published row carries its\ninvestigator rendering length and whether it is over the investigator guidance\nlimit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks\nover that limit, or over ``guidance_budget`` when one is given.",
         "operationId": "list_runbooks_api_runbooks_get",
         "parameters": [
           {
@@ -31632,6 +31694,26 @@
               ],
               "description": "v1: the old runbook shape, for one release.",
               "title": "Shape"
+            }
+          },
+          {
+            "description": "Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force.",
+            "in": "query",
+            "name": "guidance_budget",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30000,
+                  "minimum": 3000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force.",
+              "title": "Guidance Budget"
             }
           }
         ],

@@ -5902,7 +5902,10 @@ export interface paths {
          * List Runbooks
          * @description The runbook library: every built-in and operator runbook the caller may see.
          *     ``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape
-         *     (Published runbooks only) with deprecation headers.
+         *     (Published runbooks only) with deprecation headers. Each Published row carries its
+         *     investigator rendering length and whether it is over the investigator guidance
+         *     limit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks
+         *     over that limit, or over ``guidance_budget`` when one is given.
          */
         get: operations["list_runbooks_api_runbooks_get"];
         put?: never;
@@ -13962,7 +13965,9 @@ export interface components {
          *     every reader of the runbook, as its published history is.
          *     ``open_runs_by_version`` maps a version to the active runs pinned to it.
          *     ``revision`` is the library document's CAS revision, sent back as
-         *     ``expected_revision``.
+         *     ``expected_revision``. ``prompt_budget`` is the investigator guidance limit in force
+         *     (Round 17), so a reader's meter never needs the settings: a version whose
+         *     ``prompt_chars`` is over it guides people only.
          */
         RunbookDetail: {
             draft?: components["schemas"]["RunbookVersionDoc"] | null;
@@ -13972,6 +13977,11 @@ export interface components {
             open_runs_by_version?: {
                 [key: string]: number;
             };
+            /**
+             * Prompt Budget
+             * @default 0
+             */
+            prompt_budget: number;
             retired?: components["schemas"]["RunbookVersionDoc"] | null;
             /**
              * Revision
@@ -14009,6 +14019,24 @@ export interface components {
             source?: string | null;
         };
         /**
+         * RunbookGuidanceOverBudget
+         * @description How many Published runbooks are over an investigator guidance limit (Round 17):
+         *     each guides people only. ``budget`` is the limit counted against (the setting in
+         *     force, or the ``guidance_budget`` the request asked about); ``runbook_ids`` names
+         *     them, by id.
+         */
+        RunbookGuidanceOverBudget: {
+            /** Budget */
+            budget: number;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Runbook Ids */
+            runbook_ids?: string[];
+        };
+        /**
          * RunbookIssue
          * @description One validation problem: where (``steps[3].lookup.filter``), a stable code and
          *     a plain sentence naming the fix.
@@ -14027,7 +14055,9 @@ export interface components {
         /**
          * RunbookLibrary
          * @description ``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There
-         *     is no empty library: the 12 built-ins are always listed.
+         *     is no empty library: the 12 built-ins are always listed. ``prompt_budget`` is the
+         *     investigator guidance limit in force and ``over_guidance_budget`` the Published
+         *     runbooks over a limit (Round 17).
          */
         RunbookLibrary: {
             /** Migrated Procedures */
@@ -14035,6 +14065,12 @@ export interface components {
                 [key: string]: string;
             };
             migration?: components["schemas"]["RunbookMigrationNotice"] | null;
+            over_guidance_budget?: components["schemas"]["RunbookGuidanceOverBudget"] | null;
+            /**
+             * Prompt Budget
+             * @default 0
+             */
+            prompt_budget: number;
             /** Runbooks */
             runbooks?: components["schemas"]["RunbookSummary"][];
         };
@@ -14628,10 +14664,17 @@ export interface components {
              * @enum {string}
              */
             origin: "builtin" | "operator" | "imported";
+            /**
+             * Over Guidance Budget
+             * @default false
+             */
+            over_guidance_budget: boolean;
             /** Owner */
             owner?: string | null;
             /** Phases */
             phases?: ("triage" | "investigate" | "contain" | "eradicate" | "recover" | "close")[];
+            /** Prompt Chars */
+            prompt_chars?: number | null;
             /** Replaced By */
             replaced_by?: string | null;
             /** Replaces */
@@ -14704,7 +14747,8 @@ export interface components {
          * RunbookVersionDoc
          * @description One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the
          *     SHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the
-         *     investigator rendering's length (the budget is 3,000, E10).
+         *     investigator rendering's length (measured against the investigator guidance limit
+         *     in force, ``runbooks.investigator_guidance_max_chars``, Round 17).
          */
         RunbookVersionDoc: {
             /**
@@ -25017,6 +25061,8 @@ export interface operations {
                 show_replaced?: boolean;
                 /** @description v1: the old runbook shape, for one release. */
                 shape?: "v1" | null;
+                /** @description Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force. */
+                guidance_budget?: number | null;
             };
             header?: never;
             path?: never;

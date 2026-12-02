@@ -5,9 +5,10 @@ runbooks, except the title field. These tests pin the new limits at their exact
 boundaries (the new maximum is accepted, one more is refused), the titles at their old
 limits, a runbook with every field at its new maximum through save, publish and load on
 both own-state KV backends and through the API, the storage bounds that grew with the
-content, and the prompts: the investigator never reads more than its 3,000-character
-budget (a version over it is not given to the investigator at all), and the two runbook
-AI prompts mark every cut.
+content, and the prompts: the investigator never reads more than its guidance limit (a
+setting, default 6,000 characters, ``test_round17_runbook_guidance.py``; a version over
+it is not given to the investigator at all), and the two runbook AI prompts mark every
+cut.
 """
 
 from __future__ import annotations
@@ -405,7 +406,8 @@ def test_a_maximal_runbook_through_the_library_api() -> None:
         checked = client.post("/api/runbooks/validate", json=body)
         assert checked.status_code == 200, checked.text
         assert checked.json()["issues"] == []
-        assert checked.json()["prompt_chars"] > checked.json()["prompt_budget"] == 3_000
+        # The investigator guidance limit in force (the setting, default 6,000).
+        assert checked.json()["prompt_chars"] > checked.json()["prompt_budget"] == 6_000
         made = client.post("/api/runbooks", json=body)
         assert made.status_code == 201, made.text
         draft = made.json()["draft"]
