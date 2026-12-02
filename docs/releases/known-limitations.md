@@ -16,9 +16,9 @@ mistaken for release or production evidence.
 
 The canonical `Testing` and `main` branches exist, but the default branch, branch
 protection, required checks, Pages source, and environment rules are GitHub repository
-settings; the application source cannot enforce or attest to them. `main` must be the
-default branch; on 2026-11-27 it was still `Testing`, so a plain clone lands on the
-integration branch until the maintainer sets it back before the 0.2.0 tag.
+settings; the application source cannot enforce or attest to them. On 2026-11-27 the
+default branch was still `Testing`; on 2026-12-02 it was `main` (maintainer action M1),
+so a plain clone lands on Stable source.
 
 **Required control:** require the fail-closed `CI passed` aggregate and reviewed
 promotion into `main`, set Pages source to **GitHub Actions**, and protect the
@@ -243,7 +243,8 @@ trial measures the guidance, not how the version would be retrieved once publish
 
 In Demo Mode the Trial view shows simulated spend. The seeded records of the Demo's trial
 cost nothing on the trial side, and the normal investigation keeps each seeded case's
-simulated cost. A separate investigation the Demo runs on a new Demo case calls the Demo's
+simulated cost. Most of the cases the Demo trial pairs carry no recorded cost, so both
+median costs read $0.0000. A separate investigation the Demo runs on a new Demo case calls the Demo's
 mock model, which is never billed, and is priced at the Demo's fixed simulated rate. The
 cost rows and the spend so far on the Demo's Trial view say nothing about what a real
 trial spends.

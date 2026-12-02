@@ -451,9 +451,9 @@ Before promoting `Testing` to Stable:
    release gate again on the resulting `main` commit.
 5. Build and stamp the verified commit with the correct channel, exact SHA, build
    date, and source URL.
-6. Create the immutable `v0.2.0` tag and publish matching application artifacts by
-   digest; let the Documentation workflow publish the accepted public 0.2 line from
-   `main`.
+6. Create the immutable `vX.Y.Z` tag that matches `VERSION` and publish matching
+   application artifacts by digest; let the Documentation workflow publish the accepted
+   public 0.2 line from `main`.
 7. Verify all three GHCR packages are public and anonymously pullable by the exact
    backend, Web, and updater digests in the signed plan. Confirm the GitHub Release
    carries the plan and Sigstore bundle and that the plan's tag, commit, workflow

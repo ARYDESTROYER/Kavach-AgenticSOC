@@ -46,7 +46,7 @@ Runbook trials, a calmer case Summary and the sign-in code step.
 <figcaption>A runbook in trial, with its reading and the paired comparison.</figcaption>
 </figure>
 
-- **A calmer case Summary** (Improved, Cases). A case now opens on its Summary: the AI's own reading first, then who settled the case and how the detection fired, on calm panels that link to where the rest lives. [Read more](../analyst/case-manager.md#read-the-workspace).
+- **A calmer case Summary** (Improved, Cases). A case now opens on its Summary: the AI's own reading first, then who settled the case and how the detection fired, on calm panels that link to where the rest lives. [Read more](../analyst/case-manager.md#the-six-tabs).
     - **AI summary** leads: the model's own reading in at most three sentences, and the recommended action while the case is open.
     - **Next step** names the runbook's next step on an open case, with **Open step**.
     - **Decision** says who settled the case in plain words, such as "Sent to an analyst by the case policy.", and **View record** opens the policy inputs beside the case.
@@ -74,7 +74,7 @@ Runbook trials, a calmer case Summary and the sign-in code step.
 <figcaption>The Enter your code step.</figcaption>
 </figure>
 
-- **Runbook fields hold ten times as much** (Improved, Intelligence). Every runbook text field and count is ten times larger, except the titles, and the investigator guidance limit is now a setting. [Read more](../intelligence/runbooks.md#limits).
+- **Runbook fields hold ten times as much** (Improved, Intelligence). Runbook text fields and lists are ten times larger, and the investigator guidance limit is now a setting. The titles, identifiers, the six phases, lookups and the library's size keep their limits. [Read more](../intelligence/runbooks.md#limits).
     - A step's instructions take 20,000 characters, a runbook up to 400 steps, and the Markdown file up to 640 KiB.
     - The runbook's title and each step's title keep their limits, so lists, chips and the investigator's first line stay short.
     - The investigator guidance limit is in Settings, Integrations, Runbooks: 6,000 characters by default, from 3,000 to 30,000.

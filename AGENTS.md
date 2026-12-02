@@ -1081,7 +1081,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
   canonical remote branches are `Testing` for integration and `main` for Stable
-  promotion (the default branch once maintainer action M1 resets it). Keep the documented pull-request gates and the required
+  promotion (on 2026-12-02 the repository's default branch, maintainer action M1). Keep the documented pull-request gates and the required
   `CI passed` aggregate enforced through repository settings; branch names alone
   do not prove acceptance.
 - **CI/CD acceptance (non-negotiable):** `.github/workflows/ci.yml` exposes twenty
@@ -1179,9 +1179,9 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 **Round 17 is the newest work**: four packages, each independently reviewed, merged on branch
 `claude/round17` (from `2e5f1835` on `Testing`) and heading to the **0.2.1** Testing candidate
 (documentation line 0.2): the earlier sign-in page with an Enter your code step (R17-SIGN), the
-case Summary in place of the Brief (R17-SUM), runbook fields ten times larger with the guidance
-limit as a setting (R17-LIM), and runbook trials, In trial then Published (R17-TRIAL). See the
-Round 17 bullet in the round summary below; the Summary's measurement script is in
+case Summary in place of the Brief (R17-SUM), most runbook text fields and lists ten times
+larger with the guidance limit as a setting (R17-LIM), and runbook trials, In trial then
+Published (R17-TRIAL). See the Round 17 bullet in the round summary below; the Summary's measurement script is in
 `docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch
 `claude/round16` (from `3cfd5c0` on `Testing`) and merged into `Testing` as `72eafaf4` (PR
 #144), heading to the 0.2.0 release: the AI
@@ -1232,9 +1232,9 @@ Round 9b via PR #26. Round 10 ("Autopilot & Comprehensive Ingestion + motion.dev
 flips the suite from "opt-in automation" to **comprehensive ingestion + smart-
 autopilot defaults ON out of the box** — see the Round-10 bullet below.
 
-**Release topology:** the remote now exposes canonical `Testing` and `main` (`main`
-becomes the default branch once maintainer action M1 resets it; on 2026-11-27 it was
-still `Testing`), and has `v0.1.1` as the last verified installable Stable tag.
+**Release topology:** the remote now exposes canonical `Testing` and `main` (`main` was
+the default branch on 2026-12-02, maintainer action M1; on 2026-11-27 it was still
+`Testing`), and has `v0.1.1` as the last verified installable Stable tag.
 The immutable `v0.1.4` and `v0.1.5` tags are failed, non-installable publication
 records. The immutable `v0.1.6` and `v0.1.7` tags are fully published and signed
 artifact records, but their canonical bootstrap acceptance failed before a usable
@@ -1266,18 +1266,19 @@ because both legacy application images omit the state-schema label and the updat
 compared one normalized absence with one raw absence. It is cryptographically valid
 but bootstrap-blocked, superseded, and not a supported installation source.
 Version 0.1.13 was never tagged; its legacy bootstrap correction folds into 0.2.0. Version
-0.2.0 is the first release of the 0.2 line: `v0.2.0` is created only from the fully verified promoted
-0.2.0 commit and becomes installable only after its signed plan, public GitHub Release,
-anonymous digest reads, and canonical runtime acceptance (a v0.1.1 bootstrap on PostgreSQL
-Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set first)
-pass. Version 0.2.0 changes no state schema, updater protocol, signed-plan schema, process
-privilege, or frozen-base bytes; it moves the update trust root, the GHCR namespace and the
+0.2.0 is the first release of the 0.2 line: the immutable `v0.2.0` tag was created on
+2026-12-02 from the fully verified promoted commit `57eab676`, and its signed plan, public
+GitHub Release and anonymously readable image digests were published the same day. It
+becomes installable only after canonical runtime acceptance (a v0.1.1 bootstrap on
+PostgreSQL Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set
+first, maintainer action M5) passes. Version 0.2.0 changes no state schema, updater
+protocol, signed-plan schema, process privilege, or frozen-base bytes; it moves the update trust root, the GHCR namespace and the
 OCI source label to the `ARYDESTROYER/Kavach-AgenticSOC` identity (artifacts of v0.1.12 and
 earlier stay valid under the former one). Repository-level branch
 protection, required-check, and `github-pages` environment policy remain administrator
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
-to `main` and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
+to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
 current Testing candidate; it changes no state schema, updater protocol, signed-plan schema,
 process privilege or frozen-base bytes, keeps the `ARYDESTROYER/Kavach-AgenticSOC` update
 repository, and adds one key-value namespace, `runbook_trials`, which a cases reset clears.
@@ -1661,9 +1662,10 @@ a retelling — do not re-derive round detail from here.
   closed a case; the triage read gains `mitre` and `mitre_total` from the bundled corpus (read
   only, no enrichment call); the AI investigation tab carries the recommendation line;
   `OverviewPanel` and `DecisionLane` are gone. **Runbook fields ten times larger** (R17-LIM):
-  every runbook text field and count is ten times larger except the runbook and step titles (a
-  step's instructions 20,000 characters, 400 steps, the Markdown file 640 KiB; 20 MiB per
-  runbook's history, 10 MiB per case's runs and 5 MiB per library request, which the bundled
+  runbook text fields and content lists ten times larger except the titles, while identifiers,
+  fixed-vocabulary values such as the case statuses, the six phases, lookup bounds and the
+  library's capacity keep their limits (a step's instructions 20,000 characters, 400 steps, the
+  Markdown file 640 KiB; 20 MiB per runbook's history, 10 MiB per case's runs and 5 MiB per library request, which the bundled
   Web UI proxy allows on `/api/runbooks`), and the investigator guidance limit is a setting,
   `runbooks.investigator_guidance_max_chars` (6,000 characters by default, 3,000 to 30,000): a
   Published version over it guides people only and is no longer refused at publish, and the

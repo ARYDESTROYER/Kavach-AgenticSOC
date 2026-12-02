@@ -148,10 +148,10 @@ Before a Stable documentation publish, repository administrators must:
    `deploy` jobs for that tag.
 
 `main` must be the repository's default branch, with `Testing` as the integration
-branch. On 2026-11-27 the default was still `Testing`; the maintainer sets it back to
-`main` before the 0.2.0 tag. GitHub Actions Pages source selection is a one-time
-administrator setting; the workflow deliberately does not carry a personal access
-token that could change repository settings.
+branch. On 2026-11-27 the default was still `Testing`; on 2026-12-02 it was `main`
+(maintainer action M1), so a plain clone lands on Stable source. GitHub Actions Pages
+source selection is a one-time administrator setting; the workflow deliberately does
+not carry a personal access token that could change repository settings.
 
 Pull requests, `Testing` pushes, and the promoted `main` commit validate and assemble
 review artifacts. Publication uses the exact annotated release tag after it is shown

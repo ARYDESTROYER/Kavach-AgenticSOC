@@ -70,7 +70,7 @@
               "featured": true,
               "requires": "cases:read",
               "open": "case_manager",
-              "help": "analyst/case-manager/#read-the-workspace",
+              "help": "analyst/case-manager/#the-six-tabs",
               "screenshot": {
                 "light": {
                   "src": "assets/releases/0.2.1/case-summary-light.webp",
@@ -123,7 +123,7 @@
               "kind": "improved",
               "area": "intelligence",
               "title": "Runbook fields hold ten times as much",
-              "summary": "Every runbook text field and count is ten times larger, except the titles, and the investigator guidance limit is now a setting.",
+              "summary": "Runbook text fields and lists are ten times larger, and the investigator guidance limit is now a setting. The titles, identifiers, the six phases, lookups and the library's size keep their limits.",
               "details": [
                 "A step's instructions take 20,000 characters, a runbook up to 400 steps, and the Markdown file up to 640 KiB.",
                 "The runbook's title and each step's title keep their limits, so lists, chips and the investigator's first line stay short.",

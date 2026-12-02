@@ -19,7 +19,8 @@
   linking to where the rest lives, and the Decision record and how the case was built
   open in sheets beside the case (`webui/src/soc/pages/casedetail/summary/`). Its
   measurement script is in `docs/research/2026-12-round17/case-summary/`. **R17-LIM**
-  makes every runbook text field and count ten times larger except the titles, and the
+  makes runbook text fields and content lists ten times larger except the titles
+  (identifiers, phases, lookup bounds and the library's capacity unchanged), and the
   investigator guidance limit a setting (`runbooks.investigator_guidance_max_chars`, 6,000
   characters by default); see [Runbook limits](intelligence/runbooks.md#limits).
   **R17-TRIAL**, runbook trials, runs a version that is in review in a separate
@@ -138,9 +139,10 @@
   release only when the exact accepted `main` commit has the immutable `v0.2.1` tag and
   matching artifacts. `Testing` is the permanent integration and acceptance branch;
   accepted changes are promoted through a pull request to the Stable `main` branch and
-  re-verified there. GitHub reports `Testing` as the default branch today; the maintainer
-  sets it back to `main` after the promotion merge and before the tag (SPEC §4.11 M1). The
-  immutable `v0.2.0` tag is created only from the fully verified promoted commit. The
+  re-verified there. GitHub's default branch is `main` (maintainer action M1 is done; on
+  2026-11-27 it was still `Testing`). The immutable `v0.2.0` tag was created on 2026-12-02
+  from the fully verified promoted commit `57eab676` and its signed release published the
+  same day; the canonical v0.1.1 bootstrap (SPEC §4.11 M5) is still with the maintainer. The
   history below describes the 0.1 line. The immutable `v0.1.4` attempt passed exact-tag CI,
   Help Center assembly, and Pages publication but stopped before every release
   artifact; it has no GitHub Release, signed plan, signature, digest, or GHCR release
