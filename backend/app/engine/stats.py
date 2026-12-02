@@ -43,4 +43,26 @@ def wilson_interval(successes: float, n: int, *, z: float = WILSON_Z_95) -> tupl
     return max(0.0, min(1.0, low)), max(0.0, min(1.0, high))
 
 
-__all__ = ["WILSON_Z_95", "wilson_interval"]
+def mcnemar_exact(b: int, c: int) -> float:
+    """Two-sided EXACT binomial McNemar p over the discordant cells.
+
+    Exact rather than the uncorrected chi-square because ``b + c`` is small here by
+    construction, which is precisely where the asymptotic test is wrong.
+    """
+    n = int(b) + int(c)
+    if n == 0:
+        return 1.0
+    k = min(int(b), int(c))
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / float(2 ** n)
+    return min(1.0, 2.0 * tail)
+
+
+def mcnemar_chi2_corrected(b: int, c: int) -> float | None:
+    """The continuity-corrected chi-square, reported only BESIDE the exact p."""
+    n = int(b) + int(c)
+    if n == 0:
+        return None
+    return round(((abs(int(b) - int(c)) - 1) ** 2) / float(n), 6)
+
+
+__all__ = ["WILSON_Z_95", "mcnemar_chi2_corrected", "mcnemar_exact", "wilson_interval"]

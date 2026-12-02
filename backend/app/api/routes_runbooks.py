@@ -676,7 +676,7 @@ async def _live_prompt_chars(state: AppState) -> tuple[dict[str, int], frozenset
 async def list_runbooks(
     request: Request,
     q: str = Query("", max_length=200, description="Search the id, title, summary and rule chips."),
-    state_filter: Literal["draft", "in_review", "published", "retired"] | None = Query(None, alias="state"),
+    state_filter: Literal["draft", "in_review", "trial", "published", "retired"] | None = Query(None, alias="state"),
     origin: Literal["builtin", "operator", "imported"] | None = Query(None),
     show_replaced: bool = Query(False, description="Also list built-ins a Published copy replaces."),
     shape: Literal["v1"] | None = Query(None, description="v1: the old runbook shape, for one release."),

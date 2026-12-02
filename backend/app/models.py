@@ -5770,7 +5770,11 @@ class MatchExplanation(BaseModel):
 # ``routes_case_runbooks.py``).
 # --------------------------------------------------------------------------- #
 RunbookOrigin = Literal["builtin", "operator", "imported"]
-RunbookState = Literal["draft", "in_review", "published", "retired"]
+#: ``trial`` (Round 17): a runbook whose in-review version is in a trial and that has
+#: no live version. It is never stored in the library (the version stays ``in_review``;
+#: the trial is an overlay in the ``runbook_trials`` namespace), so a library document
+#: written by this build reads unchanged in an earlier one.
+RunbookState = Literal["draft", "in_review", "trial", "published", "retired"]
 RunbookVersionState = Literal["draft", "in_review", "published", "superseded", "retired"]
 
 
@@ -5795,6 +5799,50 @@ class RunbookMigratedFrom(BaseModel):
     namespace: str
     id: str
     revision: int | None = None
+
+
+#: Round 17 runbook trials: the phase of a trial. ``collecting`` samples new cases;
+#: ``complete`` has stopped sampling (its record bound or ``max_days`` was reached) and
+#: waits for a person's decision, still reading "In trial"; ``ended`` is history.
+RunbookTrialPhase = Literal["collecting", "complete", "ended"]
+#: Why a trial ended. ``version_changed`` is the self-healing end on read when the
+#: trialled version is no longer in review with the pinned content hash.
+RunbookTrialEndReason = Literal["published", "stopped", "sent_back", "retired", "version_changed"]
+#: The one reading a trial shows (evaluated in this order: behind, not enough evidence,
+#: ahead, no clear difference). Never a score.
+RunbookTrialReading = Literal["trial_behind", "not_enough_evidence", "trial_ahead", "no_clear_difference"]
+#: Why a version cannot start a trial (Round 17): the investigator would never be given
+#: it, so a trial would have nothing to compare. ``engine.runbook_trial`` words each.
+RunbookTrialIneligibleReason = Literal[
+    "runbooks_off", "guidance_off", "trials_off", "builtin", "not_in_review", "fallback",
+    "no_criteria", "after_verdict", "never_matches_before_verdict", "invalid",
+    "over_guidance_limit",
+]
+
+
+class RunbookTrialEligibility(BaseModel):
+    """Whether a version can start a trial (Round 17). ``reason`` is a stable code and
+    ``message`` the plain sentence the Console shows before the click; a refused start
+    answers ``422 runbook_trial_ineligible`` with the same two."""
+
+    eligible: bool = False
+    reason: RunbookTrialIneligibleReason | None = None
+    message: str = ""
+
+
+class RunbookTrialSummary(BaseModel):
+    """The trial chip of a library row and the editor header (Round 17). A viewer
+    without ``cases:read`` gets ``version`` and ``phase`` only (the other fields at their
+    defaults); a viewer without ``runbooks:manage`` or ``runbooks:publish`` sees the
+    chip only on a runbook that has a live or retired version."""
+
+    trial_id: str = ""
+    version: int
+    phase: RunbookTrialPhase = "collecting"
+    started_at: str | None = None
+    started_by: str | None = None
+    paired: int | None = None
+    reading: RunbookTrialReading | None = None
 
 
 class RunbookSummary(BaseModel):
@@ -5833,6 +5881,10 @@ class RunbookSummary(BaseModel):
     #: and the investigator is not given it. ``None`` and false without a live version.
     prompt_chars: int | None = None
     over_guidance_budget: bool = False
+    #: The current trial (Round 17), or ``None``. ``state`` reads ``trial`` when the
+    #: runbook has no live version; with one it stays ``published`` and this chip says
+    #: "v5 in trial". Never present on ``?shape=v1``.
+    trial: RunbookTrialSummary | None = None
 
 
 class RunbookReviewNote(BaseModel):
@@ -5903,6 +5955,12 @@ class RunbookDetail(BaseModel):
     open_runs_by_version: dict[int, int] = Field(default_factory=dict)
     revision: int = 0
     prompt_budget: int = 0
+    #: The current trial (Round 17), as on the summary.
+    trial: RunbookTrialSummary | None = None
+    #: Whether the working version (in review, else the draft) can start a trial, with
+    #: the sentence the Console shows before the click (Round 17). ``None`` when the
+    #: viewer cannot start one or there is no working version.
+    trial_eligibility: RunbookTrialEligibility | None = None
 
 
 class RunbookMigrationNotice(BaseModel):
@@ -6236,6 +6294,446 @@ RUNBOOK_ID_MAX_CHARS = 64
 RUNBOOK_CONTENT_HASH_PATTERN = r"^[0-9a-f]{64}$"
 
 
+# --------------------------------------------------------------------------- #
+# Round 17 runbook trials (the ``runbook_trials`` KV namespace;
+# ``engine/runbook_trial.py``, ``engine/runbook_trial_stats.py``,
+# ``stores/runbook_trials.py``). A trial runs a version that is in review in a separate
+# investigation beside the normal one, on the same new cases, and compares what Agentic
+# SOC would do. It never writes the live case and never feeds ``decide()`` (#3).
+# --------------------------------------------------------------------------- #
+#: What an arm of a trial would do with a case, from ``decide()`` run offline on the
+#: arm's verdict, confidence and risk score: close it automatically, escalate it, or
+#: leave it for a person.
+RunbookTrialAction = Literal["close", "escalate", "person"]
+#: How the separate investigation of one record ended. Each failure mode is detected
+#: explicitly and excluded, never scored as "left for a person". ``identical`` is a
+#: pair the runbook could not change (the live run took the router's benign shortcut,
+#: so no runbook was consulted): recorded at $0 with no separate investigation, and
+#: shown apart from the test.
+RunbookTrialShadowStatus = Literal[
+    "pending", "ok", "identical", "failed", "timeout", "budget", "kill_switch",
+]
+#: Why a record is left out of the figures. ``policy_drift``: the live outcome and its
+#: offline projection differ (the policy changed between them); ``trial_lost_match``:
+#: the trial version no longer won the match when the separate investigation ran;
+#: ``lost_on_restart``: the process restarted before it ran; ``failed``, ``timeout``,
+#: ``budget`` and ``kill_switch``: the separate investigation ended that way;
+#: ``spend_cap`` and ``headroom``: refused before any provider call; ``reset``: a cases
+#: or factory reset ran while it was queued.
+RunbookTrialExclusion = Literal[
+    "policy_drift", "trial_lost_match", "lost_on_restart", "failed", "timeout", "budget",
+    "kill_switch", "spend_cap", "headroom", "reset",
+]
+#: Which guidance the normal investigation had: none, an earlier version of the same
+#: runbook, or another runbook.
+RunbookTrialIncumbentKind = Literal["none", "earlier_version", "other_runbook"]
+
+#: The fixed limits of a trial record (defence in depth; writers bound too). A person's
+#: reason (stop, publish from a trial) shares the runbook reason limit.
+RUNBOOK_TRIAL_RULE_MAX_CHARS = 256
+RUNBOOK_TRIAL_NOTE_MAX_CHARS = RUNBOOK_STEP_MAX_REASON_CHARS
+#: Inclusive bounds of the per-trial settings a person may choose at start.
+RUNBOOK_TRIAL_TARGET_PAIRS_MIN = 30
+RUNBOOK_TRIAL_TARGET_PAIRS_MAX = 2_000
+RUNBOOK_TRIAL_MIN_DAYS_MIN = 1
+RUNBOOK_TRIAL_MIN_DAYS_MAX = 90
+
+
+class RunbookTrialSettings(BaseModel):
+    """The settings snapshotted on a trial when it starts (a later settings change
+    applies to new trials, except ``runbooks.trial.enabled``, which pauses every one).
+    ``sample_rate`` ``None`` is automatic (aimed at ``max_cases_per_day``)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    target_pairs: int = Field(default=100, ge=RUNBOOK_TRIAL_TARGET_PAIRS_MIN, le=RUNBOOK_TRIAL_TARGET_PAIRS_MAX)
+    min_days: int = Field(default=14, ge=RUNBOOK_TRIAL_MIN_DAYS_MIN, le=RUNBOOK_TRIAL_MIN_DAYS_MAX)
+    max_days: int = Field(default=90, ge=1, le=365)
+    sample_rate: float | None = Field(default=None, gt=0.0, le=1.0)
+    max_cases_per_day: int = Field(default=20, ge=1, le=1_000)
+    lookup_dry_run: bool = True
+    disagreement_review: bool = True
+
+
+class RunbookTrialCounters(BaseModel):
+    """A trial's running counts: the cases its version matched (its population), the
+    cases sampled, the records written, the records left out by reason, the matched
+    cases not sampled by reason, and the operator days on which the trial's daily cap
+    was reached."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    population: int = 0
+    sampled: int = 0
+    recorded: int = 0
+    excluded: dict[str, int] = Field(default_factory=dict)
+    skipped: dict[str, int] = Field(default_factory=dict)
+    cap_days: int = 0
+
+
+class RunbookTrialMeta(BaseModel):
+    """One trial (stored in ``runbook_trials``, key ``trial:<runbook_id>``): the
+    version and content hash it measures, its phase, who started and ended it and why,
+    its settings snapshot, its counters and its last reading (for the library chip and
+    the Inbox transition test)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    trial_id: str
+    runbook_id: str
+    version: int = Field(ge=1)
+    content_hash: str = ""
+    phase: RunbookTrialPhase = "collecting"
+    started_at: str = ""
+    started_by: str = ""
+    ended_at: str | None = None
+    ended_by: str | None = None
+    end_reason: RunbookTrialEndReason | None = None
+    end_note: str | None = None
+    settings: RunbookTrialSettings = Field(default_factory=RunbookTrialSettings)
+    counters: RunbookTrialCounters = Field(default_factory=RunbookTrialCounters)
+    last_reading: RunbookTrialReading | None = None
+    last_paired: int = 0
+    #: Whether the starter was told the trial completed, and of a trial-only missed
+    #: threat (each Inbox notice is sent once).
+    notified_complete: bool = False
+    notified_missed_threat: bool = False
+
+
+class RunbookTrialIncumbent(BaseModel):
+    """The guidance the normal investigation had: the runbook and version, and whether
+    the investigator was given it (``status`` as ``RunbookGuidance.status``)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    runbook_id: str
+    version: int | None = None
+    status: str = ""
+
+
+class RunbookTrialLiveArm(BaseModel):
+    """The normal investigation as it ran: its verdict, what Agentic SOC did
+    (``action``) and what ``decide()`` run offline on the same inputs gives
+    (``offline_action``; a difference is ``policy_drift``), its cost and duration, and
+    whether a runbook was consulted (``consultation_path`` as the procedure provenance
+    records it)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    verdict: str | None = None
+    confidence: float = 0.0
+    risk_score: float = 0.0
+    status: str = ""
+    action: RunbookTrialAction | None = None
+    offline_action: RunbookTrialAction | None = None
+    cost_usd: float = 0.0
+    seconds: float | None = None
+    runbook_consulted: bool | None = None
+    consultation_path: str | None = None
+
+
+class RunbookTrialShadowArm(BaseModel):
+    """The separate investigation with the trial version's guidance."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    status: RunbookTrialShadowStatus = "pending"
+    shadow_case_id: str | None = None
+    verdict: str | None = None
+    confidence: float = 0.0
+    risk_score: float = 0.0
+    action: RunbookTrialAction | None = None
+    cost_usd: float = 0.0
+    calls: int = 0
+    tokens: int = 0
+    seconds: float | None = None
+    runbook_consulted: bool | None = None
+    consultation_path: str | None = None
+    retrieval_observation_status: str | None = None
+
+
+class RunbookTrialLookupCounts(BaseModel):
+    """The read-only Lookup dry run of a record: counts by status, never results (#7,
+    #9)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    ok: int = 0
+    empty: int = 0
+    partial: int = 0
+    error: int = 0
+    not_applicable: int = 0
+
+
+class RunbookTrialRecord(BaseModel):
+    """One sampled case of a trial (stored on a ``rec:<trial_id>:<page>`` page). The
+    case id is the live case; the separate investigation ran under its own case id
+    (``shadow.shadow_case_id``), so nothing of the trial reaches the live case's trace,
+    usage or history. ``rule`` is untrusted text."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    record_id: str
+    trial_id: str
+    case_id: str
+    case_number: str = ""
+    sampled_at: str = ""
+    day: str = ""
+    rate: float = 1.0
+    score: float = 0.0
+    rule: str = Field(default="", max_length=RUNBOOK_TRIAL_RULE_MAX_CHARS)
+    tier: int | None = None
+    incumbent: RunbookTrialIncumbent | None = None
+    live: RunbookTrialLiveArm = Field(default_factory=RunbookTrialLiveArm)
+    shadow: RunbookTrialShadowArm = Field(default_factory=RunbookTrialShadowArm)
+    lookups: RunbookTrialLookupCounts | None = None
+    excluded: bool = False
+    exclusion_reason: RunbookTrialExclusion | None = None
+    review_id: str | None = None
+
+
+class RunbookTrialShare(BaseModel):
+    """``count`` of ``of``. ``rate`` and its Wilson 95% ``interval`` (``[low, high]``)
+    are given only from ``minimum`` cases: no rate without its n, and none below 30."""
+
+    count: int = 0
+    of: int = 0
+    minimum: int = 30
+    rate: float | None = None
+    interval: list[float] | None = None
+
+
+class RunbookTrialArm(BaseModel):
+    """One column of the comparison: ``normal`` (the live run) or ``trial``. Shares are
+    of the paired cases; agreement is with people's classification on the classified
+    paired cases only. ``made_no_call`` counts classified cases where the arm's verdict
+    was "needs a person". Costs are ``None`` without ``cost:view``."""
+
+    arm: Literal["normal", "trial"]
+    would_close: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    would_escalate: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    left_for_person: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    agreed_with_people: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    made_no_call: int = 0
+    missed_threats: int = 0
+    right_calls: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    median_cost_usd: float | None = None
+    median_seconds: float | None = None
+
+
+class RunbookTrialCaseRef(BaseModel):
+    """A case named by a trial figure (only labelled, therefore classified, cases)."""
+
+    case_id: str
+    case_number: str = ""
+    rule: str = ""
+
+
+class RunbookTrialDisagreements(BaseModel):
+    """Between the arms: the same verdict on ``same_verdict`` of ``paired``; a different
+    action on ``discordant``; of those, people classified ``classified`` (the trial made
+    the right call ``trial_right`` times, the normal investigation ``normal_right``
+    times), ``waiting`` can still get a label and ``unlabelled`` cannot (the case is
+    closed with no classification and no review pending). ``trial_only_missed`` lists
+    the cases the trial would close, the normal investigation did not, and people
+    confirmed as a threat. ``work_off_people``: cases the trial would close that the
+    normal investigation sent to a person, with how people classified them."""
+
+    paired: int = 0
+    same_verdict: int = 0
+    discordant: int = 0
+    classified: int = 0
+    trial_right: int = 0
+    normal_right: int = 0
+    waiting: int = 0
+    unlabelled: int = 0
+    reviews_requested: int = 0
+    trial_only_missed: list[RunbookTrialCaseRef] = Field(default_factory=list)
+    work_off_people: int = 0
+    work_off_people_false_positive: int = 0
+    work_off_people_threat: int = 0
+
+
+class RunbookTrialTest(BaseModel):
+    """The paired test on the classified decision-discordant pairs: exact two-sided
+    McNemar on ``(b, c)`` (``b`` normal right, ``c`` trial right), the
+    continuity-corrected chi-square beside it, and the threshold in force (the stricter
+    interim one before ``target_pairs``)."""
+
+    b: int = 0
+    c: int = 0
+    p_exact: float | None = None
+    chi2_corrected: float | None = None
+    alpha: float = 0.01
+    interim: bool = True
+    significant: bool = False
+
+
+class RunbookTrialReadingReason(BaseModel):
+    """One reason behind the reading, as a stable code with the numbers it compares
+    (``have`` against ``need``), so the Console words the sentence."""
+
+    code: str
+    have: float | None = None
+    need: float | None = None
+
+
+class RunbookTrialReadingView(BaseModel):
+    """The verdict line: the reading, its reasons, the progress toward the target and
+    the days running against the minimum."""
+
+    reading: RunbookTrialReading = "not_enough_evidence"
+    reasons: list[RunbookTrialReadingReason] = Field(default_factory=list)
+    paired: int = 0
+    target_pairs: int = 100
+    days_running: int = 0
+    min_days: int = 14
+    alpha: float = 0.01
+    interim: bool = True
+
+
+class RunbookTrialIncumbentRow(BaseModel):
+    """The comparison broken down by the guidance the normal investigation had."""
+
+    kind: RunbookTrialIncumbentKind
+    runbook_id: str | None = None
+    version: int | None = None
+    paired: int = 0
+    discordant: int = 0
+    trial_right: int = 0
+    normal_right: int = 0
+    waiting: int = 0
+
+
+class RunbookTrialPeople(BaseModel):
+    """The People column: the paired cases the normal investigation left for a person
+    or escalated, how people classified them, their median time to resolve, and how
+    often each AI path's verdict matched people's call. A comparison, not a cause:
+    people saw the normal investigation's result, never the trial's."""
+
+    cases: int = 0
+    classified: int = 0
+    false_positive: int = 0
+    threat: int = 0
+    resolved: int = 0
+    median_resolve_seconds: float | None = None
+    trial_matched: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    normal_matched: RunbookTrialShare = Field(default_factory=RunbookTrialShare)
+    note: Literal["comparison, not cause"] = "comparison, not cause"
+
+
+class RunbookTrialRuleRow(BaseModel):
+    """One rule identity (untrusted text) among the top 10 by paired cases."""
+
+    rule: str
+    paired: int = 0
+    discordant: int = 0
+    trial_right: int = 0
+    normal_right: int = 0
+
+
+class RunbookTrialSeparate(BaseModel):
+    """What is shown apart from the test: pairs the runbook could not change (the
+    router's benign shortcut), pairs whose separate investigation never consulted the
+    runbook, records still running, and records left out by reason."""
+
+    identical_by_construction: int = 0
+    not_consulted: int = 0
+    pending: int = 0
+    excluded: dict[str, int] = Field(default_factory=dict)
+
+
+class RunbookTrialLookupTotals(BaseModel):
+    """The Lookup dry run over the trial: records with a dry run and counts by status."""
+
+    records: int = 0
+    ok: int = 0
+    empty: int = 0
+    partial: int = 0
+    error: int = 0
+    not_applicable: int = 0
+
+
+class RunbookTrialMetaView(BaseModel):
+    """A trial as the trial view shows it (no record, no case)."""
+
+    trial_id: str
+    version: int
+    content_hash: str = ""
+    phase: RunbookTrialPhase = "collecting"
+    started_at: str = ""
+    started_by: str = ""
+    ended_at: str | None = None
+    ended_by: str | None = None
+    end_reason: RunbookTrialEndReason | None = None
+    end_note: str | None = None
+    settings: RunbookTrialSettings = Field(default_factory=RunbookTrialSettings)
+    counters: RunbookTrialCounters = Field(default_factory=RunbookTrialCounters)
+
+
+class RunbookTrialView(BaseModel):
+    """``GET /api/runbooks/{id}/trial``: the current or last trial with its reading,
+    both arms, the disagreements and the test, the People column, the incumbent and
+    per-rule breakdowns, the Lookup dry run, what is shown apart, and the last five
+    trials. ``cost_withheld`` is true (and every cost ``None``) without ``cost:view``."""
+
+    runbook_id: str
+    trial: RunbookTrialMetaView | None = None
+    reading: RunbookTrialReadingView | None = None
+    normal: RunbookTrialArm | None = None
+    with_trial: RunbookTrialArm | None = None
+    disagreements: RunbookTrialDisagreements | None = None
+    test: RunbookTrialTest | None = None
+    people: RunbookTrialPeople | None = None
+    incumbents: list[RunbookTrialIncumbentRow] = Field(default_factory=list)
+    per_rule: list[RunbookTrialRuleRow] = Field(default_factory=list)
+    lookups: RunbookTrialLookupTotals | None = None
+    separate: RunbookTrialSeparate | None = None
+    previous: list[RunbookTrialSummary] = Field(default_factory=list)
+    cost_withheld: bool = False
+    spend_usd: float | None = None
+    generated_at: str = ""
+
+
+class RunbookTrialRecordArmView(BaseModel):
+    """One arm of a record as the records table shows it. ``hidden`` is
+    ``until_closed`` while the case is open and has no confirmed outcome, for every
+    viewer: the verdict, the action and the status are then withheld (blinding)."""
+
+    hidden: Literal["until_closed"] | None = None
+    verdict: str | None = None
+    action: RunbookTrialAction | None = None
+    status: str | None = None
+    cost_usd: float | None = None
+
+
+class RunbookTrialRecordView(BaseModel):
+    """One record, blinded (``engine.runbook_trial_stats.blind``)."""
+
+    record_id: str
+    case_id: str
+    case_number: str = ""
+    sampled_at: str = ""
+    rule: str = ""
+    incumbent_kind: RunbookTrialIncumbentKind = "none"
+    normal: RunbookTrialRecordArmView = Field(default_factory=RunbookTrialRecordArmView)
+    with_trial: RunbookTrialRecordArmView = Field(default_factory=RunbookTrialRecordArmView)
+    people: Literal["false_positive", "true_positive"] | None = None
+    review_requested: bool = False
+    excluded: bool = False
+    exclusion_reason: RunbookTrialExclusion | None = None
+
+
+class RunbookTrialRecordsPage(BaseModel):
+    """``GET /api/runbooks/{id}/trial/records``: 50 blinded records a page, newest
+    first, with a signed cursor."""
+
+    records: list[RunbookTrialRecordView] = Field(default_factory=list)
+    total: int = 0
+    next_cursor: str | None = None
+
+
+
 def _json_text_chars(value: Any) -> int:
     """The length of ``value`` as compact JSON text (a model counts as its dump)."""
     if isinstance(value, BaseModel):
@@ -6314,6 +6812,33 @@ class RunbookPublishBody(_RunbookRequest):
     version: int = Field(ge=1)
     expected_revision: int = Field(ge=0)
     content_hash: str | None = Field(default=None, pattern=RUNBOOK_CONTENT_HASH_PATTERN)
+    #: Round 17: why the publisher publishes from a trial whose reading is "Not enough
+    #: evidence yet" or "Trial behind" (required then: ``422
+    #: runbook_trial_reason_required``). Plain text, recorded on the
+    #: ``runbook.published`` audit row with the trial's evidence.
+    trial_override_reason: str | None = Field(default=None, max_length=RUNBOOK_TRIAL_NOTE_MAX_CHARS)
+
+
+class RunbookTrialStartBody(_RunbookRequest):
+    """``POST /api/runbooks/{id}/trial`` (Round 17): start a trial of the version in
+    review (or of a draft, which the start submits first), bound to the reviewed text
+    like a publish. ``target_pairs`` and ``min_days`` default to the settings."""
+
+    version: int = Field(ge=1)
+    content_hash: str = Field(pattern=RUNBOOK_CONTENT_HASH_PATTERN)
+    expected_revision: int = Field(ge=0)
+    target_pairs: int | None = Field(
+        default=None, ge=RUNBOOK_TRIAL_TARGET_PAIRS_MIN, le=RUNBOOK_TRIAL_TARGET_PAIRS_MAX,
+    )
+    min_days: int | None = Field(default=None, ge=RUNBOOK_TRIAL_MIN_DAYS_MIN, le=RUNBOOK_TRIAL_MIN_DAYS_MAX)
+
+
+class RunbookTrialStopBody(_RunbookRequest):
+    """``POST /api/runbooks/{id}/trial/stop`` (Round 17): end the trial with a reason;
+    the version returns to In review."""
+
+    reason: str = Field(min_length=1, max_length=RUNBOOK_TRIAL_NOTE_MAX_CHARS)
+    expected_revision: int | None = Field(default=None, ge=0)
 
 
 class RunbookRejectBody(_RunbookRequest):

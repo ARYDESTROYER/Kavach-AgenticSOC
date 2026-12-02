@@ -37,6 +37,7 @@ from ..config import (
     CAPS_MINIMUMS,
     RUNBOOK_GUIDANCE_CHARS_MAX,
     RUNBOOK_GUIDANCE_CHARS_MIN,
+    RUNBOOK_TRIAL_BOUNDS,
     Preferences,
     SourceInstance,
     SuppressionRule,
@@ -2076,6 +2077,8 @@ def _reject_out_of_range_runbooks(body: Any) -> None:
     if not isinstance(body, dict):
         return
     block = body.get("runbooks")
+    if isinstance(block, dict) and "trial" in block:
+        _reject_out_of_range_runbook_trial(block["trial"])
     if not isinstance(block, dict) or "investigator_guidance_max_chars" not in block:
         return
     raw = block["investigator_guidance_max_chars"]
@@ -2089,6 +2092,43 @@ def _reject_out_of_range_runbooks(body: Any) -> None:
             f"from {RUNBOOK_GUIDANCE_CHARS_MIN:,} to {RUNBOOK_GUIDANCE_CHARS_MAX:,} (received {raw!r})"
         ),
     )
+
+
+def _reject_out_of_range_runbook_trial(trial: Any) -> None:
+    """422 on an out-of-range or malformed ``runbooks.trial`` value in a REQUEST BODY
+    (Round 17). ``RunbookTrialConfig`` repairs a stored block on load; a live edit
+    asking for a 0.95 headroom must not silently get 0.9. The bounds are
+    :data:`~app.config.RUNBOOK_TRIAL_BOUNDS`, the table the repair reads."""
+    if trial is None:
+        return
+    if not isinstance(trial, dict):
+        raise HTTPException(status_code=422, detail="Invalid settings: runbooks.trial must be an object")
+    for name in ("enabled", "lookup_dry_run", "disagreement_review", "require_trial_before_publish"):
+        if name in trial and not isinstance(trial[name], bool):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid settings: runbooks.trial.{name} must be true or false (received {trial[name]!r})",
+            )
+    for name, (lo, hi, integer) in RUNBOOK_TRIAL_BOUNDS.items():
+        if name not in trial:
+            continue
+        raw = trial[name]
+        if name == "sample_rate" and raw is None:
+            continue
+        numeric = not isinstance(raw, bool) and isinstance(raw, (int, float))
+        finite = numeric and math.isfinite(float(raw))
+        whole = finite and (isinstance(raw, int) or float(raw).is_integer())
+        if finite and (whole or not integer) and lo <= float(raw) <= hi:
+            continue
+        expected = (
+            f"a whole number from {int(lo):,} to {int(hi):,}" if integer else f"a number from {lo:g} to {hi:g}"
+        )
+        if name == "sample_rate":
+            expected += " or null (automatic)"
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid settings: runbooks.trial.{name} must be {expected} (received {raw!r})",
+        )
 
 
 # --------------------------------------------------------------------------- #

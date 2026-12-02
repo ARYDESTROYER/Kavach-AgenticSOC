@@ -14011,6 +14011,8 @@ export interface components {
              */
             revision: number;
             summary: components["schemas"]["RunbookSummary"];
+            trial?: components["schemas"]["RunbookTrialSummary"] | null;
+            trial_eligibility?: components["schemas"]["RunbookTrialEligibility"] | null;
             /** Versions */
             versions?: components["schemas"]["RunbookVersionListItem"][];
         };
@@ -14405,6 +14407,8 @@ export interface components {
             content_hash?: string | null;
             /** Expected Revision */
             expected_revision: number;
+            /** Trial Override Reason */
+            trial_override_reason?: string | null;
             /** Version */
             version: number;
         };
@@ -14714,7 +14718,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "in_review" | "published" | "retired";
+            state: "draft" | "in_review" | "trial" | "published" | "retired";
             /**
              * Step Count
              * @default 0
@@ -14730,10 +14734,61 @@ export interface components {
              * @default
              */
             title: string;
+            trial?: components["schemas"]["RunbookTrialSummary"] | null;
             /** Updated At */
             updated_at?: string | null;
             /** Updated By */
             updated_by?: string | null;
+        };
+        /**
+         * RunbookTrialEligibility
+         * @description Whether a version can start a trial (Round 17). ``reason`` is a stable code and
+         *     ``message`` the plain sentence the Console shows before the click; a refused start
+         *     answers ``422 runbook_trial_ineligible`` with the same two.
+         */
+        RunbookTrialEligibility: {
+            /**
+             * Eligible
+             * @default false
+             */
+            eligible: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Reason */
+            reason?: ("runbooks_off" | "guidance_off" | "trials_off" | "builtin" | "not_in_review" | "fallback" | "no_criteria" | "after_verdict" | "never_matches_before_verdict" | "invalid" | "over_guidance_limit") | null;
+        };
+        /**
+         * RunbookTrialSummary
+         * @description The trial chip of a library row and the editor header (Round 17). A viewer
+         *     without ``cases:read`` gets ``version`` and ``phase`` only (the other fields at their
+         *     defaults); a viewer without ``runbooks:manage`` or ``runbooks:publish`` sees the
+         *     chip only on a runbook that has a live or retired version.
+         */
+        RunbookTrialSummary: {
+            /** Paired */
+            paired?: number | null;
+            /**
+             * Phase
+             * @default collecting
+             * @enum {string}
+             */
+            phase: "collecting" | "complete" | "ended";
+            /** Reading */
+            reading?: ("trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference") | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Started By */
+            started_by?: string | null;
+            /**
+             * Trial Id
+             * @default
+             */
+            trial_id: string;
+            /** Version */
+            version: number;
         };
         /**
          * RunbookValidation
@@ -25077,7 +25132,7 @@ export interface operations {
             query?: {
                 /** @description Search the id, title, summary and rule chips. */
                 q?: string;
-                state?: ("draft" | "in_review" | "published" | "retired") | null;
+                state?: ("draft" | "in_review" | "trial" | "published" | "retired") | null;
                 origin?: ("builtin" | "operator" | "imported") | null;
                 /** @description Also list built-ins a Published copy replaces. */
                 show_replaced?: boolean;

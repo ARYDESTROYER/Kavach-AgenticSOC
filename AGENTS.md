@@ -303,7 +303,15 @@ backend/app/
                      (library views + governance transitions) · runbook_runs
                      (per-case runs, steps, read-only lookups, AI help; never
                      changes the case, #3) · runbook_migration (one-shot startup
-                     conversion of stored legacy procedures) · chunking · case_id (customizable
+                     conversion of stored legacy procedures) · Round 17 runbook trials:
+                     runbook_trial (pure: which versions can be trialled, the
+                     as-if-published catalog and population, the pre-verdict preview,
+                     the salted sample and its automatic rate, the spend rules on the
+                     budget's UTC day, the self-healing end, viewer visibility and the
+                     audit row shapes) · runbook_trial_stats (pure: paired figures, the
+                     exact McNemar reading with the interim and final thresholds, the
+                     People column and the incumbent breakdown, blinding; never a score)
+                     · chunking · case_id (customizable
                      case-XXXX nomenclature; KV sequence + template) ·
                      time_windows (Round 12: the ONE window grammar — all time,
                      now-N[d|w|M|y], calendar tokens, ISO ranges — resolved in
@@ -515,6 +523,11 @@ backend/app/
                      runbook_library (Round 14: every operator runbook version +
                      the migration marker; KV only, no new index/table) ·
                      runbook_runs (per-case runs + the monthly run ledger; KV only)
+                     · runbook_trials (Round 17: the `runbook_trials` KV namespace: the
+                     current and ended trials per runbook, record pages that stop at
+                     2,000 and never evict, a 120-day ring of day counts, an active
+                     index; strict CAS, opaque `runbook_trial_`-prefixed fields; cleared
+                     by the cases reset)
                      · case_files (Round 15: case screenshots in the `case_files` KV
                      namespace: a strict-CAS per-case index, write-once image and
                      thumbnail documents, an organisation usage total; never on the Case

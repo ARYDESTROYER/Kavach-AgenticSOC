@@ -343,11 +343,16 @@ def builtin_detail(item: BuiltinRunbook, *, replaced_by: str | None, runs_30d: i
 # Views: operator runbooks.
 # --------------------------------------------------------------------------- #
 def _visible_state(*, live: int | None, retired: bool, in_review: int | None,
-                   draft: int | None) -> str | None:
+                   draft: int | None, trial: bool = False) -> str | None:
+    """The most advanced visible state. ``trial`` (Round 17): an active trial on the
+    in-review version of a runbook with no live version reads ``trial``; with a live
+    version the row stays ``published`` and carries the trial chip."""
     if live is not None:
         return "published"
     if retired:
         return "retired"
+    if trial and in_review is not None:
+        return "trial"
     if in_review is not None:
         return "in_review"
     if draft is not None:
@@ -608,6 +613,9 @@ def _matches_state(summary: RunbookSummary, wanted: str | None) -> bool:
         return summary.draft_version is not None
     if wanted == "in_review":
         return summary.in_review_version is not None
+    if wanted == "trial":
+        # Round 17: every runbook with a trial that has not ended, published or not.
+        return summary.trial is not None and summary.trial.phase != "ended"
     if wanted == "published":
         return summary.live_version is not None
     if wanted == "retired":

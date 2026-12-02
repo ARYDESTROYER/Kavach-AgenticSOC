@@ -872,7 +872,9 @@ echoes `review_applied` (another value is `400`). It reads at most the 2,000 cas
 ledger keeps.
 
 Each pick writes one `case.review_requested` audit row (actor `system`, shown in Agent
-activity) and publishes a `case.review` frame. Reopening from a review sends
+activity) and publishes a `case.review` frame. Since Round 17 the row names the review,
+the day, the rule and the sample's configured caps, and never the case's sample score, so
+a reviewer cannot tell a random pick from one a runbook trial asked for. Reopening from a review sends
 `review_via: "auto_close_review"` on `POST /api/cases/{case_id}/action`, recorded on the
 history entry and the audit row only; any other value is `422`, and bulk bodies refuse it.
 

@@ -32,6 +32,10 @@ import type {
   RunbookStepDraftResult,
   RunbookStepUpdate,
   RunbookSuggestion,
+  RunbookTrialRecordsPage,
+  RunbookTrialStartBody,
+  RunbookTrialStopBody,
+  RunbookTrialView,
   RunbookValidation,
   RunbookVersionBody,
   RunbookVersionDoc,
@@ -312,4 +316,30 @@ export async function getRunbookProgress(
     Object.assign(merged, part);
   }
   return merged;
+}
+
+// ---- Trials (Round 17; `runbooks:read` and `cases:read` to read, `runbooks:publish` to start or stop) ---- //
+
+/** `GET /api/runbooks/{id}/trial`: the current or last trial with its reading and figures. */
+export function getRunbookTrial(runbookId: string, signal?: AbortSignal): Promise<RunbookTrialView> {
+  return request<RunbookTrialView>('GET', `runbooks/${id(runbookId)}/trial`, { signal });
+}
+
+/** `GET /api/runbooks/{id}/trial/records`: blinded records, 50 a page, newest first. */
+export function getRunbookTrialRecords(
+  runbookId: string,
+  query: { trial_id?: string; cursor?: string } = {},
+  signal?: AbortSignal,
+): Promise<RunbookTrialRecordsPage> {
+  return request<RunbookTrialRecordsPage>('GET', `runbooks/${id(runbookId)}/trial/records`, { query, signal });
+}
+
+/** `POST /api/runbooks/{id}/trial` (`runbooks:publish`): start a trial of the version in review. */
+export function startRunbookTrial(runbookId: string, body: RunbookTrialStartBody): Promise<RunbookDetail> {
+  return request<RunbookDetail>('POST', `runbooks/${id(runbookId)}/trial`, { body });
+}
+
+/** `POST /api/runbooks/{id}/trial/stop` (`runbooks:publish`): end the trial; the version returns to In review. */
+export function stopRunbookTrial(runbookId: string, body: RunbookTrialStopBody): Promise<RunbookDetail> {
+  return request<RunbookDetail>('POST', `runbooks/${id(runbookId)}/trial/stop`, { body });
 }

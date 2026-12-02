@@ -12,7 +12,38 @@ History is reconstructed from `git log`.
 
 ## [Unreleased]
 
+### Added
+
+- **Runbook trials: the contracts, the store and the reading** (Round 17, R17-TRIAL part
+  1). The groundwork for running a runbook version that is in review beside the normal
+  investigation and comparing what Agentic SOC would do, before a publisher chooses to
+  publish it ("In trial", then Published). Nothing runs yet: trials are opt-in per
+  version, so nothing is spent until a publisher starts one. The wire models and the
+  `runbooks.trial` settings (trial spend counts inside the daily AI budget, stops at 80%
+  of it, and has its own daily spend cap and a global daily cap; repaired on load, `422`
+  on an out-of-range write); one new KV namespace, `runbook_trials`, cleared by the cases
+  reset (no new index, table or migration); the pure rules (a version the investigator
+  would never be given cannot start a trial: a fallback, one over the investigator
+  guidance limit, or one that names a verdict, a status, or techniques or tags without a
+  rule); and the reading (paired cases, an exact McNemar test with a stricter threshold
+  until the target, one trial-only missed threat reads "Trial behind" at once, a People
+  column and a breakdown by the guidance the normal investigation had, blinding while a
+  case is open). The two McNemar functions moved to `engine/stats.py` unchanged; a replay
+  result is byte-identical. The audit catalog names the trial actions and the
+  `runbook_trial` actor, an agent that Team activity never counts.
+
 ### Changed
+
+- **The auto-close review keeps a reason, and its request row is blind** (Round 17).
+  Each ledger entry records why the case is in the queue (`random`, or `runbook_trial`
+  for a later blind request when a trial disagrees with an automatic close); the reason
+  stays in the ledger. A trial's requests are counted apart, so they never use up the
+  random sample's daily and per-rule caps, and every sample figure (agreement, missed
+  threats, by rule, by day, times) counts only random entries; the summary and the
+  module gain an additive `trial_requested` count. The `case.review_requested` row now
+  names the review, the day, the rule and the configured caps for every pick, and no
+  longer the case's sample score or the day's counts, so a reviewer cannot tell why a case
+  was picked. An earlier build that re-saves the ledger drops the reason.
 
 - **The sign-in page is back to its Round 15 design** (Round 17, R17-SIGN), at the
   operator's ask: one white slab on a warm neutral canvas (near-black on charcoal in the

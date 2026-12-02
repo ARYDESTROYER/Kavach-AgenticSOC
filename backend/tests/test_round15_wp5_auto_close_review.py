@@ -284,8 +284,10 @@ async def test_the_ledger_is_one_opaque_document_of_four_fields() -> None:
     assert set(entry) == {
         "review_id", "case_id", "case_number", "rule", "sampled_at", "day", "score", "state",
         "reviewer", "completed_at", "classification", "agrees", "ai_verdict", "elapsed_ms",
+        "reason",  # Round 17: random or runbook_trial, kept in the ledger only
     }
     assert entry["state"] == "pending" and entry["ai_verdict"] == "FALSE_POSITIVE"
+    assert entry["reason"] == "random"
     loaded = await store.load()
     assert loaded.rev == 1 and loaded.entries[0].case_id == case.case_id
 

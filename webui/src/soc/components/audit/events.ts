@@ -207,6 +207,12 @@ export const AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   { action: 'runbook.review_failed', category: 'config', label: 'Runbook review not recorded' },
   { action: 'runbook.migrate_failed', category: 'config', label: 'Runbook conversion not applied' },
   { action: 'runbook.migration_complete_failed', category: 'config', label: 'Runbook conversion summary not saved' },
+  { action: 'runbook.trial_started', category: 'config', label: 'Runbook trial started' },
+  { action: 'runbook.trial_start_failed', category: 'config', label: 'Runbook trial start failed' },
+  { action: 'runbook.trial_stopped', category: 'config', label: 'Runbook trial stopped' },
+  { action: 'runbook.trial_stop_failed', category: 'config', label: 'Runbook trial stop failed' },
+  { action: 'runbook.trial_shadow_run', category: 'agent', label: 'Runbook trial investigation' },
+  { action: 'runbook.trial_shadow_step', category: 'agent', label: 'Runbook trial investigation step' },
   { action: 'run.attached', category: 'case_work', label: 'Runbook attached' },
   { action: 'run.attach_skipped', category: 'case_work', label: 'Runbook not attached' },
   { action: 'run.started', category: 'case_work', label: 'Runbook started' },
@@ -264,7 +270,7 @@ export const AUDIT_ACTIONS: readonly AuditActionEntry[] = [
 
 /** Legacy actor tokens, to derive an actor kind for a row that recorded none. */
 export const AUDIT_ACTOR_TOKENS: Readonly<Record<'agent' | 'system', readonly string[]>> = {
-  agent: ['router', 'investigator', 'formatter', 'standup', 'chat', 'overview', 'embedding', 'pipeline', 'playbook_selector', 'runbook_selector', 'procedure_provenance', 'context', 'reinvestigate', 'agent'],
+  agent: ['router', 'investigator', 'formatter', 'standup', 'chat', 'overview', 'embedding', 'pipeline', 'playbook_selector', 'runbook_selector', 'procedure_provenance', 'context', 'reinvestigate', 'runbook_trial', 'agent'],
   system: ['system', 'case_manager', 'analyst_policy', 'poller', 'ingest', 'tuner', 'automation', 'update_supervisor', 'notification', 'run_playbook', 'runbook_migration'],
 };
 
@@ -272,6 +278,7 @@ export const AUDIT_ACTOR_TOKENS: Readonly<Record<'agent' | 'system', readonly st
 export const AUDIT_ACTOR_LABELS: Readonly<Record<string, string>> = {
   playbook_selector: 'Older runbook selector',
   run_playbook: 'Older runbook automation',
+  runbook_trial: 'Runbook trial',
 };
 
 /* ---------------------------------------------------------------- helpers -- */

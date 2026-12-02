@@ -13223,6 +13223,26 @@
           "summary": {
             "$ref": "#/components/schemas/RunbookSummary"
           },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trial_eligibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialEligibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/RunbookVersionListItem"
@@ -13904,6 +13924,18 @@
             "minimum": 0.0,
             "title": "Expected Revision",
             "type": "integer"
+          },
+          "trial_override_reason": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Override Reason"
           },
           "version": {
             "minimum": 1.0,
@@ -14712,6 +14744,7 @@
             "enum": [
               "draft",
               "in_review",
+              "trial",
               "published",
               "retired"
             ],
@@ -14732,6 +14765,16 @@
             "default": "",
             "title": "Title",
             "type": "string"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updated_at": {
             "anyOf": [
@@ -14762,6 +14805,126 @@
           "state"
         ],
         "title": "RunbookSummary",
+        "type": "object"
+      },
+      "RunbookTrialEligibility": {
+        "description": "Whether a version can start a trial (Round 17). ``reason`` is a stable code and\n``message`` the plain sentence the Console shows before the click; a refused start\nanswers ``422 runbook_trial_ineligible`` with the same two.",
+        "properties": {
+          "eligible": {
+            "default": false,
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "runbooks_off",
+                  "guidance_off",
+                  "trials_off",
+                  "builtin",
+                  "not_in_review",
+                  "fallback",
+                  "no_criteria",
+                  "after_verdict",
+                  "never_matches_before_verdict",
+                  "invalid",
+                  "over_guidance_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "RunbookTrialEligibility",
+        "type": "object"
+      },
+      "RunbookTrialSummary": {
+        "description": "The trial chip of a library row and the editor header (Round 17). A viewer\nwithout ``cases:read`` gets ``version`` and ``phase`` only (the other fields at their\ndefaults); a viewer without ``runbooks:manage`` or ``runbooks:publish`` sees the\nchip only on a runbook that has a live or retired version.",
+        "properties": {
+          "paired": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paired"
+          },
+          "phase": {
+            "default": "collecting",
+            "enum": [
+              "collecting",
+              "complete",
+              "ended"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trial_behind",
+                  "not_enough_evidence",
+                  "trial_ahead",
+                  "no_clear_difference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "trial_id": {
+            "default": "",
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RunbookTrialSummary",
         "type": "object"
       },
       "RunbookValidation": {
@@ -31638,6 +31801,7 @@
                   "enum": [
                     "draft",
                     "in_review",
+                    "trial",
                     "published",
                     "retired"
                   ],

@@ -1,0 +1,688 @@
+"""Runbook trials: the pure rules (Round 17).
+
+A trial runs a version that is in review in a separate investigation beside the normal
+one, on a sample of the new cases it would guide once published, and compares what
+Agentic SOC would do with each; a publisher then decides whether to publish it. This
+module holds every rule that needs no I/O: whether a version can be trialled at all,
+the catalog the trial version is matched in, which live runs may be sampled and at what
+rate, the spend rules, the self-healing end of a trial whose version changed, what a
+viewer may see of a trial, and the plain shapes the trial's audit rows take.
+
+Pure and synchronous: no I/O, no clock (every instant is an argument), no model call
+(#6). It imports nothing from ``engine/case_manager.py`` (the spine guard): a trial never
+decides a case, and nothing here is an input to ``decide()`` (#3). The separate
+investigation (a later package) is the only trial module that reaches ``decide()``, and
+only through ``engine.replay.scoring.offline_decision`` and its isolated stack.
+
+What a trial can measure: a runbook guides the AI investigator (its Published rendering
+enters the trusted runbook block, #9) and is a checklist for people. Only the first can
+be run twice on the same case, so a trial measures the AI investigation; the steps
+people follow are measured after publishing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+from ..config import runbook_guidance_budget
+from ..models import (
+    RunbookDefinition,
+    RunbookTrialEligibility,
+    RunbookTrialMeta,
+    RunbookTrialSettings,
+    RunbookTrialSummary,
+)
+from .runbook_match import (
+    OUTCOME_CRITERIA,
+    CaseFacts,
+    MatchableRunbook,
+    MatchResult,
+    case_facts_from_case,
+    match,
+    present_criteria,
+)
+from .runbook_model import BUILTIN_RUNBOOK_IDS, prompt_chars, validate_runbook
+
+# --------------------------------------------------------------------------- #
+# Constants
+# --------------------------------------------------------------------------- #
+#: The salt of a trial's sample score. A new version string starts a different sample.
+TRIAL_SALT = "runbook-trial:v1:"
+#: The lowest automatic (and fixed) sample rate. Low enough that a rule with tens of
+#: thousands of matching cases a day still spreads the per-trial cap over the day
+#: rather than reaching it by mid-morning, which would bias the sample to early cases.
+TRIAL_RATE_FLOOR = 0.0005
+#: At most one separate investigation per live case, across every trial (the trial
+#: whose version ranks first in the as-if-published match wins the case).
+MAX_SHADOWS_PER_CASE = 1
+#: The in-process queue of separate investigations waiting to run.
+SHADOW_QUEUE_MAX = 50
+#: Ended trials kept per runbook.
+TRIAL_HISTORY_MAX = 20
+#: A trial's id and a record's id: a fixed prefix and 12 or 16 hex characters.
+TRIAL_ID_PREFIX = "trial-"
+RECORD_ID_PREFIX = "rbt-"
+TRIAL_ID_RE = re.compile(r"^trial-[0-9a-f]{12}$")
+RECORD_ID_RE = re.compile(r"^rbt-[0-9a-f]{16}$")
+
+#: The error code of a refused start (``422``), with the reason code and its sentence.
+TRIAL_INELIGIBLE_CODE = "runbook_trial_ineligible"
+#: The other stable refusal codes the trial routes answer.
+TRIAL_ACTIVE_CODE = "runbook_trial_active"          # 409: draft save/discard during a trial
+TRIAL_STATE_CODE = "runbook_trial_state"            # 409: no trial to stop, one already running
+TRIAL_LIMIT_CODE = "runbook_trial_limit"            # 409: max_active_trials reached
+TRIAL_REASON_REQUIRED_CODE = "runbook_trial_reason_required"  # 422: publish from a weak reading
+TRIAL_REQUIRED_CODE = "runbook_trial_required"      # 409: require_trial_before_publish
+
+#: The sentence of each reason a version cannot start a trial. Plain sentence case,
+#: never the retired procedure word; the Console shows it before the click.
+INELIGIBLE_MESSAGES: dict[str, str] = {
+    "runbooks_off": "Runbooks are turned off, so a trial has nothing to measure.",
+    "guidance_off": (
+        "Investigator guidance is off, so publishing this runbook would not change any "
+        "investigation. Turn it on in Settings to run a trial."
+    ),
+    "trials_off": "Runbook trials are turned off in Settings.",
+    "builtin": (
+        "Built-in runbooks cannot be trialled directly. Duplicate it to customise, then "
+        "trial your copy."
+    ),
+    "not_in_review": "Only a version that is in review, or a draft, can start a trial.",
+    "fallback": (
+        "This runbook applies to every case (Applies when: always). The investigator is "
+        "never given it, so a trial has nothing to compare."
+    ),
+    "no_criteria": (
+        "This runbook has no Applies when conditions, so it never matches a case on its "
+        "own. Add a condition to run a trial."
+    ),
+    "after_verdict": (
+        "This runbook applies after the verdict (it names a verdict or a case status), so "
+        "it never guides the investigator and a trial has nothing to compare."
+    ),
+    "never_matches_before_verdict": (
+        "This runbook names techniques or tags but no rule. Those are not known before "
+        "the investigation, so it never guides the investigator. Add a rule to run a trial."
+    ),
+    "invalid": "This version has problems to fix before it can be trialled or published.",
+    "over_guidance_limit": (
+        "This version's investigator guidance is longer than the limit in Settings, so "
+        "the investigator would not be given it. Shorten it, or raise the limit, to run "
+        "a trial."
+    ),
+}
+
+#: The criteria a case cannot answer before its first investigation and that a runbook
+#: without a rule match therefore waits on forever: techniques (the investigator's
+#: selection passes none) and tags (a new case has none).
+_PENDING_WITHOUT_RULE = ("mitre", "any_tags")
+
+
+# --------------------------------------------------------------------------- #
+# Eligibility
+# --------------------------------------------------------------------------- #
+def _eligibility(reason: str | None) -> RunbookTrialEligibility:
+    if reason is None:
+        return RunbookTrialEligibility(eligible=True)
+    return RunbookTrialEligibility(eligible=False, reason=reason, message=INELIGIBLE_MESSAGES[reason])
+
+
+def pre_verdict_blocker(defn: RunbookDefinition) -> str | None:
+    """Why ``defn`` can never be the investigator's runbook on a new case, or None.
+
+    Evaluates Applies when against the facts as they stand before the verdict
+    (``runbook_match``: a verdict or status criterion always waits; techniques and tags
+    wait, and are tolerated only behind a rule match; source types, entity types,
+    severity and event counts are known). The fallback is never given to the
+    investigator, and a runbook with no condition never matches on its own."""
+    aw = defn.applies_when
+    if aw.always:
+        return "fallback"
+    names = present_criteria(aw)
+    if not names:
+        return "no_criteria"
+    if any(name in OUTCOME_CRITERIA for name in names):
+        return "after_verdict"
+    if not aw.rule_ids and any(name in _PENDING_WITHOUT_RULE for name in names):
+        return "never_matches_before_verdict"
+    return None
+
+
+def trial_eligibility(
+    defn: RunbookDefinition,
+    *,
+    runbook_id: str,
+    version: int,
+    origin: str,
+    prefs: Any,
+    state: str = "in_review",
+) -> RunbookTrialEligibility:
+    """Whether ``version`` of ``runbook_id`` can start a trial, with the reason and the
+    sentence when it cannot (checked in this order): runbooks, investigator guidance and
+    trials are on; it is an operator version in review or a draft; it can guide the
+    investigator before the verdict (:func:`pre_verdict_blocker`); it passes the same
+    validation a publish requires; and its investigator rendering fits the investigator
+    guidance limit in force, read through ``config.runbook_guidance_budget`` exactly as
+    the library and the investigator read it (a version over it is published for people
+    only, so a trial would compare nothing)."""
+    cfg = getattr(prefs, "runbooks", None)
+    if cfg is not None and not getattr(cfg, "enabled", True):
+        return _eligibility("runbooks_off")
+    if cfg is not None and not getattr(cfg, "investigator_guidance", True):
+        return _eligibility("guidance_off")
+    trial_cfg = getattr(cfg, "trial", None) if cfg is not None else None
+    if trial_cfg is not None and not getattr(trial_cfg, "enabled", True):
+        return _eligibility("trials_off")
+    if origin == "builtin" or runbook_id in BUILTIN_RUNBOOK_IDS:
+        return _eligibility("builtin")
+    if state not in ("in_review", "draft"):
+        return _eligibility("not_in_review")
+    blocker = pre_verdict_blocker(defn)
+    if blocker is not None:
+        return _eligibility(blocker)
+    if validate_runbook(defn, origin="operator", version=version):
+        return _eligibility("invalid")
+    if prompt_chars(defn, version) > runbook_guidance_budget(prefs):
+        return _eligibility("over_guidance_limit")
+    return _eligibility(None)
+
+
+# --------------------------------------------------------------------------- #
+# The as-if-published catalog and the population
+# --------------------------------------------------------------------------- #
+def trial_matchable(
+    runbook_id: str, version: int, defn: RunbookDefinition, *, started_at: str, origin: str = "operator",
+) -> MatchableRunbook:
+    """The trial version as a matchable entry, as if published when the trial started
+    (the newest-published tie rule then treats it as a fresh publish)."""
+    return MatchableRunbook(
+        id=runbook_id, version=int(version), definition=defn,
+        origin="imported" if origin == "imported" else "operator", published_at=started_at or None,
+    )
+
+
+def as_published_catalog(
+    catalog: Iterable[MatchableRunbook],
+    trial_entry: MatchableRunbook,
+    *,
+    replaces: str | None = None,
+) -> tuple[MatchableRunbook, ...]:
+    """The catalog the trial version is matched in: ``catalog`` (the live matchable
+    catalog) with the runbook's live version replaced by ``trial_entry`` (or the entry
+    added when it has no live version) and the built-in it ``replaces`` removed, exactly
+    as publishing would leave it. Built-ins first, then operator runbooks, each by id
+    (``matchable_catalog``'s order)."""
+    out = [
+        item for item in catalog
+        if item.id != trial_entry.id and not (replaces and item.id == replaces)
+    ]
+    out.append(trial_entry)
+    builtins = sorted((i for i in out if i.origin == "builtin"), key=lambda r: r.id)
+    operators = sorted((i for i in out if i.origin != "builtin"), key=lambda r: r.id)
+    return tuple(builtins + operators)
+
+
+@dataclass(frozen=True)
+class PopulationMatch:
+    """Whether a case is in a trial's population: the trial version would be the
+    investigator's runbook (tier 1 or higher) if it were published."""
+
+    in_population: bool
+    tier: int | None
+    result: MatchResult
+
+
+def population_match(
+    facts: CaseFacts,
+    catalog_as_published: Iterable[MatchableRunbook],
+    *,
+    runbook_id: str,
+    version: int,
+    fallback: bool = True,
+) -> PopulationMatch:
+    """Match ``facts`` (the facts the live selection used, before the verdict) in the
+    as-if-published catalog. In the population when the winner is the trial version and
+    its tier is 1 or higher (the fallback, tier 0, is never given to the investigator).
+    This is exactly the runbook's own Applies when, as the matcher resolves it."""
+    result = match(facts, catalog_as_published, fallback=fallback)
+    winner, explanation = result.winner, result.explanation
+    tier = explanation.tier if explanation is not None else None
+    ok = (
+        winner is not None and winner.id == runbook_id and int(winner.version) == int(version)
+        and tier is not None and tier >= 1
+    )
+    return PopulationMatch(in_population=ok, tier=tier, result=result)
+
+
+def pre_verdict_facts_from_case(
+    case: Any,
+    *,
+    prefs: Any = None,
+    source_types: Mapping[str, str] | None = None,
+) -> CaseFacts:
+    """A stored case's facts as they stood before its first verdict: the verdict, the
+    status, the tags and the techniques are pending again. The Start trial preview reads
+    these, so it counts the cases the trial would have sampled, not the ones that match
+    once the outcome is known."""
+    facts = case_facts_from_case(case, prefs=prefs, source_types=source_types)
+    return replace(facts, verdict=None, status=None, tags=None, mitre=None)
+
+
+@dataclass(frozen=True)
+class TrialPreview:
+    """How many of the ``considered`` recent cases would have been in the trial's
+    population, and the rough daily figure. ``at_least`` is true when the read was
+    capped, so the counts are lower bounds."""
+
+    considered: int
+    matched: int
+    days: int
+    per_day: float
+    at_least: bool
+
+
+def trial_preview(
+    cases: Iterable[Any],
+    catalog_as_published: Iterable[MatchableRunbook],
+    *,
+    runbook_id: str,
+    version: int,
+    days: int,
+    capped: bool,
+    fallback: bool = True,
+    prefs: Any = None,
+    source_types: Mapping[str, str] | None = None,
+) -> TrialPreview:
+    """The Start trial population preview over recent ``cases`` (the caller reads a
+    bounded window and says whether it was ``capped``)."""
+    catalog = tuple(catalog_as_published)
+    considered = matched = 0
+    for case in cases:
+        considered += 1
+        facts = pre_verdict_facts_from_case(case, prefs=prefs, source_types=source_types)
+        if population_match(facts, catalog, runbook_id=runbook_id, version=version, fallback=fallback).in_population:
+            matched += 1
+    span = max(1, int(days))
+    return TrialPreview(
+        considered=considered, matched=matched, days=span,
+        per_day=round(matched / span, 1), at_least=bool(capped),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Sampling
+# --------------------------------------------------------------------------- #
+def trial_score(trial_id: str, case_id: str) -> float:
+    """The deterministic sample score of ``case_id`` in ``trial_id``: the first 8 bytes
+    of ``sha256(TRIAL_SALT + trial_id + ":" + case_id)`` over 2**64. The case id is
+    minted by the server, so an alert cannot steer the sample."""
+    digest = hashlib.sha256(f"{TRIAL_SALT}{trial_id}:{case_id}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") / float(2 ** 64)
+
+
+def auto_rate(cap: int, matched_yesterday: int | None) -> float:
+    """The automatic sample rate: the per-trial daily cap over yesterday's matched
+    cases, within :data:`TRIAL_RATE_FLOOR` to 1. The first day (no yesterday) uses 1."""
+    if matched_yesterday is None:
+        return 1.0
+    rate = int(cap) / max(1, int(matched_yesterday))
+    return max(TRIAL_RATE_FLOOR, min(1.0, rate))
+
+
+def sample_rate_for(settings: RunbookTrialSettings, matched_yesterday: int | None) -> float:
+    """The day's rate: the trial's fixed ``sample_rate`` when it has one, else
+    :func:`auto_rate` aimed at its ``max_cases_per_day``."""
+    if settings.sample_rate is not None:
+        return max(TRIAL_RATE_FLOOR, min(1.0, float(settings.sample_rate)))
+    return auto_rate(settings.max_cases_per_day, matched_yesterday)
+
+
+def is_first_investigation(existing: Any) -> bool:
+    """True when a live run investigates a case for the first time, so both arms start
+    from the same empty case state: no stored case yet, or a stored candidate that has
+    no verdict and no decision on record. An event-feed detection, a drained deferred
+    candidate and a below-floor candidate are first investigations of a case that
+    already exists; a re-investigation of a decided case is not."""
+    if existing is None:
+        return True
+    if getattr(existing, "verdict", None) is not None:
+        return False
+    for entry in getattr(existing, "history", None) or []:
+        if isinstance(entry, Mapping) and entry.get("event") == "decision":
+            return False
+    return True
+
+
+#: The ``consultation_path`` the procedure provenance records when the router's benign
+#: shortcut ended the run: no runbook was consulted, so a trial version cannot change
+#: the outcome and the pair is identical by construction.
+ROUTER_SHORTCUT_PATH = "router_benign_shortcut"
+
+
+def identical_by_construction(consultation_path: str | None) -> bool:
+    """True when the live run never consulted a runbook because the router took its
+    benign shortcut: the pair is recorded at $0 with no separate investigation and is
+    shown apart from the test."""
+    return str(consultation_path or "") == ROUTER_SHORTCUT_PATH
+
+
+@dataclass(frozen=True)
+class SampleDecision:
+    """Whether a live run joins a trial's sample, the reason, the score and the rate."""
+
+    sampled: bool
+    reason: str
+    score: float
+    rate: float
+
+
+def sample_decision(
+    *,
+    trial: RunbookTrialMeta,
+    case_id: str,
+    now: datetime,
+    trials_enabled: bool,
+    first_investigation: bool,
+    live_eligible: bool,
+    in_population: bool,
+    already_recorded: bool,
+    other_trial_won: bool,
+    records_full: bool,
+    rate: float,
+    trial_today: int,
+    global_today: int,
+    global_cap: int,
+    spend_block: str | None,
+    queue_full: bool,
+) -> SampleDecision:
+    """Decide (pure) whether a live run is sampled into ``trial``. The reasons, checked
+    in this order: ``not_in_population``, ``trials_off``, ``not_collecting``,
+    ``max_days``, ``record_bound``, ``reinvestigation``, ``ineligible_live``,
+    ``already_recorded``, ``another_trial``, ``above_rate``, ``cap_trial``,
+    ``cap_global``, then the spend block (``spend_cap`` or ``headroom``) and
+    ``queue_full``; ``sampled`` when every rule allows it. The caller counts a skip under
+    its reason (no audit row, no record)."""
+    score = trial_score(trial.trial_id, case_id)
+
+    def out(sampled: bool, reason: str) -> SampleDecision:
+        return SampleDecision(sampled=sampled, reason=reason, score=score, rate=rate)
+
+    if not in_population:
+        return out(False, "not_in_population")
+    if not trials_enabled:
+        return out(False, "trials_off")
+    if trial.phase != "collecting":
+        return out(False, "not_collecting")
+    if days_running(trial, now) >= int(trial.settings.max_days):
+        return out(False, "max_days")
+    if records_full:
+        return out(False, "record_bound")
+    if not first_investigation:
+        return out(False, "reinvestigation")
+    if not live_eligible:
+        return out(False, "ineligible_live")
+    if already_recorded:
+        return out(False, "already_recorded")
+    if other_trial_won:
+        return out(False, "another_trial")
+    if score >= rate:
+        return out(False, "above_rate")
+    if trial_today >= int(trial.settings.max_cases_per_day):
+        return out(False, "cap_trial")
+    if global_today >= int(global_cap):
+        return out(False, "cap_global")
+    if spend_block:
+        return out(False, spend_block)
+    if queue_full:
+        return out(False, "queue_full")
+    return out(True, "sampled")
+
+
+# --------------------------------------------------------------------------- #
+# Spend
+# --------------------------------------------------------------------------- #
+def spend_block(
+    *,
+    trial_spent_today: float,
+    day_spent: float,
+    month_spent: float,
+    estimate: float,
+    budget: Any,
+    daily_spend_usd: float,
+    budget_headroom: float,
+) -> str | None:
+    """Why a separate investigation may not start, or None (pure).
+
+    * ``spend_cap``: the trials' own spend today (the UTC day of the budget's ledger
+      bucket, ``BudgetGate.surface_spend_today("runbook_trial")``) plus ``estimate``
+      would pass ``daily_spend_usd``.
+    * ``headroom``: with the budget on, the day's AI spend (``BudgetGate`` daily, chat
+      excluded as the budget excludes it) has reached ``budget_headroom`` of
+      ``budget.daily_usd``, or the 30-day spend that share of ``budget.monthly_usd``.
+      Live investigations keep the rest. With the budget off or no ceiling set, the
+      headroom rule has nothing to measure against and the trial cap alone binds.
+
+    The tenant budget gate itself still runs on every call of the separate
+    investigation (trial spend is inside the daily budget, never exempt)."""
+    if float(trial_spent_today) + max(0.0, float(estimate)) > float(daily_spend_usd):
+        return "spend_cap"
+    if budget is None or not getattr(budget, "enabled", False):
+        return None
+    share = float(budget_headroom)
+    for spent, cap in (
+        (day_spent, getattr(budget, "daily_usd", None)),
+        (month_spent, getattr(budget, "monthly_usd", None)),
+    ):
+        try:
+            ceiling = float(cap) if cap is not None else None
+        except (TypeError, ValueError):
+            ceiling = None
+        if ceiling is not None and ceiling > 0 and float(spent) >= share * ceiling:
+            return "headroom"
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# Lifecycle
+# --------------------------------------------------------------------------- #
+def _parse(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def days_running(trial: RunbookTrialMeta, now: datetime) -> int:
+    """Whole days from the trial's start to ``now`` (or to its end)."""
+    start = _parse(trial.started_at)
+    if start is None:
+        return 0
+    end = _parse(trial.ended_at) or now
+    return max(0, int((end - start).total_seconds() // 86_400))
+
+
+def new_trial_id() -> str:
+    return f"{TRIAL_ID_PREFIX}{secrets.token_hex(6)}"
+
+
+def new_record_id() -> str:
+    return f"{RECORD_ID_PREFIX}{secrets.token_hex(8)}"
+
+
+def is_active(trial: RunbookTrialMeta | None) -> bool:
+    """A trial that has not ended (collecting or complete)."""
+    return trial is not None and trial.phase != "ended"
+
+
+def ended(trial: RunbookTrialMeta, *, reason: str, by: str | None, at: str, note: str | None = None) -> RunbookTrialMeta:
+    """``trial`` ended with ``reason`` (a copy; the caller stores it in the history)."""
+    return trial.model_copy(update={
+        "phase": "ended", "end_reason": reason, "ended_by": by, "ended_at": at,
+        "end_note": (note or None),
+    })
+
+
+def end_on_read(
+    trial: RunbookTrialMeta | None,
+    *,
+    in_review_version: int | None,
+    in_review_hash: str | None,
+    live_version: int | None,
+    live_hash: str | None,
+    at: str,
+) -> RunbookTrialMeta | None:
+    """The self-healing end: an active trial whose version is no longer in review with
+    the pinned content hash ends on read. When the trialled text is now the live
+    version (a publish that wrote the library but did not end the trial) it reads
+    ``published``; otherwise ``version_changed`` (an edit, a send back, a discard or an
+    older build changed the version). Returns the ended copy, or None when nothing
+    changed."""
+    if not is_active(trial):
+        return None
+    assert trial is not None
+    if in_review_version == trial.version and (in_review_hash or "") == trial.content_hash:
+        return None
+    if live_version == trial.version and (live_hash or "") == trial.content_hash:
+        return ended(trial, reason="published", by=None, at=at)
+    return ended(trial, reason="version_changed", by=None, at=at)
+
+
+def phase_now(trial: RunbookTrialMeta, *, now: datetime, records_full: bool) -> str:
+    """``complete`` once sampling stops (``max_days`` reached or the record bound
+    reached); the phase as stored otherwise. Reaching ``target_pairs`` only switches the
+    reading to its final threshold, never stops sampling."""
+    if trial.phase != "collecting":
+        return trial.phase
+    if records_full or days_running(trial, now) >= int(trial.settings.max_days):
+        return "complete"
+    return "collecting"
+
+
+def settings_snapshot(config: Any, *, target_pairs: int | None = None, min_days: int | None = None) -> RunbookTrialSettings:
+    """The settings a new trial snapshots from ``runbooks.trial`` and the start body."""
+    return RunbookTrialSettings(
+        target_pairs=int(target_pairs if target_pairs is not None else getattr(config, "target_pairs_default", 100)),
+        min_days=int(min_days if min_days is not None else getattr(config, "min_days_default", 14)),
+        max_days=int(getattr(config, "max_days", 90)),
+        sample_rate=getattr(config, "sample_rate", None),
+        max_cases_per_day=int(getattr(config, "max_cases_per_trial_per_day", 20)),
+        lookup_dry_run=bool(getattr(config, "lookup_dry_run", True)),
+        disagreement_review=bool(getattr(config, "disagreement_review", True)),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# What a viewer sees
+# --------------------------------------------------------------------------- #
+def summary_of(trial: RunbookTrialMeta) -> RunbookTrialSummary:
+    """The trial chip of a library row and the editor header."""
+    return RunbookTrialSummary(
+        trial_id=trial.trial_id, version=trial.version, phase=trial.phase,
+        started_at=trial.started_at or None, started_by=trial.started_by or None,
+        paired=int(trial.last_paired), reading=trial.last_reading,
+    )
+
+
+def visible_trial(
+    summary: RunbookTrialSummary | None,
+    *,
+    can_see_unpublished: bool,
+    has_public_version: bool,
+    can_read_cases: bool,
+) -> RunbookTrialSummary | None:
+    """What a viewer may see of a trial chip. A viewer without ``runbooks:manage`` or
+    ``runbooks:publish`` sees it only on a runbook with a live or retired version (a
+    never-published runbook's row would show its in-review title and summary, so it
+    stays hidden and its trial routes answer 404). A viewer without ``cases:read`` gets
+    the version and the phase only."""
+    if summary is None:
+        return None
+    if not can_see_unpublished and not has_public_version:
+        return None
+    if not can_read_cases:
+        return RunbookTrialSummary(version=summary.version, phase=summary.phase)
+    return summary
+
+
+def trial_routes_visible(*, can_see_unpublished: bool, has_public_version: bool) -> bool:
+    """Whether the trial view and its records exist for this viewer (else 404)."""
+    return bool(can_see_unpublished or has_public_version)
+
+
+def incumbent_kind(incumbent: Mapping[str, Any] | Any | None, *, runbook_id: str) -> str:
+    """Which guidance the normal investigation had: ``none`` (no runbook, or one that was
+    not given to the investigator), ``earlier_version`` (the same runbook's live
+    version) or ``other_runbook``."""
+    if incumbent is None:
+        return "none"
+    get = incumbent.get if isinstance(incumbent, Mapping) else (lambda k, d=None: getattr(incumbent, k, d))
+    rid = str(get("runbook_id", "") or "")
+    status = str(get("status", "") or "")
+    if not rid or (status and status != "matched"):
+        return "none"
+    return "earlier_version" if rid == runbook_id else "other_runbook"
+
+
+# --------------------------------------------------------------------------- #
+# Audit row shapes (the separate investigation writes them; #2, #9)
+# --------------------------------------------------------------------------- #
+def trial_shadow_summary(*, record_id: str, outcome: str, calls: int, tokens: int, cost_usd: float) -> str:
+    """The ``result_summary`` of a ``runbook.trial_shadow_run`` row: ids, codes and
+    counts, and the spend in the ``cost=`` form ``api/cost_text.withhold_row_cost_text``
+    withholds on every read path for a viewer without ``cost:view``. Never a verdict:
+    the audit log cannot leak the separate investigation's outcome around the
+    blinding."""
+    return (
+        f"runbook trial shadow record={record_id} outcome={outcome} "
+        f"calls={int(calls)} tokens={int(tokens)} cost={float(cost_usd):.6f}"
+    )
+
+
+def trial_shadow_fields(*, trial_id: str, version: int, record_id: str, case_ref: str, outcome: str,
+                        reason: str | None) -> dict[str, Any]:
+    """The ``tool_input`` of a ``runbook.trial_shadow_run`` row: no cost (it is in the
+    summary text) and no verdict."""
+    return {
+        "trial_id": trial_id, "version": int(version), "record_id": record_id,
+        "case_ref": case_ref, "outcome": outcome, "reason": reason,
+    }
+
+
+def query_fingerprint(query: Any) -> str:
+    """A short hash of a log query, so a ``runbook.trial_shadow_step`` row records which
+    query ran without copying attacker-influenceable text into the audit log (#9)."""
+    text = query if isinstance(query, str) else repr(query)
+    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def trial_step_fields(*, record_id: str, tool: str, query: Any, status: str, rows: int | None) -> dict[str, Any]:
+    """The ``tool_input`` of a ``runbook.trial_shadow_step`` row: one durable line per
+    tool step of a separate investigation (the tool, a hash of its query, the status
+    and the row count), keyed by the record id, never on the live case."""
+    return {
+        "record_id": record_id, "tool": str(tool)[:64], "query_sha": query_fingerprint(query),
+        "status": str(status)[:32], "rows": int(rows) if isinstance(rows, int) else None,
+    }
+
+
+__all__ = [
+    "INELIGIBLE_MESSAGES", "MAX_SHADOWS_PER_CASE", "RECORD_ID_PREFIX", "ROUTER_SHORTCUT_PATH",
+    "SHADOW_QUEUE_MAX", "TRIAL_ACTIVE_CODE", "TRIAL_HISTORY_MAX", "TRIAL_ID_PREFIX",
+    "TRIAL_INELIGIBLE_CODE", "TRIAL_LIMIT_CODE", "TRIAL_RATE_FLOOR", "TRIAL_REASON_REQUIRED_CODE",
+    "TRIAL_REQUIRED_CODE", "TRIAL_SALT", "TRIAL_STATE_CODE", "PopulationMatch", "SampleDecision",
+    "TrialPreview", "as_published_catalog", "auto_rate", "days_running", "end_on_read", "ended",
+    "identical_by_construction", "incumbent_kind", "is_active", "is_first_investigation",
+    "new_record_id", "new_trial_id", "phase_now", "population_match", "pre_verdict_blocker",
+    "pre_verdict_facts_from_case", "query_fingerprint", "sample_decision", "sample_rate_for",
+    "settings_snapshot", "spend_block", "summary_of", "trial_eligibility", "trial_matchable",
+    "trial_preview", "trial_routes_visible", "trial_score", "trial_shadow_fields",
+    "trial_shadow_summary", "trial_step_fields", "visible_trial",
+]
