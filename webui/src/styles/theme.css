@@ -904,6 +904,13 @@
   transition-property: opacity, top, left;
 }
 
+/* The fields and the appearance buttons snap with the tiles: their own 150ms colour
+   transitions would otherwise flash the old theme's fill for a moment. */
+.login-auth-canvas[data-login-theme-palette-settling='true'] .login-auth-control,
+.login-auth-canvas[data-login-theme-palette-settling='true'] [data-login-theme-control] button {
+  transition: none;
+}
+
 .login-auth-trail {
   transition-property: transform;
   transition-duration: 1800ms;
@@ -1379,11 +1386,31 @@
   caret-color: transparent;
 }
 
+/* Forced colours paint the field's own text and caret (transparent otherwise) and drop
+   the boxes' fills and the small square, so typed digits would land on top of the boxes.
+   There the boxes give way to the field itself: a plain bordered field in system
+   colours, its digits spaced out. */
+@media (forced-colors: active) {
+  [data-otp-boxes] {
+    visibility: hidden;
+  }
+  .otp-code-input {
+    border: 1px solid CanvasText !important;
+    border-radius: 0.5rem;
+    padding-inline: 1rem !important;
+    color: FieldText !important;
+    caret-color: auto !important;
+    font-size: 1.5rem !important;
+    letter-spacing: 0.5em;
+  }
+}
+
 /* Short, run-once page motion (Round 16, kept): the slab enters once, the incoming
    form of a step change slides 12px, a field error fades in and the spinners reveal
    after 300ms. Every one animates `opacity` and `transform` only, fills `backwards`
    and exists only under `prefers-reduced-motion: no-preference`. The code entry's
-   caret blinks like a native one, and holds still under reduced motion. */
+   caret blinks five times after it moves, then holds steady (WCAG 2.2.2), and holds
+   still under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes login-rise {
     from { opacity: 0; transform: translateY(8px); }
@@ -1417,7 +1444,7 @@
     animation: login-fade 200ms var(--motion-ease-standard) 300ms backwards;
   }
   .otp-caret {
-    animation: otp-caret-blink 1.1s steps(1) infinite;
+    animation: otp-caret-blink 1.1s steps(1) 5;
   }
 }
 

@@ -620,6 +620,13 @@ export interface paths {
          * @description Step-up (sudo): re-verify the current user's password and stamp a fresh
          *     ``last_authn_at`` on the session so a ``require_fresh_auth``-gated action is
          *     unlocked for the policy window. Audited (#2).
+         *
+         *     Round 17: when the account has two-factor sign-in turned on, a fresh sign-in needs
+         *     its second factor too, under the sign-in rules: a current authenticator code (a
+         *     replayed time step is refused) or a single-use recovery code, which is spent. A
+         *     missing code answers ``reason: code_required`` and checks nothing; a wrong one
+         *     answers ``reason: bad_code`` and counts toward the same lock as sign-in, and while
+         *     that lock holds the answer is ``429 mfa_locked`` without checking any code.
          */
         post: operations["auth_reauth_api_auth_reauth_post"];
         delete?: never;
@@ -12489,6 +12496,11 @@ export interface components {
         };
         /** ReauthBody */
         ReauthBody: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
             /**
              * Password
              * @default

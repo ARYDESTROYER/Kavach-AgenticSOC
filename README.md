@@ -465,7 +465,7 @@ wizard: **Workspace**, **Data sources**, **AI runtime** and **Review & launch**.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below."></a><br>
+      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below."></a><br>
       <sub><b>1. Create your admin account.</b> At least 12 characters, not the username or a common password.</sub>
     </td>
     <td width="33%" valign="top">

@@ -183,6 +183,8 @@ describe('LoginAuthBackdrop', () => {
       dwellJitterMs: 2400,
       hideBaseMs: 3400,
       hideJitterMs: 2600,
+      // Round 17 review: the cycle stops on its own (WCAG 2.2.2).
+      runMs: 30_000,
     });
 
     vi.useFakeTimers();
@@ -306,6 +308,29 @@ describe('LoginAuthBackdrop', () => {
     expect(trailForSide(active.container, 'top').style.transform).toBe('scaleX(1)');
     expect(isNeutralCarrier(tileForSide(active.container, 'top'))).toBe(true);
     active.unmount();
+  });
+
+  it('stops the cycle after about 30 seconds and then holds still (WCAG 2.2.2)', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    installMotionPreference(true);
+    const { container, unmount } = render(<LoginAuthBackdrop />);
+    const visible = () =>
+      ambientTiles(container).filter((tile) => tile.dataset.loginAmbientVisible === 'true').length;
+    // The tiles do move during the first half minute.
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(visible()).toBeGreaterThan(0);
+    // At the run limit every timer is gone and the tiles have faded out in place.
+    act(() => vi.advanceTimersByTime(LOGIN_AMBIENT_CADENCE.runMs - 10_000));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(visible()).toBe(0);
+    expect(ambientTiles(container).every((tile) => tile.dataset.loginAmbientMoving === 'false')).toBe(true);
+    const positions = ambientTiles(container).map((tile) => `${tile.style.top}|${tile.style.left}`);
+    // A minute later nothing has come back or moved.
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(visible()).toBe(0);
+    expect(ambientTiles(container).map((tile) => `${tile.style.top}|${tile.style.left}`)).toEqual(positions);
+    unmount();
   });
 
   it('clears every reveal, move, settle, hide, and recursive timer on unmount', () => {

@@ -2149,14 +2149,17 @@ When auth is enabled, the relevant `Secrets` are `auth_enabled`,
 ### First login + OOBE
 
 The sign-in page is one white slab on a warm neutral canvas (a near-black slab on charcoal
-in the dark theme), with a few soft tiles drifting around it. The tiles hold still under
-reduced motion and on phones, where the slab fills the screen. The three buttons in the
+in the dark theme), with a few soft tiles drifting around it for half a minute, after which
+they fade and the faint guide grid stays still. Under reduced motion the tiles are removed
+and only the still guide grid remains; phones show no backdrop at all, and the slab fills
+the screen. The three buttons in the
 top right corner set the theme. Its heading names the organization ("Sign in to Acme
 SOC"); Continue is always shown and errors sit under their field; single sign-on buttons
 are labelled by provider; a single sign-on error shows a fixed sentence, never text from
 the link. With two-factor sign-in, the next step is **Enter your code**: one six-digit
 field drawn as two groups of three boxes, checked as soon as the sixth digit is in (or
-with **Verify and continue**). **Use a recovery code instead** switches to the
+with **Verify and continue**, which sends only a whole code or a recovery code in the form
+`XXXX-XXXX`). **Use a recovery code instead** switches to the
 single-use recovery code field, and **Change account** under the account name returns to
 the username step. An authenticator code cannot be sent again, so the step offers no
 "resend". **Remember me** shows only its label. The confirmation the first time you
@@ -2633,7 +2636,9 @@ Admins (`users:manage`) get **Settings → Security & access → Active sessions
 every session across all users, force-terminable. These admin writes are
 **step-up gated**: if your last password re-auth is older than the sudo window
 you get `401 {code:"reauth_required"}` and the UI pops a re-auth modal
-(`POST /api/auth/reauth` with your password stamps a fresh `last_authn_at`).
+(`POST /api/auth/reauth` with your password stamps a fresh `last_authn_at`; an account
+with two-factor sign-in also sends a current authenticator code or a recovery code, and
+the modal shows the six code boxes for it).
 
 | Action | Endpoint |
 |---|---|
@@ -2663,6 +2668,7 @@ curl -s -b cookies.txt localhost:8088/api/sessions
 curl -s -b cookies.txt -X POST localhost:8088/api/sessions/revoke-others -d '{}'
 curl -s -b cookies.txt -X POST localhost:8088/api/auth/reauth \
   -H 'content-type: application/json' -d '{"password":"<my-password>"}'
+# with two-factor sign-in, add the current code: {"password":"<my-password>","code":"123456"}
 ```
 
 ---

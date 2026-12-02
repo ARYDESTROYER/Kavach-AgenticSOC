@@ -45,8 +45,9 @@ administrator creates or resets must change its temporary password before anythi
 else; until then every other request answers `403` with code
 `password_change_required`. The seeded demonstration administrator is not flagged.
 
-Ten wrong second-factor codes in a row lock second-factor checks for the account for
-5 minutes, doubling for each further run up to an hour. An administrator who turns MFA
+Ten wrong second-factor codes in a row, at sign-in or at a fresh sign-in, lock
+second-factor checks for the account for 5 minutes, doubling for each further run up to
+an hour. An administrator who turns MFA
 off for the account also clears the lock, so the person can enrol again. Turning MFA
 off and enrolling a new authenticator both need a recent sign-in, and an enrolled
 account turns MFA off with a current code before it enrols a new one.
@@ -94,7 +95,7 @@ yours to set. After **Keep me signed in**:
   account** on the sign-in page, or **Forget this device** under **Settings → Account →
   Sessions & activity**, removes the remembered username;
 - two-factor authentication is still required at every sign-in, and sensitive actions
-  still ask for the password.
+  still ask for the password (and, with two-factor, the code).
 
 Administrators configure it in the **Remember me** group of the session policy under
 **Settings → Security & access → Single sign-on & policy**: turn it off, choose how long
@@ -132,6 +133,17 @@ as the enrollment's `digits` (6 by default). The sign-in code step itself always
 boxes, because the sign-in page cannot read `mfa.digits`; keep the default of 6 unless
 every account can use a recovery code (see
 [Known limitations](../releases/known-limitations.md)).
+
+A sensitive action (an export, a reset, the role-based access switch, turning two-factor
+off and the like) asks for a fresh sign-in in the **Confirm your identity** dialog. For an
+account with two-factor sign-in, that dialog asks for the code too, with the same six
+boxes, and the server checks it under the sign-in rules: a current authenticator code,
+which cannot be used twice, or a single-use recovery code (**Use a recovery code
+instead**), which is then spent. A wrong code says "That code is not correct. Try again."
+and counts toward the same lock as sign-in; while the lock holds the dialog says "Too many
+wrong codes. Wait a few minutes, then try again." An account without two-factor sees only
+the password field (`POST /api/auth/reauth`; see the
+[API reference](../reference/api.md)).
 
 Agentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from
 the JWT secret when no dedicated key is supplied. For a durable deployment, configure

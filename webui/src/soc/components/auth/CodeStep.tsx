@@ -21,6 +21,14 @@ import { Label } from '@/ui/label';
 import { FieldError, LOGIN_ERROR_ID, LoginTextInput } from '@/soc/components/auth/loginParts';
 import { OtpCodeInput } from '@/soc/components/auth/OtpCodeInput';
 import { ShineButton } from '@/soc/components/auth/ShineButton';
+import { otpCodeProblem, recoveryCodeProblem } from '@/soc/components/auth/codeChecks';
+
+/** The sentence for a code that cannot be right yet (a short code, a recovery code not
+ *  in the XXXX-XXXX form), or null when it may be sent. It lives in this chunk, which is
+ *  loaded whenever the code step shows, so the entry does not carry it. */
+export function codeProblem(recovery: boolean, code: string): string | null {
+  return recovery ? recoveryCodeProblem(code) : otpCodeProblem(code);
+}
 
 export interface CodeStepProps {
   /** The account being signed in, as typed on the first step. */

@@ -18,8 +18,14 @@ History is reconstructed from `git log`.
   operator's ask: one white slab on a warm neutral canvas (near-black on charcoal in the
   dark theme), four soft tiles drifting around it with an occasional warm trail, the
   48px fields and the shine primary button. The tiles load as their own chunk with the
-  page's startup checks, hold still under reduced motion and leave phones a full-screen
-  slab; the canvas clips them, so they never add a scroll range. The Round 16 appearance
+  page's startup checks and drift for 30 seconds, then fade and leave the still guide grid
+  (WCAG 2.2.2). Under reduced motion the tiles are removed and the guide grid stays still;
+  phones show no backdrop, only the full-screen slab. The canvas clips the tiles, so they
+  never add a scroll range, and the backdrop frame is exactly as tall as the slab. A theme
+  change snaps the tiles, the fields and the appearance buttons together. The boot spinner
+  sits on the same canvas, so a boot that ends on the sign-in page never changes colour.
+  "Welcome back" no longer greets a remembered device after **Change account**, and the
+  required setup's heading keeps "two-factor" on one line. The Round 16 appearance
   group stays in the corner, and every Round 16 behaviour stays: Remember me without a
   duration, the fixed failure and single sign-on sentences, errors under their field,
   the forced password change, the second-factor lock messages and the 44px phone targets.
@@ -28,7 +34,21 @@ History is reconstructed from `git log`.
   `login accents` design gate returns as step 6 of `npm run gates` for the shine button
   and the field edge; the contrast gate measures the sign-in text, edges and ring on the
   identity canvas. The Branding editor's login preview shows the slab again. The entry
-  chunk shrank (317,034 B with `npm run build:app`, 928 B under the recorded baseline).
+  chunk stays inside its budget (318,449 B with `npm run build:app`, 487 B over the
+  recorded 317,962 B baseline and 537 B inside the 1,024 B allowance; the baseline is not
+  raised). The first-run screenshots in the install guide, the README and First run show
+  the restored page, and First run shows the code step.
+- **A fresh sign-in checks the second factor** (Round 17, R17-SIGN review). For an
+  account with two-factor sign-in, `POST /api/auth/reauth` now needs a current
+  authenticator code (whose time step is spent) or a single-use recovery code (which is
+  spent) beside the password, as sign-in does: no code answers `401 reauth_required` with
+  `reason: code_required`, a wrong one `reason: bad_code`, counted toward the same lock as
+  sign-in, which then answers `429 mfa_locked`. Before, the route checked only the
+  password, so a session with the password alone passed every fresh-sign-in gate of such
+  an account. The **Confirm your identity** dialog shows the six code boxes (and **Use a
+  recovery code instead**) only for such an account, and a fixed sentence for each
+  refusal. An account without two-factor signs in again with the password alone, as
+  before. The request takes an optional `code` field; no other API changed.
 
 ### Added
 
@@ -37,12 +57,19 @@ History is reconstructed from `git log`.
   square between them (`OtpCodeInput`): `autocomplete="one-time-code"` and a numeric
   keyboard, a pasted code with a space or a dash fills every box, the code is checked once
   as soon as the sixth digit is in, and a wrong code is announced under the boxes, which
-  empty for the next try. Under it: **Use a recovery code instead** (and back), a thin
+  empty for the next try, with the focus box back on the first one. The box for the next
+  digit shows the focus as soon as the step opens; the caret blinks five times, then holds;
+  under forced colours the boxes give way to a plain bordered field. **Verify and
+  continue** sends only a whole code or a recovery code in the form `XXXX-XXXX`, so a code
+  that cannot be right spends no attempt. The step's chunk loads with the sign-in request,
+  and a code step that ends in a forced password change shows **Set a new password**. Under it: **Use a recovery code instead** (and back), a thin
   rule, "Signing in as" the account, and **Change account**, which discards the pending
   sign-in. No "resend", since an authenticator code cannot be sent again. The step loads
   as its own chunk. The MFA setup card (in Settings and in the required setup at sign-in)
   confirms with the same boxes, as many as the enrollment asks for; at sign-in a complete
-  code waits for "I have saved my recovery codes". No API call changed.
+  code waits for "I have saved my recovery codes". Typing again clears a refused code's
+  sentence there, and the field that turns two-factor off takes a recovery code with a
+  text keyboard ("123456 or XXXX-XXXX").
 
 ## [0.2.0] - 2026-12-02
 

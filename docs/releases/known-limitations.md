@@ -628,13 +628,6 @@ setting before the session exists. With `mfa.digits` set to 7 or 8, accounts sig
 a recovery code. Keep the default of 6. MFA setup reads the digit count from the
 enrollment and draws as many boxes.
 
-### The fresh sign-in dialog's code field is not checked
-
-The **Confirm your identity** dialog (a fresh sign-in before a sensitive action) shows an
-optional authentication code field, but `POST /api/auth/reauth` checks only the password
-and ignores any code. The field keeps its plain text input rather than the six boxes,
-because the boxes would suggest a check the server does not make.
-
 ### Cost figures in recorded text follow cost:view, but search still matches them
 
 Without `cost:view`, the cost figures in the text of a case's timeout, decision, runbook

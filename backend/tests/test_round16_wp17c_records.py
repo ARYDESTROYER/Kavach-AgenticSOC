@@ -143,7 +143,8 @@ def test_the_sign_in_alt_text_names_the_heading_the_login_page_shows():
     # A device that remembers nobody greets with "Sign in to {wordmark}"; the capture is
     # from a signed-out browser, so the alt text names that heading, not "Welcome back".
     login = _read(LOGIN_TSX)
-    assert "rememberedUser ? 'Welcome back' : `Sign in to ${wordmark}`" in login
+    # Round 17: "Welcome back" also ends after Change account (the `welcomeBack` flag).
+    assert "rememberedUser && welcomeBack ? 'Welcome back' : `Sign in to ${wordmark}`" in login
     for page in (INSTALL, FIRST_RUN_MD):
         text = _read(page)
         alts = re.findall(r"!\[([^\]]*)\]\([^)]*install-02a-sign-in-username\.webp", text)

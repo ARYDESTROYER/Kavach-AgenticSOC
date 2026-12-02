@@ -11,7 +11,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { setupMock, confirmMock, enrollSetupMock, enrollConfirmMock } = vi.hoisted(() => ({
+const { setupMock, confirmMock, enrollSetupMock, enrollConfirmMock, disableMock } = vi.hoisted(() => ({
+  disableMock: vi.fn(),
   setupMock: vi.fn(),
   confirmMock: vi.fn(),
   enrollSetupMock: vi.fn(),
@@ -36,7 +37,7 @@ vi.mock('@/lib/api', () => {
           confirm: confirmMock,
           enrollSetup: enrollSetupMock,
           enrollConfirm: enrollConfirmMock,
-          disable: vi.fn(),
+          disable: disableMock,
         },
       },
     },
@@ -99,6 +100,45 @@ describe('MfaSetupCard: the code entry in Settings', () => {
     await waitFor(() => expect(field).toHaveFocus());
     // Only one copy of the sentence: not also in the card's top alert.
     expect(screen.getAllByText('That code did not work. Enter the current code from your app.')).toHaveLength(1);
+  });
+});
+
+describe('MfaSetupCard: review fixes (R17-SIGN review items 14 and 15)', () => {
+  it('lets the turn-off field take a recovery code: a text keyboard and a truthful hint', async () => {
+    render(<MfaSetupCard enabled frameless autoStart onChanged={vi.fn()} onCancel={vi.fn()} />);
+    const field = await screen.findByLabelText('Enter a current code to turn off two-factor');
+    // A numeric keyboard on a phone cannot type the letters of a recovery code.
+    expect(field).toHaveAttribute('inputmode', 'text');
+    expect(field).toHaveAttribute('placeholder', '123456 or XXXX-XXXX');
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code');
+  });
+
+  it('clears a refused code\'s sentence as soon as a digit is typed, as the sign-in page does', async () => {
+    confirmMock.mockRejectedValue(new ApiError(400, 'invalid code'));
+    render(<MfaSetupCard enabled={false} frameless autoStart onChanged={vi.fn()} onCancel={vi.fn()} />);
+    const field = (await screen.findByLabelText('3. Enter the 6-digit code to finish')) as HTMLInputElement;
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '000000' } });
+    const sentence = 'That code did not work. Enter the current code from your app.';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    await waitFor(() => expect(field).toHaveValue(''));
+    // Review item 2: the focus box is back on the first box, where the next digit goes.
+    expect(document.querySelector('[data-otp-active]')?.getAttribute('data-otp-box')).toBe('0');
+    fireEvent.change(field, { target: { value: '1' } });
+    expect(screen.queryByText(sentence)).toBeNull();
+    expect(field).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('clears the turn-off field\'s sentence when the person types again', async () => {
+    disableMock.mockReset().mockRejectedValue(new ApiError(400, 'invalid code'));
+    render(<MfaSetupCard enabled frameless autoStart onChanged={vi.fn()} onCancel={vi.fn()} />);
+    const field = await screen.findByLabelText('Enter a current code to turn off two-factor');
+    fireEvent.change(field, { target: { value: '111111' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off two-factor' }));
+    const sentence = 'That code did not work. Enter a current code or a recovery code.';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: '1111112' } });
+    expect(screen.queryByText(sentence)).toBeNull();
   });
 });
 

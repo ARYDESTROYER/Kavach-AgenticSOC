@@ -4578,6 +4578,9 @@ class RefreshBody(BaseModel):
 
 class ReauthBody(BaseModel):
     password: str = ""
+    # Round 17: the current authenticator code (or a single-use recovery code) when the
+    # account has two-factor sign-in turned on. Ignored for an account without it.
+    code: str = ""
 
 
 class RevokeOthersBody(BaseModel):
@@ -4769,7 +4772,16 @@ async def auth_reauth(
 ) -> dict[str, Any]:
     """Step-up (sudo): re-verify the current user's password and stamp a fresh
     ``last_authn_at`` on the session so a ``require_fresh_auth``-gated action is
-    unlocked for the policy window. Audited (#2)."""
+    unlocked for the policy window. Audited (#2).
+
+    Round 17: when the account has two-factor sign-in turned on, a fresh sign-in needs
+    its second factor too, under the sign-in rules: a current authenticator code (a
+    replayed time step is refused) or a single-use recovery code, which is spent. A
+    missing code answers ``reason: code_required`` and checks nothing; a wrong one
+    answers ``reason: bad_code`` and counts toward the same lock as sign-in, and while
+    that lock holds the answer is ``429 mfa_locked`` without checking any code."""
+    from ..auth import mfa as mfa_mod
+
     principal = _require_session(state, request)
     if not await state.auth.acheck_password(principal.username, body.password or ""):
         await _record_identity_event(
@@ -4778,13 +4790,59 @@ async def auth_reauth(
             target=_user_target(principal.username),
         )
         raise HTTPException(status_code=401, detail={"code": "reauth_required", "reason": "bad_password"})
+    method = ""
+    user = await state.users.get(principal.username)
+    if user is not None and user.mfa_enabled:
+        await _refuse_locked_mfa(state, request, user, pending=False)
+        code = (body.code or "").strip()
+        if not code:
+            await _record_identity_event(
+                state, request, action="auth.reauth_failed", outcome="failure",
+                actor=principal.username, surface="session",
+                summary="reauth failed: two-factor code missing",
+                target=_user_target(principal.username),
+            )
+            raise HTTPException(
+                status_code=401, detail={"code": "reauth_required", "reason": "code_required"},
+            )
+        digits, period = _mfa_params(state)
+        secret = mfa_mod.deobfuscate_secret(user.mfa_secret, state.secrets.mfa_server_key())
+        # The sign-in rules (mfa_verify): the TOTP step and a recovery code are both
+        # consumed inside the user store's compare-and-swap, so neither works twice.
+        if secret:
+            ok, step = mfa_mod.verify_totp(
+                secret, code, window=1, period=period, digits=digits,
+                last_step=user.mfa_last_step,
+            )
+            if ok and await state.users.consume_mfa(principal.username, step=int(step)):
+                method = "totp"
+        if not method:
+            matched = await mfa_mod.amatch_recovery_hash(code, list(user.mfa_recovery_hashes))
+            if matched is not None and await state.users.consume_mfa(
+                principal.username, recovery_hash=matched,
+            ):
+                method = "recovery"
+        if not method:
+            await _record_identity_event(
+                state, request, action="auth.mfa_failed", outcome="failure",
+                actor=principal.username, summary="reauth refused: invalid code",
+                target=_user_target(principal.username),
+            )
+            await _count_mfa_failure(state, request, principal.username, pending=False)
+            raise HTTPException(
+                status_code=401, detail={"code": "reauth_required", "reason": "bad_code"},
+            )
+        await state.refresh_users()
     sid = getattr(principal, "sid", "") or ""
     if sid:
         await state.sessions.stamp_authn(sid)
     await _record_identity_event(
         state, request, action="auth.reauthenticated", actor=principal.username,
-        surface="session", summary=_session_summary("session_reauth", sid, "step-up re-auth ok"),
+        surface="session",
+        summary=_session_summary("session_reauth", sid, "step-up re-auth ok"),
         target=_user_target(principal.username),
+        # Which second factor answered (totp or recovery); none without two-factor.
+        tool_input={"method": method} if method else None,
     )
     return {"ok": True}
 

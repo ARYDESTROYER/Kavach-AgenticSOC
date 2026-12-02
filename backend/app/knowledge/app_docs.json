@@ -1022,7 +1022,7 @@
    "page": "getting-started/first-run.md",
    "anchor": "sign-in-later",
    "heading": "Sign in later",
-   "text": "With two-factor sign-in, the next step is **Enter your code**: open your authenticator\napp and type or paste the six-digit code into the six boxes (a pasted code with a space\nor a dash works too). It is checked as soon as the last digit is in, and a wrong code\nreads \"That code is not correct. Try again.\" under the boxes, which empty for the next\ntry. Without your app, select **Use a recovery code instead** and enter one of the\nrecovery codes you saved; **Change account**, beside \"Signing in as\" and your name,\nreturns to the username step. Ten wrong codes in a row lock second-factor checks for the\naccount for a while (see\nAuthentication). If single sign-on\nfails, the page says in one short sentence what went wrong. An account that an\nadministrator created or reset asks you to **Set a new password** before anything else;\nit needs at least 8 characters, not counting spaces at either end. An account that must\nuse two-factor authentication but has none yet shows **Set up two-factor authentication**:\nscan the QR code (or type the secret shown under it), save the recovery codes and tick\n**I have saved my recovery codes somewhere safe**, then enter the 6-digit code in the\nboxes (it is checked as soon as it is complete) or select **Verify and sign in**.\nThe three buttons in the top right corner set the sign-in page to the default theme,\nlight or dark.",
+   "text": "With two-factor sign-in, the next step is **Enter your code** (badge 1 below): open your\nauthenticator app and type or paste the six-digit code into the six boxes (a pasted code\nwith a space or a dash works too). It is checked as soon as the last digit is in, and a\nwrong code reads \"That code is not correct. Try again.\" under the boxes, which empty for\nthe next try. **Verify and continue** sends only a whole code: with fewer than six digits\nit says \"Enter the 6-digit code.\" and spends no attempt. Without your app, select **Use a\nrecovery code instead** (badge 2) and enter one of the recovery codes you saved, in the\nform `XXXX-XXXX`; **Change account** (badge 3), beside \"Signing in as\" and your name,\nreturns to the username step. Ten wrong codes in a row lock second-factor checks for the\naccount for a while (see\nAuthentication).\n\nSign-in with two-factor: the Enter your code step.",
    "console": [
     "page:whats_new",
     "settings:customization"
@@ -1033,7 +1033,18 @@
    "page": "getting-started/first-run.md",
    "anchor": "sign-in-later",
    "heading": "Sign in later",
-   "text": "After you sign in following an update, a short **What's new** welcome shows the\nrelease's highlights once. Close it to go on; it never blocks the Console. You can open\nit again from **Communication → What's new**, and **Show What's new after updates** in\n**Settings → Account → Appearance** turns it off.\n\nSign-in, step 2: the password and Remember me.\n\nNote: Remember me over plain HTTP\n\nThis screenshot was captured on a direct local connection. On the Compose stack over\nplain HTTP, **Remember me** is greyed out and reads \"Available when the console is\nserved over HTTPS\". It becomes available once the Console is behind TLS and\n`TLSOC_AUTH_COOKIE_SECURE=true`.\n\nWhen the backend seeded the demonstration administrator, the sign-in page shows a hint\nwith `Admin` / `Admin@123`. Sign in and launch setup (Settings opens only after launch),\nthen replace that account at once as\nSecure the administrator account describes.",
+   "text": "If single sign-on\nfails, the page says in one short sentence what went wrong. An account that an\nadministrator created or reset asks you to **Set a new password** before anything else;\nit needs at least 8 characters, not counting spaces at either end. An account that must\nuse two-factor authentication but has none yet shows **Set up two-factor authentication**:\nscan the QR code (or type the secret shown under it), save the recovery codes and tick\n**I have saved my recovery codes somewhere safe**, then enter the 6-digit code in the\nboxes (it is checked as soon as it is complete) or select **Verify and sign in**.\nThe three buttons in the top right corner set the sign-in page to the default theme,\nlight or dark.\n\nAfter you sign in following an update, a short **What's new** welcome shows the\nrelease's highlights once. Close it to go on; it never blocks the Console. You can open\nit again from **Communication → What's new**, and **Show What's new after updates** in\n**Settings → Account → Appearance** turns it off.\n\nSign-in, step 2: the password and Remember me.\n\nNote: Remember me over plain HTTP\n\nThis screenshot was captured on a direct local connection. On the Compose stack over\nplain HTTP, **Remember me** is greyed out and reads \"Available when the console is\nserved over HTTPS\". It becomes available once the Console is behind TLS and\n`TLSOC_AUTH_COOKIE_SECURE=true`.",
+   "console": [
+    "page:whats_new",
+    "settings:customization"
+   ]
+  },
+  {
+   "id": "getting-started/first-run#sign-in-later:4",
+   "page": "getting-started/first-run.md",
+   "anchor": "sign-in-later",
+   "heading": "Sign in later",
+   "text": "When the backend seeded the demonstration administrator, the sign-in page shows a hint\nwith `Admin` / `Admin@123`. Sign in and launch setup (Settings opens only after launch),\nthen replace that account at once as\nSecure the administrator account describes.",
    "console": [
     "page:whats_new",
     "settings:customization"
@@ -5629,7 +5640,7 @@
    "page": "administration/authentication.md",
    "anchor": "sessions",
    "heading": "Sessions",
-   "text": "Access tokens carry a session identifier and token version. The session store applies\nidle, absolute and revocation checks. No sign-in issues a refresh token: a session\nlasts until its access token expires, within the idle and absolute limits, and then\nthe person signs in again. `POST /api/auth/refresh` stays for older clients and is\nmarked deprecated: every call answers `401` with code `session_invalid`. Users can inspect and revoke their sessions;\nadministrators can inspect the organization session registry and revoke sessions for\nanother user.\n\nChanging your own password signs out your other sessions (the current one stays). An\nadministrator's password reset signs the account out everywhere. An account an\nadministrator creates or resets must change its temporary password before anything\nelse; until then every other request answers `403` with code\n`password_change_required`. The seeded demonstration administrator is not flagged.\n\nTen wrong second-factor codes in a row lock second-factor checks for the account for\n5 minutes, doubling for each further run up to an hour. An administrator who turns MFA\noff for the account also clears the lock, so the person can enrol again. Turning MFA\noff and enrolling a new authenticator both need a recent sign-in, and an enrolled\naccount turns MFA off with a current code before it enrols a new one.",
+   "text": "Access tokens carry a session identifier and token version. The session store applies\nidle, absolute and revocation checks. No sign-in issues a refresh token: a session\nlasts until its access token expires, within the idle and absolute limits, and then\nthe person signs in again. `POST /api/auth/refresh` stays for older clients and is\nmarked deprecated: every call answers `401` with code `session_invalid`. Users can inspect and revoke their sessions;\nadministrators can inspect the organization session registry and revoke sessions for\nanother user.\n\nChanging your own password signs out your other sessions (the current one stays). An\nadministrator's password reset signs the account out everywhere. An account an\nadministrator creates or resets must change its temporary password before anything\nelse; until then every other request answers `403` with code\n`password_change_required`. The seeded demonstration administrator is not flagged.\n\nTen wrong second-factor codes in a row, at sign-in or at a fresh sign-in, lock\nsecond-factor checks for the account for 5 minutes, doubling for each further run up to\nan hour. An administrator who turns MFA\noff for the account also clears the lock, so the person can enrol again. Turning MFA\noff and enrolling a new authenticator both need a recent sign-in, and an enrolled\naccount turns MFA off with a current code before it enrols a new one.",
    "console": []
   },
   {
@@ -5645,7 +5656,7 @@
    "page": "administration/authentication.md",
    "anchor": "remember-me",
    "heading": "Remember me",
-   "text": "The sign-in page offers **Remember me**. The row shows only its label, with no duration.\nWhen Remember me is turned off, or the connection is insecure, the row stays visible and\ndisabled with its one-line reason. Checking it shows a warning first (\"Stay signed in on\nthis device?\", with **Cancel** focused): anyone who uses this browser can open the\nconsole as that user, without a password, until they sign out or the session ends, so it\nbelongs only on a device they trust. The warning states no duration; the limits below are\nyours to set. After **Keep me signed in**:\n\n- the session survives browser restarts for the remembered duration (6, 12, or 24\n  hours; 24 by default and at most), and never longer than the **Absolute lifetime**;\n- the standard **Idle timeout** still applies, unless the administrator sets a separate\n  inactivity limit for remembered devices;\n- the username is remembered on this device, and the browser's own password manager may\n  offer to save the password. Agentic SOC never stores the password. **Use a different\n  account** on the sign-in page, or **Forget this device** under **Settings → Account →\n  Sessions & activity**, removes the remembered username;\n- two-factor authentication is still required at every sign-in, and sensitive actions\n  still ask for the password.",
+   "text": "The sign-in page offers **Remember me**. The row shows only its label, with no duration.\nWhen Remember me is turned off, or the connection is insecure, the row stays visible and\ndisabled with its one-line reason. Checking it shows a warning first (\"Stay signed in on\nthis device?\", with **Cancel** focused): anyone who uses this browser can open the\nconsole as that user, without a password, until they sign out or the session ends, so it\nbelongs only on a device they trust. The warning states no duration; the limits below are\nyours to set. After **Keep me signed in**:\n\n- the session survives browser restarts for the remembered duration (6, 12, or 24\n  hours; 24 by default and at most), and never longer than the **Absolute lifetime**;\n- the standard **Idle timeout** still applies, unless the administrator sets a separate\n  inactivity limit for remembered devices;\n- the username is remembered on this device, and the browser's own password manager may\n  offer to save the password. Agentic SOC never stores the password. **Use a different\n  account** on the sign-in page, or **Forget this device** under **Settings → Account →\n  Sessions & activity**, removes the remembered username;\n- two-factor authentication is still required at every sign-in, and sensitive actions\n  still ask for the password (and, with two-factor, the code).",
    "console": [
     "settings:security",
     "settings:sessions"
@@ -5675,7 +5686,7 @@
    "page": "administration/authentication.md",
    "anchor": "mfa",
    "heading": "MFA",
-   "text": "Agentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from\nthe JWT secret when no dedicated key is supplied. For a durable deployment, configure\na separate stable key and include it in secret backup procedures.",
+   "text": "A sensitive action (an export, a reset, the role-based access switch, turning two-factor\noff and the like) asks for a fresh sign-in in the **Confirm your identity** dialog. For an\naccount with two-factor sign-in, that dialog asks for the code too, with the same six\nboxes, and the server checks it under the sign-in rules: a current authenticator code,\nwhich cannot be used twice, or a single-use recovery code (**Use a recovery code\ninstead**), which is then spent. A wrong code says \"That code is not correct. Try again.\"\nand counts toward the same lock as sign-in; while the lock holds the dialog says \"Too many\nwrong codes. Wait a few minutes, then try again.\" An account without two-factor sees only\nthe password field (`POST /api/auth/reauth`; see the\nAPI reference).\n\nAgentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from\nthe JWT secret when no dedicated key is supplied. For a durable deployment, configure\na separate stable key and include it in secret backup procedures.",
    "console": []
   },
   {
@@ -10268,14 +10279,6 @@
    "anchor": "the-sign-in-code-step-draws-six-boxes",
    "heading": "The sign-in code step draws six boxes",
    "text": "The **Enter your code** step at sign-in always draws six boxes and takes at most six\ndigits, as the earlier six cells did: the sign-in page cannot read the `mfa.digits`\nsetting before the session exists. With `mfa.digits` set to 7 or 8, accounts sign in with\na recovery code. Keep the default of 6. MFA setup reads the digit count from the\nenrollment and draws as many boxes.",
-   "console": []
-  },
-  {
-   "id": "releases/known-limitations#the-fresh-sign-in-dialogs-code-field-is-not-checked:0",
-   "page": "releases/known-limitations.md",
-   "anchor": "the-fresh-sign-in-dialogs-code-field-is-not-checked",
-   "heading": "The fresh sign-in dialog's code field is not checked",
-   "text": "The **Confirm your identity** dialog (a fresh sign-in before a sensitive action) shows an\noptional authentication code field, but `POST /api/auth/reauth` checks only the password\nand ignores any code. The field keeps its plain text input rather than the six boxes,\nbecause the boxes would suggest a check the server does not make.",
    "console": []
   },
   {

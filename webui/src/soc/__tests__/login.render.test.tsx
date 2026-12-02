@@ -663,8 +663,10 @@ describe('Login — mandated MFA enrollment during login', () => {
     const { passwordInput } = await advanceSigninToPassword('alice');
     fireEvent.change(passwordInput, { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    // By role: Round 17 keeps "two-factor" on one line in its own span, so the heading's
+    // text is no longer a single text node (its accessible name is unchanged).
     expect(
-      await screen.findByText('Set up two-factor authentication'),
+      await screen.findByRole('heading', { level: 1, name: 'Set up two-factor authentication' }),
     ).toBeInTheDocument();
   }
 

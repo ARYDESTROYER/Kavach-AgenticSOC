@@ -11,7 +11,12 @@
  * The sign-in page loads this module as its own chunk, in parallel with its startup
  * probes, and paints the backdrop together with the form, so the first paint carries
  * none of it and nothing pops in afterwards. Under `prefers-reduced-motion: reduce` the
- * tiles never move and the lattice guides stay as a still grid.
+ * tiles never show and the lattice guides stay as a still grid.
+ *
+ * The cycle stops on its own after `runMs` (about 30 seconds): the tiles fade out where
+ * they are and the still grid remains. Motion that starts by itself and lasts more than
+ * five seconds needs a way to stop it (WCAG 2.2.2); a page whose only content is a
+ * sign-in form has no place for a pause control, so the motion ends instead.
  */
 import * as React from 'react';
 import { cn } from '@/lib/cn';
@@ -77,6 +82,8 @@ export const LOGIN_AMBIENT_CADENCE = Object.freeze({
   dwellJitterMs: 2400,
   hideBaseMs: 3400,
   hideJitterMs: 2600,
+  /** How long the cycle runs before the tiles fade out and the grid holds still. */
+  runMs: 30_000,
 });
 
 const AMBIENT_MOTION_QUERY = '(min-width: 640px) and (prefers-reduced-motion: no-preference)';
@@ -228,6 +235,14 @@ function AmbientTile({
     let moveTimer: number | undefined;
     let settleTimer: number | undefined;
     let hideTimer: number | undefined;
+    let stopTimer: number | undefined;
+
+    const clearCycle = () => {
+      if (revealTimer !== undefined) window.clearTimeout(revealTimer);
+      if (moveTimer !== undefined) window.clearTimeout(moveTimer);
+      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
+      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+    };
 
     const schedule = () => {
       const revealDelay = LOGIN_AMBIENT_CADENCE.revealBaseMs + delayOffset +
@@ -275,12 +290,16 @@ function AmbientTile({
     };
 
     schedule();
+    // The end of the run: no further step is scheduled, and the tile fades out in place.
+    stopTimer = window.setTimeout(() => {
+      cancelled = true;
+      clearCycle();
+      setTile((current) => ({ ...current, isVisible: false, isMoving: false, showBrandColor: false }));
+    }, LOGIN_AMBIENT_CADENCE.runMs);
     return () => {
       cancelled = true;
-      if (revealTimer !== undefined) window.clearTimeout(revealTimer);
-      if (moveTimer !== undefined) window.clearTimeout(moveTimer);
-      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
-      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+      clearCycle();
+      if (stopTimer !== undefined) window.clearTimeout(stopTimer);
     };
   }, [allowBrandColor, delayOffset, index, initialPositionIndex, motionEnabled, positions, staticFrame]);
 

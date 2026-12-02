@@ -205,15 +205,27 @@ describe('OtpCodeInput: an error', () => {
   });
 
   it('returns a dropped focus to the field, but leaves focus the person moved elsewhere', () => {
-    const { rerender } = render(
-      <Harness initial="123456" error={null} />,
+    const page = (error: string | null) => (
+      <>
+        <Harness initial="123456" error={error} />
+        <button type="button">Elsewhere</button>
+      </>
     );
+    // A dropped focus (the page, <body>) comes back to the field.
+    const { rerender } = render(page(null));
     const input = field();
     act(() => input.focus());
     act(() => input.blur());
     expect(document.activeElement).toBe(document.body);
-    rerender(<Harness initial="123456" error="That code is not correct. Try again." />);
+    rerender(page('That code is not correct. Try again.'));
     expect(input).toHaveFocus();
+    // Focus the person moved to another control stays there when the next error arrives.
+    rerender(page(null));
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    act(() => elsewhere.focus());
+    rerender(page('Too many attempts. Wait a few minutes, then try again.'));
+    expect(elsewhere).toHaveFocus();
+    expect(input).not.toHaveFocus();
   });
 });
 

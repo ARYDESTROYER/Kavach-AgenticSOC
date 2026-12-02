@@ -150,9 +150,30 @@ describe('the sign-in page motion contract (theme.css)', () => {
     expect(forced.some((b) => /\.login-shine-button__label[\s\S]*ButtonText/.test(b.body))).toBe(true);
   });
 
+  it('keeps the code entry legible under forced colours (review item 4)', () => {
+    // Forced colours paint the field's own text and caret (it is transparent otherwise)
+    // and drop the boxes' and the square's fills, so the boxes give way to the field.
+    const forced = blocks(css, /@media\s*\(forced-colors:\s*active\)/);
+    const rule = forced.find((b) => /\[data-otp-boxes\]/.test(b.body));
+    expect(rule, 'no forced-colours rule for the code entry').toBeDefined();
+    expect(rule!.body).toMatch(/\[data-otp-boxes\]\s*\{[^}]*visibility:\s*hidden/);
+    expect(rule!.body).toMatch(/\.otp-code-input\s*\{[^}]*caret-color:\s*auto/);
+    expect(rule!.body).toMatch(/\.otp-code-input\s*\{[^}]*border:[^;]*CanvasText/);
+  });
+
+  it('snaps the fields and the appearance buttons with the tiles on a theme change (review item 11)', () => {
+    const settling = /\[data-login-theme-palette-settling='true'\]/;
+    const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => settling.test(m[1]));
+    const snap = rules.find((m) => /\.login-auth-control/.test(m[1]) && /\[data-login-theme-control\]/.test(m[1]));
+    expect(snap, 'the fields and the appearance buttons must snap too').toBeDefined();
+    expect(snap![2]).toMatch(/transition:\s*none/);
+  });
+
   it('blinks the code entry caret only when motion is allowed', () => {
     const blink = /\.otp-caret\s*\{[^}]*animation\s*:\s*([^;]+);/.exec(css);
     expect(blink).not.toBeNull();
     expect(inside(blink!.index, noPreference)).toBe(true);
+    // A few blinks, then a steady caret (WCAG 2.2.2): never an endless blink.
+    expect(blink![1]).not.toMatch(/\binfinite\b/);
   });
 });

@@ -10125,6 +10125,11 @@
       },
       "ReauthBody": {
         "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
           "password": {
             "default": "",
             "title": "Password",
@@ -20905,7 +20910,7 @@
     },
     "/api/auth/reauth": {
       "post": {
-        "description": "Step-up (sudo): re-verify the current user's password and stamp a fresh\n``last_authn_at`` on the session so a ``require_fresh_auth``-gated action is\nunlocked for the policy window. Audited (#2).",
+        "description": "Step-up (sudo): re-verify the current user's password and stamp a fresh\n``last_authn_at`` on the session so a ``require_fresh_auth``-gated action is\nunlocked for the policy window. Audited (#2).\n\nRound 17: when the account has two-factor sign-in turned on, a fresh sign-in needs\nits second factor too, under the sign-in rules: a current authenticator code (a\nreplayed time step is refused) or a single-use recovery code, which is spent. A\nmissing code answers ``reason: code_required`` and checks nothing; a wrong one\nanswers ``reason: bad_code`` and counts toward the same lock as sign-in, and while\nthat lock holds the answer is ``429 mfa_locked`` without checking any code.",
         "operationId": "auth_reauth_api_auth_reauth_post",
         "requestBody": {
           "content": {

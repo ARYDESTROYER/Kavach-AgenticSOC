@@ -165,6 +165,22 @@ const CHANGE_MIN_TEXT = 'New password must be at least 8 characters.';
 function focusSoon(ref: React.RefObject<HTMLElement | null>): void {
   window.setTimeout(() => ref.current?.focus(), 0);
 }
+/** A heading with each hyphenated word kept whole ("two-factor" never breaks after the
+ *  hyphen at a narrow width). */
+function keepHyphenatedWords(text: string): React.ReactNode {
+  const parts = text.split(/(\S+-\S+)/);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 /** The username a previous remembered sign-in left on this device (not a secret). */
 function rememberedUsernameOnDevice(): string | null {
   try {
@@ -281,6 +297,9 @@ export default function Login({ onAuthenticated }: LoginProps) {
   // was accepted (or skipped) for. Any other name reads unchecked, also after Back, so
   // its owner sees the warning too (a shared device).
   const [rememberedUser, setRememberedUser] = React.useState(rememberedUsernameOnDevice);
+  // "Welcome back" greets the account this device remembers until someone asks to
+  // change account; the neutral heading names the console after that.
+  const [welcomeBack, setWelcomeBack] = React.useState(true);
   const [signinStep, setSigninStep] = React.useState<SigninStep>(() =>
     rememberedUser ? 'password' : 'identity',
   );
@@ -554,6 +573,8 @@ export default function Login({ onAuthenticated }: LoginProps) {
   // another one replaces it.
   const changeAccount = () => {
     backToSignIn();
+    // Someone is choosing another account: the greeting is for the remembered one.
+    setWelcomeBack(false);
     setMfaCode('');
     setUseRecovery(false);
     window.setTimeout(() => {
@@ -674,6 +695,10 @@ export default function Login({ onAuthenticated }: LoginProps) {
     setBusy(true);
     clearError();
     rememberRequestedRef.current = rememberChecked;
+    // The code step's chunk loads alongside the request, so an account with two-factor
+    // never waits for the answer and then for the chunk. A chunk that failed before is
+    // asked for again (retryingLoader forgets a failure).
+    const codeStepLoad = codeStepUi ? null : loadCodeStep().catch(() => null);
     try {
       const res: LoginResult = await api.auth.login(
         username.trim(),
@@ -697,8 +722,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
       // backend returns a short-lived pending token instead of a session. The code entry
       // loads while Sign in shows busy, so the step paints whole.
       if (res.requires_mfa && res.pending_token) {
-        // A chunk that failed before is asked for again (retryingLoader forgets a failure).
-        if (!codeStepUi) setCodeStepUi(await loadCodeStep().catch(() => null));
+        if (codeStepLoad) setCodeStepUi(await codeStepLoad);
         setPendingToken(res.pending_token);
         setMfaCode('');
         setUseRecovery(false);
@@ -777,10 +801,13 @@ export default function Login({ onAuthenticated }: LoginProps) {
   };
   const submitMfa = (e?: React.FormEvent) => {
     e?.preventDefault();
-    // Verify stays enabled (a disabled button explains nothing): an empty submit names
-    // what is missing and puts focus back on the code.
-    if (!mfaCode.trim()) {
-      setError(useRecovery ? 'Enter a recovery code.' : 'Enter the 6-digit code.');
+    // Verify stays enabled (a disabled button explains nothing): a submit names what is
+    // missing and puts focus back on the code. Only a whole code is sent: a short code or
+    // a malformed recovery code would spend one of the pending sign-in's five attempts
+    // on something that cannot be right (the check lives in the code step's chunk).
+    const missing = codeStepUi?.codeProblem(useRecovery, mfaCode);
+    if (missing) {
+      setError(missing);
       mfaCodeRef.current?.focus();
       return;
     }
@@ -852,7 +879,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
   const titleByMode: Record<Mode, string> = {
     // "Welcome back" only greets someone this device remembers; anyone else is told
     // where they are signing in.
-    signin: loginHeadline || (rememberedUser ? 'Welcome back' : `Sign in to ${wordmark}`),
+    signin: loginHeadline || (rememberedUser && welcomeBack ? 'Welcome back' : `Sign in to ${wordmark}`),
     setup: 'Create your admin account',
     change: 'Set a new password',
     mfa: useRecovery ? 'Enter a recovery code' : 'Enter your code',
@@ -949,7 +976,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
   // `.login-auth-canvas` clips the drifting tiles (theme.css), so they never add a scroll range.
   const mainClass = 'login-auth-canvas relative min-h-dvh';
   const sectionClass =
-    'flex min-h-dvh justify-center sm:px-8 sm:pb-12 sm:pt-[max(3rem,calc(50dvh-15.375rem))]';
+    'flex min-h-dvh items-start justify-center sm:px-8 sm:pb-12 sm:pt-[max(3rem,calc(50dvh-15.375rem))]';
   const slabClass =
     'login-auth-slab relative z-30 flex min-h-dvh w-full flex-col px-8 pb-20 pt-[max(4rem,12dvh)] sm:min-h-[30.75rem] sm:w-[30rem] sm:px-12 sm:pb-24 sm:pt-12';
   const markSlot = 'mb-6 flex h-14 min-w-0 items-center';
@@ -1031,7 +1058,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                 aria-describedby={activeDescription ? 'login-mode-description' : undefined}
                 className="break-words text-display font-medium text-foreground [outline:none]"
               >
-                {activeTitle}
+                {keepHyphenatedWords(activeTitle)}
               </h1>
               {activeDescription ? (
                 <p

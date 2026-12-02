@@ -98,9 +98,12 @@ export const OtpCodeInput = React.forwardRef<HTMLInputElement, OtpCodeInputProps
     if (digits.length < length) submittedRef.current = null;
   }, [digits, length]);
 
-  const readSelection = () => {
-    const el = inputRef.current;
-    if (!el || document.activeElement !== el) return;
+  // Read the caret from the event's own field: an autoFocus focus event arrives during
+  // React's commit, before the ref is attached, so `inputRef` is still empty then and the
+  // active box (the visible focus, WCAG 2.4.7) would never be drawn.
+  const readSelection = (e: React.SyntheticEvent<HTMLInputElement>) => {
+    const el = e.currentTarget;
+    if (document.activeElement !== el) return;
     const start = el.selectionStart ?? digits.length;
     const end = el.selectionEnd ?? start;
     setSelection((prev) => (prev && prev.start === start && prev.end === end ? prev : { start, end }));
@@ -174,14 +177,19 @@ export const OtpCodeInput = React.forwardRef<HTMLInputElement, OtpCodeInputProps
 
   const hintIds = [describedBy, error ? errorId : null].filter(Boolean).join(' ') || undefined;
   const focused = selection !== null;
+  // The caret never sits past the digits there are: when the code shrinks without a
+  // keystroke (an error clears it), the next digit goes into the first empty box, so the
+  // drawn caret moves there too instead of staying on the box it was on.
+  const start = selection ? Math.min(selection.start, digits.length) : 0;
+  const end = selection ? Math.min(selection.end, digits.length) : 0;
   // The box the next digit goes into, or the last box once all of them are there.
-  const caretAt = selection ? Math.min(selection.start, length - 1) : -1;
-  const ranged = selection !== null && selection.end > selection.start;
+  const caretAt = selection ? Math.min(start, length - 1) : -1;
+  const ranged = selection !== null && end > start;
 
   const box = (i: number) => {
     const digit = digits[i] ?? '';
     const active = focused && !ranged && i === caretAt && !locked;
-    const selected = ranged && selection !== null && i >= selection.start && i < selection.end;
+    const selected = ranged && i >= start && i < end;
     const showCaret = active && digits.length < length && i === digits.length;
     return (
       <span

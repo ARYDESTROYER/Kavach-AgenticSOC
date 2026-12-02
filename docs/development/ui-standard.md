@@ -2230,7 +2230,9 @@ telemetry or repeated security claims.
   downward and never moves the field being retyped. Below the small breakpoint it fills
   the screen with 32px side insets, the form starting at `max(4rem, 12dvh)`, in the
   ordinary document scroll (no nested scroller). Every mode (sign-in, setup, the code step,
-  MFA enrollment, forced password change) uses the same slab; taller modes grow.
+  MFA enrollment, forced password change) uses the same slab; taller modes grow. The
+  section aligns its items to the start, so the frame that holds the backdrop is exactly
+  as tall as the slab and never stretches past it.
 - **Backdrop.** `LoginAuthBackdrop`, its own chunk, loaded with the startup probes (the
   first paint waits for it, so it never pops in; a chunk that cannot load leaves the slab
   without tiles). Four explicit 0.5px guides align to the slab edges. Exactly four neutral
@@ -2239,16 +2241,23 @@ telemetry or repeated security claims.
   and right a two-by-two outer lattice. Only the top and bottom tiles may leave an
   occasional warm directional trail (gold, amber, orange, vermilion or red) that retracts
   when the move settles. The layer is pointer-inert, `aria-hidden`, below the opaque slab,
-  and absent below the small breakpoint. Under `prefers-reduced-motion: reduce` no timer
-  runs and the tiles are removed, so the guides stay as a still grid. A theme change snaps
-  the tile palette over two frames instead of cross-fading white tiles through grey. Do
-  not replace it with a gradient, glow, blurred blob or perpetual CSS drift.
+  and not drawn at all below the small breakpoint (phones get the full-screen slab and no
+  backdrop). Under `prefers-reduced-motion: reduce` no timer runs and the tiles are
+  removed; the guides stay as a still grid. The cycle stops on its own after 30 seconds
+  (`LOGIN_AMBIENT_CADENCE.runMs`): the tiles fade out where they are and the still grid
+  remains. Motion that starts by itself and lasts more than five seconds needs a way to
+  pause or stop it (WCAG 2.2.2, Pause, Stop, Hide); a page whose only content is a sign-in
+  form has no place for a pause control, so the motion ends instead, well before most
+  people finish signing in. A theme change snaps the tile palette, the fields and the
+  appearance buttons over two frames instead of cross-fading them through grey. Do not
+  replace it with a gradient, glow, blurred blob or perpetual CSS drift.
 - **Hierarchy.** The organization logo, 56px tall at its own width up to 192px
   (`object-contain`, left aligned, never squeezed into a square), or the built-in shield
   (48px, `text-primary`), 24px above the heading. The page's one `h1` (`text-display`) is
   "Sign in to {organization}"; "Welcome back" appears only when this device remembers a
-  username; an operator `login_headline` replaces either and never stacks above a second
-  `h1`. A description appears only when it carries information: the operator's
+  username, and not after **Change account**, when someone is choosing another account;
+  an operator `login_headline` replaces either and never stacks above a second `h1`. A
+  hyphenated word in the heading ("two-factor") never breaks after its hyphen. A description appears only when it carries information: the operator's
   `login_body` or `login_subtitle` on the identity step, and the instructions of the
   other modes. The password step has none, because the identity row above the field
   already names the account. The hierarchy is left aligned inside the centred slab.
@@ -2265,7 +2274,11 @@ telemetry or repeated security claims.
   "Verify and continue" and "Set password & continue" stay enabled while their field is
   empty and explain an empty submit under the field ("Enter your username.", "Enter your
   password.", "Enter the 6-digit code.", "Enter a recovery code.", "Enter a new
-  password."): a disabled button explains nothing. The first-admin form and the mandated
+  password."): a disabled button explains nothing. **Verify and continue** sends only a
+  whole code: fewer than six digits read "Enter the 6-digit code.", and a recovery code
+  that is not eight hexadecimal characters once case, spaces and dashes are set aside
+  reads "Enter a recovery code in the form XXXX-XXXX.", so a code that cannot be right
+  spends none of the pending sign-in's five attempts. The first-admin form and the mandated
   setup keep their submit disabled until the policy hint or the saved-codes box is met.
   Rows sit on one 16px rhythm in every mode.
 - **Identity first.** The identity step holds the username and **Continue**, which is
@@ -2308,8 +2321,11 @@ telemetry or repeated security claims.
   recovery code instead** (and back), a thin rule, and "Signing in as {username}" with
   **Change account**, which discards the pending token and returns to the username step
   with the name selected. An authenticator code cannot be sent again, so the step never
-  offers "resend". The step is its own chunk (`CodeStep`), loaded while Sign in shows
-  busy; a chunk that cannot load leaves a reload line and **Back to sign in**.
+  offers "resend". The step is its own chunk (`CodeStep`), whose load starts with the
+  sign-in request, so a two-factor account never waits for the answer and then for the
+  chunk; a chunk that cannot load leaves a reload line and **Back to sign in**. A code
+  step that ends in a forced password change shows **Set a new password**, never the
+  Console.
 - **Mandated two-factor setup.** The heading takes focus programmatically and draws no
   focus box (`[outline:none]`). The QR code sits centred above the steps, the secret
   wraps, and the confirm step uses the one-time code entry with a full-width 48px **Verify
@@ -2325,7 +2341,15 @@ telemetry or repeated security claims.
 - **Loading.** The page waits for the setup status, the single sign-on providers, the
   branding, the Remember me chunk and the backdrop chunk before it paints the form.
   Meanwhile the final shell is in place: the canvas, the appearance group and the empty
-  slab, with a small `LoadingGlyph` that reveals only after 300ms.
+  slab, with a small `LoadingGlyph` that reveals only after 300ms. On a cold load the page
+  waits for ThemeProvider's own branding fetch instead of sending a second one; after a
+  sign-out, or when that fetch is older than 30 seconds, it fetches again.
+- **Hand-off.** The boot and hand-off spinner (`CenterSpinner`) paints the identity
+  canvas (`#fbfbf8` light, `#1a1a1e` dark) at once and reveals only its spinner after
+  300ms, so a boot that ends on the sign-in page never changes colour, and a fast sign-in
+  goes from the form to the Console without a spinner flash. The one colour change is the
+  hand-off itself, from the identity canvas to the Console canvas. What's new appears only
+  inside the Console, after the hand-off.
 - **Footer.** The support link (it says it opens a new tab), operator notes and
   `footer_text` as one muted 12px line under the form, all plain text. Seeded demo
   credentials label the username and password under the form; their **Use** action fills
@@ -2339,8 +2363,9 @@ of the tiles and the appearance group.
 ### One-time code entry
 
 `OtpCodeInput` (`webui/src/soc/components/auth/`) is the one way the Console takes an
-authenticator code: the sign-in code step, the mandated setup at sign-in and the MFA setup
-card in Settings. It follows the GOV.UK Design System guidance for security codes and the
+authenticator code: the sign-in code step, the mandated setup at sign-in, the MFA setup
+card in Settings and the fresh sign-in dialog (`ReauthDialog`) of an account with
+two-factor. It follows the GOV.UK Design System guidance for security codes and the
 WAI input-purpose guidance:
 
 - **One field.** One native text input carries the label (visible, or screen-reader only
@@ -2350,8 +2375,14 @@ WAI input-purpose guidance:
 - **Drawn as boxes.** Under the transparent field, two joined groups of boxes (three and
   three for a six-digit code) with a small square between them, 56px tall, on Console
   tokens only (`border-input`, `bg-background`, `text-foreground`, `ring-ring`). The box
-  for the next digit carries a caret (blinking only under no-preference motion) and the
-  focus ring while the field has focus. The boxes are `aria-hidden`.
+  for the next digit carries a caret and the focus ring while the field has focus,
+  including focus that arrives with the step (`autoFocus`), and never sits past the
+  digits there are, so after a refused code it is the first box again. The caret blinks
+  five times after it moves, then holds steady (WCAG 2.2.2), and only under no-preference
+  motion. The boxes are `aria-hidden`. Under forced colours the boxes give way to the
+  field itself, a plain bordered field in system colours with its own digits and caret,
+  because the boxes' fills and the small square are dropped there and typed digits would
+  land on top of them.
 - **Input.** Digits only; a pasted or autofilled code with spaces or a dash fills every
   box (the paste is read and normalised, never blocked).
 - **Checked once.** A complete code is handed over once; the same code is not sent again
@@ -2365,8 +2396,12 @@ WAI input-purpose guidance:
 - **Length.** Six by default; the MFA setup card draws as many boxes as the enrollment URI's
   `digits` (6 to 8).
 
-The fresh sign-in dialog (`ReauthDialog`) keeps its plain optional code field: the server
-checks only the password there, and boxes would suggest a check it does not make.
+The fresh sign-in dialog (`ReauthDialog`) asks for the code only when the account has
+two-factor sign-in (the session says so, or the server answers `reason: code_required`),
+because the server then checks it under the sign-in rules. Its code field is its own
+chunk (`ReauthCode`), so the entry carries only the dialog. A refused code shows a fixed
+sentence under the boxes ("That code is not correct. Try again."), and the lock a fixed
+sentence above the actions.
 
 ### Identity accents
 

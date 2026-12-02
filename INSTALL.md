@@ -425,7 +425,7 @@ account yet, the first screen is **Create your admin account**.
 
 ### 5.9 Create the first administrator
 
-![First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](docs/assets/screenshots/install-01-create-admin.webp)
+![First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](docs/assets/screenshots/install-01-create-admin.webp)
 
 *Figure 1. Create your admin account, the first screen of a new installation.*
 
@@ -439,7 +439,7 @@ account yet, the first screen is **Create your admin account**.
 
 Agentic SOC then offers a second factor:
 
-![Secure your account screen offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](docs/assets/screenshots/install-01b-secure-account.webp)
+![Secure your account screen on the white sign-in panel offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](docs/assets/screenshots/install-01b-secure-account.webp)
 
 *Figure 2. Secure your account. **Turn on two-factor** enrols a TOTP authenticator app now with a
 QR code and recovery codes; **Skip for now & continue** goes straight to setup. You can enrol
@@ -462,7 +462,7 @@ on.*
 Creating the administrator signs you in, so you go straight to the setup wizard. The sign-in
 screen is what you and your team see on every later visit. It has two steps.
 
-![Sign-in screen titled Sign in to Agentic SOC with the username soc-admin entered and the Continue button.](docs/assets/screenshots/install-02a-sign-in-username.webp)
+![Sign-in screen titled Sign in to Agentic SOC on a white panel framed by soft grey tiles, with the username soc-admin entered and the dark teal Continue button.](docs/assets/screenshots/install-02a-sign-in-username.webp)
 
 *Figure 3. Sign-in, step 1.*
 
@@ -471,7 +471,7 @@ screen is what you and your team see on every later visit. It has two steps.
 | 1 | **Username** | Type your username |
 | 2 | **Continue** | Moves to the password step |
 
-![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the Sign in button.](docs/assets/screenshots/install-02-sign-in.webp)
+![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the dark teal Sign in button.](docs/assets/screenshots/install-02-sign-in.webp)
 
 *Figure 4. Sign-in, step 2. **Back** returns to the username.*
 

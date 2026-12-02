@@ -438,11 +438,18 @@ export function MfaSetupCard({
               <Input
                 ref={disableInputRef}
                 id="mfa-disable-code"
-                inputMode="numeric"
+                // Text, not numeric: the field also takes a recovery code, whose letters a
+                // phone's number pad cannot type.
+                inputMode="text"
                 autoComplete="one-time-code"
-                placeholder="123456 or a recovery code"
+                spellCheck={false}
+                placeholder="123456 or XXXX-XXXX"
                 value={disableCode}
-                onChange={(ev) => setDisableCode(ev.target.value)}
+                onChange={(ev) => {
+                  setDisableCode(ev.target.value);
+                  // Typing again answers the refusal, as on the sign-in page.
+                  setError(null);
+                }}
                 // Read-only, not disabled, while the request runs: a disabled field
                 // would push focus to <body> (see the module comment).
                 readOnly={busy}
@@ -629,7 +636,12 @@ export function MfaSetupCard({
                 length={codeLength}
                 className={pendingToken ? undefined : 'max-w-sm'}
                 value={confirmCode}
-                onChange={setConfirmCode}
+                onChange={(code) => {
+                  setConfirmCode(code);
+                  // A typed digit answers the refusal, as on the sign-in page. The entry
+                  // clears itself when a refusal arrives; that empty value keeps the sentence.
+                  if (code) setError(null);
+                }}
                 // A complete code is checked on its own; in the sign-in mode only once the
                 // recovery codes are marked saved (until then the button stays disabled).
                 onComplete={(code) => {

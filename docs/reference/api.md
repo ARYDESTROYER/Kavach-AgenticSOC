@@ -87,6 +87,24 @@ Since 0.2, an account an administrator created or reset answers `403` with code
 password. Ten wrong second-factor codes in a row answer `429` with code `mfa_locked`, a
 `retry_after_seconds` value and a `Retry-After` header.
 
+**Fresh sign-in.** `POST /api/auth/reauth` takes `{"password": "...", "code": "..."}` and
+stamps the session's freshness, which the routes behind a fresh sign-in check. `code` is
+optional and read only for an account with two-factor sign-in turned on; there it is
+required and checked under the sign-in rules (Round 17): a current authenticator code,
+whose time step is then spent (a replay is refused), or a single-use recovery code, which
+is then spent. The refusals are fixed codes:
+
+| Answer | When |
+| --- | --- |
+| `401 {"code": "reauth_required", "reason": "bad_password"}` | The password is wrong (checked first; no code is read) |
+| `401 {"code": "reauth_required", "reason": "code_required"}` | Two-factor is on and no code was sent; nothing is counted |
+| `401 {"code": "reauth_required", "reason": "bad_code"}` | The code is wrong or already used; it counts toward the same lock as sign-in |
+| `429 {"code": "mfa_locked", ...}` | The account's second-factor checks are locked; no code is checked |
+
+A success answers `{"ok": true}` and writes an `auth.reauthenticated` audit row (with
+`tool_input.method` of `totp` or `recovery` when a code was checked); a refusal writes
+`auth.reauth_failed` (password, missing code) or `auth.mfa_failed` (wrong code).
+
 **Remember me.** `POST /api/auth/login` accepts an optional `remember: true`
 (`GET /api/auth/sso/authorize` takes `remember=true` as a query parameter). The server
 decides: the response carries `remembered` and, when the request was refused,
