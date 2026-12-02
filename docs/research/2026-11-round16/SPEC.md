@@ -3381,6 +3381,18 @@ reverting.
   when the panel goes; with frames delayed 40 ms the case failed 30 of 30 runs before and 0
   of 30 after, and a new test ("moves no focus once the panel that asked to open a step is
   gone") fails without the fix.
+- **PTD2, the second re-date** (after #151 merged into `Testing` as `c35648e` and the
+  promotion #152 merged into `main` as `a012bbf`, whose tree equals `Testing`'s and whose push
+  aggregate passed). The tag was not created on 2026-11-30, so the same four dates move to
+  2026-12-02 and both generators ran again; update ids are unchanged. The release browser
+  matrix was repeated on a Stable-stamped build of `a012bbf`
+  (`acceptance/release-browser-receipt.md`, "Release candidate pass"). Its pull request's
+  strict Console lane then failed with every test passing: from 2026-12-01 browserslist
+  printed its "caniuse-lite is 6 months old" notice on stderr (the locked data's newest
+  browser release was 2026-06-04), which the zero-stderr contract rejects on any tree. The
+  lockfile's `caniuse-lite` moved from 1.0.30001799 to 1.0.30001829 with `npm update
+  caniuse-lite` (no `package.json` change, no new dependency), and `testing.md` now says how
+  to refresh it.
 
 ### 8.3 Known limitations
 

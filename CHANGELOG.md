@@ -14,7 +14,7 @@ History is reconstructed from `git log`.
 
 No changes yet.
 
-## [0.2.0] - 2026-11-30
+## [0.2.0] - 2026-12-02
 
 The first release of the 0.2 line, and the first since v0.1.1 to carry the work built on
 `Testing` after 0.1.12, the never-tagged 0.1.13 candidate included. It brings Workspace Chat

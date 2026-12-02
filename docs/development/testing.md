@@ -252,6 +252,14 @@ do not add a global warning filter or weaken the strict runner. A test that deli
 exercises logging should install a local spy, assert the expected call, and restore it
 before the test ends.
 
+The same contract catches browserslist's "browsers data (caniuse-lite) is 6 months old"
+notice, which it prints once on stderr when the newest browser release in the locked
+`caniuse-lite` data is more than 180 days old. Refresh the data with
+`npm update caniuse-lite` in `webui` (a lockfile-only change inside the existing range;
+Dependabot proposes the same bump) rather than setting `BROWSERSLIST_IGNORE_OLD_DATA`.
+The lockfile refreshed on 2026-12-02 holds data to 2026-11-24, so the notice returns
+around late May 2027.
+
 ### Round 14 guards
 
 Round 14 added guards that read the source rather than render it, so a regression fails
