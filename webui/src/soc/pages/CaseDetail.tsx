@@ -212,6 +212,7 @@ import { ConfirmActionDialog } from './casedetail/ConfirmActionDialog';
 import { CaseHeaderMeta } from './casedetail/CaseHeaderMeta';
 import { FactsRail } from './casedetail/FactsRail';
 import { shortcutBlocked } from './casedetail/keyboard';
+import { CASE_SHEET_ATTR, CASE_SHEET_PROPS, blockingDialogOpen, inCaseSheet } from './casedetail/caseSheet';
 import { isAgentClosedCase, keepAdvisoryBands } from './casedetail/queue';
 import {
   REVIEW_MENU_LABEL,
@@ -450,6 +451,12 @@ const CaseDetailSurface: React.FC<{
          * Every consumer benefits: Cases, Scans, Investigate and the dashboard all mount
          * this one surface, and every one of them opens it from state.
          */
+        // The case's own side sheets (the Summary's Decision record and build story, the
+        // review, the facts sheet) render in their own portals beside this sheet: a pointer
+        // or focus inside one is never "outside" the case, so it never dismisses it.
+        onInteractOutside={(event) => {
+          if (inCaseSheet(event.target)) event.preventDefault();
+        }}
         onCloseAutoFocus={(event) => {
           const opener = openerRef.current;
           openerRef.current = null;
@@ -640,6 +647,11 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   // opened one.
   const [summarySheet, setSummarySheet] = React.useState<'decision' | 'story' | null>(null);
   const summarySheetOpenerRef = React.useRef<HTMLElement | null>(null);
+  // Why the open Summary sheet closes (Round 17 review, WCAG 2.4.3): its own Close or Escape
+  // ('self') gives focus back to its opener; anything that takes its place ('handoff': the
+  // other Summary sheet, the review or facts sheet, a tab change, a case switch) leaves
+  // focus where that went. Reset after every close.
+  const summaryCloseRef = React.useRef<'self' | 'handoff'>('handoff');
   const [stagesError, setStagesError] = React.useState<unknown>(null);
 
   // Round 3: collaboration thread (#4), lazy on the Collaboration tab.
@@ -1242,10 +1254,58 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   }, [detailsOpen, reviewOpen]);
   const openSummarySheet = React.useCallback((sheet: 'decision' | 'story', opener: HTMLElement | null) => {
     summarySheetOpenerRef.current = opener;
+    // A sheet already open is replaced, not dismissed: its close leaves focus to this one.
+    summaryCloseRef.current = 'handoff';
     setDetailsOpen(false);
     setReviewOpen(false);
     setSummarySheet(sheet);
   }, []);
+  // A Summary sheet's own Close or Escape: the one close that returns focus to its opener.
+  const dismissSummarySheet = React.useCallback(() => {
+    summaryCloseRef.current = 'self';
+    setSummarySheet(null);
+  }, []);
+  // The selected tab's trigger: where focus goes when a tab change takes it from a control
+  // that is no longer on screen (a Summary link, a Summary sheet).
+  const focusSelectedTab = React.useCallback(() => {
+    const trigger = tabsRootRef.current?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    trigger?.focus();
+  }, []);
+  const summarySheetCloseFocus = React.useCallback(
+    (event: Event) => {
+      // Radix would otherwise focus nothing useful (the sheet has no trigger).
+      event.preventDefault();
+      const reason = summaryCloseRef.current;
+      summaryCloseRef.current = 'handoff';
+      const active = typeof document === 'undefined' ? null : document.activeElement;
+      const lost = !active || active === document.body;
+      if (reason === 'self') {
+        // Defensive: another dialog has focus already; never pull it out.
+        if (!lost && active?.closest('[role="dialog"]')) return;
+        const opener = summarySheetOpenerRef.current;
+        if (opener && opener.isConnected) {
+          opener.focus();
+          return;
+        }
+      }
+      // Something took the sheet's place: focus stays where it went, unless it went down
+      // with the sheet, when the selected tab takes it.
+      if (lost) focusSelectedTab();
+    },
+    [focusSelectedTab],
+  );
+  // A Summary module's link to another tab (Round 17 review, WCAG 2.4.3): the link leaves
+  // the screen with the Summary, so the selected tab's trigger takes focus once it renders.
+  const focusTabAfterChangeRef = React.useRef(false);
+  const openTabFromSummary = React.useCallback((next: CaseTab) => {
+    focusTabAfterChangeRef.current = true;
+    setTab(next);
+  }, []);
+  React.useEffect(() => {
+    if (!focusTabAfterChangeRef.current) return;
+    focusTabAfterChangeRef.current = false;
+    focusSelectedTab();
+  }, [tab, focusSelectedTab]);
 
   // ---- Activity: thread + activity (#4) --------------------------------- //
   const loadThread = React.useCallback(async () => {
@@ -1978,11 +2038,14 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       // A key typed inside another dialog (a rule sheet, a runbook's reason dialog, the
       // Start runbook picker) belongs to that dialog, never to the case behind it. The
       // case's own sheet is a dialog too, so only a dialog that is not this case counts.
+      // The case's own side sheets (Round 17 review) are part of the case: Alt+1 to Alt+6
+      // still select a tab from inside one (the tab change closes a Summary sheet).
       const target = event.target instanceof Element ? event.target : null;
       const dialog = target?.closest('[role="dialog"]');
-      if (dialog && !dialog.contains(titleRef.current)) return;
-      // A different modal surface (a palette, another dialog) owns the keyboard.
-      if (presentation === 'embedded' && document.querySelector('[role="dialog"][data-state="open"]')) return;
+      if (dialog && !dialog.contains(titleRef.current) && !(event.altKey && dialog.hasAttribute(CASE_SHEET_ATTR))) return;
+      // A different modal surface (a palette, another dialog) owns the keyboard; the case's
+      // own side sheets do not.
+      if (presentation === 'embedded' && blockingDialogOpen()) return;
       const state = shortcutStateRef.current;
       if (state.blocked) return;
       if (event.altKey) {
@@ -2688,7 +2751,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                         <SummaryPanel
                           c={c}
                           rationale={rationale}
-                          onOpenTab={setTab}
+                          onOpenTab={openTabFromSummary}
                           onOpenSection={openTabSection}
                           reviewPending={layout.startReview}
                           runbookRun={canReadRunbooks ? shownRun : null}
@@ -2907,6 +2970,8 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
           size="default"
           className="overflow-y-auto p-5"
           aria-describedby={undefined}
+          // A case-owned sheet: a click in it never dismisses a modal case behind it.
+          {...CASE_SHEET_PROPS}
           // Open on the sheet's heading, never its first help tip (whose explainer would
           // then pop open by itself); close back to the inspector toggle, not <body>: the
           // sheet is opened from state and non-modal, so Radix has no trigger to return to.
@@ -3007,22 +3072,24 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       {/* The Summary's sheets (Round 17): non-blocking, one right-edge sheet at a time. */}
       <DecisionRecordSheet
         open={summarySheet === 'decision'}
-        onOpenChange={(next) => setSummarySheet(next ? 'decision' : null)}
+        onOpenChange={(next) => (next ? setSummarySheet('decision') : dismissSummarySheet())}
         caseData={c && shownIsCurrent ? c : null}
         rationale={rationale}
         timeline={timeline}
         onOpenApprovals={canReadProposals && onNavigate ? () => onNavigate('approvals') : undefined}
         returnFocusRef={summarySheetOpenerRef}
+        onCloseFocus={summarySheetCloseFocus}
       />
       <BuildStorySheet
         open={summarySheet === 'story' && Boolean(c && shownIsCurrent)}
-        onOpenChange={(next) => setSummarySheet(next ? 'story' : null)}
+        onOpenChange={(next) => (next ? setSummarySheet('story') : dismissSummarySheet())}
         stages={stages}
         stagesLoading={stagesLoading}
         stagesError={stagesError}
         onRetryStages={loadStages}
-        onOpenInvestigation={() => setTab('investigation')}
+        onOpenInvestigation={() => openTabFromSummary('investigation')}
         returnFocusRef={summarySheetOpenerRef}
+        onCloseFocus={summarySheetCloseFocus}
       />
 
       {/* The auto-close review (D6.6, D6.9, D6.12): a non-blocking side sheet. */}

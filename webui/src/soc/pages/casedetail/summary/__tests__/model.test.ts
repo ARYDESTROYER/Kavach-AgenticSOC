@@ -14,8 +14,10 @@ import {
   TIMELINE_MAX,
   autoCloseLine,
   decisionSummary,
+  closingAnalyst,
   decisionTitle,
   detectionFacts,
+  detectionLead,
   epochField,
   leadSentences,
   normalizeSentence,
@@ -23,6 +25,7 @@ import {
   summarySpans,
   summaryTimeline,
   utcTime,
+  windowWords,
   type SummaryModuleId,
 } from '../model';
 
@@ -95,6 +98,50 @@ describe('detectionFacts (orchestrator D1: entity and events, no rule or source 
   });
 });
 
+describe('detectionLead (Round 17 review: how the detection fired, never the rule or the entity)', () => {
+  const lead = (trigger: Record<string, unknown> | undefined) =>
+    detectionLead({ case_id: 'x', trigger_reason: trigger } as unknown as Case);
+
+  it('reads the trigger fields in our own words', () => {
+    const every = {
+      rule_value: 'LP-ES-RISK-0099',
+      mode: 'every',
+      n: 1,
+      window_seconds: 120,
+      observed_count: 6,
+      entity: 'ip:192.0.2.62',
+      severity_min: 50,
+      severity_max: 50,
+      sentence: "'LP-ES-RISK-0099' event from ip 192.0.2.62 (rule configured to investigate every occurrence); severity 50\u201350",
+    };
+    expect(lead(every)).toBe('Every occurrence is investigated · severity 50');
+    expect(lead({ ...every, mode: 'threshold', n: 5, window_seconds: 300, severity_min: 50, severity_max: 75 })).toBe(
+      'At least 5 events in 5 minutes · severity 50 to 75',
+    );
+    expect(lead({ ...every, mode: 'never', severity_min: 0, severity_max: 0 })).toBe('Investigated on request');
+    expect(lead({ ...every, mode: 'other', observed_count: 1 })).toBe('1 matching event · severity 50');
+    // Never the rule, the entity or the internal phrase.
+    for (const mode of ['every', 'threshold', 'never']) {
+      const text = lead({ ...every, mode, n: 5, window_seconds: 300 });
+      expect(text).not.toMatch(/LP-ES-RISK|192\.0\.2\.62|rule configured/);
+    }
+  });
+
+  it("reads an older trigger's stored sentence, and nothing when none was recorded", () => {
+    expect(lead({ sentence: '40 failed logins in 2 minutes from 203.0.113.9.' })).toBe('40 failed logins in 2 minutes from 203.0.113.9.');
+    expect(lead({ sentence: "'r' event from ip 1.2.3.4; severity 75\u201375" })).toBe("'r' event from ip 1.2.3.4; severity 75");
+    expect(lead(undefined)).toBe('');
+    expect(lead({})).toBe('');
+  });
+
+  it('words a correlation window', () => {
+    expect(windowWords(120)).toBe('2 minutes');
+    expect(windowWords(60)).toBe('1 minute');
+    expect(windowWords(90)).toBe('90 seconds');
+    expect(windowWords(7200)).toBe('2 hours');
+  });
+});
+
 describe('the Decision words (moved from the Round 16 Decision lane)', () => {
   const open = (over: Partial<Case>) => ({ case_id: 'c', status: 'needs_human', decision_by: 'system', ...over }) as Case;
 
@@ -161,10 +208,50 @@ describe('the Decision words (moved from the Round 16 Decision lane)', () => {
     );
     expect(d.decidedBy).toBe('analyst');
     expect(d.kind).toBe('analyst');
-    expect(d.line).toBe('Before the analyst: Sent to an analyst by the case policy. This verdict never closes automatically.');
+    // Round 17 review: the headline is the person's decision; what the code did before it
+    // is the muted secondary line.
+    expect(d.line).toBe('Closed by aryan.');
+    expect(d.secondary).toBe('Before that: Sent to an analyst by the case policy. This verdict never closes automatically.');
     expect(d.autoClose).toBeNull();
-    expect(d.authority).toMatch(/^Closed by an analyst/);
-    expect(`${d.line} ${d.authority}`).not.toContain('aryan');
+    expect(d.authority).toBe('A person closed this case, not the case policy.');
+  });
+
+  it("names the person who resolved the case from a status change, or says an analyst", () => {
+    const resolved = {
+      case_id: 'c',
+      verdict: 'TRUE_POSITIVE',
+      status: 'resolved',
+      decision_by: 'analyst',
+      updated_at: '2026-10-09T11:00:00Z',
+      status_history: [{ from_status: 'escalated', to_status: 'resolved', at: '2026-10-09T11:00:00Z', by: 'analyst' }],
+      history: [
+        { event: 'analyst_action', action: 'acknowledge', analyst: 'early', ts: '2026-10-09T10:00:00Z' },
+        { event: 'analyst_action', action: 'set_status', analyst: 'farhan', ts: '2026-10-09T11:00:00Z' },
+      ],
+    } as unknown as Case;
+    expect(closingAnalyst(resolved)).toBe('farhan');
+    const d = decisionSummary(resolved, null, undefined);
+    expect(d.line).toBe('Resolved by farhan.');
+    expect(d.secondary).toBe('');
+    expect(d.authority).toBe('A person resolved this case, not the case policy.');
+    // No closing action recorded: the line still says who settled it, without a name.
+    expect(decisionSummary({ case_id: 'c', status: 'closed', decision_by: 'analyst' } as Case, null, undefined).line).toBe(
+      'Closed by an analyst.',
+    );
+  });
+
+  it('never says the AI closed a case: an automatic close is the case policy\'s (#3)', () => {
+    const d = decisionSummary(
+      { case_id: 'c', verdict: 'FALSE_POSITIVE', status: 'closed', decision_by: 'agent', confidence: 0.97, risk_score: 8 } as Case,
+      {
+        decision_rationale:
+          'verdict=FALSE_POSITIVE status=closed decision_by=agent risk=8.0 cost=0.01 confidence=0.97 auto_close_gate=cleared',
+      } as unknown as CaseRationale,
+      { enabled: true, min_confidence: 0.85, max_risk_score: 30 },
+    );
+    expect(d.kind).toBe('code');
+    expect(d.line).toBe('Closed automatically by the case policy.');
+    expect(`${d.line} ${d.secondary} ${d.autoClose} ${d.authority}`).not.toMatch(/\bAI\b|agent/i);
   });
 
   it('says a case nobody decided yet is waiting for the code', () => {
@@ -194,7 +281,7 @@ describe('summaryTimeline', () => {
     expect(tl.rows[0]).toMatchObject({ title: 'First event', kind: 'source' });
     expect(tl.rows[1]).toMatchObject({ title: 'Case opened', kind: 'code' });
     expect(tl.rows[3]).toMatchObject({ kind: 'analyst', who: 'lee' });
-    expect(tl).toMatchObject({ hidden: 0, hiddenAfter: null, multiDay: false });
+    expect(tl).toMatchObject({ hidden: 0, folds: [], multiDay: false });
   });
 
   it('keeps the append order of the history, never re-sorting by time', () => {
@@ -217,6 +304,31 @@ describe('summaryTimeline', () => {
       ],
     } as unknown as Case);
     expect(tl.rows.map((r) => r.kind)).toEqual(['source', 'code']);
+  });
+
+  it("words a decision row as the Decision module does, one phrasing per fact (Round 17 review)", () => {
+    const tl = summaryTimeline({
+      case_id: 'c',
+      history: [
+        // decide() routed it to a person and apply() escalated it.
+        { event: 'decision', status: 'needs_human', decision_by: 'system', escalate: true, rationale: 'True positive routed to human: tp auto-close disabled.', ts: '2026-11-03T08:11:00Z' },
+        { event: 'decision', status: 'escalated', decision_by: 'system', ts: '2026-11-03T08:12:00Z' },
+        { event: 'decision', status: 'closed', decision_by: 'agent', ts: '2026-11-03T08:13:00Z' },
+      ],
+    } as unknown as Case);
+    expect(tl.rows.map((r) => r.title)).toEqual([
+      'Sent to an analyst by the case policy',
+      'Sent to an analyst by the case policy',
+      'Closed automatically by the case policy',
+    ]);
+    // The Decision line and the decision row say the same thing.
+    const d = decisionSummary(
+      { case_id: 'c', status: 'escalated', verdict: 'TRUE_POSITIVE', decision_by: 'system' } as Case,
+      { decision_rationale: 'True positive routed to human: tp auto-close disabled.' } as unknown as CaseRationale,
+      undefined,
+    );
+    expect(d.line.startsWith(`${tl.rows[0].title}.`)).toBe(true);
+    expect(tl.rows.map((r) => r.title).join(' ')).not.toMatch(/Escalated automatically|\bAI\b/);
   });
 
   it('folds consecutive arriving events into one row with their sum', () => {
@@ -250,7 +362,7 @@ describe('summaryTimeline', () => {
     expect(tl.rows).toHaveLength(4);
     expect(tl.rows.slice(0, 2).map((r) => r.title)).toEqual(['First event', 'Case opened']);
     expect(tl.hidden).toBe(4);
-    expect(tl.hiddenAfter).toBe(2);
+    expect(tl.folds).toEqual([{ after: 2, count: 4 }]);
     expect(tl.rows[3].ms).toBe(at('2026-11-03T08:15:00Z'));
   });
 
@@ -267,6 +379,34 @@ describe('summaryTimeline', () => {
     expect(person).toMatchObject({ who: 'Admin', note: CLOSE_REPLACED_TEXT });
     expect(tl.rows[3].ms).toBe(at('2026-11-03T08:13:00Z'));
     expect(tl.hidden).toBe(2);
+    // The folded rows (08:11 and 08:12) come after the person's 08:10 close: the marker
+    // sits after the person row, never before it (Round 17 review).
+    expect(tl.folds).toEqual([{ after: 3, count: 2 }]);
+  });
+
+  it('puts each run of folded rows where it happened, and shows a lone folded row instead of a marker', () => {
+    const row = (min: number) => ({ event: 'decision', status: 'needs_human', decision_by: 'system', ts: `2026-11-03T08:${min}:00Z` });
+    const person = { event: 'analyst_action', action: 'acknowledge', analyst: 'lee', ts: '2026-11-03T08:14:00Z' };
+    // Two before the person row and two after: one marker before it, and the lone row
+    // after it shown, so the list reads in time order.
+    const tl = summaryTimeline({ ...base, history: [row(10), row(12), person, row(16), row(18)] } as unknown as Case);
+    expect(tl.rows.map((r) => r.ms)).toEqual([
+      at('2026-11-03T08:05:00Z'),
+      at('2026-11-03T08:08:00Z'),
+      at('2026-11-03T08:14:00Z'),
+      at('2026-11-03T08:16:00Z'),
+      at('2026-11-03T08:18:00Z'),
+    ]);
+    expect(tl.folds).toEqual([{ after: 2, count: 2 }]);
+    expect(tl.rows).toHaveLength(TIMELINE_MAX);
+    // A folded row's time always lies between the shown rows around its marker.
+    const t = summaryTimeline({ ...base, history: [row(10), person, row(16), row(17), row(18)] } as unknown as Case);
+    for (const fold of t.folds) {
+      const before = t.rows[fold.after - 1].ms as number;
+      const after = t.rows[fold.after]?.ms ?? Number.POSITIVE_INFINITY;
+      expect(before).toBeLessThan(after);
+    }
+    expect(t.folds.reduce((n, f) => n + f.count, 0)).toBe(t.hidden);
   });
 
   it('marks a case that spans UTC days', () => {
@@ -329,13 +469,28 @@ describe('summaryModules and summarySpans', () => {
     }
   });
 
-  it('gives the AI summary and the Next step the whole row', () => {
+  it('puts the Next step beside the AI summary at three columns, and leaves no wide sparse band', () => {
     const spans = summarySpans(summaryModules(all));
-    for (const id of ['ai-summary', 'next-step'] as const) {
-      expect(spans[id]).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
-    }
-    // Four cards: two rows of two; at three columns the Timeline takes the second row.
+    // Two columns: each takes the row. Three: the hero two columns, the Next step one.
+    expect(spans['ai-summary']).toBe('@[36rem]/summary:col-span-2');
+    expect(spans['next-step']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
+    // Four cards: two rows of two at two columns; at three, narrow and wide, then wide
+    // and narrow (Decision beside a wide Detection, a wide Context beside the Timeline).
     expect(spans.decision).toBe('');
-    expect(spans.timeline).toBe('@[64rem]/summary:col-span-3');
+    expect(spans.detection).toBe('@[64rem]/summary:col-span-2');
+    expect(spans.context).toBe('@[64rem]/summary:col-span-2');
+    expect(spans.timeline).toBe('');
+    // No module but the hero (without a next step) or a lone card spans all three columns.
+    for (let mask = 0; mask < 16; mask += 1) {
+      const flags = ['nextStep', 'detection', 'context', 'timeline'] as const;
+      const input = Object.fromEntries(flags.map((f, i) => [f, Boolean(mask & (1 << i))])) as typeof all;
+      const modules = summaryModules(input);
+      const cards = modules.filter((id) => id !== 'ai-summary' && id !== 'next-step');
+      const s = summarySpans(modules);
+      for (const id of cards) {
+        if ((s[id] || '').includes('@[64rem]/summary:col-span-3')) expect(cards).toHaveLength(1);
+      }
+      expect((s['ai-summary'] || '').includes('@[64rem]/summary:col-span-3')).toBe(!input.nextStep);
+    }
   });
 });

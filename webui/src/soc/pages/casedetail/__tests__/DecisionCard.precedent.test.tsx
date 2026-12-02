@@ -51,14 +51,15 @@ const PROMOTED_CASE = {
 describe('DecisionCard — analyst rule policy', () => {
   it('never credits a human for a deterministic policy close', () => {
     render(<DecisionCard c={POLICY_CASE} rationale={null} timeline={null} />);
-    // NOT "Decided by Analyst" — the operator declared a RULE, nobody worked this case.
-    expect(screen.getByText(/Decided by Automated/)).toBeInTheDocument();
+    // NOT "Closed by an analyst": the operator declared a RULE, nobody worked this case.
+    expect(screen.getByTestId('decision-at-time')).toHaveTextContent(/^Closed by an analyst policy$/);
+    expect(screen.queryByText(/^Closed by an analyst$|Decided by Analyst/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Auto-closed by AI/)).not.toBeInTheDocument();
   });
 
   it('names the declaration and says plainly that no model was called', () => {
     render(<DecisionCard c={POLICY_CASE} rationale={null} timeline={null} />);
-    expect(screen.getByText('Closed by analyst policy')).toBeInTheDocument();
+    expect(screen.getByText('Closed by an analyst policy')).toBeInTheDocument();
     const explainer = screen.getByText(/no model was called/i);
     expect(explainer).toBeInTheDocument();
     expect(explainer.textContent).toContain('web_shell_php');
@@ -69,7 +70,7 @@ describe('DecisionCard — analyst rule policy', () => {
   it('says nothing about analyst policy on an ordinary case', () => {
     const ordinary = { ...POLICY_CASE, decision_by: 'agent', analyst_policy: null } as Case;
     render(<DecisionCard c={ordinary} rationale={null} timeline={null} />);
-    expect(screen.queryByText('Closed by analyst policy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Closed by an analyst policy')).not.toBeInTheDocument();
   });
 });
 

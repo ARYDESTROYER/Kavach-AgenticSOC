@@ -131,9 +131,9 @@ with **]**; a narrower pane opens them in a side sheet.
 
 - **Summary**: the case at a glance, in modules tagged with where each comes from: the
   AI summary (the AI's reading in at most three sentences and its recommended action),
-  the runbook's **Next step** on an open case, the Decision (what the code decided, in
+  the runbook's **Next step** on an open case, the Decision (who settled the case, in
   plain words; **View record** opens the policy inputs and automation applied), the
-  Detection (why it fired, the primary entity and the events), the Context (ATT&CK
+  Detection (how it fired, the primary entity and the events), the Context (ATT&CK
   techniques and related cases, when there are any) and a five-row Timeline. **How this
   case was built** opens the input → correlate → risk assigned → triage → investigate →
   decision story in a side sheet; Risk Assigned shows the scoring run's arithmetic (with

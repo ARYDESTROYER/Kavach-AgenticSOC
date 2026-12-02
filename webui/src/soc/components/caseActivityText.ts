@@ -297,6 +297,26 @@ const RATIONALE_FAIL_SAFE = /^No confident close decision; routing to human \(fa
 /** The case policy routing a case to a person, the one phrasing of that fact. */
 const SENT_TO_ANALYST = 'Sent to an analyst by the case policy.';
 
+/** The case policy closing a case, the one phrasing of that fact (never "by the AI", #3). */
+const CLOSED_BY_POLICY = 'Closed automatically by the case policy.';
+const RESOLVED_BY_POLICY = 'Resolved automatically by the case policy.';
+
+/**
+ * The route of a case manager DECISION record, in the words the rationale templates get
+ * (FXF, Round 17): a routing to a person (`needs_human`, or `escalated`, which apply()
+ * layers on the same routing) is "Sent to an analyst by the case policy.", and a close the
+ * code made (`decision_by` agent or system) is "Closed automatically by the case policy.".
+ * `decide()` makes every automatic close against the operator's policy, so the Summary
+ * never says the AI closed a case. Anything else reads as the record sentence.
+ */
+function recordRoute(status: string, by: string, text: string): string {
+  if (status === 'needs_human' || status === 'escalated') return SENT_TO_ANALYST;
+  if ((status === 'closed' || status === 'resolved') && (by === 'agent' || by === 'system')) {
+    return status === 'resolved' ? RESOLVED_BY_POLICY : CLOSED_BY_POLICY;
+  }
+  return decisionRecordSentence(text) ?? '';
+}
+
 /** The case manager's decision, in words: how it routed the case, and why. */
 export interface DecisionWords {
   /** Who settled it and how: "Sent to an analyst by the case policy.", "Escalated by the system.". */
@@ -322,10 +342,7 @@ export function decisionWords(raw: string | null | undefined): DecisionWords | n
   );
   if (record) {
     const gate = record[3] ? ownWord(GATE, record[3]) : undefined;
-    // A routing to a person is the case policy's, in the words the rationale templates
-    // below get (FXF): one phrasing for one fact, whichever record the lane reads.
-    const route = record[1] === 'needs_human' ? SENT_TO_ANALYST : (decisionRecordSentence(text) ?? '');
-    return { route, why: gate ? `${gate}.` : '' };
+    return { route: recordRoute(record[1], record[2], text), why: gate ? `${gate}.` : '' };
   }
   if (RATIONALE_AUTO_CLOSED.test(text)) {
     return { route: 'Closed automatically by the case policy.', why: `${GATE.cleared}.` };

@@ -2,7 +2,8 @@
  * DecisionModule: the Summary's Decision (Round 17; ported from the Round 16 Decision lane).
  *
  * What settled the case, from the code or a person, never the model (#3): the decision
- * line and the auto-close reading in ONE explain trigger, the authority sentence ONCE, and
+ * line (a person's own decision on a person's close), what the code did before it, and the
+ * auto-close reading in ONE explain trigger, the authority sentence ONCE, and
  * "View record" (with the automation count), which opens the Decision record beside the
  * case. The Policy inputs and Automation applied disclosures moved into that sheet.
  */
@@ -49,9 +50,12 @@ describe('DecisionModule', () => {
       'verdict=TRUE_POSITIVE status=escalated decision_by=system risk=7.41 cost=0.02 confidence=0.9 auto_close_gate=class_disabled';
     const { unmount } = renderModule({ rationale: { decision_rationale: record } as unknown as CaseRationale });
     const line = screen.getByTestId('decision-line');
-    expect(line).toHaveTextContent(/^Escalated by the system\. Auto-close is off for this verdict\.$/);
+    // One phrasing for a routing to a person, whichever record the module reads (Round 17).
+    expect(line).toHaveTextContent(/^Sent to an analyst by the case policy\. Auto-close is off for this verdict\.$/);
     expect(line).not.toHaveClass('font-mono');
+    // Body size and weight: the AI summary is the Summary's only large text (D5).
     expect(line).toHaveClass('text-base');
+    expect(line).not.toHaveClass('font-medium');
     for (const token of ['verdict=', 'risk=', 'cost=', 'confidence=', 'auto_close_gate=']) {
       expect(body().textContent).not.toContain(token);
     }
@@ -98,7 +102,21 @@ describe('DecisionModule', () => {
     expect(screen.getByTestId('decision-authority').closest('[data-explain-trigger]')).toBeNull();
   });
 
-  it("reads a human close as the analyst's, tagged Analyst, never naming the person", () => {
+  it('never says the AI closed a case under a Code tag (Round 17 review, #3)', () => {
+    const { container } = renderModule({
+      c: { ...CASE, verdict: 'FALSE_POSITIVE', status: 'closed', decision_by: 'agent', confidence: 0.97, risk_score: 8 } as Case,
+      rationale: {
+        decision_rationale:
+          'verdict=FALSE_POSITIVE status=closed decision_by=agent risk=8.0 cost=0.01 confidence=0.97 auto_close_gate=cleared',
+      } as unknown as CaseRationale,
+      policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 },
+    });
+    expect(container.querySelector('[data-provenance="code"]')).not.toBeNull();
+    expect(screen.getByTestId('decision-line')).toHaveTextContent(/^Closed automatically by the case policy\.$/);
+    expect(body().textContent).not.toMatch(/by the AI|AI agent/);
+  });
+
+  it("leads a person's close with the person's decision, the code's routing muted under it (Round 17 review)", () => {
     const { container } = renderModule({
       rationale: { decision_rationale: 'No confident close decision; routing to human (fail-safe).' } as unknown as CaseRationale,
       c: {
@@ -116,16 +134,18 @@ describe('DecisionModule', () => {
     expect(body()).toHaveAttribute('data-decided-by', 'analyst');
     expect(container.querySelector('[data-provenance="analyst"]')).not.toBeNull();
     expect(container.querySelector('[data-provenance="code"]')).toBeNull();
-    expect(body()).not.toHaveTextContent('aryan');
+    // Who closed it, never the disposition (the header's outcome has it).
+    expect(screen.getByTestId('decision-line')).toHaveTextContent(/^Closed by aryan\.$/);
     expect(body()).not.toHaveTextContent('Closed as false positive');
-    expect(screen.getByTestId('decision-line')).toHaveTextContent(
-      /^Before the analyst: Sent to an analyst by the case policy\. This verdict never closes automatically\.$/,
-    );
-    expect(screen.getByTestId('decision-authority')).toHaveTextContent(/closed by an analyst/i);
+    expect(body()).not.toHaveTextContent(/false positive/i);
+    const secondary = screen.getByTestId('decision-secondary');
+    expect(secondary).toHaveTextContent(/^Before that: Sent to an analyst by the case policy\. This verdict never closes automatically\.$/);
+    expect(secondary).toHaveClass('text-muted-foreground');
+    expect(screen.getByTestId('decision-authority')).toHaveTextContent(/^A person closed this case, not the case policy\.$/);
     expect(screen.queryByTestId('decision-auto-close')).toBeNull();
   });
 
-  it("shows the authority sentence alone on a person's resolve with no policy record (XFCM)", () => {
+  it("names the person on a resolve with no policy record, and nothing before it (XFCM)", () => {
     renderModule({
       c: {
         ...CASE,
@@ -135,10 +155,9 @@ describe('DecisionModule', () => {
       } as unknown as Case,
       rationale: null,
     });
-    expect(screen.queryByTestId('decision-line')).toBeNull();
-    expect(screen.getByTestId('decision-authority')).toHaveTextContent(
-      'Resolved by an analyst (a human lifecycle action). The deterministic policy did not resolve this case.',
-    );
+    expect(screen.getByTestId('decision-line')).toHaveTextContent(/^Resolved by aryan\.$/);
+    expect(screen.queryByTestId('decision-secondary')).toBeNull();
+    expect(screen.getByTestId('decision-authority')).toHaveTextContent('A person resolved this case, not the case policy.');
   });
 
   it('opens the Decision record from "View record", naming the automation applied, and hands over the opener', () => {
@@ -175,6 +194,13 @@ describe('DecisionModule', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Analyst policy');
     expect(container.querySelector('[data-provenance="code"]')).not.toBeNull();
     expect(screen.getByTestId('decision-authority')).toHaveTextContent('Closed by an operator rule that declared this detection benign.');
+  });
+
+  it('keeps its foot right under the decision, with no stretch gap (Round 17 review)', () => {
+    renderModule({ policy: { enabled: false } });
+    const foot = screen.getByTestId('decision-authority').parentElement as HTMLElement;
+    expect(foot.className).not.toMatch(/\bmt-auto\b/);
+    expect(body().className).not.toMatch(/\bflex-1\b/);
   });
 
   it('has no axe violations', async () => {

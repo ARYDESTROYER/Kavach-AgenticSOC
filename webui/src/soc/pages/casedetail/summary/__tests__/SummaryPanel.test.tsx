@@ -3,9 +3,9 @@
  *
  * The AI summary leads with the model's own reading (G17: never the code's decision text),
  * the recommended action while the case is open, then the Next step, the Decision, the
- * Detection, the Context and a short Timeline, each a module with one quiet link. The
- * Summary never restates the header's meta strip (S6): no verdict words, confidence,
- * "Risk N", status or outcome words, owner. A pending review sample and an investigation
+ * Detection, the Context and a short Timeline, most with one quiet link. The Summary never
+ * shows the header's current values (S6): no verdict words, confidence, "Risk N", status or
+ * outcome words, owner; what happened appears as Timeline events. A pending review sample and an investigation
  * error are notices above the grid. Every case-derived value renders as text (#9); the
  * Summary never decides (#3).
  */
@@ -100,15 +100,34 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
     expect(screen.getByTestId('summary-timeline-rows').closest('[data-summary-module]')).not.toHaveAttribute('data-provenance-module');
   });
 
-  it('repeats none of the header facts: no verdict, confidence, risk, status, outcome or owner (S6)', () => {
-    renderSummary(CASE, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
+  it("shows none of the header's current values; what happened appears only as Timeline events (S6)", () => {
+    // An escalated case with an owner, an assignment and a decision row: the history the
+    // seeded Demo's cases carry.
+    const c = {
+      ...CASE,
+      status: 'escalated',
+      decision_by: 'system',
+      history: [
+        { event: 'decision', status: 'needs_human', decision_by: 'system', escalate: true, ts: '2026-11-03T08:09:00Z' },
+        { event: 'assigned', assignee: 'lee', analyst: 'meera', ts: '2026-11-03T08:12:00Z' },
+      ],
+    } as unknown as Case;
+    renderSummary(c, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
     const summary = screen.getByTestId('case-tab-first');
-    expect(summary).not.toHaveTextContent('90%');
-    expect(summary).not.toHaveTextContent(/True positive/i);
-    expect(summary).not.toHaveTextContent(/Risk 40|40\/100/);
-    expect(summary).not.toHaveTextContent(/\b(Open|Escalated|Needs human|Investigating|Not classified)\b/);
-    expect(summary).not.toHaveTextContent(/\blee\b/);
-    expect(summary).not.toHaveTextContent(/severity/i);
+    const rows = screen.getByTestId('summary-timeline-rows');
+    // Everything but the Timeline's event rows.
+    const outside = (summary.textContent ?? '').replace(rows.textContent ?? '', '');
+    expect(outside).not.toMatch(/90%/);
+    expect(outside).not.toMatch(/True[- ]positive/i);
+    expect(outside).not.toMatch(/Risk 40|40\/100/);
+    expect(outside).not.toMatch(/\b(Open|Escalated|Needs human|Investigating|Not classified)\b/);
+    expect(outside).not.toMatch(/\blee\b/);
+    expect(outside).not.toMatch(/severity/i);
+    // The Timeline names what happened: the assignment as an event, and the decision in
+    // the Decision module's words, never the status word "Escalated".
+    expect(rows).toHaveTextContent('Assigned to lee');
+    expect(rows).toHaveTextContent('Sent to an analyst by the case policy');
+    expect(summary).not.toHaveTextContent(/Escalated/);
   });
 
   it('leads with the model reading in at most three sentences, never the code text (G17)', () => {
@@ -119,8 +138,9 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
     );
     expect(ai).not.toHaveTextContent('Recommend a reset');
     expect(ai).not.toHaveTextContent('routing to human');
-    // Clamped, with the whole reading on AI investigation.
-    expect(screen.getByTestId('summary-ai-text')).toHaveClass('line-clamp-5');
+    // Clamped, with the whole reading on AI investigation; a phone-width pane allows more
+    // lines, so three sentences still read whole there.
+    expect(screen.getByTestId('summary-ai-text')).toHaveClass('line-clamp-[8]', '@[30rem]/hero:line-clamp-5');
     const recommended = screen.getByTestId('summary-recommended');
     expect(recommended).toHaveTextContent(`${RECOMMENDED_ACTION_LABEL}${CASE.recommended_action}`);
     expect(RECOMMENDED_ACTION_LABEL).toBe('Recommended action');
@@ -195,6 +215,69 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
     expect(alert).toHaveTextContent('Investigation error');
     expect(alert).toHaveTextContent('The model timed out.');
     expect(Boolean(alert.compareDocumentPosition(screen.getByTestId('summary-grid')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it('makes the AI summary the one headline: the only large text on the Summary (D5)', () => {
+    renderSummary(CASE, { runbookRun: RUN, onOpenRunbook: vi.fn(), policy: { enabled: true, min_confidence: 0.85 } });
+    const hero = screen.getByTestId('summary-ai-text');
+    expect(hero).toHaveClass('text-lg', 'font-medium');
+    const LARGE = /(^|\s)text-(lg|xl|2xl|3xl|md)(\s|$)/;
+    const large = Array.from(screen.getByTestId('case-tab-first').querySelectorAll<HTMLElement>('[class]')).filter((el) =>
+      LARGE.test(el.className),
+    );
+    expect(large).toEqual([hero]);
+    expect(screen.getByTestId('decision-line')).not.toHaveClass('font-medium');
+  });
+
+  it('puts the recommendation beside the reading when the hero is wide, under it otherwise', () => {
+    renderSummary();
+    const recommended = screen.getByTestId('summary-recommended');
+    expect(recommended.parentElement?.className).toContain('@[52rem]/hero:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)]');
+    expect(recommended.className).toContain('@[52rem]/hero:border-l');
+    expect(recommended.closest('.\\@container\\/hero')).not.toBeNull();
+  });
+
+  it('names the Next step plainly: its link is a quiet title-row link, and no constant word rides on it', () => {
+    const onOpenRunbook = vi.fn();
+    renderSummary(CASE, { runbookRun: RUN, onOpenRunbook });
+    const next = screen.getByTestId('summary-next-step');
+    // Only required steps are ever next, so "Required" said nothing.
+    expect(next).not.toHaveTextContent(/Required|Optional/);
+    expect(next).toHaveTextContent('Investigate · Step 2 of 2');
+    const link = within(next).getByTestId('summary-open-step');
+    expect(link).toHaveTextContent(/^Open step$/);
+    // Alt+4 opens the Response tab, never this step: the link names no shortcut.
+    expect(link).not.toHaveAttribute('aria-keyshortcuts');
+    expect(link.querySelector('svg')).not.toBeNull();
+    expect(within(next).queryByRole('button', { name: 'Open step' })).toBe(link);
+    fireEvent.click(link);
+    expect(onOpenRunbook).toHaveBeenCalledWith('s2');
+  });
+
+  it('names the Context "+N more" by what it counts and where it goes', () => {
+    renderSummary(CASE, {
+      triageMitre: {
+        techniques: [
+          { id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] },
+          { id: 'T1078', name: 'Valid Accounts', tactics: ['Persistence'] },
+        ],
+        total: 7,
+      },
+    });
+    const more = screen.getByTestId('summary-mitre-more');
+    expect(more).toHaveTextContent(/^\+5 more$/);
+    expect(more).toHaveAccessibleName('+5 more techniques in Threat context');
+  });
+
+  it('keeps the titles of modules side by side on one line: an untagged module keeps the tag box', () => {
+    renderSummary(CASE, { triageMitre: { techniques: [{ id: 'T1110', name: 'Brute Force', tactics: [] }], total: 1 } });
+    const context = screen.getByTestId('summary-context');
+    expect(context.querySelector('[data-provenance]:not([role="img"])')).toBeNull();
+    const strut = context.querySelector('[data-summary-tag-strut]');
+    expect(strut).not.toBeNull();
+    expect(strut).toHaveAttribute('aria-hidden');
+    // The tagged modules carry the tag, not the strut.
+    expect(screen.getByTestId('summary-decision').querySelector('[data-summary-tag-strut]')).toBeNull();
   });
 
   it('links each module to the tab or section that holds the whole of it', () => {

@@ -48,6 +48,7 @@ import {
   PANEL_SEPARATION,
   PANEL_STEP_SEPARATION,
   PANEL_TEXT_AXES,
+  SHEET_TEXT_AXES,
   TEXT_WASH_AXES,
   checkContrast,
 } from '../../../../scripts/gate-contrast.mjs';
@@ -316,7 +317,10 @@ describe('the contrast gate measures the panel', () => {
     // on its hovered row.
     expect(of('panel-nontext')).toHaveLength((2 + PANEL_ICON_AXES.length * 2) * 2);
     expect(of('separation')).toHaveLength(8 * 2);
-    for (const r of [...of('panel-text'), ...of('panel-text-wash'), ...of('panel-nontext'), ...of('separation')]) {
+    // Round 17 review: the case side sheets' flat text on the sheet surface.
+    expect(of('sheet-text')).toHaveLength(SHEET_TEXT_AXES.length * 2);
+    expect(SHEET_TEXT_AXES).toEqual(expect.arrayContaining(['--foreground', '--muted-foreground', '--warning-text']));
+    for (const r of [...of('panel-text'), ...of('panel-text-wash'), ...of('panel-nontext'), ...of('separation'), ...of('sheet-text')]) {
       expect(r.pass, `${r.theme} ${r.name} ${r.ratio}`).toBe(true);
     }
     for (const theme of ['light', 'dark']) {

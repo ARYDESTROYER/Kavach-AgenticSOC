@@ -4,9 +4,9 @@
  * folded disclosure before it). The caller loads the stages while it is open.
  *
  * The case stays readable beside it; a click on the case does not close it (Close and
- * Escape do). Focus lands on its title and returns to "How this case was built" when it
- * closes, explicitly, because it opens from state (WCAG 2.4.3). "Open AI investigation" in
- * the story closes the sheet and selects the AI investigation tab.
+ * Escape do). Focus lands on its title and, when the sheet itself is dismissed, returns to
+ * "How this case was built", explicitly, because it opens from state (WCAG 2.4.3). "Open AI
+ * investigation" in the story selects the AI investigation tab, which closes the sheet.
  *
  * SECURITY (#9): the stage timeline renders its source evidence fenced as untrusted. Read
  * only (#3).
@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/ui/sheet';
 
 import type { TimelineStagesResponse } from '@/soc/pages/CaseDetail.api';
 
+import { CASE_SHEET_PROPS } from '../caseSheet';
 import { TimelinePanel } from '../TimelinePanel';
 
 export interface BuildStorySheetProps {
@@ -26,8 +27,14 @@ export interface BuildStorySheetProps {
   stagesLoading: boolean;
   stagesError: unknown;
   onRetryStages: () => void;
-  /** Open the AI investigation tab (the sheet closes first). */
+  /** Open the AI investigation tab (the tab change closes the sheet). */
   onOpenInvestigation?: () => void;
+  /**
+   * Where focus goes when the sheet closes, decided by the case (Round 17 review): back to
+   * the opener only when the sheet itself was dismissed, never when another sheet, a tab
+   * or a case took its place. Without it, focus returns to {@link returnFocusRef}.
+   */
+  onCloseFocus?: (event: Event) => void;
   /** Where focus returns when the sheet closes ("How this case was built"). */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
@@ -41,6 +48,7 @@ export function BuildStorySheet({
   onRetryStages,
   onOpenInvestigation,
   returnFocusRef,
+  onCloseFocus,
 }: BuildStorySheetProps) {
   const titleRef = React.useRef<HTMLHeadingElement | null>(null);
   return (
@@ -50,12 +58,17 @@ export function BuildStorySheet({
         size="default"
         className="overflow-y-auto p-5 sm:max-w-[34rem]"
         data-testid="summary-build-story-sheet"
+        {...CASE_SHEET_PROPS}
         onInteractOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           titleRef.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
+          if (onCloseFocus) {
+            onCloseFocus(event);
+            return;
+          }
           const target = returnFocusRef?.current;
           if (target && target.isConnected) {
             event.preventDefault();
@@ -76,14 +89,9 @@ export function BuildStorySheet({
           stagesLoading={stagesLoading}
           stagesError={stagesError}
           onRetryStages={onRetryStages}
-          onOpenInvestigation={
-            onOpenInvestigation
-              ? () => {
-                  onOpenChange(false);
-                  onOpenInvestigation();
-                }
-              : undefined
-          }
+          // Selecting the tab closes the sheet (it belongs to the Summary), and focus goes
+          // to the selected tab rather than back to the Summary's link.
+          onOpenInvestigation={onOpenInvestigation}
         />
       </SheetContent>
     </Sheet>

@@ -114,6 +114,30 @@ describe('the Summary by its label (Round 17)', () => {
   });
 });
 
+describe('a pasted section link (Round 17 review)', () => {
+  it('parses section=entities from the address and opens Evidence on Entities', () => {
+    expect(parse('#/case_manager?caseId=case-214&section=entities')).toEqual({
+      page: 'case_manager',
+      opts: { caseId: 'case-214', section: 'entities', tab: 'evidence' },
+    });
+    expect(parse('#/case_manager?caseId=case-214&tab=summary&section=entities')).toEqual({
+      page: 'case_manager',
+      opts: { caseId: 'case-214', tab: 'evidence', section: 'entities' },
+    });
+  });
+
+  it('keeps the section in memory and the address on the tab', () => {
+    mount('#/case_manager?caseId=case-214&section=entities');
+    expect(probe()).toBe('case_manager|{"caseId":"case-214","section":"entities","tab":"evidence"}');
+    expect(window.location.hash).toBe('#/case_manager?caseId=case-214&tab=evidence');
+  });
+
+  it('refuses a section outside the closed set, as it refuses any malformed key', () => {
+    expect(parse('#/case_manager?caseId=case-214&section=bogus').opts).toBeUndefined();
+    expect(parse('#/case_manager?caseId=case-214&section=constructor').opts).toBeUndefined();
+  });
+});
+
 describe('a link to a retired case tab (D8)', () => {
   it.each([
     ['timeline', 'evidence', 'what-happened'],

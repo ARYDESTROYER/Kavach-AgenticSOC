@@ -4,21 +4,21 @@
  * the draft, the evidence and the actions, is the Response tab's `NextStepCard`; both read
  * one rule (`nextStep(run)`), so chat, the card and this module agree.
  *
- * The runbook's name, the step's phase, its number and whether it is required sit in one
- * muted line under the step, so the title row is the title and "Open step" alone and stays
- * one line on a phone. The runbook's progress is the Response tab's count beside its label,
- * so it is not repeated here.
+ * The runbook's name, the step's phase and its number sit in one muted line under the
+ * step. "Open step" is the title row's quiet link, the same grammar as every other module's
+ * link. Only required steps are ever next (`nextStep`), so the module never says
+ * "Required". The runbook's progress is the Response tab's count beside its label, so it is
+ * not repeated here.
  *
  * Runbook text is Published operator text and run data is text (#9). Nothing here changes
  * the case (#3).
  */
 import type { RunbookRun } from '@/lib/types-runbooks';
-import { Button } from '@/ui/button';
 
 import { nextStep } from '@/soc/runbooks/run/model';
 import { PHASE_LABEL } from '@/soc/runbooks/shared/labels';
 
-import { SummaryModule } from './SummaryModule';
+import { SummaryLink, SummaryModule } from './SummaryModule';
 
 /** Whether a run has a next step to show (the module renders only then). */
 export function hasNextStep(run: RunbookRun | null | undefined): boolean {
@@ -40,17 +40,10 @@ export function NextStepModule({ run, onOpenStep, className }: NextStepModulePro
     <SummaryModule
       id="next-step"
       title="Next step"
-      action={
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="h-7"
-          onClick={() => onOpenStep(item.step.id)}
-          aria-keyshortcuts="Alt+4"
-        >
+      link={
+        <SummaryLink onClick={() => onOpenStep(item.step.id)} testId="summary-open-step">
           Open step
-        </Button>
+        </SummaryLink>
       }
       className={className}
     >
@@ -74,8 +67,7 @@ export function NextStepModule({ run, onOpenStep, className }: NextStepModulePro
           </>
         ) : null}
         <span className="tabular-nums" data-summary-value="count">
-          {PHASE_LABEL[item.step.phase]} · Step {item.number.toLocaleString()} of {total.toLocaleString()} ·{' '}
-          {item.step.required ? 'Required' : 'Optional'}
+          {PHASE_LABEL[item.step.phase]} · Step {item.number.toLocaleString()} of {total.toLocaleString()}
         </span>
       </p>
     </SummaryModule>

@@ -42,11 +42,13 @@ SUMMARY_PAGES = [
     DOCS / "USAGE.md",
     DOCS / "development" / "testing.md",
     DOCS / "development" / "ui-standard.md",
+    DOCS / "releases" / "known-limitations.md",
     REPO_ROOT / "README.md",
 ]
 
-# What a page may no longer say (the published history files are not in the list above).
-RETIRED = ("Brief tab", "the Brief's", "Brief, Evidence")
+# What a page may no longer say (the published history files are not in the list above):
+# the Brief, and the Brief's lanes, which the Summary's modules replaced (Round 17 review).
+RETIRED = ("Brief tab", "the Brief's", "Brief, Evidence", "Decision lane", "People lane", "Assessment lane", "four lanes")
 
 MODULE_TITLES = {
     "ai-summary": "AI summary",
@@ -107,10 +109,17 @@ def test_the_case_manager_table_gives_the_module_order_the_summary_renders():
 def test_the_ui_standard_states_the_narrowed_one_home_rule():
     text = _flat(UI_STANDARD)
     assert "Every tab body except the Summary is flat" in text
+    # The rule that holds (Round 17 review): no current header value, and what happened
+    # as an event on the Timeline.
     assert (
-        "no tab repeats what the header's meta strip shows (severity, status or outcome, risk, "
-        "the AI verdict and confidence, owner, SLA)" in text
+        "no tab shows the header meta strip's current values (severity, risk, the AI verdict and "
+        "confidence, owner, SLA, and the current status or outcome)" in text
     )
+    assert "the Summary's Timeline rows say a decision, a classification or an assignment" in text
+    for page in (CASE_MANAGER_MD, DOCS / "USAGE.md", REPO_ROOT / "CHANGELOG.md"):
+        flat = _flat(page)
+        assert "never repeats the header's verdict" not in flat, page.name
+        assert "Summary never repeats the verdict" not in flat, page.name
     assert "The inspector is a digest beside the tabs, so a tab may name what it lists" in text
     assert "is the one case tab drawn as modules" in text
     assert "`@container/summary`" in text

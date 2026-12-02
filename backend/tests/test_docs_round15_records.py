@@ -453,8 +453,9 @@ def test_the_case_docs_match_the_summary_and_the_case_facts_code():
     do now.
 
     The decision card is in the Decision record sheet that "View record" opens (no longer a
-    disclosure, and never pinned to a tab); the Decision and the Next step have no tab link,
-    unlike the other modules; ``]`` opens the case facts' side sheet in a narrow pane, as
+    disclosure, and never pinned to a tab); the Decision has no tab link, unlike the other
+    modules (Round 17 review: the Next step's "Open step" is its title row's quiet link, the
+    same grammar as the rest, and opens the Response tab on that step); ``]`` opens the case facts' side sheet in a narrow pane, as
     the header toggle does; and the investigation inputs live on the AI investigation tab,
     not on a case Overview."""
     sheet = _text(CASEDETAIL / "summary" / "DecisionRecordSheet.tsx")
@@ -470,7 +471,7 @@ def test_the_case_docs_match_the_summary_and_the_case_facts_code():
     modules = _summary_modules()
     assert modules == {
         "ai-summary": True,
-        "next-step": False,
+        "next-step": True,
         "decision": False,
         "detection": True,
         "context": True,
@@ -478,7 +479,8 @@ def test_the_case_docs_match_the_summary_and_the_case_facts_code():
     }
     manager = _prose(CASE_MANAGER_MD)
     assert "linking to its tab" not in manager
-    assert "each with one quiet link to the tab or section that holds all of it" in manager
+    # The Decision's "View record" opens a sheet, not a tab: most modules link, not each.
+    assert "most with one quiet link to the tab or section that holds all of it" in manager
     assert "View record opens the Decision record beside the case" in manager
 
     case_detail = _text(PAGES / "CaseDetail.tsx")

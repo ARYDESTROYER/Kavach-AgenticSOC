@@ -7,8 +7,9 @@
  *
  * The case stays readable beside it; a click on the case does not close it (Close and
  * Escape do). It opens from state, so focus is placed and returned explicitly: on its title
- * when it opens, and back on "View record" when it closes (WCAG 2.4.3; Radix has no trigger
- * to return to). Opening it asks the caller for the trace the policy inputs read.
+ * when it opens, and back on "View record" when it is dismissed (WCAG 2.4.3; Radix has no
+ * trigger to return to); when another sheet, a tab or a case takes its place, focus stays
+ * where that went. Opening it asks the caller for the trace the policy inputs read.
  *
  * SECURITY (#9): every value renders as text in the composed panels. Read only (#3).
  */
@@ -17,6 +18,8 @@ import * as React from 'react';
 import type { Case, CaseRationale } from '@/lib/types';
 import type { TimelineResponse } from '@/soc/pages/CaseDetail.api';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/ui/sheet';
+
+import { CASE_SHEET_PROPS } from '../caseSheet';
 
 import { AutomationApplied } from '../AutomationApplied';
 import { DecisionCard } from '../DecisionCard';
@@ -33,6 +36,12 @@ export interface DecisionRecordSheetProps {
   timeline: TimelineResponse | null;
   /** "Open in Approvals" for a viewer who may read the queue (`proposals:read`). */
   onOpenApprovals?: () => void;
+  /**
+   * Where focus goes when the sheet closes, decided by the case (Round 17 review): back to
+   * the opener only when the sheet itself was dismissed, never when another sheet, a tab
+   * or a case took its place. Without it, focus returns to {@link returnFocusRef}.
+   */
+  onCloseFocus?: (event: Event) => void;
   /** Where focus returns when the sheet closes ("View record"). */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
@@ -45,6 +54,7 @@ export function DecisionRecordSheet({
   timeline,
   onOpenApprovals,
   returnFocusRef,
+  onCloseFocus,
 }: DecisionRecordSheetProps) {
   const titleRef = React.useRef<HTMLHeadingElement | null>(null);
   const automation = Array.isArray(caseData?.automation_actions) ? caseData.automation_actions.length : 0;
@@ -55,12 +65,17 @@ export function DecisionRecordSheet({
         size="default"
         className="overflow-y-auto p-5 sm:max-w-[34rem]"
         data-testid="summary-decision-record"
+        {...CASE_SHEET_PROPS}
         onInteractOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           titleRef.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
+          if (onCloseFocus) {
+            onCloseFocus(event);
+            return;
+          }
           const target = returnFocusRef?.current;
           if (target && target.isConnected) {
             event.preventDefault();

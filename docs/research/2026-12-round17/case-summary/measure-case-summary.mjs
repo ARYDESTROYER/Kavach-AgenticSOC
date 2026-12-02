@@ -11,8 +11,10 @@
  *   1440x900            queue open, the case facts column shown (A2: the bottoms of the
  *                       Decision and the Detection at or above 900; Decision and Detection
  *                       share one top, two columns)
- *   1440x900-folded     queue folded with `[`, the case facts hidden (A3: Decision,
- *                       Detection and Context share one top, three columns)
+ *   1440x900-folded     queue folded with `[`, the case facts hidden (A3, as the Round 17
+ *                       review laid it out: three columns, every row filled; the Next step
+ *                       sits beside the AI summary; three cards share one top, and four
+ *                       cards take two rows, one and two columns, then two and one)
  *   390x844             a phone (A4: one column in the fixed order and scrollWidth <= 390)
  *
  * The navigation rail is collapsed first, as the 0.2.0 reference screenshots have it. Each

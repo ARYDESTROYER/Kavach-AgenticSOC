@@ -1,6 +1,7 @@
 /**
- * DetectionModule: what the source said (Round 17, orchestrator D1). The trigger sentence
- * (three lines at most, the whole sentence in its title), then the Entity row (value, Copy,
+ * DetectionModule: what the source said (Round 17, orchestrator D1). How the detection fired
+ * (from the trigger's fields; an older trigger's stored sentence, three lines at most, the
+ * whole sentence in its title), then the Entity row (value, Copy,
  * Ask AI and the scope words Evidence uses) and the Events row (a raw count and two recorded
  * times). No Rule or Source rows: the rule is the case title's and both are the inspector's.
  */
@@ -29,7 +30,7 @@ const CASE = {
 } as unknown as Case;
 
 describe('DetectionModule', () => {
-  it('leads with the trigger sentence, clamped, with the whole sentence in its title', () => {
+  it('reads an older trigger by its stored sentence, clamped, with the whole sentence in its title', () => {
     render(<DetectionModule c={CASE} />);
     const trigger = screen.getByTestId('summary-trigger');
     expect(trigger).toHaveTextContent('40 failed logins in 2 minutes from one address.');
@@ -79,11 +80,50 @@ describe('DetectionModule', () => {
     expect(onOpenEntities).toHaveBeenCalledTimes(1);
   });
 
-  it('hides a row with no value, and says so when no reason sentence was recorded', () => {
+  it('hides a row with no value, and leaves the lead out when the detection recorded none (Round 17 review)', () => {
     render(<DetectionModule c={{ case_id: 'c2', member_event_keys: ['k1'] } as unknown as Case} />);
-    expect(screen.getByTestId('summary-trigger')).toHaveTextContent('The detection recorded no reason sentence.');
+    expect(screen.queryByTestId('summary-trigger')).toBeNull();
+    expect(screen.getByTestId('summary-detection')).not.toHaveTextContent(/reason sentence|recorded no/i);
     expect(screen.queryByTestId('summary-entity')).toBeNull();
     expect(screen.getByTestId('summary-events')).toHaveTextContent(/^1 event$/);
+  });
+
+  it('leads with how the detection fired, never the rule, the entity or the internal phrase (Round 17 review)', () => {
+    const trigger = {
+      rule_value: 'LP-ES-RISK-0099',
+      mode: 'every',
+      n: 1,
+      window_seconds: 120,
+      observed_count: 6,
+      entity: 'ip:192.0.2.62',
+      severity_min: 50,
+      severity_max: 50,
+      sentence: "'LP-ES-RISK-0099' event from ip 192.0.2.62 (rule configured to investigate every occurrence); severity 50\u201350",
+    };
+    render(
+      <DetectionModule
+        c={{ ...CASE, entity: { type: 'ip', value: '192.0.2.62' }, trigger_reason: trigger } as unknown as Case}
+      />,
+    );
+    const lead = screen.getByTestId('summary-trigger');
+    expect(lead).toHaveTextContent(/^Every occurrence is investigated · severity 50$/);
+    expect(lead).not.toHaveTextContent(/LP-ES-RISK|192\.0\.2\.62|rule configured/);
+    // The entity shows once, in its own row.
+    expect(screen.getByTestId('summary-detection').textContent?.match(/192\.0\.2\.62/g)).toHaveLength(1);
+  });
+
+  it('marks the Entity label as a link with an arrow, as every other Summary link is', () => {
+    render(<DetectionModule c={CASE} onOpenEntities={vi.fn()} />);
+    const link = screen.getByTestId('summary-entity-link');
+    expect(link.querySelector('svg')).not.toBeNull();
+    expect(link).toHaveAccessibleName('Entity, open Entities on Evidence');
+  });
+
+  it('puts the Entity and Events rows side by side when the module is wide', () => {
+    render(<DetectionModule c={CASE} />);
+    expect(screen.getByTestId('summary-detection-rows').className).toContain(
+      '@[34rem]/detection:grid-cols-[4.5rem_minmax(0,1fr)_4.5rem_minmax(0,1fr)]',
+    );
   });
 
   it('renders only when the source said something', () => {

@@ -191,6 +191,7 @@ import {
   type QueueSort,
 } from './casedetail/queue';
 import { shortcutBlocked } from './casedetail/keyboard';
+import { blockingDialogOpen } from './casedetail/caseSheet';
 
 const ANY_SEVERITY = '__any_severity__';
 const ANY_STATUS = '__any_status__';
@@ -2193,7 +2194,9 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || shortcutBlocked(event)) return;
-      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      // A modal dialog or palette owns the keyboard; the case's own side sheets (the
+      // Summary's Decision record, the review, the facts sheet) do not (Round 17 review).
+      if (blockingDialogOpen()) return;
       // A key a control already handled (the strip's own arrows) is not a page shortcut.
       const handled = event.defaultPrevented;
       if (event.key === '/') {

@@ -36,6 +36,8 @@ export const PANEL_MUTED_TEXT_AXES: string[];
 export const PANEL_SEPARATION: number;
 /** Round 17: the provenance icon tokens measured on the panel and its hovered row (3:1). */
 export const PANEL_ICON_AXES: string[];
+/** Round 17 review: the text tokens the case's side sheets draw flat on `--card` (4.5:1). */
+export const SHEET_TEXT_AXES: string[];
 /** The floor for the panel's muted step against the panel. */
 export const PANEL_MUTED_SEPARATION: number;
 /** The floor for the in-panel hover (and the selected wash) against the panel. */

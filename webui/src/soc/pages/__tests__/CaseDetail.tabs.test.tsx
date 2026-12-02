@@ -143,7 +143,8 @@ describe('CaseDetail: the six-tab shell (Round 16, D8)', () => {
       'rationale={rationale}',
       'policy={verdictPolicy}',
       'reviewPending={layout.startReview}',
-      'onOpenTab={setTab}',
+      // A module's tab link gives focus to the selected tab (Round 17 review).
+      'onOpenTab={openTabFromSummary}',
       'onOpenSection={openTabSection}',
       'triageMitre={triageMitre}',
       'aiRun={aiRun}',
@@ -159,7 +160,7 @@ describe('CaseDetail: the six-tab shell (Round 16, D8)', () => {
     expect(content).not.toContain('<DecisionCard');
 
     const record = slice(src, '<DecisionRecordSheet', '/>');
-    for (const prop of ["open={summarySheet === 'decision'}", 'timeline={timeline}', 'rationale={rationale}', 'returnFocusRef={summarySheetOpenerRef}']) {
+    for (const prop of ["open={summarySheet === 'decision'}", 'timeline={timeline}', 'rationale={rationale}', 'returnFocusRef={summarySheetOpenerRef}', 'onCloseFocus={summarySheetCloseFocus}']) {
       expect(record, `the decision record should receive ${prop}`).toContain(prop);
     }
     const story = slice(src, '<BuildStorySheet', '/>');
@@ -167,7 +168,8 @@ describe('CaseDetail: the six-tab shell (Round 16, D8)', () => {
       "open={summarySheet === 'story' && Boolean(c && shownIsCurrent)}",
       'stages={stages}',
       'onRetryStages={loadStages}',
-      "onOpenInvestigation={() => setTab('investigation')}",
+      "onOpenInvestigation={() => openTabFromSummary('investigation')}",
+      'onCloseFocus={summarySheetCloseFocus}',
       'returnFocusRef={summarySheetOpenerRef}',
     ]) {
       expect(story, `the build story should receive ${prop}`).toContain(prop);

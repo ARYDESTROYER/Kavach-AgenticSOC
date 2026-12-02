@@ -1,30 +1,35 @@
 /**
- * DecisionCard: the SINGLE, most-prominent, pinned deterministic-decision card
- * (Round-7 #9a / DESIGN_DIRECTION "3-lane separation").
+ * DecisionCard: the deterministic decision record (Round-7 #9a), shown in the Summary's
+ * Decision record sheet since Round 17.
  *
- * This is the DETERMINISTIC DECISION lane made visible: the authority for whether a
- * case closes / escalates is `case_manager.decide()` (#3), evaluated against the
- * operator-configured AutoClosePolicy, never raw model output. This card pins that
- * result at the end of the case story: the verdict / status / confidence inputs, WHO
- * the recorded decider was (a human analyst vs the Automated pipeline), the exact
- * matched policy clause (thresholds `decide()` compared against), the deterministic
- * rationale string, and the FP objection window when one is pending.
+ * The authority for whether a case closes or escalates is `case_manager.decide()` (#3),
+ * evaluated against the operator-configured AutoClosePolicy, never raw model output. The
+ * record shows what the code compared: the verdict, confidence and risk inputs, what the
+ * decision did at the time, the exact matched policy clause (the thresholds `decide()`
+ * compared against), the deterministic rationale string, and the objection window while
+ * it is open.
  *
- * Round 16 (research explainability D1, D8): the card shows the RECORDED decision: the
- * case's own status, decider and objection window, or the decision span's when it says
- * it reports the recorded decision (`source: "recorded"`). A span of an older build is a
- * read-time re-run of `decide()` with today's policy, so it never supplies the outcome,
- * the decider or a fresh objection window here. The thresholds come from the gate
- * recorded at decision time when the span carries one, otherwise from today's policy
- * clause, labelled "thresholds not recorded". Both auto-close conditions are stated with
- * their numbers, and a "policy changed since" note appears when today's policy differs.
+ * Round 16 (research explainability D1, D8): it shows the RECORDED decision: the
+ * decision span's status and decider when the span says it reports the recorded decision
+ * (`source: "recorded"`). A span of an older build is a read-time re-run of `decide()`
+ * with today's policy, so it never supplies the outcome, the decider or a fresh objection
+ * window here. The thresholds come from the gate recorded at decision time when the span
+ * carries one, otherwise from today's policy clause, labelled "thresholds not recorded".
+ * Both auto-close conditions are stated with their numbers, and a "policy changed since"
+ * note appears when today's policy differs.
  *
- * SECURITY (#9): the deterministic rationale + any status/verdict tokens are our own
+ * Round 17 (review): a flat label and value list on the sheet's own background, no tinted
+ * card, chips or accent border, so every value reads at full contrast and wraps rather
+ * than being cut. What the decision did is labelled "At decision time", never shown as a
+ * live status (the header has the case's current status). Who settled the case is the
+ * Summary Decision module's tag, so it is not repeated here.
+ *
+ * SECURITY (#9): the deterministic rationale and any status or verdict tokens are our own
  * or backend-derived controlled strings, rendered as PLAIN text nodes only, never
- * markup, never an href/CSS value. This card only READS; it never decides or mutates.
+ * markup, never an href or CSS value. This record only READS; it never decides or mutates.
  */
 import * as React from 'react';
-import { AlertTriangle, GitBranch, Lock, ShieldCheck, User } from 'lucide-react';
+import { GitBranch, Lock } from 'lucide-react';
 
 import type { Case, CaseRationale } from '@/lib/types';
 import type { DecisionPayload, TimelineResponse, TraceSpan } from '@/soc/pages/CaseDetail.api';
@@ -41,20 +46,8 @@ import {
   type DecisionThresholds,
 } from '@/lib/explain/decision';
 
-import { Badge } from '@/ui/badge';
-import {
-  AutoClosedBadge,
-  ConfidenceBadge,
-  StatusBadge,
-  VerdictBadge,
-  isAutoClosedByAI,
-} from '@/soc/components/badges';
+import { isAutoClosedByAI } from '@/soc/components/badges';
 import { decisionPayload } from '@/soc/components/TraceTimeline';
-// motion.dev (lazy, part of the CaseDetail chunk, under its MotionProvider): the
-// restrained "verdict lands" one-shot that reinforces the #3 "computed, not guessed"
-// trust story. Reduced motion (MotionConfig reducedMotion="user") drops the scale,
-// keeps the fade, never a loop.
-import { motion, verdictLandVariants } from '@/soc/components/motion';
 
 /* ------------------------------------------------------------------ helpers -- */
 
@@ -68,17 +61,11 @@ function terminalDecisionSpan(timeline: TimelineResponse | null): TraceSpan | nu
 /** The decision owner that means "an operator's rule-level declaration closed this". */
 const ANALYST_POLICY = 'analyst_policy';
 
-/** Who the recorded decider was: a human analyst vs the automated pipeline.
- *
- *  `analyst_policy` is checked FIRST and explicitly: it contains the substring
- *  "analyst", so the generic heuristic below would credit a person for a case no
- *  person ever worked. It is an operator's rule-level declaration applied
- *  deterministically, which is neither human case work nor agent judgement. */
-function decidedBy(decisionBy?: string | null): { text: string; isHuman: boolean } {
-  const d = (decisionBy || '').toLowerCase().trim();
-  if (d === ANALYST_POLICY) return { text: 'Analyst policy', isHuman: false };
-  const isHuman = d.includes('human') || d.includes('analyst') || d.includes('operator');
-  return { text: decisionBy ? humanizeToken(decisionBy) : 'Automated pipeline', isHuman };
+/** True for a parseable instant still in the future (an objection window still open). */
+function isFutureInstant(iso?: string | null): boolean {
+  if (!iso) return false;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ms > Date.now();
 }
 
 /** The rule-level declaration that closed this case, when one did. */
@@ -205,15 +192,43 @@ function precedentSignal(c: Case): PrecedentSignalView | null {
 
 /* --------------------------------------------------------------- clause row -- */
 
-/** One label/value pair inside the decision-inputs grid. `value` is controlled text. */
-const Fact: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="rounded-md border border-border bg-card px-2.5 py-2">
-    <div className="text-xs font-medium text-muted-foreground">
-      {label}
-    </div>
-    <div className="mt-0.5 truncate font-mono text-sm text-foreground">{value}</div>
-  </div>
+/**
+ * One label and value of the decision record, on the sheet's background (no tile, so the
+ * value is never cut: it wraps). `value` is controlled text.
+ */
+const Fact: React.FC<{ label: string; value: string; mono?: boolean; testId?: string }> = ({ label, value, mono, testId }) => (
+  <>
+    <dt className="text-muted-foreground">{label}</dt>
+    <dd className={cn('min-w-0 break-words text-foreground', mono && 'font-mono tabular-nums')} data-testid={testId}>
+      {value}
+    </dd>
+  </>
 );
+
+/** Words for what the code did at decision time (the recorded status and decider). */
+const AT_DECISION: Record<string, string> = {
+  needs_human: 'Sent to an analyst',
+  escalated: 'Sent to an analyst and escalated',
+  closed: 'Closed automatically',
+  resolved: 'Resolved automatically',
+};
+
+/**
+ * What the recorded decision did, in words ("Sent to an analyst and escalated"), or null
+ * when the decision recorded no status. A close the decider recorded as a person's or an
+ * operator policy's says so. Our own words from enum tokens (#9).
+ */
+function outcomeAtDecision(status: unknown, decisionBy: unknown, escalate: boolean): string | null {
+  const s = String(status ?? '').toLowerCase().trim();
+  if (!s) return null;
+  const by = String(decisionBy ?? '').toLowerCase().trim();
+  if ((s === 'closed' || s === 'resolved') && by === ANALYST_POLICY) return 'Closed by an analyst policy';
+  if ((s === 'closed' || s === 'resolved') && (by === 'analyst' || by === 'human')) {
+    return s === 'resolved' ? 'Resolved by an analyst' : 'Closed by an analyst';
+  }
+  if (s === 'needs_human' && escalate) return AT_DECISION.escalated;
+  return Object.prototype.hasOwnProperty.call(AT_DECISION, s) ? AT_DECISION[s] : humanizeToken(s);
+}
 
 /* --------------------------------------------------------------- component -- */
 
@@ -261,7 +276,6 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({ c, rationale, timeli
   const riskScore = typeof gate?.risk_score === 'number' ? gate.risk_score : c.risk_score;
   const status = (recordedSpan ? reading?.status : null) ?? c.status ?? rationale?.status;
   const decisionByRaw = (recordedSpan ? reading?.decisionBy : null) ?? c.decision_by ?? rationale?.decision_by;
-  const decider = decidedBy(decisionByRaw);
   const escalate = recordedSpan ? d.escalate === true : String(status || '').toLowerCase() === 'escalated';
 
   // The DETERMINISTIC rationale string (our own / backend copy): plain text (#9). The
@@ -312,173 +326,78 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({ c, rationale, timeli
   const autoClosable = thresholds?.enabled ?? clause?.auto_closable;
   const codeNote = thresholds?.note ?? clause?.note ?? null;
 
+  // What the code did, at decision time (from the recorded decision only: the case's
+  // current status may since have changed, and the header shows that).
+  const atDecision = recordedSpan
+    ? outcomeAtDecision(reading?.status, decisionByRaw, escalate)
+    : policyRules.length
+      ? 'Closed by an analyst policy'
+      : null;
+  const objectionOpen = isFutureInstant(objectionWindow);
+
   return (
-    <section
-      aria-label="Deterministic decision"
-      data-testid="decision-card"
-      className="relative overflow-hidden rounded-xl border-2 border-low/40 bg-low/5 p-5"
-    >
-      {/* Left authority accent so the pinned card reads as the decision lane. */}
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-low" />
-
-      {/* ----------------------------------------------------------- header */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-low/50 bg-low/15"
-          aria-hidden
-        >
-          <ShieldCheck className="h-4 w-4 text-low" />
-        </span>
-        <div className="mr-auto">
-          <h3 className="text-sm font-semibold text-foreground">Deterministic decision</h3>
-          <p className="text-xs text-muted-foreground">The close or escalate authority</p>
-        </div>
-        {/* Routing authority, not the closer: a person may still have closed the case
-            (shown under "Decided by"), so the badge never reads as a contradiction. */}
-        <Badge variant="success" className="gap-1" title="The deterministic case policy routed this case">
-          <Lock className="h-3 w-3" />
-          Routed by <span className="font-mono">case_manager</span>
-        </Badge>
-        {escalate ? (
-          <Badge variant="high" className="gap-1">
-            <AlertTriangle className="h-3 w-3" />
-            Escalate
-          </Badge>
-        ) : null}
-        <AutoClosedBadge
-          status={status}
-          decisionBy={decisionByRaw}
-          objectionWindowExpiresAt={objectionWindow}
-          showObjection
-        />
-        {policyRules.length ? (
-          <Badge variant="info" className="gap-1">
-            <Lock className="h-3 w-3" />
-            Closed by analyst policy
-          </Badge>
-        ) : null}
-      </div>
-
-      {/* An operator's rule-level declaration closed this with NO model call, so the
-          usual verdict/confidence story below does not apply. Say so plainly rather
-          than showing an empty verdict the reader has to interpret. */}
-      {policyRules.length ? (
-        <p className="mt-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-          {`Closed by an operator declaration that ${policyRules.join(', ')} is benign in this
-            environment. No investigation ran and no model was called, so there is no verdict
-            or confidence to report. Revoke the declaration in Detection & Rules to resume
-            investigating this detection.`}
-        </p>
-      ) : null}
-
-      {/* Why a close leaned on institutional history: auditable and reversible. */}
-      {precedent?.qualifies ? (
-        <p className="mt-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-          {`Analyst-confirmed precedent was promoted for this investigation:
-            ${precedent.confirmed_false_positive ?? 0} prior confirmed-benign outcome(s) for
-            this exact detection rule were supplied to the investigator as evidence. The
-            verdict remained the model's and the close/escalate decision remained the
-            deterministic policy's.`}
-        </p>
-      ) : null}
-
-      {/* The precedent facts behind the decision, always (data-visibility R9). */}
-      <p className="mt-3 text-xs text-muted-foreground" data-testid="decision-precedent">
-        <ExplainTrigger explanation={precedentExplanation(precedent)}>{precedentLine(precedent)}</ExplainTrigger>
-      </p>
-
-      {/* ------------------------------------------------ outcome badge row */}
-      {/* "Verdict lands": a one-shot scale-settle on mount (never a loop). */}
-      <motion.div
-        className="mt-3 flex flex-wrap items-center gap-2"
-        variants={verdictLandVariants}
-        initial="hidden"
-        animate="show"
+    <section aria-label="Deterministic decision" data-testid="decision-card" className="space-y-4 text-sm">
+      {/* The inputs decide() compared, as a flat list on the sheet's own background: no
+          tinted card and no chips, so every value reads at full contrast and nothing is
+          cut (Round 17 review). */}
+      <dl
+        className="grid grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)] gap-x-4 gap-y-2"
+        data-testid="decision-inputs"
       >
-        <VerdictBadge verdict={verdict} />
-        <StatusBadge status={status} />
-        {typeof confidence === 'number' ? <ConfidenceBadge confidence={confidence} /> : null}
-        <Badge variant={decider.isHuman ? 'success' : 'info'} className="gap-1">
-          <User className="h-3 w-3" />
-          Decided by {decider.isHuman ? decider.text : 'Automated'}
-        </Badge>
-      </motion.div>
-
-      <p className="mt-3 text-xs text-muted-foreground">
-        The close / escalate decision is made by deterministic code against the operator-
-        configured auto-close policy, never by raw model output.
-      </p>
-
-      {/* --------------------------------------- the exact decide() inputs */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {atDecision ? <Fact label="At decision time" value={atDecision} testId="decision-at-time" /> : null}
         <Fact label="Verdict" value={verdict ? humanizeToken(verdict) : DASH} />
         <Fact
           label="Confidence"
           value={typeof confidence === 'number' ? `${Math.round((confidence <= 1 ? confidence * 100 : confidence))}%` : DASH}
         />
-        <Fact
-          label="Risk score"
-          value={typeof riskScore === 'number' ? `${displayScore(riskScore)}/100` : DASH}
-        />
-        <Fact label="Result" value={status ? humanizeToken(status) : DASH} />
-      </div>
+        <Fact label="Risk score" value={typeof riskScore === 'number' ? `${displayScore(riskScore)}/100` : DASH} />
+      </dl>
 
       {/* ---------------------------------- the matched AutoClosePolicy clause */}
       {runFailed ? (
-        <p
-          className="mt-3 rounded-lg border border-border bg-card p-3 text-xs text-foreground/90"
-          data-testid="decision-run-failed"
-        >
+        <p className="text-foreground" data-testid="decision-run-failed">
           {FAILED_RUN_SENTENCE} No auto-close policy was evaluated for this run.
         </p>
       ) : thresholds || clause ? (
-        <div className="mt-3 rounded-lg border border-border bg-card p-3" data-testid="decision-clause">
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <GitBranch className="h-3 w-3" />
-            Policy clause evaluated
-            <span className="font-normal" data-testid="decision-clause-basis">
+        <div className="space-y-2 border-t border-border/60 pt-4" data-testid="decision-clause">
+          <div className="space-y-0.5 text-xs text-muted-foreground">
+            <p className="flex items-center gap-1.5">
+              <GitBranch className="h-3 w-3" aria-hidden />
+              <span className="font-medium">Policy clause evaluated</span>
+            </p>
+            {/* Its own line, so a narrow sheet never wraps a separator to the start of a line. */}
+            <p data-testid="decision-clause-basis">
               {recordedThresholds
-                ? '· as recorded at decision time'
-                : "· today's policy: the thresholds were not recorded for this decision"}
-            </span>
+                ? 'Thresholds as recorded at decision time.'
+                : "Today's policy: the thresholds were not recorded for this decision."}
+            </p>
           </div>
           {codeNote ? (
             /* TRUSTED policy note (our own copy): plain text node. */
-            <p className="text-xs text-foreground/90">{codeNote}</p>
+            <p className="text-foreground">{codeNote}</p>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <span className="text-muted-foreground">
-                class{' '}
-                <span className="font-mono text-foreground">
-                  {verdictText ? humanizeToken(verdictText) : clause?.verdict_class ? humanizeToken(clause.verdict_class) : DASH}
-                </span>
-              </span>
-              <span className="text-muted-foreground">
-                auto-close{' '}
-                <span className={cn('font-medium', autoClosable ? 'text-success' : 'text-high')}>
-                  {autoClosable ? 'eligible' : 'off'}
-                </span>
-              </span>
+            <dl className="grid grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)] gap-x-4 gap-y-2">
+              <Fact
+                label="Verdict class"
+                value={verdictText ? humanizeToken(verdictText) : clause?.verdict_class ? humanizeToken(clause.verdict_class) : DASH}
+              />
+              <Fact label="Auto-close" value={autoClosable ? 'On for this verdict' : 'Off for this verdict'} testId="decision-auto-close-state" />
               {typeof thresholds?.min_confidence === 'number' ? (
-                <span className="text-muted-foreground">
-                  min-conf <span className="font-mono text-foreground">{thresholds.min_confidence}</span>
-                </span>
+                <Fact label="Confidence bar" value={String(thresholds.min_confidence)} mono />
               ) : null}
               {typeof thresholds?.max_risk_score === 'number' ? (
-                <span className="text-muted-foreground">
-                  max-risk <span className="font-mono text-foreground">{thresholds.max_risk_score}</span>
-                </span>
+                <Fact label="Risk ceiling" value={String(thresholds.max_risk_score)} mono />
               ) : null}
-            </div>
+            </dl>
           )}
           {/* Both auto-close conditions with their numbers (D8), never half of the predicate. */}
           {comparison ? (
-            <p className="mt-2 text-xs text-foreground/90" data-testid="decision-conditions">
+            <p className="text-foreground" data-testid="decision-conditions">
               {comparisonSentence(comparison)}
             </p>
           ) : null}
           {policyChanged ? (
-            <p className="mt-2 text-xs text-warning-text" role="note" data-testid="decision-policy-changed">
+            <p className="text-warning-text" role="note" data-testid="decision-policy-changed">
               {todayComparison
                 ? `The auto-close policy changed since this decision. ${comparisonSentence(todayComparison, 'current')}`
                 : 'The auto-close policy changed since this decision. The values above are the ones in force at the time.'}
@@ -487,18 +406,53 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({ c, rationale, timeli
         </div>
       ) : null}
 
+      {/* An operator's rule-level declaration closed this with NO model call, so the usual
+          verdict and confidence story does not apply. */}
+      {policyRules.length ? (
+        <p className="text-muted-foreground" data-testid="decision-analyst-policy">
+          {`Closed by an operator declaration that ${policyRules.join(', ')} is benign in this environment. No investigation ran and no model was called, so there is no verdict or confidence to report. Revoke the declaration in Detection & Rules to resume investigating this detection.`}
+        </p>
+      ) : null}
+
+      {/* Why a close leaned on institutional history: auditable and reversible. */}
+      {precedent?.qualifies ? (
+        <p className="text-muted-foreground">
+          {`Analyst-confirmed precedent was promoted for this investigation: ${precedent.confirmed_false_positive ?? 0} prior confirmed-benign outcome(s) for this exact detection rule were supplied to the investigator as evidence. The verdict remained the model's and the close or escalate decision remained the deterministic policy's.`}
+        </p>
+      ) : null}
+
+      {/* The precedent facts behind the decision, always (data-visibility R9). */}
+      <p className="text-xs text-muted-foreground" data-testid="decision-precedent">
+        <ExplainTrigger explanation={precedentExplanation(precedent)}>{precedentLine(precedent)}</ExplainTrigger>
+      </p>
+
       {/* ------------------------------------------ deterministic rationale */}
       {rationaleText ? (
-        /* Controlled deterministic prose: plain text (#9). */
-        <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/90">{rationaleText}</p>
+        <div className="space-y-1 border-t border-border/60 pt-4">
+          <p className="text-xs font-medium text-muted-foreground">Recorded rationale</p>
+          {/* Controlled deterministic prose: plain text (#9). */}
+          <p className="whitespace-pre-wrap break-words text-foreground" data-testid="decision-rationale">
+            {rationaleText}
+          </p>
+        </div>
       ) : null}
 
       {/* ------------------------------------------------- objection window */}
-      {objectionWindow && !autoClosed ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Objection window open until {formatTimestamp(objectionWindow)}.
+      {objectionOpen ? (
+        <p className="text-xs text-muted-foreground" data-testid="decision-objection">
+          {autoClosed
+            ? `Closed automatically; a person can reopen it until ${formatTimestamp(objectionWindow)}.`
+            : `Objection window open until ${formatTimestamp(objectionWindow)}.`}
         </p>
       ) : null}
+
+      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>
+          The close or escalate decision is made by deterministic code against the operator-configured auto-close
+          policy, never by raw model output.
+        </span>
+      </p>
     </section>
   );
 };

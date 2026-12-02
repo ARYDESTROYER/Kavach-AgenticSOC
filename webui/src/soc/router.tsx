@@ -228,12 +228,15 @@ function hashKeys(page: PageId): Readonly<Record<string, Check>> {
   // page renders (./case-tabs): the audit log's "Open case trace" opens `investigation`,
   // a case-chat toast `chat`. A retired tab id (`timeline`, `threat`) is accepted too and
   // rewritten by {@link redirectRoute} to Evidence, and `summary` to `overview` (Round 17).
-  // `review` is the auto-close review queue (Round 15).
+  // `section` asks the case to scroll to one section of a closed set (`entities`,
+  // `threat-context`, ...): the tab it is on opens (Round 17). `review` is the auto-close
+  // review queue (Round 15).
   if (page === 'case_manager') {
     return {
       caseId: isSafeCaseId,
       closedBy: re(/^(agent|analyst|analyst_policy|system)$/),
       tab: (value) => isCaseTab(value) || hasOwn(LEGACY_CASE_TABS, value) || hasOwn(CASE_TAB_ALIASES, value),
+      section: (value) => hasOwn(CASE_SECTION_TABS, value),
       review: re(/^(pending|completed|disagreed|expired)$/),
     };
   }

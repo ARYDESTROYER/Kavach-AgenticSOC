@@ -6,12 +6,12 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-11-26
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-02
 - **Round 17 (newest, 2026-12):** in progress on `claude/round17` (from `2e5f1835` on
   `Testing`), built as separate packages, each independently reviewed. The first, the case
   Summary tab, replaces the Brief: the AI summary leads, then the runbook's next step, the
-  Decision, the Detection, the Context and a short Timeline, each on a calm panel with one
-  link to the tab that holds the rest, and the Decision record and how the case was built
+  Decision, the Detection, the Context and a short Timeline, each on a calm panel, most
+  linking to where the rest lives, and the Decision record and how the case was built
   open in sheets beside the case. Its measurement script is in
   `docs/research/2026-12-round17/case-summary/`; see the Round 17 bullet in `AGENTS.md`.
 - **Round 16 (2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
@@ -32,7 +32,7 @@
     open_case_exists`). A per-case write lock keeps a person's change and an AI run from
     erasing each other. One EventSource per page carries every live update.
   - **A segregated Case Manager.** No page header; `[` folds the queue; a counted empty pane;
-    six case tabs, one lane each (Brief, renamed Summary in Round 17, Evidence, AI
+    six case tabs, one lane each (Brief (renamed Summary in Round 17), Evidence, AI
     investigation, Response, Activity and Chat on Alt+1 to Alt+6; Alt+2, Alt+4 and Alt+5
     changed meaning); a 118 px header with one
     meta strip; and the case facts inspector (`]`) in place of the facts rail.

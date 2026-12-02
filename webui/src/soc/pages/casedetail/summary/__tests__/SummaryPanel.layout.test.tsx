@@ -3,8 +3,9 @@
  *
  *   - The grid follows the case pane through `@container/summary`, never the viewport:
  *     one column, two from a 36rem pane, three from 64rem.
- *   - DOM order is the fixed module order; the AI summary and the Next step take the whole
- *     row; the last module of an unfinished row fills it, so no absence leaves a hole.
+ *   - DOM order is the fixed module order; at two columns the AI summary and the Next step
+ *     take the whole row; at three the Next step sits beside the hero and no other module
+ *     spans a whole wide band; no absence leaves a hole.
  *   - Module titles are `h3`; the modules are the design system's Panel, never a Card.
  *   - Every number on the Summary is either a raw count, a recorded time, an id or quoted
  *     data (`data-summary-value`), or sits inside an explain trigger.
@@ -110,17 +111,24 @@ describe('the Summary grid', () => {
     expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl|2xl):/);
   });
 
-  it('renders the modules in the fixed order, the hero and the next step across the row', () => {
+  it('renders the modules in the fixed order, the Next step beside the hero at three columns', () => {
     renderSummary();
     expect(moduleIds()).toEqual(['ai-summary', 'next-step', 'decision', 'detection', 'context', 'timeline']);
-    for (const id of ['ai-summary', 'next-step']) {
-      expect(classOf(id)).toContain('@[36rem]/summary:col-span-2');
-      expect(classOf(id)).toContain('@[64rem]/summary:col-span-3');
-    }
-    // Four cards: two full rows at two columns, and the Timeline across the second row at three.
+    // Two columns: the hero and the Next step each take the row. Three: the hero takes two
+    // columns and the Next step the third, as the right-hand widget of an incident overview.
+    for (const id of ['ai-summary', 'next-step']) expect(classOf(id)).toContain('@[36rem]/summary:col-span-2');
+    expect(classOf('ai-summary')).not.toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('next-step')).toContain('@[64rem]/summary:col-span-1');
+    // Four cards: two rows of two at two columns; at three no card spans the whole row.
     expect(classOf('decision')).not.toContain('col-span');
-    expect(classOf('timeline')).toContain('@[64rem]/summary:col-span-3');
-    expect(classOf('timeline')).not.toContain('@[36rem]/summary:col-span-2');
+    expect(classOf('detection')).toContain('@[64rem]/summary:col-span-2');
+    expect(classOf('context')).toContain('@[64rem]/summary:col-span-2');
+    expect(classOf('timeline')).not.toContain('col-span');
+  });
+
+  it('gives the hero the whole row when there is no Next step', () => {
+    renderSummary(FULL, { runbookRun: null });
+    expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-3');
   });
 
   it('closes the hole a missing Context leaves', () => {

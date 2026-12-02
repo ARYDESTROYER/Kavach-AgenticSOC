@@ -77,13 +77,13 @@ In a case:
    runbook is attached to an open case, **Next step** names its next required step.
    **Decision** gives what decided the case, the auto-close reading and the authority
    sentence; **View record** opens the policy inputs and any automation applied beside
-   the case. **Detection** says why the detection fired, with the primary entity and the
+   the case. **Detection** says how the detection fired, with the primary entity and the
    events. **Context** lists the MITRE ATT&CK techniques and the related cases, when
-   there are any, and **Timeline** tells the case in five rows. Recorded risk factors are
+   there are any, and **Timeline** tells the case in at most five rows. Recorded risk factors are
    in the case facts' **Signal** section, visualized without inventing factors that are
    not stored.
-2. **How this case was built**, opened from the foot of the Summary's Timeline (the
-   former Timeline tab), shows when the six pipeline stages occurred in a side sheet. The visible labels are Input,
+2. **How this case was built**, opened from the foot of the Summary's Timeline in a side
+   sheet (the former Timeline tab), shows when the six pipeline stages occurred. The visible labels are Input,
    Correlate, Risk Assigned, Triage, Investigate, and Decision. Expanding **Risk
    Assigned** shows the arithmetic with the weights in force when the case was scored and
    the event count of its scoring run; a case that later gained events keeps the count it
@@ -101,7 +101,8 @@ In a case:
    (below), **Related cases**, and the signature's anomaly baseline when it has one.
 4. **AI investigation** shows the **AI assessment** (the model's reasoning, what it found
    and ruled out, the reproduction query, and the full assessment evidence one click
-   away), the detailed **Investigation inputs** (the memory consulted, RAG knowledge
+   away), the action the AI recommended (**Recommended action** while the case is open,
+   **Recommended at triage** once it ended), the detailed **Investigation inputs** (the memory consulted, RAG knowledge
    retrieved, runbook references retrieved, the Published runbook whose guidance the
    investigator received with its version, and the platform threshold-tuning snapshot
    for the latest run), the optional full trace, and earlier gradings of the AI. The

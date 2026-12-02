@@ -1554,16 +1554,16 @@ class DemoMockProvider(MockProvider):
                       if verdict == "TRUE_POSITIVE"
                       else "Analyst review required (impossible to auto-close)."
                       if verdict == "NEEDS_HUMAN" else "No action required.")
-            # The verdict in the console's words, never the raw enum or an em dash.
-            words = {"TRUE_POSITIVE": "true positive", "FALSE_POSITIVE": "false positive",
-                     "NEEDS_HUMAN": "needs human review"}.get(verdict, verdict.replace("_", " ").lower())
-            summary = f"Demo storyline '{story.name}': {words}."
+            # The plain reading (Round 17): what happened and what was found, never the
+            # raw enum, an em dash or the verdict word, which the case header carries.
+            summary = story.reading or f"Demo storyline '{story.name}'."
         else:
             # Benign baseline → a CONFIDENT false positive so it flows through the
             # REAL decide() against the sandboxed policy.
             verdict, confidence, mitre = "FALSE_POSITIVE", 0.97, []
             action = "Benign baseline activity; no action required."
-            summary = "Demo benign baseline: false positive."
+            summary = ("The activity matches this source's usual daily pattern for these hosts and accounts. "
+                       "Nothing in it points to an intrusion.")
         payload = {
             "verdict": verdict,
             "confidence": confidence,

@@ -2,15 +2,18 @@
  * The Summary's "Decision" module (Round 17; the Brief's Decision lane before it): what
  * settled the case, from the code or the person who did it, never the model (#3).
  *
- * The decision line and the auto-close reading sit in ONE explain trigger (the hover line
- * and the click panel of `DecisionExplain`), so the bar the reading names ("the 0.85
- * auto-close confidence bar") is explained where it is shown. The authority sentence is
- * said once, at the module's foot. "View record" opens the Decision record beside the case
- * (the policy inputs word for word and the automation applied after the decision); a count
- * of the automation rides on the button.
+ * The decision line (who settled the case and how: "Sent to an analyst by the case
+ * policy.", "Closed automatically by the case policy.", "Closed by meera.pillai."), what
+ * the code did before a person's close, and the auto-close reading sit in ONE explain
+ * trigger (the hover line and the click panel of `DecisionExplain`), so the bar the
+ * reading names ("the 0.85 auto-close confidence bar") is explained where it is shown. The
+ * authority sentence is said once, under it. "View record" opens the Decision record beside
+ * the case (the policy inputs word for word and the automation applied after the
+ * decision); a count of the automation rides on the button.
  *
- * The verdict, confidence, risk, status and owner are the header's and never appear here
- * (the one-home rule); the model's reading is the AI summary's (G17).
+ * The header's current verdict, confidence, risk, status, outcome and owner never appear
+ * here (the one-home rule); the model's reading is the AI summary's (G17). An automatic
+ * close is the case policy's, never the AI's (#3).
  *
  * SECURITY (#9): the decision line is our own words; a person's name is a text node. Read
  * only: nothing here decides or changes the case.
@@ -19,7 +22,6 @@ import * as React from 'react';
 import { Lock } from 'lucide-react';
 
 import type { Case, CaseRationale } from '@/lib/types';
-
 
 import { DecisionExplain } from '../explain/DecisionExplain';
 import type { FpPolicy } from '../shared';
@@ -52,7 +54,7 @@ export function DecisionModule({ c, rationale, policy, onOpenRecord, className }
   return (
     <SummaryModule id="decision" title={d.title} provenance={d.kind} className={className}>
       <div
-        className="flex min-h-0 flex-1 flex-col gap-3"
+        className="flex min-h-0 flex-col gap-3"
         data-testid="summary-decision-body"
         data-decided-by={d.decidedBy}
         data-state={undecided ? 'no-data' : undefined}
@@ -61,12 +63,18 @@ export function DecisionModule({ c, rationale, policy, onOpenRecord, className }
           <p className="text-sm text-muted-foreground" data-testid="decision-pending">
             {d.line}
           </p>
-        ) : d.line || d.autoClose ? (
+        ) : d.line || d.autoClose || d.secondary ? (
           <DecisionExplain caseRecord={c}>
             <span className="block space-y-1.5">
               {d.line ? (
-                <span data-testid="decision-line" className="block text-base font-medium text-foreground">
+                /* Our own words; a person's name in them is a text node (#9). */
+                <span data-testid="decision-line" className="block text-base text-foreground">
                   {d.line}
+                </span>
+              ) : null}
+              {d.secondary ? (
+                <span data-testid="decision-secondary" className="block text-sm text-muted-foreground">
+                  {d.secondary}
                 </span>
               ) : null}
               {d.autoClose ? (
@@ -78,14 +86,14 @@ export function DecisionModule({ c, rationale, policy, onOpenRecord, className }
           </DecisionExplain>
         ) : null}
         {d.authority || (!undecided && onOpenRecord) ? (
-          <div className="mt-auto space-y-2 pt-1">
+          <div className="space-y-2">
             {d.authority ? (
               <p data-testid="decision-authority" className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span>{d.authority}</span>
               </p>
             ) : null}
-            {/* The sheet's link sits at the module's foot, as the Timeline's does; the title
+            {/* The sheet's link sits under the decision, as the Timeline's does; the title
                 row links only to tabs. */}
             {!undecided && onOpenRecord ? (
               <button

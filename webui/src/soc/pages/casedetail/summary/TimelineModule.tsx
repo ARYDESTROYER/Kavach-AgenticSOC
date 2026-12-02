@@ -4,7 +4,9 @@
  * in the History's own words (`summaryTimeline`): consecutive events that arrived fold into
  * one row, the newest thing a person did always shows (with "The AI investigation then
  * replaced the close." when a run replaced their close), and "{n} more in Activity" says
- * what was folded. A case that spans days shows each day's date on its first row.
+ * what was folded, where it was folded. A case that spans days shows each day's date on
+ * its first row. "Times in UTC" sits quietly at the module's foot (the list's name says it
+ * too).
  *
  * Each row carries an icon tag for who produced it: the source, the code (decisions are the
  * code's, #3, whatever ran before them) or a person. "How this case was built" opens the
@@ -81,30 +83,27 @@ function Row({ row, showDate, multiDay }: { row: TimelineRow; showDate: boolean;
 }
 
 export function TimelineModule({ c, onOpenActivity, onOpenBuildStory, className }: TimelineModuleProps) {
-  const timeline = summaryTimeline(c);
-  const { rows, hidden, hiddenAfter, multiDay } = timeline;
+  const { rows, folds, multiDay } = summaryTimeline(c);
   let lastDay: string | null = null;
   const items: React.ReactNode[] = [];
+  const foldRow = (count: number, at: number) => (
+    <li key={`more-${at}`} className={cn('grid gap-x-2.5', rowCols(multiDay))} data-testid="summary-timeline-more">
+      <span aria-hidden />
+      <span aria-hidden />
+      {onOpenActivity ? (
+        <button type="button" onClick={onOpenActivity} className={cn(QUIET_LINK, 'justify-self-start')}>
+          <span data-summary-value="count">{count.toLocaleString()} more in Activity</span>
+        </button>
+      ) : (
+        <span className="text-sm text-muted-foreground" data-summary-value="count">
+          {count.toLocaleString()} more in Activity
+        </span>
+      )}
+    </li>
+  );
   rows.forEach((row, i) => {
-    if (hidden > 0 && hiddenAfter === i) {
-      items.push(
-        <li key="more" className={cn('grid gap-x-2.5', rowCols(multiDay))} data-testid="summary-timeline-more">
-          <span aria-hidden />
-          <span aria-hidden />
-          {onOpenActivity ? (
-            <button type="button" onClick={onOpenActivity} className={cn(QUIET_LINK, 'justify-self-start')}>
-              <span data-summary-value="count">
-                {hidden.toLocaleString()} more in Activity
-              </span>
-            </button>
-          ) : (
-            <span className="text-sm text-muted-foreground" data-summary-value="count">
-              {hidden.toLocaleString()} more in Activity
-            </span>
-          )}
-        </li>,
-      );
-    }
+    // Each run of folded rows sits where it happened, so the list stays oldest first.
+    for (const fold of folds) if (fold.after === i) items.push(foldRow(fold.count, i));
     const day = row.ms !== null ? utcDay(row.ms) : null;
     const showDate = multiDay && day !== null && day !== lastDay;
     if (day !== null) lastDay = day;
@@ -115,7 +114,6 @@ export function TimelineModule({ c, onOpenActivity, onOpenBuildStory, className 
     <SummaryModule
       id="timeline"
       title="Timeline"
-      caption={<span className="text-xs">UTC</span>}
       link={
         <SummaryLink onClick={onOpenActivity} shortcut="Alt+5" testId="summary-link-activity">
           All activity
@@ -123,11 +121,11 @@ export function TimelineModule({ c, onOpenActivity, onOpenBuildStory, className 
       }
       className={className}
     >
-      <ol className="space-y-2.5" aria-label="Case timeline, oldest first" data-testid="summary-timeline-rows">
+      <ol className="space-y-2.5" aria-label="Case timeline, oldest first, times in UTC" data-testid="summary-timeline-rows">
         {items}
       </ol>
-      {onOpenBuildStory ? (
-        <div className="mt-auto pt-4">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4">
+        {onOpenBuildStory ? (
           <button
             type="button"
             aria-haspopup="dialog"
@@ -137,8 +135,12 @@ export function TimelineModule({ c, onOpenActivity, onOpenBuildStory, className 
           >
             How this case was built
           </button>
-        </div>
-      ) : null}
+        ) : null}
+        {/* The time zone of the time column, said once and quietly. */}
+        <p className="ml-auto text-xs text-muted-foreground" aria-hidden data-testid="summary-timeline-zone">
+          Times in UTC
+        </p>
+      </div>
     </SummaryModule>
   );
 }

@@ -602,8 +602,9 @@ follows the case pane: the AI summary (AI), the runbook's **Next step**, the Dec
 **Decision record** sheet behind **View record**), the Detection (SIEM), the Context
 (MITRE ATT&CK techniques from the triage read, and related cases) and a five-row
 Timeline whose **How this case was built** opens the six-stage story with Risk Assigned
-and Decision in a sheet, see §11; the Summary never repeats the header's verdict,
-confidence, risk, status, outcome or owner), **Evidence**
+and Decision in a sheet, see §11; the Summary never shows the header's current verdict,
+confidence, risk, status, outcome or owner: what happened appears as Timeline events and
+the Decision says who settled the case), **Evidence**
 (`evidence`: **What happened**, entities, Threat context, related cases and the
 signature baseline), **AI investigation** (`investigation`: the AI assessment, the
 investigation inputs, the full agent trace and earlier gradings, see §11), **Response**
@@ -1238,7 +1239,7 @@ labelled as such, and warns when they do not reproduce the stored score. The Dec
 shows the decision as it was recorded, at its own time. In Case Manager, the terminal marker alone
 pulses. If the Investigate sentence already repeats the verdict/confidence chips,
 that duplicate sentence is suppressed. Use AI investigation
-to audit *how* a verdict was reached and the Decision lane to confirm the
+to audit *how* a verdict was reached and the Summary's Decision to confirm the
 close/escalate was a deterministic policy outcome; use How this case was built to see the
 sequence of events at a glance.
 

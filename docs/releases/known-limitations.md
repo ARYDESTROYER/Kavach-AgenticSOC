@@ -648,7 +648,7 @@ cases; it is not shipped.
 ### The Demo does not show every live behaviour
 
 - A change to the auto-close policy in **Settings** changes the sentence in a case's
-  Decision lane, but the Demo keeps deciding with its own policy, so the two disagree until
+  Summary Decision, but the Demo keeps deciding with its own policy, so the two disagree until
   you undo the change.
 - The Demo runs every AI investigation at once, without the investigation slots, so "AI
   queued" and the queue's notice about waiting runs never show there.

@@ -158,6 +158,13 @@ export const SIGN_IN_NON_TEXT_AXES = [
   { name: 'ring on canvas (sign-in)', fg: '--ring', bg: '--canvas' },
 ];
 
+/**
+ * Round 17 review: the case's side sheets (the Summary's Decision record, the build story,
+ * the review) draw their text flat on the sheet's own surface, `--card`, with no tinted
+ * card or badge behind it. Each text token they use is measured there (AA normal text).
+ */
+export const SHEET_TEXT_AXES = ['--foreground', '--muted-foreground', '--warning-text'];
+
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
 /** The selected fills that ink is measured on: the canvas's and the grouped panel's. */
@@ -309,6 +316,10 @@ export function checkContrast() {
     }
     for (const { name, fg, bg } of SIGN_IN_NON_TEXT_AXES) {
       push(results, theme, name, 'sign-in-nontext', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
+    }
+    // The case's side sheets: flat text on the sheet's surface (`--card`).
+    for (const t of SHEET_TEXT_AXES) {
+      push(results, theme, `${t.slice(2)} on card (case side sheet)`, 'sheet-text', AA_TEXT, resolveTokenRgb(t, map), resolveTokenRgb('--card', map));
     }
     // Bar 6: the ink a selected tab or pressed tile raises its muted text to.
     for (const t of SELECTED_TEXT_AXES) {

@@ -418,6 +418,9 @@ class Storyline:
     expected_confidence: float
     generate: Callable[[random.Random, Org, int], list[dict[str, Any]]]
     segment: str = "siem"
+    #: The Demo investigator's plain reading of one ignition (Round 17): what happened and
+    #: what was found, never the verdict word (the header carries the verdict).
+    reading: str = ""
 
 
 # Reserved RFC 5737 documentation infrastructure (LumenPay threat model).  Demo
@@ -562,22 +565,34 @@ def _insider_staging(rng: random.Random, org: Org, start: int) -> list[dict[str,
 STORYLINES: list[Storyline] = [
     Storyline("phishing_chain", "Phishing → ATO → lateral → PII exfil",
               ["T1566", "T1078", "T1021", "T1048"], Verdict.TRUE_POSITIVE, 0.93,
-              _phishing_chain, segment="siem"),
+              _phishing_chain, segment="siem",
+              reading=("A phishing email with a credential-harvesting link reached a loan officer, and a sign-in from a new "
+                       "device followed. That session moved to an internal host and copied customer records out.")),
     Storyline("sqli_webshell", "SQL injection → webshell (loan API)",
               ["T1190", "T1505.003"], Verdict.TRUE_POSITIVE, 0.90,
-              _sqli_webshell, segment="siem"),
+              _sqli_webshell, segment="siem",
+              reading=("SQL injection requests against the loan API reached the database. A web shell was written to the "
+                       "server soon after and answered commands from the same address.")),
     Storyline("rdp_bruteforce", "RDP brute force (jump host)",
               ["T1110", "T1021.001"], Verdict.TRUE_POSITIVE, 0.88,
-              _rdp_bruteforce, segment="xdr"),
+              _rdp_bruteforce, segment="xdr",
+              reading=("Many failed RDP sign-ins against the jump host came from one address, and then one succeeded. The "
+                       "session that followed reached other hosts over remote desktop.")),
     Storyline("ransomware_beacon", "Ransomware C2 beacon → encryption",
               ["T1071", "T1486"], Verdict.TRUE_POSITIVE, 0.95,
-              _ransomware_beacon, segment="xdr"),
+              _ransomware_beacon, segment="xdr",
+              reading=("A host called out to a known command-and-control address at a steady interval. Shortly after, files "
+                       "on the host were renamed and encrypted in bulk.")),
     Storyline("impossible_travel", "Impossible-travel sign-in",
               ["T1078", "T1556"], Verdict.NEEDS_HUMAN, 0.55,
-              _impossible_travel, segment="edr"),
+              _impossible_travel, segment="edr",
+              reading=("The same account signed in from two countries less than an hour apart. The second sign-in came from "
+                       "a new device, and nothing yet shows whether the user is travelling.")),
     Storyline("insider_staging", "Insider data staging",
               ["T1530", "T1048"], Verdict.NEEDS_HUMAN, 0.50,
-              _insider_staging, segment="edr"),
+              _insider_staging, segment="edr",
+              reading=("One user gathered files from a finance share into a single archive and sent it to an external "
+                       "storage service. Nothing yet shows whether the transfer was approved.")),
 ]
 
 _STORYLINE_BY_ID = {s.id: s for s in STORYLINES}
@@ -762,28 +777,44 @@ def hits_to_raw(
 # sign-in records carry (``demo_sources.source_user_name``), as a live Entra case does.
 _HIST_TEMPLATES: tuple[dict[str, Any], ...] = (
     {"signal": "story", "story": "rdp_bruteforce", "rname": "RDP brute-force attempt", "et": EntityType.IP,
+     "reading": ("Many failed RDP sign-ins came from one external address within a few minutes, and then one succeeded. "
+                  "The session that followed ran discovery commands on the jump host."),
      "verdict": Verdict.TRUE_POSITIVE, "disp": Disposition.TRUE_POSITIVE,
      "status": CaseStatus.RESOLVED, "risk": 78.0, "mitre": ["T1110"],
      "tags": ["brute-force", "rdp"]},
     {"signal": "story", "story": "sqli_webshell", "rname": "SQL injection (OWASP CRS 942xxx)",
+     "reading": ("The web firewall saw SQL injection payloads against the loan API from one address. "
+                  "A later request reached the application and returned database rows, and a new script file appeared in the upload folder soon after."),
      "et": EntityType.IP, "verdict": Verdict.TRUE_POSITIVE, "disp": Disposition.TRUE_POSITIVE,
      "status": CaseStatus.CLOSED, "risk": 82.0, "mitre": ["T1190"], "tags": ["web", "sqli"]},
     {"signal": "telemetry", "sources": ("wazuh",), "rname": "Endpoint telemetry anomaly", "et": EntityType.HOST,
+     "reading": ("The endpoint agent reported a burst of process starts on one host. "
+                  "They match the weekly software update scheduled for this host, and none of them reached out to the network."),
      "verdict": Verdict.FALSE_POSITIVE, "disp": Disposition.FALSE_POSITIVE,
      "status": CaseStatus.CLOSED, "risk": 18.0, "mitre": [], "tags": ["noise"]},
     {"signal": "alert", "sources": ("splunk", "qradar", "wazuh"), "rname": "Scanner activity", "et": EntityType.IP,
+     "reading": ("One external address probed common web ports across several hosts. "
+                  "The probes match a known internet-wide research scanner, and no request got past the edge."),
      "verdict": Verdict.FALSE_POSITIVE, "disp": Disposition.BENIGN,
      "status": CaseStatus.CLOSED, "risk": 22.0, "mitre": ["T1595"], "tags": ["scanner"]},
     {"signal": "story", "story": "impossible_travel", "rname": "Suspicious mailbox sign-in", "et": EntityType.USER,
+     "reading": ("A mailbox sign-in came from a country this user has never signed in from, an hour after a sign-in at the office. "
+                  "The device is new to the account, and nothing yet shows whether the user travelled."),
      "verdict": Verdict.NEEDS_HUMAN, "disp": Disposition.SUSPICIOUS,
      "status": CaseStatus.ESCALATED, "risk": 64.0, "mitre": ["T1078"], "tags": ["identity"]},
     {"signal": "story", "story": "insider_staging", "rname": "Outbound data anomaly", "et": EntityType.USER,
+     "reading": ("This user sent far more data than usual to an external file-sharing service in the evening. "
+                  "The files came from a finance share the user can read, and nothing yet shows whether the transfer was approved."),
      "verdict": Verdict.NEEDS_HUMAN, "disp": Disposition.UNDETERMINED,
      "status": CaseStatus.ON_HOLD, "risk": 55.0, "mitre": ["T1048"], "tags": ["exfil"]},
     {"signal": "story", "story": "sqli_webshell", "rname": "WAF blocked exploit", "et": EntityType.IP,
+     "reading": ("The web firewall blocked an exploit attempt against the loan API from one address. "
+                  "The same address retried with altered payloads, and one request reached the application before the rule was tightened."),
      "verdict": Verdict.TRUE_POSITIVE, "disp": Disposition.TRUE_POSITIVE,
      "status": CaseStatus.RESOLVED, "risk": 71.0, "mitre": ["T1190"], "tags": ["waf"]},
     {"signal": "telemetry", "sources": ("splunk", "entra"), "rname": "Borrower-portal anomaly",
+     "reading": ("The borrower portal logged an unusual run of failed sign-ins for one user. "
+                  "The same activity is already tracked in an earlier case, and it matches a password reset the user started."),
      "et": EntityType.USER, "verdict": Verdict.FALSE_POSITIVE, "disp": Disposition.DUPLICATE,
      "status": CaseStatus.CLOSED, "risk": 12.0, "mitre": [], "tags": ["duplicate"]},
 )
@@ -1050,13 +1081,25 @@ def seeded_risk(
     return breakdown.model_copy(update={"inputs": inputs}), kept
 
 
-#: A verdict as the console words it in a seeded summary or status reason ("Outbound data
-#: anomaly (needs human review).", never the raw enum "(NEEDS_HUMAN)").
+#: A verdict as the console words it in a seeded status reason ("demo: impossible travel,
+#: needs human review", never the raw enum "NEEDS_HUMAN"). A seeded summary never names
+#: the verdict: it is the AI's plain reading (Round 17).
 _VERDICT_TEXT: dict[Verdict, str] = {
     Verdict.TRUE_POSITIVE: "true positive",
     Verdict.FALSE_POSITIVE: "false positive",
     Verdict.NEEDS_HUMAN: "needs human review",
 }
+
+
+#: The AI's plain reading of the capability seed's human-in-the-loop and tuner cases.
+HITL_READING = (
+    "This user signed in from two countries less than an hour apart. "
+    "The second sign-in came from a device the account has not used before."
+)
+TUNER_READING = (
+    "A routine scanner touched one internal address on common ports. "
+    "The same rule fires often for this traffic, and nothing followed it."
+)
 
 
 def seeded_case_detection(tmpl: dict[str, Any], idx: int, *, ordinal: int) -> tuple[str, str, str]:
@@ -1204,7 +1247,10 @@ def _hist_case(
         comments=comments,
         assignee=analyst if st in (CaseStatus.ESCALATED, CaseStatus.ON_HOLD) else "",
         title=f"{et.value}:{entity_val} · {rule}",
-        summary=f"{tmpl['rname']} ({_VERDICT_TEXT[verdict]}).",
+        # The AI's reading (the Summary's headline and the seeded reasoning): what happened,
+        # to whom and what was found, in plain sentences, never the verdict word, which is
+        # the header's (Round 17).
+        summary=str(tmpl.get("reading") or f"{tmpl['rname']} on {entity_val}."),
         # Round 16 (B48): the cost of the one investigator call the Demo ledger records
         # for the case (``demo_seeded_usage_docs``), so the two agree.
         token_cost=token_cost,
@@ -1298,14 +1344,20 @@ def generate_historical_cases(
 # console visibly has fresh work sitting on top of the auto-closed noise.
 _PRESEED_TEMPLATES: tuple[tuple[dict[str, Any], CaseStatus], ...] = (
     ({"signal": "story", "story": "phishing_chain", "rname": "Phishing → ATO on borrower portal",
+     "reading": ("A phishing email with a credential-harvesting link reached this user, and a sign-in from a new device followed minutes later. "
+                  "That session then changed the payout details on the borrower portal account."),
       "et": EntityType.USER, "verdict": Verdict.TRUE_POSITIVE, "disp": Disposition.TRUE_POSITIVE,
       "status": CaseStatus.ESCALATED, "risk": 88.0, "mitre": ["T1566", "T1078"],
       "tags": ["ato", "phishing", "escalate"]}, CaseStatus.ESCALATED),
     ({"signal": "story", "story": "impossible_travel", "rname": "Impossible-travel admin sign-in",
+     "reading": ("An administrator account signed in from two countries forty minutes apart. "
+                  "The second sign-in used a new device, and nothing yet confirms whether the user is travelling."),
       "et": EntityType.USER, "verdict": Verdict.NEEDS_HUMAN, "disp": Disposition.SUSPICIOUS,
       "status": CaseStatus.INVESTIGATING, "risk": 62.0, "mitre": ["T1078"],
       "tags": ["identity", "needs-human"]}, CaseStatus.INVESTIGATING),
     ({"signal": "alert", "sources": ("splunk", "qradar"), "rname": "KYC-form XSS probe (blocked)",
+     "reading": ("One address sent script payloads into the identity verification form. "
+                  "The web firewall blocked every request, and the address belongs to a scanning service seen across the internet."),
       "et": EntityType.IP, "verdict": Verdict.FALSE_POSITIVE, "disp": Disposition.BENIGN,
       "status": CaseStatus.NEW, "risk": 20.0, "mitre": [],
       "tags": ["waf", "benign"]}, CaseStatus.NEW),
@@ -1452,7 +1504,7 @@ def generate_capability_seed_cases(
             severity_band="high",
             tags=["demo", "needs-human", "identity"],
             title=f"user:{source_user_name(source_key, 'pnair')} · {hitl_rule}",
-            summary=f"Impossible-travel sign-in ({_VERDICT_TEXT[Verdict.NEEDS_HUMAN]}).",
+            summary=HITL_READING,
             retrieval_history_status="available",
             retrieval_observation_status="not_measured",
         ), now_ms=now_millis))
@@ -1500,7 +1552,7 @@ def generate_capability_seed_cases(
             severity_band="low",
             tags=["demo", "noise"],
             title=f"ip · {DEMO_TUNER_RULE} #{i + 1}",
-            summary=f"Benign scanner noise ({_VERDICT_TEXT[Verdict.FALSE_POSITIVE]}).",
+            summary=TUNER_READING,
             retrieval_history_status="available",
             retrieval_observation_status="not_measured",
         ), now_ms=now_millis))

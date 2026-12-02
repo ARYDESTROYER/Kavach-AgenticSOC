@@ -2411,6 +2411,31 @@ describe('CaseManager', () => {
       await waitFor(() => expect(openButtonOf('Suspicious S3 bucket exfiltration')).toHaveFocus());
     });
 
+    it("J and K still step while one of the case's own side sheets is open, never while a modal dialog is (Round 17 review)", async () => {
+      mocks.media.split = true;
+      render(<CaseManager />);
+      await screen.findByTestId('embedded-case-detail');
+      fireEvent.keyDown(document.body, { key: '[' });
+      await screen.findByTestId('case-queue-strip');
+      // A Summary sheet (the Decision record) open beside the case.
+      const sheet = document.createElement('div');
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('data-state', 'open');
+      sheet.setAttribute('data-case-sheet', '');
+      document.body.appendChild(sheet);
+      try {
+        fireEvent.keyDown(document.body, { key: 'j' });
+        await waitFor(() => expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_HIGH.case_id));
+        // A real modal dialog owns the keyboard: K does nothing.
+        sheet.removeAttribute('data-case-sheet');
+        fireEvent.keyDown(document.body, { key: 'k' });
+        await new Promise((resolve) => window.setTimeout(resolve, 30));
+        expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_HIGH.case_id);
+      } finally {
+        sheet.remove();
+      }
+    });
+
     it('keeps focus on the strip step that reached an end (review: a disabled button drops focus)', async () => {
       mocks.media.split = true;
       render(<CaseManager />);

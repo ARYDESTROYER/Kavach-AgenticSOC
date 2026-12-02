@@ -7,6 +7,7 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import type { Case, CaseRationale } from '@/lib/types';
@@ -14,6 +15,8 @@ import type { TimelineResponse, TimelineStagesResponse } from '@/soc/pages/CaseD
 
 import { BuildStorySheet } from '../BuildStorySheet';
 import { DECISION_RECORD_DESCRIPTION, DecisionRecordSheet } from '../DecisionRecordSheet';
+
+expect.extend(toHaveNoViolations);
 
 const RECORD =
   'verdict=TRUE_POSITIVE status=escalated decision_by=system risk=7.41 cost=0.02 confidence=0.9 auto_close_gate=class_disabled';
@@ -102,6 +105,53 @@ describe('DecisionRecordSheet', () => {
     fireEvent.keyDown(screen.getByRole('heading', { name: 'Decision record' }), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Decision record' })).toBeNull());
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('is a case-owned sheet: it carries the attribute the case uses to keep it beside itself', async () => {
+    render(<RecordHost />);
+    fireEvent.click(screen.getByRole('button', { name: 'View record' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Decision record' });
+    expect(sheet).toHaveAttribute('data-case-sheet');
+  });
+
+  it('lets the case decide where focus goes when something else closes it', async () => {
+    const onCloseFocus = vi.fn((event: Event) => event.preventDefault());
+    function Host() {
+      const [open, setOpen] = React.useState(true);
+      return (
+        <TooltipProvider>
+          <button type="button" onClick={() => setOpen(false)}>
+            Elsewhere
+          </button>
+          <DecisionRecordSheet
+            open={open}
+            onOpenChange={setOpen}
+            caseData={CASE}
+            rationale={null}
+            timeline={TIMELINE}
+            onCloseFocus={onCloseFocus}
+          />
+        </TooltipProvider>
+      );
+    }
+    render(<Host />);
+    await screen.findByRole('dialog', { name: 'Decision record' });
+    fireEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Decision record' })).toBeNull());
+    await waitFor(() => expect(onCloseFocus).toHaveBeenCalledTimes(1));
+  });
+
+  it('has no axe violations with the real decision record, in the light and the dark theme', async () => {
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const { unmount } = render(<RecordHost />);
+      fireEvent.click(screen.getByRole('button', { name: 'View record' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Decision record' });
+      expect(within(sheet).getByTestId('decision-card')).toBeInTheDocument();
+      expect(await axe(sheet)).toHaveNoViolations();
+      unmount();
+    }
+    document.documentElement.removeAttribute('data-theme');
   });
 
   it('gives focus back on Close', async () => {

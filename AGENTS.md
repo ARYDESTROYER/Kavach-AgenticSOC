@@ -720,8 +720,8 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      split-pane queue, persisted accessible desktop resize, selection +
                      permission-gated bulk work submitted as immutable background-job
                      snapshots; since Round 16 no page header, the `[` queue fold and
-                     the counted empty pane, and a six-tab detail (Summary, the Brief
-                     until Round 17, Evidence, AI investigation, Response, Activity, Chat
+                     the counted empty pane, and a six-tab detail (Summary (the Brief
+                     until Round 17), Evidence, AI investigation, Response, Activity, Chat
                      on Alt+1 to Alt+6; Round 17 `casedetail/summary/**` draws the
                      Summary as Panel modules with two side sheets) under a
                      118 px header with the case facts inspector (`]`); Cases list
@@ -773,7 +773,10 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      FactExplain) · casedetail/records/** (CaseEvents, CaseUsageButton,
                      AllFieldsSheet, FindingsList, AwaitingReason, NotificationsSent,
                      usageFormula; lib/api-case-records.ts) · casedetail/EvidencePanel,
-                     DecisionLane, triageReads · components/JsonTree (moved from the case
+                     triageReads, caseSheet (Round 17: the case's own side sheets) ·
+                     casedetail/summary/** (Round 17: SummaryPanel, SummaryModule, the six
+                     modules, DecisionRecordSheet, BuildStorySheet, model) ·
+                     components/JsonTree (moved from the case
                      page) · components/auth/ssoErrors.ts (fixed sentences for each
                      `sso_error` code; the animated LoginAuthBackdrop, ShineButton and
                      ThemeModePill are gone) · skip-link.ts · hooks/useElementWidth ·
@@ -1576,9 +1579,11 @@ a retelling — do not re-derive round detail from here.
   Cortex. The first case tab is the **Summary** again (id `overview`, `tab=summary` accepted
   in a link): `casedetail/summary/**` draws the AI summary as the hero, then Next step,
   Decision, Detection, Context and a five-row Timeline as design-system `Panel` modules on a
-  `@container/summary` grid (one, two or three columns by pane width, the last module of a
-  row filling it); the Decision record and "How this case was built" open in non-modal side
-  sheets that return focus to their opener; the triage read gains `mitre` and
+  `@container/summary` grid (one, two or three columns by pane width; from 64rem the Next
+  step sits beside the hero and no module spans a wide, sparse band); the Decision record (a
+  flat list) and "How this case was built" open in non-modal side sheets that return focus
+  to their opener only when dismissed, never dismiss a modal case, and never block the case's
+  keyboard (`casedetail/caseSheet.ts`); the decision line never says the AI closed a case; the triage read gains `mitre` and
   `mitre_total` from the bundled corpus (read only, no enrichment call); the AI
   investigation tab carries the recommendation line; `OverviewPanel` and `DecisionLane` are
   gone. `decide()` and `engine/risk.py` untouched (#3); no new model call (#6); no new store,

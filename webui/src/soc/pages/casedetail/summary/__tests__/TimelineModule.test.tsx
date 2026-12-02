@@ -1,7 +1,8 @@
 /**
  * TimelineModule: the Summary's short Timeline (Round 17, critique 12). The first event and
  * the case opening lead, then the history in append order, oldest first; at most five rows
- * with "{k} more in Activity"; the newest person row always shows, with the replaced-close
+ * with "{k} more in Activity" in each gap where rows were folded; the newest person row
+ * always shows, with the replaced-close
  * sentence; each row carries an icon tag for who produced it; a case over several UTC days
  * dates each day's first row; "How this case was built" opens the build story sheet.
  */
@@ -42,7 +43,7 @@ describe('TimelineModule', () => {
         } as unknown as Case}
       />,
     );
-    const list = screen.getByRole('list', { name: 'Case timeline, oldest first' });
+    const list = screen.getByRole('list', { name: 'Case timeline, oldest first, times in UTC' });
     expect(list.tagName).toBe('OL');
     expect(rows().map((r) => r.getAttribute('data-kind'))).toEqual(['source', 'code', 'source', 'code', 'analyst']);
     expect(rows()[0]).toHaveTextContent(/^08:05.*First event$/);
@@ -50,9 +51,12 @@ describe('TimelineModule', () => {
     expect(rows()[4]).toHaveTextContent(/by lee$/);
     // Each row's tag is the provenance icon (a person, the code, the source).
     for (const row of rows()) expect(row.querySelector(`[data-provenance="${row.getAttribute('data-kind') === 'analyst' ? 'analyst' : row.getAttribute('data-kind')}"]`)).not.toBeNull();
-    // Times are recorded times in a <time> element, in UTC (the module's caption says so).
+    // Times are recorded times in a <time> element, in UTC: a quiet foot note says so,
+    // never a caption that reads as part of the title (Round 17 review).
     expect(rows()[0].querySelector('time')).toHaveAttribute('datetime', '2026-11-03T08:05:00.000Z');
-    expect(screen.getByTestId('summary-timeline')).toHaveTextContent(/UTC/);
+    expect(screen.getByTestId('summary-timeline-zone')).toHaveTextContent(/^Times in UTC$/);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Timeline$/);
+    expect(screen.getByTestId('summary-timeline').querySelector('[data-panel-caption]')?.textContent ?? '').not.toMatch(/UTC/);
   });
 
   it('folds the middle of a long history into "{k} more in Activity", which opens Activity', () => {
@@ -93,6 +97,27 @@ describe('TimelineModule', () => {
     const person = rows().find((r) => r.getAttribute('data-kind') === 'analyst');
     expect(person).toHaveTextContent(/by Admin/);
     expect(within(person as HTMLElement).getByTestId('summary-timeline-note')).toHaveTextContent(CLOSE_REPLACED_TEXT);
+    // The folded rows (08:11, 08:12) come after the 08:10 close, so the marker does too.
+    const items = Array.from(screen.getByTestId('summary-timeline-rows').children).map((li) =>
+      li.getAttribute('data-testid') === 'summary-timeline-more' ? 'more' : (li.querySelector('time')?.textContent ?? ''),
+    );
+    expect(items).toEqual(['08:05', '08:08', '08:10', 'more', '08:13']);
+  });
+
+  it('puts one marker in each gap, so the list stays in time order', () => {
+    const row = (min: number) => ({ event: 'decision', status: 'needs_human', decision_by: 'system', ts: `2026-11-03T08:${min}:00Z` });
+    render(
+      <TimelineModule
+        c={{
+          ...BASE,
+          history: [row(10), row(11), { event: 'analyst_action', action: 'acknowledge', analyst: 'lee', ts: '2026-11-03T08:12:00Z' }, row(13), row(14), row(15)],
+        } as unknown as Case}
+      />,
+    );
+    const items = Array.from(screen.getByTestId('summary-timeline-rows').children).map((li) =>
+      li.getAttribute('data-testid') === 'summary-timeline-more' ? li.textContent : (li.querySelector('time')?.textContent ?? ''),
+    );
+    expect(items).toEqual(['08:05', '08:08', '2 more in Activity', '08:12', '2 more in Activity', '08:15']);
   });
 
   it("dates each day's first row on a case over several UTC days", () => {
