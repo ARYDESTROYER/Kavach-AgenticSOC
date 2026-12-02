@@ -334,6 +334,9 @@ RUNBOOK_LIBRARY_DOC_KEY_PREFIX = "rb:"
 RUNBOOK_RUNS_NS = "runbook_runs"
 RUNBOOK_RUNS_CASE_KEY_PREFIX = "case:"
 RUNBOOK_RUNS_LEDGER_KEY_PREFIX = "ledger:"
+#: Round 17: the compact progress summary written beside each case's run document, so
+#: the queue's progress read never loads a whole (up to 10 MiB) run document.
+RUNBOOK_RUNS_PROGRESS_KEY_PREFIX = "progress:"
 
 # Audit actors written by the Round 14 runbook feature (SPEC §4.10.9, §4.10.17). The
 # selector writes the investigator's ``DECISION`` row naming the winning runbook (the

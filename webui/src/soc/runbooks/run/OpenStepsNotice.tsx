@@ -1,7 +1,7 @@
 /**
  * Closing a case by hand while required runbook steps are open (Round 14, SPEC §4.10.11,
  * §4.10.15, D34): the open required steps, each with its status on a second line, and
- * the field "Why are you closing with required steps open?" (1 to 500 characters).
+ * the field "Why are you closing with required steps open?" (1 to 5,000 characters).
  *
  * The close is never blocked: the reason is recorded with the person's name on
  * `case.closed_with_open_steps` (#2). Automatic closes never look at runbook steps, and
@@ -18,7 +18,7 @@ import { StatusMark } from '@/soc/runbooks/shared';
 import { openStepWords, type OpenRequiredStep } from './model';
 
 /** The longest reason a close with open steps keeps (`open_steps_reason`). */
-export const OPEN_STEPS_REASON_MAX_CHARS = 500;
+export const OPEN_STEPS_REASON_MAX_CHARS = 5_000;
 
 export const OPEN_STEPS_REASON_LABEL = 'Why are you closing with required steps open?';
 export const AUTOMATIC_CLOSES_NOTE = 'Automatic closes never look at runbook steps.';

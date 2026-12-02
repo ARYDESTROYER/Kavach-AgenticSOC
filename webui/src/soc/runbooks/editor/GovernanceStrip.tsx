@@ -22,6 +22,7 @@ import type { RunbookDetail, RunbookReviewNote } from '@/lib/types-runbooks';
 import { Button } from '@/ui/button';
 
 import { formatDay, reviewDueState, reviewDueWords } from '../shared/dates';
+import { PEOPLE_ONLY_GUIDANCE_TEXT } from '../shared/labels';
 
 export interface GovernanceStripProps {
   detail: RunbookDetail | null;
@@ -233,6 +234,16 @@ export function GovernanceStrip({ detail, username, isNew, dirty, canDuplicate =
           ) : (
             <Fact label="Live version">none yet</Fact>
           )}
+          {live && !retired && summary.over_guidance_budget ? (
+            <Fact label="Guidance">
+              <span data-guidance-flag="">
+                {PEOPLE_ONLY_GUIDANCE_TEXT}
+                {detail?.prompt_budget
+                  ? ` (${live.prompt_chars.toLocaleString()} of ${detail.prompt_budget.toLocaleString()} characters)`
+                  : ''}
+              </span>
+            </Fact>
+          ) : null}
           {live && openOnLive > 0 ? (
             <Fact label="Open cases">
               {detail?.draft || detail?.in_review

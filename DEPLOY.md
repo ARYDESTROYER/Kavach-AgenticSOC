@@ -882,9 +882,12 @@ per-case caps (`caps.max_tokens`, `caps.max_tool_calls`, `caps.timeout_seconds`,
 and the `kill_switch`). LLM investigations can run for a while; the web-UI nginx
 proxy is configured with 300s read/send timeouts for that reason. It also accepts
 request bodies of up to 3 MiB on the case screenshot upload path
-(`location ~ ^/api/cases/[^/]+/files$`, `client_max_body_size 3m`, with the same proxy
-headers and timeouts as `/api/`); every other path keeps nginx's 1 MiB default. The
-backend refuses a larger upload body itself (`413 case_files_body_too_large`).
+(`location ~ ^/api/cases/[^/]+/files$`, `client_max_body_size 3m`) and of up to 5 MiB on
+the runbook library paths (`location ~ ^/api/runbooks(/|$)`, `client_max_body_size 5m`: a
+draft save, an import or a check carries a whole runbook), each with the same proxy
+headers and timeouts as `/api/`; every other path keeps nginx's 1 MiB default. The
+backend refuses a larger body itself (`413 case_files_body_too_large`,
+`413 runbook_body_too_large`).
 
 ---
 
@@ -1026,9 +1029,10 @@ plugin part of the supported release.
   (e.g. nginx, Caddy, Traefik). The suite now ships **built-in API auth + RBAC +
   MFA + SSO** (default OFF — enable per §9); enable it (and set
   `TLSOC_AUTH_COOKIE_SECURE=true` behind TLS), and/or add proxy-level auth in
-  front. The front proxy must accept request bodies of at least 3 MiB (nginx:
-  `client_max_body_size 3m;`), because a case screenshot is uploaded as one JSON
-  request of up to 3 MiB; with nginx's 1 MiB default the upload fails with HTTP 413.
+  front. The front proxy must accept request bodies of at least 5 MiB (nginx:
+  `client_max_body_size 5m;`), because a runbook draft save or import carries the whole
+  runbook in one request of up to 5 MiB and a case screenshot is uploaded as one JSON
+  request of up to 3 MiB; with nginx's 1 MiB default they fail with HTTP 413.
   [`INSTALL.md`](INSTALL.md#hardening-checklist) has a complete nginx example.
   A site that revives the unsupported archived Kibana plugin must assess
   and own that plugin's separate session/proxy boundary; it is not part of the

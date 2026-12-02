@@ -14,7 +14,6 @@ import * as React from 'react';
 import { ArrowUp, ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { Markdown } from '@/soc/components/Markdown';
 import { KindChip, PersonMark, ProvenanceChip, StatusMark } from '@/soc/runbooks/shared';
 
 import { useRunbookRun } from './context';
@@ -45,6 +44,7 @@ import {
   Implications,
   NoteField,
   SavedNote,
+  StepInstructions,
   keepNoteFocus,
   noteKey,
 } from './StepParts';
@@ -166,11 +166,8 @@ export function StepDetail({ item, onFinished }: { item: NumberedStep; onFinishe
 
   return (
     <div className="space-y-3" data-step-detail={step.id}>
-      {step.instructions ? (
-        <div className="text-sm text-foreground">
-          <Markdown text={step.instructions} className="space-y-1" />
-        </div>
-      ) : null}
+      {/* Long instructions show about twelve lines, then "Show all instructions" (Round 17). */}
+      {step.instructions ? <StepInstructions text={step.instructions} /> : null}
       <FocusLine step={step} />
       <Implications step={step} />
 

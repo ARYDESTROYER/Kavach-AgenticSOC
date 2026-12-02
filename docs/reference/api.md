@@ -235,13 +235,13 @@ holder of `runbooks:manage` or `runbooks:publish`; for anyone else it does not e
 
 | Operation | Contract |
 | --- | --- |
-| `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see |
+| `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see. `prompt_budget` is the investigator guidance limit in force (`runbooks.investigator_guidance_max_chars`); each Published row carries `prompt_chars` (its live version's guidance length) and `over_guidance_budget` (over that limit, so it guides people only; never set for a fallback). The library's `over_guidance_budget` counts the Published runbooks over that limit, or over `guidance_budget` (3,000 to 30,000, the Settings preview) when one is given; the rows always use the limit in force |
 | `GET /api/runbooks/metrics?window=` | Runs, completion times, skipped steps, coverage of cases that needed a person, rules with no runbook, and the with and without cohorts (a comparison, not a cause). Also needs `cases:read`. Each figure states its population; `partial` marks a lower bound. `400 runbook_window_invalid` for a window it cannot read |
-| `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length against its 3,000-character budget. Writes nothing |
+| `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length (`prompt_chars`) against the limit in force (`prompt_budget`, the setting `runbooks.investigator_guidance_max_chars`). Writes nothing |
 | `POST /api/runbooks/match-preview` | Which of the last 500 cases of the last 30 days a definition (or a stored runbook, by `id`) would get, where another runbook wins, and the near misses. Also needs `cases:read`. Attaches nothing |
 | `POST /api/runbooks` | Create a runbook as a version 1 draft from `{definition}` or `{source}` |
 | `POST /api/runbooks/import` | Import Markdown. Always a new draft: a clashing id is renamed and every problem is kept as an import note; the import is due for review at once |
-| `GET /api/runbooks/{id}` | One runbook: summary, live version, version list and, for `manage` or `publish`, its draft and in-review versions. A retired runbook also answers its retired version (`retired`: the text, `retired_by` and `retired_at`), which Restore brings back |
+| `GET /api/runbooks/{id}` | One runbook: summary, live version, version list and, for `manage` or `publish`, its draft and in-review versions. A retired runbook also answers its retired version (`retired`: the text, `retired_by` and `retired_at`), which Restore brings back. `prompt_budget` is the investigator guidance limit in force; the summary's `over_guidance_budget` says whether the live version is over it |
 | `GET /api/runbooks/{id}/versions/{n}` | One version with its Markdown source (`404 runbook_version_not_found` for a draft without `manage` or `publish`) |
 | `GET /api/runbooks/{id}/export?version=` | One version as a `text/markdown` attachment. The export is recorded in the audit log first; if that fails, nothing is sent (`503 audit_unavailable`) |
 | `PUT /api/runbooks/{id}/draft` | Save the draft from `{definition}` or `{source}` with `expected_revision`. Editing a Published runbook creates the next version as a draft; editing a version in review takes it back to draft. A save that changes nothing writes nothing |
@@ -263,7 +263,7 @@ store write appends its own failure row (for example `runbook.publish_failed`). 
 library write answers `409 runbook_demo_readonly` ("Runbooks cannot be edited in Demo
 Mode."). When separate approval is on (`runbooks.require_distinct_approver`), a publisher
 who wrote or edited the version is refused with `403 runbook_distinct_approver`. Other
-codes: `413 runbook_body_too_large`, `422 runbook_invalid` (with the issues), `409
+codes: `413 runbook_body_too_large` (a body over 5 MiB), `422 runbook_invalid` (with the issues), `409
 runbook_state` (a transition that does not apply), `409 runbook_limit`, `503
 runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics and the
 match preview while row-level data scope is on.
@@ -321,7 +321,7 @@ and `cases:read`.
 ### Closing a case with required steps open
 
 The case action route (`POST /api/cases/{case_id}/action`) and the bulk route accept
-`open_steps_reason` (1 to 500 characters; runs of whitespace collapse to one space, and a
+`open_steps_reason` (1 to 5,000 characters; runs of whitespace collapse to one space, and a
 blank value counts as none). A person can always close a case: when its active runbook
 still has required steps open, the first terminal move records
 `case.closed_with_open_steps` with the reason, who closed it and how (`console`, `api`,
@@ -1428,7 +1428,7 @@ supported kinds and material parameters are:
 | Kind | Parameters |
 | --- | --- |
 | `case_reinvestigate` | `case_ids` plus optional `model` |
-| `case_lifecycle` | `case_ids`, canonical lifecycle `action`, its bounded optional action fields, and an optional shared `open_steps_reason` (1 to 500 characters, whitespace collapsed; recorded with `via: "bulk"`). `require_open_steps_reason` is not a parameter here and is refused (`422`) |
+| `case_lifecycle` | `case_ids`, canonical lifecycle `action`, its bounded optional action fields, and an optional shared `open_steps_reason` (1 to 5,000 characters, whitespace collapsed; recorded with `via: "bulk"`). `require_open_steps_reason` is not a parameter here and is refused (`422`) |
 | `case_assign` | `case_ids`, `assignee` |
 | `case_tag` | `case_ids`, one `tag` |
 | `data_export_archive` | optional safe `scopes` |

@@ -97,6 +97,8 @@ export function makeDetail(over: Partial<RunbookDetail> = {}): RunbookDetail {
     ],
     open_runs_by_version: { '1': 3 },
     revision: 7,
+    // The investigator guidance limit in force (Round 17: a setting, default 6,000).
+    prompt_budget: 6_000,
     ...over,
   };
 }
@@ -124,5 +126,6 @@ export function makeBuiltinDetail(): RunbookDetail {
     versions: [{ version: 1, state: 'published', published_by: 'Agentic SOC', published_at: '2026-10-01T00:00:00Z' }],
     open_runs_by_version: {},
     revision: 3,
+    prompt_budget: 6_000,
   };
 }

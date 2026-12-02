@@ -214,9 +214,10 @@ access** (the Posture row's **Manage** opens it), or with `PUT /api/rbac`. See
 [Turn on role-based access](../administration/users-rbac.md#turn-on-role-based-access).
 
 If you put a TLS proxy in front of the Console, let it accept request bodies of at least
-3 MiB (in nginx, `client_max_body_size 3m;`): a case screenshot is uploaded as one
-request of up to 3 MiB, and the default nginx limit of 1 MiB refuses it with HTTP 413.
-The bundled Console proxy already allows it on that path.
+5 MiB (in nginx, `client_max_body_size 5m;`): a runbook draft save or import is one
+request of up to 5 MiB and a case screenshot one of up to 3 MiB, and the default nginx
+limit of 1 MiB refuses them with HTTP 413. The bundled Console proxy already allows them
+on those paths.
 
 !!! warning "Secrets entered later in the UI"
 

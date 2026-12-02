@@ -87,10 +87,11 @@ describe('runbook Markdown: parity with the server', () => {
     }
   });
 
-  it('refuses a source over 64 KiB before reading it', () => {
-    const parsed = parseRunbookMarkdown(`---\nid: a\n---\n${'x'.repeat(70_000)}`);
+  it('refuses a source over 640 KiB before reading it (Round 17: it was 64 KiB)', () => {
+    const parsed = parseRunbookMarkdown(`---\nid: a\n---\n${'x'.repeat(700_000)}`);
     expect(parsed.definition).toBeNull();
     expect(parsed.issues.map((i) => i.code)).toEqual(['source_too_large']);
+    expect(parsed.issues[0]?.message).toMatch(/the limit is 655,360\.$/);
   });
 
   it('never throws on garbage', () => {

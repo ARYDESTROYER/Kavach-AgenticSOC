@@ -1382,6 +1382,15 @@ CURRENT_RUNBOOKS_CONFIG_VERSION = 1
 RUNBOOK_REVIEW_DAYS_MIN = 30
 RUNBOOK_REVIEW_DAYS_MAX = 730
 RUNBOOK_REVIEW_DAYS_DEFAULT = 180
+#: Inclusive bounds and default of ``RunbookConfig.investigator_guidance_max_chars``
+#: (Round 17): how many characters of a Published runbook's investigator rendering the
+#: investigator may read. The floor is the Round 14 budget
+#: (``engine.runbook_model.MAX_RUNBOOK_PROMPT_CHARS``), which the one-shot migration and
+#: the built-in library keep; a version over the setting is published for people and
+#: never given to the investigator, neither whole nor cut.
+RUNBOOK_GUIDANCE_CHARS_MIN = 3_000
+RUNBOOK_GUIDANCE_CHARS_MAX = 30_000
+RUNBOOK_GUIDANCE_CHARS_DEFAULT = 6_000
 #: The boolean switches of :class:`RunbookConfig` and their defaults (D32, D33, D35).
 _RUNBOOK_SWITCH_DEFAULTS: dict[str, bool] = {
     "enabled": True,
@@ -1414,6 +1423,11 @@ class RunbookConfig(BaseModel):
     * ``step_approvals``: honour a step's ``approval_role`` (D35).
     * ``review_every_days_default``: the review cadence of a new operator runbook
       (E6), 30 to 730 days.
+    * ``investigator_guidance_max_chars``: how many characters of a Published runbook's
+      investigator rendering the investigator may read (Round 17), 3,000 to 30,000,
+      default 6,000. A version over it is published for people and never given to the
+      investigator (``over_budget``); the editor's meter and the library say so. The
+      one-shot migration and the built-ins keep the 3,000 floor.
     * ``runbooks_config_version``: the migration marker of the retired keys.
 
     Retired keys are accepted on load and mapped ONCE by meaning, never by name
@@ -1439,6 +1453,11 @@ class RunbookConfig(BaseModel):
         ge=RUNBOOK_REVIEW_DAYS_MIN,
         le=RUNBOOK_REVIEW_DAYS_MAX,
     )
+    investigator_guidance_max_chars: int = Field(
+        default=RUNBOOK_GUIDANCE_CHARS_DEFAULT,
+        ge=RUNBOOK_GUIDANCE_CHARS_MIN,
+        le=RUNBOOK_GUIDANCE_CHARS_MAX,
+    )
     runbooks_config_version: int = Field(default=CURRENT_RUNBOOKS_CONFIG_VERSION, ge=0)
 
     @model_validator(mode="before")
@@ -1446,8 +1465,11 @@ class RunbookConfig(BaseModel):
     def _repair(cls, data: Any) -> Any:
         """Repair a stored block: a switch that is not a boolean (or a common
         spelling of one) takes its default; the cadence is clamped into 30 to 730
-        days (its default when it is not a number); a malformed version reads as 0.
-        Never raises."""
+        days and the investigator guidance limit into 3,000 to 30,000 characters (each
+        its default when it is not a number); a malformed version reads as 0. Never
+        raises. A settings WRITE is checked before this repair runs: an out-of-range
+        guidance limit in a request body answers 422
+        (``api.routes._reject_out_of_range_runbooks``)."""
         if not isinstance(data, dict):
             return data
         out = dict(data)
@@ -1460,10 +1482,35 @@ class RunbookConfig(BaseModel):
                 RUNBOOK_REVIEW_DAYS_DEFAULT if days is None
                 else max(RUNBOOK_REVIEW_DAYS_MIN, min(RUNBOOK_REVIEW_DAYS_MAX, days))
             )
+        if "investigator_guidance_max_chars" in out:
+            chars = _remember_repair_int(out["investigator_guidance_max_chars"])
+            repaired = (
+                RUNBOOK_GUIDANCE_CHARS_DEFAULT if chars is None
+                else max(RUNBOOK_GUIDANCE_CHARS_MIN, min(RUNBOOK_GUIDANCE_CHARS_MAX, chars))
+            )
+            if repaired != out["investigator_guidance_max_chars"]:
+                logger.warning(
+                    "Preferences.runbooks.investigator_guidance_max_chars=%r is invalid or outside "
+                    "%s..%s; repaired to %r", out["investigator_guidance_max_chars"],
+                    RUNBOOK_GUIDANCE_CHARS_MIN, RUNBOOK_GUIDANCE_CHARS_MAX, repaired,
+                )
+            out["investigator_guidance_max_chars"] = repaired
         if "runbooks_config_version" in out:
             version = _remember_repair_int(out["runbooks_config_version"])
             out["runbooks_config_version"] = max(0, version) if version is not None else 0
         return out
+
+
+def runbook_guidance_budget(prefs: Any) -> int:
+    """The investigator guidance limit in force (``runbooks.investigator_guidance_max_chars``,
+    Round 17), read at run time from ``prefs`` (a ``Preferences``, its ``runbooks``
+    block, or ``None``) and kept within 3,000 to 30,000; the default when nothing says."""
+    block = getattr(prefs, "runbooks", prefs)
+    raw = getattr(block, "investigator_guidance_max_chars", None)
+    value = _remember_repair_int(raw) if raw is not None else None
+    if value is None:
+        return RUNBOOK_GUIDANCE_CHARS_DEFAULT
+    return max(RUNBOOK_GUIDANCE_CHARS_MIN, min(RUNBOOK_GUIDANCE_CHARS_MAX, value))
 
 
 def _stored_bool(value: Any) -> bool | None:
@@ -1494,7 +1541,8 @@ def _section_value(section: Any, key: str) -> Any:
 #: names any of them is written in the current vocabulary, stamped or not (the old
 #: block had only ``enabled``).
 _RUNBOOK_CURRENT_ONLY_KEYS: frozenset[str] = frozenset(
-    set(_RUNBOOK_SWITCH_DEFAULTS) - {"enabled"} | {"review_every_days_default"}
+    set(_RUNBOOK_SWITCH_DEFAULTS) - {"enabled"}
+    | {"review_every_days_default", "investigator_guidance_max_chars"}
 )
 
 #: The retired settings keys and the successor each one now mirrors (SPEC §4.10.19):

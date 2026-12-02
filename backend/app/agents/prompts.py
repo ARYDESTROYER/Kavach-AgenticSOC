@@ -23,7 +23,7 @@ from ..evidence_fields import (
     is_wildcard,
     project_evidence,
 )
-from ..models import Cluster, EnrichmentResult, MemoryEntry, RagChunk
+from ..models import RUNBOOK_STEP_MAX_GUIDANCE_CHARS, Cluster, EnrichmentResult, MemoryEntry, RagChunk
 from ..tools.rag import TRUST_MODEL_UNCONFIRMED, is_trusted_knowledge
 from ..utils import truncate
 
@@ -487,10 +487,12 @@ def render_runbook_block(runbook: str | None) -> str:
     below. Any marker-shaped token inside it is still neutralised, so the text can
     never close the block early (publish validation already refuses such text).
 
-    It is never truncated (SPEC §4.10.9): the budget,
-    ``runbook_model.MAX_RUNBOOK_PROMPT_CHARS``, is enforced at publish for operator
-    runbooks, by a test for each bundled runbook, and again by the investigator's
-    selection, which gives no runbook rather than an over-budget one. A runbook can
+    It is never truncated (SPEC §4.10.9): the investigator guidance limit in force
+    (``runbooks.investigator_guidance_max_chars`` since Round 17, at least the 3,000
+    floor ``runbook_model.MAX_RUNBOOK_PROMPT_CHARS`` a test holds every bundled runbook
+    to) is applied by the investigator's selection, which gives no runbook rather than
+    an over-limit one (an operator version over it can be published for people, and the
+    editor's meter and the library say the investigator will not read it). A runbook can
     only GUIDE; the deterministic policy decides close and escalate (#3)."""
     text = _neutralise_markers(runbook).strip() if runbook else ""
     if not text:
@@ -1118,6 +1120,8 @@ RUNBOOK_DRAFT_SYSTEM = (
     "escalate or benign description. Use only figures that appear in the evidence; say "
     "when a count is a lower bound, partial or not measured, and say when no evidence is "
     "attached. Do not decide the case, do not mark the step, do not recommend closing. "
+    # The model's own answer stays short (the AI calls' output budget); the stored draft
+    # and the note a person confirms may be longer (``RUNBOOK_AI_DRAFT_MAX_CHARS``).
     "Plain text only, at most 2,000 characters: no Markdown headings, no links, no HTML."
 )
 
@@ -1135,12 +1139,29 @@ RUNBOOK_SUGGEST_SYSTEM = (
 )
 
 
+#: What a runbook value cut to fit a prompt ends with (Round 17): the model reads that
+#: the operator's text goes on, never a shortened sentence as if it were all of it.
+RUNBOOK_PROMPT_CUT_MARK = "… [cut]"
+#: How much of each step guidance line (focus, escalate, benign) a "Draft note" prompt
+#: carries: the whole field, so reviewed guidance always reaches the draft entire.
+RUNBOOK_DRAFT_GUIDANCE_CHARS = RUNBOOK_STEP_MAX_GUIDANCE_CHARS
+#: How much of each candidate's summary and use when a "Suggest a runbook" prompt
+#: carries: its share of a prompt that lists up to 40 candidates (a cut is marked).
+RUNBOOK_SUGGEST_SUMMARY_CHARS = 400
+RUNBOOK_SUGGEST_USE_WHEN_CHARS = 300
+
+
 def _runbook_text(value: Any, limit: int) -> str:
     """Trusted, Published runbook text for a prompt: fence markers neutralised and
-    control characters dropped, so reviewed text still cannot forge a fence."""
+    control characters dropped, so reviewed text still cannot forge a fence. Text
+    longer than ``limit`` is cut to fit and ends with :data:`RUNBOOK_PROMPT_CUT_MARK`
+    (the result is at most ``limit`` characters), so a cut is never silent."""
     text = _neutralise_markers(value if value is not None else "")
     text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch)[0] != "C")
-    return text[:limit]
+    if len(text) <= limit:
+        return text
+    keep = max(0, limit - len(RUNBOOK_PROMPT_CUT_MARK))
+    return text[:keep].rstrip() + RUNBOOK_PROMPT_CUT_MARK
 
 
 def build_runbook_step_draft_messages(
@@ -1155,7 +1176,7 @@ def build_runbook_step_draft_messages(
     for key, label in labels:
         value = guidance.get(key) if isinstance(guidance, dict) else None
         if value:
-            lines.append(f"{label}: {_runbook_text(value, 2000)}")
+            lines.append(f"{label}: {_runbook_text(value, RUNBOOK_DRAFT_GUIDANCE_CHARS)}")
     return [
         {"role": "system", "content": RUNBOOK_DRAFT_SYSTEM},
         {"role": "user", "content": (
@@ -1179,8 +1200,8 @@ def build_runbook_suggest_messages(*, candidates: Any, case_context: Any) -> lis
         rows.append({
             "id": _runbook_text(item.get("id"), 64),
             "title": _runbook_text(item.get("title"), 200),
-            "summary": _runbook_text(item.get("summary"), 400),
-            "use_when": _runbook_text(item.get("use_when"), 300),
+            "summary": _runbook_text(item.get("summary"), RUNBOOK_SUGGEST_SUMMARY_CHARS),
+            "use_when": _runbook_text(item.get("use_when"), RUNBOOK_SUGGEST_USE_WHEN_CHARS),
         })
     return [
         {"role": "system", "content": RUNBOOK_SUGGEST_SYSTEM},

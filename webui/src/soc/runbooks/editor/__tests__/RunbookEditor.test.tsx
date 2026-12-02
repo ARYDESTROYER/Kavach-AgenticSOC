@@ -87,6 +87,7 @@ import { RouterProvider } from '@/soc/router';
 import { Toaster } from '@/ui/sonner';
 import { TooltipProvider } from '@/ui/tooltip';
 
+import { OVER_BUDGET_GUIDANCE_TEXT } from '../AnalystPreview';
 import { HistorySheet } from '../HistorySheet';
 import { DETAILS_ID } from '../Outline';
 import { RunbookEditor } from '../RunbookEditor';
@@ -144,7 +145,7 @@ beforeEach(() => {
   mocks.wide = false;
   for (const fn of Object.values(mocks)) if (typeof fn === 'function' && 'mockReset' in fn) (fn as ReturnType<typeof vi.fn>).mockReset();
   mocks.getRunbookDetail.mockResolvedValue(makeDetail());
-  mocks.validateRunbook.mockResolvedValue({ issues: [], prompt_chars: 1_234, prompt_budget: 3_000 });
+  mocks.validateRunbook.mockResolvedValue({ issues: [], prompt_chars: 1_234, prompt_budget: 6_000 });
   mocks.previewRunbookMatch.mockResolvedValue({
     considered: 120,
     window_label: 'Last 30 days',
@@ -283,6 +284,38 @@ describe('who may edit', () => {
     fireEvent.click(duplicate);
     expect(mocks.duplicateRunbook).not.toHaveBeenCalled();
     expect(screen.queryByText(/Duplicate one to customise it/)).toBeNull();
+  });
+
+  it('measures a read-only Published version against the limit the server sends (Round 17)', async () => {
+    mocks.grants = new Set(['runbooks:read', 'cases:read']);
+    const live = makeVersion(1, 'published', makeDefinition({ title: 'Password spray response' }), { prompt_chars: 4_500 });
+    mocks.getRunbookDetail.mockResolvedValue(
+      makeDetail({ draft: null, live, summary: makeSummary({ state: 'published', draft_version: null }), prompt_budget: 6_000 }),
+    );
+    const { unmount } = renderEditor();
+    await screen.findByText('You can view this runbook but not change it.');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Preview as analyst' }));
+    });
+    const meter = await screen.findByRole('meter', { name: 'Investigator guidance length' });
+    expect(meter).toHaveAttribute('aria-valuetext', '4,500 of 6,000 characters');
+    expect(screen.queryByText(OVER_BUDGET_GUIDANCE_TEXT)).toBeNull();
+    expect(mocks.validateRunbook).not.toHaveBeenCalled();
+    unmount();
+    // A lower limit in force makes the same version people only, with no constant in between.
+    mocks.getRunbookDetail.mockResolvedValue(
+      makeDetail({ draft: null, live, summary: makeSummary({ state: 'published', draft_version: null }), prompt_budget: 4_000 }),
+    );
+    renderEditor();
+    await screen.findByText('You can view this runbook but not change it.');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Preview as analyst' }));
+    });
+    expect(await screen.findByRole('meter', { name: 'Investigator guidance length' })).toHaveAttribute(
+      'aria-valuetext',
+      '4,500 of 4,000 characters',
+    );
+    expect(screen.getByText(OVER_BUDGET_GUIDANCE_TEXT)).toBeInTheDocument();
   });
 
   it('reads only without runbooks:manage', async () => {
@@ -556,7 +589,7 @@ describe('copy', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('radio', { name: 'Preview as analyst' }));
     });
-    await waitFor(() => expect(container.textContent).toMatch(/Investigator guidance: 1,234 of 3,000 characters/), {
+    await waitFor(() => expect(container.textContent).toMatch(/Investigator guidance: 1,234 of 6,000 characters/), {
       timeout: 3000,
     });
     const text = container.textContent ?? '';

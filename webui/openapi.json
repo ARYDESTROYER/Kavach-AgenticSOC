@@ -195,7 +195,7 @@
         "type": "object"
       },
       "AppliesWhen": {
-        "description": "When a runbook applies to a case. Every present criterion is any-of; all\npresent criteria must match. ``always`` marks only the Generic incident fallback\n(the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``\nat most 50 values of 1 to 256 characters; ``mitre`` at most 50 ``T####`` or\n``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 20\nsource ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``\nvalues; ``any_tags`` at most 20 tags of at most 64 characters.",
+        "description": "When a runbook applies to a case. Every present criterion is any-of; all\npresent criteria must match. ``always`` marks only the Generic incident fallback\n(the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``\nat most 500 values of 1 to 2,560 characters; ``mitre`` at most 500 ``T####`` or\n``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 200\nsource ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``\nvalues; ``any_tags`` at most 200 tags of at most 640 characters.",
         "properties": {
           "always": {
             "default": false,
@@ -1409,14 +1409,14 @@
           "open_steps_reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "1 to 500 characters; audited on case.closed_with_open_steps.",
+            "description": "1 to 5,000 characters; audited on case.closed_with_open_steps.",
             "title": "Why the case closes with required runbook steps open"
           },
           "priority": {
@@ -2111,14 +2111,14 @@
           "open_steps_reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "1 to 500 characters; audited on case.closed_with_open_steps.",
+            "description": "1 to 5,000 characters; audited on case.closed_with_open_steps.",
             "title": "Why the case closes with required runbook steps open"
           },
           "priority": {
@@ -12834,7 +12834,7 @@
         "description": "``POST .../runbooks/{run_id}/abandon``.",
         "properties": {
           "reason": {
-            "maxLength": 500,
+            "maxLength": 5000,
             "minLength": 1,
             "title": "Reason",
             "type": "string"
@@ -12895,7 +12895,7 @@
           "note": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -13056,7 +13056,7 @@
         "type": "object"
       },
       "RunbookDefinition": {
-        "description": "A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:\na version is metadata of the stored document (``RunbookVersionDoc.version``) and\nof a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least\none step; ``steps`` holds 1 to 40. ``references`` are https links only, at most\n10. ``review_every_days`` defaults to 180 (E6).",
+        "description": "A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:\na version is metadata of the stored document (``RunbookVersionDoc.version``) and\nof a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least\none step; ``steps`` holds 1 to 400. ``references`` are https links only, at most\n100. ``review_every_days`` defaults to 180 (E6).",
         "properties": {
           "applies_when": {
             "$ref": "#/components/schemas/AppliesWhen"
@@ -13161,7 +13161,7 @@
         "type": "object"
       },
       "RunbookDetail": {
-        "description": "``GET /api/runbooks/{id}`` (SPEC §4.10.15a). ``draft`` and ``in_review`` are\npresent only to a holder of ``runbooks:manage`` or ``runbooks:publish``.\n``retired`` is the retired version of a retired runbook (its last published text,\nwith ``retired_by`` and ``retired_at``), which the editor shows read only and\nRestore makes live again; ``None`` otherwise. A retired version is readable by\nevery reader of the runbook, as its published history is.\n``open_runs_by_version`` maps a version to the active runs pinned to it.\n``revision`` is the library document's CAS revision, sent back as\n``expected_revision``.",
+        "description": "``GET /api/runbooks/{id}`` (SPEC §4.10.15a). ``draft`` and ``in_review`` are\npresent only to a holder of ``runbooks:manage`` or ``runbooks:publish``.\n``retired`` is the retired version of a retired runbook (its last published text,\nwith ``retired_by`` and ``retired_at``), which the editor shows read only and\nRestore makes live again; ``None`` otherwise. A retired version is readable by\nevery reader of the runbook, as its published history is.\n``open_runs_by_version`` maps a version to the active runs pinned to it.\n``revision`` is the library document's CAS revision, sent back as\n``expected_revision``. ``prompt_budget`` is the investigator guidance limit in force\n(Round 17), so a reader's meter never needs the settings: a version whose\n``prompt_chars`` is over it guides people only.",
         "properties": {
           "draft": {
             "anyOf": [
@@ -13199,6 +13199,11 @@
             },
             "title": "Open Runs By Version",
             "type": "object"
+          },
+          "prompt_budget": {
+            "default": 0,
+            "title": "Prompt Budget",
+            "type": "integer"
           },
           "retired": {
             "anyOf": [
@@ -13283,7 +13288,7 @@
           "source": {
             "anyOf": [
               {
-                "maxLength": 262144,
+                "maxLength": 2621440,
                 "type": "string"
               },
               {
@@ -13297,6 +13302,32 @@
           "expected_revision"
         ],
         "title": "RunbookDraftBody",
+        "type": "object"
+      },
+      "RunbookGuidanceOverBudget": {
+        "description": "How many Published runbooks are over an investigator guidance limit (Round 17):\neach guides people only. ``budget`` is the limit counted against (the setting in\nforce, or the ``guidance_budget`` the request asked about); ``runbook_ids`` names\nthem, by id.",
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "integer"
+          },
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "runbook_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Runbook Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "budget"
+        ],
+        "title": "RunbookGuidanceOverBudget",
         "type": "object"
       },
       "RunbookIssue": {
@@ -13324,7 +13355,7 @@
         "type": "object"
       },
       "RunbookLibrary": {
-        "description": "``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There\nis no empty library: the 12 built-ins are always listed.",
+        "description": "``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There\nis no empty library: the 12 built-ins are always listed. ``prompt_budget`` is the\ninvestigator guidance limit in force and ``over_guidance_budget`` the Published\nrunbooks over a limit (Round 17).",
         "properties": {
           "migrated_procedures": {
             "additionalProperties": {
@@ -13342,6 +13373,21 @@
                 "type": "null"
               }
             ]
+          },
+          "over_guidance_budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookGuidanceOverBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt_budget": {
+            "default": 0,
+            "title": "Prompt Budget",
+            "type": "integer"
           },
           "runbooks": {
             "items": {
@@ -13908,7 +13954,7 @@
             "title": "Expected Revision"
           },
           "reason": {
-            "maxLength": 500,
+            "maxLength": 5000,
             "minLength": 1,
             "title": "Reason",
             "type": "string"
@@ -14139,7 +14185,7 @@
           "source": {
             "anyOf": [
               {
-                "maxLength": 262144,
+                "maxLength": 2621440,
                 "type": "string"
               },
               {
@@ -14404,7 +14450,7 @@
           "note": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 40000,
                 "type": "string"
               },
               {
@@ -14416,7 +14462,7 @@
           "reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -14571,6 +14617,11 @@
             "title": "Origin",
             "type": "string"
           },
+          "over_guidance_budget": {
+            "default": false,
+            "title": "Over Guidance Budget",
+            "type": "boolean"
+          },
           "owner": {
             "anyOf": [
               {
@@ -14596,6 +14647,17 @@
             },
             "title": "Phases",
             "type": "array"
+          },
+          "prompt_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Chars"
           },
           "replaced_by": {
             "anyOf": [
@@ -14755,7 +14817,7 @@
         "type": "object"
       },
       "RunbookVersionDoc": {
-        "description": "One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the\nSHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the\ninvestigator rendering's length (the budget is 3,000, E10).",
+        "description": "One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the\nSHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the\ninvestigator rendering's length (measured against the investigator guidance limit\nin force, ``runbooks.investigator_guidance_max_chars``, Round 17).",
         "properties": {
           "author": {
             "default": "",
@@ -15518,7 +15580,7 @@
         "properties": {
           "outcome": {
             "default": "",
-            "maxLength": 500,
+            "maxLength": 5000,
             "title": "Outcome",
             "type": "string"
           },
@@ -15536,7 +15598,7 @@
           },
           "where": {
             "default": "",
-            "maxLength": 200,
+            "maxLength": 2000,
             "title": "Where",
             "type": "string"
           }
@@ -15559,7 +15621,7 @@
           "reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -15597,7 +15659,7 @@
         "description": "``POST .../steps/{step_id}/draft/confirm``: the draft as the person edited it.",
         "properties": {
           "text": {
-            "maxLength": 2000,
+            "maxLength": 20000,
             "minLength": 1,
             "title": "Text",
             "type": "string"
@@ -15628,7 +15690,7 @@
         "type": "object"
       },
       "StepEvidence": {
-        "description": "One piece of evidence on a step: a stored lookup result, an https link or a\nticket reference (``url`` at most 500, ``label`` at most 120 characters).\n\n``url`` is https only (:func:`https_url`). A stored value that is not a safe https\nlink reads as ``None`` (the label still shows), so a row written before this rule,\nor by hand, can never reach a viewer as a ``javascript:`` or ``data:`` link.",
+        "description": "One piece of evidence on a step: a stored lookup result, an https link or a\nticket reference (``url`` at most 5,000, ``label`` at most 1,200 characters).\n\n``url`` is https only (:func:`https_url`). A stored value that is not a safe https\nlink reads as ``None`` (the label still shows), so a row written before this rule,\nor by hand, can never reach a viewer as a ``javascript:`` or ``data:`` link.",
         "properties": {
           "kind": {
             "enum": [
@@ -15694,7 +15756,7 @@
           "label": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "maxLength": 1200,
                 "type": "string"
               },
               {
@@ -15706,7 +15768,7 @@
           "url": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -15871,7 +15933,7 @@
         "type": "object"
       },
       "StepState": {
-        "description": "The live state of one step in a run. ``note`` is plain text (at most 4,000);\n``reason`` (1 to 500) is required for ``not_applicable`` and ``blocked``.\n\nThe dict-valued fields have fixed shapes (the TypeScript mirror types them):\n``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,\nperformed_at, where, outcome}``; ``approval`` ``{required_role, status:\npending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 2,000,\ncreated_at, model, usage_id, confirmed}``. An AI draft is never part of the case\nuntil a person confirms it, and the AI never sets a status (§4.10.10).",
+        "description": "The live state of one step in a run. ``note`` is plain text (at most 40,000);\n``reason`` (1 to 5,000) is required for ``not_applicable`` and ``blocked``.\n\nThe dict-valued fields have fixed shapes (the TypeScript mirror types them):\n``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,\nperformed_at, where, outcome}``; ``approval`` ``{required_role, status:\npending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 20,000,\ncreated_at, model, usage_id, confirmed}``. An AI draft is never part of the case\nuntil a person confirms it, and the AI never sets a status (§4.10.10).",
         "properties": {
           "action_record": {
             "anyOf": [
@@ -31550,7 +31612,7 @@
     },
     "/api/runbooks": {
       "get": {
-        "description": "The runbook library: every built-in and operator runbook the caller may see.\n``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape\n(Published runbooks only) with deprecation headers.",
+        "description": "The runbook library: every built-in and operator runbook the caller may see.\n``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape\n(Published runbooks only) with deprecation headers. Each Published row carries its\ninvestigator rendering length and whether it is over the investigator guidance\nlimit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks\nover that limit, or over ``guidance_budget`` when one is given.",
         "operationId": "list_runbooks_api_runbooks_get",
         "parameters": [
           {
@@ -31637,6 +31699,26 @@
               ],
               "description": "v1: the old runbook shape, for one release.",
               "title": "Shape"
+            }
+          },
+          {
+            "description": "Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force.",
+            "in": "query",
+            "name": "guidance_budget",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30000,
+                  "minimum": 3000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force.",
+              "title": "Guidance Budget"
             }
           }
         ],

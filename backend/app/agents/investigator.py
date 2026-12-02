@@ -16,7 +16,7 @@ from typing import Any, Iterable, Mapping
 
 from ..audit.audit_log import AuditLogger
 from ..audit.changes import redact_text
-from ..config import Preferences
+from ..config import Preferences, runbook_guidance_budget
 from ..constants import ActionType, Role, ToolTier, Verdict
 from ..engine.cost_gate import CaseBudget
 from ..engine.precedent import PrecedentSignal
@@ -87,8 +87,13 @@ GUIDANCE_LIBRARY_UNAVAILABLE = "library_unavailable"
 #: rendering error), so no runbook was offered. Kept apart from
 #: :data:`GUIDANCE_LIBRARY_UNAVAILABLE` so the audit trail says what happened (#2).
 GUIDANCE_SELECTION_FAILED = "selection_failed"
-#: The winner's rendering is over :data:`MAX_RUNBOOK_PROMPT_CHARS`. Publishing refuses
-#: such a version, so this is a defence only; the prompt never truncates (§4.10.9).
+#: The winner's rendering is over the investigator guidance limit in force
+#: (``runbooks.investigator_guidance_max_chars``, Round 17; 6,000 by default, at least
+#: the 3,000 of :data:`MAX_RUNBOOK_PROMPT_CHARS`). Such a version can be published, and
+#: people run it; the investigator is never given it, neither whole nor cut, so the
+#: prompt never truncates (§4.10.9) and partial guidance can never stand in for the
+#: whole (a later step's escalate line overriding an earlier benign one). The editor's
+#: meter and the library say so.
 GUIDANCE_OVER_BUDGET = "over_budget"
 
 _GUIDANCE_SENTENCES: dict[str, str] = {
@@ -101,11 +106,17 @@ _GUIDANCE_SENTENCES: dict[str, str] = {
     GUIDANCE_SELECTION_FAILED: (
         "Runbook matching failed, so no runbook guided this investigation."
     ),
-    GUIDANCE_OVER_BUDGET: (
-        f"The matching runbook's investigator guidance is over the "
-        f"{MAX_RUNBOOK_PROMPT_CHARS:,} character budget, so it was not used."
-    ),
 }
+
+
+def over_budget_sentence(budget: int) -> str:
+    """Why an over-budget runbook was not used, naming the limit in force (built at run
+    time from the setting, never at import)."""
+    return (
+        f"The matching runbook's investigator guidance is over the {int(budget):,} "
+        f"character limit set in Settings, so it was not used."
+    )
+
 
 #: Appended to the fallback's match sentence: why the investigator did not receive it.
 FALLBACK_NOT_GIVEN_SENTENCE = "It is a checklist for people and is not given to the investigator."
@@ -132,6 +143,8 @@ class RunbookGuidance:
     tied: int = 0
     retrieval_queries: tuple[str, ...] = ()
     prompt_chars: int = 0
+    #: The investigator guidance limit the selection used (the setting in force).
+    prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS
 
     @classmethod
     def none(cls, status: str) -> "RunbookGuidance":
@@ -171,6 +184,8 @@ class RunbookGuidance:
                 f"{describe_explanation(self.explanation, tied=self.tied)} "
                 f"{FALLBACK_NOT_GIVEN_SENTENCE}"
             )
+        if self.status == GUIDANCE_OVER_BUDGET:
+            return over_budget_sentence(self.prompt_budget)
         return _GUIDANCE_SENTENCES.get(self.status, _GUIDANCE_SENTENCES[GUIDANCE_NO_MATCH])
 
     def selection_payload(self) -> dict[str, Any] | None:
@@ -192,6 +207,7 @@ class RunbookGuidance:
             ),
             "tied": self.tied,
             "prompt_chars": self.prompt_chars,
+            "prompt_budget": self.prompt_budget,
         }
 
 
@@ -252,6 +268,7 @@ def select_investigator_runbook(
             tied=len(result.tied),
         )
     text = render_runbook_prompt(winner.definition, winner.version)
+    budget = runbook_guidance_budget(prefs)
     base = RunbookGuidance(
         status=GUIDANCE_MATCHED,
         runbook_id=winner.id,
@@ -264,11 +281,12 @@ def select_investigator_runbook(
             q.strip() for q in (winner.definition.retrieval_queries or []) if str(q).strip()
         ),
         prompt_chars=len(text),
+        prompt_budget=budget,
     )
-    if len(text) > MAX_RUNBOOK_PROMPT_CHARS:
+    if len(text) > budget:
         logger.warning(
-            "Runbook %s v%s renders %d characters for the investigator (budget %d); "
-            "it is not used", winner.id, winner.version, len(text), MAX_RUNBOOK_PROMPT_CHARS,
+            "Runbook %s v%s renders %d characters for the investigator (limit %d); "
+            "it is not used", winner.id, winner.version, len(text), budget,
         )
         return replace(base, status=GUIDANCE_OVER_BUDGET)
     return replace(base, text=text)

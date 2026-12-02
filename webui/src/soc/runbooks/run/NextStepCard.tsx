@@ -45,7 +45,17 @@ import {
 } from './model';
 import { StepActions } from './StepActions';
 import { ActionRecordBlock, StepNote, useLookupRun } from './StepRow';
-import { ActionRecordForm, AiDraftBox, DecisionPicker, FocusLine, FrameworkRefs, Implications, NoteField, noteKey } from './StepParts';
+import {
+  ActionRecordForm,
+  AiDraftBox,
+  ClampedFocusLine,
+  DecisionPicker,
+  FocusLine,
+  FrameworkRefs,
+  Implications,
+  NoteField,
+  noteKey,
+} from './StepParts';
 import { useKeepFocus } from './useKeepFocus';
 import { useStepEditor } from './useStepEditor';
 
@@ -243,7 +253,8 @@ function PinnedStep({ item, total, compact }: { item: NumberedStep; total: numbe
       >
         {step.title}
       </h3>
-      {compact ? null : <FocusLine step={step} className="mt-1" />}
+      {/* The card keeps one height: a long focus line shows three lines, then "Show more". */}
+      {compact ? null : <ClampedFocusLine step={step} className="mt-1" />}
       <div className="mt-2 space-y-2">
         {step.kind === 'lookup' ? (
           <LookupEvidence

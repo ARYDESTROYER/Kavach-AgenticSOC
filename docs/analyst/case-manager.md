@@ -548,7 +548,7 @@ run's result replaces a close you make now (see
 - **Close & next** (or **Resolve & next**) records the outcome and opens the next case
   in the queue.
 - When the case's runbook still has required steps open, the dialog lists them, each
-  with its status, and asks **Why are you closing with required steps open?** (1 to 500
+  with its status, and asks **Why are you closing with required steps open?** (1 to 5,000
   characters; optional when you mark a duplicate). The footer says what is still
   missing ("Pick a disposition."). The close is never blocked by the runbook: the reason
   is saved with your name in the case activity and the audit log, and the steps stay

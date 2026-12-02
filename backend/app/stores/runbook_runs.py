@@ -5,8 +5,23 @@ Storage shape (KV only: no new index, table or migration, #12). Namespace
 
 * ``case:<case_id>``: every run on one case (:class:`app.models.RunbookRun`, at most
   :data:`app.models.MAX_RUNS_PER_CASE`), with live step progress, under the opaque
-  ``runbook_runs_json`` string. At most :data:`RUNBOOK_CASE_DOC_MAX_BYTES` (1 MiB), of
-  which kept lookup tables at most :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` (512 KiB).
+  ``runbook_runs_json`` string. At most :data:`RUNBOOK_CASE_DOC_MAX_BYTES` (10 MiB), of
+  which kept lookup tables at most :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` (5 MiB).
+* ``progress:<case_id>``: the case's progress summary (Round 17), a few hundred bytes
+  under ``runbook_progress_json``: ``{doc_rev, progress, pending}``, written beside the
+  case document on every run write, so ``POST /api/runbooks/progress`` reads 100 small
+  summaries instead of up to 100 run documents of up to 10 MiB each. The summary has its
+  own ``_rev`` and every write of it is a compare-and-set that never goes back: a lower
+  ``doc_rev`` never replaces a higher one, and at an equal ``doc_rev`` the result beats
+  the pending mark. A run write stores the pending mark (strictly: a mark that cannot be
+  stored stops the write before the case document changes), then the case document,
+  then the result (best effort). So a landed case write always leaves either a pending
+  mark, which sends the reader to the case document, or its own or a newer result. A
+  missing or pending summary (a case written before this change, or a write that stopped
+  between the two) falls back to the case document and is written then. After a
+  rollback, a version that does not write summaries can leave one behind its case until
+  that case's runbook changes again (a progress chip is advisory; the run itself is read
+  from the case document).
 * ``ledger:<yyyy-mm>``: one compact row per run (:class:`RunbookLedgerRow`), keyed
   on the UTC month the run STARTED, written only on run-level transitions (attach,
   complete, abandon, version switch). At most
@@ -36,11 +51,11 @@ edit, ``409 runbook_conflict``). A write that does not depend on the conflicting
 Evidence budget (§4.10.6): :meth:`RunbookRunStore.record_lookup_result` measures the
 case's lookup evidence before it writes; a re-run of a lookup REPLACES the step's
 earlier automatic result; a result whose table would take the kept lookup tables past
-the 512 KiB budget (or the document past 1 MiB) is stored with its ``table`` dropped
+the 5 MiB budget (or the document past 10 MiB) is stored with its ``table`` dropped
 and the note :data:`EVIDENCE_LIMIT_NOTE` (count, facts and parameters kept), so a case
-document stays under 1 MiB. The budget is measured on the kept TABLES, the only part
+document stays under 10 MiB. The budget is measured on the kept TABLES, the only part
 the drop rule can shed: a result without its table is always stored, and only the
-1 MiB document bound can refuse it, so a case at its evidence limit keeps recording
+10 MiB document bound can refuse it, so a case at its evidence limit keeps recording
 the count and facts of every later lookup.
 
 Demo Mode (SPEC §3.5): runs are Demo-swapped. ``AppState.runbook_runs`` hands out the
@@ -72,6 +87,7 @@ from ..constants import (
     RUNBOOK_RUNS_CASE_KEY_PREFIX,
     RUNBOOK_RUNS_LEDGER_KEY_PREFIX,
     RUNBOOK_RUNS_NS,
+    RUNBOOK_RUNS_PROGRESS_KEY_PREFIX,
 )
 from ..models import (
     MAX_RUNS_PER_CASE,
@@ -81,6 +97,7 @@ from ..models import (
     RUNBOOK_LEDGER_MONTHS_KEPT,
     RUNBOOK_STEP_MAX_EVIDENCE,
     LookupResult,
+    RunbookProgress,
     RunbookRun,
     StepEvidence,
     StepState,
@@ -111,6 +128,7 @@ STORE_FIELD = "runbook_store"
 CASE_FIELD = "runbook_case_id"
 RUNS_FIELD = "runbook_runs_json"
 LEDGER_FIELD = "runbook_ledger_json"
+PROGRESS_FIELD = "runbook_progress_json"
 MONTH_FIELD = "runbook_month"
 DELETED_FIELD = "runbook_deleted"
 REV_FIELD = "_rev"
@@ -141,14 +159,15 @@ class RunLimitReached(RunbookRunsError):
 
 
 class RunDocumentFull(RunbookRunsError):
-    """A write would take the case document past 1 MiB (``reason="size"``), its kept
-    lookup tables past 512 KiB (``"evidence"``) or a step past
+    """A write would take the case document past 10 MiB (``reason="size"``), its kept
+    lookup tables past 5 MiB (``"evidence"``) or a step past
     :data:`RUNBOOK_STEP_MAX_EVIDENCE` evidence items (``"evidence_count"``).
     :meth:`RunbookRunStore.record_lookup_result` never raises ``"evidence"``: it
     drops the table instead."""
 
     _MESSAGES = {
-        "size": "This case's runbook record has reached its 1 MiB storage limit.",
+        "size": (f"This case's runbook record has reached its "
+                 f"{RUNBOOK_CASE_DOC_MAX_BYTES // (1024 * 1024)} MiB storage limit."),
         "evidence": "This case has reached its evidence limit.",
         "evidence_count": f"A step holds at most {RUNBOOK_STEP_MAX_EVIDENCE} pieces of evidence.",
     }
@@ -265,6 +284,16 @@ def case_key(case_id: str) -> str:
     return f"{RUNBOOK_RUNS_CASE_KEY_PREFIX}~{digest}"
 
 
+def progress_key(case_id: str) -> str:
+    """The KV key of one case's progress summary: ``progress:<case_id>``, keyed on the
+    SHA-256 like :func:`case_key` when the id is too long for the SQL key column."""
+    key = f"{RUNBOOK_RUNS_PROGRESS_KEY_PREFIX}{case_id}"
+    if len(key) <= KV_KEY_MAX_CHARS:
+        return key
+    digest = hashlib.sha256(case_id.encode("utf-8", "surrogatepass")).hexdigest()
+    return f"{RUNBOOK_RUNS_PROGRESS_KEY_PREFIX}~{digest}"
+
+
 def ledger_key(month: str) -> str:
     """The KV key of one ledger month: ``ledger:<yyyy-mm>``."""
     return f"{RUNBOOK_RUNS_LEDGER_KEY_PREFIX}{month}"
@@ -348,7 +377,7 @@ def evidence_bytes(runs: Iterable[RunbookRun]) -> int:
 
 
 def lookup_table_bytes(runs: Iterable[RunbookRun]) -> int:
-    """The serialised size of every lookup TABLE a case keeps: what the 512 KiB
+    """The serialised size of every lookup TABLE a case keeps: what the 5 MiB
     lookup-evidence budget (:data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES`) bounds. A lookup
     result without its table is not counted, so it can always be stored."""
     total = 0
@@ -401,6 +430,59 @@ def decode_case(doc: Any) -> tuple[RunbookRun, ...]:
         raise RunbookStoreUnavailable("A case's runbook record could not be read.") from exc
 
 
+def _progress_of(runs: Iterable[RunbookRun]) -> RunbookProgress | None:
+    """The case's progress (``engine.runbook_runs.case_progress``, the one rule the
+    Console's chip reads), imported when used: the engine imports this store."""
+    from ..engine.runbook_runs import case_progress
+
+    return case_progress(runs)
+
+
+def encode_progress(case_id: str, doc_rev: int, progress: RunbookProgress | None, *,
+                    pending: bool = False) -> dict[str, Any]:
+    """The progress summary document of a case (Round 17): the case document revision
+    it describes, the progress (``None`` when no run is active) and whether a write of
+    the case document is in flight (``pending``: read the case document instead)."""
+    return {
+        SCHEMA_FIELD: _SCHEMA_VERSION,
+        STORE_FIELD: RUNBOOK_RUNS_NS,
+        CASE_FIELD: stored_case_label(case_id),
+        DELETED_FIELD: False,
+        PROGRESS_FIELD: _canonical({
+            "doc_rev": int(doc_rev),
+            "pending": bool(pending),
+            "progress": progress.model_dump(mode="json") if progress is not None else None,
+        }),
+    }
+
+
+@dataclass(frozen=True)
+class ProgressSummary:
+    """A decoded progress summary: the case document revision it describes, the
+    progress (``None``: no active run) and whether it is ``pending``."""
+
+    doc_rev: int
+    progress: RunbookProgress | None
+    pending: bool
+
+
+def decode_progress(doc: Any) -> ProgressSummary | None:
+    """The summary a stored progress document holds, or ``None`` when there is none
+    or it cannot be read (the reader then falls back to the case document)."""
+    if not isinstance(doc, dict) or doc.get(DELETED_FIELD) is True:
+        return None
+    data = _load_json(doc.get(PROGRESS_FIELD))
+    if not isinstance(data, dict):
+        return None
+    try:
+        raw = data.get("progress")
+        progress = RunbookProgress.model_validate(raw) if raw is not None else None
+        return ProgressSummary(doc_rev=max(0, int(data.get("doc_rev", 0) or 0)), progress=progress,
+                               pending=bool(data.get("pending")))
+    except Exception:  # noqa: BLE001 - an unreadable summary is no summary
+        return None
+
+
 def _decode_ledger(doc: Any) -> tuple[list[RunbookLedgerRow], int]:
     if not isinstance(doc, dict) or doc.get(DELETED_FIELD) is True:
         return [], 0
@@ -441,7 +523,7 @@ def check_case_runs(runs: list[RunbookRun], case_id: str) -> None:
     run on ``case_id`` and at most one run per runbook (#4), at most
     :data:`RUNBOOK_STEP_MAX_EVIDENCE` evidence items per step and at most
     :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` of kept lookup tables
-    (:class:`RunDocumentFull`). The 1 MiB document bound is checked by the writer on
+    (:class:`RunDocumentFull`). The 10 MiB document bound is checked by the writer on
     the encoded document."""
     if len(runs) > MAX_RUNS_PER_CASE:
         raise RunLimitReached()
@@ -533,6 +615,63 @@ class RunbookRunStore:
         doc = await self._get(case_key(case_id))
         return CaseRuns(case_id=case_id, runs=decode_case(doc), revision=_rev(doc))
 
+    # ----- progress summaries (Round 17) ----------------------------------- #
+    async def _put_summary(self, case_id: str, doc: dict[str, Any], *, strict: bool = False) -> None:
+        """Write a progress summary by compare-and-set, never going back: a stored
+        summary that describes a later case revision, or the same revision's result
+        when ``doc`` is its pending mark, is kept and ``doc`` is not written. A lost race
+        is retried on a fresh read. ``strict`` (the pending mark before a case write)
+        raises :class:`RunbookStoreUnavailable` when the summary cannot be stored, so the
+        case document is not written either; otherwise (a result) a failure is logged
+        and the reader falls back to the case document for as long as the pending mark
+        stays."""
+        new = decode_progress(doc)
+        if new is None:
+            return
+        key = progress_key(case_id)
+        try:
+            for _attempt in range(CAS_RETRIES + 1):
+                stored_doc = await self._get(key)
+                stored = decode_progress(stored_doc)
+                if stored is not None and (
+                    stored.doc_rev > new.doc_rev
+                    or (stored.doc_rev == new.doc_rev and (new.pending or not stored.pending))
+                ):
+                    return  # the stored summary is as new or newer
+                attempt = dict(doc)
+                attempt[REV_FIELD] = _rev(stored_doc) + 1
+                if await self._put_if(key, attempt, _rev(stored_doc)):
+                    return
+        except RunbookStoreUnavailable as exc:
+            if strict:
+                raise
+            logger.info("runbook progress summary for %s not written: %s", case_id[:80], exc)
+            return
+        if strict:
+            raise RunbookStoreUnavailable("This case's runbook changed too quickly; try again.")
+        logger.info("runbook progress summary for %s not written: lost every race", case_id[:80])
+
+    async def read_progress(self, case_id: str) -> RunbookProgress | None:
+        """The case's progress for the queue chip (``POST /api/runbooks/progress``):
+        from its progress summary, a few hundred bytes, never the run document. A
+        case with no summary (written before Round 17), or a pending one (a write that
+        stopped between the case document and its summary), is read from the case
+        document once, under the case's lock, and its summary is written then. ``None``
+        when the case has no active run."""
+        case_id = _require_case_id(case_id)
+        summary = decode_progress(await self._get(progress_key(case_id)))
+        if summary is not None and not summary.pending:
+            return summary.progress
+        async with self._case_lock(case_id):
+            summary = decode_progress(await self._get(progress_key(case_id)))
+            if summary is not None and not summary.pending:
+                return summary.progress
+            case = await self.get(case_id)
+            progress = _progress_of(case.runs)
+            if case.revision > 0:
+                await self._put_summary(case_id, encode_progress(case_id, case.revision, progress))
+            return progress
+
     async def get_many(self, case_ids: Iterable[str], *, concurrency: int = 8) -> dict[str, CaseRuns]:
         """:meth:`get` for several cases with at most ``concurrency`` reads at once
         (``POST /api/runbooks/progress`` reads at most 8 at once). Unknown or invalid
@@ -557,7 +696,7 @@ class RunbookRunStore:
         """Read-modify-write one case's runs. ``change`` receives a deep copy of the
         stored runs and returns ``(new_runs, result)``; ``new_runs is None`` is a
         no-op. It may raise a domain error, and nothing is written. Bounds are
-        checked on the new runs (:func:`check_case_runs`) and the 1 MiB document size.
+        checked on the new runs (:func:`check_case_runs`) and the 10 MiB document size.
 
         With ``expected_revision`` (a person's edit made against what they saw), a
         document at another revision is :class:`RunConflict` and never retried.
@@ -580,7 +719,15 @@ class RunbookRunStore:
                 proposed[REV_FIELD] = revision + 1
                 if _bytes(proposed) > RUNBOOK_CASE_DOC_MAX_BYTES:
                     raise RunDocumentFull("size")
+                # The progress summary says a write is in flight first, so a reader that
+                # meets it between the two writes reads the case document instead. The
+                # mark must be stored (or a newer summary must be there) before the case
+                # document changes; otherwise an older result would be trusted.
+                await self._put_summary(case_id, encode_progress(
+                    case_id, revision + 1, _progress_of(proposed_runs), pending=True), strict=True)
                 if await self._put_if(case_key(case_id), proposed, revision):
+                    await self._put_summary(case_id, encode_progress(
+                        case_id, revision + 1, _progress_of(proposed_runs)))
                     return result, CaseRuns(
                         case_id=case_id, runs=tuple(proposed_runs), revision=revision + 1,
                     )
@@ -603,7 +750,7 @@ class RunbookRunStore:
         ``reason`` set to :data:`EVIDENCE_LIMIT_NOTE` (count, relation, facts and
         parameters kept). A result without a table is not measured against the
         evidence budget, so a case at its evidence limit keeps recording later
-        lookups; only a document that would pass 1 MiB even without the table raises
+        lookups; only a document that would pass 10 MiB even without the table raises
         :class:`RunDocumentFull` (``"size"``). The write does not depend on what
         another writer changed, so a lost race is retried on a fresh read. It never
         changes a step's status or ``revision`` (it changes nothing a person wrote, so
@@ -663,7 +810,10 @@ class RunbookRunStore:
                     CASE_FIELD: stored_case_label(case_id), DELETED_FIELD: True, RUNS_FIELD: None,
                     REV_FIELD: revision + 1,
                 }
+                await self._put_summary(case_id, encode_progress(
+                    case_id, revision + 1, None, pending=True), strict=True)
                 if await self._put_if(case_key(case_id), tomb, revision):
+                    await self._put_summary(case_id, encode_progress(case_id, revision + 1, None))
                     return True
             raise RunbookStoreUnavailable("This case's runbook changed too quickly; try again.")
 

@@ -5919,7 +5919,10 @@ export interface paths {
          * List Runbooks
          * @description The runbook library: every built-in and operator runbook the caller may see.
          *     ``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape
-         *     (Published runbooks only) with deprecation headers.
+         *     (Published runbooks only) with deprecation headers. Each Published row carries its
+         *     investigator rendering length and whether it is over the investigator guidance
+         *     limit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks
+         *     over that limit, or over ``guidance_budget`` when one is given.
          */
         get: operations["list_runbooks_api_runbooks_get"];
         put?: never;
@@ -7781,10 +7784,10 @@ export interface components {
          * @description When a runbook applies to a case. Every present criterion is any-of; all
          *     present criteria must match. ``always`` marks only the Generic incident fallback
          *     (the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``
-         *     at most 50 values of 1 to 256 characters; ``mitre`` at most 50 ``T####`` or
-         *     ``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 20
+         *     at most 500 values of 1 to 2,560 characters; ``mitre`` at most 500 ``T####`` or
+         *     ``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 200
          *     source ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``
-         *     values; ``any_tags`` at most 20 tags of at most 64 characters.
+         *     values; ``any_tags`` at most 200 tags of at most 640 characters.
          */
         AppliesWhen: {
             /**
@@ -8385,7 +8388,7 @@ export interface components {
             note: string;
             /**
              * Why the case closes with required runbook steps open
-             * @description 1 to 500 characters; audited on case.closed_with_open_steps.
+             * @description 1 to 5,000 characters; audited on case.closed_with_open_steps.
              */
             open_steps_reason?: string | null;
             /** Priority */
@@ -8634,7 +8637,7 @@ export interface components {
             note: string;
             /**
              * Why the case closes with required runbook steps open
-             * @description 1 to 500 characters; audited on case.closed_with_open_steps.
+             * @description 1 to 5,000 characters; audited on case.closed_with_open_steps.
              */
             open_steps_reason?: string | null;
             /** Priority */
@@ -13930,8 +13933,8 @@ export interface components {
          * @description A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:
          *     a version is metadata of the stored document (``RunbookVersionDoc.version``) and
          *     of a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least
-         *     one step; ``steps`` holds 1 to 40. ``references`` are https links only, at most
-         *     10. ``review_every_days`` defaults to 180 (E6).
+         *     one step; ``steps`` holds 1 to 400. ``references`` are https links only, at most
+         *     100. ``review_every_days`` defaults to 180 (E6).
          */
         RunbookDefinition: {
             applies_when?: components["schemas"]["AppliesWhen"];
@@ -13984,7 +13987,9 @@ export interface components {
          *     every reader of the runbook, as its published history is.
          *     ``open_runs_by_version`` maps a version to the active runs pinned to it.
          *     ``revision`` is the library document's CAS revision, sent back as
-         *     ``expected_revision``.
+         *     ``expected_revision``. ``prompt_budget`` is the investigator guidance limit in force
+         *     (Round 17), so a reader's meter never needs the settings: a version whose
+         *     ``prompt_chars`` is over it guides people only.
          */
         RunbookDetail: {
             draft?: components["schemas"]["RunbookVersionDoc"] | null;
@@ -13994,6 +13999,11 @@ export interface components {
             open_runs_by_version?: {
                 [key: string]: number;
             };
+            /**
+             * Prompt Budget
+             * @default 0
+             */
+            prompt_budget: number;
             retired?: components["schemas"]["RunbookVersionDoc"] | null;
             /**
              * Revision
@@ -14031,6 +14041,24 @@ export interface components {
             source?: string | null;
         };
         /**
+         * RunbookGuidanceOverBudget
+         * @description How many Published runbooks are over an investigator guidance limit (Round 17):
+         *     each guides people only. ``budget`` is the limit counted against (the setting in
+         *     force, or the ``guidance_budget`` the request asked about); ``runbook_ids`` names
+         *     them, by id.
+         */
+        RunbookGuidanceOverBudget: {
+            /** Budget */
+            budget: number;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Runbook Ids */
+            runbook_ids?: string[];
+        };
+        /**
          * RunbookIssue
          * @description One validation problem: where (``steps[3].lookup.filter``), a stable code and
          *     a plain sentence naming the fix.
@@ -14049,7 +14077,9 @@ export interface components {
         /**
          * RunbookLibrary
          * @description ``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There
-         *     is no empty library: the 12 built-ins are always listed.
+         *     is no empty library: the 12 built-ins are always listed. ``prompt_budget`` is the
+         *     investigator guidance limit in force and ``over_guidance_budget`` the Published
+         *     runbooks over a limit (Round 17).
          */
         RunbookLibrary: {
             /** Migrated Procedures */
@@ -14057,6 +14087,12 @@ export interface components {
                 [key: string]: string;
             };
             migration?: components["schemas"]["RunbookMigrationNotice"] | null;
+            over_guidance_budget?: components["schemas"]["RunbookGuidanceOverBudget"] | null;
+            /**
+             * Prompt Budget
+             * @default 0
+             */
+            prompt_budget: number;
             /** Runbooks */
             runbooks?: components["schemas"]["RunbookSummary"][];
         };
@@ -14650,10 +14686,17 @@ export interface components {
              * @enum {string}
              */
             origin: "builtin" | "operator" | "imported";
+            /**
+             * Over Guidance Budget
+             * @default false
+             */
+            over_guidance_budget: boolean;
             /** Owner */
             owner?: string | null;
             /** Phases */
             phases?: ("triage" | "investigate" | "contain" | "eradicate" | "recover" | "close")[];
+            /** Prompt Chars */
+            prompt_chars?: number | null;
             /** Replaced By */
             replaced_by?: string | null;
             /** Replaces */
@@ -14726,7 +14769,8 @@ export interface components {
          * RunbookVersionDoc
          * @description One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the
          *     SHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the
-         *     investigator rendering's length (the budget is 3,000, E10).
+         *     investigator rendering's length (measured against the investigator guidance limit
+         *     in force, ``runbooks.investigator_guidance_max_chars``, Round 17).
          */
         RunbookVersionDoc: {
             /**
@@ -15129,7 +15173,7 @@ export interface components {
         /**
          * StepEvidence
          * @description One piece of evidence on a step: a stored lookup result, an https link or a
-         *     ticket reference (``url`` at most 500, ``label`` at most 120 characters).
+         *     ticket reference (``url`` at most 5,000, ``label`` at most 1,200 characters).
          *
          *     ``url`` is https only (:func:`https_url`). A stored value that is not a safe https
          *     link reads as ``None`` (the label still shows), so a row written before this rule,
@@ -15233,13 +15277,13 @@ export interface components {
         };
         /**
          * StepState
-         * @description The live state of one step in a run. ``note`` is plain text (at most 4,000);
-         *     ``reason`` (1 to 500) is required for ``not_applicable`` and ``blocked``.
+         * @description The live state of one step in a run. ``note`` is plain text (at most 40,000);
+         *     ``reason`` (1 to 5,000) is required for ``not_applicable`` and ``blocked``.
          *
          *     The dict-valued fields have fixed shapes (the TypeScript mirror types them):
          *     ``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,
          *     performed_at, where, outcome}``; ``approval`` ``{required_role, status:
-         *     pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 2,000,
+         *     pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 20,000,
          *     created_at, model, usage_id, confirmed}``. An AI draft is never part of the case
          *     until a person confirms it, and the AI never sets a status (§4.10.10).
          */
@@ -25039,6 +25083,8 @@ export interface operations {
                 show_replaced?: boolean;
                 /** @description v1: the old runbook shape, for one release. */
                 shape?: "v1" | null;
+                /** @description Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force. */
+                guidance_budget?: number | null;
             };
             header?: never;
             path?: never;

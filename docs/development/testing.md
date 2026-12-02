@@ -281,7 +281,9 @@ in the ordinary suites:
   data shown verbatim (an audit record, a transcript, runbook text) is exempt, and a
   separate test pins that a legacy row's raw value is shown unchanged in Raw record.
 - **Bundled runbooks**: every file in `backend/app/runbooks/library/` validates and fits
-  the 3,000-character investigator guidance budget unchanged.
+  within 3,000 characters of investigator guidance unchanged, the floor of the investigator
+  guidance limit (`runbooks.investigator_guidance_max_chars`), so it guides the
+  investigator at every setting.
 
 ## API contract drift
 

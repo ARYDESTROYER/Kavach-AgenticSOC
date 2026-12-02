@@ -52,6 +52,7 @@ from ..constants import ActionType
 from ..engine import runbook_catalog as catalog
 from ..engine.runbook_catalog import CatalogError
 from ..engine.runbook_model import builtin_runbook, valid_runbook_id
+from ..config import RUNBOOK_GUIDANCE_CHARS_MAX, RUNBOOK_GUIDANCE_CHARS_MIN, runbook_guidance_budget
 from ..models import (
     RUNBOOK_STEP_MAX_REASON_CHARS,
     AuditTarget,
@@ -363,7 +364,7 @@ def _target(runbook_id: str, label: str = "") -> AuditTarget:
 
 
 def _check_document(planned: Any) -> None:
-    """The storage bounds a write would hit (100 versions, 2 MiB, the stored-document
+    """The storage bounds a write would hit (100 versions, 20 MiB, the stored-document
     invariants), checked as a pre-check so a refusal writes no audit row (SPEC §3.6)."""
     import json
 
@@ -468,25 +469,36 @@ async def _detail(state: AppState, viewer: _Viewer, runbook_id: str,
     """One runbook's detail as ``viewer`` may see it (a built-in or an operator
     runbook); ``404 runbook_not_found`` when nothing of it is visible. The run figures
     are read only once the runbook is known to be visible."""
+    budget = _guidance_budget(state)
     item = builtin_runbook(runbook_id)
     if item is not None:
         snap = await catalog.snapshot(state.runbook_library)
         runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
-        return catalog.builtin_detail(
+        out = catalog.builtin_detail(
             item, replaced_by=snap.replaced_by.get(item.id), runs_30d=runs_30d, open_runs=open_runs,
         )
-    if record is None:
-        record = await _require_record(state, runbook_id)
-    if catalog.summary_from_row(_row(record), can_see_unpublished=viewer.can_see_unpublished) is None:
-        raise _http(catalog.not_found(runbook_id))
-    runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
-    try:
-        return catalog.operator_detail(
-            record.runbook, record.revision, can_see_unpublished=viewer.can_see_unpublished,
-            runs_30d=runs_30d, open_runs=open_runs,
-        )
-    except CatalogError as err:
-        raise _http(err) from err
+    else:
+        if record is None:
+            record = await _require_record(state, runbook_id)
+        if catalog.summary_from_row(_row(record), can_see_unpublished=viewer.can_see_unpublished) is None:
+            raise _http(catalog.not_found(runbook_id))
+        runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
+        try:
+            out = catalog.operator_detail(
+                record.runbook, record.revision, can_see_unpublished=viewer.can_see_unpublished,
+                runs_30d=runs_30d, open_runs=open_runs,
+            )
+        except CatalogError as err:
+            raise _http(err) from err
+    # Round 17: the limit in force, so every reader's meter and flag use it.
+    out.prompt_budget = budget
+    # A fallback (Applies when: always) is never given to the investigator at any
+    # length, so its length is never the reason and it is never flagged.
+    out.summary.over_guidance_budget = (
+        out.live is not None and not out.live.definition.applies_when.always
+        and int(out.live.prompt_chars) > budget
+    )
+    return out
 
 
 def _visible_version(doc: Any, number: int, viewer: _Viewer) -> RunbookVersionDoc:
@@ -631,6 +643,32 @@ def _review_default(state: AppState) -> int:
     return int(getattr(getattr(state.prefs, "runbooks", None), "review_every_days_default", 180) or 180)
 
 
+def _guidance_budget(state: AppState) -> int:
+    """The investigator guidance limit in force (``runbooks.investigator_guidance_max_chars``,
+    Round 17), read at run time from the settings the active pipeline runs on
+    (``execution_prefs``: the real settings, or while Demo Mode is on the Demo sandbox's,
+    whose ``runbooks`` block is always the live real one, ``DemoStack._demo_prefs``), so
+    the library, the runbook page and the investigator that runs agree."""
+    prefs = getattr(state, "execution_prefs", None)
+    return runbook_guidance_budget(prefs if prefs is not None else getattr(state, "prefs", None))
+
+
+async def _live_prompt_chars(state: AppState) -> tuple[dict[str, int], frozenset[str]]:
+    """Each Published operator runbook's live investigator rendering length, and the ids
+    whose live version is a fallback (Applies when: always, never given to the
+    investigator, so never flagged for its length), from the store's cached published
+    catalog (one read per library change). Fail-soft: an unreadable library gives
+    nothing, so the rows carry no length and no flag."""
+    try:
+        published = await state.runbook_library.published_catalog()
+    except Exception as exc:  # noqa: BLE001 - the flags degrade alone
+        logger.warning("runbook guidance lengths not read: %s", exc)
+        return {}, frozenset()
+    chars = {item.runbook.id: int(item.live.prompt_chars) for item in published}
+    fallback = frozenset(item.runbook.id for item in published if item.live.definition.applies_when.always)
+    return chars, fallback
+
+
 # --------------------------------------------------------------------------- #
 # Library (fixed paths first).
 # --------------------------------------------------------------------------- #
@@ -642,12 +680,20 @@ async def list_runbooks(
     origin: Literal["builtin", "operator", "imported"] | None = Query(None),
     show_replaced: bool = Query(False, description="Also list built-ins a Published copy replaces."),
     shape: Literal["v1"] | None = Query(None, description="v1: the old runbook shape, for one release."),
+    guidance_budget: int | None = Query(
+        None, ge=RUNBOOK_GUIDANCE_CHARS_MIN, le=RUNBOOK_GUIDANCE_CHARS_MAX,
+        description="Count the Published runbooks over this investigator guidance limit instead of "
+                    "the one in force (the Settings preview); the rows keep the limit in force.",
+    ),
     state: AppState = Depends(get_state),
     _=Depends(require_permission("runbooks", "read")),
 ) -> Any:
     """The runbook library: every built-in and operator runbook the caller may see.
     ``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape
-    (Published runbooks only) with deprecation headers."""
+    (Published runbooks only) with deprecation headers. Each Published row carries its
+    investigator rendering length and whether it is over the investigator guidance
+    limit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks
+    over that limit, or over ``guidance_budget`` when one is given."""
     if shape == "v1":
         return await _v1_list(state)
     viewer = await _viewer(state, request)
@@ -669,6 +715,13 @@ async def list_runbooks(
         migration=notice,
     )
     library.migrated_procedures = await _migrated_procedures(state, snap, viewer)
+    budget = _guidance_budget(state)
+    live_chars, fallback_ids = await _live_prompt_chars(state)
+    catalog.apply_guidance_budget(library.runbooks, live_chars, budget, fallback_ids)
+    library.prompt_budget = budget
+    library.over_guidance_budget = catalog.guidance_over_budget(
+        snap, live_chars, guidance_budget if guidance_budget is not None else budget, fallback_ids,
+    )
     return library
 
 
@@ -762,7 +815,8 @@ async def validate_runbook_route(
         raise _http(err) from err
     origin = catalog.validation_origin(parsed.definition)
     return catalog.validation(parsed.definition, parsed.parse_issues, origin=origin,
-                              version=parsed.version if origin == "builtin" else None)
+                              version=parsed.version if origin == "builtin" else None,
+                              prompt_budget=_guidance_budget(state))
 
 
 @router.post("/runbooks/match-preview", response_model=MatchPreview,

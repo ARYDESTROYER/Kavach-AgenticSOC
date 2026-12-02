@@ -496,8 +496,9 @@ Use `./scripts/agentic-soc-compose.sh` for every lifecycle command. After a supe
 update it preserves the digest-pinned release override that raw `docker compose` commands
 would bypass. For TLS, backups, SSO, notifications and hardening, read [DEPLOY.md](DEPLOY.md)
 and the [upgrade contract](docs/operations/upgrades.md). A TLS proxy you put in front of the
-Console must accept request bodies of at least 3 MiB (`client_max_body_size 3m` in nginx),
-because a case screenshot is uploaded as one request of up to 3 MiB.
+Console must accept request bodies of at least 5 MiB (`client_max_body_size 5m` in nginx),
+because a runbook draft save or import is one request of up to 5 MiB and a case screenshot
+one of up to 3 MiB.
 
 ## Configuration
 

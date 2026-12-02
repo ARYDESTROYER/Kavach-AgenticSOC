@@ -2079,7 +2079,7 @@
    "page": "analyst/case-manager.md",
    "anchor": "close-or-resolve-with-a-disposition",
    "heading": "Close or resolve with a disposition",
-   "text": "- **Close & next** (or **Resolve & next**) records the outcome and opens the next case\n  in the queue.\n- When the case's runbook still has required steps open, the dialog lists them, each\n  with its status, and asks **Why are you closing with required steps open?** (1 to 500\n  characters; optional when you mark a duplicate). The footer says what is still\n  missing (\"Pick a disposition.\"). The close is never blocked by the runbook: the reason\n  is saved with your name in the case activity and the audit log, and the steps stay\n  open in the runbook record. Automatic closes never look at runbook steps.\n- After a close or resolve, a notice confirms the recorded outcome (\"Closed as false\n  positive.\") with **Reopen** for eight seconds. Reopening keeps the outcome you\n  recorded on file until you close the case again with a new one, so to correct a\n  misclick, reopen and close it again with the right disposition. If an AI\n  investigation that was running when you closed the case has since replaced your close,\n  the notice goes away, and **Reopen** changes nothing: it says \"The AI investigation\n  already reopened this case.\" If someone else reopened it first, it says \"This case was\n  already reopened.\"",
+   "text": "- **Close & next** (or **Resolve & next**) records the outcome and opens the next case\n  in the queue.\n- When the case's runbook still has required steps open, the dialog lists them, each\n  with its status, and asks **Why are you closing with required steps open?** (1 to 5,000\n  characters; optional when you mark a duplicate). The footer says what is still\n  missing (\"Pick a disposition.\"). The close is never blocked by the runbook: the reason\n  is saved with your name in the case activity and the audit log, and the steps stay\n  open in the runbook record. Automatic closes never look at runbook steps.\n- After a close or resolve, a notice confirms the recorded outcome (\"Closed as false\n  positive.\") with **Reopen** for eight seconds. Reopening keeps the outcome you\n  recorded on file until you close the case again with a new one, so to correct a\n  misclick, reopen and close it again with the right disposition. If an AI\n  investigation that was running when you closed the case has since replaced your close,\n  the notice goes away, and **Reopen** changes nothing: it says \"The AI investigation\n  already reopened this case.\" If someone else reopened it first, it says \"This case was\n  already reopened.\"",
    "console": []
   },
   {
@@ -4596,7 +4596,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "phases-and-steps",
    "heading": "Phases and steps",
-   "text": "A runbook is an ordered set of phases, each holding one or more steps. The phases are a\nfixed vocabulary that follows NIST SP 800-61r3 and SANS PICERL; most runbooks use three or\nfour of them.\n\n| Phase | NIST SP 800-61r3 | SANS |\n|---|---|---|\n| Triage | DE.AE, RS.MA | Identification |\n| Investigate | RS.AN | Identification |\n| Contain | RS.MI-01 | Containment |\n| Eradicate | RS.MI-02 | Eradication |\n| Recover | RC.RP | Recovery |\n| Close and learn | RC.CO, ID.IM | Lessons learned |\n\nEvery step is one of five kinds:\n\n| Kind | Who does it | What the case keeps |\n|---|---|---|\n| Check | A person verifies something, written as the question it answers | Status, a note and an optional link; \"Escalate if\" and \"Benign if\" are shown as a pair |\n| Lookup | The suite runs a read-only query | The result, labelled \"Collected automatically\", with its parameters and when it ran |\n| Decision | A person picks one of two to six options | The option, who and when; an option can mark later steps Not applicable |\n| Action | A person acts in another system | Who, when, where and the outcome; Agentic SOC does not run the action |\n| Record | A person notifies, documents or hands off | As for an action; Agentic SOC does not send anything |",
+   "text": "A runbook is an ordered set of phases, each holding one or more steps. The phases are a\nfixed vocabulary that follows NIST SP 800-61r3 and SANS PICERL; most runbooks use three or\nfour of them.\n\n| Phase | NIST SP 800-61r3 | SANS |\n|---|---|---|\n| Triage | DE.AE, RS.MA | Identification |\n| Investigate | RS.AN | Identification |\n| Contain | RS.MI-01 | Containment |\n| Eradicate | RS.MI-02 | Eradication |\n| Recover | RC.RP | Recovery |\n| Close and learn | RC.CO, ID.IM | Lessons learned |\n\nEvery step is one of five kinds:\n\n| Kind | Who does it | What the case keeps |\n|---|---|---|\n| Check | A person verifies something, written as the question it answers | Status, a note and an optional link; \"Escalate if\" and \"Benign if\" are shown as a pair |\n| Lookup | The suite runs a read-only query | The result, labelled \"Collected automatically\", with its parameters and when it ran |\n| Decision | A person picks one of two to sixty options | The option, who and when; an option can mark later steps Not applicable |\n| Action | A person acts in another system | Who, when, where and the outcome; Agentic SOC does not run the action |\n| Record | A person notifies, documents or hands off | As for an action; Agentic SOC does not send anything |",
    "console": []
   },
   {
@@ -4640,7 +4640,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "writing-a-runbook",
    "heading": "Writing a runbook",
-   "text": "In **Intelligence → Runbooks**, choose **New runbook**, or **Create a runbook** beside a\nrule in **Rules with no runbook**, which starts with that rule in Applies when. The editor\nhas three views of the same runbook:\n\n- **Edit** shows an outline of phases and steps beside the selected step's form. Add a step\n  by kind from **Add step**, add a phase from **Add phase**, and move a step by dragging it or\n  with Alt and the arrow keys. **Runbook details** at the top of the outline holds the title,\n  summary, use when, prerequisites, priority, owner, review cadence, the techniques the\n  runbook covers, search phrases and references (https links only).\n- **Preview as analyst** shows the case's runbook as an analyst will see it before anyone\n  starts. **Fill with** a recent matching case resolves the lookup values from that case (a\n  screen reader hears when they arrive and which values the case does not have), and\n  the meter shows the investigator guidance against its budget, for example \"Investigator\n  guidance: 2,140 of 3,000 characters\". A fallback runbook shows no meter: it is a\n  checklist for people and the investigator is never given it as guidance.\n- **Source** shows the Markdown. Chips and front matter are the same fields; edit either, and\n  the outline follows as you type.",
+   "text": "In **Intelligence → Runbooks**, choose **New runbook**, or **Create a runbook** beside a\nrule in **Rules with no runbook**, which starts with that rule in Applies when. The editor\nhas three views of the same runbook:\n\n- **Edit** shows an outline of phases and steps beside the selected step's form. Add a step\n  by kind from **Add step**, add a phase from **Add phase**, and move a step by dragging it or\n  with Alt and the arrow keys. **Runbook details** at the top of the outline holds the title,\n  summary, use when, prerequisites, priority, owner, review cadence, the techniques the\n  runbook covers, search phrases and references (https links only).\n- **Preview as analyst** shows the case's runbook as an analyst will see it before anyone\n  starts. **Fill with** a recent matching case resolves the lookup values from that case (a\n  screen reader hears when they arrive and which values the case does not have), and\n  the meter shows the investigator guidance against its limit, for example \"Investigator\n  guidance: 2,140 of 6,000 characters\". A version over it can be published, but the\n  investigator is not given it. A fallback runbook shows no meter: it is a checklist for\n  people and the investigator is never given it as guidance.\n- **Source** shows the Markdown. Chips and front matter are the same fields; edit either, and\n  the outline follows as you type.",
    "console": [
     "page:runbooks"
    ]
@@ -4684,6 +4684,22 @@
    "console": [
     "page:runbooks"
    ]
+  },
+  {
+   "id": "intelligence/runbooks#limits:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "limits",
+   "heading": "Limits",
+   "text": "Every field has a limit, which the editor counts as you type and the server checks when you\nsave. A draft may run over a field's limit, though never over the number of steps or the size\nof the Markdown file; only a version within every limit can be published.\n\n| What | Limit |\n|---|---|\n| Title | 120 characters |\n| Summary (one line) | 2,800 characters |\n| Use when, Prerequisites | 5,000 characters each |\n| Owner | 1,200 characters |\n| Steps | 400 per runbook |\n| A step's title or question | 160 characters |\n| A step's instructions | 20,000 characters |\n| Focus, Escalate if, Benign if | 3,000 characters each (one line) |\n| Decision options | 2 to 60 per Decision step, each label at most 800 characters |\n| Rules in Applies when | 500, each at most 2,560 characters |\n| Techniques | 500 |\n| Sources | 200 |\n| Tags | 200, each at most 640 characters |\n| Search phrases | 50, each at most 2,000 characters |\n| References | 100 https links, each at most 5,000 characters |\n| A lookup filter value | 2,560 characters |\n| The Markdown file | 640 KiB |",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#limits:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "limits",
+   "heading": "Limits",
+   "text": "On a case, a step's note holds up to 40,000 characters, a reason (Not applicable, Blocked,\nan approval, abandoning a run, or closing a case with required steps open) up to 5,000, a\nstep's evidence up to 100 links or ticket references (a link up to 5,000 characters, a\nticket reference up to 1,200), and a recorded action's where and outcome up to 2,000 and\n5,000. An AI draft a person confirms as the note holds up to 20,000 characters. A case keeps\nup to five runbook runs and 10 MiB of runbook records.\n\nThe investigator reads a runbook only up to its guidance limit, 6,000 characters unless an\nadministrator changes it (see The Markdown format): that limit is\nnot a field limit, and long fields count toward it.",
+   "console": []
   },
   {
    "id": "intelligence/runbooks#lookups:0",
@@ -4760,7 +4776,15 @@
    "page": "intelligence/runbooks.md",
    "anchor": "the-markdown-format",
    "heading": "The Markdown format",
-   "text": "- A step heading carries `#` and `kind=` (both required), and optionally `optional`,\n  `owner=`, `approval=`, `evidence=note` or `evidence=note_or_attachment`,\n  `target=m` or `target=h`, `react=` and `d3fend=`.\n- `Focus:`, `Escalate if:`, `Benign if:` and `Options:` are key lines at the start of a step.\n  The rest is instructions for people: paragraphs, lists, bold, italics, inline code and https\n  links. Instructions are never part of the investigator's guidance.\n- A Lookup step holds its query in a fenced `lookup` block.\n- `version` is written on export and ignored on import. An unknown key is reported as a\n  problem, never dropped silently. A file is at most 64 KiB.\n\nThe investigator reads the title, summary and use when, then the kind, title, focus, escalate\nand benign lines of each Triage and Investigate step, then the step titles of the later phases.\nThat guidance must fit in 3,000 characters; a version over the budget cannot be published.",
+   "text": "- A step heading carries `#` and `kind=` (both required), and optionally `optional`,\n  `owner=`, `approval=`, `evidence=note` or `evidence=note_or_attachment`,\n  `target=m` or `target=h`, `react=` and `d3fend=`.\n- `Focus:`, `Escalate if:`, `Benign if:` and `Options:` are key lines at the start of a step.\n  The rest is instructions for people: paragraphs, lists, bold, italics, inline code and https\n  links. Instructions are never part of the investigator's guidance.\n- A Lookup step holds its query in a fenced `lookup` block.\n- `version` is written on export and ignored on import. An unknown key is reported as a\n  problem, never dropped silently. A file is at most 640 KiB.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#the-markdown-format:3",
+   "page": "intelligence/runbooks.md",
+   "anchor": "the-markdown-format",
+   "heading": "The Markdown format",
+   "text": "The investigator reads the title, summary and use when, then the kind, title, focus, escalate\nand benign lines of each Triage and Investigate step, then the step titles of the later phases.\nThat guidance has a limit: 6,000 characters unless an administrator sets another, from\n3,000 to 30,000, in **Investigator guidance limit** under Settings → Integrations → Runbooks.\nA version over the limit can be published, and people run it as usual, but the investigator\nis not given it, never only part of it: a later step's \"Escalate if\" can never be left out\nwhile an earlier \"Benign if\" stays in. The investigation records why. The editor's meter,\nthe library and the runbook's page say so (\"Too long for the AI investigator: people\nonly\"), and the setting counts the Published runbooks over the value you enter.\n\nA higher limit costs tokens: every 1,000 characters of guidance adds about 250 tokens to each\nmodel step of an investigation, which the per-case token cap (`caps.max_tokens`, 20,000 by\ndefault) counts. At the default an investigation makes the same steps it made at 3,000.\nWith 12 events and 20 knowledge passages, a four-step investigation reaches the cap past\nabout 8,000 characters and goes to a person, so raise the cap with the limit: a five-step\ninvestigation at 30,000 characters uses about 65,000 tokens.",
    "console": []
   },
   {
@@ -6533,7 +6557,7 @@
    "page": "getting-started/install.md",
    "anchor": "choose-how-the-first-administrator-is-created",
    "heading": "Choose how the first administrator is created",
-   "text": "Role-based access is off by default. With authentication on and role-based access off,\nevery signed-in account is treated as Super admin, whatever role it was given; the\nConsole shows \"Off: everyone is Super admin\" under\n**Settings → Security & access → Single sign-on & policy**. A Super admin turns it on\nin **Settings → Security & access → Roles & permissions** with **Turn on role-based\naccess** (the Posture row's **Manage** opens it), or with `PUT /api/rbac`. See\nTurn on role-based access.\n\nIf you put a TLS proxy in front of the Console, let it accept request bodies of at least\n3 MiB (in nginx, `client_max_body_size 3m;`): a case screenshot is uploaded as one\nrequest of up to 3 MiB, and the default nginx limit of 1 MiB refuses it with HTTP 413.\nThe bundled Console proxy already allows it on that path.\n\nWarning: Secrets entered later in the UI\n\nIn Agentic SOC 0.2, runtime-entered source, notification, SSO, and local-model secret\nvalues live in process memory. They must be re-entered after a backend restart.\nEnvironment or an external deployment secret mechanism is the durable boot-time\npath.",
+   "text": "Role-based access is off by default. With authentication on and role-based access off,\nevery signed-in account is treated as Super admin, whatever role it was given; the\nConsole shows \"Off: everyone is Super admin\" under\n**Settings → Security & access → Single sign-on & policy**. A Super admin turns it on\nin **Settings → Security & access → Roles & permissions** with **Turn on role-based\naccess** (the Posture row's **Manage** opens it), or with `PUT /api/rbac`. See\nTurn on role-based access.\n\nIf you put a TLS proxy in front of the Console, let it accept request bodies of at least\n5 MiB (in nginx, `client_max_body_size 5m;`): a runbook draft save or import is one\nrequest of up to 5 MiB and a case screenshot one of up to 3 MiB, and the default nginx\nlimit of 1 MiB refuses them with HTTP 413. The bundled Console proxy already allows them\non those paths.\n\nWarning: Secrets entered later in the UI\n\nIn Agentic SOC 0.2, runtime-entered source, notification, SSO, and local-model secret\nvalues live in process memory. They must be re-entered after a backend restart.\nEnvironment or an external deployment secret mechanism is the durable boot-time\npath.",
    "console": [
     "settings:security",
     "settings:roles"
@@ -8787,7 +8811,7 @@
    "page": "reference/configuration.md",
    "anchor": "runbooks",
    "heading": "Runbooks",
-   "text": "| Key | Default | Meaning |\n|---|---|---|\n| `enabled` | `true` | The feature: the library, runs on cases and investigator guidance. Off stops every run write (`409 runbook_state`) |\n| `auto_attach` | `true` | Attach the matching Published runbook to each case that needs a person |\n| `fallback` | `true` | Attach the Generic incident runbook when nothing else matches. It is a checklist for people and is never given to the investigator as guidance; while `rag_corpus` is on, its text stays in the knowledge search like any Published runbook |\n| `investigator_guidance` | `true` | Give the Published runbook that specifically matches a case (its rules, techniques or other conditions; never the Generic incident fallback) to the investigator as trusted, advisory guidance. `false` removes the runbook block and the runbook's search phrases from every investigation |\n| `rag_corpus` | `true` | Index Published runbooks for the knowledge search |\n| `ai_suggest` | `true` | Offer **Suggest a runbook** on a case (one metered model call per click) |\n| `ai_step_drafts` | `true` | Offer **Draft note** on a step (one metered model call per click) |\n| `require_distinct_approver` | `false` | Nobody who wrote or edited a version may publish it |\n| `step_approvals` | `false` | Honour the approver role an Action or Record step names |\n| `review_every_days_default` | 180 | Review cadence of a new operator runbook, 30 to 730 days |\n| `runbooks_config_version` | 1 | Internal marker of the one-time mapping below |",
+   "text": "| Key | Default | Meaning |\n|---|---|---|\n| `enabled` | `true` | The feature: the library, runs on cases and investigator guidance. Off stops every run write (`409 runbook_state`) |\n| `auto_attach` | `true` | Attach the matching Published runbook to each case that needs a person |\n| `fallback` | `true` | Attach the Generic incident runbook when nothing else matches. It is a checklist for people and is never given to the investigator as guidance; while `rag_corpus` is on, its text stays in the knowledge search like any Published runbook |\n| `investigator_guidance` | `true` | Give the Published runbook that specifically matches a case (its rules, techniques or other conditions; never the Generic incident fallback) to the investigator as trusted, advisory guidance. `false` removes the runbook block and the runbook's search phrases from every investigation |\n| `rag_corpus` | `true` | Index Published runbooks for the knowledge search |\n| `ai_suggest` | `true` | Offer **Suggest a runbook** on a case (one metered model call per click) |\n| `ai_step_drafts` | `true` | Offer **Draft note** on a step (one metered model call per click) |\n| `require_distinct_approver` | `false` | Nobody who wrote or edited a version may publish it |\n| `step_approvals` | `false` | Honour the approver role an Action or Record step names |\n| `review_every_days_default` | 180 | Review cadence of a new operator runbook, 30 to 730 days |\n| `investigator_guidance_max_chars` | 6,000 | How many characters of a Published runbook's investigator guidance the investigator may read, 3,000 to 30,000. A version over it is published for people only and never given to the investigator (a fallback never is, at any length). Each 1,000 characters adds about 250 tokens to every investigation step, so raise `caps.max_tokens` with it. The one-shot migration and the built-ins keep the 3,000 floor |\n| `runbooks_config_version` | 1 | Internal marker of the one-time mapping below |",
    "console": []
   },
   {
@@ -8795,7 +8819,7 @@
    "page": "reference/configuration.md",
    "anchor": "runbooks",
    "heading": "Runbooks",
-   "text": "Stored values are repaired, never rejected: a malformed switch takes its default and an\nout-of-range cadence is clamped.\n\n**Keys accepted from earlier versions.** A stored configuration from before Round 14 is\nmapped once, by meaning, when it is read, and then stamped:\n\n| Earlier key | Becomes |\n|---|---|\n| `playbooks.enabled: false` (procedures off in the investigator) | `runbooks.investigator_guidance: false` |\n| `runbooks.enabled: false` (the earlier meaning: stop reference runbook retrieval) | `runbooks.rag_corpus: false` |\n| `rag.use_runbooks: false` | `runbooks.rag_corpus: false` |\n\nAn earlier `true` maps to nothing, because the new defaults are on, and the new\n`runbooks.enabled` is never derived from an earlier key. After the mapping,\n`playbooks.enabled` and `rag.use_runbooks` stay readable as mirrors of\n`investigator_guidance` and `rag_corpus`: a settings write that changes only a mirror is\ncarried onto its successor, and a write that names the successor too keeps the\nsuccessor's value. A case-automation rule keeps the stored action value `run_playbook`;\nit now attaches a runbook (see Detection and rules).",
+   "text": "Stored values are repaired, never rejected: a malformed switch takes its default, and an\nout-of-range cadence or guidance limit is clamped. A settings write with a guidance limit\noutside 3,000 to 30,000 answers `422`.\n\n**Keys accepted from earlier versions.** A stored configuration from before Round 14 is\nmapped once, by meaning, when it is read, and then stamped:\n\n| Earlier key | Becomes |\n|---|---|\n| `playbooks.enabled: false` (procedures off in the investigator) | `runbooks.investigator_guidance: false` |\n| `runbooks.enabled: false` (the earlier meaning: stop reference runbook retrieval) | `runbooks.rag_corpus: false` |\n| `rag.use_runbooks: false` | `runbooks.rag_corpus: false` |\n\nAn earlier `true` maps to nothing, because the new defaults are on, and the new\n`runbooks.enabled` is never derived from an earlier key. After the mapping,\n`playbooks.enabled` and `rag.use_runbooks` stay readable as mirrors of\n`investigator_guidance` and `rag_corpus`: a settings write that changes only a mirror is\ncarried onto its successor, and a write that names the successor too keeps the\nsuccessor's value. A case-automation rule keeps the stored action value `run_playbook`;\nit now attaches a runbook (see Detection and rules).",
    "console": []
   },
   {
@@ -10013,6 +10037,46 @@
    "anchor": "open-case-identity-is-too-entity-centric",
    "heading": "Open-case identity is too entity-centric",
    "text": "Configured sources now scope the active signature by source, so the same entity from\nsource A and source B creates distinct cases that the related-case/campaign layer can\nlink. Within one source, however, identity is still essentially\n`(source_id, entity_type, entity_value)`. While a case remains open, a later and\npotentially unrelated rule family or distant episode on the same user, host, or\naddress can attach to it. The legacy unconfigured path remains entity-only. This can\nover-merge distinct stories and distort evidence, risk, ownership, and timing.\n\n**Required change:** version the case-signature policy and add a bounded incident\nepisode or strong native lineage within each source. Keep deterministic\nevent/detection idempotency separate from the decision to attach, relate, or open a\nnew case. Add tests for retries of one incident, distinct rules on the same entity,\nNAT/shared IPs, distant/reopened activity, legacy migration, and cross-source\nrelated-but-not-merged cases.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#next-release-unreleased:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "next-release-unreleased",
+   "heading": "Next release (unreleased)",
+   "text": "These entries describe changes in the `[Unreleased]` section of the changelog. They move\nunder their version when it is cut.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-to-020-after-the-runbook-limits-grew:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020-after-the-runbook-limits-grew",
+   "heading": "Rolling back to 0.2.0 after the runbook limits grew",
+   "text": "Runbook fields and the investigator guidance limit grew in this release, and every change\nis additive: 0.2.0 reads every runbook and every run on a case that this release writes.\nAfter an image-only rollback to 0.2.0:",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-to-020-after-the-runbook-limits-grew:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020-after-the-runbook-limits-grew",
+   "heading": "Rolling back to 0.2.0 after the runbook limits grew",
+   "text": "- **Published runbooks over 3,000 characters of investigator guidance stop guiding the\n  AI.** 0.2.0's limit is fixed at 3,000 characters. It keeps the\n  `runbooks.investigator_guidance_max_chars` setting in the stored preferences (it keeps\n  preference keys it does not know) but does not read it, so the investigator is not\n  given such a version. People still see and run it.\n- **Large writes are refused.** 0.2.0 refuses a library write once a runbook's stored\n  history is over 2 MiB, and a step change once a case's runbook runs are over 1 MiB\n  (this release allows 20 MiB and 10 MiB).\n- **Long text cannot be edited.** A step note over 4,000 characters or a reason over 500\n  stays readable but cannot be saved again on 0.2.0. A draft with more than 40 steps or\n  Markdown over 64 KiB cannot be saved there, and a version with a field over 0.2.0's\n  field limits, or over 3,000 characters of investigator guidance, cannot be submitted or\n  published there.\n- **Progress chips can lag after the return.** This release keeps a small progress\n  summary beside each case's runs, which the case queue reads. 0.2.0 does not write it,\n  so back on this release a case whose run changed on 0.2.0 shows its earlier progress\n  chip until its runbook changes again. The run itself is always read from the case's\n  runs.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-to-020-after-the-runbook-limits-grew:2",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020-after-the-runbook-limits-grew",
+   "heading": "Rolling back to 0.2.0 after the runbook limits grew",
+   "text": "**Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned\nrollback, or edit it after the return.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#large-runbook-documents-are-indexed-as-text-on-elasticsearch:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "large-runbook-documents-are-indexed-as-text-on-elasticsearch",
+   "heading": "Large runbook documents are indexed as text on Elasticsearch",
+   "text": "With the Elasticsearch state backend, the runbook library and the runs on cases live in\nthe shared config index, in fields that are mapped dynamically as text. This release\nchanges no mapping, so a runbook history of up to 20 MiB or a case's runs of up to\n10 MiB is analysed as text when it is written: the largest writes take longer and use\nmore index space than before. PostgreSQL and SQLite store the same documents as JSON\ntext.\n\n**Required change:** a later release can map these fields as stored and never indexed,\nas the screenshot content field already is.",
    "console": []
   },
   {

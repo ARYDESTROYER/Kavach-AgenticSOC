@@ -226,22 +226,25 @@ def test_a_rejection_needs_a_reason() -> None:
         assert refused.value.extra["issues"][0]["path"] == "reason"
 
 
-def test_an_over_budget_version_cannot_be_published() -> None:
+def test_an_over_budget_version_is_published_for_people() -> None:
+    """Round 17: the investigator's budget is not a publishing gate. A version whose
+    guidance is over it publishes (people run it), keeps its measured length, and the
+    investigator's selection gives no runbook for it (never part of one)."""
     item = builtin_runbook(BASE_BUILTIN)
     steps = []
     for step in item.definition.steps:
         if step.phase in ("triage", "investigate"):
-            update: dict[str, Any] = {"focus": "x" * 299}
+            update: dict[str, Any] = {"focus": "x" * 2_999}
             if step.kind in ("check", "decision"):
-                update.update(escalate_if="y" * 299, benign_if="z" * 299)
+                update.update(escalate_if="y" * 2_999, benign_if="z" * 2_999)
             step = step.model_copy(update=update)
         steps.append(step)
     doc = _doc(steps=steps)
-    assert catalog.validate_runbook(doc.versions[0].definition, version=1)[0].code == "prompt_budget"
-    with pytest.raises(CatalogError) as over:
-        catalog.t_publish(doc, 1, actor="ravi", now=NOW, expected_hash=None, require_distinct_approver=False)
-    assert _code(over) == (422, "runbook_prompt_budget")
-    assert over.value.extra["length"] > MAX_RUNBOOK_PROMPT_CHARS == over.value.extra["budget"]
+    assert catalog.validate_runbook(doc.versions[0].definition, version=1) == []
+    live = catalog.t_publish(doc, 1, actor="ravi", now=NOW, expected_hash=None, require_distinct_approver=False)
+    version = live.versions[0]
+    assert version.state == "published"
+    assert version.prompt_chars == catalog.prompt_chars(version.definition, 1) > MAX_RUNBOOK_PROMPT_CHARS
 
 
 def test_retire_and_restore() -> None:
@@ -549,13 +552,13 @@ def test_a_blank_rejection_reason_is_refused_before_any_row(box) -> None:
         detail = blank.json()["detail"]
         assert detail["code"] == "runbook_invalid", body
         assert [(i["path"], i["code"]) for i in detail["issues"]] == [("reason", "required")], body
-    too_long = client.post("/api/runbooks/needs-why/reject", json={"version": 1, "reason": "x" * 501})
+    too_long = client.post("/api/runbooks/needs-why/reject", json={"version": 1, "reason": "x" * 5_001})
     assert too_long.status_code == 422 and too_long.json()["detail"]["code"] == "runbook_invalid"
     assert [(i["path"], i["code"]) for i in too_long.json()["detail"]["issues"]] == [("reason", "too_long")]
     assert len(audit_rows(state)) == rows
     assert client.get("/api/runbooks/needs-why").json()["in_review"]["version"] == 1
     # The longest reason allowed is accepted.
-    longest = client.post("/api/runbooks/needs-why/reject", json={"version": 1, "reason": "y" * 500})
+    longest = client.post("/api/runbooks/needs-why/reject", json={"version": 1, "reason": "y" * 5_000})
     assert longest.status_code == 200, longest.text
 
 

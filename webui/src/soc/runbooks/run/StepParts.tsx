@@ -14,13 +14,20 @@ import * as React from 'react';
 import { ChevronDown, ShieldAlert, ShieldCheck } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { Markdown } from '@/soc/components/Markdown';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
 import { Textarea } from '@/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 import type { RunbookRun, RunbookStep, StepAiDraft, StepState } from '@/lib/types-runbooks';
-import { KIND_STEP_NOTE, ProvenanceChip, RunbookExternalLink, StatusMark } from '@/soc/runbooks/shared';
+import {
+  KIND_STEP_NOTE,
+  ProvenanceChip,
+  RUNBOOK_LINK_MAX_CHARS,
+  RunbookExternalLink,
+  StatusMark,
+} from '@/soc/runbooks/shared';
 
 import { actorName, evidenceLinks, numberedSteps, utcTime, type NameOf } from './model';
 import { roleWords, type RoleLabels } from './roles';
@@ -29,10 +36,14 @@ import type { ActionDraft } from './useStepEditor';
 import { ARIA_DISABLED_LOOK } from './ui';
 
 /** The longest note a step keeps (`StepState.note`). */
-export const NOTE_MAX_CHARS = 4_000;
+export const NOTE_MAX_CHARS = 40_000;
+/** The longest AI draft a person may confirm as the note (`RUNBOOK_AI_DRAFT_MAX_CHARS`). */
+export const DRAFT_MAX_CHARS = 20_000;
 /** The longest "where" and "outcome" of a recorded action. */
-export const WHERE_MAX_CHARS = 200;
-export const OUTCOME_MAX_CHARS = 500;
+export const WHERE_MAX_CHARS = 2_000;
+export const OUTCOME_MAX_CHARS = 5_000;
+/** The longest evidence link a step keeps (`StepEvidence.url`). */
+export const EVIDENCE_LINK_MAX_CHARS = RUNBOOK_LINK_MAX_CHARS;
 
 /** A role in a sentence: "a SOC manager", "an incident lead" (`roles.ts`). */
 export { roleWords } from './roles';
@@ -173,6 +184,96 @@ function useClipped(el: HTMLElement | null, clamped: boolean, text: string): boo
   return clipped;
 }
 
+/** The toggles of long runbook text in a run (Round 17: fields hold ten times as much). */
+export const INSTRUCTIONS_SHOW_ALL = 'Show all instructions';
+export const INSTRUCTIONS_SHOW_LESS = 'Show fewer instructions';
+export const FOCUS_SHOW_MORE = 'Show more';
+export const FOCUS_SHOW_LESS = 'Show less';
+
+/**
+ * Long text clamped to a few lines, with a disclosure that opens it (Round 17). The caller
+ * puts `ref` and `id` on the clamped element and its collapsed class on it while `open` is
+ * false; `toggle` is the button, shown only when the clamp hides some of the text (and kept
+ * once the reader has reached it, so it never leaves from under focus). The whole text stays
+ * in the DOM, so a screen reader reads all of it; the button says whether it is open
+ * (`aria-expanded`) and names what it opens (`aria-controls`). New text starts closed.
+ */
+export function useClampToggle(text: string, showLabel: string, hideLabel: string) {
+  const [el, setEl] = React.useState<HTMLElement | null>(null);
+  const [open, setOpen] = React.useState(false);
+  const [reachedFor, setReachedFor] = React.useState<string | null>(null);
+  const id = React.useId();
+  const [shownFor, setShownFor] = React.useState(text);
+  if (shownFor !== text) {
+    setShownFor(text);
+    setOpen(false);
+  }
+  const clipped = useClipped(el, !open, text);
+  const showToggle = clipped || open || reachedFor === text;
+  const toggle = showToggle ? (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={id}
+      onFocus={() => setReachedFor(text)}
+      onClick={() => {
+        setReachedFor(text);
+        setOpen((value) => !value);
+      }}
+      className="-mx-1 inline-flex min-h-6 items-center gap-1 rounded-sm px-1 text-xs font-medium text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-clamp-toggle=""
+    >
+      <ChevronDown className={cn('size-3.5 transition-transform duration-fast', open && 'rotate-180')} aria-hidden />
+      {open ? hideLabel : showLabel}
+    </button>
+  ) : null;
+  return { ref: setEl, id, open, toggle };
+}
+
+/**
+ * A step's instructions in a run, clamped to about twelve lines with "Show all
+ * instructions" when they run longer (Round 17: up to 20,000 characters).
+ */
+export function StepInstructions({ text }: { text: string }) {
+  const clamp = useClampToggle(text, INSTRUCTIONS_SHOW_ALL, INSTRUCTIONS_SHOW_LESS);
+  return (
+    <div className="space-y-1" data-step-instructions="">
+      <div
+        ref={clamp.ref}
+        id={clamp.id}
+        className={cn('text-sm text-foreground', !clamp.open && 'max-h-60 overflow-hidden')}
+        data-clamp-body="instructions"
+      >
+        <Markdown text={text} className="space-y-1" />
+      </div>
+      {clamp.toggle}
+    </div>
+  );
+}
+
+/**
+ * The focus line clamped to three lines with "Show more" (the Next step card keeps one
+ * height however long the line is; Round 17: up to 3,000 characters).
+ */
+export function ClampedFocusLine({ step, className }: { step: RunbookStep; className?: string }) {
+  const clamp = useClampToggle(step.focus ?? '', FOCUS_SHOW_MORE, FOCUS_SHOW_LESS);
+  if (!step.focus) return null;
+  return (
+    <div className={cn('space-y-0.5', className)} data-clamped-focus="">
+      <p
+        ref={clamp.ref}
+        id={clamp.id}
+        className={cn('text-sm text-muted-foreground [overflow-wrap:anywhere]', !clamp.open && 'line-clamp-3')}
+        data-clamp-body="focus"
+      >
+        <span className="font-medium text-secondary-foreground">Focus </span>
+        {step.focus}
+      </p>
+      {clamp.toggle}
+    </div>
+  );
+}
+
 /** The toggle of the draft preview: "Show the whole draft" and "Show less". */
 export const DRAFT_SHOW_ALL = 'Show the whole draft';
 export const DRAFT_SHOW_LESS = 'Show less';
@@ -308,7 +409,7 @@ export function AiDraftBox({
             id={fieldId}
             rows={4}
             value={text}
-            maxLength={2_000}
+            maxLength={DRAFT_MAX_CHARS}
             onChange={(event) => onText(event.target.value)}
             className="text-sm"
           />
@@ -783,7 +884,7 @@ export function AddEvidenceLink({
         <Input
           id={id}
           value={value}
-          maxLength={500}
+          maxLength={EVIDENCE_LINK_MAX_CHARS}
           disabled={disabled}
           placeholder="https://… or INC-1234"
           className="h-8 text-sm"

@@ -1,7 +1,7 @@
 /**
  * The runbook API's refusals, read once (Round 14, SPEC §4.10.15). Every runbook route
  * answers `{"detail": {"code", "message", ...extra}}`: `issues` for `runbook_invalid`,
- * `length` for `runbook_prompt_budget`, `revision` and `latest` for `runbook_conflict`
+ * `length` for `runbook_prompt_budget` (an older server's), `revision` and `latest` for `runbook_conflict`
  * (and `exists` when a create names an id that is taken).
  * The page states branch on `code`; the message the server wrote is shown as plain text.
  * Every code the runbook routes answer is in {@link RunbookErrorCode} (`types-runbooks.ts`).
