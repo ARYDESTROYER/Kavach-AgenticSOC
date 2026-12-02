@@ -1,0 +1,4806 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Work the case queue, see when the AI is working on a case, read a case's outcome, facts and records, work its runbook, close with a disposition, and run permission-gated bulk actions in Agentic SOC 0.2.">
+      
+      
+      
+        <link rel="canonical" href="https://arydestroyer.github.io/Kavach-AgenticSOC/0.2/analyst/case-manager/">
+      
+      
+        <link rel="prev" href="../cases/">
+      
+      
+        <link rel="next" href="../investigation/">
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.19">
+    
+    
+      
+        <title>Case Manager - Agentic SOC Help Center</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.7e37652d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+  >
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (() => {
+      let mode = "system";
+      try {
+        const saved = window.localStorage.getItem("soc.theme");
+        if (saved === "light" || saved === "dark" || saved === "system") mode = saved;
+      } catch (_) {
+        /* Storage may be unavailable in a hardened browser; system remains safe. */
+      }
+
+      const systemDark = Boolean(
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches,
+      );
+      const dark = mode === "dark" || (mode === "system" && systemDark);
+      const scheme = dark ? "slate" : "default";
+      const root = document.documentElement;
+
+      // Stamp the same effective mode as the Console before body/CSS paint. Material's
+      // own palette engine still owns the accessible toggle and per-page attributes.
+      root.dataset.tlsocTheme = dark ? "dark" : "light";
+      root.style.colorScheme = dark ? "dark" : "light";
+      __md_set("__palette", {
+        index: dark ? 0 : 1,
+        color: {
+          media: "",
+          scheme,
+          primary: dark ? "black" : "white",
+          accent: "lime",
+        },
+      });
+    })();
+  </script>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="lime">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#case-manager" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  
+  <div
+    class="tlsoc-marquee"
+    role="status"
+    aria-label="Stable documentation for Agentic SOC 0.2"
+  >
+    <div class="tlsoc-marquee__track">
+      
+        <span class="tlsoc-marquee__item">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+    </div>
+  </div>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You are viewing an older Agentic SOC documentation version.
+  <a href="https://arydestroyer.github.io/Kavach-AgenticSOC/stable/">Open the Stable documentation.</a>
+
+            </div>
+            <script>
+  var el = document.querySelector("[data-md-component=outdated]");
+  var base = new URL("../..", location);
+  var outdated = __md_get("__outdated", sessionStorage, base);
+  if (outdated === true && el) el.hidden = false;
+</script>
+          </aside>
+        
+      </div>
+    
+    
+      <header class="md-header tlsoc-mobile-header" data-md-component="header">
+  <nav class="tlsoc-mobile-nav" aria-label="Header">
+    <a
+      class="tlsoc-mobile-brand"
+      href="../.."
+      aria-label="Agentic SOC Help Center"
+    >Agentic SOC</a>
+
+    
+      <a class="tlsoc-repo-link tlsoc-repo-link--mobile" href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC" target="_blank" rel="noopener">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path fill="currentColor" d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+        <span>GitHub</span>
+        <span class="tlsoc-source-badge">Stable · 0.2</span>
+      </a>
+    
+
+    <span class="tlsoc-mobile-spacer"></span>
+
+    <button class="tlsoc-icon-button" type="button" aria-label="Search" data-tlsoc-open-search>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+    </button>
+    <button class="tlsoc-icon-button" type="button" aria-label="Open navigation" aria-controls="tlsoc-primary-nav" aria-expanded="false" data-tlsoc-open-drawer>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+        <path d="M9 3v18"></path>
+      </svg>
+    </button>
+  </nav>
+
+  
+    
+    
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+  
+
+  
+    <script>
+      (() => {
+        const saved = __md_get("__palette");
+        const indices = { slate: 0, default: 1 };
+        const index = indices[saved?.color?.scheme];
+        if (Number.isInteger(index) && saved.index !== index) {
+          saved.index = index;
+          __md_set("__palette", saved);
+        }
+      })();
+    </script>
+    <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+<nav id="tlsoc-primary-nav" class="md-nav md-nav--primary tlsoc-sidebar-nav" aria-label="Navigation" data-md-level="0">
+  <div class="tlsoc-sidebar-head">
+    <div class="tlsoc-sidebar-brand-row">
+      <a
+        class="tlsoc-sidebar-brand"
+        href="../.."
+        aria-label="Agentic SOC Help Center"
+      >Agentic SOC</a>
+
+      
+        <a class="tlsoc-repo-link" href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC" target="_blank" rel="noopener">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path fill="currentColor" d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+          <span>GitHub</span>
+          <span class="tlsoc-source-badge">Stable · 0.2</span>
+        </a>
+      
+    </div>
+
+    <button class="tlsoc-search-button" type="button" data-tlsoc-open-search>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <span>Search</span>
+      <span class="tlsoc-search-shortcut"><kbd>⌘</kbd><kbd>K</kbd></span>
+    </button>
+  </div>
+
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../.." class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Use the product
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1" id="__nav_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            Use the product
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Get started
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            Get started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Quickstart
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    First-run setup
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Demo Mode
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-case/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Your first case
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    User and analyst guide
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            User and analyst guide
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start a shift
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dashboards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Dashboards
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Cases
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Case Manager
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Case Manager
+    
+  </span>
+  
+
+      </a>
+      
+        
+<nav class="md-nav md-nav--secondary tlsoc-toc" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 18H3"></path>
+        <path d="M17 6H3"></path>
+        <path d="M21 12H3"></path>
+      </svg>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-outcome-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The outcome of a case
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#queue-scope-and-ordering" class="md-nav__link">
+    <span class="md-ellipsis">
+      Queue scope and ordering
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resize-the-desktop-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      Resize the desktop split
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hide-the-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hide the queue
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-ai-is-working-on-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      When the AI is working on a case
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-the-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Read the workspace
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Read the workspace">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#case-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Case facts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-six-tabs" class="md-nav__link">
+    <span class="md-ellipsis">
+      The six tabs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-record-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      Every record of a case
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-the-runbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      Work the runbook
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#single-case-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Single-case actions
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Single-case actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#close-or-resolve-with-a-disposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      Close or resolve with a disposition
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-cases-and-run-bulk-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      Select cases and run bulk work
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authority-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      Authority and audit
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cases-the-agent-closed" class="md-nav__link">
+    <span class="md-ellipsis">
+      Cases the agent closed
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-to-use-the-cases-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      When to use the Cases page
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../investigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Investigation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chat/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Workspace Chat
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logs-search/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../collaboration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Collaboration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../campaigns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Campaigns
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analytics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Analytics
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-activity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Team activity
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kpi-glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    KPI glossary
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../explainable-numbers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Explainable numbers
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../automation/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Automation
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_4">
+            <span class="md-nav__icon md-icon"></span>
+            Automation
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Detection rules
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/tuning-baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tuning and baselines
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/approvals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Approvals
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/auto-close-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Auto-close review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/playbooks-approvals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Page moved (approvals and runbooks)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Threat intelligence
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_5">
+            <span class="md-nav__icon md-icon"></span>
+            Threat intelligence
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/knowledge-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Knowledge and memory
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/runbooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/enrichment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Enrichment
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/mitre-threat-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    MITRE and threat context
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Administer
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            Administer
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Console administration
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            Console administration
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Settings
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/users-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Users and RBAC
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Audit log
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Authentication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/models-spend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Models and spend
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Notifications
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/customization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Customization
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Reset controls
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../sources/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Connect data sources
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            Connect data sources
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/support-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Support matrix
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/pull/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Pull connectors
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/http-syslog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    HTTP and syslog
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/queues-object-stores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Queues and object stores
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/feeds-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/custom-connectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Custom connectors
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Deploy and operate
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Deploy and operate
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deployment
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Configuration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/background-jobs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Background jobs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security hardening
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/health-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Health and backup
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Upgrades
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Reference
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Reference
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Product concepts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            Product concepts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Architecture
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/terminology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Terminology
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ocsf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    OCSF normalization
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/deterministic-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deterministic decisions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/state-audit-cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    State, audit, and cost
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Ingestion and investigation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Contracts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            Contracts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    API
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Configuration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Permissions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Compatibility
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security invariants
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Develop and extend
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            Develop and extend
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Backend
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Web console
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ui-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Console UI standard
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/design-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Console design system
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Extensions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Testing and contracts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/replay-harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Replay harness
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Releases and versions
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Releases and versions
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/whats-new/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    What's new
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.0
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.13 (unpublished candidate)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.12 (bootstrap blocked)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.11 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.10 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.9/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.9 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.8/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.8 (bootstrap blocked)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.7/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.7 bootstrap-blocked publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.6 bootstrap-blocked publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.5 failed publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.4 failed publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.3 (unpublished snapshot)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.2 (unpublished snapshot)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/documentation-versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation versions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Channels and versioning
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Known limitations
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+
+  
+    <div class="tlsoc-sidebar-footer">
+      <div class="md-header__topic tlsoc-version-topic" aria-label="Documentation version">
+        <span class="tlsoc-version-fallback">
+          <span>Docs</span>
+          <strong>0.2</strong>
+        </span>
+      </div>
+      
+        
+<div class="tlsoc-theme-control">
+  <form class="md-header__option tlsoc-palette-engine" data-md-component="palette" aria-hidden="true">
+    
+      
+      
+      
+      <input
+        class="md-option"
+        data-md-color-media=""
+        data-md-color-scheme="slate"
+        data-md-color-primary="black"
+        data-md-color-accent="lime"
+        aria-label="Switch to light mode"
+        type="radio"
+        name="__palette"
+        id="__palette_0"
+        tabindex="-1"
+      >
+      
+        <label for="__palette_1" hidden>
+          Switch to light mode
+        </label>
+      
+    
+      
+      
+      
+      <input
+        class="md-option"
+        data-md-color-media=""
+        data-md-color-scheme="default"
+        data-md-color-primary="white"
+        data-md-color-accent="lime"
+        aria-label="Switch to dark mode"
+        type="radio"
+        name="__palette"
+        id="__palette_1"
+        tabindex="-1"
+      >
+      
+        <label for="__palette_0" hidden>
+          Switch to dark mode
+        </label>
+      
+    
+  </form>
+
+  <button
+    class="tlsoc-theme-switch"
+    type="button"
+    aria-label="Switch to light mode"
+    aria-pressed="true"
+    title="Switch to light mode"
+    data-tlsoc-theme-toggle
+  >
+    <span class="tlsoc-theme-switch__choice tlsoc-theme-switch__choice--light" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+      </svg>
+    </span>
+    <span class="tlsoc-theme-switch__choice tlsoc-theme-switch__choice--dark" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+    </span>
+  </button>
+</div>
+      
+      <button class="tlsoc-drawer-close" type="button" aria-label="Close navigation" data-tlsoc-close-drawer>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+          <path d="M15 3v18"></path>
+        </svg>
+      </button>
+    </div>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+<nav class="md-nav md-nav--secondary tlsoc-toc" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 18H3"></path>
+        <path d="M17 6H3"></path>
+        <path d="M21 12H3"></path>
+      </svg>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-outcome-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The outcome of a case
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#queue-scope-and-ordering" class="md-nav__link">
+    <span class="md-ellipsis">
+      Queue scope and ordering
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resize-the-desktop-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      Resize the desktop split
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hide-the-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hide the queue
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-ai-is-working-on-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      When the AI is working on a case
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-the-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Read the workspace
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Read the workspace">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#case-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Case facts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-six-tabs" class="md-nav__link">
+    <span class="md-ellipsis">
+      The six tabs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-record-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      Every record of a case
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-the-runbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      Work the runbook
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#single-case-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Single-case actions
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Single-case actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#close-or-resolve-with-a-disposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      Close or resolve with a disposition
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-cases-and-run-bulk-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      Select cases and run bulk work
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authority-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      Authority and audit
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cases-the-agent-closed" class="md-nav__link">
+    <span class="md-ellipsis">
+      Cases the agent closed
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-to-use-the-cases-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      When to use the Cases page
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+  
+  
+  
+    
+  
+  <button
+    class="tlsoc-mobile-tocbar"
+    type="button"
+    aria-controls="tlsoc-mobile-toc-popover"
+    aria-expanded="false"
+    data-tlsoc-mobile-toc-toggle
+  >
+    <svg class="tlsoc-progress-ring" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="11"></circle>
+      <circle cx="12" cy="12" r="11"></circle>
+    </svg>
+    <span class="tlsoc-mobile-tocbar__label">
+      The outcome of a case
+    </span>
+    <svg class="tlsoc-mobile-tocbar__chevron" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+  </button>
+  <nav id="tlsoc-mobile-toc-popover" class="tlsoc-mobile-toc-popover" aria-label="On this page" hidden>
+    <ul class="md-nav__list">
+      
+        
+        
+        
+          
+        
+        
+          <li class="md-nav__item">
+  <a href="#the-outcome-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The outcome of a case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#queue-scope-and-ordering" class="md-nav__link">
+    <span class="md-ellipsis">
+      Queue scope and ordering
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#resize-the-desktop-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      Resize the desktop split
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-the-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hide the queue
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-ai-is-working-on-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      When the AI is working on a case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#read-the-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Read the workspace
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Read the workspace">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#case-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Case facts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-six-tabs" class="md-nav__link">
+    <span class="md-ellipsis">
+      The six tabs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-record-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      Every record of a case
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#work-the-runbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      Work the runbook
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#single-case-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Single-case actions
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Single-case actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#close-or-resolve-with-a-disposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      Close or resolve with a disposition
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#select-cases-and-run-bulk-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      Select cases and run bulk work
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#authority-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      Authority and audit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cases-the-agent-closed" class="md-nav__link">
+    <span class="md-ellipsis">
+      Cases the agent closed
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-to-use-the-cases-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      When to use the Cases page
+    </span>
+  </a>
+  
+</li>
+        
+      
+    </ul>
+  </nav>
+  <div class="md-content" data-md-component="content">
+    <article class="md-content__inner md-typeset">
+      
+        
+
+
+  
+  
+
+
+<h1 id="case-manager">Case Manager<a class="headerlink" href="#case-manager" title="Permanent link">&para;</a></h1>
+<p><strong>Triage → Case Manager</strong> keeps queue triage and case investigation in one screen.
+The established <strong>Cases</strong> table remains available, no saved view is migrated
+automatically, and opening Case Manager does not change a case. The two surfaces read
+and mutate the same backend case records and audit trail. Opening a row or case deep
+link from Cases shows a short announced <strong>Taking you to Case Manager…</strong> handoff, then
+opens that exact case here. The <code>caseId</code> remains in the Case Manager URL so refresh,
+browser history, and bookmarks preserve the selected record.</p>
+<p>The page has no header of its own: the top bar already names it. <strong>Live</strong> (while the
+queue is receiving live updates), <strong>Refresh case queue</strong> and <strong>About Case Manager</strong> sit in
+the first row of the queue's controls. The queue and the open case sit side by side on
+one panel.</p>
+<h2 id="the-outcome-of-a-case">The outcome of a case<a class="headerlink" href="#the-outcome-of-a-case" title="Permanent link">&para;</a></h2>
+<p>Every case answers three different questions, and Case Manager never mixes them:</p>
+<ul>
+<li><strong>Status</strong> says where the work is: Open, Investigating, Escalated, On hold, Resolved,
+  or Closed.</li>
+<li><strong>The analyst's classification</strong> says what the case was: true positive, false
+  positive, benign, suspicious, duplicate, or undetermined.</li>
+<li><strong>The AI verdict</strong> says what the assistant thought, with its confidence.</li>
+</ul>
+<p>Once a person classifies a case, that classification is the headline everywhere the
+case appears, for example <strong>Closed as false positive</strong>, with the AI's view kept as a
+labelled second line, such as "AI verdict: Needs human review (75%)", and a note on
+whether the analyst agrees with the AI, overrides it, or resolves the AI's hand-off. A
+case counts as classified by a person only when its history records that person's
+classification (setting a disposition, confirming a false positive, or closing or
+resolving with a chosen disposition), not merely because it carries a disposition
+value: the system derives a provisional disposition from the AI verdict at triage, and
+that value is never shown as an analyst's call.</p>
+<p>Until a person classifies it, the headline is the AI's assessment, attributed to the AI.
+A case closed by the automatic close policy reads as auto-closed; a case closed under
+an operator's "declared benign" rule policy reads <strong>Declared benign</strong>; and a case a
+person closed without recording a classification reads <strong>Outcome not recorded</strong>. The
+same rule drives the case header, the queue rows, hover cards, and grading. The
+<strong>Cases</strong> list follows it too once a case is settled this way; before that, its Outcome
+column shows the case's disposition, marked as not yet classified by an analyst (see
+<a href="../cases/">Cases</a>). The headline is display only: the deterministic case policy still
+makes every automatic close or escalate decision.</p>
+<h2 id="queue-scope-and-ordering">Queue scope and ordering<a class="headerlink" href="#queue-scope-and-ordering" title="Permanent link">&para;</a></h2>
+<p>Choose <strong>Active</strong> for non-terminal work, <strong>Mine</strong> for active cases assigned to you,
+<strong>Review</strong> for the cases the AI agent closed that were picked for an
+<a href="../../automation/auto-close-review/">auto-close review</a>, and <strong>All</strong> to include resolved
+and closed records. <strong>Review</strong> shows how many reviews are waiting and is offered while the
+review is on or while reviews are still waiting; it lists the waiting reviews, and <strong>Show
+completed reviews</strong> at the foot of the list switches to the recorded ones. A link can open it on one queue:
+<code>#/case_manager?review=pending</code>, <code>completed</code>, <code>disagreed</code> or <code>expired</code>. Scope, status, severity, search, and
+sort are answered by the server over every matching case, not by filtering a loaded
+page in the browser, so an old open case is never missing from Active. The scope line at
+the foot of the list always states how many cases are loaded out of the exact total, for
+example "1 of 68 active · 50 loaded", and <strong>Load more</strong> beside it pages through the rest,
+50 at a time.</p>
+<p>Above the list, the queue has two rows of controls. The first holds the scope, <strong>Live</strong>,
+<strong>Refresh case queue</strong>, a view menu (the sort order, <strong>Compact rows</strong>, <strong>Hide queue</strong> and
+the keyboard shortcuts) and <strong>About Case Manager</strong>; in a queue narrower than 400 px,
+Refresh and About move into the view menu. The second holds <strong>Select visible</strong> (for a
+role that may do bulk work), the search, and one <strong>Filters</strong> control. The queue provides:</p>
+<ul>
+<li>search across the case ID and number, title, summary, status, AI verdict, entity,
+  source, and assignee (every word you type must match);</li>
+<li>severity, status and <strong>Closed by</strong> filters behind <strong>Filters</strong>, each shown as a
+  removable chip under the search while it is set, with <strong>Clear all</strong>; the status filter
+  lists every lifecycle state, with needs-human cases shown as <strong>Open · awaiting
+  analyst</strong>;</li>
+<li><strong>Closed by</strong> for terminal cases ("Closed by the AI agent", "Closed by an analyst",
+  "Closed by an analyst policy", "Closed by the system"). Choosing one shows <strong>All</strong>. It
+  lives in the address as <code>closedBy</code> (<code>#/case_manager?closedBy=agent</code>), so a link keeps
+  it, and the server answers it over every matching case;</li>
+<li>latest-updated, highest-risk, newest-created, and title ordering in the view menu;</li>
+<li><strong>Refresh case queue</strong> in the queue's controls, plus live updates: a case that changes
+  elsewhere updates its row, and a case that no longer matches the view leaves it.</li>
+</ul>
+<p>A link can also open a case on one of its tabs, for example
+<code>#/case_manager?caseId=&lt;id&gt;&amp;tab=investigation</code>. <code>tab</code> is one of <code>overview</code> (Brief),
+<code>evidence</code>, <code>investigation</code> (AI investigation), <code>runbook</code> (Response), <code>collab</code>
+(Activity) or <code>chat</code>. <code>investigation</code> also opens the case's trace. Every tab opens for
+everyone who can read the case. An older link still opens the case on the tab that
+holds its content now: the retired <code>timeline</code> tab lands on Evidence's <strong>What happened</strong>
+section, the retired <code>threat</code> tab on Evidence's <strong>Threat context</strong> section, and the
+address is rewritten to the new tab. A link with any other <code>tab</code> value, opened in a new
+tab or from another page, opens Case Manager without the case; followed while Case
+Manager is already open, it opens the case and keeps the tab you are on (the Brief when
+no case was open).</p>
+<p>Each row has two lines: the title and its age, then the severity, the risk ("Risk 72"),
+the case number, and the status of an open case or the outcome of one that ended (never
+both), with the owner's initial at the end. A small severity mark leads the row. For a
+role that may do bulk work it turns into the row's checkbox when you point at or focus
+the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
+on a touch screen. The runbook's progress is on the case's Response tab and in the
+Brief's People lane.
+Selecting a row opens the case in the workspace without leaving the queue, and switching
+cases never blanks the pane: the new case shows at once from its row and fills in as the
+full record arrives. On a narrow viewport, the queue is the complete first screen and
+the case workspace opens after selection. With no case open, the case pane says <strong>No case
+open</strong> and offers up to three counted shortcuts into the queue, such as "4 critical
+cases", "2 cases awaiting an analyst" or "1 review waiting".</p>
+<h2 id="keyboard">Keyboard<a class="headerlink" href="#keyboard" title="Permanent link">&para;</a></h2>
+<p>In <strong>Triage → Case Manager</strong> the queue is one tab stop. Press <strong>?</strong> in the queue (or choose
+<strong>Keyboard shortcuts</strong> in the queue's view menu) for this list; it lists only the keys
+your role can use:</p>
+<table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>↑ ↓ or K J</td>
+<td>Move through the queue and open the case</td>
+</tr>
+<tr>
+<td>[</td>
+<td>Hide or show the queue (desktop width)</td>
+</tr>
+<tr>
+<td>]</td>
+<td>Show or hide the case details</td>
+</tr>
+<tr>
+<td>Home, End</td>
+<td>First or last loaded case</td>
+</tr>
+<tr>
+<td>X or Space</td>
+<td>Select or clear the focused case</td>
+</tr>
+<tr>
+<td>Shift+↑ ↓ or Shift+X</td>
+<td>Extend the selection</td>
+</tr>
+<tr>
+<td>Enter</td>
+<td>Move focus into the open case</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Clear the selection</td>
+</tr>
+<tr>
+<td>/</td>
+<td>Search the queue</td>
+</tr>
+<tr>
+<td>?</td>
+<td>Show these shortcuts</td>
+</tr>
+<tr>
+<td>A, C, E, H</td>
+<td>Acknowledge, close, escalate, or hold the open case</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Reinvestigate the open case</td>
+</tr>
+<tr>
+<td>W</td>
+<td>Watch the AI run, while one is under way</td>
+</tr>
+<tr>
+<td>M, T</td>
+<td>Change the owner or edit tags</td>
+</tr>
+<tr>
+<td>Alt+1 to Alt+6</td>
+<td>Switch case tabs</td>
+</tr>
+</tbody>
+</table>
+<p>Alt+1 to Alt+6 open the case tabs in order: Brief, Evidence, AI investigation, Response,
+Activity and Chat. Three keys changed meaning in version 0.2: Alt+2 opens Evidence (it
+opened Runbook), Alt+4 opens Response (it opened Collaboration) and Alt+5 opens Activity
+(it opened Chat). Chat moved to Alt+6. In the open case, <strong>]</strong> shows or hides the case
+facts. <strong>W</strong> opens the AI run's details while an AI investigation is working on the
+case, and <strong>R</strong> does nothing while one is.</p>
+<p>Shortcuts never fire while you type in a field, and an action you lack the permission for
+does nothing. After a dialog closes, focus returns to the control or row that opened it.</p>
+<h2 id="resize-the-desktop-split">Resize the desktop split<a class="headerlink" href="#resize-the-desktop-split" title="Permanent link">&para;</a></h2>
+<p>At desktop width, drag <strong>Resize case queue</strong> between the queue and detail panes.
+Keyboard users can focus the divider and use Left/Right Arrow in 24-pixel steps,
+Shift+Arrow in 48-pixel steps, Home/End for the allowed minimum/maximum, or
+double-click to reset. Until you choose a width, the queue takes 28% of the board,
+between 340 and 520 px. A chosen width stays between 320 and 680 px and never consumes
+the detail pane's 560 px minimum. The chosen width is stored in this browser. Below the
+desktop breakpoint, the selected case replaces the queue, and the back arrow at the
+start of the case header returns to it instead of exposing a resize handle.</p>
+<h2 id="hide-the-queue">Hide the queue<a class="headerlink" href="#hide-the-queue" title="Permanent link">&para;</a></h2>
+<p>In <strong>Triage → Case Manager</strong> at desktop width, press <strong>[</strong> (or choose <strong>Hide queue</strong> in
+the queue's view menu) to fold the queue into a narrow strip, so the case gets the width.
+The strip keeps <strong>Show
+queue</strong>, <strong>Previous case</strong> and <strong>Next case</strong>, and shows where the open case sits in the
+loaded list. J and K still move through the cases, and <strong>/</strong> shows the queue and puts you
+in its search. At the first or last case, Previous case or Next case is dimmed and does
+nothing. If you close the open case while the queue is hidden, you land on <strong>Show
+queue</strong>. Press <strong>[</strong> again, or select <strong>Show queue</strong>, to bring the queue back. The choice
+is stored in this browser, and <strong>Hide queue</strong> is offered only where the queue and the
+case sit side by side.</p>
+<h2 id="when-the-ai-is-working-on-a-case">When the AI is working on a case<a class="headerlink" href="#when-the-ai-is-working-on-a-case" title="Permanent link">&para;</a></h2>
+<p>You can see when an AI investigation is running on a case, and you can keep working
+while it runs.</p>
+<ul>
+<li>In the case header, a chip shows a turning ring with <strong>AI working</strong> and the time since
+  the run started ("AI working · 0:42"), or <strong>AI queued</strong> while it waits for a free
+  investigation slot. On a phone the chip shows the ring with the word <strong>AI</strong> and no
+  clock; its name still says the whole state. Select the chip, or press <strong>W</strong>, to see:</li>
+<li>the step the run is on;</li>
+<li>who or what started it. This is one of "You started it", "Started by" and the
+    person's name (shown only to people who manage accounts), "Started by a person",
+    "Started automatically", "Started by a background job", "Started when an
+    investigation slot came free" or "Started by event detection";</li>
+<li>the time cap;</li>
+<li>what happens if you act now;</li>
+<li>a link to its steps in the audit log.</li>
+<li>While the run works, the AI verdict chip is dimmed: it is the previous verdict, and
+  the running investigation replaces it. <strong>Reinvestigate</strong> in <strong>Take action</strong> is
+  unavailable, with the reason "An AI investigation is already running."</li>
+<li>In the queue, the row shows the same ring with <strong>AI working</strong> or <strong>AI queued</strong> at
+  every queue width. In a narrow queue the status, the outcome and the severity word step
+  aside for them; the case header still shows the status and the severity. A screen
+  reader hears "AI investigation running" or "AI investigation waiting" at the end of the
+  row's name; the time the run has taken is on the case header chip. The
+  <strong>Case Manager</strong> item in the navigation shows how many cases the AI is investigating.</li>
+<li>On the <strong>AI investigation</strong> tab the trace updates every few seconds while the run is
+  under way.</li>
+<li>Above the queue, a line says how many new alerts the AI is investigating, for example
+  "AI is investigating 3 new alerts. They join the queue when the investigation
+  finishes."</li>
+<li>When the run finishes, the chip reads <strong>AI finished</strong> for 6 seconds and a screen
+  reader hears "AI investigation finished:" with the new status, once: when the finish
+  message or the close dialog already says it, the chip does not say it again. A run that
+  failed or was stopped reads <strong>AI stopped</strong> instead, in a neutral color with an alert
+  mark, and its details say "AI investigation stopped".</li>
+</ul>
+<p>The run's result decides the status. If you close a case or change its status while a
+run is in progress, the result sets the status again when it finishes. Your
+disposition, note, actions taken, comments and screenshots are kept. The close dialog
+says this before you submit ("An AI investigation is running on this case. When it
+finishes, its result replaces a close you make now."), and never stops you. If the run
+finishes while the dialog is open, the dialog says so and names the verdict, for example
+"The AI investigation finished with the verdict Needs human review. Check it before you
+close.", and no finish message covers the dialog. If the run stopped or could not
+finish, the dialog says so and that the case was not changed. A bulk close or status
+change says how many of the selected cases have a run in progress. When the AI's result
+replaces a close you made while the run was in progress, a warning on the case page says
+so ("The AI investigation replaced your close of CASE-0042. Status: Open · awaiting
+analyst. Your disposition and note are kept."), and you also get an Inbox notice. A close
+made before you reinvestigated the case is not replaced: the finish message gives the new
+status.</p>
+<p><strong>Reinvestigate</strong> starts a fresh run and its dialog closes at once, so you can keep
+working. When the run finishes, the case shows the result, a short message appears, and
+the person who started it gets an Inbox item. Runs started by a background job or
+automatically send no Inbox item. If a run is already in progress on the case,
+Reinvestigate says "An AI investigation is already running on this case." and the header
+shows that run; no second run starts. Reinvestigating a closed case updates that same
+case. If new events already opened another case for the same activity, you are pointed
+to that open case instead.</p>
+<p>The server tracks the queued and running investigations in memory on the backend that
+runs them. A restart forgets them, and another backend replica cannot see them (see
+<a href="../../releases/known-limitations/">Known limitations</a>).</p>
+<h2 id="read-the-workspace">Read the workspace<a class="headerlink" href="#read-the-workspace" title="Permanent link">&para;</a></h2>
+<p>The case header stays in view while you scroll, and it is the same height for every
+case. Its first line holds the title (one line; the full title is on hover), one primary
+action chosen for the case's state, <strong>Take action</strong>, <strong>Ask AI</strong>, <strong>More options</strong> and
+<strong>Case facts</strong>, which shows or hides the case facts:</p>
+<table>
+<thead>
+<tr>
+<th>Case state</th>
+<th>Primary action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New</td>
+<td><strong>Acknowledge &amp; investigate</strong></td>
+</tr>
+<tr>
+<td>Open, investigating, or awaiting an analyst</td>
+<td><strong>Close case</strong> (Escalate is in <strong>Take action</strong>)</td>
+</tr>
+<tr>
+<td>On hold</td>
+<td><strong>Resume</strong></td>
+</tr>
+<tr>
+<td>Escalated</td>
+<td><strong>Mark resolved</strong></td>
+</tr>
+<tr>
+<td>Resolved</td>
+<td><strong>Close case</strong>, its final close</td>
+</tr>
+<tr>
+<td>Closed</td>
+<td><strong>Reopen</strong></td>
+</tr>
+<tr>
+<td>Closed by the AI agent and waiting for its auto-close review</td>
+<td><strong>Start review</strong> (Reopen is in <strong>Take action</strong>)</td>
+</tr>
+<tr>
+<td>Closed by the AI agent, no review waiting</td>
+<td><strong>Reopen</strong> (<strong>Review this auto-close</strong> is in <strong>Take action</strong>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Take action</strong> holds every other command, and <strong>More options</strong> holds <strong>Copy link</strong> and
+<strong>Open in new tab</strong>. <strong>C</strong> opens the close dialog whenever the case can be closed, even
+when Close case is not the primary action. On a resolved or closed case, <strong>Take action</strong>
+still offers <strong>Set disposition</strong>, so an outcome that reads <strong>Outcome not recorded</strong> can be
+recorded without reopening the case. A case the AI agent closed is reviewed instead of
+relabelled: <strong>Review this auto-close</strong> takes the place of Set disposition, and a case
+picked for review shows a review chip in its header and a note at the top of the Brief
+("Picked at random for auto-close review. Classify it yourself, then compare with the
+AI.") with <strong>Start review</strong> as its primary action. Both open the review in a side sheet;
+the case stays readable beside it, and recording the review never changes the case
+unless you reopen it. In a narrow pane the primary action and <strong>Take action</strong> show as
+icons and <strong>Ask AI</strong> hides; <strong>Ask about this case</strong> in <strong>Take action</strong> opens the same
+chat.</p>
+<p>The second line of the header holds the facts every tab needs, on one line at every
+width: the case number with a copy button, the severity, the status of an open case or
+the outcome of one that ended, the risk, the AI verdict, the owner (select to reassign,
+or <strong>Assign to me</strong>; this is the one place to change it), the SLA while the case is
+open, and the review chip on a case waiting for its auto-close review. In a narrow pane
+the later items hide first and the owner always stays; a hidden SLA is still in the case
+facts' <strong>Signal</strong> section. On a short line the owner's name is shortened first, then the
+AI verdict's words, then the start of a long case number; the status words stay whole
+until the others have given way. A long case number keeps its last six characters and
+shows the whole number when you point at it. The tabs sit under it. When they do not
+all fit (on a phone), the tab row scrolls sideways, fades at an edge that has more tabs
+past it, and moves to show the tab you open, whether you select it, use its Alt key or
+follow a lane's link.</p>
+<p>Point at the risk, the AI verdict, the severity, the priority or the SLA to see a
+one-line formula with the real numbers, and select it for the whole calculation with
+<strong>Copy calculation</strong>. See <a href="../explainable-numbers/">Explainable numbers</a>.</p>
+<h3 id="case-facts">Case facts<a class="headerlink" href="#case-facts" title="Permanent link">&para;</a></h3>
+<p>The <strong>case facts</strong> list what is known about the case in one place, beside every tab.
+When the case pane is about 52rem (832 px) wide or wider, they are a column on the
+right; press <strong>]</strong> or select <strong>Case facts</strong> in the header to show or hide the column,
+and the choice is stored in this browser. In a narrower pane, <strong>Case facts</strong> (or <strong>]</strong>)
+opens the same facts in a side sheet that leaves the case usable. They come in six sections, each
+folding open or closed and remembered in this browser:</p>
+<ul>
+<li><strong>Outcome</strong>: the outcome of record (the analyst's classification, with who classified
+  it and when, or <strong>Not classified yet</strong> while nobody has), the AI verdict and confidence (read against the auto-close bar for its
+  verdict while the case is open; once it ended, the Brief's Decision lane names the bar
+  it was decided against), how they relate,
+  who decided, the objection window and, on a case the AI agent closed, its auto-close
+  review (who reviewed it and when, or that the review expired);</li>
+<li><strong>Signal</strong>: the risk score (its recorded factors behind <strong>Show risk factors</strong>), the
+  severity and whether the source reported it, the priority, impact and urgency, and the
+  SLA;</li>
+<li><strong>Times</strong>: every lifecycle clock, including when the case closed;</li>
+<li><strong>Source and entity</strong>: where the case came from, its detection rules, the primary
+  entity, and the related cases (select the count to open them on Evidence);</li>
+<li><strong>Tags and campaign</strong>: the case's tags (<strong>Edit tags</strong>, or <strong>T</strong>) and the campaign it
+  belongs to;</li>
+<li><strong>Record</strong>, folded at first: the case number (with <strong>Ask AI</strong>), the Sample mark for
+  demo data, the investigation cost (select it to see every AI call on the case), build,
+  profile, the investigator runbook, the classification and AI verdict history, the
+  notifications sent (<strong>Show all (N)</strong> when there are many), and <strong>View all fields</strong>.</li>
+</ul>
+<p><strong>T</strong> and <strong>Edit tags</strong> open the case facts first when they are hidden. Entity values
+offer <strong>Ask AI</strong>, which opens a Workspace chat about that value (see
+<a href="../chat/#ask-ai-from-other-pages">Workspace Chat</a>).</p>
+<h3 id="the-six-tabs">The six tabs<a class="headerlink" href="#the-six-tabs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Key</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brief</td>
+<td>Alt+1</td>
+<td>The case at a glance, top to bottom: the review note on a case waiting for its auto-close review; the runbook's <strong>Next step</strong> row on an open case with a runbook; then four lanes, each tagged with where it comes from; Evidence, Assessment and People link to the tabs that hold their detail. <strong>Evidence</strong> (SIEM) says why the detection fired, with one line of counts and times. <strong>Assessment</strong> (AI) gives the model's summary and its recommended action (on a case that ended, the recommendation it made at triage, folded). <strong>Decision</strong> (Code, or tagged Analyst when a person settled the case; named <strong>Analyst policy</strong> when an operator's declared-benign policy closed it) gives the decision line (who settled the case and how in plain words, for example "Escalated by the system." or "Sent to an analyst by the case policy.", with the recorded reason when the auto-close reading does not give it; on a case a person settled, what the policy recorded before them), the auto-close reading, the authority sentence, <strong>Policy inputs</strong> (the decision record word for word) and <strong>Automation applied</strong>. <strong>People</strong> (Analyst) gives the runbook progress, the discussion and files, and the last human action: the newest status change or runbook step a person made ("Runbook step done by asha.iyer, 12m ago"), or "No status change by a person yet." when people have only worked steps, written or added screenshots; when an AI run decided again after a person closed or resolved the case and it is open again, the lane adds "The AI investigation then replaced the close." Last, <strong>How this case was built</strong> folds the six-stage input-to-decision story (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses)</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td>Alt+2</td>
+<td>What the sources said: <strong>What happened</strong> (why the detection fired and the source evidence, shown as untrusted data), <strong>Entities</strong> (the primary entity with its scope, type and enrichment, to copy or ask about), <strong>Threat context</strong> (IOC reputation, MITRE ATT&amp;CK mapping, and the redacted persisted alert → correlation cluster → opened case explanation), then the related cases (grouped across sources, never merged), the signature's anomaly baseline when it has one, and the case's raw events (see <a href="#every-record-of-a-case">Every record of a case</a>)</td>
+</tr>
+<tr>
+<td>AI investigation</td>
+<td>Alt+3</td>
+<td>The AI's work only, under one advisory line: <strong>AI assessment</strong> (the model's reasoning, what it found and ruled out, the reproduction query, and the full assessment evidence one click away), the detailed <strong>Investigation inputs</strong>, the <strong>Investigation trace</strong> (folded; <strong>Show trace</strong>, a filter by All, Agent, Tool, Code, People, Chat or Runbook, and <strong>Jump to decision</strong>; each step's <strong>Details</strong> show what it recorded), and earlier gradings of the AI. The number on the tab counts the AI's own steps, the same number as the trace's "N AI steps"</td>
+</tr>
+<tr>
+<td>Response</td>
+<td>Alt+4</td>
+<td>For people who can read runbooks, the runbook on the case: its strip, progress, Next step card and phases (see <a href="#work-the-runbook">Work the runbook</a>), then <strong>Other tasks</strong>, the case's free-form tasks. Everyone else sees the tasks alone, under <strong>Tasks</strong></td>
+</tr>
+<tr>
+<td>Activity</td>
+<td>Alt+5</td>
+<td><strong>Discussion</strong>, the case thread with reactions; <strong>Files</strong>, the screenshots on the case; and <strong>History</strong>, every lifecycle change with who made it, when, why and the actions taken (an automatic decision shows the reason it recorded, in plain words, and a long note shows three lines with <strong>Show more</strong>), with the full activity feed behind <strong>Show all activity</strong>. While the AI works on the case, its live steps read "Investigation in progress", then "Investigation finished". The owner is changed in the case header, not here</td>
+</tr>
+<tr>
+<td>Chat</td>
+<td>Alt+6</td>
+<td>Case-scoped use of the shared AI Analyst chat engine; its transcript stays when you switch tabs. Asked about the runbook, it names the same next step as the Next step card, by the same rule</td>
+</tr>
+</tbody>
+</table>
+<p>In <strong>Files</strong>, add screenshots by dropping them, pasting while the Activity tab has
+focus, or choosing them (PNG, JPEG or WebP; each is resized to fit 2 MB). Anyone who can
+comment on cases can add them; the person who added one, or anyone who can close cases,
+can delete it. Select a screenshot to see it full size, step through the others, or
+download it. The list updates when a teammate adds or deletes one.</p>
+<h3 id="every-record-of-a-case">Every record of a case<a class="headerlink" href="#every-record-of-a-case" title="Permanent link">&para;</a></h3>
+<p>Every record a case keeps can be reached from the case:</p>
+<ul>
+<li><strong>Events.</strong> The Evidence tab lists the raw events behind the case, read again from
+  their source, 50 at a time; <strong>Load more events</strong> reads the next 50. Select a time to
+  open one event, with a <strong>Table</strong> view of every field and a <strong>JSON</strong> view you can
+  search, copy or download. The message column keeps its room: Severity, Source IP,
+  then User and Host join only as the pane gets wider. <strong>Download these events
+  (NDJSON)</strong> saves the loaded rows, and <strong>Open in Logs</strong> searches the same window in Logs. When the events cannot be shown, the table says why: the case came
+  from a push source, which keeps no copy that can be read back; the source no longer
+  holds the events (older events age out first, so later pages may still have some); or
+  the source was removed, turned off, or did not answer. You need <code>cases:read</code> and
+  <code>sources:read</code>. The audit log records each read, at most once per person and case
+  every ten minutes.</li>
+<li><strong>AI usage.</strong> In the case facts' <strong>Record</strong> section, select the investigation cost to
+  see every AI call on the case, newest first: what it was for (Router, Investigator,
+  Case chat or Runbook AI help), its tier (Standard, Flex or Batch), the model, tokens,
+  latency, the build that wrote it, cost, and the cost formula with its own rates. Each
+  call says where its price came from: the catalog price, a price estimated from the
+  model family, the default price for a model not in the price table, an
+  administrator's override, or no charge. If a call's recorded cost differs from what
+  its rates give, the call says so. Case chat spend and runbook AI help spend are each
+  shown on their own line and are not part of the investigation cost. You need
+  <code>cases:read</code> and <code>cost:view</code>; without <code>cost:view</code>, cost figures in step text read
+  "hidden".</li>
+<li><strong>All fields.</strong> <strong>View all fields</strong> in the Record section shows every stored field of
+  the case. Search by field or value, copy the record as JSON, or download it.</li>
+<li><strong>Findings.</strong> <strong>More</strong> shows a finding's full text. <strong>Cites N events</strong> opens the
+  event table filtered to those events.</li>
+<li><strong>Waiting and on hold.</strong> A case still waiting for an investigation says why, and
+  <strong>Why is this waiting?</strong> lists the gates that decided it, using today's settings. A
+  case on hold shows the reason given when it was put on hold.</li>
+<li><strong>Trace details.</strong> On the AI investigation tab, open a trace step's <strong>Details</strong> to see
+  the model, latency, tokens, cost and how the cost was found, plus the tool input,
+  query and output. Values that come from logs are marked untrusted. The decision step
+  says "No model call. Code made this decision.", because code decides and no ledger
+  row exists for it. Runbook AI help a person asked for on a runbook step is its own
+  step, named after the person who asked, with the cost of that one call; the <strong>Runbook</strong>
+  filter shows only those steps.</li>
+<li><strong>AI drafts.</strong> A runbook step whose note started from an AI draft says so, for example
+  "Started from an AI draft (gpt-5.6-luna, 11:37 UTC).", and <strong>Show the AI draft</strong> shows
+  the draft as the AI wrote it.</li>
+<li><strong>Gradings and reputation.</strong> <strong>Full record</strong> on a grading shows its three scores, the
+  AI verdict it graded and whether it came from the auto-close review. On an indicator,
+  <strong>Providers</strong> lists each provider's answer and how the scores were combined.</li>
+</ul>
+<p>Each fact has one home, so a figure shown in the header or the case facts is not
+repeated in a tab: the Brief's lanes never repeat the verdict, confidence, risk, status
+or owner. The header's risk and the Signal section's risk meter are the one pair that
+shows the same number twice, because the case facts are a column beside the tabs, not a
+tab. The risk views (the Signal section's risk factors and the Risk Assigned stage under
+How this case was built) are explanatory, not a second scoring engine. They render the
+score, confidence, and factors already recorded on the case. If a factor was
+not persisted, the UI does not manufacture a contribution to make the chart look full.</p>
+<p>The Brief's Assessment lane is always the model's own reasoning, tagged as AI. It is never
+the deterministic decision's text: that sentence belongs to the code and is shown, as the
+code's, in the Decision lane. A case the AI did not assess says "The AI did not assess
+this case." and shows its system summary under it.</p>
+<p><strong>Investigation inputs</strong>, on the AI investigation tab, is also an evidence projection, not
+a feature-enabled list. It appears only when the latest investigation run recorded
+applicable context. It distinguishes approved operator <strong>memory consulted</strong>, indexed
+<strong>RAG knowledge retrieved</strong>, <strong>runbook references retrieved</strong>, the <strong>runbook whose
+guidance the investigator received</strong> (with its version; a matched runbook it never
+received shows as <strong>Selected only</strong>), and an immutable <strong>platform tuning</strong> snapshot.
+The tuning record describes a deterministic correlation or severity-threshold change
+(never model fine-tuning) and includes its before/after values. Earlier-run inputs
+never carry into a later reinvestigation, and
+an unavailable provenance lookup is not rendered as an empty successful run. These
+inputs may inform preprocessing or the agent assessment; deterministic case policy
+remains the final close/escalate route authority.</p>
+<h2 id="work-the-runbook">Work the runbook<a class="headerlink" href="#work-the-runbook" title="Permanent link">&para;</a></h2>
+<p>A runbook is the procedure the people on a case follow: phases, steps with
+instructions, read-only lookups, decisions, and recorded actions. A Published runbook
+attaches to a case automatically when it matches (or the <strong>Generic incident</strong> fallback
+does), and the version that attached stays pinned to the case. It guides people; it
+never closes the case and never changes its verdict, and every step change is recorded
+in the audit log.</p>
+<p>The <strong>Response</strong> tab opens with:</p>
+<ul>
+<li><strong>The strip</strong>: the runbook's title, its version, how and when it attached ("Matched
+  automatically · 12:52 UTC", "Fallback", "Added by Asha Rao", "Suggested by the AI,
+  accepted by Asha Rao"), <strong>Why attached</strong> (the criteria that matched and how matching
+  works), <strong>Add runbook</strong>, and a menu with <strong>Switch to version N</strong> when a newer one is
+  Published, <strong>Export as Markdown</strong>, <strong>Open in the Runbooks library</strong>, and <strong>Abandon run</strong>.</li>
+<li><strong>The progress line</strong>, for example "4 of 11 steps done · 1 not applicable · 5
+  required open · 1 waiting", as the strip's last line (its own short line on a phone).</li>
+<li><strong>The Next step card</strong>: the first required step not yet done, with its phase, kind,
+  focus, and its Escalate if and Benign if criteria. Depending on the step you can
+  confirm an AI draft note (<strong>Confirm and mark done</strong>), write a note and <strong>Mark done</strong>,
+  pick an option and <strong>Record decision</strong>, or record an action; <strong>Not applicable</strong>,
+  <strong>Blocked</strong> and <strong>Assign</strong> are on the card too (in <strong>More</strong> on a phone, where the
+  focus line folds into <strong>Focus and criteria</strong>). While an AI draft waits, the buttons
+  come first and the draft follows them, showing its first four lines; a longer draft
+  offers <strong>Show the whole draft</strong> for the rest (and <strong>Show less</strong>). <strong>Edit note</strong> opens
+  the draft's text with <strong>Confirm note and mark done</strong> under it, and <strong>Cancel edit</strong>
+  returns the draft to its place under the buttons. A note you are typing goes in the
+  same save as <strong>Mark done</strong>, <strong>Record action</strong> or <strong>Record decision</strong>; otherwise it is
+  saved when you leave it, or at once with <strong>Save note</strong>. If another change to the
+  runbook is still being saved when you press a button, the step says so and you press
+  it again. After you finish the step, focus moves to the new Next step and a screen
+  reader hears "Step 5 done. Next, step 6: ..."; recording an action that now waits for
+  approval moves on the same way ("Step 5 recorded."). A step waiting for someone's
+  approval is never the next step; when the required steps left all wait for approval,
+  the card says so and lists them. An action whose approval was rejected shows who
+  rejected it and why, and you can record it again.</li>
+<li><strong>When every required step is done</strong>, the run is completed and the card says <strong>All
+  required steps are done.</strong>, offers <strong>Close case</strong> (it opens the close dialog), and lists
+  any optional steps left. A completed run stays workable: you can still do its optional
+  steps, and <strong>Reopen step</strong> on a finished step makes the run active again. Only an
+  abandoned run is read only.</li>
+<li><strong>Phase tabs</strong>, one per phase with its counts ("Contain 0/2") and a dot when a step
+  waits for approval; arrow keys move between them, and the selected phase keeps an
+  outline in forced colours. Below, each step is one row: open it for its instructions,
+  lookup evidence, note, decision or action, approval, and the buttons <strong>Mark done</strong>,
+  <strong>Not applicable</strong> and <strong>Blocked</strong> (each asks a reason), <strong>Assign</strong>, and <strong>Reopen
+  step</strong>.</li>
+<li><strong>Other tasks</strong>: the case's free-form tasks, with who added each one. They never count
+  toward runbook progress.</li>
+</ul>
+<p><strong>Lookups</strong> read logs, enrichment, related cases, campaigns, or ATT&amp;CK under your own
+permissions. Their results are evidence shown as untrusted data, never as instructions;
+a lookup whose data you cannot read says so instead of showing it. A lookup that runs
+on attachment fills in on its own; one that runs on demand offers <strong>Run lookup</strong>. <strong>Run
+again</strong> replaces the earlier result, and the step says so ("Ran again at 14:31 UTC; the
+earlier result was replaced").</p>
+<p><strong>Decisions</strong> mark only the later steps still to do as Not applicable, with the reason
+"Skipped by the decision 'Benign'". A recorded action keeps its record.</p>
+<p><strong>Approvals</strong>: when step approvals are on, an action waits for a person with the step's
+approval role. The person who recorded the action cannot approve it, and someone without
+the role sees "Only a SOC manager can approve this step." in place of a working
+<strong>Approve</strong>; the step says so in both cases.</p>
+<p><strong>The AI</strong>, when it is on, can draft a step's note from its lookup results (<strong>Draft
+note</strong>) and suggest a runbook in <strong>Start runbook</strong> when nothing but the fallback
+matched. Each is one metered call with a dry-run estimate on hover; a draft is labelled
+"AI draft · not part of the case until you confirm it", and the AI never marks a step
+done, approves anything, or attaches a runbook by itself.</p>
+<p>To start a runbook on a case, open the case in <strong>Triage → Case Manager</strong> and choose
+<strong>Start runbook</strong> in <strong>Take action</strong>, or on the Response tab of a case with no runbook. It
+lists the best match with why it matched, then other matches, the fallback, and every other
+Published runbook, with a preview of the selected one's phases and an optional note. On
+a phone the dialog takes the full height and the selected runbook shows its phases under
+its own entry. A case with no runbook says "No runbook is attached to this case.", and
+rules with no runbook are listed on the Runbooks page, where runbooks are written and
+published. The Response tab shows no count
+then, and <strong>Abandoned</strong> when the only runs on the case were abandoned.</p>
+<p>Without <code>runbooks:run</code> the steps are read only, and the tab says "You can view this runbook but not
+update it." While runbooks are turned off in Settings no runbook starts and the runs on
+the case are read only too: "Runbooks are turned off in Settings, so steps cannot
+change." A step that changed since you opened it shows the latest version with "This
+step changed since you opened it. Showing the latest."; what you typed stays in the
+field, and when someone else finished that step meanwhile, its row opens with your text
+and the note. In Demo Mode the tab works the same way on the Demo cases.</p>
+<h2 id="single-case-actions">Single-case actions<a class="headerlink" href="#single-case-actions" title="Permanent link">&para;</a></h2>
+<p><strong>Take action</strong> exposes only actions allowed by the case state and the signed-in
+operator's permissions. Depending on context, it includes lifecycle actions, <strong>Set
+disposition</strong>, <strong>Reinvestigate</strong>, <strong>Start runbook</strong>, <strong>Refresh case</strong>, <strong>Ask about this
+case</strong>, <strong>Change owner</strong>, <strong>Edit tags</strong>, JSON export, Markdown report export, and
+<strong>Notify</strong>; <strong>More options</strong> beside it copies the case link or opens the case in a new
+tab. Destructive or billable operations require their existing
+confirmation; server-side transition and authorization checks remain authoritative.</p>
+<h3 id="close-or-resolve-with-a-disposition">Close or resolve with a disposition<a class="headerlink" href="#close-or-resolve-with-a-disposition" title="Permanent link">&para;</a></h3>
+<p>Closing or resolving a case asks what the case was once: the <strong>disposition</strong>. The
+dialog lists the dispositions as one list with a one-line definition each (press 1 to 6
+to pick one); none is chosen in advance, so the choice is always yours, not a copy of
+the AI verdict, which is shown beside the list as a hint. Once you pick, a line under
+the list says how your call relates to the AI's: "Your classification agrees with the
+AI", "Your classification overrides the AI (False positive → True positive)", or "Your
+classification settles the AI's hand-off". On a wide
+screen the classification is on the left and what you did is on the right:</p>
+<ul>
+<li><strong>Actions taken</strong> (optional): what you did about the case, chosen from a fixed list
+  (No action needed, Blocked an indicator, Isolated a host, Disabled an account, Reset
+  credentials, Removed malware, Patched or hardened, Notified the owner, Escalated
+  outside the SOC, Tuned the detection, Other), up to eight. They are recorded with your
+  classification in the case history and the audit log. <strong>No action needed</strong> clears the
+  others.</li>
+<li><strong>Analyst note</strong>: optional, unless your disposition overrides the AI verdict. Then the
+  note is required ("Say why you disagree with the AI."), because it is kept as
+  precedent for later investigations; the footer says so until you write it.</li>
+<li><strong>Screenshots</strong> (optional): images added here go to the case's <strong>Files</strong> on the
+  Activity tab. The close never waits for an upload.</li>
+<li><strong>Rate the AI (optional)</strong>, collapsed: stars for the AI's work and, on an override,
+  <strong>What did the AI miss?</strong>. Whether you agree with the AI is worked out from your
+  disposition, never asked, and recorded whether or not you open it. Grading is a
+  separate step after the close: a failed grading never undoes the close.</li>
+</ul>
+<p>Tags are edited in the case facts, not in this dialog. Its buttons stay in view however
+long the form is. While an AI investigation runs on the case, the dialog says that the
+run's result replaces a close you make now (see
+<a href="#when-the-ai-is-working-on-a-case">When the AI is working on a case</a>).</p>
+<ul>
+<li><strong>Close &amp; next</strong> (or <strong>Resolve &amp; next</strong>) records the outcome and opens the next case
+  in the queue.</li>
+<li>When the case's runbook still has required steps open, the dialog lists them, each
+  with its status, and asks <strong>Why are you closing with required steps open?</strong> (1 to 500
+  characters; optional when you mark a duplicate). The footer says what is still
+  missing ("Pick a disposition."). The close is never blocked by the runbook: the reason
+  is saved with your name in the case activity and the audit log, and the steps stay
+  open in the runbook record. Automatic closes never look at runbook steps.</li>
+<li>After a close or resolve, a notice confirms the recorded outcome ("Closed as false
+  positive.") with <strong>Reopen</strong> for eight seconds. Reopening keeps the outcome you
+  recorded on file until you close the case again with a new one, so to correct a
+  misclick, reopen and close it again with the right disposition. If an AI
+  investigation that was running when you closed the case has since replaced your close,
+  the notice goes away, and <strong>Reopen</strong> changes nothing: it says "The AI investigation
+  already reopened this case." If someone else reopened it first, it says "This case was
+  already reopened."</li>
+</ul>
+<h2 id="select-cases-and-run-bulk-work">Select cases and run bulk work<a class="headerlink" href="#select-cases-and-run-bulk-work" title="Permanent link">&para;</a></h2>
+<p>Row selection (the checkbox, X or Space, <strong>Select all visible</strong>) is offered only to a role
+that can act on cases: <code>cases:write</code>, <code>cases:assign</code>, <code>cases:reinvestigate</code> or
+<code>cases:close</code>. Use a row checkbox (or X, or Space) for an individual case. <strong>Select all visible</strong>
+selects the loaded rows that match the current view; when more cases match than are
+loaded, <strong>Select all N matching</strong> takes a snapshot of every matching case from the
+server, up to 5,000. The row checkbox is separate from row navigation, so selecting
+never opens a case. Changing search, filters, sort, or scope does not silently discard
+hidden selections. Use <strong>Clear case selection</strong> (or Esc) to clear everything. The bulk
+toolbar is shown only while at least one case is selected; rows being changed by bulk
+work show their progress.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Permission</th>
+<th>Input and behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Close…</td>
+<td><code>cases:close</code></td>
+<td>A disposition is required, with an optional resolution and note; closes each selected case</td>
+</tr>
+<tr>
+<td>Resolve…</td>
+<td><code>cases:close</code></td>
+<td>A disposition is required, with an optional reason and note; uses the analyst <code>resolve</code> action</td>
+</tr>
+<tr>
+<td>Acknowledge</td>
+<td><code>cases:write</code></td>
+<td>Confirmation; sends <code>acknowledge</code> for every selection and moves each eligible case to Investigating</td>
+</tr>
+<tr>
+<td>Assign</td>
+<td><code>cases:assign</code></td>
+<td>Analyst or team; changes owner without changing lifecycle status</td>
+</tr>
+<tr>
+<td>Add tag</td>
+<td><code>cases:write</code></td>
+<td>Appends one non-empty tag while preserving and de-duplicating existing tags</td>
+</tr>
+<tr>
+<td>Set status</td>
+<td><code>cases:write</code></td>
+<td>Choose Open, Investigating, On hold, or Escalated; the server validates each transition</td>
+</tr>
+<tr>
+<td>Set disposition</td>
+<td><code>cases:write</code></td>
+<td>Choose True positive, False positive, Benign, Suspicious, Duplicate, or Undetermined without closing the case</td>
+</tr>
+<tr>
+<td>Reinvestigate</td>
+<td><code>cases:reinvestigate</code></td>
+<td>Confirmation warns that each case reruns the full metered AI pipeline and may change verdict, confidence, and status</td>
+</tr>
+</tbody>
+</table>
+<p>A bulk close or resolve records the chosen disposition on every case as that analyst's
+classification, exactly as a single close does. When some of the selected cases have
+required runbook steps open, the dialog says how many and takes one optional shared
+reason; a bulk close never fails a case for open steps. Screenshots are not taken in
+bulk: add them on each case, under <strong>Files</strong> on its Activity tab.</p>
+<p><strong>Set status</strong> and <strong>Set disposition</strong> leave out the cases the AI agent closed (a
+terminal case whose first decision was the agent's automatic close): "Cases the AI agent
+closed are left out; review them instead." The form says how many of the selected
+cases that is, the confirmation after submitting repeats it, and when every selected
+case is one of them nothing is queued. Review such a case on its own instead of
+relabelling it in bulk. A missing permission hides that action
+rather than leaving an unusable menu item. In Demo Mode, bulk changes are unavailable
+because they run as background jobs, which Demo Mode does not run; open a case to change
+it.</p>
+<p>The Console does not execute these selections as a browser-owned per-case loop.
+Close, Resolve, Acknowledge, Set status, and Set disposition submit a <code>case_lifecycle</code>
+job; Assign submits <code>case_assign</code>; Add tag submits <code>case_tag</code>; and Reinvestigate submits
+<code>case_reinvestigate</code>. Each request carries the exact selected <code>case_ids</code> snapshot and
+validated action input. A later selection, filter, assignee, tag, or status change in
+the browser cannot mutate an accepted job.</p>
+<p>The confirmation remains open while admission is ambiguous and reuses the same
+per-intent idempotency key across a retry or double-submit. After <code>202 Accepted</code>, the
+dialog closes immediately and the Console confirms that work is running in the
+background. Reinvestigation retains its explicit warning that every selected case can
+incur model cost and change verdict, confidence, or status. The authoritative progress,
+success/failure counts, cancellation request, and bounded failure reasons then live in
+<strong>Analytics → Jobs</strong> and the durable <strong>Inbox</strong> entry. Work is not cancelled when the
+operator changes pages or reloads.</p>
+<p>Cancellation is cooperative and does not undo completed case changes. Each item is
+re-authorized and reloaded before execution; unsafe ambiguous in-progress items fail
+closed after lease recovery rather than being applied twice. A terminal action opens
+a current Cases context (active or resulting status, exact assignee, or exact tag) through
+a strict same-app route allowlist. It is not an exact retained cohort of every attempted
+case ID. Use the job counts and bounded failures together with case history and Audit.</p>
+<h2 id="authority-and-audit">Authority and audit<a class="headerlink" href="#authority-and-audit" title="Permanent link">&para;</a></h2>
+<p>The model may recommend a verdict, but deterministic <code>case_manager.decide()</code> remains
+the sole automatic close/escalate authority. Human bulk lifecycle actions use the
+same guarded server action path as their single-case equivalents; re-investigation
+uses the existing metered case route. UI eligibility is guidance only: the backend
+rechecks permission and state for every requested case.</p>
+<p>Every successful change is audited. Job admission, start, checkpoints, and terminal
+outcomes are also attributable and reconciled before side effects continue. Execution
+rechecks the authenticated actor's live grants; losing authority fails closed. A mixed
+terminal result keeps successful changes and reports failed case IDs within the bounded
+failure projection; it does not roll the successful work back or falsely report an
+all-or-nothing transaction.</p>
+<p>Agreement statistics in grading and analytics count only grades that compare the
+analyst's judgement with an AI verdict. Settling a needs-human hand-off, closing a
+duplicate, or classifying a case with no AI verdict is recorded as feedback but is not
+counted as agreement or disagreement.</p>
+<h2 id="cases-the-agent-closed">Cases the agent closed<a class="headerlink" href="#cases-the-agent-closed" title="Permanent link">&para;</a></h2>
+<p>The Automated scans page is gone (Round 14). It showed the same autonomous cases that
+Case Manager shows with better filters and actions. An old <code>#/scans</code> bookmark now opens
+Case Manager with <strong>Closed by the AI agent</strong> applied, and removing the chip shows the
+whole queue again. Bulk <strong>Set status</strong> and <strong>Set disposition</strong> leave these cases out
+(see <a href="#select-cases-and-run-bulk-work">Select cases and run bulk work</a>).</p>
+<h2 id="when-to-use-the-cases-page">When to use the Cases page<a class="headerlink" href="#when-to-use-the-cases-page" title="Permanent link">&para;</a></h2>
+<p>Continue to use <strong>Triage → Cases</strong> when its table columns, saved views, or established
+bulk workflow are a better fit. Opening a case from that table hands the record to Case
+Manager rather than opening a second drawer, so evidence and actions have one canonical
+detail implementation. Use Case Manager directly for continuous queue-to-evidence work.</p>
+<p>See <a href="../cases/">Cases</a>, <a href="../investigation/">Investigation</a>,
+<a href="../../operations/background-jobs/">Background jobs</a>, and
+<a href="../../concepts/deterministic-decisions/">Deterministic decisions</a>.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+      
+    </article>
+  </div>
+
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        
+  <footer class="md-footer tlsoc-page-footer">
+    <nav class="md-footer__inner" aria-label="Footer">
+      
+        <a
+          href="../cases/"
+          class="tlsoc-page-footer__link tlsoc-page-footer__link--previous"
+          aria-label="Previous: Cases"
+        >
+          <span class="tlsoc-page-footer__title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+            Cases
+          </span>
+          
+            <span class="tlsoc-page-footer__description">Find, assess, assign, progress, and close cases without crossing the deterministic decision boundary.</span>
+          
+        </a>
+      
+      
+        <a
+          href="../investigation/"
+          class="tlsoc-page-footer__link tlsoc-page-footer__link--next"
+          aria-label="Next: Investigation"
+        >
+          <span class="tlsoc-page-footer__title">
+            Investigation
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </span>
+          
+            <span class="tlsoc-page-footer__description">Run ad-hoc and case-based investigations while preserving evidence, cost, and decision provenance.</span>
+          
+        </a>
+      
+    </nav>
+  </footer>
+
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["content.code.annotate", "content.code.copy", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.92b07e13.min.js"></script>
+      
+        <script src="../../javascripts/extra.js"></script>
+      
+    
+  </body>
+</html>
