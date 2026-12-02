@@ -372,7 +372,8 @@ def test_the_closing_baselines_agree_with_the_verification_record():
     bundle = _read(WEBUI / "soc" / "__tests__" / "bundle-first-paint.test.ts")
     assert "const PRE_REVAMP_ENTRY_BYTES = 317_962;" in bundle
     agents = _flat(_read(AGENTS))
-    assert "Current baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4)" in agents
+    # Round 17 moved the current baseline on; the Round 16 figures stay as its own paragraph.
+    assert "Round 16 baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4)" in agents
     for fact in ("14,043 pytest", "9,955 Vitest", "786 files", "317,962 B"):
         assert fact in agents, fact
     testing = _flat(_read(DOCS / "development" / "testing.md"))

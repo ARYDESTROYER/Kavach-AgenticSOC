@@ -1,15 +1,15 @@
 {
  "schema": 1,
  "generator": "scripts/build_app_knowledge.py",
- "product_version": "0.2.0",
+ "product_version": "0.2.1",
  "docs_version": "0.2",
  "counts": {
   "pages": 65,
-  "chunks": 1161
+  "chunks": 1145
  },
  "sha256": {
   "aliases.json": "752209ff42ed4d6fd916f2faab274e2a8ed801489a979c8faf1b925d21ef82ee",
-  "app_docs.json": "57445a54a4e35a8f4399469cdbe55d720d0e372e3ac8c8a9caa0226a1d304a3c",
+  "app_docs.json": "f44c971e495c4d54b599c646c43ab8ceff55bc0519ca5bbf00436b83c8ccfc3a",
   "console_map.json": "ee07761f2aa950b243cbbf7093bf69fe670dfb7cc567e62a4d4c48628ba238a3"
  }
 }

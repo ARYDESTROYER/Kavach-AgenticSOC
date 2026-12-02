@@ -82,7 +82,37 @@ History is reconstructed from `git log`.
     starts with one runbook in trial (a Demo-only copy of Scanning and reconnaissance),
     held beside the real library, which is never written.
 
+- **An "Enter your code" step for two-factor sign-in** (Round 17, R17-SIGN). The
+  authenticator code is one field drawn as two joined groups of three boxes with a small
+  square between them (`OtpCodeInput`): `autocomplete="one-time-code"` and a numeric
+  keyboard, a pasted code with a space or a dash fills every box, the code is checked
+  once as soon as the sixth digit is in, and a wrong code is announced under the boxes,
+  which empty for the next try, with the focus box back on the first one. The box for
+  the next digit shows the focus as soon as the step opens; the caret blinks five times,
+  then holds; under forced colours the boxes give way to a plain bordered field.
+  **Verify and continue** sends only a whole code or a recovery code in the form
+  `XXXX-XXXX`, so a code that cannot be right spends no attempt. The step's chunk loads
+  with the sign-in request, and a code step that ends in a forced password change shows
+  **Set a new password**. Under it: **Use a recovery code instead** (and back), a thin
+  rule, "Signing in as" the account, and **Change account**, which discards the pending
+  sign-in. No "resend", since an authenticator code cannot be sent again. The MFA setup
+  card (in Settings and in the required setup at sign-in) confirms with the same boxes,
+  as many as the enrollment asks for; at sign-in a complete code waits for "I have saved
+  my recovery codes". Typing again clears a refused code's sentence there, and the field
+  that turns two-factor off takes a recovery code with a text keyboard ("123456 or
+  XXXX-XXXX").
+
 ### Changed
+
+- **Version 0.2.1, documentation line 0.2** (Round 17). A Testing candidate for the first
+  0.2 patch, with its release page ([Agentic SOC 0.2.1](docs/releases/0.2.1.md)) and its
+  What's new notes: one update with four highlights (runbook trials, the case Summary, the
+  sign-in code step and longer runbooks) and light and dark screenshots of the first three
+  from the seeded Demo. The Case Manager screenshot (README and Quickstart) shows the
+  Summary tab, and the Runbooks screenshot (README) counts the runbook in trial. The
+  upgrade from 0.2.0 is additive: one new key-value namespace, `runbook_trials`, and no
+  SQL migration, index, table, updater protocol, signed plan schema or frozen Compose base
+  change.
 
 - **The auto-close review keeps a reason, and its request row is blind** (Round 17).
   Each ledger entry records why the case is in the queue (`random`, or `runbook_trial`
@@ -117,22 +147,9 @@ History is reconstructed from `git log`.
   grows it downward. The field edges were strengthened to clear 3:1 (WCAG 1.4.11), and the
   `login accents` design gate returns as step 6 of `npm run gates` for the shine button
   and the field edge; the contrast gate measures the sign-in text, edges and ring on the
-  identity canvas. The Branding editor's login preview shows the slab again. The entry
-  chunk stays inside its budget (318,449 B with `npm run build:app`, 487 B over the
-  recorded 317,962 B baseline and 537 B inside the 1,024 B allowance; the baseline is not
-  raised). The first-run screenshots in the install guide, the README and First run show
-  the restored page, and First run shows the code step.
-- **A fresh sign-in checks the second factor** (Round 17, R17-SIGN review). For an
-  account with two-factor sign-in, `POST /api/auth/reauth` now needs a current
-  authenticator code (whose time step is spent) or a single-use recovery code (which is
-  spent) beside the password, as sign-in does: no code answers `401 reauth_required` with
-  `reason: code_required`, a wrong one `reason: bad_code`, counted toward the same lock as
-  sign-in, which then answers `429 mfa_locked`. Before, the route checked only the
-  password, so a session with the password alone passed every fresh-sign-in gate of such
-  an account. The **Confirm your identity** dialog shows the six code boxes (and **Use a
-  recovery code instead**) only for such an account, and a fixed sentence for each
-  refusal. An account without two-factor signs in again with the password alone, as
-  before. The request takes an optional `code` field; no other API changed.
+  identity canvas. The Branding editor's login preview shows the slab again. The
+  first-run screenshots in the install guide, the README and First run show the restored
+  page, and First run shows the code step.
 
 - **The case Summary tab replaces the Brief** (Round 17). The first case tab is the
   **Summary** again, drawn as calm modules in the manner of an incident overview: the **AI
@@ -163,35 +180,39 @@ History is reconstructed from `git log`.
   the case ended), and its advisory line points at the Decision on the Summary. The seeded
   Demo's AI readings are plain sentences that no longer end with the verdict.
 
-- Runbook fields hold ten times as much text, and a runbook ten times as many of each
-  item: a summary takes 2,800 characters, use when and prerequisites 5,000 each, a step's
-  instructions 20,000, its focus, escalate and benign lines 3,000 each, a runbook up to 400
-  steps, a decision up to 60 options, Applies when up to 500 rules, 500 techniques, 200
-  sources and 200 tags, up to 50 search phrases and 100 references, and the Markdown file
-  640 KiB. On a case, a step's note takes 40,000 characters and a reason 5,000. Storage
-  bounds grew with the content (20 MiB per runbook's history, 10 MiB per case's runs,
-  5 MiB per library request, which the bundled Web UI proxy allows on the runbook paths).
-  See [Runbooks](docs/intelligence/runbooks.md#limits).
+- **Runbook fields hold ten times as much text** (Round 17, R17-LIM), and a runbook ten
+  times as many of each item: a summary takes 2,800 characters, use when and
+  prerequisites 5,000 each, a step's instructions 20,000, its focus, escalate and benign
+  lines 3,000 each, a runbook up to 400 steps, a decision up to 60 options, Applies when
+  up to 500 rules, 500 techniques, 200 sources and 200 tags, up to 50 search phrases and
+  100 references, and the Markdown file 640 KiB. On a case, a step's note takes 40,000
+  characters and a reason 5,000. Storage bounds grew with the content (20 MiB per
+  runbook's history, 10 MiB per case's runs, 5 MiB per library request, which the
+  bundled Web UI proxy allows on the runbook paths). See
+  [Runbooks](docs/intelligence/runbooks.md#limits).
+
 - What did not grow tenfold, and why: the runbook's title and a step's title (a title
   names the runbook in lists, chips and the investigator's first line); identifiers and
   match values with a fixed grammar or vocabulary (runbook and case ids, the case statuses
   Applies when can name); the six phases (the incident response model, each once); what one
   lookup asks of a log source and the library's capacity (bounds on work and storage, not
   on text); and the investigator's guidance limit, which is now a setting instead.
+
 - **The investigator guidance limit is a setting**,
   `runbooks.investigator_guidance_max_chars` (Settings → Integrations → Runbooks →
-  Investigator guidance limit): 6,000 characters by default, 3,000 to 30,000, repaired on
-  load and refused with `422` on an out-of-range write. A Published version over it guides
-  people only: the investigator is not given it (never part of it), and the editor's meter,
-  the library row (on a phone too) and the runbook's page say so ("Too long for the AI
-  investigator: people only"); a fallback runbook, which the investigator is never given at
-  any length, is never flagged for it. Settings counts the Published runbooks over the value
-  entered
-  (`GET /api/runbooks?guidance_budget=`); the library and each runbook carry
-  `prompt_budget`, and each library row `prompt_chars` and `over_guidance_budget`. Every
-  1,000 characters adds about 250 tokens to each investigation step: raise `caps.max_tokens`
-  with a higher limit. The one-shot migration and the built-in runbooks keep the
-  3,000-character floor.
+  Investigator guidance limit): 6,000 characters by default, 3,000 to 30,000, repaired
+  on load and refused with `422` on an out-of-range write. A Published version over it
+  guides people only (publishing it is no longer refused with `422
+  runbook_prompt_budget`): the investigator is not given it (never part of it), and the
+  editor's meter, the library row (on a phone too) and the runbook's page say so ("Too
+  long for the AI investigator: people only"); a fallback runbook, which the
+  investigator is never given at any length, is never flagged for it. Settings counts
+  the Published runbooks over the value entered (`GET /api/runbooks?guidance_budget=`);
+  the library and each runbook carry `prompt_budget`, and each library row
+  `prompt_chars` and `over_guidance_budget`. Every 1,000 characters adds about 250
+  tokens to each investigation step: raise `caps.max_tokens` with a higher limit. The
+  one-shot migration and the built-in runbooks keep the 3,000-character floor.
+
 - The case queue's runbook progress reads a small per-case summary (`progress:<case_id>`
   beside the case's runs, same namespace) instead of each case's whole run document, and a
   runbook's knowledge projection holds at most 24 passages with each distinct text
@@ -200,26 +221,28 @@ History is reconstructed from `git log`.
   are cut on screen, and each runbook counter names its limit to a screen reader and
   announces the count from nine tenths of it once typing stops.
 
-### Added
+- **The entry chunk stays inside its budget** (Round 17). On the integrated tree it
+  measures 318,629 B unstamped with `npm run build`, 667 B over the recorded 317,962 B
+  baseline and 357 B inside the 1,024 B allowance; the baseline is not raised.
 
-- **An "Enter your code" step for two-factor sign-in** (Round 17, R17-SIGN). The
-  authenticator code is one field drawn as two joined groups of three boxes with a small
-  square between them (`OtpCodeInput`): `autocomplete="one-time-code"` and a numeric
-  keyboard, a pasted code with a space or a dash fills every box, the code is checked once
-  as soon as the sixth digit is in, and a wrong code is announced under the boxes, which
-  empty for the next try, with the focus box back on the first one. The box for the next
-  digit shows the focus as soon as the step opens; the caret blinks five times, then holds;
-  under forced colours the boxes give way to a plain bordered field. **Verify and
-  continue** sends only a whole code or a recovery code in the form `XXXX-XXXX`, so a code
-  that cannot be right spends no attempt. The step's chunk loads with the sign-in request,
-  and a code step that ends in a forced password change shows **Set a new password**. Under it: **Use a recovery code instead** (and back), a thin
-  rule, "Signing in as" the account, and **Change account**, which discards the pending
-  sign-in. No "resend", since an authenticator code cannot be sent again. The step loads
-  as its own chunk. The MFA setup card (in Settings and in the required setup at sign-in)
-  confirms with the same boxes, as many as the enrollment asks for; at sign-in a complete
-  code waits for "I have saved my recovery codes". Typing again clears a refused code's
-  sentence there, and the field that turns two-factor off takes a recovery code with a
-  text keyboard ("123456 or XXXX-XXXX").
+### Fixed
+
+- **A fresh sign-in checks the second factor** (Round 17, R17-SIGN review). For an
+  account with two-factor sign-in, `POST /api/auth/reauth` now needs a current
+  authenticator code (whose time step is spent) or a single-use recovery code (which is
+  spent) beside the password, as sign-in does: no code answers `401 reauth_required` with
+  `reason: code_required`, a wrong one `reason: bad_code`, counted toward the same lock as
+  sign-in, which then answers `429 mfa_locked`. Before, the route checked only the
+  password, so a session with the password alone passed every fresh-sign-in gate of such
+  an account. The **Confirm your identity** dialog shows the six code boxes (and **Use a
+  recovery code instead**) only for such an account, and a fixed sentence for each
+  refusal. An account without two-factor signs in again with the password alone, as
+  before. The request takes an optional `code` field; no other API changed.
+
+## [0.2.1] - 2026-12-09
+
+Testing candidate for the first 0.2 patch, not yet tagged. The frozen release preparation
+moves the `[Unreleased]` notes here and sets the tag date.
 
 ## [0.2.0] - 2026-12-02
 

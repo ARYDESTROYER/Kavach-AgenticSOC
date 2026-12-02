@@ -19,7 +19,8 @@ operator procedures, API integrations, and support requests.
 | **Testing** | Integration branch and pre-stable validation channel |
 | **Stable** | Supported release channel built from the `main` branch |
 | **0.2** | Current documentation and human-facing release line |
-| **0.2.0** | Current SemVer artifact version; immutable tag `v0.2.0` only after verified Stable promotion and complete signed/public artifact publication |
+| **0.2.1** | Current SemVer artifact version, a Testing candidate; immutable tag `v0.2.1` only after verified Stable promotion and complete signed/public artifact publication |
+| **0.2.0** | First release of the 0.2 line; immutable tag `v0.2.0` only after verified Stable promotion and complete signed/public artifact publication |
 | **0.1** | Previous documentation and release line; its pages redirect to the same page of 0.2 |
 | **0.1.13** | Never-tagged candidate of the 0.1 line; its correction is folded into 0.2.0 |
 | **0.1.12** | Immutable complete signed-publication record; canonical v0.1.1 bootstrap failed closed before application mutation because matching absent legacy schema labels were normalized asymmetrically |

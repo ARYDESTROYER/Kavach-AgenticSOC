@@ -75,7 +75,7 @@ extra_javascript:
   - javascripts/extra.js
 
 extra:
-  product_version: "0.2.0"
+  product_version: "0.2.1"
   docs_version: "0.2"
   stable_docs_url: !ENV [TLSOC_DOCS_STABLE_URL, "https://arydestroyer.github.io/Kavach-AgenticSOC/stable/"]
   release:
@@ -212,6 +212,7 @@ nav:
   - Releases and versions:
       - What's new: releases/whats-new.md
       - Agentic SOC 0.2: releases/0.2.md
+      - Agentic SOC 0.2.1: releases/0.2.1.md
       - Agentic SOC 0.2.0: releases/0.2.0.md
       - Agentic SOC 0.1: releases/0.1.md
       - Agentic SOC 0.1.13 (unpublished candidate): releases/0.1.13.md

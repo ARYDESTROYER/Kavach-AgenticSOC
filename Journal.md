@@ -13943,3 +13943,167 @@
 - Tests: browserslist prints nothing after the update; npm run build clean (3,622 modules, entry 317.87 kB, no browserslist line).
 - Status: in progress: the local strict run and CI on #153.
 - Next: when #153 is green, ask the user to merge; then the promotion, main's push run, the focused What's new check and the tag.
+
+### 2026-12-02 08:05Z - orchestrator - #153 and #154 merged; main green for 0.2.0
+- Context: the last steps before the 0.2.0 tag, after the strict Console lane fix (#153).
+- Did: with the user's approval, squash-merged #153 into `Testing` (`2e5f1835`), opened the tree-replacement promotion #154 (tree equal to `Testing`), and squash-merged it into `main` (`57eab676`) once its CI was green.
+- Tests: main's push run passed the fail-closed `CI passed` aggregate and every lane on `57eab676`.
+- Status: done.
+- Next: the focused What's new check on main's Stable build, then the tag.
+
+### 2026-12-02 08:20Z - orchestrator - What's new check on main and the tag hand-off
+- Context: the release page's pre-tag check that the welcome and the What's new page read the 2 Dec 2026 date on a Stable-stamped build of `main`.
+- Did: built `57eab676` stamped Stable and ran the focused What's new check: 24 of 24 checks passed (welcome once per update, new accounts marked seen, the page and the Communication group, the date "Released 2 Dec 2026"). With the user's approval tried to push the annotated `v0.2.0` tag from `57eab676`; the session's git proxy refused tag pushes (HTTP 403), so the user was given the three commands to create and push the tag themselves. Not retried and not routed around.
+- Tests: the What's new check above; no source change.
+- Status: blocked on the maintainer: the `v0.2.0` tag (M4), then M2 (GHCR packages Public during the first release run), M5 (the canonical v0.1.1 bootstrap) and M1 (the default branch back to `main`). If the tag slips past 2026-12-02, re-date first.
+- Next: Round 17 on `claude/round17`.
+
+### 2026-12-02 08:30Z - orchestrator - Round 17 start: four packages
+- Context: the operator asked for the earlier sign-in look with an aesthetic code entry step, a premium case Summary in place of the cluttered Brief (in the manner of Microsoft Sentinel and Cortex), runbook trials that measure a runbook against the AI and people before it goes live, and runbook field limits ten times larger except the title.
+- Did: wrote a spec and an independent critique for each package, then built them as separate packages from `2e5f1835`, each in its own worktree and independently reviewed: R17-SIGN (sign-in and the code step), R17-SUM (case Summary), R17-LIM (runbook limits) and R17-TRIAL (runbook trials, in three parts). Decisions from the user: the trial words are "In trial", then "Published"; the release is 0.2.1 (documentation line 0.2).
+- Tests: per package, in each package's entries.
+- Status: in progress.
+- Next: merge each package after its review, then the full gates and the 0.2.1 records.
+
+### 2026-12-02 08:45Z - R17-SIGN agent - Restored sign-in look and the code step
+  - Context: Round 17 package R17-SIGN. The operator asked for the earlier sign-in page back (keeping the new top-right theme selector) and an aesthetic one-time-code page.
+  - Did:
+    - Restored the Round 15 identity canvas: slab, `LoginAuthBackdrop` as a lazy chunk waited on for first paint, the shine button, 48px fields, and the canvas CSS. Kept the Round 16 theme group and every Round 16 behaviour.
+    - Field edges raised to at least 3:1. The canvas clips its tiles. The slab top is anchored where a centred slab would sit.
+    - Restored the `login accents` gate as step 6 (shine button plus field edge). The contrast gate's sign-in pairs are now measured on the identity canvas (`ruleTokens`). Restored the canvas increased-contrast block and its foundations test.
+    - Added `OtpCodeInput` (one field drawn as 3+3 boxes) and the `CodeStep` chunk (Enter your code, Use a recovery code instead, Signing in as, Change account; no resend).
+    - `MfaSetupCard` confirms with the same boxes.
+    - The Branding login preview shows the slab again.
+    - Docs: ui-standard "Identity surfaces", "One-time code entry" and "Identity accents"; USAGE, first-run, authentication, testing and known-limitations updated. CHANGELOG `[Unreleased]` entry added and the knowledge corpus regenerated.
+    - No backend or API change.
+  - Tests:
+    - `npm run test:strict`: 10,008 passed, 20 skipped, 792 files, zero stderr.
+    - gates 6/6; tsc and eslint clean.
+    - Entry chunk 317,034 B with `build:app` (317,080 stamped), 928 B under the unchanged 317,962 B baseline.
+    - Backend docs/records/knowledge selection: 1,363 passed, 2 skipped. `check_docs`, `check_version`, `check_ci_contract` and the knowledge check pass.
+  - Status: done, committed `0191a788` on `worktree-agent-a3300a47031a9b82a` (from `claude/round17` `2e5f1835`), not pushed.
+  - Next:
+    - The orchestrator merges, refreshes the `AGENTS.md` and `HANDOFF.md` sign-in sentences, and lowers `PRE_REVAMP_ENTRY_BYTES` in the round records if wanted.
+    - Decide on the reauth code field (the server ignores it) and on exposing `mfa.digits` to the sign-in page.
+    - Add a What's new entry with these screenshots when the round releases.
+
+### 2026-12-02 08:50Z - R17-LIM agent - Runbook field limits tenfold
+  - Context: The operator asked for ten times the character limits of every runbook field except the title. Work package R17-LIM, on `claude/round17` (2e5f183).
+  - Did: Raised every runbook text field and content count tenfold in `models.py`, `runbook_model`, `runbook_lookup` and the Console mirrors. The runbook title (120) and step title (160) are unchanged. Also unchanged, with reasons: phases, minimum options, statuses, identifier grammars and roles, numeric ranges, lookup execution bounds, library and per-case capacity, and the ledger month. Storage grew with the content: runbook document 20 MiB, case runs 10 MiB with 5 MiB of evidence, library body 5 MiB, transport bounds tenfold, nginx 5m on `/api/runbooks`. The investigator's 3,000-character budget stays; validation no longer reports it, so an over-budget version publishes for people and the investigator never gets it, whole or cut (`over_budget`). The editor meter says so. The migration keeps its Round 14 shapes and its within-budget publish rule (`prompt_budget_issue`). The draft and suggest prompts mark cuts ("… [cut]"), and the draft prompt carries guidance whole. Docs Limits section, CHANGELOG, OpenAPI and types regenerated, knowledge corpus regenerated. New `tests/test_round17_runbook_limits.py`.
+  - Tests: Full backend suite 14,165 passed, 29 skipped, 3 knowledge-ranking failures caused by the docs wording; fixed by rewording, and `test_app_knowledge` now passes 222/222 (full suite not rerun). Selections: `runbook or playbook` 2,036 passed; docs/records/knowledge selection 1,220 passed. Console runbooks and pages 2,504 passed; tsc, eslint, `check:types`, `check_docs`, `check_version`, knowledge `--check` and the CI ruff gate all clean. Revert proofs: new tests fail on the 2e5f183 code.
+  - Status: done, committed 47467a8c on `worktree-agent-a61afa6f8e7faa068`, not pushed.
+  - Next: The orchestrator should review the contract change (no more 422 `runbook_prompt_budget`; over-budget versions publish but are not given to the investigator) and decide whether to raise the 3,000 budget modestly. Add a What's new entry with screenshots when 0.2.x notes are cut. A 400-step run cannot hold a full note and reason on every step within 10 MiB (refused with 409 after about 228 steps); this is documented as the bound.
+
+### 2026-12-02 09:00Z - reviewer (R17-SIGN) - adversarial review of 0191a788
+  - Context: Independent review of the restored Round 15 sign-in and the new Enter your code step.
+  - Did: Read the diff; ran 12 mutation spot-checks (11 caught, 1 survived: code step to forced password change); live check with an MFA account at 1440x900 and 390x844, both themes, forced colours, theme switch, load timing, Settings and mandated MFA setup; axe on 20 states; checked the docs.
+  - Tests: gates pass; tsc 0; eslint 0/0; build:app entry 317,034 B; bundle-first-paint 31/31; 46 focused Vitest files 482 passed, 1 skipped, zero stderr; backend records selection 1157 passed, 2 skipped.
+  - Status: changes requested. Must-fix: no drawn focus on arriving at the code step (autoFocus fires before the ref is attached); after an error the focus box sits on the last box. Should-fix: lattice frame stretches past the slab (fix: items-start); forced-colours digits draw over the boxes; code step to forced change untested; boot and hand-off colour jump; stale sign-in screenshots; unbounded ambient motion (WCAG 2.2.2).
+  - Next: Builder fixes OtpCodeInput selection (proposed regression test in the review scratchpad), adds items-start, the forced-colours rule and the forced-change test, then re-runs gates and the live check.
+
+### 2026-12-02 09:10Z - R17-SUM agent - Case Summary tab replaces the Brief
+- Context: The operator found the Brief cluttered and asked for a premium, calm summary page in each case, in the manner of Palo Alto and Microsoft Sentinel. This is Round 17 package R17-SUM (spec S-B, S-C, S-D plus the critique fixes, decisions D1 to D5).
+- Did: Built `webui/src/soc/pages/casedetail/summary/**`: model, SummaryPanel, six modules, DecisionRecordSheet and BuildStorySheet, on the Panel surface with container-query columns. The first tab is renamed Summary (id `overview`, `tab=summary` alias). OverviewPanel, DecisionLane and lastHumanAction are removed, and the signal profile moved to Evidence. Triage gained `mitre` and `mitre_total` (openapi and generated types regenerated). The contrast gate gained panel icon and pane pairs. InvestigationPanel shows Recommended action, or Recommended at triage on closed cases. Updated the docs, Help Center, README alt text, the case-manager screenshot, the knowledge corpus, the CHANGELOG [Unreleased] entry, the AGENTS and HANDOFF Round 17 entries, and the records tests. The 0.2.0 notes keep "Brief" and their test pins it. Added a measurement script under `docs/research/2026-12-round17/case-summary/`.
+- Tests: Backend selection 1,314 passed, 1 skipped. Webui `test:strict` 10,005 passed, 19 skipped, 794 files. tsc, lint, gates (200 axes), check:types, docs:check, check_version, check_docs and the knowledge check all pass. Entry 318,122 B against a 318,986 B budget. A2 to A4 measured in light and dark.
+- Status: done (commit 8ab3715f, not pushed).
+
+### 2026-12-02 10:45Z - R17-SIGN agent - Review fixes: code entry focus, sign-in details, reauth checks the code
+  - Context: independent review of 0191a788 (items 1 to 17 and the reauth ask).
+  - Did: OtpCodeInput reads the caret from the event field (autoFocus focus visible) and limits the drawn caret to the digits typed (first box after a wrong code); forced-colours fallback; caret blinks 5 times then holds. Login: section items-start (frame equals slab), Welcome back ends after Change account, Verify sends only whole codes (checks in the CodeStep chunk), the CodeStep chunk loads with the sign-in request, a nowrap span keeps "two-factor" on one line. Backdrop stops after 30 s (WCAG 2.2.2). Boot spinner sits on the identity canvas. Theme snap covers fields and appearance buttons. MfaSetupCard: typing clears the refusal; the turn-off field takes a recovery code with a text keyboard. POST /api/auth/reauth checks TOTP or recovery codes for MFA accounts under the sign-in rules (code_required, bad_code, shared lock, 429 mfa_locked); ReauthDialog shows the code entry only for such accounts (lazy ReauthCode chunk). Docs: 4 first-run screenshots recaptured plus a code-step screenshot; ui-standard, USAGE, authentication, api, testing and CHANGELOG updated; the reauth known limitation removed; knowledge regenerated; openapi and generated types refreshed.
+  - Tests: gates 6/6, tsc, eslint 0/0, check:types no drift; build:app entry 318,449 B (318,495 B stamped) inside the 318,986 B budget, bundle test 31/31; test:strict 10,051 passed, 1 skipped, 796 files, zero stderr; backend selection 1,470 passed, 2 skipped; new test_round17_reauth_mfa.py 11 tests (8 fail on the old route); knowledge --check 1,139 chunks; check_docs 90 pages; check_version and check_ci_contract pass; ruff fatal clean.
+  - Status: done, commit c1d93197 on worktree-agent-a3300a47031a9b82a, not pushed.
+  - Next: merge with the R17 branch; decide whether to keep the scrolled create-admin capture.
+
+### 2026-12-02 11:40Z - R17-SUM fix agent - case Summary review findings fixed
+- Context: Fix the 39 review findings on R17-SUM (builder 8ab3715f) under orchestrator decisions D1 to D5. Worktree wf_50c4c9c4-925-1, branch worktree-wf_50c4c9c4-925-1.
+- Did:
+  - Sheet focus handoff with close reasons. A data-case-sheet marker (casedetail/caseSheet.ts) so clicks, wheel and keys inside case sheets never dismiss or block the case.
+  - Pasted section= links accepted. Timeline folds placed per gap. Decision words never credit the AI with a close; a person's close leads with the person.
+  - Detection lead from trigger_reason (D1). The AI summary as the one headline. Bento spans with the Next step beside the hero.
+  - A flat Decision record measured for contrast on the sheet surface (gate-contrast sheet-text). Quiet links and accessible names.
+  - Demo seeded readings and investigator reasoning that never restate the verdict.
+  - Docs, records, AGENTS and HANDOFF aligned; knowledge corpus regenerated.
+  - The What's new proposal is returned in the report; the harness refused the file write. No notes file, no VERSION bump (D4). case-manager.webp left as is, since the records tests do not require a recapture.
+- Tests: backend 14,087 passed / 29 skipped / 0 failed. test:strict 10,069 passed / 1 skipped / 797 files, no stderr. tsc and eslint clean. gates pass (206 contrast axes). Entry 318,142 B within the 318,986 B budget; bundle-first-paint 30/30. check:types no drift. check_version, notes, check_docs and knowledge --check pass. Live axe on the Decision record and build story: 0 violations in light and dark. Each code fix was proved by mutation.
+- Status: done. Commit bb111dd3, not pushed.
+- Next:
+  - K7 (the known-limitations version sentence) and the Round 17 What's new entry and screenshots wait on the version decision.
+  - Recapture docs/assets/screenshots/case-manager.webp with the release screenshots.
+  - The build story's "Escalated by policy" headline (routes_triage.py) could adopt the Decision words.
+  - Tab changes do not rewrite tab= in the Case Manager hash (seen live, pre-existing).
+
+### 2026-12-02 12:00Z - R17-TRIAL builder part 1 - runbook trial contracts, store and reading
+- Context: Round 17 R17-TRIAL, spec T1 and T2 plus the critique fixes that land there (1, 2, 3, 6, 7, 8, 9, 10, 14, 15, 16, 17, 19, 21, 22, 23a, 23d).
+- Did: trial models and settings, the `runbook_trials` namespace and store, pure `engine/runbook_trial.py` and `engine/runbook_trial_stats.py`, McNemar moved to `engine/stats.py`, audit catalog and actor, blind auto-close review reason, cost withholding, reset clearing, Console types/stubs/label/chip, regenerated OpenAPI types (commit `eece230e`, branch `r17-trial-part1`).
+- Tests: 119 new backend tests pass; related suites 467 pass; docs records 178 pass; Console tsc, lint, gates and check:types clean; vitest 327 pass.
+- Status: done (part 1 of 3).
+
+### 2026-12-02 12:40Z - R17-LIM agent - Runbook guidance limit becomes a setting (follow-up round)
+  - Context: orchestrator review of 47467a8c (R17-LIM); 11 follow-up items.
+  - Did: runbooks.investigator_guidance_max_chars (default 6,000, 3,000 to 30,000, repaired on load, 422 on write) read at run time by the investigator, seeded/live Demo, validation, library; migration and built-ins keep the 3,000 floor. prompt_budget on library/detail, prompt_chars and over_guidance_budget on rows, GET /api/runbooks?guidance_budget= count; Console reads only the server limit; "Too long for the AI investigator: people only" on the library row and runbook page; Settings field with server count. Token-safety tests (default makes the same steps as 3,000; 30,000 needs caps.max_tokens raised; trade-off documented). Progress summary progress:<case_id> (same KV namespace) for the queue's progress read. RAG projection capped at 24 chunks/version with deduplicated embedding texts (one gateway call). Console: clamped instructions ("Show all instructions"), 3-line focus clamp ("Show more"), truncated long chips, accessible counters (hint plus debounced polite announcement). Docs and comments corrected plus a records grep test; known limitations for rollback to 0.2.0 and ES dynamic text mapping; rollback lane plants a long Published runbook and the setting. CHANGELOG [Unreleased] updated. Commit 227a078e.
+  - Tests: backend 14,225 passed, 29 skipped, 0 failed; Console test:strict 9,992 passed, 19 skipped / 791 files, zero stderr; tsc, eslint, gates, check:types, knowledge --check (1,144 chunks), check_docs, check_version, ruff fatal and rollback lane offline (39) all clean; 24 revert proofs fail as expected.
+  - Status: done (not pushed).
+  - Next: orchestrator review. Pinned 45a4c31 drops the new key at graceful stop (no preferences_roundtrip; the lane expects that). At default caps (20,000 tokens) five-step runs over 20 RAG chunks cap even at 3,000; consider whether caps.max_tokens should scale with the guidance limit.
+
+### 2026-12-02 13:30Z - R17-TRIAL builder part 2 - separate investigation and trial routes
+- Context: Round 17 runbook trials, T3 (isolated separate investigation after a first investigation) and T4 (routes, governance, catalog overlay), with critique fixes 1-4, 9-14, 17-19, 22, 23c and the E3 refusal.
+- Did: engine/runbook_trial_shadow.py (isolated stack, spend guard, gateway on surface runbook_trial, durable step and run audit rows, reset cancel, restart sweep, Demo pause, blind review request); pipeline post-decision hook with per-run ERROR counter; state wiring (real and Demo); replay stack surface/tag parameters; api/routes_runbook_trials.py (view, records, preview, start, stop; 422 runbook_trial_ineligible); routes_runbooks.py (draft guard, publish evidence and reason, send back/retire end the trial, retire needs publish, trial-before-publish policy); catalog trial overlay; export group; Console types, client and pins; OpenAPI/types; Help Center, API reference, CHANGELOG, AGENTS, HANDOFF; knowledge corpus.
+- Tests: 57 new trial tests; targeted run 2768 passed, 1 pre-existing knowledge failure (also on the base 11f05580); 8 revert proofs fail as expected; tsc, lint, gates, check:types, docs, knowledge, version and ruff gates pass.
+- Status: done (commit 5d109352 on r17-trial-part1).
+- Next: part 3: Console dialogs and Trial view, settings group, Demo seed and overlay, Help Center expansion, AGENTS Round 17 bullet, ROADMAP, full gates.
+
+### 2026-12-02 15:30Z - R17-TRIAL builder part 3 - Runbook trials: Console, Demo trial, records
+- Context: Round 17 R17-TRIAL part 3 of 3 (T5 Console, T6 Demo fixture/docs/records/screenshots) on branch r17-trial-part1, after part 1 (eece230e) and part 2 (5d109352).
+- Did:
+  - Console:
+    - A lazy Trial view (webui/src/soc/runbooks/trial/**): reading first, then progress, paired comparison with the exact McNemar test, People column ("Comparison, not cause"), incumbent and rule breakdowns, blinded sampled cases, and Explain on every figure.
+    - Start trial, Stop trial and Publish-from-trial dialogs. An ineligible version is explained before the click; Publish asks for a reason when evidence is weak or behind.
+    - The library "In trial" state and filter, an In trial stage on the governance strip, a Trials section in History, and a Settings Trials group.
+  - Backend:
+    - A Demo-only trial fixture (engine/demo_runbook_trial.py) behind a Demo library view, with real trials paused.
+    - The McNemar exact tail no longer overflows past 1,023 disagreements.
+    - trial_requested on the review metrics response.
+    - The review band now reads "Picked for auto-close review".
+  - Docs: runbooks/auto-close-review/case-manager/configuration/known-limitations, plus CHANGELOG, AGENTS and HANDOFF. Corpus and OpenAPI types regenerated. What's new proposal written to the scratchpad (no VERSION or notes change).
+- Tests:
+  - Backend full suite 14452 passed / 29 skipped / 4 failed. Three fixed; one is the pre-existing knowledge ranking failure since 11f05580.
+  - test:strict 10220 passed / 1 skipped / 1 failed (fixed).
+  - Entry chunk 318,629 B, within the budget. bundle-first-paint REQUIRE_DIST_BUILD=1 33 passed. ruff and the docs/version/knowledge checks pass.
+  - 48 Demo screenshots inspected and fixed.
+- Status: done (commit 3e0ec422).
+- Next:
+  - Fix the pre-existing "How do reports work?" knowledge ranking test.
+  - Fold the What's new proposal into release notes at release prep.
+
+### 2026-12-02 16:10Z - R17-LIM agent - Review fixes: nine confirmed findings on the guidance limit
+  - Context: independent review of 227a078e; 9 findings confirmed by a skeptic.
+  - Did: monotonic progress summaries (own _rev, put_if, a lower doc_rev never replaces a higher one, result beats pending at an equal rev, pending mark strict before the case CAS in mutate and delete_case); Demo sandbox reads the live runbooks block, and the library reads execution_prefs; Counter resets per controlId (no announcement on a step switch); the guidance limit field rounds to a whole number; fallback (always) runbooks never flagged or counted as too long; people-only flag on the phone ListRow; INSTALL.md nginx example and table at 5 MiB; configuration.md and api.md document the setting, guidance_budget and the new fields (knowledge regenerated); AppliesWhen and RunbookDefinition docstrings state the limits in force (openapi and api types regenerated). New regression and records tests for each. Commit e5772af6.
+  - Tests: backend selection 2,579 passed; Console focused 1,212 passed / 83 files; tsc, eslint, gates, check:types, knowledge --check, check_docs, check_version, ruff fatal and rollback lane offline all clean; 15 revert proofs fail as expected.
+  - Status: done (not pushed, not merged).
+  - Next: orchestrator runs the full gates on the integrated claude/round17 tree. Note that a pending mark from a case write that never landed now makes reads fall back to the case document until the next write.
+
+### 2026-12-02 16:55Z - R17-TRIAL fix agent - Runbook trials review fixes
+- Context: fix the 24 review findings on R17-TRIAL (runbook trials), on `r17-trial-part1` after part 3 (`3e0ec422`).
+- Did:
+  - Backend: closed cases awaiting a blind review stay blinded (shared `read_labels`); the sample decision is serialised so the daily caps hold; identical pairs are counted, never recorded; a lower-ranked trial loses a case only to a trial that sampled it.
+  - Backend: the lookup dry run now runs and audits each lookup; Demo Mode turning on mid-run keeps the spend row and excludes the record as `demo_paused`; time-capped live runs are no longer sampled (`CaseBudget.time_capped`, provenance `time_capped`); headroom counts the next call's estimate; finished runs refresh the stored reading and the Demo seed stores it; preview `headroom_daily` / `headroom_monthly`.
+  - Console: breakdown scroll regions and a phone list; Stop trial and edit returns focus to its own button; every number in the reading and its tables is explained; one verdict vocabulary; the reading explanation checks each rule; Settings timing copy; Start trial spend sentence; Publish handles a 422 that requires a reason.
+  - Console: incumbent names, In trial in History, the lookup sentence, the library Needs attention count, and Show more pages kept across refresh.
+  - Docs and records: runbooks.md, configuration.md, api.md, the folded CHANGELOG entry, AGENTS.md, the knowledge corpus and the OpenAPI types.
+  - Commit: `ac2ac382`.
+- Tests: backend 14,468 passed, 29 skipped, 1 failed (`test_app_knowledge` "How do reports work?", also failing at base `11f05580`); `test:strict` 10,236 passed, 1 skipped / 812 files; tsc, lint, gates, check:types, check_docs, knowledge, check_version and release notes all pass; entry 318,629 B (budget 318,986 B); each fix revert-proven.
+- Status: done.
+
+### 2026-12-02 17:40Z - orchestrator - Round 17 integration: four packages merged, full gates green
+- Context: merge the four reviewed Round 17 packages into `claude/round17` and run the full gates.
+- Did: merged R17-SIGN (fast-forward), R17-SUM (`00938716`), R17-LIM (`11f05580`) and R17-TRIAL (`d4c01945`), resolving the CHANGELOG and generated corpus conflicts by regenerating the corpus. Fixed the one full-gate failure of the integrated tree: the Help Center answer to "How do reports work?" was a near tie that the docs merge flipped, so the Reports section now answers it directly (`ba96a883`). Checked the trial package against the spine: `decide()`, `engine/risk.py`, `engine/signatures.py` and the gateway are unchanged, and the trial hook runs after the live case is decided and saved, on deep copies.
+- Tests: on `d4c01945`, backend 14,469 passed, 29 skipped, 0 failed (proxy and AWS variables unset); ruff fatal clean; webui test:strict 10,236 passed, 1 skipped / 812 files; build 3,650 modules, entry 318,629 B unstamped against the 318,986 B budget; bundle-first-paint 33 of 33; eslint 0 errors, 0 warnings; design gates, check:types (no drift), docs:check, check_docs (90 pages), knowledge (1,161 chunks), check_version, release notes and the CI contract pass.
+- Status: done.
+- Next: the 0.2.1 records package, then the pull request into `Testing`.
+
+### 2026-12-02 19:49Z - R17-REC builder - 0.2.1 records for Round 17
+- Context: the Round 17 records package on `r17-records` (from `d4c01945`, the head of `claude/round17`), resumed after a container restart from the saved draft `3ba974bd`, which was checked item by item against the brief and the code.
+- Did: version 0.2.1 as a Testing candidate (documentation line 0.2): every stamp `check_version.py` names, the tests that pin the current version, the `[0.2.1] - 2026-12-09` placeholder above `[0.2.0]` and a version bullet in `[Unreleased]`, and the testing-candidate page `docs/releases/0.2.1.md` in the nav. What's new notes `docs/releases/notes/0.2.1.json` (one update, `0.2.1.2026-12`, four highlights: runbook trials, the case Summary, the sign-in code step, longer runbooks) with six screenshots from the seeded Demo under `docs/assets/releases/0.2.1/`, inspected one by one (the Summary alt text now says two sentences, as the image shows); regenerated Console notes, the backend's newest update id and the What's new page. Recaptured `case-manager.webp` and `runbooks.webp`. Known limitations gained a Version 0.2.1 section (rollback to 0.2.0 including trials and the review reason, the token cap at the guidance limit, the trial's retrieval, the Demo trial's simulated costs, the records table without explanations, the 10 MiB run bound, the tab in the address, "Escalated by policy"). CHANGELOG `[Unreleased]` tidied into Added, Changed and Fixed. AGENTS.md and HANDOFF.md section 10, the layout lines for the sign-in files and the baselines moved to this tree; testing.md, quickstart and the HANDOFF badge example no longer call 0.2.0 the current candidate. The Console test that pinned the 0.2.0 welcome now checks the 0.2.1 welcome, the 0.2.0-to-0.2.1 update and the 0.2.0 notes as shipped. Appended the orchestrator, package and integration entries. Knowledge corpus regenerated: 1,145 chunks, because the corpus carries the current release page only (0.2.1 in, 0.2.0 out). No product behaviour changed.
+- Tests: backend 14,469 passed, 29 skipped, 0 failed (proxy and AWS variables unset); ruff fatal clean; webui test:strict 10,238 passed, 1 skipped / 812 files; build 3,650 modules, entry 318,629 B unstamped against the 318,986 B budget (`PRE_REVAMP_ENTRY_BYTES` unchanged); bundle-first-paint 33 of 33; eslint 0 errors, 0 warnings; gates pass (218 contrast axes, 365 login accent composites); check:types no drift; docs:check, check_docs (91 pages), knowledge `--check` (1,145 chunks), check_version (also with `GITHUB_REF=refs/heads/Testing`), release notes `--check` and the CI contract pass. No em or en dash and no model name in added lines (one em dash in a regenerated corpus chunk comes from the existing `docs/index.md`).
+- Status: done (one commit on `r17-records`, not pushed).
+- Next: the orchestrator merges `r17-records` into `claude/round17` and opens the pull request into `Testing`. The CHANGELOG placeholder date and the notes date are set by the frozen release preparation; the `v0.2.0` tag (M4) is still with the maintainer.

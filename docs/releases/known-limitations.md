@@ -1,11 +1,11 @@
 ---
 title: Known limitations
-description: Release gates and explicit operating constraints for Agentic SOC 0.2.0.
+description: Release gates and explicit operating constraints for Agentic SOC 0.2.1.
 ---
 
 # Known limitations
 
-This list is part of the product contract for Agentic SOC `0.2.0` in Testing and,
+This list is part of the product contract for Agentic SOC `0.2.1` in Testing and,
 if the exact verified commit is published, its Stable artifacts. It distinguishes
 release gates from documented beta constraints so a green unit-test suite is never
 mistaken for release or production evidence.
@@ -165,10 +165,10 @@ new case. Add tests for retries of one incident, distinct rules on the same enti
 NAT/shared IPs, distant/reopened activity, legacy migration, and cross-source
 related-but-not-merged cases.
 
-## Next release (unreleased)
+## Version 0.2.1 (Testing candidate)
 
-These entries describe changes in the `[Unreleased]` section of the changelog. They move
-under their version when it is cut.
+These entries describe what 0.2.1 changes, listed in the `[Unreleased]` section of the
+changelog until the release is cut.
 
 ### Rolling back to 0.2.0 after the runbook limits grew
 
@@ -194,6 +194,12 @@ After an image-only rollback to 0.2.0:
   so back on this release a case whose run changed on 0.2.0 shows its earlier progress
   chip until its runbook changes again. The run itself is always read from the case's
   runs.
+- **Trials stop.** 0.2.0 has no trials: it neither reads nor writes the `runbook_trials`
+  namespace, so nothing is sampled or spent while it runs, and a version in trial reads
+  In review there.
+- **The review reason is lost.** 0.2.0 drops the reason each auto-close review entry was
+  picked for when it saves the review ledger, so back on this release a review a trial
+  asked for counts as a random one.
 
 **Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned
 rollback, or edit it after the return.
@@ -210,6 +216,68 @@ faster or better with the runbook's steps is measured only after the version is 
 A trial's separate investigations run in the backend process: a restart leaves a case that
 was being investigated out of the comparison ("Lost when the server restarted"), and Demo Mode pauses
 real trials while it is on.
+
+**Required change:** none.
+
+### A long investigation can reach the token cap at the guidance limit
+
+Every 1,000 characters of investigator guidance adds about 250 tokens to each model step of
+an investigation, and the per-case cap `caps.max_tokens` is 20,000 by default. A five-step
+investigation that retrieves many knowledge passages can reach that cap even with guidance
+at or under the limit, and the investigator then stops and sends the case to a person.
+
+**Required change:** raise `caps.max_tokens` with a higher guidance limit (see
+[Runbooks](../intelligence/runbooks.md#limits)). A later release may scale the cap with
+the limit.
+
+### A trial's separate investigation reads the guidance, not the version's own passages
+
+The separate investigation of a trial searches the knowledge corpus without the trialled
+runbook's Published passages, and does not add the passages of the version in trial,
+because that would need embedding spend. It reads the version's guidance text only, so a
+trial measures the guidance, not how the version would be retrieved once published.
+
+**Required change:** none.
+
+### The Demo trial's costs are simulated
+
+In Demo Mode the Trial view shows simulated spend. The seeded records of the Demo's trial
+cost nothing on the trial side, and the normal investigation keeps each seeded case's
+simulated cost. A separate investigation the Demo runs on a new Demo case calls the Demo's
+mock model, which is never billed, and is priced at the Demo's fixed simulated rate. The
+cost rows and the spend so far on the Demo's Trial view say nothing about what a real
+trial spends.
+
+**Required change:** none.
+
+### Some figures in a trial's sampled cases have no explanation
+
+Every figure in a trial's reading and its tables explains itself on hover or click, but the
+sampled cases table lists each case's number, dates, rule and recorded cost as they are,
+with no explanation.
+
+**Required change:** none.
+
+### Very long runbook runs reach the case's bound
+
+A case keeps up to 10 MiB of runbook records. A run of a 400-step runbook with a full note
+and reason on every step does not fit: a step change is refused with `409` after about 228
+such steps.
+
+**Required change:** none; keep notes on very long runs short.
+
+### A case link keeps the tab it was opened on
+
+In Case Manager, changing a case tab (a click or Alt+1 to Alt+6) does not rewrite `tab=` in
+the address. A copied address, a reload or Back opens the tab the case was opened on.
+
+**Required change:** none.
+
+### The build story says "Escalated by policy"
+
+When the case policy sends a case to a person, the Summary's Decision says "Sent to an
+analyst by the case policy." while the decision stage of **How this case was built** reads
+"Escalated by policy". Both describe the same decision.
 
 **Required change:** none.
 

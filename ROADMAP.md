@@ -11,7 +11,13 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
-**Current candidate (Version `0.2.0`, documentation line 0.2; Round 16):** the
+**Current candidate (Version `0.2.1`, documentation line 0.2; Round 17):** runbook trials
+("In trial", then "Published"), the case Summary in place of the Brief, the restored
+sign-in page with an Enter your code step, and runbook fields ten times longer except the
+titles; see the Round 17 entries in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a
+Testing candidate on top of 0.2.0.
+
+**Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
 `ARYDESTROYER/Kavach-AgenticSOC` identity with the Apache-2.0 license. 0.2.0 is a Stable
 release only when the exact accepted `main` commit has the immutable `v0.2.0` tag, its

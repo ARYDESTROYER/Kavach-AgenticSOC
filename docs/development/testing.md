@@ -8,18 +8,19 @@ description: Backend, Console, API-contract, version, documentation, and release
 Agentic SOC changes are accepted on `Testing` only after the relevant offline, contract,
 build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
-before application version `v0.2.0` is tagged.
+before application version `v0.2.1` is tagged.
 
-The latest fully recorded local baseline is **14,043 backend tests** passed (29 skipped)
-and **9,955 Console tests** passed (19 skipped) across 786 files. The
+The latest fully recorded local baseline is **14,469 backend tests** passed (29 skipped)
+and **10,238 Console tests** passed (1 skipped) across 812 files, the Round 17
+closing figures. The Round 16 closing figures were **14,043 backend tests** passed
+(29 skipped) and **9,955 Console tests** passed (19 skipped) across 786 files. The
 Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
 blocks under `npm run test:strict`. Counts rise as coverage is added; the commands
-and zero-failure result are the contract, not a frozen target. These are the Round 16
-closing figures.
+and zero-failure result are the contract, not a frozen target.
 
 The remote uses `Testing` for integration and `main` for accepted Stable
-source. Version 0.2.0 is a candidate on `Testing` and is Stable only when the
-resulting verified `main` commit has the immutable `v0.2.0` tag and matching
+source. Version 0.2.1 is a candidate on `Testing` and is Stable only when the
+resulting verified `main` commit has the immutable `v0.2.1` tag and matching
 artifacts. Branch protection, required checks,
 Pages source selection, and `github-pages` environment policy are repository settings;
 verify them independently before treating a merge or deployment as accepted.
@@ -312,7 +313,7 @@ Run the repository's standard-library metadata gate from the root:
 python3 scripts/check_version.py
 ```
 
-For the 0.2 line it checks that the root `VERSION` (`0.2.0`) agrees with backend,
+For the 0.2 line it checks that the root `VERSION` (`0.2.1`) agrees with backend,
 Console, lockfile, OpenAPI, Compose image/build metadata, release records, and the
 MkDocs/Mike documentation line (`0.2`). It also requires the Apache-2.0 license label in
 all three shipping Dockerfiles and the curated What's new notes

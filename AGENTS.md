@@ -818,8 +818,12 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      modules, DecisionRecordSheet, BuildStorySheet, model) ·
                      components/JsonTree (moved from the case
                      page) · components/auth/ssoErrors.ts (fixed sentences for each
-                     `sso_error` code; the animated LoginAuthBackdrop, ShineButton and
-                     ThemeModePill are gone) · skip-link.ts · hooks/useElementWidth ·
+                     `sso_error` code; ThemeModePill is gone) · Round 17 (R17-SIGN):
+                     components/auth/LoginAuthBackdrop (its own lazy chunk) and
+                     ShineButton restored, OtpCodeInput (one code field drawn as 3+3
+                     boxes), CodeStep and ReauthCode (lazy chunks: the Enter your code
+                     step and the Confirm your identity code entry) and codeChecks ·
+                     skip-link.ts · hooks/useElementWidth ·
                      sources-primary.ts (`canBePrimary`) +
                      settings/* data-driven section files grouped into five panels [was a
                      2673-line god-file, now a section registry; includes Organization
@@ -997,17 +1001,17 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 14,072 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 14,498 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 14,043 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 14,469 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
 
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
-npm run docs:check                         # validate app 0.2.0 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 9,955 passed, 19 skipped / 786 files; zero stderr/console output
+npm run docs:check                         # validate app 0.2.1 against bundled docs 0.2
+npm run test:strict                        # -> latest recorded full run: 10,238 passed, 1 skipped / 812 files; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1053,7 +1057,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
     feedback grammar, original theme-adaptive `SourceMark` asset catalog, and the
     JSON-serializable `DESIGN_SYSTEM_CATALOG`. Import from `@/design-system`; do not
     invent a page-local blocking loader or source mark. The catalog is an input for
-    future agent/MCP tooling; version 0.2.0 does **not** ship an MCP server. Since Round
+    future agent/MCP tooling; version 0.2.1 does **not** ship an MCP server. Since Round
     16 the Explain kit (`ExplainTrigger`, `ExplainPanel`) is its own subpath,
     `@/design-system/explain`, which never reaches the entry chunk.
   - **SOC-domain components** live in `webui/src/soc/components/*`
@@ -1071,8 +1075,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,043 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 9,955 passed, 19 skipped / 786 files) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,469 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 10,238 passed, 1 skipped / 812 files) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1172,10 +1176,13 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**Round 17 is the newest work**, in progress on branch `claude/round17` (from `2e5f1835` on
-`Testing`) as separate packages, each independently reviewed. The first, the case Summary tab
-that replaces the Brief, is the Round 17 bullet in the round summary below; its measurement
-script is in `docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch
+**Round 17 is the newest work**: four packages, each independently reviewed, merged on branch
+`claude/round17` (from `2e5f1835` on `Testing`) and heading to the **0.2.1** Testing candidate
+(documentation line 0.2): the earlier sign-in page with an Enter your code step (R17-SIGN), the
+case Summary in place of the Brief (R17-SUM), runbook fields ten times larger with the guidance
+limit as a setting (R17-LIM), and runbook trials, In trial then Published (R17-TRIAL). See the
+Round 17 bullet in the round summary below; the Summary's measurement script is in
+`docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch
 `claude/round16` (from `3cfd5c0` on `Testing`) and merged into `Testing` as `72eafaf4` (PR
 #144), heading to the 0.2.0 release: the AI
 agent's work shown live on a case, a cleaner and segregated Case Manager, a quiet sign-in page,
@@ -1214,10 +1221,10 @@ deep-audit hardening pass (2026-07-14/15)** fixed **47 verified findings** (0 cr
 high / 24 med / 13 low) from a 24-auditor + adversarial-verify Workflow — one atomic
 commit per finding on `Testing` (`c5516e5`→`abd0385`), local only, not tagged or pushed.
 See the "Deep-audit hardening" bullet in the round summary and the 2026-07-15 `Journal.md`
-entry. The product candidate is now Version **`0.2.0`** (documentation line 0.2; the
-never-tagged 0.1.13 candidate folds into it): changes must integrate and pass acceptance on
-`Testing`, then the exact accepted commit promotes to the Stable `main` branch and receives
-the immutable `v0.2.0` tag. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
+entry. The product candidate is now Version **`0.2.1`** (documentation line 0.2), a Testing
+candidate on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded: changes must
+integrate and pass acceptance on `Testing`, then the exact accepted commit promotes to the
+Stable `main` branch and receives the immutable `v0.2.1` tag. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
 exact current snapshot rather than an embedded HEAD hash. Round 9c (`559ce88`, PR
 #27) is historical;
 `feature/round7-ui-overhaul` (Rounds 7–8) merged via PR #23/#24, Round 9 via PR #25,
@@ -1259,7 +1266,7 @@ because both legacy application images omit the state-schema label and the updat
 compared one normalized absence with one raw absence. It is cryptographically valid
 but bootstrap-blocked, superseded, and not a supported installation source.
 Version 0.1.13 was never tagged; its legacy bootstrap correction folds into 0.2.0. Version
-0.2.0 is the current candidate: `v0.2.0` is created only from the fully verified promoted
+0.2.0 is the first release of the 0.2 line: `v0.2.0` is created only from the fully verified promoted
 0.2.0 commit and becomes installable only after its signed plan, public GitHub Release,
 anonymous digest reads, and canonical runtime acceptance (a v0.1.1 bootstrap on PostgreSQL
 Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set first)
@@ -1270,7 +1277,10 @@ earlier stay valid under the former one). Repository-level branch
 protection, required-check, and `github-pages` environment policy remain administrator
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
-to `main` and a required dress rehearsal in a disposable repository).
+to `main` and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
+current Testing candidate; it changes no state schema, updater protocol, signed-plan schema,
+process privilege or frozen-base bytes, keeps the `ARYDESTROYER/Kavach-AgenticSOC` update
+repository, and adds one key-value namespace, `runbook_trials`, which a cases reset clears.
 
 **Process rule (Round 16): every update that reaches users adds a What's new entry with
 screenshots.** The entry goes into `docs/releases/notes/<VERSION>.json` (schema 1, one curated
@@ -1305,7 +1315,19 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Current baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4):** backend **14,043 pytest**
+**Current baseline (2026-12-02, Round 17 closing gates on the 0.2.1 records tree):** backend
+**14,469 pytest** passed, 29 skipped and 0 failed with the sandbox's proxy and AWS variables
+unset as CI runs; ruff fatal clean; webui **10,238 Vitest** specs passed, 1 skipped / 812 files
+with zero stderr or captured console output; full docs+app build clean (3,650 modules; entry
+chunk **318,629 B** measured unstamped with `npm run build`, inside the 318,986 B budget, the
+`PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 17 did not change, and
+under the 400,000 B ceiling; bundle-first-paint 33 of 33); eslint **0 errors, 0 warnings**; the
+design gates (contrast on 218 axes, 365 login accent composites), `check:types` (no drift),
+`docs:check`, `check_docs` (91 pages), the knowledge corpus (1,145 chunks), `check_version`,
+the release notes and the CI contract pass. On the integrated tree `d4c01945` before the
+records the figures were the same except 10,236 Vitest specs, 90 pages and 1,161 chunks.
+
+**Round 16 baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4):** backend **14,043 pytest**
 passed, 29 skipped and 0 failed (27 PostgreSQL-only tests skip offline and run in the PostgreSQL
 lane, and 2 audit tests need Elasticsearch point-in-time snapshots), with the sandbox's proxy and
 AWS variables unset as CI runs (with them set, the 5 sandbox-only environment tests fail);
@@ -1614,45 +1636,64 @@ a retelling — do not re-derive round detail from here.
   bug hunt in `docs/research/2026-11-round16/review/bug-hunt.md`, the acceptance pass in
   `docs/research/2026-11-round16/acceptance/acceptance-pass.md`, and the Round 16
   `Journal.md` entries.
-- **Round 17, the case Summary** (2026-12-02, branch `claude/round17`): the operator found the
-  Brief cluttered and asked for a premium summary page in the manner of Microsoft Sentinel and
-  Cortex. The first case tab is the **Summary** again (id `overview`, `tab=summary` accepted
-  in a link): `casedetail/summary/**` draws the AI summary as the hero, then Next step,
-  Decision, Detection, Context and a five-row Timeline as design-system `Panel` modules on a
-  `@container/summary` grid (one, two or three columns by pane width; from 64rem the Next
-  step sits beside the hero and no module spans a wide, sparse band); the Decision record (a
-  flat list) and "How this case was built" open in non-modal side sheets that return focus
-  to their opener only when dismissed, never dismiss a modal case, and never block the case's
-  keyboard (`casedetail/caseSheet.ts`); the decision line never says the AI closed a case; the triage read gains `mitre` and
-  `mitre_total` from the bundled corpus (read only, no enrichment call); the AI
-  investigation tab carries the recommendation line; `OverviewPanel` and `DecisionLane` are
-  gone. `decide()` and `engine/risk.py` untouched (#3); no new model call (#6); no new store,
-  index or KV namespace (#12); no new dependency.
-- **Round 17, runbook trials** (2026-12-02, branch `claude/round17`, three parts and a review fix round): the operator
-  asked to run a runbook beside the normal investigation on the cases it matches, measure
-  whether it does better over time, and then move it from trial to the standard state. A
-  version in review goes **In trial** (opt-in, `runbooks:publish`), then **Published**: a
-  sampled new case gets a separate investigation with the trial version's guidance on an
-  isolated stack (`engine/runbook_trial*.py`, the `runbook_trials` KV namespace,
-  `routes_runbook_trials`), compared case by case with the live run and with people's
-  classifications. The reading is one of Trial ahead, No clear difference, Trial behind or
-  Not enough evidence yet (an exact McNemar test on the classified disagreements, 0.01 until
-  the target and 0.05 after; one trial-only missed threat reads Trial behind at once), with a
-  People column labelled "Comparison, not cause" and a breakdown by the guidance the normal
-  investigation had. A version the investigator would not be given cannot start (`422
-  runbook_trial_ineligible`, explained before the click); both answers stay hidden while a
-  case is open or its review is pending; a trial disagreeing with an automatic close may ask
-  for a blind review, counted apart from the random sample. Sampling is serialised so the
-  daily caps hold; the router's benign shortcuts are counted, never stored; a live run the
-  time cap stopped (the investigator's own stop included, `CaseBudget.time_capped`) is never
-  sampled; each Lookup dry run read is audited. The Console's Trial view is its own lazy chunk
+- **Round 17** (2026-12-02, branch `claude/round17` from `2e5f1835`, heading to 0.2.1): four
+  operator asks, built as four packages, each independently reviewed, then merged and gated
+  together. **The sign-in page and the code step** (R17-SIGN): the operator asked for the
+  earlier sign-in look and an aesthetic one-time-code page. The Round 15 identity canvas
+  returns (one slab on a warm canvas, the `LoginAuthBackdrop` tiles as their own lazy chunk,
+  which stop after 30 seconds, the shine button and 48px fields with edges at 3:1) beside the
+  Round 16 appearance group and behaviours, and the `login accents` gate returns as step 6 of
+  `npm run gates`; an account with two-factor sign-in gets the **Enter your code** step
+  (`OtpCodeInput`, one field drawn as two groups of three boxes and checked once at the sixth
+  digit, `CodeStep` as its own chunk, a recovery code instead, Change account, no resend), the
+  MFA setup card confirms with the same boxes, and `POST /api/auth/reauth` now checks the code
+  or a recovery code for such an account under the sign-in lock (`401 reauth_required` with
+  `code_required` or `bad_code`, `429 mfa_locked`). **The case Summary** (R17-SUM): the
+  operator found the Brief cluttered and asked for a premium summary page in the manner of
+  Microsoft Sentinel and Cortex. The first case tab is the **Summary** again (id `overview`,
+  `tab=summary` accepted in a link): `casedetail/summary/**` draws the AI summary as the hero,
+  then Next step, Decision, Detection, Context and a five-row Timeline as design-system
+  `Panel` modules on a `@container/summary` grid (one, two or three columns by pane width;
+  from 64rem the Next step sits beside the hero and no module spans a wide, sparse band); the
+  Decision record (a flat list) and "How this case was built" open in non-modal side sheets
+  that return focus to their opener only when dismissed, never dismiss a modal case, and never
+  block the case's keyboard (`casedetail/caseSheet.ts`); the decision line never says the AI
+  closed a case; the triage read gains `mitre` and `mitre_total` from the bundled corpus (read
+  only, no enrichment call); the AI investigation tab carries the recommendation line;
+  `OverviewPanel` and `DecisionLane` are gone. **Runbook fields ten times larger** (R17-LIM):
+  every runbook text field and count is ten times larger except the runbook and step titles (a
+  step's instructions 20,000 characters, 400 steps, the Markdown file 640 KiB; 20 MiB per
+  runbook's history, 10 MiB per case's runs and 5 MiB per library request, which the bundled
+  Web UI proxy allows on `/api/runbooks`), and the investigator guidance limit is a setting,
+  `runbooks.investigator_guidance_max_chars` (6,000 characters by default, 3,000 to 30,000): a
+  Published version over it guides people only and is no longer refused at publish, and the
+  case queue reads a small per-case progress summary instead of each case's runs. **Runbook
+  trials** (R17-TRIAL, three parts and a review fix round): the operator asked to run a
+  runbook beside the normal investigation on the cases it matches, measure whether it does
+  better over time, and then move it from trial to the standard state. A version in review
+  goes **In trial** (opt-in, `runbooks:publish`), then **Published**: a sampled new case gets
+  a separate investigation with the trial version's guidance on an isolated stack
+  (`engine/runbook_trial*.py`, the `runbook_trials` KV namespace, `routes_runbook_trials`),
+  compared case by case with the live run and with people's classifications. The reading is
+  one of Trial ahead, No clear difference, Trial behind or Not enough evidence yet (an exact
+  McNemar test on the classified disagreements, 0.01 until the target and 0.05 after; one
+  trial-only missed threat reads Trial behind at once), with a People column labelled
+  "Comparison, not cause" and a breakdown by the guidance the normal investigation had. A
+  version the investigator would not be given cannot start (`422 runbook_trial_ineligible`,
+  explained before the click); both answers stay hidden while a case is open or its review is
+  pending; a trial disagreeing with an automatic close may ask for a blind review, counted
+  apart from the random sample. Sampling is serialised so the daily caps hold; the router's
+  benign shortcuts are counted, never stored; a live run the time cap stopped (the
+  investigator's own stop included, `CaseBudget.time_capped`) is never sampled; each Lookup
+  dry run read is audited. The Console's Trial view is its own lazy chunk
   (`webui/src/soc/runbooks/trial/**`); the Settings **Trials** group edits `runbooks.trial`;
-  the Demo seeds one runbook in trial (`engine/demo_runbook_trial.py`). Spend goes through
-  the one gateway on the `runbook_trial` surface inside the daily budget, stopping at 80% of
-  it and at its own caps (#6); the live case is never written and `decide()` and
-  `engine/risk.py` are untouched (#3); every shadow action is audited (#2); log values stay
-  fenced (#9); KV only, no new index or table (#12); no new dependency. A randomised human
-  arm is a known limitation.
+  the Demo seeds one runbook in trial (`engine/demo_runbook_trial.py`). Spend goes through the
+  one gateway on the `runbook_trial` surface inside the daily budget, stopping at 80% of it
+  and at its own caps (#6); the live case is never written and `decide()`, `engine/risk.py`
+  and `engine/signatures.py` are untouched (#3); every shadow action is audited (#2); log
+  values stay fenced (#9); one new KV namespace, `runbook_trials`, and no new index or table
+  (#12); no new dependency. A randomised human arm is a known limitation; the round's others
+  are in `docs/releases/known-limitations.md` under Version 0.2.1.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

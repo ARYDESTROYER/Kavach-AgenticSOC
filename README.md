@@ -7,7 +7,7 @@ cost-metered cases a person can review.**<br>
 The model recommends a verdict. Deterministic code makes the close or escalate decision.
 
 [![CI](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml/badge.svg?branch=Testing)](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml?query=branch%3ATesting)
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-2f81f7)](docs/releases/0.2.0.md)
+[![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-2f81f7)](docs/releases/0.2.1.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2f81f7)](LICENSE)
 [![Docs: Help Center](https://img.shields.io/badge/docs-Help%20Center-0a7ea4)](docs/index.md)
 
@@ -167,8 +167,8 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.0 with
-synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+All images are real captures of the Console. The product views show version 0.2.0 (the
+Case Manager and Runbooks views 0.2.1) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
@@ -193,7 +193,7 @@ dark theme by default. Select a thumbnail to open it full size.
       <sub><b>Dashboards.</b> Four built-in boards and your own.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics and a table of twelve published built-in runbooks such as Brute force and password spray."></a><br>
+      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics, Needs attention counting one runbook in trial, and a library of thirteen runbooks: the twelve published built-ins, such as Brute force and password spray, and one in trial."></a><br>
       <sub><b>Runbooks.</b> The governed library with run statistics.</sub>
     </td>
     <td width="33%" valign="top">
@@ -624,8 +624,9 @@ check and how to run it locally.
 | **Testing** | `Testing` | Integrated candidates for acceptance testing. May contain changes that have not passed release acceptance. |
 | **Stable** | `main`, plus an immutable annotated `vX.Y.Z` tag | Accepted releases with signed, digest-pinned images and versioned documentation. |
 
-- The current source version is **0.2.0** (documentation line 0.2). The Console header
-  always shows the running version and channel, for example `v0.2.0 · Testing`.
+- The current source version is **0.2.1** (documentation line 0.2), a Testing candidate.
+  The Console header always shows the running version and channel, for example
+  `v0.2.1 · Testing`.
 - A tag is installable only when its signed GitHub Release, public digest-pinned images and
   canonical runtime acceptance all exist. Until 0.2.0 passes that gate, `v0.1.1` remains
   the last Stable tag verified as installable.
@@ -638,7 +639,7 @@ check and how to run it locally.
 Known limits of 0.2: one backend replica; HTTP push has no durable receipt inbox, so senders
 must retry; secrets entered in the Console are held in memory; several queue connectors
 still need transport-level validation. See [Release channels](docs/releases/channels.md),
-the [0.2.0 release notes](docs/releases/0.2.0.md), [Known limitations](docs/releases/known-limitations.md)
+the [0.2.0 release notes](docs/releases/0.2.0.md), the [0.2.1 candidate](docs/releases/0.2.1.md), [Known limitations](docs/releases/known-limitations.md)
 and [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap

@@ -12,8 +12,8 @@ feature branches → Testing → main (Stable)
 ```
 
 `Testing` is the integration and acceptance branch. `main` is the supported Stable
-branch. The current source candidate is represented as `0.2.0` in packages/images
-and becomes Stable only if the immutable `v0.2.0` tag and its complete signed/public
+branch. The current source candidate is represented as `0.2.1` in packages/images
+and becomes Stable only if the immutable `v0.2.1` tag and its complete signed/public
 artifact set pass every publication and canonical runtime acceptance gate; its
 documentation line is `0.2`.
 
@@ -491,11 +491,33 @@ that correctly reports **Manual upgrade required**:
 
 ## Changes that need attention when upgrading to this build
 
-This build (the `0.2.0` source candidate, which also carries every change of the
-never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table
+This build (the `0.2.1` source candidate, which also carries every change of 0.2.0 and of
+the never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table
 and no migration step you run by hand. On PostgreSQL its first start widens one column in
 place (see [The audit id column](#the-audit-id-column)). It changes
 these behaviours, which operators should know about before upgrading.
+
+### Changes made for 0.2.1
+
+Version 0.2.1 adds one key-value namespace, `runbook_trials`, for the runbook trials and
+their records, which a cases reset clears. It adds no index, table or migration, and it
+changes no updater protocol, signed plan schema or frozen Compose base. Read these before
+upgrading:
+
+- **A fresh sign-in checks the second factor.** For an account with two-factor sign-in,
+  `POST /api/auth/reauth` needs a current authenticator code or a recovery code beside the
+  password. A script that confirms its identity for such an account sends the optional
+  `code` field (see [Authentication](../administration/authentication.md#mfa)).
+- **Runbook requests are larger.** A runbook library request may be up to 5 MiB. The
+  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the
+  same allowance, or a long runbook save fails with HTTP 413.
+- **The guidance limit is a setting.** `runbooks.investigator_guidance_max_chars` is 6,000
+  characters by default. A Published version over it guides people only. Raise
+  `caps.max_tokens` with a higher limit (see
+  [Runbooks](../intelligence/runbooks.md#limits)).
+- **Rolling back to 0.2.0** keeps every runbook and run readable; see
+  [Known limitations](../releases/known-limitations.md) for what 0.2.0 refuses after
+  the runbook limits grew.
 
 ### Changes made for 0.2.0
 

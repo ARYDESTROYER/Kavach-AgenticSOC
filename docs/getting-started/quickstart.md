@@ -12,7 +12,8 @@ real source with persistent application state.
 !!! info "Choose the matching channel"
 
     `Testing` contains integrated candidates. Under the release contract, `main`
-    holds only accepted Stable source and immutable `v0.2.0` identifies this candidate.
+    holds only accepted Stable source and immutable `v0.2.0` identifies the first 0.2
+    release.
     The remote has both canonical branches. Use `v0.2.0` only when its signed GitHub
     Release and public digest-pinned images verify and canonical PostgreSQL Compose
     runtime acceptance completes, and use `Testing` only for an unreleased preview.

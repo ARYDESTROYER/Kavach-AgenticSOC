@@ -7,22 +7,33 @@
 > Everything in here is verified against the repo as of the date below — not from memory.
 
 - **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-02
-- **Round 17 (newest, 2026-12):** in progress on `claude/round17` (from `2e5f1835` on
-  `Testing`), built as separate packages, each independently reviewed. The first, the case
+- **Round 17 (newest, 2026-12):** four packages on `claude/round17` (from `2e5f1835` on
+  `Testing`), each independently reviewed, then merged and gated together, heading to the
+  **0.2.1** Testing candidate (documentation line 0.2). **R17-SIGN** restores the earlier
+  sign-in page (the slab on a warm canvas, the drifting tiles as their own lazy chunk, the
+  shine button) beside the Round 16 appearance group, and adds the **Enter your code** step
+  (`components/auth/OtpCodeInput.tsx`, `CodeStep.tsx`, `ReauthCode.tsx`); a fresh sign-in
+  now checks the code for an account with two-factor sign-in. **R17-SUM**, the case
   Summary tab, replaces the Brief: the AI summary leads, then the runbook's next step, the
   Decision, the Detection, the Context and a short Timeline, each on a calm panel, most
   linking to where the rest lives, and the Decision record and how the case was built
-  open in sheets beside the case. Its measurement script is in
-  `docs/research/2026-12-round17/case-summary/`; see the Round 17 bullet in `AGENTS.md`.
-  Another, runbook trials, runs a version that is in review in a separate investigation
-  beside the normal one on sampled new cases, never touching the live case, and reads
-  whether it would do better before a publisher chooses to publish it
+  open in sheets beside the case (`webui/src/soc/pages/casedetail/summary/`). Its
+  measurement script is in `docs/research/2026-12-round17/case-summary/`. **R17-LIM**
+  makes every runbook text field and count ten times larger except the titles, and the
+  investigator guidance limit a setting (`runbooks.investigator_guidance_max_chars`, 6,000
+  characters by default); see [Runbook limits](intelligence/runbooks.md#limits).
+  **R17-TRIAL**, runbook trials, runs a version that is in review in a separate
+  investigation beside the normal one on sampled new cases, never touching the live case,
+  and reads whether it would do better before a publisher chooses to publish it
   (`engine/runbook_trial.py`, `runbook_trial_stats.py`, `runbook_trial_shadow.py`,
   `stores/runbook_trials.py`, `api/routes_runbook_trials.py`). The Console shows it in the
   runbook editor (Start trial, Stop trial, Publish from a trial, and a lazy **Trial** view
   in `webui/src/soc/runbooks/trial/`), the library (**In trial**) and **Settings →
   Integrations → Runbooks → Trials**; a seeded Demo starts with one runbook in trial
-  (`engine/demo_runbook_trial.py`). See [Runbook trials](intelligence/runbooks.md#trials).
+  (`engine/demo_runbook_trial.py`). See [Runbook trials](intelligence/runbooks.md#trials),
+  [Agentic SOC 0.2.1](releases/0.2.1.md) and the Round 17 bullet in `AGENTS.md`. On
+  `d4c01945` the backend passes 14,469 tests (29 skipped) and the Console 10,236 (1 skipped,
+  812 files); the entry chunk is 318,629 B against its 318,986 B budget.
 - **Round 16 (2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
   heading to `Testing` through a pull request and then to the 0.2.0 release. It is built as
   the SPEC's work packages, each in its own worktree and independently reviewed; the
@@ -122,9 +133,9 @@
   (2026-07-14/15)** fixed **47 verified findings** (0 crit / 10 high / 24 med / 13 low)
   from a 24-auditor + adversarial-verify Workflow — **one atomic commit per finding, no
   co-author**, on `Testing` (`c5516e5`→`abd0385`).
-  The current source version is **`0.2.0`** (documentation line 0.2); the never-tagged
-  0.1.13 candidate folds into it. It is a Stable candidate on `Testing` and a Stable
-  release only when the exact accepted `main` commit has the immutable `v0.2.0` tag and
+  The current source version is **`0.2.1`** (documentation line 0.2), a Testing candidate
+  on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded. It is a Stable
+  release only when the exact accepted `main` commit has the immutable `v0.2.1` tag and
   matching artifacts. `Testing` is the permanent integration and acceptance branch;
   accepted changes are promoted through a pull request to the Stable `main` branch and
   re-verified there. GitHub reports `Testing` as the default branch today; the maintainer
@@ -191,8 +202,8 @@
   Require **CI passed** on `Testing` and
   `main`; do not merge, tag, publish, skip, or soften a red/pending/cancelled lane.
 - **Release identity and supervised updates:** the top-right badge always reads
-  `v0.2.0 · Testing|Stable`; its popover reconciles build-time Console and public backend
-  build-info. Any known version/channel/SHA mismatch downgrades to Testing. Local demo auto-
+  `vX.Y.Z · Testing|Stable` (`v0.2.1 · Testing` for this source build); its popover
+  reconciles build-time Console and public backend build-info. Any known version/channel/SHA mismatch downgrades to Testing. Local demo auto-
   derives Stable only on literal `main`; Docker release builds must stamp channel/SHA/date.
   The reference standalone PostgreSQL Compose deployment can install a compatible,
   immutable Stable release through a separately bootstrapped updater. The top bar exposes
@@ -468,7 +479,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 12,450 passed, 6 skipped, 5 sandbox-only env failures; see Journal.md
+python -m pytest -q                         # latest recorded full run: 14,469 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -477,7 +488,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 8,576 passed, 1 skipped / 652 files; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 10,238 passed, 1 skipped / 812 files; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION

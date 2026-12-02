@@ -5,7 +5,7 @@ description: Supported runtimes, state backends, telemetry sources, providers, d
 
 # Compatibility
 
-This matrix describes application **0.2.0** and documentation line **0.2**. It
+This matrix describes application **0.2.1** and documentation line **0.2**. It
 distinguishes implemented support from enum placeholders and archived components.
 
 ## Runtime and build matrix
@@ -91,7 +91,7 @@ path.
 
 ## API and stored-data compatibility
 
-Version 0.2 currently uses Semantic Version `0.2.0`. As a pre-1.0 product, it prioritizes
+Version 0.2 currently uses Semantic Version `0.2.1`. As a pre-1.0 product, it prioritizes
 additive API and model changes but does not promise indefinite wire or storage
 compatibility across future minor versions.
 

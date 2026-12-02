@@ -13,7 +13,7 @@ reference, and release material live in the same searchable portal.
 
 !!! info "Matched to this app"
 
-    **Documentation 0.2** describes **Agentic SOC 0.2.0**. The application bundles this
+    **Documentation 0.2** describes **Agentic SOC 0.2.1**. The application bundles this
     Help Center from the same accepted source and serves it on the application
     origin under `/docs/0.2/`. Use it as the authority for the behavior and controls
     available in the running build. The channel badge identifies whether that build
@@ -146,7 +146,7 @@ does not replace the version-matched Help Center bundled with the application.
 
 Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the
 accepted source tree promotes through a protected pull request to **`main` /
-Stable**. The current source version uses SemVer `0.2.0`; compatible documentation
+Stable**. The current source version uses SemVer `0.2.1`, a Testing candidate; compatible documentation
 uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,
 and the project is licensed under Apache-2.0.
 
@@ -169,7 +169,7 @@ mutation because matching absent legacy state-schema labels were normalized
 asymmetrically. It is bootstrap-blocked and not an installation source. The 0.1.13
 candidate was never tagged; its correction is folded into 0.2.0, which remains a
 candidate until its full signed-publication and canonical acceptance evidence exists.
-Read [Agentic SOC 0.2.0](releases/0.2.0.md),
+Read [Agentic SOC 0.2.1](releases/0.2.1.md), [Agentic SOC 0.2.0](releases/0.2.0.md),
 [the unpublished 0.1.13 candidate](releases/0.1.13.md),
 [the 0.1.12 bootstrap-blocked publication record](releases/0.1.12.md),
 [the 0.1.11 failed-publication record](releases/0.1.11.md),

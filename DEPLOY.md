@@ -5,9 +5,9 @@ The product is a read-only triage layer that consumes alerts from
 **any** SIEM / EDR / XDR and turns raw alert volume into audited, cost-metered,
 human-reviewable cases.
 
-The current source version is `0.2.0` (documentation line `0.2`). Source builds
-default to `TLSOC_RELEASE_CHANNEL=testing`; set `stable` only while building the
-exact accepted `main` commit from its immutable `v0.2.0` tag. Version and channel
+The current source version is `0.2.1` (documentation line `0.2`), a Testing candidate.
+Source builds default to `TLSOC_RELEASE_CHANNEL=testing`; set `stable` only while
+building the exact accepted `main` commit from its immutable `v0.2.1` tag. Version and channel
 are independent, so a Testing candidate cannot report itself as Stable merely
 because it already carries the final SemVer.
 

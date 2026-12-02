@@ -157,14 +157,14 @@ backup volumes.
 
 ## Image identity
 
-Backend and web images use the machine version `0.2.0` and accept OCI version,
+Backend and web images use the machine version `0.2.1` and accept OCI version,
 revision, build-date, and source metadata. Record the image digest and
 `/api/health/build-info` result with each deployment. Do not treat a mutable branch or
 image tag as an immutable release identity.
 
 Release channel is stamped independently from SemVer. Source builds default to
-`TLSOC_RELEASE_CHANNEL=testing`; the accepted `main`/`v0.2.0` build must explicitly
-set it to `stable`. This preserves the same `0.2.0` candidate identity through
+`TLSOC_RELEASE_CHANNEL=testing`; the accepted `main`/`v0.2.1` build must explicitly
+set it to `stable`. This preserves the same `0.2.1` candidate identity through
 acceptance without allowing a Testing build to report itself as Stable.
 
 Set `TLSOC_VERSION`, `TLSOC_RELEASE_CHANNEL`, `TLSOC_BUILD_SHA`, and
