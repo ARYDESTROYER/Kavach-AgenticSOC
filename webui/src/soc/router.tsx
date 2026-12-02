@@ -27,7 +27,7 @@ import {
   isSafeCaseResultStatus,
   isSafeCaseResultTag,
 } from './case-result-route';
-import { CASE_SECTION_TABS, isCaseTab, LEGACY_CASE_TABS } from './case-tabs';
+import { CASE_SECTION_TABS, CASE_TAB_ALIASES, isCaseTab, LEGACY_CASE_TABS } from './case-tabs';
 
 export type { PageId } from './nav';
 
@@ -227,12 +227,16 @@ function hashKeys(page: PageId): Readonly<Record<string, Check>> {
   // `tab` opens one of the case detail's tabs, validated against the same CASE_TABS the
   // page renders (./case-tabs): the audit log's "Open case trace" opens `investigation`,
   // a case-chat toast `chat`. A retired tab id (`timeline`, `threat`) is accepted too and
-  // rewritten by {@link redirectRoute} to Evidence. `review` is the auto-close review queue (Round 15).
+  // rewritten by {@link redirectRoute} to Evidence, and `summary` to `overview` (Round 17).
+  // `section` asks the case to scroll to one section of a closed set (`entities`,
+  // `threat-context`, ...): the tab it is on opens (Round 17). `review` is the auto-close
+  // review queue (Round 15).
   if (page === 'case_manager') {
     return {
       caseId: isSafeCaseId,
       closedBy: re(/^(agent|analyst|analyst_policy|system)$/),
-      tab: (value) => isCaseTab(value) || hasOwn(LEGACY_CASE_TABS, value),
+      tab: (value) => isCaseTab(value) || hasOwn(LEGACY_CASE_TABS, value) || hasOwn(CASE_TAB_ALIASES, value),
+      section: (value) => hasOwn(CASE_SECTION_TABS, value),
       review: re(/^(pending|completed|disagreed|expired)$/),
     };
   }
@@ -319,6 +323,10 @@ export function redirectRoute(page: PageId, opts?: NavOpts): { page: PageId; opt
   if (page === 'case_manager' && opts?.tab && hasOwn(LEGACY_CASE_TABS, opts.tab)) {
     const [tab, section] = LEGACY_CASE_TABS[opts.tab];
     return { page, opts: { ...opts, tab, section }, redirected: true };
+  }
+  // A tab named by its label (Round 17: `tab=summary`) opens the tab by its id.
+  if (page === 'case_manager' && opts?.tab && hasOwn(CASE_TAB_ALIASES, opts.tab)) {
+    return { ...redirectRoute(page, { ...opts, tab: CASE_TAB_ALIASES[opts.tab] }), redirected: true };
   }
   // A section that moved to another tab (Round 16, D8: Threat context and Related cases
   // are on Evidence now) opens the tab it is on, whatever tab the request still names.

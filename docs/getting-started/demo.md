@@ -60,14 +60,14 @@ case's own events, never from a precedent, a memory or a runbook that names anot
 one.
 
 Known limitation: in Demo Mode, a change to the auto-close policy in **Settings** changes
-the sentence in a case's Decision lane, but the Demo keeps deciding with its own policy, so
+the sentence in a case's Summary Decision, but the Demo keeps deciding with its own policy, so
 the two disagree until you undo the change.
 
 ## Suggested tour
 
 1. Open **Overview** and inspect source coverage, the Human-vs-AI close
    attribution, and the Noise-Reduction flow.
-2. Open **Case Manager**, compare the Brief, Evidence, AI investigation, Response,
+2. Open **Case Manager**, compare the Summary, Evidence, AI investigation, Response,
    Activity and Chat tabs, then try queue selection. The legacy **Cases**
    table remains available for comparison.
 3. Open **Workspace Chat**: the start screen says what changed in the demo data since

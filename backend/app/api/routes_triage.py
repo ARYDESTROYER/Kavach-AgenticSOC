@@ -45,6 +45,7 @@ from pydantic import BaseModel, Field
 from ..audit.events import derive_actor_type
 from ..config import AutoClosePolicy
 from ..constants import ActionType, CaseStatus, DecisionBy, Role, Verdict
+from ..engine import mitre as mitre_module
 from ..engine.case_manager import decide
 from ..engine.case_rationale import LEGACY_SELECTOR_ACTOR, is_selection_row
 from ..engine.priority import advisory_bands, band_of_case, derive_triage
@@ -179,21 +180,34 @@ async def case_triage(
     per-case SLA reading, ``engine/sla_reading.py``, or ``null``) and, for a
     ``settings:read`` holder only, ``asset_cidr`` (the internal network range of
     today's configuration that holds the entity, labelled so). Everything reads the
-    active execution preferences, so Demo Mode reads its sandbox."""
+    active execution preferences, so Demo Mode reads its sandbox.
+
+    Round 17 (the case Summary) adds ``mitre`` and ``mitre_total``: the MITRE ATT&CK
+    techniques the case names, resolved against the bundled curated corpus exactly as
+    the threat context's MITRE section resolves them (``engine/mitre.map_many``: unknown
+    ids dropped, a sub-technique the corpus lacks read as its parent, de-duplicated in
+    first-seen order), at most eight ``{id, name, tactics}`` entries, and how many the
+    threat context lists in all. Both follow the threat-context switches, so the Summary
+    never names a technique that the Evidence tab's Threat context leaves out. Bundled
+    corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
+    the not-found shell."""
     prefs = state.execution_prefs
     case = await state.cases.get(case_id)
     if case is None:
         return {
             "case_id": case_id, "found": False, "chips": _empty_chips(),
-            "auto_close_policy": None, "sla": None,
+            "auto_close_policy": None, "sla": None, "mitre": [], "mitre_total": 0,
         }
     chips = derive_triage(case, prefs)
+    techniques = _mitre_techniques(case, prefs)
     out: dict[str, Any] = {
         "case_id": case_id,
         "found": True,
         "chips": chips,
         "auto_close_policy": _auto_close_entry(case.verdict, prefs.auto_close),
         "sla": case_sla_reading(case, prefs),
+        "mitre": techniques[:TRIAGE_MITRE_MAX],
+        "mitre_total": len(techniques),
     }
     # The matched range is configuration, shown only to a person who may read the
     # settings (SPEC Appendix C, C5); everyone else, and a call without a request,
@@ -201,6 +215,37 @@ async def case_triage(
     if request is not None and await has_permission(request, "settings", "read"):
         out["asset_cidr"] = _asset_cidr(case, prefs)
     return out
+
+
+#: At most this many techniques ride on the triage read (the Summary shows four).
+TRIAGE_MITRE_MAX = 8
+
+
+def _mitre_techniques(case: Any, prefs: Any) -> list[dict[str, Any]]:
+    """The case's MITRE techniques as the threat context's MITRE section lists them
+    (``engine/mitre.map_many``), as ``{id, name, tactics}`` entries in the corpus's own
+    words. Empty when the threat context or its MITRE lookup is switched off. The ids
+    come from the model's verdict (untrusted): only an id the bundled corpus knows
+    survives, and its name and tactics are the corpus's (trusted). Never raises: a corpus
+    or configuration problem reads as no techniques."""
+    try:
+        config = getattr(prefs, "threat_context", None)
+        if config is not None and (not config.enabled or not config.mitre_enabled):
+            return []
+        out: list[dict[str, Any]] = []
+        for meta in mitre_module.map_many(list(case.mitre or [])):
+            tid = str(meta.get("id") or "")
+            if not tid:
+                continue
+            tactics = meta.get("tactics")
+            out.append({
+                "id": tid,
+                "name": str(meta.get("name") or ""),
+                "tactics": [str(t) for t in tactics] if isinstance(tactics, list) else [],
+            })
+        return out
+    except Exception:  # noqa: BLE001 - the Summary's MITRE list is advisory, never fatal
+        return []
 
 
 def _auto_close_entry(verdict: Any, policy: Any) -> dict[str, Any]:

@@ -595,12 +595,16 @@ carries every live update.
 
 Opening a case loads the **stored** case by id (`GET /api/cases/{id}`) — it does
 **not** re-investigate. `CaseDetail` renders **six tabs** (version 0.2), one lane each:
-**Brief** (id `overview`: the review note on a pending auto-close review sample, the
-runbook's **Next step** row, then four lanes tagged with their provenance, Evidence
-(SIEM), AI, Decision (Code, with the deterministic `DecisionCard` folded under
-**Policy inputs** and the automation applied) and People (Analyst), and the folded **How
-this case was built**, the six-stage story with Risk Assigned and Decision, see §11; the
-lanes never repeat the header's verdict, confidence, risk, status or owner), **Evidence**
+**Summary** (id `overview`, or `tab=summary` in a link: the review note on a pending
+auto-close review sample, then modules tagged with their provenance on a grid that
+follows the case pane: the AI summary (AI), the runbook's **Next step**, the Decision
+(Code, with the deterministic `DecisionCard` and the automation applied in the
+**Decision record** sheet behind **View record**), the Detection (SIEM), the Context
+(MITRE ATT&CK techniques from the triage read, and related cases) and a five-row
+Timeline whose **How this case was built** opens the six-stage story with Risk Assigned
+and Decision in a sheet, see §11; the Summary never shows the header's current verdict,
+confidence, risk, status, outcome or owner: what happened appears as Timeline events and
+the Decision says who settled the case), **Evidence**
 (`evidence`: **What happened**, entities, Threat context, related cases and the
 signature baseline), **AI investigation** (`investigation`: the AI assessment, the
 investigation inputs, the full agent trace and earlier gradings, see §11), **Response**
@@ -1182,16 +1186,17 @@ is retained but not injected. A pending fact is not trusted regardless of `activ
 
 ---
 
-## 11. Case explainability: the Brief's Decision lane and the AI investigation tab
+## 11. Case explainability: the Summary's Decision and the AI investigation tab
 
 Every case can explain itself, right where you're already looking. The code's decision
-and the model's reasoning have separate homes among the six tabs (§3): the Brief's
-**Decision** lane holds what the code decided, and the **AI investigation** tab holds the
+and the model's reasoning have separate homes among the six tabs (§3): the Summary's
+**Decision** module holds what the code decided, and the **AI investigation** tab holds the
 model's work. There is **no** separate "Why" or "Agent trace" tab. Together they show
 three things:
 
 - **A `DecisionCard`.** The **code-made** close/escalate rationale from the Case
-  Manager, folded under **Policy inputs** in the Brief's Decision lane, shown separately
+  Manager, in the **Decision record** sheet the Summary's Decision opens (**View
+  record**), shown separately
   from the model's opinion. The verdict and confidence are the LLM's recommendation; the
   *decision* is deterministic (non-negotiable #3).
 - **A "why" / rationale panel**, backed by `GET /api/cases/{id}/rationale`. The
@@ -1223,7 +1228,7 @@ route or kill switch prevented from being consulted. It never promotes selected-
 procedure metadata into consulted provenance. These inputs may inform preprocessing or the model assessment; deterministic
 case policy remains the final close/escalate route authority.
 
-The Brief's folded **How this case was built** (the former Timeline tab) is deliberately
+The Summary's **How this case was built** sheet (the former Timeline tab) is deliberately
 narrower: it is ONLY the "what happened" narrative, a 6-stage story (input → correlate →
 **Risk Assigned** → triage → investigate → **Decision**), backed by `GET /api/cases/{id}/stages`.
 The Evidence tab's **What happened** shows only the input stage, the source's own
@@ -1234,7 +1239,7 @@ labelled as such, and warns when they do not reproduce the stored score. The Dec
 shows the decision as it was recorded, at its own time. In Case Manager, the terminal marker alone
 pulses. If the Investigate sentence already repeats the verdict/confidence chips,
 that duplicate sentence is suppressed. Use AI investigation
-to audit *how* a verdict was reached and the Decision lane to confirm the
+to audit *how* a verdict was reached and the Summary's Decision to confirm the
 close/escalate was a deterministic policy outcome; use How this case was built to see the
 sequence of events at a glance.
 
@@ -1378,7 +1383,7 @@ the other conditions, then the fallback).
 
 **On a case.** The matching runbook attaches to each case that needs a person, at most once
 per runbook. Open the case's **Response** tab (Case detail and Case Manager) to work through
-it phase by phase; the **Brief** tab carries a **Next step** row, and the case chat
+it phase by phase; the **Summary** tab carries a **Next step** module, and the case chat
 follows the same next step. Steps are Check, Lookup, Decision, Action or Record. A Lookup
 runs one read-only query with values from the case, under the caller's own grants; the
 result is labelled "Collected automatically" and shown as untrusted data. **Start runbook**

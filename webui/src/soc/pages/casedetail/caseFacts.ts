@@ -62,6 +62,30 @@ export function entityTypeLabel(type: string): string {
   return humanizeToken(type);
 }
 
+/** True when an IP sits in a private, link-local or loopback range (best-effort). */
+export function isPrivateIp(ip: string): boolean {
+  return /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|::1\b|fe80:|f[cd][0-9a-f]{2}:)/i.test(
+    ip.trim(),
+  );
+}
+
+/** The primary entity's scope word, the same on Evidence and the Summary. */
+export type EntityScope = 'Internal' | 'External';
+
+/**
+ * Where the primary entity sits, best-effort (Round 17: one rule for Evidence's Entities
+ * and the Summary's Detection module): a host or a user is Internal, an IP is Internal in a
+ * private range and External otherwise; any other type, or no value, has no scope.
+ */
+export function entityScope(type: string | null | undefined, value: string | null | undefined): EntityScope | null {
+  const v = (value || '').trim();
+  if (!v) return null;
+  const t = String(type || '').trim().toLowerCase();
+  if (t === 'host' || t === 'user') return 'Internal';
+  if (t === 'ip') return isPrivateIp(v) ? 'Internal' : 'External';
+  return null;
+}
+
 /**
  * The row's secondary fact: primary entity → source name → summary, each shown only
  * when it adds information beyond the title (a redundant candidate falls through).

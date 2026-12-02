@@ -71,10 +71,11 @@ between:
 - what the model assessed, if the candidate was admitted to investigation; and
 - what deterministic policy decided.
 
-In Case Manager, the Brief keeps the four apart in lanes: Evidence (tagged SIEM), the
-AI's summary (tagged AI), the deterministic Decision (tagged Code, with its policy
-inputs) and People. Its folded **How this case was built** expands **Risk Assigned**
-into the stored score factors and ends at **Decision**. The Evidence tab carries **What
+In Case Manager, the Summary keeps them apart in modules: the AI summary (tagged AI),
+the deterministic Decision (tagged Code, with its policy inputs under **View record**),
+the Detection (tagged SIEM), the Context and the Timeline. The Timeline's **How this case
+was built** opens the stored story beside the case: **Risk Assigned** expands into the
+stored score factors, and it ends at **Decision**. The Evidence tab carries **What
 happened** and, in its **Threat context** section, the intelligence; the AI
 investigation tab carries the AI assessment and the trace.
 

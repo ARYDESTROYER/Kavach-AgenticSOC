@@ -1,8 +1,8 @@
 /**
  * Round 16 package FXF: the fix-package leftovers on the case page and the explanations.
  *
- *  - The Brief People row says when an AI run replaced a person's close, never a close
- *    under an open status.
+ *  - The Summary's Timeline says when an AI run replaced a person's close, never a close
+ *    under an open status (Round 17; the Brief's People row before it).
  *  - A waiting case's routing score is stored and shown with two decimals.
  *  - A rank line over a listed run prints operands that give its result.
  *  - A panel that shows a whole percent ends on that figure ("68%", not "67.9%").
@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AgentComparisonMetric, Case, PersonActivity } from '@/lib/types';
-import { lastHumanAction } from '../casedetail/OverviewPanel';
+import { CLOSE_REPLACED_TEXT, closeReplaced, summaryTimeline } from '../casedetail/summary/model';
 import { awaitingWords } from '../casedetail/records/AwaitingReason';
 import { rankLineOverRun } from '@/soc/components/metrics-explain/builders';
 import { autoCloseRateExplanation, noisyRuleExplanation } from '@/soc/dashboard/widgets/detection';
@@ -34,20 +34,33 @@ function caseWith(status: string, history: unknown[]): Case {
   return { case_id: 'case-1', status, history } as unknown as Case;
 }
 
-describe('Brief People row after an AI run replaced a close', () => {
+/** The newest person row of the Summary's Timeline, as "{title} by {who}" plus its note. */
+function personRow(c: Case): string {
+  const rows = summaryTimeline(c).rows.filter((row) => row.kind === 'analyst');
+  const row = rows[rows.length - 1];
+  return row ? `${row.title} by ${row.who}${row.note ? ` ${row.note}` : ''}` : '';
+}
+
+describe('Timeline close row after an AI run replaced a close', () => {
   const close = { ts: iso(3), event: 'analyst_action', action: 'close', analyst: 'Admin', classified_disposition: 'benign' };
   const decision = { ts: iso(1), event: 'decision', status: 'needs_human', decision_by: 'system' };
 
   it('says the AI investigation replaced the close when the case is open again', () => {
-    const line = lastHumanAction(caseWith('needs_human', [close, decision]));
-    expect(line).toMatch(/^Closed as benign by Admin, .+\. The AI investigation then replaced the close\.$/);
+    const c = caseWith('needs_human', [close, decision]);
+    expect(closeReplaced(c)).toBe(true);
+    expect(personRow(c)).toBe(`Closed as benign by Admin ${CLOSE_REPLACED_TEXT}`);
+    expect(CLOSE_REPLACED_TEXT).toBe('The AI investigation then replaced the close.');
   });
 
-  it('keeps the plain line while the close stands, or when no run decided after it', () => {
-    expect(lastHumanAction(caseWith('closed', [close, decision]))).toMatch(/^Closed as benign by Admin, [^.]+$/);
-    expect(lastHumanAction(caseWith('needs_human', [decision, close]))).toMatch(/^Closed as benign by Admin, [^.]+$/);
+  it('keeps the plain row while the close stands, or when no run decided after it', () => {
+    for (const c of [caseWith('closed', [close, decision]), caseWith('needs_human', [decision, close])]) {
+      expect(closeReplaced(c)).toBe(false);
+      expect(personRow(c)).toBe('Closed as benign by Admin');
+    }
     const reopen = { ts: iso(0), event: 'analyst_action', action: 'reopen', analyst: 'lee' };
-    expect(lastHumanAction(caseWith('open', [close, decision, reopen]))).toMatch(/^Reopened by lee, [^.]+$/);
+    const reopened = caseWith('open', [close, decision, reopen]);
+    expect(closeReplaced(reopened)).toBe(false);
+    expect(personRow(reopened)).toBe('Reopened by lee');
   });
 
   it('reads a status change to resolved (the status menu) as a close the run replaced', () => {
@@ -60,18 +73,22 @@ describe('Brief People row after an AI run replaced a close', () => {
         { from_status: 'resolved', to_status: 'needs_human', by: 'system', at: iso(1) },
       ],
     } as unknown as Case;
-    expect(lastHumanAction(c)).toMatch(/^Changed the status by Admin, .+\. The AI investigation then replaced the close\.$/);
+    expect(closeReplaced(c)).toBe(true);
+    expect(personRow(c)).toMatch(/ The AI investigation then replaced the close\.$/);
     // A status change that did not end the case is not a close.
     const held = {
       ...caseWith('needs_human', [resolved, decision]),
       status_history: [{ from_status: 'open', to_status: 'on_hold', by: 'Admin', at }],
     } as unknown as Case;
-    expect(lastHumanAction(held)).toMatch(/^Changed the status by Admin, [^.]+$/);
+    expect(closeReplaced(held)).toBe(false);
+    expect(personRow(held)).not.toContain(CLOSE_REPLACED_TEXT);
   });
 
   it('skips events that arrived between the close and the decision', () => {
     const attach = { ts: iso(2), event: 'attach', added_events: 3 };
-    expect(lastHumanAction(caseWith('open', [close, attach, decision]))).toMatch(/then replaced the close\.$/);
+    const c = caseWith('open', [close, attach, decision]);
+    expect(closeReplaced(c)).toBe(true);
+    expect(personRow(c)).toMatch(/then replaced the close\.$/);
   });
 });
 

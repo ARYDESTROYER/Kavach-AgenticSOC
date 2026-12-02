@@ -114,7 +114,7 @@ describe("Console route visual standard", () => {
     expect(shared).not.toMatch(/CASE_MANAGER_PANEL_PADDING =[^;]*\b(sm|lg):/);
 
     for (const file of [
-      "soc/pages/casedetail/OverviewPanel.tsx",
+      "soc/pages/casedetail/summary/SummaryPanel.tsx",
       "soc/pages/casedetail/EvidencePanel.tsx",
       "soc/pages/casedetail/InvestigationPanel.tsx",
       "soc/pages/casedetail/CollaborationPanel.tsx",
@@ -125,9 +125,9 @@ describe("Console route visual standard", () => {
         "CASE_MANAGER_PANEL_PADDING",
       );
     }
-    // The stage timeline and the threat context are SECTIONS of the Brief and Evidence
-    // tabs, which own the rail, so they never add their own (a second rail would stack
-    // 32px gutters inside the tab).
+    // The stage timeline and the threat context are SECTIONS of the Evidence tab and of
+    // the Summary's build story sheet, which own their rail, so they never add their own
+    // (a second rail would stack 32px gutters inside the tab).
     for (const file of [
       "soc/pages/casedetail/TimelinePanel.tsx",
       "soc/pages/casedetail/ThreatContextPanel.tsx",
@@ -135,6 +135,30 @@ describe("Console route visual standard", () => {
       expect(source(file), `${file} must not add a rail of its own`).not.toContain(
         "CASE_MANAGER_PANEL_PADDING",
       );
+    }
+  });
+
+  it("gives the case Summary the Overview's panels on a pane-width grid, and no other case tab", () => {
+    // Round 17: the Summary is the one case tab drawn as modules, each the design system's
+    // Panel (through SummaryModule), on a grid that follows the case pane, never the viewport.
+    const module = source("soc/pages/casedetail/summary/SummaryModule.tsx");
+    expect(module).toContain("import { Panel } from '@/design-system';");
+    expect(module).toContain("<Panel");
+    expect(module).toContain("level={3}");
+    const summary = source("soc/pages/casedetail/summary/SummaryPanel.tsx");
+    expect(summary).toContain("@container/summary");
+    expect(summary).toContain("@[36rem]/summary:grid-cols-2 @[64rem]/summary:grid-cols-3");
+    expect(summary).not.toMatch(/\b(sm|md|lg|xl):grid-cols/);
+    // Every other tab body stays flat (hairline sections, no panels).
+    for (const file of [
+      "soc/pages/casedetail/EvidencePanel.tsx",
+      "soc/pages/casedetail/InvestigationPanel.tsx",
+      "soc/pages/casedetail/CollaborationPanel.tsx",
+      "soc/pages/casedetail/CaseChatPanel.tsx",
+      "soc/pages/casedetail/RunbookPanel.tsx",
+      "soc/pages/CaseDetail.tsx",
+    ]) {
+      expect(source(file), `${file} must not draw Summary panels`).not.toMatch(/<Panel\b/);
     }
   });
 

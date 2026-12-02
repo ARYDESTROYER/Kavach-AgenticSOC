@@ -137,6 +137,13 @@ export const PANEL_TEXT_AXES = ['--foreground', '--muted-foreground', '--seconda
 export const PANEL_MUTED_TEXT_AXES = ['--muted-foreground', '--secondary-foreground', '--primary'];
 /** The panel against the canvas it sits on. */
 export const PANEL_SEPARATION = 1.08;
+/**
+ * Round 17: the case Summary's modules are panels on the case pane, which is
+ * `--background`, not the canvas. Each provenance icon tag (WCAG 1.4.11 graphical object,
+ * 3:1) is measured on the panel and on the hovered row, through the tokens the panel
+ * re-points (`--info-text` becomes `--panel-info-text` inside `.surface-panel`).
+ */
+export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
@@ -162,6 +169,13 @@ export const SIGN_IN_NON_TEXT_AXES = [
   { name: 'ring on canvas (sign-in)', fg: '--ring', bg: '--canvas' },
   { name: 'ring on background (sign-in slab)', fg: '--ring', bg: '--background' },
 ];
+
+/**
+ * Round 17 review: the case's side sheets (the Summary's Decision record, the build story,
+ * the review) draw their text flat on the sheet's own surface, `--card`, with no tinted
+ * card or badge behind it. Each text token they use is measured there (AA normal text).
+ */
+export const SHEET_TEXT_AXES = ['--foreground', '--muted-foreground', '--warning-text'];
 
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
@@ -288,6 +302,11 @@ export function checkContrast() {
         );
       }
     }
+    // Round 17: the provenance icon tags on the case Summary's panels (bar 4, 3:1).
+    for (const t of PANEL_ICON_AXES) {
+      push(results, theme, `${t.slice(2)} icon on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(t, map), panel);
+      push(results, theme, `${t.slice(2)} icon on panel-hover`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(t, map), panelHover);
+    }
     // The panel's structural line: its `--input` / `--border-strong` (and increased
     // contrast's `--border`) against the panel, and its edge against the canvas.
     const structural = resolveTokenRgb('--panel-border-strong', map);
@@ -295,6 +314,7 @@ export function checkContrast() {
     push(results, theme, 'panel-border-strong (edge) on canvas', 'panel-nontext', AA_NONTEXT, structural, canvas);
     const separations = [
       ['panel vs canvas', PANEL_SEPARATION, panel, canvas],
+      ['panel vs background (case pane)', PANEL_SEPARATION, panel, resolveTokenRgb('--background', map)],
       ['panel-muted vs panel', PANEL_MUTED_SEPARATION, panelMuted, panel],
       ['panel-hover vs panel', PANEL_HOVER_SEPARATION, panelHover, panel],
       ['panel-hover vs panel-muted', PANEL_STEP_SEPARATION, panelHover, panelMuted],
@@ -332,6 +352,10 @@ export function checkContrast() {
     }
     for (const { name, fg, bg } of SIGN_IN_NON_TEXT_AXES) {
       push(results, theme, name, 'sign-in-nontext', AA_NONTEXT, resolveTokenRgb(fg, signIn), resolveTokenRgb(bg, signIn));
+    }
+    // The case's side sheets: flat text on the sheet's surface (`--card`).
+    for (const t of SHEET_TEXT_AXES) {
+      push(results, theme, `${t.slice(2)} on card (case side sheet)`, 'sheet-text', AA_TEXT, resolveTokenRgb(t, map), resolveTokenRgb('--card', map));
     }
     // Bar 6: the ink a selected tab or pressed tile raises its muted text to.
     for (const t of SELECTED_TEXT_AXES) {

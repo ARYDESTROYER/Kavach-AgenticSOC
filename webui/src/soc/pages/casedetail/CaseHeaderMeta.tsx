@@ -14,7 +14,7 @@
  * narrow pane: the review chip below 44rem, the SLA below 52rem, the AI verdict below
  * 40rem (below 48rem while the AI run chip shows) and the Risk chip below 30rem. The owner control never hides (only its name,
  * below 44rem): it is the owner's editable home and the anchor of the M shortcut. A hidden
- * SLA stays in the inspector's Signal section; the review sentence is the Brief's first
+ * SLA stays in the inspector's Signal section; the review sentence is the Summary's first
  * block. Tags, the campaign, Ask AI and the Sample mark live in the inspector.
  *
  * On a short line the status words (or the outcome) give way last (WP16): the owner's name
@@ -218,7 +218,7 @@ export const META_OUTCOME = {
  * longest status words, the verdict would be squeezed to its floor; the verdict the run
  * replaces stays in the decision card), the owner's name below a 56rem pane (the monogram, the button's name
  * and the M popover stay), and the SLA and the review chip below 64rem (the SLA stays in
- * the inspector's Signal section, the review sentence in the Brief). Keyed on the chip
+ * the inspector's Signal section, the review sentence in the Summary). Keyed on the chip
  * itself (`group-has-[[data-meta-item=ai-run]]/meta`, CSS `:has`), so these follow it
  * exactly. The strip carries `META_RUN_ROOM.strip`. Each class is written out whole:
  * Tailwind generates only the class names it finds whole in the source, never one put

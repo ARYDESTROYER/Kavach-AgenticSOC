@@ -1,7 +1,7 @@
 /**
  * The Next step card (Round 14, SPEC §4.10.11, C10 B): the first open step, ready to act
- * on, pinned on top of the runbook on the Response tab (the Brief's Next step row is its
- * short twin since Round 16).
+ * on, pinned on top of the runbook on the Response tab (the Summary's Next step module is
+ * its short twin since Round 17; the Brief's Next step row before it).
  *
  * The pinned card: a 3px primary rail and a neutral border; the step's phase and kind; its
  * title as an `h3` that takes focus after Confirm, Mark done or Record decision (the polite

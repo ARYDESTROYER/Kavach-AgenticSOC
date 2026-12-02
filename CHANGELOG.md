@@ -50,6 +50,35 @@ History is reconstructed from `git log`.
   refusal. An account without two-factor signs in again with the password alone, as
   before. The request takes an optional `code` field; no other API changed.
 
+- **The case Summary tab replaces the Brief** (Round 17). The first case tab is the
+  **Summary** again, drawn as calm modules in the manner of an incident overview: the **AI
+  summary** leads (the model's reading in at most three sentences and the recommended action
+  while the case is open), then the runbook's **Next step**, the **Decision** (the decision
+  line and the auto-close reading in one explainer, the authority sentence, and **View
+  record**, which opens the policy inputs and the automation applied beside the case), the
+  **Detection** (the trigger, the primary entity with Copy and Ask AI, and the events), the
+  **Context** (MITRE ATT&CK techniques and related cases, when there are any) and a five-row
+  **Timeline** whose **How this case was built** opens the six-stage story beside the case.
+  The modules sit in one, two or three columns by the width of the case pane (from about
+  64rem the Next step sits beside the AI summary and no module spans a wide, sparse band),
+  and the Summary never shows the header's current verdict, confidence, risk, status,
+  outcome or owner: what happened appears as Timeline events, and the Decision says who
+  settled the case. The decision line never says the AI closed a case ("Closed
+  automatically by the case policy."); on a person's close it names the person ("Closed by
+  meera.pillai."), with what the policy did before them under it, and a decision row on the
+  Timeline uses the same words. The Detection leads with how the detection fired ("Every
+  occurrence is investigated · severity 90"), never the rule or the entity again. The
+  Decision record is a flat list on the sheet, its record-time state labelled "At decision
+  time". Focus goes back to a sheet's opener only when that sheet is dismissed; a module's
+  tab link gives the selected tab focus; the case's keyboard (Alt+1 to Alt+6, J and K)
+  works while a sheet is open; and a click in a sheet never dismisses a case opened from the
+  Overview or Investigate. `tab=summary` opens it in a link (the id stays `overview`), and
+  `section=entities` (in a pasted link too) opens Evidence on Entities. `GET
+  /api/cases/{case_id}/triage` adds `mitre` and `mitre_total` from the bundled corpus (read
+  only). The AI investigation tab shows the recommended action ("Recommended at triage" once
+  the case ended), and its advisory line points at the Decision on the Summary. The seeded
+  Demo's AI readings are plain sentences that no longer end with the verdict.
+
 ### Added
 
 - **An "Enter your code" step for two-factor sign-in** (Round 17, R17-SIGN). The

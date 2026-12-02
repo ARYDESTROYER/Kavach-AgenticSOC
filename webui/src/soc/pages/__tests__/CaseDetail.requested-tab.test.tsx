@@ -1,7 +1,7 @@
 /**
  * CaseDetail opens the tab a link asks for (closing QA integ-06): the audit log's "Open
  * case trace" links to `#/case_manager?caseId=…&tab=investigation`, and the case opens on
- * its AI investigation tab, where the trace is, never on the Brief, with the trace itself
+ * its AI investigation tab, where the trace is, never on the Summary, with the trace itself
  * open and brought into view once (closing QA integ-06). The trace opens for the linked
  * case only, never for the case it replaces, and an analyst who moves to another tab first
  * keeps their own choice. The request applies when it or the case changes; the analyst's
@@ -204,7 +204,7 @@ describe('CaseDetail: the tab a link asks for', () => {
     render(<Host tab="investigation" />);
     await loaded();
     expect(selectedTab()).toHaveTextContent(/^AI investigation/);
-    expect(screen.getByRole('tab', { name: /^Brief/ })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: /^Summary/ })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('opens the trace and brings it into view for "Open case trace", once', async () => {
@@ -223,8 +223,8 @@ describe('CaseDetail: the tab a link asks for', () => {
     expect(timelineReads() - before).toBe(1);
 
     // Returning to the tab shows the analyst's view, not the link's request again.
-    fireEvent.mouseDown(screen.getByRole('tab', { name: /^Brief/ }));
-    await waitFor(() => expect(selectedTab()).toHaveTextContent(/^Brief/));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /^Summary/ }));
+    await waitFor(() => expect(selectedTab()).toHaveTextContent(/^Summary/));
     fireEvent.mouseDown(screen.getByRole('tab', { name: /^AI investigation/ }));
     await waitFor(() => expect(selectedTab()).toHaveTextContent(/^AI investigation/));
     const again = await screen.findByTestId('investigation-trace');
@@ -373,14 +373,14 @@ describe('CaseDetail: the tab a link asks for', () => {
     }
   });
 
-  it('opens on the Brief with no request, and ignores a value that is not a case tab', async () => {
+  it('opens on the Summary with no request, and ignores a value that is not a case tab', async () => {
     const { unmount } = render(<Host />);
     await loaded();
-    expect(selectedTab()).toHaveTextContent(/^Brief/);
+    expect(selectedTab()).toHaveTextContent(/^Summary/);
     unmount();
     render(<Host tab="trace" />);
     await loaded();
-    expect(selectedTab()).toHaveTextContent(/^Brief/);
+    expect(selectedTab()).toHaveTextContent(/^Summary/);
   });
 
   it('keeps the analyst’s own choice until the link or the case changes', async () => {
@@ -542,7 +542,7 @@ describe('CaseDetail: a section of a tab, from a rewritten link (Round 16, D8)',
   it('ignores a section that is not on the requested tab', async () => {
     render(<Host tab="overview" section="threat-context" />);
     await loaded();
-    expect(selectedTab()).toHaveTextContent(/^Brief/);
+    expect(selectedTab()).toHaveTextContent(/^Summary/);
     expect(readsOf(CASE.case_id, 'threat-context')).toBe(0);
   });
 });

@@ -90,6 +90,48 @@ export function triageAssetCidr(response: unknown): AssetRangeReading | null {
   return { cidr: cidr.trim(), criticality: num(entry.criticality) ?? null, matchesRecorded: bool(entry.matches_recorded) };
 }
 
+/** One MITRE ATT&CK technique as the triage read names it (the bundled corpus's words). */
+export interface TriageTechnique {
+  id: string;
+  name: string;
+  tactics: string[];
+}
+
+/** The Summary's Context module reads these techniques and how many there are in all. */
+export interface TriageMitre {
+  techniques: TriageTechnique[];
+  /** How many the threat context lists; at least `techniques.length`. */
+  total: number;
+}
+
+/** A technique id: `T` and four digits, optionally a three-digit sub-technique. */
+const TECHNIQUE_ID = /^T\d{4}(\.\d{3})?$/;
+
+/**
+ * The triage read's `mitre` and `mitre_total` (Round 17), or null when the read carries
+ * none (an older server, or a value of the wrong shape). Every entry needs a technique id;
+ * the name and tactics are strings or are left empty. A total below the list's length reads
+ * as the list's length.
+ */
+export function readTriageMitre(response: unknown): TriageMitre | null {
+  const raw = record(response)?.mitre;
+  if (!Array.isArray(raw)) return null;
+  const techniques: TriageTechnique[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const entry = record(item);
+    const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
+    if (!entry || !TECHNIQUE_ID.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    const tactics = Array.isArray(entry.tactics)
+      ? entry.tactics.filter((t): t is string => typeof t === 'string' && Boolean(t.trim()))
+      : [];
+    techniques.push({ id, name: typeof entry.name === 'string' ? entry.name.trim() : '', tactics });
+  }
+  const total = num(record(response)?.mitre_total);
+  return { techniques, total: Math.max(techniques.length, total !== undefined ? Math.floor(total) : 0) };
+}
+
 /**
  * The meta strip's SLA phrase from the server's reading ("Response due in 45m",
  * "Resolution overdue by 2h"): `caseFacts.serverSlaReading`, the one formatter, which

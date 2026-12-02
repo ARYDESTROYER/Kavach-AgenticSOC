@@ -11,7 +11,7 @@
  *   - `BaselinePercentileSparkline` — a p50/p95/p99 sparkline across buckets.
  *   - `BaselineSignatureCard` — the per-signature panel (gauge + percentiles). Pass
  *      `embedded` to drop the outer card chrome + shrink for embedding in a host panel.
- *      Mounted `embedded` in the CaseDetail Overview (`casedetail/OverviewPanel.tsx`)
+ *      Mounted `embedded` on the case's Evidence tab (`casedetail/EvidencePanel.tsx`)
  *      when the case's cluster signature has baseline data, and standalone as the
  *      per-signature drill-in on the Baseline page.
  *   - `BaselineStatsOverview` — the tenant-wide overview (signature/bucket counts,

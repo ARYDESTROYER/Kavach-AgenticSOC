@@ -14,7 +14,7 @@ Open **Intelligence → Runbooks** to see the library. Every runbook is used in 
 
 - **The library and the editor**, where your team writes, reviews and publishes runbooks.
 - **The case**, where the matching runbook appears on the Response tab of Case detail and
-  Case Manager (the runbook and the case's tasks), with a Next step row on the Brief tab.
+  Case Manager (the runbook and the case's tasks), with a Next step module on the Summary tab.
 - **The investigator**, which reads the published runbook that specifically matches a
   cluster as trusted guidance before it investigates, and the knowledge search, which
   indexes published runbooks. The Generic incident fallback is never given to the

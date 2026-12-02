@@ -70,18 +70,20 @@ taken, comments and screenshots are kept. See
 
 In a case:
 
-1. **Brief** is the case at a glance, in four lanes tagged with where each comes from.
-   **Evidence** says why the detection fired. **AI** gives the AI's summary in two or
-   three sentences with its recommended action; it is the model's own reasoning, tagged
-   as AI, never the deterministic decision's text, and a case the AI did not assess
-   says so. **Decision** gives what decided the case, the authority sentence, the
-   auto-close reading and any automation applied, with the policy inputs one click
-   away. **People** gives the runbook progress, the discussion and files, and the last
-   human action. When a runbook is attached to an open case, its **Next step** row sits
-   at the top of the Brief. Recorded risk factors are in the case facts' **Signal**
-   section, visualized without inventing factors that are not stored.
-2. **How this case was built**, folded at the foot of the Brief (the former Timeline
-   tab), shows when the six pipeline stages occurred. The visible labels are Input,
+1. **Summary** is the case at a glance, in modules tagged with where each comes from.
+   **AI summary** leads with the AI's reading in at most three sentences and its
+   recommended action; it is the model's own reasoning, tagged as AI, never the
+   deterministic decision's text, and a case the AI has not assessed says so. When a
+   runbook is attached to an open case, **Next step** names its next required step.
+   **Decision** gives what decided the case, the auto-close reading and the authority
+   sentence; **View record** opens the policy inputs and any automation applied beside
+   the case. **Detection** says how the detection fired, with the primary entity and the
+   events. **Context** lists the MITRE ATT&CK techniques and the related cases, when
+   there are any, and **Timeline** tells the case in at most five rows. Recorded risk factors are
+   in the case facts' **Signal** section, visualized without inventing factors that are
+   not stored.
+2. **How this case was built**, opened from the foot of the Summary's Timeline in a side
+   sheet (the former Timeline tab), shows when the six pipeline stages occurred. The visible labels are Input,
    Correlate, Risk Assigned, Triage, Investigate, and Decision. Expanding **Risk
    Assigned** shows the arithmetic with the weights in force when the case was scored and
    the event count of its scoring run; a case that later gained events keeps the count it
@@ -99,7 +101,8 @@ In a case:
    (below), **Related cases**, and the signature's anomaly baseline when it has one.
 4. **AI investigation** shows the **AI assessment** (the model's reasoning, what it found
    and ruled out, the reproduction query, and the full assessment evidence one click
-   away), the detailed **Investigation inputs** (the memory consulted, RAG knowledge
+   away), the action the AI recommended (**Recommended action** while the case is open,
+   **Recommended at triage** once it ended), the detailed **Investigation inputs** (the memory consulted, RAG knowledge
    retrieved, runbook references retrieved, the Published runbook whose guidance the
    investigator received with its version, and the platform threshold-tuning snapshot
    for the latest run), the optional full trace, and earlier gradings of the AI. The
