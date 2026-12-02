@@ -1277,6 +1277,11 @@ _SPLAT_PRODUCERS: dict[tuple[str, str], str] = {
     ("engine/demo_generator.py", "seed_demo_runbook_runs"): "demo_runbook_audit_rows",
     # Round 15 (SPEC D3.12): the Demo seed writes the rows of the seeded human case work.
     ("engine/demo_generator.py", "seed_demo_team_activity"): "demo_team_activity_audit_rows",
+    # Round 17: a runbook trial's separate investigation runs the pipeline, whose
+    # ``RunStampedAudit`` stamps every row before it reaches this isolated logger (the
+    # forwarded rows land on the discarded stack only).
+    ("engine/runbook_trial_shadow.py", "ShadowAuditLogger.record"): "RunStampedAudit._stamp",
+    ("engine/runbook_trial_shadow.py", "ShadowAuditLogger.record_strict"): "RunStampedAudit._stamp",
 }
 
 

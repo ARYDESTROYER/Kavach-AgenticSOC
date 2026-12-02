@@ -178,7 +178,7 @@ async def trial_summaries(state: AppState) -> dict[str, RunbookTrialSummary]:
         return out
     for meta in trials:
         try:
-            record = await state.runbook_library.get(meta.runbook_id)
+            record = await _library(state).get(meta.runbook_id)
         except Exception:  # noqa: BLE001
             record = None
         current = await _self_heal(state, meta.runbook_id, meta, getattr(record, "runbook", None)) \
@@ -186,6 +186,12 @@ async def trial_summaries(state: AppState) -> dict[str, RunbookTrialSummary]:
         if current is not None and current.phase != "ended":
             out[meta.runbook_id] = RT.summary_of(_with_phase(current, None))
     return out
+
+
+def _library(state: AppState) -> Any:
+    """The library the trial reads use (the Demo trial's runbook included while Demo
+    Mode is on, critique 5)."""
+    return getattr(state, "runbook_library_view", None) or state.runbook_library
 
 
 def _with_phase(meta: RunbookTrialMeta, records_full: bool | None) -> RunbookTrialMeta:
@@ -537,7 +543,7 @@ async def get_trial_preview(
         out.active_trials = 0
     if working is None or viewer.scoped:
         return out
-    entries = await catalog.matchable(state.runbook_library, builtin_overlay=catalog.builtin_overlay_of(state))
+    entries = await catalog.matchable(_library(state), builtin_overlay=catalog.builtin_overlay_of(state))
     entry = RT.trial_matchable(runbook_id, version, working.definition, started_at=iso_now(),
                                origin=getattr(doc, "origin", "operator"))
     as_published = RT.as_published_catalog(entries, entry, replaces=getattr(doc, "replaces", None))

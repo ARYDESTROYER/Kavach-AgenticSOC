@@ -245,7 +245,10 @@ const AI_ACTOR_RE = /\b(agent|assistant|ai|llm|model|investigator|router|formatt
  */
 const AGENT_ACTOR_TOKENS: ReadonlySet<string> = new Set([
   'router', 'investigator', 'formatter', 'standup', 'chat', 'overview', 'embedding', 'pipeline',
-  'playbook_selector', 'runbook_selector', 'procedure_provenance', 'context', 'reinvestigate', 'agent',
+  'playbook_selector', 'runbook_selector', 'procedure_provenance', 'context', 'reinvestigate',
+  // Round 17: a runbook trial's separate investigation (its rows carry no case, but the two
+  // lists stay equal).
+  'runbook_trial', 'agent',
 ]);
 const SYSTEM_ACTOR_TOKENS: ReadonlySet<string> = new Set([
   'system', 'case_manager', 'analyst_policy', 'poller', 'ingest', 'tuner', 'automation',

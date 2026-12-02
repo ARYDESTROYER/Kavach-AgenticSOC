@@ -690,6 +690,21 @@ class AppState:
         return store
 
     @property
+    def runbook_library_view(self):
+        """The runbook library as the library and detail routes read it: the real
+        library, plus the Demo-only runbooks the active Demo stack holds in memory (Round
+        17, critique 5: the Demo trial's runbook, never written to the library). Reads
+        only; every write goes to :attr:`runbook_library`, which refuses it in Demo Mode."""
+        real = self.runbook_library
+        demo = self._demo
+        extra = getattr(demo, "demo_runbooks", None) if demo is not None else None
+        if not extra:
+            return real
+        from .engine.demo_runbook_trial import DemoRunbookLibraryView
+
+        return DemoRunbookLibraryView(real, extra)
+
+    @property
     def real_runbook_runs(self):
         """The REAL per-case run store (``stores.runbook_runs``), whatever Demo Mode
         shows (the cases reset clears it)."""
@@ -893,7 +908,8 @@ class AppState:
 
         return TrialShadowService(TrialEnv(
             store=lambda: demo_stack.runbook_trials,
-            library=lambda: self.runbook_library,
+            # The real library plus the Demo trial's runbook (critique 5), read only.
+            library=lambda: self._demo_library_view(demo_stack),
             catalog=demo_stack.runbook_catalog,
             audit=lambda: demo_stack.audit,
             usage=lambda: demo_stack.usage_store,
@@ -912,6 +928,54 @@ class AppState:
             lookup=None,
             demo=True,
         ))
+
+    def _demo_library_view(self, demo_stack):
+        """The runbook library ``demo_stack`` reads: the real library plus its Demo-only
+        runbooks (the Demo trial's runbook), read only."""
+        from .engine.demo_runbook_trial import DemoRunbookLibraryView
+
+        return DemoRunbookLibraryView(self.runbook_library, getattr(demo_stack, "demo_runbooks", None) or {})
+
+    async def _seed_demo_runbook_trial(self, demo_stack, cases, seed: int, now_ms: int) -> int:
+        """Seed the Demo runbook trial (Round 17, critique 5): the Demo copy of the
+        scanning runbook held in memory on ``demo_stack``, and its trial and records in
+        the Demo stack's own trial store, with a blind review asked through the Demo
+        auto-close review for the disagreement it holds. Real trials are never read or
+        written. Never raises."""
+        try:
+            from datetime import datetime as _dt
+            from datetime import timezone as _tz
+
+            from .engine.auto_close_review import request_trial_review
+            from .engine.demo_runbook_trial import (
+                DEMO_TRIAL_RUNBOOK_ID,
+                demo_trial_runbook,
+                seed_demo_runbook_trial,
+            )
+            from .stores.runbook_library import StoredRunbookRecord
+
+            dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
+            now = _dt.fromtimestamp(now_ms / 1000, tz=_tz.utc)
+            record = StoredRunbookRecord(runbook=demo_trial_runbook(now), revision=1)
+            demo_stack.demo_runbooks = {DEMO_TRIAL_RUNBOOK_ID: record}
+            if getattr(demo_stack, "runbook_trials", None) is None:
+                from .stores.runbook_trials import RunbookTrialStore
+
+                demo_stack.runbook_trials = RunbookTrialStore(demo_stack.kv)
+
+            async def review(case, when):
+                return await request_trial_review(
+                    store=demo_stack.auto_close_review, audit=demo_stack.audit, bus=None, case=case,
+                    prefs=dprefs, cap=int(dprefs.runbooks.trial.max_disagreement_reviews_per_day), now=when,
+                )
+
+            return await seed_demo_runbook_trial(
+                demo_stack.runbook_trials, cases, record=record, seed=seed, now_millis=now_ms,
+                prefs=dprefs, review=review,
+            )
+        except Exception as exc:  # noqa: BLE001 - a seeded trial never blocks enable
+            logger.warning("demo runbook trial seeding failed: %s", exc)
+            return 0
 
     async def _seed_demo_auto_close_reviews(self, demo_stack, cases, seed: int, now_ms: int) -> int:
         """Seed the Demo auto-close review sample (SPEC D6.13) into ``demo_stack``'s
@@ -4068,6 +4132,10 @@ class AppState:
         # (three pending, two agreeing, one disagreeing) in the Demo ledger, with their
         # grades, history events and Demo audit rows. Never blocks enable.
         await self._seed_demo_auto_close_reviews(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+
+        # Round 17 (critique 5): the Demo runbook trial, on the Demo stack's own trial
+        # store, after the review sample (its blind review joins the same queue).
+        await self._seed_demo_runbook_trial(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
 
         # Seed one coherent, deterministic 24h funnel delta. The transient benign batch
         # contributes inbound volume only. Every seeded case in the current dashboard

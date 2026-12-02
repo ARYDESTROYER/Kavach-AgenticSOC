@@ -300,12 +300,12 @@ export function reviewStatusLine(review: FactsRailProps['review']): string | nul
   const state = review?.state;
   if (!state || !state.agent_closed) return null;
   if (state.state === 'pending' && !review?.bandShown) {
-    return 'Picked at random for auto-close review. Waiting for a person.';
+    return 'Picked for auto-close review. Waiting for a person.';
   }
   if (state.state === 'expired') {
     return state.expires_at
-      ? `Picked at random for auto-close review. The review expired ${humanizeAge(state.expires_at)}.`
-      : 'Picked at random for auto-close review. The review expired.';
+      ? `Picked for auto-close review. The review expired ${humanizeAge(state.expires_at)}.`
+      : 'Picked for auto-close review. The review expired.';
   }
   return null;
 }

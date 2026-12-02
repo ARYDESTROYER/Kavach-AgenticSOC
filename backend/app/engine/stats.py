@@ -53,7 +53,9 @@ def mcnemar_exact(b: int, c: int) -> float:
     if n == 0:
         return 1.0
     k = min(int(b), int(c))
-    tail = sum(math.comb(n, i) for i in range(k + 1)) / float(2 ** n)
+    # Integer true division: exact for any n (``float(2 ** n)`` overflows past n = 1023,
+    # and a trial's discordant pairs can reach 2,000), and the same value below it.
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / (2 ** n)
     return min(1.0, 2.0 * tail)
 
 

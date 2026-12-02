@@ -11,6 +11,7 @@ import { displayBand, displayScore, roundHalfUp } from '../rounding';
 import {
   explainCost,
   explainDecision,
+  explainMcNemar,
   explainPercentile,
   explainPriority,
   explainRisk,
@@ -19,6 +20,8 @@ import {
   explainSla,
   explainWilson,
   explanationText,
+  mcnemarChi2Corrected,
+  mcnemarExact,
   percentile,
   recomputeCost,
   riskHoverLine,
@@ -173,6 +176,30 @@ function chips(asset: number, risk: number, level: string, impact: string, urgen
     },
   };
 }
+
+describe('the paired test of a runbook trial (Round 17)', () => {
+  it.each(contract.mcnemar.vectors)('McNemar $b against $c', ({ b, c, p_exact, chi2_corrected }) => {
+    const decimals = contract.mcnemar.decimals;
+    expect(Math.round(mcnemarExact(b, c) * 10 ** decimals) / 10 ** decimals).toBe(p_exact);
+    expect(mcnemarChi2Corrected(b, c)).toBe(chi2_corrected);
+  });
+
+  it('explains the test with its inputs, the threshold in force and the comparison', () => {
+    const exp = explainMcNemar(12, 1, { alpha: 0.01, interim: true, arms: { first: 'the normal investigation', second: 'the trial' } });
+    expect(exp?.display).toBe('p = 0.003418');
+    expect(exp?.summary).toBe('Exact McNemar on 12 against 1: p = 0.003418, below the threshold 0.01.');
+    expect(exp?.inputs.map((i) => i.value)).toEqual(['12', '1', '0.01 (stricter until the target is reached)']);
+    expect(exp?.steps.at(-1)?.result).toBe('yes, a difference');
+    expect(exp?.caveats.join(' ')).toContain('stricter threshold');
+  });
+
+  it('says there is nothing to test without classified disagreements', () => {
+    const exp = explainMcNemar(0, 0, { alpha: 0.05, interim: false });
+    expect(exp?.value).toBeNull();
+    expect(exp?.summary).toBe('No classified disagreements yet, so there is nothing to test.');
+    expect(exp?.caveats.join(' ')).not.toContain('stricter threshold');
+  });
+});
 
 describe('priority and severity', () => {
   it.each(contract.priority.vectors)('asset $asset, risk $risk is $impact/$urgency = $level', (v) => {

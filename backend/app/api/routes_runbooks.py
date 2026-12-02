@@ -436,13 +436,20 @@ async def _trial_guard(state: AppState, runbook_id: str, record: StoredRunbookRe
 # --------------------------------------------------------------------------- #
 # Reads shared by routes.
 # --------------------------------------------------------------------------- #
+def _library(state: AppState) -> Any:
+    """The library the reads use: the real one, plus the Demo-only runbooks while Demo
+    Mode is on (Round 17, critique 5: the Demo trial's runbook). Writes always use
+    ``state.runbook_library``, which refuses them in Demo Mode."""
+    return getattr(state, "runbook_library_view", None) or state.runbook_library
+
+
 async def _record(state: AppState, runbook_id: str) -> StoredRunbookRecord | None:
     """The stored operator runbook, or ``None``. An id outside the operator grammar
     (or a reserved one) can name no stored runbook, so it is never looked up."""
     if not valid_runbook_id(runbook_id, "operator"):
         return None
     try:
-        return await state.runbook_library.get(runbook_id)
+        return await _library(state).get(runbook_id)
     except (RunbookStoreError, RunbookNotFound) as exc:
         err = _store_error(exc)
         if err is None:
@@ -501,7 +508,7 @@ async def _detail(state: AppState, viewer: _Viewer, runbook_id: str,
     budget = _guidance_budget(state)
     item = builtin_runbook(runbook_id)
     if item is not None:
-        snap = await catalog.snapshot(state.runbook_library)
+        snap = await catalog.snapshot(_library(state))
         runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
         out = catalog.builtin_detail(
             item, replaced_by=snap.replaced_by.get(item.id), runs_30d=runs_30d, open_runs=open_runs,
@@ -742,7 +749,7 @@ async def list_runbooks(
         return await _v1_list(state)
     viewer = await _viewer(state, request)
     try:
-        snap = await catalog.snapshot(state.runbook_library)
+        snap = await catalog.snapshot(_library(state))
     except (RunbookStoreError, RunbookNotFound) as exc:
         await _raise(state, viewer, "", exc)
         raise AssertionError("unreachable")  # pragma: no cover

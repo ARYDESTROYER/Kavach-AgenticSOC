@@ -985,6 +985,9 @@
           "time_to_review_ms": {
             "$ref": "#/components/schemas/ReviewDuration"
           },
+          "trial_requested": {
+            "$ref": "#/components/schemas/ReviewTrialRequested"
+          },
           "unsure": {
             "title": "Unsure",
             "type": "integer"
@@ -11717,6 +11720,23 @@
           "disagreed"
         ],
         "title": "ReviewRuleRow",
+        "type": "object"
+      },
+      "ReviewTrialRequested": {
+        "description": "Round 17: the reviews runbook trials asked for in the window (a trial disagreed\nwith an automatic close). They wait in the same queue and look the same to the\nreviewer, and are never counted in the figures above (\"not counted here\"). Only the\nwindow's count and how many were reviewed: no pending count, so the badge a\nreviewer sees never tells a trial's pick from a random one (critique 7).",
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "reviewed": {
+            "default": 0,
+            "title": "Reviewed",
+            "type": "integer"
+          }
+        },
+        "title": "ReviewTrialRequested",
         "type": "object"
       },
       "RevokeOthersBody": {

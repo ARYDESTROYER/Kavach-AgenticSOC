@@ -18,7 +18,11 @@
   beside the normal one on sampled new cases, never touching the live case, and reads
   whether it would do better before a publisher chooses to publish it
   (`engine/runbook_trial.py`, `runbook_trial_stats.py`, `runbook_trial_shadow.py`,
-  `stores/runbook_trials.py`, `api/routes_runbook_trials.py`).
+  `stores/runbook_trials.py`, `api/routes_runbook_trials.py`). The Console shows it in the
+  runbook editor (Start trial, Stop trial, Publish from a trial, and a lazy **Trial** view
+  in `webui/src/soc/runbooks/trial/`), the library (**In trial**) and **Settings →
+  Integrations → Runbooks → Trials**; a seeded Demo starts with one runbook in trial
+  (`engine/demo_runbook_trial.py`). See [Runbook trials](intelligence/runbooks.md#trials).
 - **Round 16 (2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
   heading to `Testing` through a pull request and then to the 0.2.0 release. It is built as
   the SPEC's work packages, each in its own worktree and independently reviewed; the

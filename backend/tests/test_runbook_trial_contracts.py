@@ -319,6 +319,30 @@ def test_review_metrics_and_summary_count_only_random_entries() -> None:
     assert summary["sampled_today"] == 1 and summary["pending"] == 2 and summary["trial_requested"] == 1
 
 
+def test_the_review_routes_show_trial_requests_on_metrics_only() -> None:
+    """Round 17 part 3: the metrics response carries the trial-requested count and how many
+    were reviewed (the Effectiveness module says they are not counted); the summary a reviewer
+    sees never does, so a reviewer cannot tell a trial request from a random pick."""
+    from app.api.routes_auto_close_review import AutoCloseReviewMetrics, AutoCloseReviewSummary
+
+    ledger = ReviewLedger()
+    trial = _trial_entry("t1")
+    trial.state, trial.classification, trial.agrees, trial.ai_verdict = "completed", "true_positive", False, "FALSE_POSITIVE"
+    trial.completed_at = (NOW + timedelta(hours=1)).isoformat()
+    ledger.add(trial, now=NOW, expiry_days=7)
+    ledger.add(_trial_entry("t2"), now=NOW, expiry_days=7)
+    metrics = acr.review_metrics(ledger, _cfg(), start=None, end=NOW + timedelta(days=1), now=NOW, tz="UTC")
+    route_fields = {
+        "window": {"token": "now-30d", "label": "last 30 days", "tz": "UTC", "start": None, "end": NOW.isoformat()},
+        "enabled": True, "sample_rate": 0.05, "daily_cap": 10, "per_rule_daily_cap": 3, "expiry_days": 7,
+        "statement": acr.AGREEMENT_STATEMENT, "generated_at": NOW.isoformat(),
+    }
+    wire = AutoCloseReviewMetrics.model_validate({**route_fields, **metrics}).model_dump(mode="json")
+    assert wire["trial_requested"] == {"count": 2, "reviewed": 1}
+    summary = acr.review_summary(ledger, _cfg(), now=NOW, tz="UTC", open_disagreements=0)
+    assert "trial_requested" not in AutoCloseReviewSummary.model_validate(summary).model_dump(mode="json")
+
+
 async def test_a_trial_request_writes_the_same_blind_row_as_a_random_pick() -> None:
     store, audit, bus = AutoCloseReviewStore(_KV()), _Audit(), _Bus()
     random_case = _agent_closed(_low_ids(1)[0], number="CASE-0001")

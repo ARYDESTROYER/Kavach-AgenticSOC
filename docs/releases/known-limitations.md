@@ -198,6 +198,21 @@ After an image-only rollback to 0.2.0:
 **Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned
 rollback, or edit it after the return.
 
+### Runbook trials measure the AI investigation, not people
+
+A [runbook trial](../intelligence/runbooks.md#trials) compares two AI investigations of the
+same case: the normal one and one with the version in trial. It has no randomised human arm.
+The **People** column shows how people classified the cases the normal investigation sent
+to them and how often each AI path matched their call, but people saw those cases after the
+normal investigation, so it is labelled "Comparison, not cause". Whether people work a case
+faster or better with the runbook's steps is measured only after the version is published.
+
+A trial's separate investigations run in the backend process: a restart leaves a case that
+was being investigated out of the comparison ("Lost when the server restarted"), and Demo Mode pauses
+real trials while it is on.
+
+**Required change:** none.
+
 ### Large runbook documents are indexed as text on Elasticsearch
 
 With the Elasticsearch state backend, the runbook library and the runs on cases live in

@@ -2148,6 +2148,35 @@
       "owned_keys": []
     },
     {
+      "id": "settings:runbooks.runbooks-trials",
+      "kind": "settings_card",
+      "label": "Trials",
+      "crumb": [
+        "Settings",
+        "Integrations",
+        "Runbooks",
+        "Trials"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "runbooks",
+        "anchor": "runbooks-trials"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "trial",
+        "runbook trial",
+        "in trial",
+        "start trial",
+        "separate investigation",
+        "trial spend",
+        "sample rate",
+        "require a trial"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:security.security-team-activity",
       "kind": "settings_card",
       "label": "Team activity page",

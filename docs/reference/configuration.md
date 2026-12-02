@@ -378,6 +378,35 @@ Stored values are repaired, never rejected: a malformed switch takes its default
 out-of-range cadence or guidance limit is clamped. A settings write with a guidance limit
 outside 3,000 to 30,000 answers `422`.
 
+**Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
+Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a
+separate investigation beside the normal one and compares what Agentic SOC would do. It
+never changes a case or a decision. A change applies to new trials; the switch pauses every
+running trial.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Runbook trials may run. Off pauses every trial; nothing is sampled or spent |
+| `sample_rate` | empty | The share of matching new cases a trial samples, 0.0005 to 1. Empty is automatic: aimed at the per-trial daily cap from yesterday's matching cases |
+| `max_cases_per_trial_per_day` | 20 | The most cases one trial investigates separately in a day, 1 to 500 |
+| `max_shadow_runs_per_day` | 100 | The most separate investigations all trials run in a day, 1 to 2,000 |
+| `daily_spend_usd` | 1.00 | The most all trials may spend in a UTC day, 0.01 to 1,000, inside the daily AI budget |
+| `budget_headroom` | 0.8 | No separate investigation starts once the day's AI spend reaches this share of the daily budget, stored as a fraction from 10% to 90% |
+| `max_active_trials` | 5 | The most trials running at once, 1 to 20 |
+| `target_pairs_default` | 100 | The paired cases a new trial aims for, 30 to 2,000; the publisher can change it when starting |
+| `min_days_default` | 14 | The fewest days a new trial runs before a reading other than Trial behind, 1 to 90 |
+| `max_days` | 90 | Days after which a trial stops sampling, 7 to 365 |
+| `lookup_dry_run` | `true` | Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only the counts |
+| `disagreement_review` | `true` | Ask a person, blind, to review a case closed automatically that the trial would not have closed |
+| `max_disagreement_reviews_per_day` | 5 | The most review requests all trials make in a day, 0 to 50, apart from the random sample's caps |
+| `require_trial_before_publish` | `false` | Publish an operator runbook version only from a trial |
+
+Stored trial values are repaired the same way: a malformed switch takes its default, and an
+out-of-range number is clamped (a whole-number field is cut to a whole number). A settings
+write with a trial value outside its range answers `422`. Every separate investigation's
+model call goes through the one gateway on its own `runbook_trial` usage surface and counts
+inside the daily AI budget.
+
 **Keys accepted from earlier versions.** A stored configuration from before Round 14 is
 mapped once, by meaning, when it is read, and then stamped:
 

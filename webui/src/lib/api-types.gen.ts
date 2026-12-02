@@ -8228,6 +8228,7 @@ export interface components {
             statement: string;
             time_spent_ms: components["schemas"]["ReviewDuration"];
             time_to_review_ms: components["schemas"]["ReviewDuration"];
+            trial_requested?: components["schemas"]["ReviewTrialRequested"];
             /** Unsure */
             unsure: number;
             window: components["schemas"]["ReviewMetricsWindow"];
@@ -13259,6 +13260,26 @@ export interface components {
             rule: string;
             /** Sampled */
             sampled: number;
+        };
+        /**
+         * ReviewTrialRequested
+         * @description Round 17: the reviews runbook trials asked for in the window (a trial disagreed
+         *     with an automatic close). They wait in the same queue and look the same to the
+         *     reviewer, and are never counted in the figures above ("not counted here"). Only the
+         *     window's count and how many were reviewed: no pending count, so the badge a
+         *     reviewer sees never tells a trial's pick from a random one (critique 7).
+         */
+        ReviewTrialRequested: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Reviewed
+             * @default 0
+             */
+            reviewed: number;
         };
         /** RevokeOthersBody */
         RevokeOthersBody: {

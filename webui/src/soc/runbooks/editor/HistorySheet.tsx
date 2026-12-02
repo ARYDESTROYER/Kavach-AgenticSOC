@@ -47,6 +47,11 @@ export interface HistorySheetProps {
   onRestore: (version: number) => Promise<void>;
   /** The control that opened the sheet; focus returns to it when the sheet closes. */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  /**
+   * Round 17: the runbook's trials, newest first, one line each ("Trial of v5 · 3 Nov to 1
+   * Dec · 112 paired cases · Published by you"); none hides the section.
+   */
+  trials?: string[];
 }
 
 /**
@@ -86,6 +91,7 @@ export function HistorySheet({
   restoreBlocked = null,
   onRestore,
   returnFocusRef,
+  trials = [],
 }: HistorySheetProps) {
   const versions = [...detail.versions].sort((a, b) => b.version - a.version);
   const newest = versions[0]?.version ?? null;
@@ -234,6 +240,19 @@ export function HistorySheet({
               ))}
             </ol>
           </section>
+
+          {trials.length ? (
+            <section aria-label="Trials" className="space-y-2" data-history-trials="">
+              <h3 className="text-sm font-semibold text-foreground">Trials</h3>
+              <ol className="divide-y divide-border/70 rounded-lg border border-border">
+                {trials.map((line) => (
+                  <li key={line} className="px-3 py-2.5 text-sm text-foreground [overflow-wrap:anywhere]">
+                    {line}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           {versions.length > 1 ? (
             <section aria-label="Compare versions" className="space-y-3">

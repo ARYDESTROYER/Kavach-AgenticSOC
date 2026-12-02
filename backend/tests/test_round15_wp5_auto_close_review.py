@@ -1138,8 +1138,14 @@ async def test_demo_seeds_three_pending_two_agreeing_one_disagreeing(app_state: 
     try:
         ledger = await app_state.auto_close_review.load()
         now = datetime.now(timezone.utc)
-        states = [e.state_at(now, 7) for e in ledger.entries]
-        assert len(ledger.entries) == 6 and states.count("pending") == 3
+        # Round 17: the seeded runbook trial asks for one blind review of its own, kept
+        # apart from the random sample (reason ``runbook_trial``).
+        random_picks = [e for e in ledger.entries if e.reason == "random"]
+        trial_picks = [e for e in ledger.entries if e.reason == "runbook_trial"]
+        assert len(trial_picks) == 1 and trial_picks[0].state_at(now, 7) == "pending"
+        states = [e.state_at(now, 7) for e in random_picks]
+        assert len(random_picks) == 6 and states.count("pending") == 3
+        assert len(ledger.entries) == 7
         done = [e for e in ledger.entries if e.state == "completed"]
         assert sorted(e.agrees for e in done) == [False, True, True]
         assert all(e.reviewer in ("asha.iyer", "farhan.qureshi", "meera.pillai") for e in done)
@@ -1149,7 +1155,7 @@ async def test_demo_seeds_three_pending_two_agreeing_one_disagreeing(app_state: 
             assert grade.origin == "auto_close_review" and is_review_grade(case, grade)
             assert case.status == CaseStatus.CLOSED and case.decision_by == DecisionBy.AGENT
         rows = await app_state.audit.records(limit=5000)
-        assert sum(1 for r in rows if r.get("action") == "case.review_requested") == 6
+        assert sum(1 for r in rows if r.get("action") == "case.review_requested") == 7
         recorded = [r for r in rows if r.get("action") == "case.review_recorded"]
         assert len(recorded) == 3 and all(r["actor_type"] == "human" and r["outcome"] == "success" for r in recorded)
         # The real ledger and the control audit are untouched.

@@ -22,9 +22,13 @@ import type { CaseReviewState } from '@/lib/types-reviews';
 
 import type { ActionDef, ActionPlan } from '../shared';
 
-/** The band copy for a pending sample (D6.12). */
+/**
+ * The band copy for a pending sample (D6.12). Since Round 17 it no longer says "at random":
+ * a runbook trial may also ask for a review, and the band reads the same for both so a
+ * reviewer cannot tell why a case was picked, and is true for both.
+ */
 export const REVIEW_BAND_TEXT =
-  'Picked at random for auto-close review. Classify it yourself, then compare with the AI.';
+  'Picked for auto-close review. Classify it yourself, then compare with the AI.';
 
 /** The header's primary action on a pending sample, and its tooltip. */
 export const START_REVIEW_LABEL = 'Start review';

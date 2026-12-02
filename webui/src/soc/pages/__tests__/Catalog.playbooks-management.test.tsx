@@ -39,6 +39,12 @@ vi.mock('@/lib/api-runbooks', () => ({
   restoreRunbookVersionAsDraft: vi.fn(),
   exportRunbookMarkdown: vi.fn(),
   testRunbookLookup: vi.fn(),
+  // Round 17: the editor reads the trial view of an operator runbook.
+  getRunbookTrial: vi.fn().mockResolvedValue({ trial: null, previous: [] }),
+  getRunbookTrialRecords: vi.fn(),
+  getRunbookTrialPreview: vi.fn(),
+  startRunbookTrial: vi.fn(),
+  stopRunbookTrial: vi.fn(),
 }));
 
 vi.mock('@/soc/components/Can', async (importOriginal) => {

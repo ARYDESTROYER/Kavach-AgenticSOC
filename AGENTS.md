@@ -320,7 +320,10 @@ backend/app/
                      `runbook_trial` usage surface, inside the daily budget with its own
                      caps, and never writes the live case #3/#6; each step and the run
                      are audited append-only; reset cancels it, a restart excludes it,
-                     Demo pauses real trials)
+                     Demo pauses real trials) · demo_runbook_trial (Demo only: one
+                     in-memory runbook in trial, a copy of a built-in, with deterministic
+                     records over the seeded cases, served through a read-only library
+                     view beside the real store; never writes the real library or trials)
                      · chunking · case_id (customizable
                      case-XXXX nomenclature; KV sequence + template) ·
                      time_windows (Round 12: the ONE window grammar — all time,
@@ -778,7 +781,10 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      Audit.tsx + components/audit/** (scopes, inspector side sheet, export
                      dialog on the audit_export job) · RuleLink + RuleSheet (one rule sheet
                      from every rule name) · Runbooks.tsx + runbooks/** (editor/, run/,
-                     shared/) + Personas.tsx + casedetail/RunbookPanel (the Response tab and
+                     shared/; Round 17 trial/: the lazy TrialPanel [reading, comparison,
+                     disagreements, People, incumbents, rules, sampled cases], the Start,
+                     Stop and Publish-from-trial dialogs, useTrialView, text and explain)
+                     + Personas.tsx + casedetail/RunbookPanel (the Response tab and
                      the Next step card); the Scans page is gone (`#/scans` redirects to
                      Case Manager's Closed by the AI agent filter) + Round 15:
                      TeamActivity.tsx + team/** (range control, per-day chart, person
@@ -1619,6 +1625,28 @@ a retelling — do not re-derive round detail from here.
   investigation tab carries the recommendation line; `OverviewPanel` and `DecisionLane` are
   gone. `decide()` and `engine/risk.py` untouched (#3); no new model call (#6); no new store,
   index or KV namespace (#12); no new dependency.
+- **Round 17, runbook trials** (2026-12-02, branch `claude/round17`, three parts): the operator
+  asked to run a runbook beside the normal investigation on the cases it matches, measure
+  whether it does better over time, and then move it from trial to the standard state. A
+  version in review goes **In trial** (opt-in, `runbooks:publish`), then **Published**: a
+  sampled new case gets a separate investigation with the trial version's guidance on an
+  isolated stack (`engine/runbook_trial*.py`, the `runbook_trials` KV namespace,
+  `routes_runbook_trials`), compared case by case with the live run and with people's
+  classifications. The reading is one of Trial ahead, No clear difference, Trial behind or
+  Not enough evidence yet (an exact McNemar test on the classified disagreements, 0.01 until
+  the target and 0.05 after; one trial-only missed threat reads Trial behind at once), with a
+  People column labelled "Comparison, not cause" and a breakdown by the guidance the normal
+  investigation had. A version the investigator would not be given cannot start (`422
+  runbook_trial_ineligible`, explained before the click); both answers stay hidden until a
+  case is closed; a trial disagreeing with an automatic close may ask for a blind review,
+  counted apart from the random sample. The Console's Trial view is its own lazy chunk
+  (`webui/src/soc/runbooks/trial/**`); the Settings **Trials** group edits `runbooks.trial`;
+  the Demo seeds one runbook in trial (`engine/demo_runbook_trial.py`). Spend goes through
+  the one gateway on the `runbook_trial` surface inside the daily budget, stopping at 80% of
+  it and at its own caps (#6); the live case is never written and `decide()` and
+  `engine/risk.py` are untouched (#3); every shadow action is audited (#2); log values stay
+  fenced (#9); KV only, no new index or table (#12); no new dependency. A randomised human
+  arm is a known limitation.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

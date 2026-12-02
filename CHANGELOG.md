@@ -60,6 +60,29 @@ History is reconstructed from `git log`.
   runbook_trial_required`). The library and the editor show **In trial** and a trial chip; a
   reader sees a trial only on a runbook that is already published. The data export lists
   the trials and their records. No new index, table or dependency.
+- **The Trial view, the trial actions and the trial settings in the Console** (Round 17,
+  R17-TRIAL part 3). The runbook editor gains **Start trial**, **Stop trial** (with **Stop
+  trial and edit**) and **Publish vN** from a trial, each in its own dialog: Start trial
+  shows the cases of the last 30 days the version would have guided, the limits in force and
+  the target paired cases and minimum days, and says before the click why a version cannot
+  start; Publish asks "Why publish now" when the reading is Not enough evidence yet or Trial
+  behind. A new **Trial** view, loaded as its own chunk, leads with one reading (Trial ahead,
+  No clear difference, Trial behind, Not enough evidence yet), its reasons and the progress,
+  then the paired comparison of the normal investigation and the trial, where they differ
+  with the exact McNemar test, the People column labelled "Comparison, not cause", the
+  breakdowns by the guidance the normal investigation had and by rule, the sampled cases
+  (both answers hidden until a case is closed), what is not in the comparison and earlier
+  trials. Every figure has an explanation; a share shows only its counts below 30 cases.
+  The library has an **In trial** state and filter and a "vN in trial" line under a
+  published runbook, the governance strip an **In trial** stage, History a Trials section,
+  and **Settings → Integrations → Runbooks** a **Trials** group for every `runbooks.trial`
+  key. The Explain contract gains a `mcnemar` section, held by the backend and the Console
+  tests, and the exact McNemar test no longer overflows past 1,023 disagreements. A seeded
+  Demo starts with one runbook in trial (a Demo-only copy of Scanning and reconnaissance,
+  about 30 paired cases over 18 days, Not enough evidence yet), held in memory beside the
+  real library: real trials stay paused, the real library and trials are never written, and
+  Start trial and Stop trial are refused in Demo Mode. No new dependency; the trial UI stays
+  off the entry chunk.
 
 ### Changed
 
@@ -68,11 +91,14 @@ History is reconstructed from `git log`.
   for a later blind request when a trial disagrees with an automatic close); the reason
   stays in the ledger. A trial's requests are counted apart, so they never use up the
   random sample's daily and per-rule caps, and every sample figure (agreement, missed
-  threats, by rule, by day, times) counts only random entries; the summary and the
-  module gain an additive `trial_requested` count. The `case.review_requested` row now
-  names the review, the day, the rule and the configured caps for every pick, and no
-  longer the case's sample score or the day's counts, so a reviewer cannot tell why a case
-  was picked. An earlier build that re-saves the ledger drops the reason.
+  threats, by rule, by day, times) counts only random entries; the metrics response gains
+  an additive `trial_requested` (`count` and `reviewed`), and the Agent effectiveness module
+  says "N reviews requested by runbook trials are not counted here". The reviewer's summary
+  does not carry it. The `case.review_requested` row now names the review, the day, the
+  rule and the configured caps for every pick, and no longer the case's sample score or the
+  day's counts, and the band on a picked case reads "Picked for auto-close review" (no
+  longer "at random"), true for both, so a reviewer cannot tell why a case was picked. An
+  earlier build that re-saves the ledger drops the reason.
 
 - **The sign-in page is back to its Round 15 design** (Round 17, R17-SIGN), at the
   operator's ask: one white slab on a warm neutral canvas (near-black on charcoal in the

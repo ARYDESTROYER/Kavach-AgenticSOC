@@ -150,4 +150,15 @@ export interface AutoCloseReviewMetrics {
   ledger_complete: boolean;
   statement: string;
   generated_at: string;
+  /**
+   * Round 17: the reviews runbook trials asked for in the window, kept out of every figure
+   * above ("not counted here"). Count and reviewed only; absent from an older server.
+   */
+  trial_requested?: ReviewTrialRequested;
+}
+
+/** Round 17: the reviews runbook trials asked for (blind, counted apart from the random sample). */
+export interface ReviewTrialRequested {
+  count: number;
+  reviewed: number;
 }
