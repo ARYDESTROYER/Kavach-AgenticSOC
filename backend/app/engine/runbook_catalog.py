@@ -58,7 +58,7 @@ import re
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Literal, Mapping
+from typing import Any, Callable, Collection, Iterable, Literal, Mapping
 
 from fastapi.responses import JSONResponse
 
@@ -764,13 +764,20 @@ def validation(defn: RunbookDefinition, parse_issues: Iterable[RunbookIssue] = (
                              prompt_budget=int(prompt_budget))
 
 
+def _builtin_fallback(runbook_id: str) -> bool:
+    item = builtin_runbook(runbook_id)
+    return item is not None and bool(item.definition.applies_when.always)
+
+
 def apply_guidance_budget(summaries: Iterable[RunbookSummary], live_chars: Mapping[str, int],
-                          budget: int) -> None:
+                          budget: int, fallback_ids: Collection[str] = frozenset()) -> None:
     """Mark each library row with its live version's investigator rendering length and
     whether it is over ``budget`` (Round 17): such a runbook guides people only.
     ``live_chars`` maps an operator runbook id to its live version's ``prompt_chars``
     (a built-in row already carries its own). A row without a live version is never
-    marked."""
+    marked, and neither is a fallback (Applies when: always, ``fallback_ids`` for the
+    operator runbooks): the investigator is never given a fallback, at any length, so
+    its length is never the reason."""
     for summary in summaries:
         if summary.live_version is None or summary.state != "published":
             summary.prompt_chars = None
@@ -779,21 +786,29 @@ def apply_guidance_budget(summaries: Iterable[RunbookSummary], live_chars: Mappi
         if summary.origin != "builtin":
             chars = live_chars.get(summary.id)
             summary.prompt_chars = int(chars) if chars is not None else None
-        summary.over_guidance_budget = summary.prompt_chars is not None and summary.prompt_chars > int(budget)
+            fallback = summary.id in fallback_ids
+        else:
+            fallback = _builtin_fallback(summary.id)
+        summary.over_guidance_budget = (
+            not fallback and summary.prompt_chars is not None and summary.prompt_chars > int(budget)
+        )
 
 
 def guidance_over_budget(snap: "CatalogSnapshot", live_chars: Mapping[str, int],
-                         budget: int) -> RunbookGuidanceOverBudget:
+                         budget: int, fallback_ids: Collection[str] = frozenset()) -> RunbookGuidanceOverBudget:
     """The Published runbooks the investigator would not be given at ``budget`` (Round
     17): every live operator version and every built-in no Published copy replaces
-    whose investigator rendering is longer than ``budget``. Counted from the stored
-    ``prompt_chars``; nothing is rendered or written."""
+    whose investigator rendering is longer than ``budget``, a fallback aside (Applies
+    when: always, ``fallback_ids`` for the operator runbooks; the investigator is never
+    given one at any length). Counted from the stored ``prompt_chars``; nothing is
+    rendered or written."""
     over: list[str] = []
     for item in snap.builtins:
-        if item.id not in snap.replaced_by and int(item.prompt_chars) > int(budget):
+        if (item.id not in snap.replaced_by and not item.definition.applies_when.always
+                and int(item.prompt_chars) > int(budget)):
             over.append(item.id)
     for row in snap.rows:
-        if row.id in BUILTIN_RUNBOOK_IDS or row.live_version is None:
+        if row.id in BUILTIN_RUNBOOK_IDS or row.live_version is None or row.id in fallback_ids:
             continue
         chars = live_chars.get(row.id)
         if chars is not None and int(chars) > int(budget):

@@ -110,6 +110,63 @@ describe('Counter', () => {
   });
 });
 
+describe('switching to another step reuses the counters without announcing', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function announcements(): string[] {
+    return Array.from(document.querySelectorAll('[data-counter-announcement]'))
+      .map((el) => el.textContent ?? '')
+      .filter(Boolean);
+  }
+
+  it('says nothing when a step whose fields are at nine tenths or more is selected, then speaks for typing', () => {
+    const defn = makeDefinition();
+    const short = defn.steps.find((s) => s.kind === 'check')!;
+    const long = {
+      ...short,
+      id: 'long-check',
+      title: `${'Q'.repeat(149)}?`,
+      focus: 'f'.repeat(2_900),
+      escalate_if: 'e'.repeat(2_800),
+      benign_if: 'b'.repeat(2_950),
+      instructions: 'i'.repeat(19_000),
+    };
+    const both = { ...defn, steps: [...defn.steps, long] };
+    const form = (step: typeof short) => (
+      <TooltipProvider>
+        <StepForm defn={both} step={step} number={1} readOnly={false} issues={[]} onChange={vi.fn()} onTouch={vi.fn()} canTest={false} testCases={[]} />
+      </TooltipProvider>
+    );
+    const { rerender } = render(form(short));
+    act(() => {
+      vi.advanceTimersByTime(COUNTER_ANNOUNCE_DELAY_MS * 2);
+    });
+    // The editor selects the long step: the same form, the same counters, new text.
+    rerender(form(long));
+    act(() => {
+      vi.advanceTimersByTime(COUNTER_ANNOUNCE_DELAY_MS * 2);
+    });
+    expect(announcements()).toEqual([]);
+    // Typing in the selected step still announces, once it stops.
+    rerender(form({ ...long, focus: 'f'.repeat(2_950) }));
+    act(() => {
+      vi.advanceTimersByTime(COUNTER_ANNOUNCE_DELAY_MS);
+    });
+    expect(announcements()).toEqual(['2,950 of 3,000 characters.']);
+    // Back to the short step: the last field's words go, and nothing new is said.
+    rerender(form(short));
+    act(() => {
+      vi.advanceTimersByTime(COUNTER_ANNOUNCE_DELAY_MS * 2);
+    });
+    expect(announcements()).toEqual([]);
+  });
+});
+
 describe('the runbook forms wire the hint to each counted field', () => {
   it('describes every counted detail and step field by its limit', async () => {
     const defn = makeDefinition();

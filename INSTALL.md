@@ -791,7 +791,7 @@ See [Users and RBAC](docs/administration/users-rbac.md) and
 | **Role-based access** | Off by default, so every signed-in account counts as Super admin. Turn it on as in [Accounts and roles](#accounts-and-roles) step 1, then check that **Settings → Security & access → Single sign-on & policy** shows **Role-based access** as **Enforced** |
 | **MFA** | Each person enrols in **Settings → Account → Security & two-factor**. Require it per account in the user dialog. The environment administrator can never enrol ([Accounts and roles](#accounts-and-roles) step 2) |
 | **Stable secrets** | Keep `TLSOC_AUTH_JWT_SECRET` (and `TLSOC_MFA_OBFUSCATION_KEY` if set) unchanged across restarts, outside Git, in a protected secret backup |
-| **TLS at a trusted ingress** | Put a TLS-terminating reverse proxy in front of port 8080 (example below). It must accept request bodies of at least 3 MiB for case screenshots. The Console itself serves plain HTTP |
+| **TLS at a trusted ingress** | Put a TLS-terminating reverse proxy in front of port 8080 (example below). It must accept request bodies of at least 5 MiB: a runbook draft save or import is one request of up to 5 MiB and a case screenshot one of up to 3 MiB. The Console itself serves plain HTTP |
 | **Secure cookies** | With TLS in place, set `TLSOC_AUTH_COOKIE_SECURE=true` in `.env` and run `./scripts/agentic-soc-compose.sh up --detach` (with your `-f` files, if any) |
 | **Restrict ports** | Allow port 8080 only from your ingress. Port 8088 is published for direct API access and HTTP push senders: firewall it to the hosts that need it, or block it. PostgreSQL and Redis are not published |
 | **Client addresses in the audit log** | The audit log trusts `X-Forwarded-For` only from proxies in `TRUSTED_PROXIES` (default `tlsoc-webui`). To record real client addresses behind your ingress, add it through an [override file](#use-an-override-file-for-local-changes) (see [`DEPLOY.md`](DEPLOY.md) section 3.2) |
@@ -806,9 +806,10 @@ See [Users and RBAC](docs/administration/users-rbac.md) and
 
 This mirrors the bundled proxy's settings: the live event stream (`/api/events`) and the chat
 stream (`/api/chat/stream`) must not be buffered, investigations can hold a request open for
-minutes, and a case screenshot is uploaded as one request of up to 3 MiB, above nginx's 1 MiB
-default body limit (without `client_max_body_size`, uploads fail with HTTP 413). Replace the
-host name and certificate paths with yours.
+minutes, a runbook draft save or import carries the whole runbook in one request of up to
+5 MiB, and a case screenshot is uploaded as one request of up to 3 MiB, both above nginx's
+1 MiB default body limit (without `client_max_body_size`, they fail with HTTP 413). Replace
+the host name and certificate paths with yours.
 
 ```nginx
 server {
@@ -816,7 +817,7 @@ server {
     server_name soc.example.com;
     ssl_certificate     /etc/ssl/soc.example.com/fullchain.pem;
     ssl_certificate_key /etc/ssl/soc.example.com/privkey.pem;
-    client_max_body_size 3m;        # case screenshot uploads (the bundled proxy allows 3 MiB)
+    client_max_body_size 5m;        # runbook saves and imports (up to 5 MiB) and case screenshots (up to 3 MiB), as the bundled proxy allows
 
     location / {
         proxy_pass http://127.0.0.1:8080;

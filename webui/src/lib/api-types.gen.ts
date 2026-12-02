@@ -7767,10 +7767,10 @@ export interface components {
          * @description When a runbook applies to a case. Every present criterion is any-of; all
          *     present criteria must match. ``always`` marks only the Generic incident fallback
          *     (the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``
-         *     at most 50 values of 1 to 256 characters; ``mitre`` at most 50 ``T####`` or
-         *     ``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 20
+         *     at most 500 values of 1 to 2,560 characters; ``mitre`` at most 500 ``T####`` or
+         *     ``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 200
          *     source ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``
-         *     values; ``any_tags`` at most 20 tags of at most 64 characters.
+         *     values; ``any_tags`` at most 200 tags of at most 640 characters.
          */
         AppliesWhen: {
             /**
@@ -13911,8 +13911,8 @@ export interface components {
          * @description A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:
          *     a version is metadata of the stored document (``RunbookVersionDoc.version``) and
          *     of a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least
-         *     one step; ``steps`` holds 1 to 40. ``references`` are https links only, at most
-         *     10. ``review_every_days`` defaults to 180 (E6).
+         *     one step; ``steps`` holds 1 to 400. ``references`` are https links only, at most
+         *     100. ``review_every_days`` defaults to 180 (E6).
          */
         RunbookDefinition: {
             applies_when?: components["schemas"]["AppliesWhen"];

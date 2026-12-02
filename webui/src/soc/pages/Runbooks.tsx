@@ -940,6 +940,14 @@ function RunbookLibraryView({
                   key={r.id}
                   title={r.title}
                   description={`${ORIGIN_LABEL[r.origin]} · ${stateText(r)} · ${stepsText(r)}`}
+                  // Round 17: the people-only flag, on its own line (the description truncates).
+                  status={
+                    r.state === 'published' && r.over_guidance_budget ? (
+                      <StatusDot tone="neutral" wrap data-guidance-flag="">
+                        {PEOPLE_ONLY_GUIDANCE_TEXT}
+                      </StatusDot>
+                    ) : undefined
+                  }
                   href={pageHash('runbooks', { id: r.id })}
                 />
               ))}

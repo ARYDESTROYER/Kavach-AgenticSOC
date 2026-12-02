@@ -11,6 +11,7 @@ the bounded runbook projection the knowledge base embeds.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 from typing import Any
@@ -215,12 +216,43 @@ def test_the_seeded_and_live_demo_investigator_agree_at_every_setting(budget: in
         assert (seeded.id, seeded.version) == (live.runbook_id, live.version)
 
 
-def test_the_demo_sandbox_preferences_carry_the_operator_setting() -> None:
+async def test_the_demo_sandbox_follows_the_operator_setting_after_its_own_settings_write() -> None:
+    """The Demo sandbox keeps its own settings snapshot once something in it writes
+    settings (the Demo tuner's auto-apply, a Demo-scope settings save). The runbook
+    settings are real settings (``PUT /api/settings`` writes them, Demo Mode or not), so
+    the sandbox reads them live: the Demo investigator, the library flag and the
+    ``prompt_budget`` every reader gets agree on the limit at every moment."""
+    from types import SimpleNamespace
+
+    from app.api.routes_runbooks import _guidance_budget
     from app.engine.demo_runtime import DemoStack
 
-    source = inspect.getsource(DemoStack._demo_prefs)
-    # The sandbox copy overrides named blocks; ``runbooks`` is never one of them.
-    assert '"runbooks"' not in source and "'runbooks'" not in source
+    real = {"prefs": Preferences()}
+    stack = DemoStack(C.Secrets(_env_file=None, es_store_enabled=False, redis_url=""),
+                      lambda: real["prefs"], run_id="guidance-budget")
+    assert runbook_guidance_budget(stack._demo_prefs()) == 6_000
+    await stack.mutate_execution_prefs(lambda prefs: prefs)  # the sandbox's own snapshot
+    for value in (3_000, 9_000):
+        real["prefs"] = real["prefs"].model_copy(update={
+            "runbooks": real["prefs"].runbooks.model_copy(update={"investigator_guidance_max_chars": value}),
+        })
+        demo_prefs = stack._demo_prefs()
+        assert runbook_guidance_budget(demo_prefs) == value
+        # The library reads the prefs the active pipeline uses, which agree.
+        state = SimpleNamespace(prefs=real["prefs"], execution_prefs=demo_prefs)
+        assert _guidance_budget(state) == value
+    # The rest of the sandbox snapshot stays the sandbox's.
+    assert stack._prefs_override is not None
+
+
+def test_the_library_reads_the_limit_from_the_active_pipelines_prefs() -> None:
+    from types import SimpleNamespace
+
+    from app.api.routes_runbooks import _guidance_budget
+
+    state = SimpleNamespace(prefs=_prefs(3_000), execution_prefs=_prefs(12_000))
+    assert _guidance_budget(state) == 12_000
+    assert _guidance_budget(SimpleNamespace(prefs=_prefs(4_000))) == 4_000
 
 
 def test_the_validation_response_reports_the_limit_in_force() -> None:
@@ -323,6 +355,36 @@ def test_the_settings_preview_counts_the_published_runbooks_over_an_entered_valu
         assert ids == ["g-5000", "g-9000"]
         for bad in (2_999, 30_001, "x"):
             assert client.get(f"/api/runbooks?guidance_budget={bad}").status_code == 422
+
+
+def test_a_fallback_runbook_is_never_flagged_as_too_long() -> None:
+    """A fallback (Applies when: always) is a checklist for people: the investigator is
+    never given one, at any length (it is tier 0, ``GUIDANCE_FALLBACK``). So its length
+    is never the reason, and the library, the runbook page and the Settings count leave
+    it out of the people-only flag, whatever the limit."""
+    long = RM.normalise_definition(_guidance_runbook(7_000, runbook_id="my-fallback").model_copy(
+        update={"applies_when": AppliesWhen(always=True)}))
+    assert RM.validate_runbook(long) == [] and RM.prompt_chars(long, 1) > 6_000
+    # The investigator never reads it, whatever the limit.
+    for budget in (6_000, 30_000):
+        guidance = select_investigator_runbook(_cluster(), _prefs(budget), _catalog(long))
+        assert guidance.status == I.GUIDANCE_FALLBACK and not guidance.selected
+    box: dict[str, Any] = {}
+    with TestClient(make_app(box)) as client:
+        _create(client, long)
+        publish(client, "my-fallback")
+        library = client.get("/api/runbooks").json()
+        row = {r["id"]: r for r in library["runbooks"]}["my-fallback"]
+        assert row["over_guidance_budget"] is False
+        assert "my-fallback" not in library["over_guidance_budget"]["runbook_ids"]
+        assert library["over_guidance_budget"]["count"] == 0
+        assert client.get("/api/runbooks?guidance_budget=3000").json()["over_guidance_budget"]["count"] == 0
+        assert client.get("/api/runbooks/my-fallback").json()["summary"]["over_guidance_budget"] is False
+    # The built-in Generic incident is a fallback too; it is never counted at any limit.
+    generic = RM.builtin_runbook("generic-incident")
+    assert generic is not None and generic.definition.applies_when.always
+    snap = catalog.CatalogSnapshot(rows=[], builtins=(generic,), replaced_by={})
+    assert catalog.guidance_over_budget(snap, {}, 1).count == 0
 
 
 def test_a_built_in_replaced_by_its_published_copy_is_counted_once() -> None:
@@ -537,18 +599,37 @@ async def test_a_case_written_before_the_summary_existed_is_read_once_then_summa
 
 
 async def test_a_pending_summary_falls_back_to_the_case_document() -> None:
-    """A write that stopped between its summary and its document leaves a pending
-    summary: the read takes the document's truth and writes the summary again."""
+    """A write that stopped after its pending mark leaves the summary pending: the read
+    takes the case document's truth. A mark at the document's own revision (the case
+    write landed, its result did not) is replaced by the result then. A mark for a later
+    revision (the case write never landed) stays, because a write from another process
+    may still be landing; reads keep going to the case document until the next write."""
     kv = EsKVStore(InMemoryESClient())
     store = R.RunbookRunStore(kv)
     await store.mutate("case-p", lambda current: ([_run("case-p")], None))
     stale = _run("case-p", steps=5)
     await kv.put(RUNBOOK_RUNS_NS, R.progress_key("case-p"),
-                 R.encode_progress("case-p", 2, R._progress_of([stale]), pending=True))
+                 R.encode_progress("case-p", 1, R._progress_of([stale]), pending=True))
     progress = await store.read_progress("case-p")
     assert (progress.done, progress.total) == (1, 3)  # the document, not the pending guess
     again = R.decode_progress(await kv.get(RUNBOOK_RUNS_NS, R.progress_key("case-p")))
     assert again is not None and not again.pending and again.doc_rev == 1
+
+    await kv.put(RUNBOOK_RUNS_NS, R.progress_key("case-p"),
+                 R.encode_progress("case-p", 2, R._progress_of([stale]), pending=True))
+    progress = await store.read_progress("case-p")
+    assert (progress.done, progress.total) == (1, 3)
+    kept = R.decode_progress(await kv.get(RUNBOOK_RUNS_NS, R.progress_key("case-p")))
+    assert kept is not None and kept.pending and kept.doc_rev == 2
+    # The next write lands revision 2 and its result replaces the mark.
+    def finish(current):
+        run = current[0].model_copy(deep=True)
+        run.steps["s1"] = StepState(status="done")
+        return [run], None
+    await store.mutate("case-p", finish)
+    final = R.decode_progress(await kv.get(RUNBOOK_RUNS_NS, R.progress_key("case-p")))
+    assert final is not None and not final.pending and final.doc_rev == 2
+    assert (await store.read_progress("case-p")).done == 2
 
 
 async def test_the_progress_route_reads_a_bounded_number_of_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -566,6 +647,133 @@ async def test_the_progress_route_reads_a_bounded_number_of_bytes(monkeypatch: p
         assert (await reader.read_progress(f"case-{i}")).done == 1
     assert counting.reads == [R.progress_key(f"case-{i}") for i in range(100)]
     assert counting.read_bytes < 100 * 1_000, counting.read_bytes
+
+
+def _steps_done(runs: Any) -> int:
+    return sum(1 for state in runs[0].steps.values() if state.status == "done") if runs else 0
+
+
+def _counted_run(case_id: str, done: int) -> RunbookRun:
+    """A four-step run with ``done`` steps done."""
+    defn = RunbookDefinition(id="progress-rb", title="Progress", summary="Steps.", phases=["triage"],
+                             steps=[RunbookStep(id=f"s{i}", phase="triage", kind="check", title="Real?")
+                                    for i in range(4)])
+    run = RunbookRun(run_id=f"run-{case_id}", case_id=case_id, runbook_id="progress-rb", version=1,
+                     title="Progress", snapshot=defn, attached_by="rule")
+    for i in range(done):
+        run.steps[f"s{i}"] = StepState(status="done")
+    return run
+
+
+class _SummaryKV:
+    """Wraps a KV and steers the writes of progress summaries: ``hold`` delays the
+    first result (non-pending) summary until the event is set; ``fail`` refuses the
+    summary writes it names (``"all"``, ``"result"``)."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+        self.hold: asyncio.Event | None = None
+        self.fail: str | None = None
+
+    async def _gate(self, key: str, doc: dict[str, Any]) -> None:
+        if not key.startswith(R.RUNBOOK_RUNS_PROGRESS_KEY_PREFIX):
+            return
+        summary = R.decode_progress(doc)
+        result = summary is not None and not summary.pending
+        if self.fail == "all" or (self.fail == "result" and result):
+            raise RuntimeError("the progress summary write failed")
+        if self.hold is not None and result:
+            gate, self.hold = self.hold, None
+            await gate.wait()
+
+    async def put_strict(self, namespace: str, key: str, doc: dict[str, Any]) -> None:
+        await self._gate(key, doc)
+        await self.inner.put_strict(namespace, key, doc)
+
+    async def put_if_strict(self, namespace: str, key: str, doc: dict[str, Any], expected_rev: int) -> bool:
+        await self._gate(key, doc)
+        return await self.inner.put_if_strict(namespace, key, doc, expected_rev)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+
+async def test_a_late_result_from_another_process_never_replaces_a_newer_summary() -> None:
+    """Two processes on one KV: A's case write lands, its result summary is delayed
+    past B's whole later write. The queue chip must show B's state, never A's."""
+    kv = EsKVStore(InMemoryESClient())
+    await R.RunbookRunStore(kv).mutate("case-x", lambda current: ([_counted_run("case-x", 0)], None))
+    slow = _SummaryKV(kv)
+    slow.hold = asyncio.Event()
+    gate = slow.hold
+    a, b = R.RunbookRunStore(slow), R.RunbookRunStore(kv)
+    task = asyncio.create_task(a.mutate("case-x", lambda current: ([_counted_run("case-x", 1)], None)))
+    for _ in range(50):
+        await asyncio.sleep(0)
+        if (await b.get("case-x")).revision == 2:
+            break
+    assert (await b.get("case-x")).revision == 2  # A's case document landed; its result waits
+    await b.mutate("case-x", lambda current: ([_counted_run("case-x", 3)], None))
+    gate.set()
+    await task
+    truth = R.RunbookRunStore(kv)
+    case = await truth.get("case-x")
+    assert case.revision == 3 and _steps_done(case.runs) == 3
+    assert (await truth.read_progress("case-x")).done == _steps_done(case.runs)
+
+
+async def test_a_run_write_whose_summaries_fail_never_leaves_an_older_result_trusted() -> None:
+    """One process: every summary write of one run write fails. Either the run write
+    stops before the case document changes, or the reader is sent to the case
+    document: the chip always shows what the case document holds."""
+    kv = _SummaryKV(EsKVStore(InMemoryESClient()))
+    store = R.RunbookRunStore(kv)
+    await store.mutate("case-y", lambda current: ([_counted_run("case-y", 1)], None))
+    kv.fail = "all"
+    try:
+        await store.mutate("case-y", lambda current: ([_counted_run("case-y", 3)], None))
+    except R.RunbookStoreUnavailable:
+        pass  # the pending mark could not be stored, so the case document was not written
+    kv.fail = None
+    case = await store.get("case-y")
+    assert (await store.read_progress("case-y")).done == _steps_done(case.runs)
+    # Only the result fails: the case document lands, the pending mark sends the reader there.
+    kv.fail = "result"
+    await store.mutate("case-y", lambda current: ([_counted_run("case-y", 4)], None))
+    kv.fail = None
+    case = await store.get("case-y")
+    assert _steps_done(case.runs) == 4
+    assert (await store.read_progress("case-y")).done == 4
+
+
+async def test_a_deleted_case_never_keeps_its_earlier_progress() -> None:
+    """Deleting a case's runs whose result summary fails still clears the chip: the
+    pending mark goes first, so the reader finds the tombstone."""
+    kv = _SummaryKV(EsKVStore(InMemoryESClient()))
+    store = R.RunbookRunStore(kv)
+    await store.mutate("case-z", lambda current: ([_counted_run("case-z", 2)], None))
+    kv.fail = "result"
+    assert await store.delete_case("case-z")
+    kv.fail = None
+    assert (await store.get("case-z")).runs == ()
+    assert await store.read_progress("case-z") is None
+
+
+async def test_summary_writes_never_go_back() -> None:
+    """A summary of an earlier case revision, or a pending mark at the revision a
+    result already describes, never replaces what is stored."""
+    kv = EsKVStore(InMemoryESClient())
+    store = R.RunbookRunStore(kv)
+    await store.mutate("case-m", lambda current: ([_counted_run("case-m", 2)], None))
+    stale = R._progress_of([_counted_run("case-m", 0)])
+    await store._put_summary("case-m", R.encode_progress("case-m", 0, stale))
+    await store._put_summary("case-m", R.encode_progress("case-m", 1, stale, pending=True))
+    summary = R.decode_progress(await kv.get(RUNBOOK_RUNS_NS, R.progress_key("case-m")))
+    assert (summary.doc_rev, summary.pending, summary.progress.done) == (1, False, 2)
+    newer = R._progress_of([_counted_run("case-m", 3)])
+    await store._put_summary("case-m", R.encode_progress("case-m", 2, newer, pending=True))
+    summary = R.decode_progress(await kv.get(RUNBOOK_RUNS_NS, R.progress_key("case-m")))
+    assert (summary.doc_rev, summary.pending) == (2, True)
 
 
 def test_the_progress_route_reads_summaries() -> None:

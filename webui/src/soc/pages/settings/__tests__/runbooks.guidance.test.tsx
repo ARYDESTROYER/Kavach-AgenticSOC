@@ -105,6 +105,18 @@ describe('the investigator guidance limit', () => {
     expect(lastPatch().investigator_guidance_max_chars).toBe(30_000);
   });
 
+  it('stores only a whole number, as the server accepts', () => {
+    const { lastPatch } = renderSection();
+    const field = screen.getByLabelText('Investigator guidance limit') as HTMLInputElement;
+    for (const [typed, stored] of [['4500.5', 4_501], ['4500.4', 4_500], ['29999.9', 30_000]] as const) {
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: typed } });
+      fireEvent.blur(field);
+      expect(lastPatch().investigator_guidance_max_chars).toBe(stored);
+      expect(Number.isInteger(lastPatch().investigator_guidance_max_chars)).toBe(true);
+    }
+  });
+
   it('is disabled with the guidance switch off, and with Runbooks off', () => {
     const { unmount } = renderSection({ investigator_guidance: false });
     expect(screen.getByLabelText('Investigator guidance limit')).toBeDisabled();

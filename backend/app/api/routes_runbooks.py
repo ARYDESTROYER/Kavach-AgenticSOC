@@ -492,8 +492,11 @@ async def _detail(state: AppState, viewer: _Viewer, runbook_id: str,
             raise _http(err) from err
     # Round 17: the limit in force, so every reader's meter and flag use it.
     out.prompt_budget = budget
+    # A fallback (Applies when: always) is never given to the investigator at any
+    # length, so its length is never the reason and it is never flagged.
     out.summary.over_guidance_budget = (
-        out.live is not None and int(out.live.prompt_chars) > budget
+        out.live is not None and not out.live.definition.applies_when.always
+        and int(out.live.prompt_chars) > budget
     )
     return out
 
@@ -642,22 +645,28 @@ def _review_default(state: AppState) -> int:
 
 def _guidance_budget(state: AppState) -> int:
     """The investigator guidance limit in force (``runbooks.investigator_guidance_max_chars``,
-    Round 17), read at run time from the operator's settings. The Demo pipeline's
-    settings copy the same ``runbooks`` block, so the library and the Demo investigator
-    agree."""
-    return runbook_guidance_budget(getattr(state, "prefs", None))
+    Round 17), read at run time from the settings the active pipeline runs on
+    (``execution_prefs``: the real settings, or while Demo Mode is on the Demo sandbox's,
+    whose ``runbooks`` block is always the live real one, ``DemoStack._demo_prefs``), so
+    the library, the runbook page and the investigator that runs agree."""
+    prefs = getattr(state, "execution_prefs", None)
+    return runbook_guidance_budget(prefs if prefs is not None else getattr(state, "prefs", None))
 
 
-async def _live_prompt_chars(state: AppState) -> dict[str, int]:
-    """Each Published operator runbook's live investigator rendering length, from the
-    store's cached published catalog (one read per library change). Fail-soft: an
-    unreadable library gives an empty map, so the rows carry no length and no flag."""
+async def _live_prompt_chars(state: AppState) -> tuple[dict[str, int], frozenset[str]]:
+    """Each Published operator runbook's live investigator rendering length, and the ids
+    whose live version is a fallback (Applies when: always, never given to the
+    investigator, so never flagged for its length), from the store's cached published
+    catalog (one read per library change). Fail-soft: an unreadable library gives
+    nothing, so the rows carry no length and no flag."""
     try:
         published = await state.runbook_library.published_catalog()
     except Exception as exc:  # noqa: BLE001 - the flags degrade alone
         logger.warning("runbook guidance lengths not read: %s", exc)
-        return {}
-    return {item.runbook.id: int(item.live.prompt_chars) for item in published}
+        return {}, frozenset()
+    chars = {item.runbook.id: int(item.live.prompt_chars) for item in published}
+    fallback = frozenset(item.runbook.id for item in published if item.live.definition.applies_when.always)
+    return chars, fallback
 
 
 # --------------------------------------------------------------------------- #
@@ -707,11 +716,11 @@ async def list_runbooks(
     )
     library.migrated_procedures = await _migrated_procedures(state, snap, viewer)
     budget = _guidance_budget(state)
-    live_chars = await _live_prompt_chars(state)
-    catalog.apply_guidance_budget(library.runbooks, live_chars, budget)
+    live_chars, fallback_ids = await _live_prompt_chars(state)
+    catalog.apply_guidance_budget(library.runbooks, live_chars, budget, fallback_ids)
     library.prompt_budget = budget
     library.over_guidance_budget = catalog.guidance_over_budget(
-        snap, live_chars, guidance_budget if guidance_budget is not None else budget,
+        snap, live_chars, guidance_budget if guidance_budget is not None else budget, fallback_ids,
     )
     return library
 

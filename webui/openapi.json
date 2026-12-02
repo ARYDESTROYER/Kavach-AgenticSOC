@@ -195,7 +195,7 @@
         "type": "object"
       },
       "AppliesWhen": {
-        "description": "When a runbook applies to a case. Every present criterion is any-of; all\npresent criteria must match. ``always`` marks only the Generic incident fallback\n(the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``\nat most 50 values of 1 to 256 characters; ``mitre`` at most 50 ``T####`` or\n``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 20\nsource ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``\nvalues; ``any_tags`` at most 20 tags of at most 64 characters.",
+        "description": "When a runbook applies to a case. Every present criterion is any-of; all\npresent criteria must match. ``always`` marks only the Generic incident fallback\n(the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``\nat most 500 values of 1 to 2,560 characters; ``mitre`` at most 500 ``T####`` or\n``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 200\nsource ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``\nvalues; ``any_tags`` at most 200 tags of at most 640 characters.",
         "properties": {
           "always": {
             "default": false,
@@ -13051,7 +13051,7 @@
         "type": "object"
       },
       "RunbookDefinition": {
-        "description": "A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:\na version is metadata of the stored document (``RunbookVersionDoc.version``) and\nof a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least\none step; ``steps`` holds 1 to 40. ``references`` are https links only, at most\n10. ``review_every_days`` defaults to 180 (E6).",
+        "description": "A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:\na version is metadata of the stored document (``RunbookVersionDoc.version``) and\nof a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least\none step; ``steps`` holds 1 to 400. ``references`` are https links only, at most\n100. ``review_every_days`` defaults to 180 (E6).",
         "properties": {
           "applies_when": {
             "$ref": "#/components/schemas/AppliesWhen"

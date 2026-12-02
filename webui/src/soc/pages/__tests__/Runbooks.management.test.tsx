@@ -176,6 +176,41 @@ describe('Runbooks library', () => {
     expect(PEOPLE_ONLY_GUIDANCE_TEXT).toBe('Too long for the AI investigator: people only');
   });
 
+  it('flags it on a phone too, on its own line under the row (Round 17)', async () => {
+    const long = makeSummary({
+      id: 'long-one', title: 'Long one', state: 'published', draft_version: null, live_version: 2,
+      prompt_chars: 7_819, over_guidance_budget: true,
+    });
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, long], migration: null, prompt_budget: 6_000 });
+    const realMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: /max-width:\s*767px/.test(query),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderPage();
+      const list = await screen.findByRole('list', { name: 'Runbooks' });
+      expect(screen.queryByRole('table', { name: 'Runbooks' })).toBeNull();
+      // ListRow places one copy for a phone (under the description) and one for wider
+      // screens; CSS shows one at a time. Both belong to the long runbook's row only.
+      const flags = within(list).getAllByText(PEOPLE_ONLY_GUIDANCE_TEXT);
+      expect(flags.length).toBeGreaterThan(0);
+      for (const flag of flags) {
+        expect(flag.closest('li')).toHaveTextContent('Long one');
+        expect(flag.closest('[data-guidance-flag]')).not.toBeNull();
+      }
+      expect(flags.some((flag) => flag.closest('.sm\\:hidden'))).toBe(true);
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
+  });
+
   it('filters by search and state, and clears back to the full list', async () => {
     renderPage();
     await screen.findByText('Phishing triage');

@@ -9,13 +9,19 @@ Storage shape (KV only: no new index, table or migration, #12). Namespace
   which kept lookup tables at most :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` (5 MiB).
 * ``progress:<case_id>``: the case's progress summary (Round 17), a few hundred bytes
   under ``runbook_progress_json``: ``{doc_rev, progress, pending}``, written beside the
-  case document on every run write (``pending`` first, then the result), so
-  ``POST /api/runbooks/progress`` reads 100 small summaries instead of up to 100 run
-  documents of up to 10 MiB each. A missing or pending summary (a case written before
-  this change, or a write that stopped between the two) falls back to the case
-  document once and is written then. After a rollback, a version that does not write
-  summaries can leave one behind its case until that case's runbook changes again (a
-  progress chip is advisory; the run itself is read from the case document).
+  case document on every run write, so ``POST /api/runbooks/progress`` reads 100 small
+  summaries instead of up to 100 run documents of up to 10 MiB each. The summary has its
+  own ``_rev`` and every write of it is a compare-and-set that never goes back: a lower
+  ``doc_rev`` never replaces a higher one, and at an equal ``doc_rev`` the result beats
+  the pending mark. A run write stores the pending mark (strictly: a mark that cannot be
+  stored stops the write before the case document changes), then the case document,
+  then the result (best effort). So a landed case write always leaves either a pending
+  mark, which sends the reader to the case document, or its own or a newer result. A
+  missing or pending summary (a case written before this change, or a write that stopped
+  between the two) falls back to the case document and is written then. After a
+  rollback, a version that does not write summaries can leave one behind its case until
+  that case's runbook changes again (a progress chip is advisory; the run itself is read
+  from the case document).
 * ``ledger:<yyyy-mm>``: one compact row per run (:class:`RunbookLedgerRow`), keyed
   on the UTC month the run STARTED, written only on run-level transitions (attach,
   complete, abandon, version switch). At most
@@ -610,15 +616,40 @@ class RunbookRunStore:
         return CaseRuns(case_id=case_id, runs=decode_case(doc), revision=_rev(doc))
 
     # ----- progress summaries (Round 17) ----------------------------------- #
-    async def _put_summary(self, case_id: str, doc: dict[str, Any]) -> None:
-        """Write a progress summary, best effort: a summary that could not be written
-        is logged; the reader falls back to the case document when it finds none, or
-        a pending one."""
-        writer = getattr(self._kv, "put_strict", None) or self._kv.put
+    async def _put_summary(self, case_id: str, doc: dict[str, Any], *, strict: bool = False) -> None:
+        """Write a progress summary by compare-and-set, never going back: a stored
+        summary that describes a later case revision, or the same revision's result
+        when ``doc`` is its pending mark, is kept and ``doc`` is not written. A lost race
+        is retried on a fresh read. ``strict`` (the pending mark before a case write)
+        raises :class:`RunbookStoreUnavailable` when the summary cannot be stored, so the
+        case document is not written either; otherwise (a result) a failure is logged
+        and the reader falls back to the case document for as long as the pending mark
+        stays."""
+        new = decode_progress(doc)
+        if new is None:
+            return
+        key = progress_key(case_id)
         try:
-            await writer(RUNBOOK_RUNS_NS, progress_key(case_id), doc)
-        except Exception as exc:  # noqa: BLE001 - a summary is advisory
+            for _attempt in range(CAS_RETRIES + 1):
+                stored_doc = await self._get(key)
+                stored = decode_progress(stored_doc)
+                if stored is not None and (
+                    stored.doc_rev > new.doc_rev
+                    or (stored.doc_rev == new.doc_rev and (new.pending or not stored.pending))
+                ):
+                    return  # the stored summary is as new or newer
+                attempt = dict(doc)
+                attempt[REV_FIELD] = _rev(stored_doc) + 1
+                if await self._put_if(key, attempt, _rev(stored_doc)):
+                    return
+        except RunbookStoreUnavailable as exc:
+            if strict:
+                raise
             logger.info("runbook progress summary for %s not written: %s", case_id[:80], exc)
+            return
+        if strict:
+            raise RunbookStoreUnavailable("This case's runbook changed too quickly; try again.")
+        logger.info("runbook progress summary for %s not written: lost every race", case_id[:80])
 
     async def read_progress(self, case_id: str) -> RunbookProgress | None:
         """The case's progress for the queue chip (``POST /api/runbooks/progress``):
@@ -689,9 +720,11 @@ class RunbookRunStore:
                 if _bytes(proposed) > RUNBOOK_CASE_DOC_MAX_BYTES:
                     raise RunDocumentFull("size")
                 # The progress summary says a write is in flight first, so a reader that
-                # meets it between the two writes reads the case document instead.
+                # meets it between the two writes reads the case document instead. The
+                # mark must be stored (or a newer summary must be there) before the case
+                # document changes; otherwise an older result would be trusted.
                 await self._put_summary(case_id, encode_progress(
-                    case_id, revision + 1, _progress_of(proposed_runs), pending=True))
+                    case_id, revision + 1, _progress_of(proposed_runs), pending=True), strict=True)
                 if await self._put_if(case_key(case_id), proposed, revision):
                     await self._put_summary(case_id, encode_progress(
                         case_id, revision + 1, _progress_of(proposed_runs)))
@@ -777,6 +810,8 @@ class RunbookRunStore:
                     CASE_FIELD: stored_case_label(case_id), DELETED_FIELD: True, RUNS_FIELD: None,
                     REV_FIELD: revision + 1,
                 }
+                await self._put_summary(case_id, encode_progress(
+                    case_id, revision + 1, None, pending=True), strict=True)
                 if await self._put_if(case_key(case_id), tomb, revision):
                     await self._put_summary(case_id, encode_progress(case_id, revision + 1, None))
                     return True

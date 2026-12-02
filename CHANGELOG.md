@@ -34,8 +34,10 @@ History is reconstructed from `git log`.
   Investigator guidance limit): 6,000 characters by default, 3,000 to 30,000, repaired on
   load and refused with `422` on an out-of-range write. A Published version over it guides
   people only: the investigator is not given it (never part of it), and the editor's meter,
-  the library row and the runbook's page say so ("Too long for the AI investigator: people
-  only"). Settings counts the Published runbooks over the value entered
+  the library row (on a phone too) and the runbook's page say so ("Too long for the AI
+  investigator: people only"); a fallback runbook, which the investigator is never given at
+  any length, is never flagged for it. Settings counts the Published runbooks over the value
+  entered
   (`GET /api/runbooks?guidance_budget=`); the library and each runbook carry
   `prompt_budget`, and each library row `prompt_chars` and `over_guidance_budget`. Every
   1,000 characters adds about 250 tokens to each investigation step: raise `caps.max_tokens`

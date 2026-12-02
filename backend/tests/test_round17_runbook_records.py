@@ -13,6 +13,7 @@ limit, 0.2.0's fixed limit in a rollback note) is worded so these patterns never
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -200,3 +201,60 @@ def test_the_documents_name_the_guidance_limit_setting() -> None:
     assert "`runbooks.investigator_guidance_max_chars` | `6000` |" in env
     deploy = (ROOT / "DEPLOY.md").read_text(encoding="utf-8")
     assert "location ~ ^/api/runbooks(/|$)" in deploy and "client_max_body_size 5m" in deploy
+
+
+def test_the_published_runbook_schemas_state_the_limits_in_force() -> None:
+    """The model docstrings are the API schema's descriptions (``webui/openapi.json``),
+    so they must state the limits the server enforces, not 0.2.0's."""
+    from app import models as m
+
+    spec = json.loads((ROOT / "webui" / "openapi.json").read_text(encoding="utf-8"))
+    schemas = spec["components"]["schemas"]
+    for source in (schemas["AppliesWhen"]["description"], m.AppliesWhen.__doc__ or ""):
+        applies = re.sub(r"\s+", " ", source)
+        for expected in (
+            f"``rule_ids`` at most {m.RUNBOOK_APPLIES_MAX_RULES:,} values of 1 to "
+            f"{m.RUNBOOK_APPLIES_MAX_RULE_CHARS:,} characters",
+            f"``mitre`` at most {m.RUNBOOK_APPLIES_MAX_MITRE:,}",
+            f"``sources`` at most {m.RUNBOOK_APPLIES_MAX_SOURCES:,}",
+            f"``statuses`` at most {m.RUNBOOK_APPLIES_MAX_STATUSES:,}",
+            f"``any_tags`` at most {m.RUNBOOK_APPLIES_MAX_TAGS:,} tags of at most "
+            f"{m.RUNBOOK_APPLIES_MAX_TAG_CHARS:,} characters",
+        ):
+            assert expected in applies, expected
+    for source in (schemas["RunbookDefinition"]["description"], m.RunbookDefinition.__doc__ or ""):
+        definition = re.sub(r"\s+", " ", source)
+        assert f"``steps`` holds 1 to {m.RUNBOOK_MAX_STEPS:,}." in definition
+        assert f"at most {m.RUNBOOK_MAX_REFERENCES:,}." in definition
+
+
+@pytest.mark.parametrize("name", ["INSTALL.md", "DEPLOY.md", "README.md", "docs/getting-started/install.md"])
+def test_every_front_proxy_instruction_gives_runbook_writes_5_mib(name: str) -> None:
+    """A runbook draft save or import is one request of up to 5 MiB (the bundled proxy's
+    ``/api/runbooks`` location allows it): every page that tells an operator how large a
+    body their front proxy must accept says 5 MiB, and INSTALL.md's copyable nginx
+    example sets ``client_max_body_size 5m;``."""
+    text = re.sub(r"\s+", " ", (ROOT / name).read_text(encoding="utf-8"))
+    assert "client_max_body_size 5m" in text, name
+    assert not re.search(r"at least 3 MiB", text), name
+    assert "client_max_body_size 3m;" not in text, name
+    assert "the bundled proxy allows 3 MiB" not in text, name
+
+
+def test_the_reference_pages_document_the_guidance_limit_and_the_library_fields() -> None:
+    """The configuration reference (the "full tables" ENVIRONMENT.md points to) lists
+    the setting with its range and write rule, and the API reference names the library
+    query and the fields that carry the limit."""
+    config = re.sub(r"\s+", " ", (ROOT / "docs" / "reference" / "configuration.md").read_text(encoding="utf-8"))
+    row = re.search(r"\| `investigator_guidance_max_chars` \| 6,000 \|([^|]+)\|", config)
+    assert row, "configuration.md has no investigator_guidance_max_chars row"
+    assert "3,000 to 30,000" in row.group(1) and "caps.max_tokens" in row.group(1)
+    assert "outside 3,000 to 30,000 answers `422`" in config
+    rows = {
+        line.split("|")[1].strip(): line
+        for line in (ROOT / "docs" / "reference" / "api.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("| `GET /api/runbooks")
+    }
+    for name in ("`guidance_budget`", "`prompt_budget`", "`prompt_chars`", "`over_guidance_budget`"):
+        assert name in rows["`GET /api/runbooks`"], name
+    assert "`prompt_budget`" in rows["`GET /api/runbooks/{id}`"]

@@ -371,10 +371,12 @@ it which cases the policy closes automatically.
 | `require_distinct_approver` | `false` | Nobody who wrote or edited a version may publish it |
 | `step_approvals` | `false` | Honour the approver role an Action or Record step names |
 | `review_every_days_default` | 180 | Review cadence of a new operator runbook, 30 to 730 days |
+| `investigator_guidance_max_chars` | 6,000 | How many characters of a Published runbook's investigator guidance the investigator may read, 3,000 to 30,000. A version over it is published for people only and never given to the investigator (a fallback never is, at any length). Each 1,000 characters adds about 250 tokens to every investigation step, so raise `caps.max_tokens` with it. The one-shot migration and the built-ins keep the 3,000 floor |
 | `runbooks_config_version` | 1 | Internal marker of the one-time mapping below |
 
-Stored values are repaired, never rejected: a malformed switch takes its default and an
-out-of-range cadence is clamped.
+Stored values are repaired, never rejected: a malformed switch takes its default, and an
+out-of-range cadence or guidance limit is clamped. A settings write with a guidance limit
+outside 3,000 to 30,000 answers `422`.
 
 **Keys accepted from earlier versions.** A stored configuration from before Round 14 is
 mapped once, by meaning, when it is read, and then stamped:

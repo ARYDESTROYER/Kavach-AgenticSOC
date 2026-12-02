@@ -10,7 +10,10 @@
  *  - a polite live announcement of the count, made only once the text reaches nine tenths
  *    of the limit, and only after typing stops ({@link COUNTER_ANNOUNCE_DELAY_MS}): "2,560
  *    of 2,800 characters.", or "Over the limit: 2,900 of 2,800 characters." Below nine
- *    tenths, and when the field first shows, nothing is announced.
+ *    tenths, and when a field first shows, nothing is announced. The editor reuses one step
+ *    form for every step, so a counter whose control changes (another step was selected)
+ *    takes the new text as that field's opening value, not as typing, and drops the last
+ *    field's words.
  */
 import * as React from 'react';
 
@@ -52,11 +55,15 @@ export function Counter({
 }) {
   const length = (value ?? '').length;
   const [spoken, setSpoken] = React.useState('');
-  const first = React.useRef(true);
+  // The control the last length belongs to: a new one (the first render, or the editor
+  // switched to another step that reuses this counter) shows its opening value.
+  const counted = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (first.current) {
-      // The field's first value is not typing: nothing to announce.
-      first.current = false;
+    if (counted.current !== controlId) {
+      // A field newly shown is not typing: nothing to announce, and the last field's
+      // words go.
+      counted.current = controlId;
+      setSpoken('');
       return undefined;
     }
     const text = counterAnnouncement(length, max);
@@ -66,7 +73,7 @@ export function Counter({
     }
     const timer = window.setTimeout(() => setSpoken(text), COUNTER_ANNOUNCE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [length, max]);
+  }, [length, max, controlId]);
   return (
     <span className="inline-flex items-center" data-field-counter="">
       <span className={cn('text-xs tabular-nums', length > max ? 'text-critical-text' : 'text-muted-foreground')}>

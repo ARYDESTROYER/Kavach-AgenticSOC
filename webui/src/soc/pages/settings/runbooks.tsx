@@ -231,7 +231,8 @@ export function RunbooksSection({ prefs, update }: SecProps) {
                 max={RUNBOOK_GUIDANCE_CHARS_BOUNDS[1]}
                 step={1_000}
                 disabled={off || !cfg.investigator_guidance}
-                onChange={(v) => set({ investigator_guidance_max_chars: v })}
+                // The server takes a whole number only (422 otherwise): round what is typed.
+                onChange={(v) => set({ investigator_guidance_max_chars: Math.round(v) })}
               />
               <GuidanceOverCount
                 value={cfg.investigator_guidance_max_chars}
