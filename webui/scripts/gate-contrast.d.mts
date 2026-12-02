@@ -42,8 +42,12 @@ export const PANEL_HOVER_SEPARATION: number;
 export const PANEL_STEP_SEPARATION: number;
 /** The alpha of the KPI tiles' hover wash (`hover:bg-accent/30`). */
 export const KPI_HOVER_WASH_ALPHA: number;
-/** Text tokens measured on the canvas the sign-in page sits on. */
+/** The rule that holds the sign-in page's identity canvas tokens. */
+export const SIGN_IN_SCOPE: string;
+/** Text tokens measured on the sign-in page's slab and canvas. */
 export const SIGN_IN_TEXT_AXES: string[];
+/** The surfaces the sign-in text is measured on. */
+export const SIGN_IN_SURFACES: Array<{ name: string; token: string }>;
 /** The sign-in page's field edges and focus ring, with the surface each is measured on. */
 export const SIGN_IN_NON_TEXT_AXES: Array<{ name: string; fg: string; bg: string }>;
 /** The ink a selected tab or pressed tile raises its muted text to. */

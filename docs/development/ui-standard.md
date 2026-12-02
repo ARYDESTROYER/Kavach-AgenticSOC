@@ -232,10 +232,10 @@ only behind a flag.
 alpha hairline variants (`border-border/70` and the like), through the
 `--border-alpha-floor` the `border` colour carries — secondary text strengthens (and
 is never weaker than muted text), and materials turn solid with a defined bottom rule
-instead of the scroll-edge fade. The sign-in page has no rule of its own: it paints only
-Console tokens, so its hairlines and secondary text change with the rest of the Console.
-Its field edges and focus ring stay as they are, already at least 3:1 (see Identity
-surfaces).
+instead of the scroll-edge fade. The sign-in page's identity canvas re-declares its own
+neutrals, so it has its own increased-contrast block: borders and the field edge at least
+3:1 on the slab and the canvas, secondary text at least 7:1, the tile guides visibly
+stronger (see Identity surfaces).
 
 ## Page anatomy
 
@@ -2202,165 +2202,208 @@ paths, registry/deployment credentials, migration instructions, or Compose fragm
 
 ## Identity surfaces
 
-The sign-in page is one quiet column on the Console's own tokens. The form is the page.
-Round 16 (SPEC D9) replaced the earlier isolated identity canvas, its ambient tiles and
-its two gradient controls; nothing on this page has a palette of its own.
+The sign-in page is one opaque slab on an isolated identity canvas. Round 17 restored the
+Round 15 design at the operator's ask (Round 16 SPEC D9 had replaced it with a column on
+Console tokens) and kept every Round 16 behaviour: the fixed failure sentences, the inline
+field errors, the step transition, Remember me without a duration, the 44px phone targets
+and the three-button appearance group. The form is the page. Do not add a marketing hero,
+split context pane, assurance rail, trust-path diagram, decorative illustration, fake
+telemetry or repeated security claims.
 
-- **Canvas.** The page is `bg-canvas`, the same surface as the boot spinner and the
-  Console, so moving between them never changes colour. One static brand wash sits at the
-  top: `radial-gradient(60rem 28rem at 50% -8rem, hsl(var(--primary) / 0.08), transparent
-  70%)` on `.login-canvas::before`. It follows the organization accent, costs no
-  JavaScript, and is removed under `prefers-reduced-transparency: reduce` and
-  `forced-colors: active`. No slab, card, border, shadow, hero, illustration, fake
-  telemetry or repeated security claim.
-- **Column.** One column, 400px wide from the small breakpoint up and centred across the
-  viewport. It is top aligned at every width: at `max(4rem, 18dvh)` from the small
-  breakpoint up and, on phones, full width with 24px gutters at `max(4rem, 12dvh)`, in the
-  ordinary document scroll (no nested scroller). A step change or an error therefore grows
-  the page downward and never moves the heading or the field being retyped (a vertically
-  centred column shifted by half of every change). Every mode (sign-in, setup, MFA, MFA
-  enrollment, forced password change) uses the same column; taller modes grow and scroll
-  with the page. Rows sit on one 16px rhythm in every mode (`space-y-4`, a 16px gap under
-  a top alert and above the Remember me row under Continue).
-- **Hierarchy.** The organization logo, 40px tall at its own width up to 192px
-  (`object-contain`, left aligned, so a wordmark is never shrunk into a 40px square), or
-  the built-in shield (28px, `text-primary`), 32px above the heading. The page's one `h1`
-  is "Sign in to {organization}"; "Welcome back" appears only when this device remembers a
+- **Canvas.** `.login-auth-canvas` holds a fixed, login-scoped palette that is
+  independent of Console branding: light canvas, slab and muted tile `#fbfbf8`, `#fff` and
+  `#f5f4ef`; dark `#1a1a1e`, `#101013` and `#27272b`. The block re-points the Console
+  tokens (`--canvas`, `--background`, `--foreground`, `--muted-foreground`, `--border`,
+  `--input`, `--ring` and the rest), so every shared primitive on the page follows it;
+  `--primary` stays the organization accent (the mark, the setup buttons). The canvas
+  clips the drifting tiles (`overflow: clip`, `hidden` where `clip` is unknown), so they
+  never add a scroll range. Its text, field edges and ring are measured by the contrast
+  gate's sign-in pairs with the block laid over each theme (text 4.5:1 on the slab and on
+  the canvas; `--input` and `--ring` 3:1 on both), and the translucent field edge
+  (`--login-input-border` over the field fill, 3:1) by `gate-login-accents`. Increased
+  contrast (`prefers-contrast: more`) strengthens every neutral of the block, measured in
+  `foundations.test.ts`.
+- **Slab.** One borderless slab with no radius or elevation: 480px wide with a 384px
+  content measure, at least 492px tall, 48px top and side and 96px bottom insets from the
+  small breakpoint up. It is centred across the viewport, and its top sits where a centred
+  492px slab would (`max(3rem, 50dvh - 15.375rem)`), so a step change or an error grows it
+  downward and never moves the field being retyped. Below the small breakpoint it fills
+  the screen with 32px side insets, the form starting at `max(4rem, 12dvh)`, in the
+  ordinary document scroll (no nested scroller). Every mode (sign-in, setup, the code step,
+  MFA enrollment, forced password change) uses the same slab; taller modes grow.
+- **Backdrop.** `LoginAuthBackdrop`, its own chunk, loaded with the startup probes (the
+  first paint waits for it, so it never pops in; a chunk that cannot load leaves the slab
+  without tiles). Four explicit 0.5px guides align to the slab edges. Exactly four neutral
+  240px tiles reveal sparsely, dwell, move on a 1,800ms ease-in-out transition and fade
+  before their next randomized cycle; top and bottom use two horizontal endpoints, left
+  and right a two-by-two outer lattice. Only the top and bottom tiles may leave an
+  occasional warm directional trail (gold, amber, orange, vermilion or red) that retracts
+  when the move settles. The layer is pointer-inert, `aria-hidden`, below the opaque slab,
+  and absent below the small breakpoint. Under `prefers-reduced-motion: reduce` no timer
+  runs and the tiles are removed, so the guides stay as a still grid. A theme change snaps
+  the tile palette over two frames instead of cross-fading white tiles through grey. Do
+  not replace it with a gradient, glow, blurred blob or perpetual CSS drift.
+- **Hierarchy.** The organization logo, 56px tall at its own width up to 192px
+  (`object-contain`, left aligned, never squeezed into a square), or the built-in shield
+  (48px, `text-primary`), 24px above the heading. The page's one `h1` (`text-display`) is
+  "Sign in to {organization}"; "Welcome back" appears only when this device remembers a
   username; an operator `login_headline` replaces either and never stacks above a second
   `h1`. A description appears only when it carries information: the operator's
-  `login_body` or `login_subtitle` on the identity step, and the instructions of the setup,
-  MFA, enrollment and forced-change modes. The password step has none, because the
-  identity row above the field already names the account. The hierarchy is left aligned
-  inside the centred column.
-- **Fields and actions.** Labels above fields; inputs 44px, 16px text on phones (no
-  browser focus zoom) and 14px from the small breakpoint up, with the Console `--input`
-  edge (at least 3:1 on the canvas and on the field fill) and the Console focus ring. The
-  primary action is the ordinary primary `Button` (`--primary` and
-  `--primary-foreground`, AA guarded for any operator accent), full width and 44px.
-  Credential fields keep password-manager `autocomplete` and paste. Every phone target is
-  at least 44px tall: the text links (`min-h-11`, natural height from the small breakpoint
-  up), **Back** and the demo **Use** (44px, 32px from the small breakpoint up, with `-mr-2`
-  so their text ends on the column edge like the links below them), the appearance buttons
-  (44px, 28px from the small breakpoint up) and the password reveal toggle (44px, its ring
-  drawn inside the field, 36px from the small breakpoint up). **Continue**, **Sign in**,
+  `login_body` or `login_subtitle` on the identity step, and the instructions of the
+  other modes. The password step has none, because the identity row above the field
+  already names the account. The hierarchy is left aligned inside the centred slab.
+- **Fields and actions.** Labels above fields; inputs 48px (`.login-auth-control`: the
+  measured edge, a stronger edge and a soft halo on focus), 16px text on phones (no
+  browser focus zoom) and 14px from the small breakpoint up. **Continue**, **Sign in** and
+  **Verify and continue** are the shine button (see *Identity accents*), full width and
+  48px; the setup and forced-change submits are the ordinary primary `Button` at the same
+  size. Credential fields keep password-manager `autocomplete` and paste. Every phone
+  target is at least 44px tall: the text links (`min-h-11`, natural height from the small
+  breakpoint up), **Back** and the demo **Use** (44px, 32px from the small breakpoint up,
+  with `-mr-2` so their text ends on the content edge), the appearance buttons (44px, 28px
+  from the small breakpoint up) and the password reveal toggle. **Continue**, **Sign in**,
   "Verify and continue" and "Set password & continue" stay enabled while their field is
   empty and explain an empty submit under the field ("Enter your username.", "Enter your
   password.", "Enter the 6-digit code.", "Enter a recovery code.", "Enter a new
   password."): a disabled button explains nothing. The first-admin form and the mandated
   setup keep their submit disabled until the policy hint or the saved-codes box is met.
+  Rows sit on one 16px rhythm in every mode.
 - **Identity first.** The identity step holds the username and **Continue**, which is
-  always rendered: an empty submit shows "Enter your username." under the field and keeps
-  the step. The password step repeats the identity as a quiet row with **Back** (or "Use a
-  different account" for a remembered device), the password with its reveal toggle, a
-  "Forgot password?" disclosure that says to ask an administrator, the Remember me row,
-  and **Sign in**. A hidden `autocomplete="username"` field stays in the password form.
+  always rendered. The password step repeats the identity as a quiet row with **Back** (or
+  "Use a different account" for a remembered device), the password with its reveal
+  toggle, a "Forgot password?" disclosure that says to ask an administrator, the Remember
+  me row, and **Sign in**. A hidden `autocomplete="username"` field stays in the password
+  form.
 - **Single sign-on.** When providers exist, an "or" divider follows the identity form,
-  then one full-width outline button per provider, at least 44px tall, with its mark and
-  visible text "Sign in with {name}"; a long name wraps onto a taller button instead of
-  being cut off. The name is the provider's display name or, when none is set, "Google" or
-  "Microsoft" by its type; the public providers route never offers the internal id in its
-  place. The visible text is the accessible name. No region is reserved
-  when single sign-on is off. When single sign-on is offered, the Remember me row also
-  sits under Continue.
+  then one full-width outline button per provider, at least 48px tall, with its mark and
+  visible text "Sign in with {name}"; a long name wraps. The name is the provider's
+  display name or, when none is set, "Google" or "Microsoft" by its type. When single
+  sign-on is offered, the Remember me row also sits under Continue.
 - **Remember me.** When it can be ticked, the row is the label "Remember me" alone, with
   no duration and no accessible description (Round 16 D6). The warning dialog the first
-  tick opens ("Stay signed in on this device?") is the disclosure: anyone who uses this
-  browser can open the Console as this account until they sign out or the session ends,
-  the session still ends on the administrator's schedule, and the device should be one
-  they trust. It states no duration or limit in hours, minutes or days (D6 as amended by
-  the acceptance pass). The checkbox draws the page's full-strength focus ring with a 2px
-  canvas offset, not the shared primitive's soft one. When an administrator turned it
-  off, or the connection is not secure, the row stays visible and disabled with its
-  one-line reason.
-- **Errors.** A field error (an empty field, wrong credentials, too many attempts, no
-  connection, a forced-change rule) renders under its field: 14px `text-critical-text`
-  with a 16px alert icon, `id="login-error"`, `role="alert"`, the field `aria-invalid` and
-  described by it. The forced change shows its errors under the confirm field and keeps
-  the focus in the new password. A quieter
-  second line may count attempts. Page errors that belong to no field (a single sign-on
-  callback failure, an expired enrollment) keep the top alert. A single sign-on error is a
+  tick opens ("Stay signed in on this device?") is the disclosure and states no duration.
+  When an administrator turned it off, or the connection is not secure, the row stays
+  visible and disabled with its one-line reason.
+- **Errors.** A field error renders under its field: `text-critical-text` with a 16px
+  alert icon, `id="login-error"`, `role="alert"`, the field `aria-invalid` and described
+  by it. Page errors that belong to no field (a single sign-on callback failure, an
+  expired enrollment, a spent code step) keep the top alert. A single sign-on error is a
   backend code mapped to a fixed sentence; the page never renders a query-string value
-  (B25). A refused sign-in, code or password change shows a fixed sentence too ("The
-  username or password is not correct.", "That code is not correct. Try again.", "Could
-  not reach the server. Try again." for a failed request or any 5xx, "Too many attempts.
-  Wait a few minutes, then try again." for a 429, "Sign in failed. Try again." for any
-  other sign-in or code refusal, and "Could not create the admin account." or "Could not
-  change the password." for any other refusal on the setup and forced-change steps); the
-  page never renders the server's raw text, except a 400 password rule on the first-admin
-  step. The forced change counts the new password without its outer spaces, as the
-  server does, and maps the server's length rule to "New password must be at least 8
-  characters." and any other 400 to "Could not change the password." The session-ended
-  notice keeps its calm info style. Fields are disabled while a request runs, which takes
-  the focus away, so a refused request puts focus back in the field to fix: the password,
-  the first code cell, the recovery code, the new password or the setup password.
-- **Appearance.** One `role="group"` named "Appearance" in the top-right corner: three
-  round icon buttons, "Use system theme", "Light theme" and "Dark theme", each with
-  `aria-pressed`. The first button is named "Use the organization default theme" while
-  Branding sets a light or dark default, and "Use system theme" otherwise; the pressed
-  button always matches the theme on screen. The pressed one is an inverted fill
-  (`bg-foreground text-background`), and under forced colours the system highlight. It
-  delegates to `ThemeProvider.setTheme`; signed-in pages use the preference layer.
-- **Two-factor.** Six code cells, 48px tall with 6px gaps (about 40px wide on a 320px
-  phone). The cells submit once when the sixth digit arrives; "Verify and continue" stays
-  for recovery codes and as a fallback. A wrong code clears the cells and focuses the
-  first one.
+  (B25). A refused sign-in, code or password change shows a fixed sentence ("The username
+  or password is not correct.", "That code is not correct. Try again.", "Could not reach
+  the server. Try again.", "Too many attempts. Wait a few minutes, then try again.",
+  "Sign in failed. Try again.", "Could not create the admin account.", "Could not change
+  the password."); the page never renders the server's raw text, except a 400 password
+  rule on the first-admin step. A refused request puts focus back in the field to fix.
+- **Appearance.** One `role="group"` named "Appearance" in the top-right corner, above the
+  slab: three round icon buttons, "Use system theme", "Light theme" and "Dark theme", each
+  with `aria-pressed`. The first is named "Use the organization default theme" while
+  Branding sets a light or dark default. The pressed one is an inverted fill, and under
+  forced colours the system highlight. It delegates to `ThemeProvider.setTheme`. (The
+  Round 15 Light/Dark pill is not restored.)
+- **The code step.** See *One-time code entry* below. Its heading is "Enter your code"
+  ("Enter a recovery code" in the recovery mode) and its description "Open your
+  authenticator app and enter the 6-digit code for {organization}." Under the six-digit
+  entry and **Verify and continue** sit one muted line, "Can't use your app?" with **Use a
+  recovery code instead** (and back), a thin rule, and "Signing in as {username}" with
+  **Change account**, which discards the pending token and returns to the username step
+  with the name selected. An authenticator code cannot be sent again, so the step never
+  offers "resend". The step is its own chunk (`CodeStep`), loaded while Sign in shows
+  busy; a chunk that cannot load leaves a reload line and **Back to sign in**.
 - **Mandated two-factor setup.** The heading takes focus programmatically and draws no
-  focus box (`[outline:none]`: `outline-0` only zeroes the width, and Chromium still draws
-  its `auto` ring; `outline-none` is a permanent transparent outline that forced colours
-  paints). On this page the QR code sits centred above the steps, the secret wraps
-  instead of being cut off, and the code field and "Verify and sign in" use the sign-in
-  grammar (a 44px field with 16px phone text, a full-width 44px button). A refused code
-  shows under the code field as the page's field error (the field `aria-invalid` and
-  described by it, focus kept in it), never in the card's alert above the QR code, which
-  sat off screen on a phone and pushed the field down. Its sections keep the page's 16px
-  rhythm, not the Settings card's 20px. "Back to sign in" is left aligned with everything
-  else.
+  focus box (`[outline:none]`). The QR code sits centred above the steps, the secret
+  wraps, and the confirm step uses the one-time code entry with a full-width 48px **Verify
+  and sign in**; a complete code is checked on its own only once "I have saved my recovery
+  codes" is ticked. A refused code shows under the entry, never in the card's alert above
+  the QR code. "Back to sign in" is left aligned.
+- **Motion.** The slab enters once (opacity and an 8px rise, 280ms), the incoming form of
+  a step change slides 12px (200ms), a field error fades in (150ms) and the spinners
+  reveal after 300ms; each keyframe animates only `opacity` and `transform`, fills
+  `backwards` and exists only under `prefers-reduced-motion: no-preference`. The tiles move
+  by transitions under the backdrop's own timers, only where motion is allowed and the
+  screen is at least 640px wide. `login-motion-guard.test.ts` holds `theme.css` to this.
 - **Loading.** The page waits for the setup status, the single sign-on providers, the
-  branding and the Remember me chunk before it paints the form, so nothing flashes or pops
-  in. Meanwhile the final shell is in place: the canvas, the appearance group and the
-  column, with a small `LoadingGlyph` that reveals only after 300ms. On a cold load the page
-  waits for ThemeProvider's own branding fetch instead of sending a second one; after a
-  sign-out, or when that fetch is older than 30 seconds, it fetches again.
-- **Hand-off.** The boot and hand-off spinner (`CenterSpinner`) reveals after 300ms on the
-  same canvas, so a fast sign-in goes from the form to the Console without a spinner flash
-  or a colour jump. What's new appears only inside the Console, after the hand-off.
+  branding, the Remember me chunk and the backdrop chunk before it paints the form.
+  Meanwhile the final shell is in place: the canvas, the appearance group and the empty
+  slab, with a small `LoadingGlyph` that reveals only after 300ms.
 - **Footer.** The support link (it says it opens a new tab), operator notes and
   `footer_text` as one muted 12px line under the form, all plain text. Seeded demo
   credentials label the username and password under the form; their **Use** action fills
   the form and moves to the password step, and never submits it.
 
 Legacy `split`, `centered` and `full` branding values remain readable and round-trip for
-configuration compatibility, and so does `login_illustration`; all render the same column
-and no illustration is drawn. The Branding editor preview mirrors this column and its
-tokens.
+configuration compatibility, and so does `login_illustration`; all render the same slab
+and no illustration is drawn. The Branding editor preview mirrors this slab, a still frame
+of the tiles and the appearance group.
+
+### One-time code entry
+
+`OtpCodeInput` (`webui/src/soc/components/auth/`) is the one way the Console takes an
+authenticator code: the sign-in code step, the mandated setup at sign-in and the MFA setup
+card in Settings. It follows the GOV.UK Design System guidance for security codes and the
+WAI input-purpose guidance:
+
+- **One field.** One native text input carries the label (visible, or screen-reader only
+  where the heading says it), the hint (`aria-describedby`), the error and every autofill
+  path: `autocomplete="one-time-code"`, `inputMode="numeric"`, `pattern="[0-9]*"`,
+  `maxLength` of the code length. Never six separate inputs.
+- **Drawn as boxes.** Under the transparent field, two joined groups of boxes (three and
+  three for a six-digit code) with a small square between them, 56px tall, on Console
+  tokens only (`border-input`, `bg-background`, `text-foreground`, `ring-ring`). The box
+  for the next digit carries a caret (blinking only under no-preference motion) and the
+  focus ring while the field has focus. The boxes are `aria-hidden`.
+- **Input.** Digits only; a pasted or autofilled code with spaces or a dash fills every
+  box (the paste is read and normalised, never blocked).
+- **Checked once.** A complete code is handed over once; the same code is not sent again
+  until the field holds fewer digits. **Verify** stays for a recovery code and as a
+  fallback.
+- **Errors.** The boxes take the critical colour, the sentence shows under them in a
+  `role="alert"` region the field is described by, the code clears for the next try, and
+  the focus returns to the field unless the person moved it elsewhere.
+- **Busy.** While a code is checked the field is read only and `aria-busy`, so focus never
+  drops to the page; `disabled` is the native state.
+- **Length.** Six by default; the MFA setup card draws as many boxes as the enrollment URI's
+  `digits` (6 to 8).
+
+The fresh sign-in dialog (`ReauthDialog`) keeps its plain optional code field: the server
+checks only the password there, and boxes would suggest a check it does not make.
 
 ### Identity accents
 
-There are none. Round 16 (SPEC D9) retired the sign-in page's two expressive controls,
-the gradient primary button and the gradient appearance pill, together with the
-`gate-login-accents` design gate that measured their raw gradients. That is subject
-removal, not a softened gate: the page now paints only Console tokens, which the contrast
-gate measures in both themes, with sign-in pairs added in the same change (body,
-secondary and error text on `--canvas` at 4.5:1; `--input` on `--canvas` and on
-`--background`, and the focus ring on `--canvas`, at 3:1).
+The identity canvas, and only the identity canvas, carries one expressive control:
+`ShineButton`, the primary CTA (`webui/src/soc/components/auth/ShineButton.tsx`). It is
+styled entirely by `.login-auth-canvas`-scoped CSS in `theme.css` and animates with CSS
+transitions and one keyframe; no animation library. Used off the canvas it degrades to a
+plain, legible button. It is a deliberate exception to the surface grammar, not a licence
+to reintroduce decoration elsewhere: no Console page may adopt it. (The Round 15
+appearance pill, the second accent then, stays retired; the corner keeps the three-button
+appearance group.) Round 16 (SPEC D9) retired this control and its gate as subject
+removal; Round 17 restored both together, so the gate never lapsed while the control
+shipped.
 
-The rules that keep it that way:
+The exception holds only while these rules do:
 
-- **One accent.** The organization's `--primary` drives the button, the focus ring, the
-  mark and the wash. No other colour, gradient or glow appears on the page.
-- **Motion is CSS, short and once.** The column enters once (opacity and an 8px rise,
-  280ms), the incoming form of a step change slides 12px (forward or back, 200ms) while
-  the outgoing one leaves at once, a field error fades in (150ms), the spinners reveal
-  after 300ms, and the wash may fade in once (600ms). Every keyframe animates only
-  `opacity` and `transform`, fills `backwards` (a finished `both` fill would leave a
-  backdrop root), sets no `will-change`, never repeats and exists only under
-  `prefers-reduced-motion: no-preference`; under reduce the page simply appears. A
-  source test (`login-motion-guard.test.ts`) holds `theme.css` to this.
-- **Nothing moves after it settles.** No timers, intervals or perpetual animation run on
-  the page after the first paint, so there is nothing to pause (WCAG 2.2.2) and nothing
-  re-renders while the page sits open (`login.quiet.test.tsx`).
-- **No animation library.** The sign-in chain stays off `motion`, so the first paint
-  pulls nothing extra (`bundle-first-paint.test.ts`).
+- **Colour is measured, never eyeballed.** The button paints text on a raw gradient, so
+  the token contrast gate cannot see it. `webui/scripts/gate-login-accents.mjs` (step 6 of
+  `npm run gates`, and `design-gates.test.ts`) re-derives the worst case from `theme.css`,
+  compositing each face stop with the sweep at its peak keyframe opacity and the overlay
+  tint at its declared per-theme opacity, and measuring against both label stops. Every
+  composite clears 4.5:1. The same gate measures the canvas's translucent field edge over
+  its fill at 3:1, at rest and under increased contrast.
+- **Decoration never reaches the measured surface.** The halo renders outside an opaque
+  face (`z-index` 0 below 1, checked by the gate), and the button paints no background of
+  its own.
+- **The focus ring is drawn on the opaque face, never on the button**, with a 2px slab
+  offset, because an outer box-shadow on the button would sit underneath the halo.
+- **Disabled and busy are different states.** Busy keeps the identity and lets the
+  spinner carry the state (`[data-busy]` is excluded from the inert treatment).
+- **Every fallback is explicit.** The sweep runs once per hover or focus, only under
+  `prefers-reduced-motion: no-preference`; translucent and blurred layers, the tint
+  included, are dropped under `prefers-reduced-transparency: reduce`; under
+  `forced-colors: active` the button returns to the system palette and the
+  gradient-clipped label is un-clipped. Those fallbacks carry `!important` deliberately.
+- **The accessible name is the label alone.** The sweep is `aria-hidden`, the halo is a
+  pseudo-element, and an icon renders outside the clipped label span.
 
 ## Forms, Settings, and dangerous actions
 

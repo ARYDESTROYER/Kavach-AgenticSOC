@@ -120,6 +120,19 @@ TOTP setup returns a secret and recovery codes once. Store recovery codes outsid
 application. Confirmation is required before MFA becomes active. Disabling MFA is a
 sensitive operation and requires the authenticated account flow.
 
+At sign-in, an account with MFA gets the **Enter your code** step after its password: one
+code field drawn as two groups of three boxes, which accepts a typed, pasted or autofilled
+code (`autocomplete="one-time-code"`; spaces and a dash are dropped) and checks it as soon
+as it is complete. **Use a recovery code instead** takes a single-use recovery code
+(`XXXX-XXXX`; case, spaces and the dash do not matter), and **Change account** discards the
+pending sign-in and returns to the username step. TOTP codes come from the authenticator
+app, so the step never offers to resend one. The confirmation step of MFA setup, in
+Settings and in the required setup at sign-in, uses the same code field with as many boxes
+as the enrollment's `digits` (6 by default). The sign-in code step itself always draws six
+boxes, because the sign-in page cannot read `mfa.digits`; keep the default of 6 unless
+every account can use a recovery code (see
+[Known limitations](../releases/known-limitations.md)).
+
 Agentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from
 the JWT secret when no dedicated key is supplied. For a durable deployment, configure
 a separate stable key and include it in secret backup procedures.

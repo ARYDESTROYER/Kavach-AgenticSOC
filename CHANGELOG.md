@@ -12,7 +12,37 @@ History is reconstructed from `git log`.
 
 ## [Unreleased]
 
-No changes yet.
+### Changed
+
+- **The sign-in page is back to its Round 15 design** (Round 17, R17-SIGN), at the
+  operator's ask: one white slab on a warm neutral canvas (near-black on charcoal in the
+  dark theme), four soft tiles drifting around it with an occasional warm trail, the
+  48px fields and the shine primary button. The tiles load as their own chunk with the
+  page's startup checks, hold still under reduced motion and leave phones a full-screen
+  slab; the canvas clips them, so they never add a scroll range. The Round 16 appearance
+  group stays in the corner, and every Round 16 behaviour stays: Remember me without a
+  duration, the fixed failure and single sign-on sentences, errors under their field,
+  the forced password change, the second-factor lock messages and the 44px phone targets.
+  The slab's top is anchored where a centred slab would sit, so an error or a step change
+  grows it downward. The field edges were strengthened to clear 3:1 (WCAG 1.4.11), and the
+  `login accents` design gate returns as step 6 of `npm run gates` for the shine button
+  and the field edge; the contrast gate measures the sign-in text, edges and ring on the
+  identity canvas. The Branding editor's login preview shows the slab again. The entry
+  chunk shrank (317,034 B with `npm run build:app`, 928 B under the recorded baseline).
+
+### Added
+
+- **An "Enter your code" step for two-factor sign-in** (Round 17, R17-SIGN). The
+  authenticator code is one field drawn as two joined groups of three boxes with a small
+  square between them (`OtpCodeInput`): `autocomplete="one-time-code"` and a numeric
+  keyboard, a pasted code with a space or a dash fills every box, the code is checked once
+  as soon as the sixth digit is in, and a wrong code is announced under the boxes, which
+  empty for the next try. Under it: **Use a recovery code instead** (and back), a thin
+  rule, "Signing in as" the account, and **Change account**, which discards the pending
+  sign-in. No "resend", since an authenticator code cannot be sent again. The step loads
+  as its own chunk. The MFA setup card (in Settings and in the required setup at sign-in)
+  confirms with the same boxes, as many as the enrollment asks for; at sign-in a complete
+  code waits for "I have saved my recovery codes". No API call changed.
 
 ## [0.2.0] - 2026-12-02
 

@@ -10,10 +10,10 @@
  * We mount <Login/> inside the Theme + Tooltip providers, mock branding, the setup
  * status, and the SSO providers, and assert each mode renders WITHOUT crashing:
  *   1. signin: identity-first Username → Continue → Password / Back / Sign in,
- *      plus the labelled SSO buttons (Round 16 WP04: one quiet column on Console
- *      tokens, Continue always shown, a three-button appearance group).
+ *      plus the labelled SSO buttons (Continue always shown, a three-button appearance
+ *      group; Round 17 restored the identity canvas, its slab and its tiles).
  *   2. setup:  the create-admin title + a password-strength meter once typing.
- *   3. mfa:    driving the password form (requires_mfa) reveals the 6-cell OTP.
+ *   3. mfa:    driving the password form (requires_mfa) reveals the six-digit entry.
  *   4. change: driving the password form (must_change_password) reveals the form.
  */
 import * as React from 'react';
@@ -164,26 +164,54 @@ describe('Login — four-mode render', () => {
     expect(username).toHaveAttribute('placeholder', 'Enter your username');
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
-    // One quiet column on the Console's own canvas: no slab, card, hero, ambient
-    // tiles or gradient controls (Round 16 WP04).
+    // The identity canvas (Round 17 restores the Round 15 design): one opaque slab with
+    // no hero, border or elevation, the drifting tiles around it, and the shine button.
+    // The slab resolves to 480 x 492 from the small breakpoint up, with 48px top and side
+    // padding, 96px bottom padding and a 384px control measure; it is a minimum, not a
+    // fixed height, so the code and setup steps can grow, and on phones it fills the
+    // screen.
     const canvas = container.querySelector('[data-login-shell="minimal"]');
-    expect(canvas).toHaveClass('login-canvas', 'bg-canvas', 'min-h-dvh', 'overflow-x-hidden');
-    expect(canvas).not.toHaveClass('login-auth-canvas');
-    const column = container.querySelector('[data-login-identity-pane]');
-    expect(column).toHaveClass('login-enter', 'w-full', 'sm:w-[25rem]');
-    expect(container.querySelector('[data-login-ambient-grid]')).toBeNull();
-    expect(container.querySelector('[data-login-slab]')).toBeNull();
-    expect(container.querySelector('.login-shine-button, .login-theme-pill')).toBeNull();
+    expect(canvas).toHaveClass('login-auth-canvas', 'min-h-dvh');
+    const frame = container.querySelector('[data-login-frame]');
+    const slab = container.querySelector('[data-login-slab]');
+    expect(frame).toHaveClass('login-enter', 'w-full', 'sm:w-[30rem]');
+    expect(slab).toBe(container.querySelector('[data-login-identity-pane]'));
+    expect(slab).toHaveClass(
+      'login-auth-slab',
+      'min-h-dvh',
+      'flex-col',
+      'sm:min-h-[30.75rem]',
+      'sm:w-[30rem]',
+      'sm:px-12',
+      'sm:pb-24',
+      'sm:pt-12',
+    );
+    expect(slab).not.toHaveClass('sm:h-[30.75rem]', 'rounded', 'shadow-elev2', 'sm:border-x');
+    // No nested scroller on phones: the page scrolls.
+    expect(slab).not.toHaveClass('overflow-y-auto');
+    expect(slab?.firstElementChild).toHaveClass('w-full', 'max-w-sm');
+    const ambient = frame?.querySelector('[data-login-ambient-grid]');
+    expect(ambient).toHaveAttribute('aria-hidden', 'true');
+    expect(ambient).toHaveAttribute('data-login-ambient-cadence', 'mistral');
+    expect(ambient).toHaveClass('pointer-events-none', 'hidden', 'sm:block');
+    expect(
+      Array.from(ambient?.querySelectorAll<HTMLElement>('[data-login-guide]') ?? []).map(
+        (guide) => guide.dataset.loginGuide,
+      ).sort(),
+    ).toEqual(['bottom', 'left', 'right', 'top']);
+    expect(ambient?.querySelectorAll('[data-login-ambient-tile]')).toHaveLength(4);
+    // The appearance group stays the Round 16 one; the Round 15 pill is not back.
+    expect(container.querySelector('.login-theme-pill')).toBeNull();
     expect(screen.queryByText('Trust path')).not.toBeInTheDocument();
     // The heading names the organization; there is one h1.
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Acme SOC' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(username).toHaveClass('h-11', 'px-3.5', 'border-input');
+    expect(username).toHaveClass('login-auth-control', 'h-12', 'px-3.5', 'border-input');
     expect(username).toHaveClass('text-lg', 'sm:text-base');
     expect(username).toBeRequired();
-    // Continue is always rendered, on the ordinary primary Button.
+    // Continue is always rendered, as the shine button at the fields' 48px.
     const continueButton = screen.getByRole('button', { name: 'Continue' });
-    expect(continueButton).toHaveClass('h-11', 'w-full', 'bg-primary', 'text-primary-foreground');
+    expect(continueButton).toHaveClass('login-shine-button', 'h-12', 'w-full');
 
     // The appearance group: three named buttons, the stored mode pressed.
     const group = screen.getByRole('group', { name: 'Appearance' });
@@ -209,8 +237,8 @@ describe('Login — four-mode render', () => {
     const googleSso = await screen.findByRole('button', { name: 'Sign in with Google' });
     const microsoftSso = screen.getByRole('button', { name: 'Sign in with Microsoft' });
     for (const sso of [googleSso, microsoftSso]) {
-      // At least 44px: a long provider name wraps onto a taller button (FXC).
-      expect(sso).toHaveClass('min-h-11', 'w-full');
+      // At least 48px: a long provider name wraps onto a taller button (FXC).
+      expect(sso).toHaveClass('min-h-12', 'w-full');
       expect(sso).not.toHaveAttribute('aria-label');
     }
     expect(googleSso).toHaveTextContent('Sign in with Google');
@@ -225,7 +253,7 @@ describe('Login — four-mode render', () => {
     fireEvent.click(continueButton);
 
     const password = await screen.findByLabelText('Password');
-    expect(password).toHaveClass('h-11', 'pl-3.5', 'pr-11');
+    expect(password).toHaveClass('login-auth-control', 'h-12', 'pl-3.5', 'pr-11');
     expect(password).toHaveClass('text-lg', 'sm:text-base');
     expect(password).toBeRequired();
     // The incoming step plays the forward transition; the heading keeps its place.
@@ -236,6 +264,7 @@ describe('Login — four-mode render', () => {
     expect(document.getElementById('login-mode-description')).toBeNull();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass('login-shine-button', 'h-12');
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   });
 
@@ -317,7 +346,7 @@ describe('Login — four-mode render', () => {
     expect(screen.queryByRole('link', { name: /Help & support/ })).not.toBeInTheDocument();
   });
 
-  it('transitions to MFA mode and renders the segmented OTP input', async () => {
+  it('transitions to MFA mode and renders the six-digit code entry', async () => {
     loginMock.mockResolvedValue({ requires_mfa: true, pending_token: 'pend-123' });
     renderLogin();
     const { passwordInput } = await advanceSigninToPassword('alice');
@@ -325,12 +354,11 @@ describe('Login — four-mode render', () => {
     fireEvent.change(passwordInput, { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByText('Two-factor authentication')).toBeInTheDocument();
-    // The OTP group renders 6 single-digit cells.
-    const group = await screen.findByRole('group', { name: 'Authentication code' });
-    expect(group).toBeInTheDocument();
-    const cells = screen.getAllByLabelText(/Authentication code digit/);
-    expect(cells).toHaveLength(6);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Enter your code' })).toBeInTheDocument();
+    // One field, drawn as two joined groups of three boxes.
+    const field = await screen.findByLabelText('Authentication code');
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(document.querySelectorAll('[data-otp-box]')).toHaveLength(6);
     // One vocabulary with the two-factor setup cards ("Verify and sign in", "Verify and
     // turn on"): the submit says "and", never an ampersand (Round 14).
     expect(screen.getByRole('button', { name: 'Verify and continue' })).toBeInTheDocument();

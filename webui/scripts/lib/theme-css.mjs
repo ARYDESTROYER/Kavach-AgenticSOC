@@ -75,6 +75,14 @@ function parseDeclarations(body) {
 }
 
 /**
+ * The custom properties of the FIRST top-level rule for `selector` (a scope that
+ * re-points tokens, such as the sign-in page's `.login-auth-canvas`), as a map.
+ */
+export function ruleTokens(cssText, selector) {
+  return parseDeclarations(ruleBody(cssText, selector));
+}
+
+/**
  * Read + parse theme.css into light (`:root`) and dark (`.dark`) token maps.
  * @param {string} [cssText] optional override (tests may pass synthetic CSS).
  */

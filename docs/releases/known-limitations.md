@@ -616,9 +616,24 @@ sign-in button; give it a display name.
 ### Two-factor setup screens differ
 
 The optional **Secure your account** step of the first-run setup keeps the Settings card
-layout: the QR code beside the text, a secret that is cut off, and a smaller code field. In
-the required two-factor setup on the sign-in page, the "I have saved my recovery codes" box
-and the Copy, Copy all and Download buttons are smaller than 44 px on a phone.
+layout: the QR code beside the text and a secret that is cut off. In the required
+two-factor setup on the sign-in page, the "I have saved my recovery codes" box and the
+Copy, Copy all and Download buttons are smaller than 44 px on a phone.
+
+### The sign-in code step draws six boxes
+
+The **Enter your code** step at sign-in always draws six boxes and takes at most six
+digits, as the earlier six cells did: the sign-in page cannot read the `mfa.digits`
+setting before the session exists. With `mfa.digits` set to 7 or 8, accounts sign in with
+a recovery code. Keep the default of 6. MFA setup reads the digit count from the
+enrollment and draws as many boxes.
+
+### The fresh sign-in dialog's code field is not checked
+
+The **Confirm your identity** dialog (a fresh sign-in before a sensitive action) shows an
+optional authentication code field, but `POST /api/auth/reauth` checks only the password
+and ignores any code. The field keeps its plain text input rather than the six boxes,
+because the boxes would suggest a check the server does not make.
 
 ### Cost figures in recorded text follow cost:view, but search still matches them
 

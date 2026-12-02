@@ -15,12 +15,16 @@
  *      There is NO skip: the only exits are finishing enrollment or going back
  *      to sign-in.                                        (`mfa-enroll-required`)
  *
- * Presentation (Round 16 WP04, ui-standard "Identity surfaces"): one quiet column on
- * the Console's own tokens (`bg-canvas`, `--input`, `--primary`), a static brand wash
- * that follows the organization accent, the ordinary primary Button, and one short CSS
- * entrance plus a step transition (theme.css, `transform` and `opacity` only, reduced
- * motion safe). Nothing moves after the page settles: no timers, no ambient motion.
- * The authentication state machine is unchanged and presentation independent.
+ * Presentation (Round 17, ui-standard "Identity surfaces"): the Round 15 identity canvas
+ * restored at the operator's ask. A warm neutral canvas (`.login-auth-canvas`, which
+ * re-points the Console tokens), one opaque slab holding the form, four sparse tiles that
+ * drift around it (`LoginAuthBackdrop`, its own chunk, loaded with the startup probes and
+ * still under `prefers-reduced-motion: reduce` and on phones), the shine primary button
+ * (`ShineButton`), and the Round 16 appearance group in the corner. The code step
+ * (`CodeStep`, its own chunk, loaded before the step shows) draws one six-digit field as
+ * two joined groups of three boxes (`OtpCodeInput`). Every Round 16 behaviour stays: the fixed failure
+ * sentences, the inline field errors, the step transition, Remember me without a
+ * duration. The authentication state machine is unchanged and presentation independent.
  *
  * When `seeded_default` is true, a subtle hint surfaces the demo Admin / Admin@123
  * credentials. When auth is disabled this component is never mounted, so the
@@ -56,7 +60,6 @@ import {
   Loader2,
   UserPlus,
   KeyRound,
-  ShieldCheck,
   IdCard,
   ArrowLeft,
   Monitor,
@@ -78,11 +81,11 @@ import {
   FieldError,
   LOGIN_ERROR_ID as ERROR_ID,
   LoginTextInput,
-  OtpInput,
   PasswordInput,
   PasswordStrengthMeter,
   SsoBrandIcon,
 } from '@/soc/components/auth/loginParts';
+import { ShineButton } from '@/soc/components/auth/ShineButton';
 import { setupAccount, type LoginBranding } from '@/soc/components/auth/login.api';
 import { LoadingGlyph } from '@/design-system/loading';
 import { retryingLoader } from '@/soc/lazy-retry';
@@ -102,14 +105,37 @@ type RememberUi = Awaited<ReturnType<typeof loadRememberControls>>;
 // cannot load leaves a reload line in its place.
 const loadMfaSetup = retryingLoader(() => import('@/soc/components/MfaSetupCard'));
 type MfaSetupUi = Awaited<ReturnType<typeof loadMfaSetup>>;
+// The code step (the six-digit entry, the recovery field, Change account): its own chunk,
+// since only accounts with two-factor reach it. It loads while Sign in shows busy, so the
+// step never pops in; a chunk that cannot load leaves a reload line in its place.
+const loadCodeStep = retryingLoader(() => import('@/soc/components/auth/CodeStep'));
+type CodeStepUi = Awaited<ReturnType<typeof loadCodeStep>>;
+// The drifting tiles around the slab: decoration, so their own chunk, loaded with the
+// startup probes (the first paint waits for it, so it never pops in; it fails safe).
+const loadBackdrop = () => import('@/soc/components/auth/LoginAuthBackdrop');
+/** A lazy chunk loaded once on mount: undefined while loading, null if it failed. */
+function useChunk<T>(load: () => Promise<T>): T | null | undefined {
+  const [chunk, setChunk] = React.useState<T | null>();
+  React.useEffect(() => {
+    let alive = true;
+    load().then(
+      (m) => alive && setChunk(m),
+      () => alive && setChunk(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [load]);
+  return chunk;
+}
 /**
  * The quiet text-link buttons under a form ("Back to sign in", recovery codes), 44px tall
  * on phones like every other target on the page.
  */
 const LINK_BUTTON =
   'h-auto min-h-11 p-0 text-xs font-normal text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:min-h-0';
-/** The primary and single sign-on actions: full width and 44px, like the fields. */
-const ACTION_BUTTON = 'h-11 w-full';
+/** The primary and single sign-on actions: full width and 48px, like the fields. */
+const ACTION_BUTTON = 'h-12 w-full';
 /** Why the code step went back to the password: its pending token is spent or lapsed. */
 export const MFA_PENDING_SPENT_TEXT = 'Too many wrong codes, or the sign-in step timed out. Sign in again.';
 /**
@@ -266,7 +292,11 @@ export default function Login({ onAuthenticated }: LoginProps) {
   // Whether THIS attempt asked to be remembered / the minted session was remembered.
   const rememberRequestedRef = React.useRef(false);
   // The lazy Remember-me chunk: undefined while loading, null if it failed to load.
-  const [rememberUi, setRememberUi] = React.useState<RememberUi | null>();
+  const rememberUi: RememberUi | null | undefined = useChunk(loadRememberControls);
+  // The drifting tiles around the slab (undefined while loading, null if it failed).
+  const backdropUi = useChunk(loadBackdrop);
+  // The code step, loaded before it shows (null: it failed).
+  const [codeStepUi, setCodeStepUi] = React.useState<CodeStepUi | null>();
   // The two-factor setup chunk, loaded before an enrollment step shows (null: it failed).
   const [mfaUi, setMfaUi] = React.useState<MfaSetupUi | null>();
   const loadMfaUi = async () => setMfaUi(await loadMfaSetup().catch(() => null));
@@ -322,15 +352,15 @@ export default function Login({ onAuthenticated }: LoginProps) {
   const [pendingToken, setPendingToken] = React.useState('');
   const [mfaCode, setMfaCode] = React.useState('');
   const [useRecovery, setUseRecovery] = React.useState(false);
-  // Disclosure toggle for the "Where can I find my recovery codes?" help text.
-  const [showRecoveryHelp, setShowRecoveryHelp] = React.useState(false);
-  // A failed code remounts the cells empty with the first one focused.
-  const [otpAttempt, setOtpAttempt] = React.useState(0);
-  // The six cells submit on their own; this keeps it to one request per code.
+  // The code entry submits on its own; this keeps it to one request per code.
   const mfaInFlightRef = React.useRef(false);
-  // The recovery-code field: a wrong code returns focus to it (it was disabled while
-  // the check ran, which drops focus to the page).
-  const mfaRecoveryRef = React.useRef<HTMLInputElement>(null);
+  // The code field (the six boxes or the recovery code): an empty submit or a refused
+  // code returns focus to it (a recovery field is disabled while the check runs, which
+  // drops focus to the page).
+  const mfaCodeRef = React.useRef<HTMLInputElement>(null);
+  // A theme change snaps the tiles' palette instead of cross-fading it (see below).
+  const [themePaletteSettling, setThemePaletteSettling] = React.useState(false);
+  const themePaletteFrameRef = React.useRef<number | null>(null);
   // Disclosure toggle for "Forgot password?" on the password step.
   const [showForgotHelp, setShowForgotHelp] = React.useState(false);
 
@@ -351,19 +381,30 @@ export default function Login({ onAuthenticated }: LoginProps) {
     () => !new URLSearchParams(window.location.search).has('sso_error'),
   );
 
-  // Load the Remember-me chunk in parallel with the probes below; first paint waits
-  // for it (fail-safe) so the row and notice never pop in.
-  React.useEffect(() => {
-    let alive = true;
-    // Fail-safe: when the chunk cannot load, the page simply works without it.
-    loadRememberControls().then(
-      (ui) => alive && setRememberUi(ui),
-      () => alive && setRememberUi(null),
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // The Remember-me chunk and the backdrop load in parallel with the probes below (see
+  // `useChunk` above); first paint waits for both (fail-safe) so nothing pops in.
+
+  // The tiles deliberately cross-fade between their two neutral shades. A theme change
+  // is different: letting that same 1.8s transition interpolate Light white into Dark
+  // charcoal flashes grey around the slab, so the palette snaps over two paint frames
+  // while the motion keeps running.
+  const changeLoginTheme = (next: LoginThemeMode) => {
+    if (themePaletteFrameRef.current !== null) window.cancelAnimationFrame(themePaletteFrameRef.current);
+    setThemePaletteSettling(true);
+    setTheme(next);
+    themePaletteFrameRef.current = window.requestAnimationFrame(() => {
+      themePaletteFrameRef.current = window.requestAnimationFrame(() => {
+        themePaletteFrameRef.current = null;
+        setThemePaletteSettling(false);
+      });
+    });
+  };
+  React.useEffect(
+    () => () => {
+      if (themePaletteFrameRef.current !== null) window.cancelAnimationFrame(themePaletteFrameRef.current);
+    },
+    [],
+  );
 
   // Detect the first-run OOBE state once on mount.
   React.useEffect(() => {
@@ -508,6 +549,19 @@ export default function Login({ onAuthenticated }: LoginProps) {
     clearError();
   };
 
+  // "Change account" on the code step: the pending sign-in is dropped (its token goes
+  // with the code) and the identity step opens with the name selected, so typing
+  // another one replaces it.
+  const changeAccount = () => {
+    backToSignIn();
+    setMfaCode('');
+    setUseRecovery(false);
+    window.setTimeout(() => {
+      signinIdentityRef.current?.focus();
+      signinIdentityRef.current?.select();
+    }, 0);
+  };
+
   // "Use a different account": drop what this device keeps and start over.
   const forgetThisDevice = () => {
     void loadRememberDevice().then((m) => m.forgetDevice(), () => undefined);
@@ -542,7 +596,8 @@ export default function Login({ onAuthenticated }: LoginProps) {
     ssoResolved &&
     brandingResolved &&
     ssoErrorResolved &&
-    rememberUi !== undefined;
+    rememberUi !== undefined &&
+    backdropUi !== undefined;
 
   const seededHint = Boolean(status?.seeded_default) && mode === 'signin';
 
@@ -639,8 +694,11 @@ export default function Login({ onAuthenticated }: LoginProps) {
         return;
       }
       // Wave 2 (MFA): the password is correct but a second factor is required. The
-      // backend returns a short-lived pending token instead of a session.
+      // backend returns a short-lived pending token instead of a session. The code entry
+      // loads while Sign in shows busy, so the step paints whole.
       if (res.requires_mfa && res.pending_token) {
+        // A chunk that failed before is asked for again (retryingLoader forgets a failure).
+        if (!codeStepUi) setCodeStepUi(await loadCodeStep().catch(() => null));
         setPendingToken(res.pending_token);
         setMfaCode('');
         setUseRecovery(false);
@@ -677,9 +735,9 @@ export default function Login({ onAuthenticated }: LoginProps) {
   };
 
   // --- Mode (MFA phase 2): exchange the TOTP / recovery code for a session ----- //
-  // The six cells call this on their own when the last digit arrives (once: the ref
-  // and `busy` both guard it), and "Verify and continue" stays for recovery codes and
-  // as a fallback.
+  // The code entry calls this on its own when the sixth digit arrives (once: the entry,
+  // the ref and `busy` all guard it), and "Verify and continue" stays for recovery codes
+  // and as a fallback.
   const verifyMfa = async (code: string) => {
     if (busy || mfaInFlightRef.current) return;
     mfaInFlightRef.current = true;
@@ -710,11 +768,9 @@ export default function Login({ onAuthenticated }: LoginProps) {
         return;
       }
       setError(failText(err, 'That code is not correct. Try again.'));
-      // A fresh, empty set of cells with the first one focused.
-      setOtpAttempt((n) => n + 1);
       setBusy(false);
-      // A recovery code is typed into one field, so focus goes back to that field.
-      if (useRecovery) focusSoon(mfaRecoveryRef);
+      // The cleared field takes the focus back for the next try.
+      focusSoon(mfaCodeRef);
     } finally {
       mfaInFlightRef.current = false;
     }
@@ -725,8 +781,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
     // what is missing and puts focus back on the code.
     if (!mfaCode.trim()) {
       setError(useRecovery ? 'Enter a recovery code.' : 'Enter the 6-digit code.');
-      if (useRecovery) mfaRecoveryRef.current?.focus();
-      else setOtpAttempt((n) => n + 1);
+      mfaCodeRef.current?.focus();
       return;
     }
     void verifyMfa(mfaCode);
@@ -800,7 +855,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
     signin: loginHeadline || (rememberedUser ? 'Welcome back' : `Sign in to ${wordmark}`),
     setup: 'Create your admin account',
     change: 'Set a new password',
-    mfa: 'Two-factor authentication',
+    mfa: useRecovery ? 'Enter a recovery code' : 'Enter your code',
     'mfa-enroll': 'Secure your account',
     'mfa-enroll-required': 'Set up two-factor authentication',
   };
@@ -812,9 +867,10 @@ export default function Login({ onAuthenticated }: LoginProps) {
     setup:
       'No accounts exist yet. Create the first administrator to get started. Choose a strong, unique password.',
     change: 'Your password must be changed before you can continue.',
+    // An authenticator code cannot be sent again, so the step never offers to resend one.
     mfa: useRecovery
       ? 'Enter one of your single-use recovery codes.'
-      : 'Enter the 6-digit code from your authenticator app.',
+      : `Open your authenticator app and enter the 6-digit code for ${wordmark}.`,
     'mfa-enroll':
       'Optional but recommended: add a second factor now. You can skip and set it up later.',
     'mfa-enroll-required':
@@ -850,10 +906,11 @@ export default function Login({ onAuthenticated }: LoginProps) {
 
   // The appearance control: three icon buttons, each pressed while its mode is the
   // stored one. `system` is the default and stays one press away. It sets the mode on
-  // `ThemeProvider`; signed-in pages use the preference layer instead.
+  // `ThemeProvider`; signed-in pages use the preference layer. It sits above the slab,
+  // which fills a phone's screen.
   const orgDefault = /^(light|dark)$/.test(effectiveBrandingTheme(brandingBase as BrandingLike));
   const themeControl = (
-    <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-6">
+    <div className="absolute right-4 top-4 z-40 sm:right-6 sm:top-6">
       <div
         data-login-theme-control
         role="group"
@@ -867,7 +924,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
             title={label}
             aria-label={label}
             aria-pressed={theme === mode}
-            onClick={() => setTheme(mode)}
+            onClick={() => changeLoginTheme(mode)}
             className={cn(
               'inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors sm:h-7 sm:w-7',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card',
@@ -884,37 +941,49 @@ export default function Login({ onAuthenticated }: LoginProps) {
       </div>
     </div>
   );
-  // One column for every mode: full width with 24px gutters on phones and 400px wide
-  // from 640px up, centred across and top aligned at every width, so a step change or an
-  // error grows the page downward and never moves the field being retyped.
-  const mainClass =
-    'login-canvas relative isolate flex min-h-dvh flex-col items-center overflow-x-hidden bg-canvas px-6 pb-16 pt-[max(4rem,12dvh)] sm:px-8 sm:pt-[max(4rem,18dvh)]';
-  const columnClass = 'w-full sm:w-[25rem]';
-  const markSlot = 'mb-8 flex h-10 items-center';
+  // The identity canvas: the slab is centred across the viewport and, from the small
+  // breakpoint up, its top sits where a centred 492px slab would (half the viewport less
+  // half the slab), so a step change or an error grows it downward and never moves the
+  // field being retyped. On phones the slab fills the screen and the form starts at
+  // max(4rem, 12dvh), in the ordinary document scroll (no nested scroller).
+  // `.login-auth-canvas` clips the drifting tiles (theme.css), so they never add a scroll range.
+  const mainClass = 'login-auth-canvas relative min-h-dvh';
+  const sectionClass =
+    'flex min-h-dvh justify-center sm:px-8 sm:pb-12 sm:pt-[max(3rem,calc(50dvh-15.375rem))]';
+  const slabClass =
+    'login-auth-slab relative z-30 flex min-h-dvh w-full flex-col px-8 pb-20 pt-[max(4rem,12dvh)] sm:min-h-[30.75rem] sm:w-[30rem] sm:px-12 sm:pb-24 sm:pt-12';
+  const markSlot = 'mb-6 flex h-14 min-w-0 items-center';
+  const Backdrop = backdropUi?.LoginAuthBackdrop;
 
-  // Hold the form until the setup-status probe, the SSO-providers probe, the branding
-  // and the Remember me chunk settle, so a first-run install never flashes the sign-in
-  // form before the create-admin form, the SSO block never pops in a beat after the
-  // form, and the login never paints with stale branding then snaps to the operator's
-  // copy. The probes fire on mount in parallel, so this waits for the slowest one, not
-  // their sum, and each fails safe. Meanwhile the final shell is already in place: the
-  // canvas, the appearance control and the column, with a small glyph that shows only
-  // when the wait passes 300ms.
+  // Hold the form until the setup-status probe, the SSO-providers probe, the branding,
+  // the Remember me chunk and the backdrop settle, so a first-run install never flashes
+  // the sign-in form before the create-admin form, the SSO block never pops in a beat
+  // after the form, the tiles never appear late, and the login never paints with stale
+  // branding then snaps to the operator's copy. The probes fire on mount in parallel, so
+  // this waits for the slowest one, not their sum, and each fails safe. Meanwhile the
+  // final shell is already in place: the canvas, the appearance control and the empty
+  // slab, with a small glyph that shows only when the wait passes 300ms.
   if (!firstPaintReady) {
     return (
       <main data-login-shell="minimal" data-login-loading className={mainClass}>
         {themeControl}
-        <div className={columnClass}>
-          <div className={markSlot} aria-hidden />
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex min-h-48 items-center justify-center"
-          >
-            <LoadingGlyph size="sm" className="login-delayed-reveal" />
-            <span className="sr-only">Loading sign-in</span>
+        <section className={sectionClass}>
+          <div className="relative w-full sm:w-[30rem]">
+            <div className={slabClass}>
+              <div className="mx-auto w-full max-w-sm">
+                <div className={markSlot} aria-hidden />
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex min-h-48 items-center justify-center"
+                >
+                  <LoadingGlyph size="sm" className="login-delayed-reveal" />
+                  <span className="sr-only">Loading sign-in</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </main>
     );
   }
@@ -926,575 +995,531 @@ export default function Login({ onAuthenticated }: LoginProps) {
         ? 'login-step-back'
         : undefined;
   const ssoOffered = mode === 'signin' && signinStep === 'identity' && ssoProviders.length > 0;
+  const busySpinner = busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null;
+  const CodeStep = codeStepUi?.CodeStep;
 
   // Legacy split / centered / full preferences remain readable and round-trip through
   // Branding, but intentionally converge on one surface.
   return (
-    <main data-login-layout={loginLayout} data-login-shell="minimal" className={mainClass}>
+    <main
+      data-login-layout={loginLayout}
+      data-login-shell="minimal"
+      data-login-theme-palette-settling={themePaletteSettling ? 'true' : 'false'}
+      className={mainClass}
+    >
       {themeControl}
-      <div data-login-identity-pane className={cn('login-enter', columnClass)}>
-        <div className={markSlot} aria-hidden>
-          {logoUrl ? (
-            <img src={logoUrl} alt="" className="h-10 w-auto max-w-48 object-contain object-left" />
-          ) : (
-            <Shield className="h-7 w-7 text-primary" aria-hidden />
-          )}
-        </div>
+      <section className={sectionClass}>
+        <div className="login-enter relative isolate w-full sm:w-[30rem]" data-login-frame>
+          {Backdrop ? <Backdrop /> : null}
+          <div className={slabClass} data-login-slab data-login-identity-pane>
+            <div className="relative mx-auto w-full max-w-sm">
+              <div className={markSlot} aria-hidden>
+                {logoUrl ? (
+                  <img src={logoUrl} alt="" className="h-14 w-auto max-w-48 object-contain object-left" />
+                ) : (
+                  <Shield className="h-12 w-12 stroke-[1.35] text-primary" aria-hidden />
+                )}
+              </div>
 
-        {/* tabIndex={-1}: the mandated-MFA transition focuses this heading
-            programmatically (see modeHeadingRef), never a tab stop. The describedby
-            hands SRs the mode description (i.e. WHY enrollment is required) as the
-            heading's accessible context on focus. */}
-        <h1
-          ref={modeHeadingRef}
-          tabIndex={-1}
-          aria-describedby={activeDescription ? 'login-mode-description' : undefined}
-          className="break-words text-3xl text-foreground [outline:none]"
-        >
-          {activeTitle}
-        </h1>
-        {activeDescription ? (
-          <p
-            id="login-mode-description"
-            className="mt-2 whitespace-pre-line break-words text-base text-muted-foreground"
-          >
-            {activeDescription}
-          </p>
-        ) : null}
+              {/* tabIndex={-1}: the mandated-MFA transition focuses this heading
+                  programmatically (see modeHeadingRef), never a tab stop. The describedby
+                  hands SRs the mode description (i.e. WHY enrollment is required) as the
+                  heading's accessible context on focus. */}
+              <h1
+                ref={modeHeadingRef}
+                tabIndex={-1}
+                aria-describedby={activeDescription ? 'login-mode-description' : undefined}
+                className="break-words text-display font-medium text-foreground [outline:none]"
+              >
+                {activeTitle}
+              </h1>
+              {activeDescription ? (
+                <p
+                  id="login-mode-description"
+                  className="mt-2 whitespace-pre-line break-words text-base text-muted-foreground"
+                >
+                  {activeDescription}
+                </p>
+              ) : null}
 
-        <div className="mt-8">
-          {!error && !pageError && mode === 'signin' && SessionEndNotice ? (
-            <SessionEndNotice reason={endedSession?.reason} onShownChange={setNoticeShown} />
-          ) : null}
-          {pageError && mode === 'signin' ? (
-            <Alert variant="destructive" className="mb-4" data-login-page-error>
-              <AlertCircle aria-hidden />
-              <AlertDescription>{pageError}</AlertDescription>
-            </Alert>
-          ) : null}
-          {error && !inlineErrors ? (
-            <Alert variant="destructive" className="mb-4">
-              <AlertCircle aria-hidden />
-              <AlertDescription>
-                <span className="font-medium">{error}</span>
-                {errorDetail ? (
-                  <span className="mt-0.5 block text-xs opacity-80">{errorDetail}</span>
+              <div className="mt-8">
+                {!error && !pageError && mode === 'signin' && SessionEndNotice ? (
+                  <SessionEndNotice reason={endedSession?.reason} onShownChange={setNoticeShown} />
                 ) : null}
-              </AlertDescription>
-            </Alert>
-          ) : null}
+                {pageError && mode === 'signin' ? (
+                  <Alert variant="destructive" className="mb-4" data-login-page-error>
+                    <AlertCircle aria-hidden />
+                    <AlertDescription>{pageError}</AlertDescription>
+                  </Alert>
+                ) : null}
+                {error && !inlineErrors ? (
+                  <Alert variant="destructive" className="mb-4">
+                    <AlertCircle aria-hidden />
+                    <AlertDescription>
+                      <span className="font-medium">{error}</span>
+                      {errorDetail ? (
+                        <span className="mt-0.5 block text-xs opacity-80">{errorDetail}</span>
+                      ) : null}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
 
-          {/* Keyed by step, so the incoming form mounts fresh and plays the one step
-              transition (forward or back); the outgoing form leaves at once. */}
-          <div key={`${mode}:${signinStep}`} className={stepClass} data-login-step={`${mode}:${signinStep}`}>
-            {/* ---- Mode: create first admin (OOBE account-setup) ----------- */}
-            {mode === 'setup' ? (
-              <form onSubmit={submitSetup} className="space-y-4" noValidate>
-                <div className="space-y-2">
-                  <Label htmlFor="setup-username">Admin username</Label>
-                  <LoginTextInput
-                    id="setup-username"
-                    icon={User}
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    autoComplete="username"
-                    placeholder="Choose an admin username"
-                    disabled={busy}
-                    required
-                    /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
-                    autoFocus
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="setup-display">
-                    Display name <span className="text-muted-foreground">(optional)</span>
-                  </Label>
-                  <LoginTextInput
-                    id="setup-display"
-                    icon={IdCard}
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    autoComplete="name"
-                    placeholder="e.g. Alex Morgan"
-                    disabled={busy}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="setup-password">Password</Label>
-                  <PasswordInput
-                    ref={setupPasswordRef}
-                    id="setup-password"
-                    value={password}
-                    onChange={setPassword}
-                    autoComplete="new-password"
-                    placeholder="Create a strong password"
-                    ariaDescribedBy="setup-password-help"
-                    disabled={busy}
-                    required
-                  />
-                  {/* Reserve a fixed-height slot for the strength meter so the FIRST
-                      keystroke (meter appears) never shoves the fields/button below
-                      it downward (reserve-space; the meter is null until typing). */}
-                  <div className="min-h-[1.75rem] pt-0.5">
-                    <PasswordStrengthMeter password={password} />
-                  </div>
-                  {/* Policy hint mirrors the server gate (min 12, not the username, not common). */}
-                  <p
-                    id="setup-password-help"
-                    className={cn(
-                      'text-xs',
-                      password && setupPolicyError ? 'text-critical' : 'text-muted-foreground',
-                    )}
-                  >
-                    {password && setupPolicyError
-                      ? setupPolicyError
-                      : `Use at least ${OOBE_MIN_PASSWORD_LEN} characters, not your username or a common password.`}
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="setup-confirm">Confirm password</Label>
-                  <PasswordInput
-                    id="setup-confirm"
-                    value={confirm}
-                    onChange={setConfirm}
-                    autoComplete="new-password"
-                    placeholder="Repeat your password"
-                    disabled={busy}
-                    required
-                  />
-                  {/* Reserved slot: the mismatch line inserts on a typing mismatch;
-                      keep its height always so it never shoves the submit button. */}
-                  <div className="min-h-[1rem]" aria-live="polite">
-                    {confirm && password !== confirm ? (
-                      <p className="text-xs text-critical">Passwords do not match.</p>
-                    ) : null}
-                  </div>
-                </div>
-                <Button type="submit" className={ACTION_BUTTON} disabled={!canSubmitSetup}>
-                  {busy ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />}
-                  {busy ? 'Creating…' : 'Create admin & sign in'}
-                </Button>
-              </form>
-            ) : null}
+                {/* Keyed by step, so the incoming form mounts fresh and plays the one step
+                    transition (forward or back); the outgoing form leaves at once. */}
+                <div key={`${mode}:${signinStep}`} className={stepClass} data-login-step={`${mode}:${signinStep}`}>
+                  {/* ---- Mode: create first admin (OOBE account-setup) ----------- */}
+                  {mode === 'setup' ? (
+                    <form onSubmit={submitSetup} className="space-y-4" noValidate>
+                      <div className="space-y-2">
+                        <Label htmlFor="setup-username">Admin username</Label>
+                        <LoginTextInput
+                          id="setup-username"
+                          icon={User}
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          autoComplete="username"
+                          placeholder="Choose an admin username"
+                          disabled={busy}
+                          required
+                          /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
+                          autoFocus
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="setup-display">
+                          Display name <span className="text-muted-foreground">(optional)</span>
+                        </Label>
+                        <LoginTextInput
+                          id="setup-display"
+                          icon={IdCard}
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          autoComplete="name"
+                          placeholder="e.g. Alex Morgan"
+                          disabled={busy}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="setup-password">Password</Label>
+                        <PasswordInput
+                          ref={setupPasswordRef}
+                          id="setup-password"
+                          value={password}
+                          onChange={setPassword}
+                          autoComplete="new-password"
+                          placeholder="Create a strong password"
+                          ariaDescribedBy="setup-password-help"
+                          disabled={busy}
+                          required
+                        />
+                        {/* Reserve a fixed-height slot for the strength meter so the FIRST
+                            keystroke (meter appears) never shoves the fields/button below
+                            it downward (reserve-space; the meter is null until typing). */}
+                        <div className="min-h-[1.75rem] pt-0.5">
+                          <PasswordStrengthMeter password={password} />
+                        </div>
+                        {/* Policy hint mirrors the server gate (min 12, not the username, not common). */}
+                        <p
+                          id="setup-password-help"
+                          className={cn(
+                            'text-xs',
+                            password && setupPolicyError ? 'text-critical' : 'text-muted-foreground',
+                          )}
+                        >
+                          {password && setupPolicyError
+                            ? setupPolicyError
+                            : `Use at least ${OOBE_MIN_PASSWORD_LEN} characters, not your username or a common password.`}
+                        </p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="setup-confirm">Confirm password</Label>
+                        <PasswordInput
+                          id="setup-confirm"
+                          value={confirm}
+                          onChange={setConfirm}
+                          autoComplete="new-password"
+                          placeholder="Repeat your password"
+                          disabled={busy}
+                          required
+                        />
+                        {/* Reserved slot: the mismatch line inserts on a typing mismatch;
+                            keep its height always so it never shoves the submit button. */}
+                        <div className="min-h-[1rem]" aria-live="polite">
+                          {confirm && password !== confirm ? (
+                            <p className="text-xs text-critical">Passwords do not match.</p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <Button type="submit" className={ACTION_BUTTON} disabled={!canSubmitSetup}>
+                        {busy ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />}
+                        {busy ? 'Creating…' : 'Create admin & sign in'}
+                      </Button>
+                    </form>
+                  ) : null}
 
-            {/* ---- Mode: OPTIONAL MFA enrollment after account creation ---- */}
-            {mode === 'mfa-enroll' ? (
-              <div className="space-y-4">
-                {/* frameless: the page already supplies the "Secure your account"
-                    heading. Reserve the QR area's height so the second grow (when the
-                    enrollment QR resolves after mount) is absorbed, not a jump. */}
-                <div className="min-h-[24rem]">
-                  {MfaSetupCard ? <MfaSetupCard enabled={false} frameless onChanged={handOff} /> : mfaUnavailable}
-                </div>
-                <Button type="button" variant="ghost" className="w-full" onClick={handOff}>
-                  Skip for now &amp; continue
-                </Button>
-              </div>
-            ) : null}
-
-            {/* ---- Mode: MANDATED MFA enrollment during login -------------- */}
-            {mode === 'mfa-enroll-required' ? (
-              <div className="space-y-4">
-                {/* frameless (single surface grammar) + the pending token reroutes the
-                    card's setup/confirm to the PUBLIC enroll endpoints and makes a
-                    successful confirm a COMPLETED login. Deliberately NO skip: there
-                    is no session yet and the mandate is not optional. The only exits
-                    are finishing enrollment or going back to sign-in. The min-h
-                    reserve absorbs the QR growth (same as the optional step). */}
-                <div className="min-h-[24rem]">
-                  {MfaSetupCard ? (
-                    <MfaSetupCard
-                      enabled={false}
-                      frameless
-                      pendingToken={pendingToken}
-                      onComplete={completeEnrollLogin}
-                      onPendingExpired={expireEnrollLogin}
-                    />
-                  ) : (
-                    mfaUnavailable
-                  )}
-                </div>
-                <Button type="button" variant="link" className={LINK_BUTTON} onClick={backToSignIn}>
-                  Back to sign in
-                </Button>
-              </div>
-            ) : null}
-
-            {/* ---- Mode: normal sign-in ------------------------------------ */}
-            {mode === 'signin' ? (
-              signinStep === 'identity' ? (
-                <form onSubmit={continueSignin} className="space-y-4" noValidate>
-                  <div className="space-y-2">
-                    <Label htmlFor="login-username">Username</Label>
-                    <LoginTextInput
-                      ref={signinIdentityRef}
-                      id="login-username"
-                      value={username}
-                      onChange={(e) => {
-                        setUsername(e.target.value);
-                        if (error) clearFieldError();
-                      }}
-                      autoComplete="username"
-                      name="username"
-                      placeholder="Enter your username"
-                      disabled={busy}
-                      required
-                      aria-describedby={describedBy}
-                      aria-invalid={error ? true : undefined}
-                      /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
-                      autoFocus
-                    />
-                    <FieldError message={error} detail={errorDetail} />
-                  </div>
-                  <Button type="submit" className={ACTION_BUTTON} disabled={busy}>
-                    Continue
-                  </Button>
-                </form>
-              ) : (
-                <form onSubmit={submitSignin} className="space-y-4" noValidate>
-                  {/* Password managers pair a saved password with a username field
-                      in the SAME form (Chromium's two-step sign-in guidance), so the
-                      password step carries a hidden, non-tabbable copy. */}
-                  <input
-                    type="text"
-                    name="username"
-                    autoComplete="username"
-                    value={username.trim()}
-                    onChange={() => undefined}
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    className="sr-only"
-                    data-login-hidden-username
-                  />
-                  <div
-                    className="flex min-h-8 items-center justify-between gap-3 text-base"
-                    data-login-identity-chip={rememberedChip ? 'remembered' : 'typed'}
-                  >
-                    <span className="min-w-0 truncate font-medium text-foreground">
-                      {username.trim()}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      // -mr-2: the text ends on the column edge, as the links below do.
-                      className="-mr-2 h-11 shrink-0 px-2 text-xs text-muted-foreground sm:h-8"
-                      onClick={() => {
-                        if (rememberedChip) {
-                          forgetThisDevice();
-                          return;
-                        }
-                        setSigninStep('identity');
-                        setStepMotion('back');
-                        setPassword('');
-                        clearError();
-                        focusSoon(signinIdentityRef);
-                      }}
-                      disabled={busy}
-                    >
-                      {rememberedChip ? null : <ArrowLeft className="h-3.5 w-3.5" aria-hidden />}
-                      {rememberedChip ? 'Use a different account' : 'Back'}
-                    </Button>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor="login-password">Password</Label>
-                      <Button
-                        type="button"
-                        variant="link"
-                        className={LINK_BUTTON}
-                        onClick={() => setShowForgotHelp((v) => !v)}
-                        aria-expanded={showForgotHelp}
-                        aria-controls={showForgotHelp ? 'login-forgot-help' : undefined}
-                      >
-                        Forgot password?
+                  {/* ---- Mode: OPTIONAL MFA enrollment after account creation ---- */}
+                  {mode === 'mfa-enroll' ? (
+                    <div className="space-y-4">
+                      {/* frameless: the page already supplies the "Secure your account"
+                          heading. Reserve the QR area's height so the second grow (when the
+                          enrollment QR resolves after mount) is absorbed, not a jump. */}
+                      <div className="min-h-[24rem]">
+                        {MfaSetupCard ? <MfaSetupCard enabled={false} frameless onChanged={handOff} /> : mfaUnavailable}
+                      </div>
+                      <Button type="button" variant="ghost" className="w-full" onClick={handOff}>
+                        Skip for now &amp; continue
                       </Button>
                     </div>
-                    <PasswordInput
-                      ref={signinPasswordRef}
-                      id="login-password"
-                      value={password}
-                      onChange={(value) => {
-                        setPassword(value);
-                        if (error) clearFieldError();
-                      }}
-                      autoComplete="current-password"
-                      name="password"
-                      placeholder="Enter your password"
-                      ariaDescribedBy={describedBy}
-                      ariaInvalid={Boolean(error)}
-                      disabled={busy}
-                      required
-                      // A remembered username opens on this step: focus the field so
-                      // the browser's password manager can fill it.
-                      /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the only field of the remembered sign-in step */
-                      autoFocus={Boolean(rememberedUser)}
-                    />
-                    {showForgotHelp ? (
-                      <p id="login-forgot-help" className="text-xs text-muted-foreground">
-                        Ask an administrator to reset it. There is no self-service reset.
-                      </p>
-                    ) : null}
-                    <FieldError message={error} detail={errorDetail} />
-                  </div>
-                  {rememberRow}
-                  <Button type="submit" className={ACTION_BUTTON} disabled={busy}>
-                    {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                    {busy ? 'Signing in…' : 'Sign in'}
-                  </Button>
-                </form>
-              )
-            ) : null}
+                  ) : null}
 
-            {/* With single sign-on, Remember me also sits on the identity step, right
-                under Continue (it applies to the provider buttons below). */}
-            {ssoOffered && rememberRow ? <div className="mt-4">{rememberRow}</div> : null}
-            {ssoOffered ? (
-              <div className="mt-6">
-                <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
-                  <span className="h-px flex-1 bg-border" />
-                  or
-                  <span className="h-px flex-1 bg-border" />
-                </div>
-                <div className="mt-6 space-y-2" role="group" aria-label="Single sign-on">
-                  {ssoProviders.map((p) => {
-                    const label = ssoLabel(p);
-                    return (
-                      <Button
-                        key={p.id}
-                        type="button"
-                        variant="outline"
-                        // A long provider name wraps instead of being cut off.
-                        className={cn(ACTION_BUTTON, 'h-auto min-h-11 whitespace-normal py-2')}
-                        onClick={() => void startSso(p.id)}
-                        disabled={Boolean(ssoBusy)}
-                      >
-                        {ssoBusy === p.id ? (
-                          <Loader2 className="animate-spin" aria-hidden />
+                  {/* ---- Mode: MANDATED MFA enrollment during login -------------- */}
+                  {mode === 'mfa-enroll-required' ? (
+                    <div className="space-y-4">
+                      {/* frameless (single surface grammar) + the pending token reroutes the
+                          card's setup/confirm to the PUBLIC enroll endpoints and makes a
+                          successful confirm a COMPLETED login. Deliberately NO skip: there
+                          is no session yet and the mandate is not optional. The only exits
+                          are finishing enrollment or going back to sign-in. The min-h
+                          reserve absorbs the QR growth (same as the optional step). */}
+                      <div className="min-h-[24rem]">
+                        {MfaSetupCard ? (
+                          <MfaSetupCard
+                            enabled={false}
+                            frameless
+                            pendingToken={pendingToken}
+                            onComplete={completeEnrollLogin}
+                            onPendingExpired={expireEnrollLogin}
+                          />
                         ) : (
-                          <SsoBrandIcon type={p.type} />
+                          mfaUnavailable
                         )}
-                        <span className="min-w-0 break-words">Sign in with {label}</span>
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {seededHint && signinStep === 'identity' ? (
-              <div
-                data-login-demo-hint
-                className="mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-muted-foreground"
-              >
-                <p className="min-w-0 break-words">
-                  <span className="font-medium text-foreground">Demo credentials</span>
-                  <span aria-hidden> · </span>
-                  <span className="font-mono text-foreground">Admin</span>
-                  <span aria-hidden> / </span>
-                  <span className="font-mono text-foreground">Admin@123</span>
-                  <span className="sr-only">Username Admin. Password Admin at 123.</span>
-                </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Use demo credentials"
-                  className="-mr-2 h-11 shrink-0 px-2 text-xs sm:h-8"
-                  onClick={() => {
-                    setUsername('Admin');
-                    setPassword('Admin@123');
-                    clearError();
-                    setSigninStep('password');
-                    setStepMotion('forward');
-                    focusSoon(signinPasswordRef);
-                  }}
-                  disabled={busy}
-                >
-                  Use
-                </Button>
-              </div>
-            ) : null}
-
-            {/* ---- Mode: MFA second factor (TOTP / recovery) --------------- */}
-            {mode === 'mfa' ? (
-              <form onSubmit={submitMfa} className="space-y-4" noValidate>
-                <div className="space-y-2">
-                  {/* htmlFor only in the recovery branch (id="mfa-code" is the text
-                      Input there). In the OTP branch the control is the segmented
-                      OtpInput group, which carries its own aria-label; a htmlFor
-                      pointing at a non-existent id would be a dead association. */}
-                  <Label htmlFor={useRecovery ? 'mfa-code' : undefined}>
-                    {useRecovery ? 'Recovery code' : 'Authentication code'}
-                  </Label>
-                  {useRecovery ? (
-                    <>
-                      <LoginTextInput
-                        ref={mfaRecoveryRef}
-                        id="mfa-code"
-                        icon={ShieldCheck}
-                        className="font-mono tracking-wider"
-                        inputMode="text"
-                        autoComplete="one-time-code"
-                        placeholder="XXXX-XXXX"
-                        value={mfaCode}
-                        onChange={(e) => setMfaCode(e.target.value)}
-                        disabled={busy}
-                        aria-describedby={error ? ERROR_ID : undefined}
-                        aria-invalid={error ? true : undefined}
-                        /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
-                        autoFocus
-                      />
-                      <div className="text-xs">
-                        <Button
-                          type="button"
-                          variant="link"
-                          className={LINK_BUTTON}
-                          onClick={() => setShowRecoveryHelp((v) => !v)}
-                          aria-expanded={showRecoveryHelp}
-                        >
-                          Where can I find my recovery codes?
-                        </Button>
-                        {showRecoveryHelp ? (
-                          <p className="mt-1.5 rounded-md bg-muted/50 p-2 leading-relaxed text-muted-foreground">
-                            Recovery codes were shown when you enabled two-factor authentication.
-                            Each code works once. If you&apos;ve used or lost them all, ask an
-                            administrator to reset your two-factor setup.
-                          </p>
-                        ) : null}
                       </div>
-                    </>
-                  ) : (
-                    <OtpInput
-                      key={otpAttempt}
-                      value={mfaCode}
-                      onChange={(next) => {
-                        setMfaCode(next);
-                        if (error) setError(null);
-                      }}
-                      onComplete={(code) => void verifyMfa(code)}
-                      disabled={busy}
-                      /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
-                      autoFocus
-                      aria-label="Authentication code"
-                    />
-                  )}
-                  <FieldError message={error} />
-                </div>
-                <Button type="submit" className={ACTION_BUTTON} disabled={busy}>
-                  {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
-                  {busy ? 'Verifying…' : 'Verify and continue'}
-                </Button>
-                <div className="flex items-center justify-between text-xs">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className={LINK_BUTTON}
-                    onClick={() => {
-                      setUseRecovery((v) => !v);
-                      setMfaCode('');
-                      clearError();
-                      setShowRecoveryHelp(false);
-                    }}
-                    disabled={busy}
-                  >
-                    {useRecovery ? 'Use an authenticator code' : 'Use a recovery code'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="link"
-                    className={LINK_BUTTON}
-                    onClick={() => {
-                      backToSignIn();
-                      setMfaCode('');
-                      setShowRecoveryHelp(false);
-                    }}
-                    disabled={busy}
-                  >
-                    Back to sign in
-                  </Button>
-                </div>
-              </form>
-            ) : null}
+                      <Button type="button" variant="link" className={LINK_BUTTON} onClick={backToSignIn}>
+                        Back to sign in
+                      </Button>
+                    </div>
+                  ) : null}
 
-            {/* ---- Mode: forced password change ---------------------------- */}
-            {mode === 'change' ? (
-              <form onSubmit={submitChange} className="space-y-4" noValidate>
-                <div className="space-y-2">
-                  <Label htmlFor="change-new">New password</Label>
-                  <PasswordInput
-                    ref={changePasswordRef}
-                    id="change-new"
-                    value={newPassword}
-                    onChange={setNewPassword}
-                    autoComplete="new-password"
-                    placeholder="Create a new password"
-                    ariaDescribedBy={describedBy}
-                    ariaInvalid={Boolean(error)}
-                    disabled={busy}
-                    required
-                    /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of the forced password-change step; behavior-preserving */
-                    autoFocus
-                  />
-                  {/* Reserved slot: same reserve-space treatment as the setup form. */}
-                  <div className="min-h-[1.75rem] pt-0.5">
-                    <PasswordStrengthMeter password={newPassword} />
+                  {/* ---- Mode: normal sign-in ------------------------------------ */}
+                  {mode === 'signin' ? (
+                    signinStep === 'identity' ? (
+                      <form onSubmit={continueSignin} className="space-y-4" noValidate>
+                        <div className="space-y-2">
+                          <Label htmlFor="login-username">Username</Label>
+                          <LoginTextInput
+                            ref={signinIdentityRef}
+                            id="login-username"
+                            value={username}
+                            onChange={(e) => {
+                              setUsername(e.target.value);
+                              if (error) clearFieldError();
+                            }}
+                            autoComplete="username"
+                            name="username"
+                            placeholder="Enter your username"
+                            disabled={busy}
+                            required
+                            aria-describedby={describedBy}
+                            aria-invalid={error ? true : undefined}
+                            /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
+                            autoFocus
+                          />
+                          <FieldError message={error} detail={errorDetail} />
+                        </div>
+                        <ShineButton type="submit" className={ACTION_BUTTON} disabled={busy} busy={busy}>
+                          Continue
+                        </ShineButton>
+                      </form>
+                    ) : (
+                      <form onSubmit={submitSignin} className="space-y-4" noValidate>
+                        {/* Password managers pair a saved password with a username field
+                            in the SAME form (Chromium's two-step sign-in guidance), so the
+                            password step carries a hidden, non-tabbable copy. */}
+                        <input
+                          type="text"
+                          name="username"
+                          autoComplete="username"
+                          value={username.trim()}
+                          onChange={() => undefined}
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          className="sr-only"
+                          data-login-hidden-username
+                        />
+                        <div
+                          className="flex min-h-8 items-center justify-between gap-3 text-base"
+                          data-login-identity-chip={rememberedChip ? 'remembered' : 'typed'}
+                        >
+                          <span className="min-w-0 truncate font-medium text-foreground">
+                            {username.trim()}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            // -mr-2: the text ends on the column edge, as the links below do.
+                            className="-mr-2 h-11 shrink-0 px-2 text-xs text-muted-foreground sm:h-8"
+                            onClick={() => {
+                              if (rememberedChip) {
+                                forgetThisDevice();
+                                return;
+                              }
+                              setSigninStep('identity');
+                              setStepMotion('back');
+                              setPassword('');
+                              clearError();
+                              focusSoon(signinIdentityRef);
+                            }}
+                            disabled={busy}
+                          >
+                            {rememberedChip ? null : <ArrowLeft className="h-3.5 w-3.5" aria-hidden />}
+                            {rememberedChip ? 'Use a different account' : 'Back'}
+                          </Button>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-3">
+                            <Label htmlFor="login-password">Password</Label>
+                            <Button
+                              type="button"
+                              variant="link"
+                              className={LINK_BUTTON}
+                              onClick={() => setShowForgotHelp((v) => !v)}
+                              aria-expanded={showForgotHelp}
+                              aria-controls={showForgotHelp ? 'login-forgot-help' : undefined}
+                            >
+                              Forgot password?
+                            </Button>
+                          </div>
+                          <PasswordInput
+                            ref={signinPasswordRef}
+                            id="login-password"
+                            value={password}
+                            onChange={(value) => {
+                              setPassword(value);
+                              if (error) clearFieldError();
+                            }}
+                            autoComplete="current-password"
+                            name="password"
+                            placeholder="Enter your password"
+                            ariaDescribedBy={describedBy}
+                            ariaInvalid={Boolean(error)}
+                            disabled={busy}
+                            required
+                            // A remembered username opens on this step: focus the field so
+                            // the browser's password manager can fill it.
+                            /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the only field of the remembered sign-in step */
+                            autoFocus={Boolean(rememberedUser)}
+                          />
+                          {showForgotHelp ? (
+                            <p id="login-forgot-help" className="text-xs text-muted-foreground">
+                              Ask an administrator to reset it. There is no self-service reset.
+                            </p>
+                          ) : null}
+                          <FieldError message={error} detail={errorDetail} />
+                        </div>
+                        {rememberRow}
+                        <ShineButton
+                          type="submit"
+                          className={ACTION_BUTTON}
+                          disabled={busy}
+                          busy={busy}
+                          icon={busySpinner}
+                        >
+                          {busy ? 'Signing in…' : 'Sign in'}
+                        </ShineButton>
+                      </form>
+                    )
+                  ) : null}
+
+                  {/* With single sign-on, Remember me also sits on the identity step, right
+                      under Continue (it applies to the provider buttons below). */}
+                  {ssoOffered && rememberRow ? <div className="mt-4">{rememberRow}</div> : null}
+                  {ssoOffered ? (
+                    <div className="mt-6">
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+                        <span className="h-px flex-1 bg-border" />
+                        or
+                        <span className="h-px flex-1 bg-border" />
+                      </div>
+                      <div className="mt-6 space-y-2" role="group" aria-label="Single sign-on">
+                        {ssoProviders.map((p) => {
+                          const label = ssoLabel(p);
+                          return (
+                            <Button
+                              key={p.id}
+                              type="button"
+                              variant="outline"
+                              // A long provider name wraps instead of being cut off.
+                              className={cn(ACTION_BUTTON, 'h-auto min-h-12 whitespace-normal py-2')}
+                              onClick={() => void startSso(p.id)}
+                              disabled={Boolean(ssoBusy)}
+                            >
+                              {ssoBusy === p.id ? (
+                                <Loader2 className="animate-spin" aria-hidden />
+                              ) : (
+                                <SsoBrandIcon type={p.type} />
+                              )}
+                              <span className="min-w-0 break-words">Sign in with {label}</span>
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {seededHint && signinStep === 'identity' ? (
+                    <div
+                      data-login-demo-hint
+                      className="mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-muted-foreground"
+                    >
+                      <p className="min-w-0 break-words">
+                        <span className="font-medium text-foreground">Demo credentials</span>
+                        <span aria-hidden> · </span>
+                        <span className="font-mono text-foreground">Admin</span>
+                        <span aria-hidden> / </span>
+                        <span className="font-mono text-foreground">Admin@123</span>
+                        <span className="sr-only">Username Admin. Password Admin at 123.</span>
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Use demo credentials"
+                        className="-mr-2 h-11 shrink-0 px-2 text-xs sm:h-8"
+                        onClick={() => {
+                          setUsername('Admin');
+                          setPassword('Admin@123');
+                          clearError();
+                          setSigninStep('password');
+                          setStepMotion('forward');
+                          focusSoon(signinPasswordRef);
+                        }}
+                        disabled={busy}
+                      >
+                        Use
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {/* ---- Mode: the code step (authenticator code or recovery code) ---- */}
+                  {mode === 'mfa' ? (
+                    CodeStep ? (
+                      <CodeStep
+                        username={username.trim()}
+                        recovery={useRecovery}
+                        onRecoveryChange={(next) => {
+                          setUseRecovery(next);
+                          setMfaCode('');
+                          clearError();
+                        }}
+                        code={mfaCode}
+                        onCodeChange={(next) => {
+                          setMfaCode(next);
+                          // The six boxes clear the code themselves when an error arrives;
+                          // only a typed character clears the error.
+                          if (error && next) clearFieldError();
+                        }}
+                        onComplete={(code) => void verifyMfa(code)}
+                        onSubmit={submitMfa}
+                        onChangeAccount={changeAccount}
+                        error={error}
+                        busy={busy}
+                        codeRef={mfaCodeRef}
+                        describedBy="login-mode-description"
+                      />
+                    ) : (
+                      <div className="space-y-4">
+                        <p role="alert" className="text-sm text-muted-foreground">
+                          The code step could not load. Reload the page to try again.
+                        </p>
+                        <Button type="button" variant="link" className={LINK_BUTTON} onClick={changeAccount}>
+                          Back to sign in
+                        </Button>
+                      </div>
+                    )
+                  ) : null}
+
+                  {/* ---- Mode: forced password change ---------------------------- */}
+                  {mode === 'change' ? (
+                    <form onSubmit={submitChange} className="space-y-4" noValidate>
+                      <div className="space-y-2">
+                        <Label htmlFor="change-new">New password</Label>
+                        <PasswordInput
+                          ref={changePasswordRef}
+                          id="change-new"
+                          value={newPassword}
+                          onChange={setNewPassword}
+                          autoComplete="new-password"
+                          placeholder="Create a new password"
+                          ariaDescribedBy={describedBy}
+                          ariaInvalid={Boolean(error)}
+                          disabled={busy}
+                          required
+                          /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of the forced password-change step; behavior-preserving */
+                          autoFocus
+                        />
+                        {/* Reserved slot: same reserve-space treatment as the setup form. */}
+                        <div className="min-h-[1.75rem] pt-0.5">
+                          <PasswordStrengthMeter password={newPassword} />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="change-confirm">Confirm new password</Label>
+                        <PasswordInput
+                          id="change-confirm"
+                          value={confirm}
+                          onChange={setConfirm}
+                          autoComplete="new-password"
+                          placeholder="Repeat your new password"
+                          disabled={busy}
+                          required
+                        />
+                        <FieldError message={error} />
+                      </div>
+                      <Button type="submit" className={ACTION_BUTTON} disabled={busy}>
+                        {busy ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
+                        {busy ? 'Updating…' : 'Set password & continue'}
+                      </Button>
+                    </form>
+                  ) : null}
+                </div>
+              </div>
+
+              {supportUrl || (mode === 'signin' && loginChips.length > 0) || footerText ? (
+                <div className="mt-10 space-y-1.5 text-center text-xs leading-5 text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                    {supportUrl ? (
+                      <a
+                        href={supportUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          'inline-flex min-h-8 items-center gap-1 rounded-sm text-muted-foreground',
+                          'transition-colors focus-visible:outline-none hover:text-foreground',
+                          'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                        )}
+                      >
+                        Help &amp; support
+                        <span className="sr-only"> (opens in a new tab)</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden />
+                      </a>
+                    ) : null}
+                    {mode === 'signin'
+                      ? loginChips.map((chip, index) => (
+                          <React.Fragment key={`${chip}-${index}`}>
+                            {supportUrl || index > 0 ? <span aria-hidden>·</span> : null}
+                            <span className="break-words">{chip}</span>
+                          </React.Fragment>
+                        ))
+                      : null}
                   </div>
+                  {footerText ? <p className="break-words">{footerText}</p> : null}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="change-confirm">Confirm new password</Label>
-                  <PasswordInput
-                    id="change-confirm"
-                    value={confirm}
-                    onChange={setConfirm}
-                    autoComplete="new-password"
-                    placeholder="Repeat your new password"
-                    disabled={busy}
-                    required
-                  />
-                  <FieldError message={error} />
-                </div>
-                <Button type="submit" className={ACTION_BUTTON} disabled={busy}>
-                  {busy ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
-                  {busy ? 'Updating…' : 'Set password & continue'}
-                </Button>
-              </form>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         </div>
-
-        {supportUrl || (mode === 'signin' && loginChips.length > 0) || footerText ? (
-          <div className="mt-10 space-y-1.5 text-center text-xs leading-5 text-muted-foreground">
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-              {supportUrl ? (
-                <a
-                  href={supportUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-sm text-muted-foreground',
-                    'transition-colors focus-visible:outline-none hover:text-foreground',
-                    'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
-                  )}
-                >
-                  Help &amp; support
-                  <span className="sr-only"> (opens in a new tab)</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden />
-                </a>
-              ) : null}
-              {mode === 'signin'
-                ? loginChips.map((chip, index) => (
-                    <React.Fragment key={`${chip}-${index}`}>
-                      {supportUrl || index > 0 ? <span aria-hidden>·</span> : null}
-                      <span className="break-words">{chip}</span>
-                    </React.Fragment>
-                  ))
-                : null}
-            </div>
-            {footerText ? <p className="break-words">{footerText}</p> : null}
-          </div>
-        ) : null}
-      </div>
+      </section>
     </main>
   );
 }

@@ -1022,7 +1022,7 @@
    "page": "getting-started/first-run.md",
    "anchor": "sign-in-later",
    "heading": "Sign in later",
-   "text": "With two-factor sign-in, type or paste the six-digit code; it is checked as soon as the\nlast digit is in, and a wrong code reads \"That code is not correct. Try again.\" Ten\nwrong codes in a row lock second-factor checks for the account for a while (see\nAuthentication). If single sign-on\nfails, the page says in one short sentence what went wrong. An account that an\nadministrator created or reset asks you to **Set a new password** before anything else;\nit needs at least 8 characters, not counting spaces at either end. An account that must\nuse two-factor authentication but has none yet shows **Set up two-factor authentication**:\nscan the QR code (or type the secret shown under it), save the recovery codes and tick\n**I have saved my recovery codes somewhere safe**, then enter the 6-digit code and select\n**Verify and sign in**.\nThe three buttons in the top right corner set the sign-in page to the default theme,\nlight or dark.\n\nAfter you sign in following an update, a short **What's new** welcome shows the\nrelease's highlights once. Close it to go on; it never blocks the Console. You can open\nit again from **Communication → What's new**, and **Show What's new after updates** in\n**Settings → Account → Appearance** turns it off.\n\nSign-in, step 2: the password and Remember me.\n\nNote: Remember me over plain HTTP",
+   "text": "With two-factor sign-in, the next step is **Enter your code**: open your authenticator\napp and type or paste the six-digit code into the six boxes (a pasted code with a space\nor a dash works too). It is checked as soon as the last digit is in, and a wrong code\nreads \"That code is not correct. Try again.\" under the boxes, which empty for the next\ntry. Without your app, select **Use a recovery code instead** and enter one of the\nrecovery codes you saved; **Change account**, beside \"Signing in as\" and your name,\nreturns to the username step. Ten wrong codes in a row lock second-factor checks for the\naccount for a while (see\nAuthentication). If single sign-on\nfails, the page says in one short sentence what went wrong. An account that an\nadministrator created or reset asks you to **Set a new password** before anything else;\nit needs at least 8 characters, not counting spaces at either end. An account that must\nuse two-factor authentication but has none yet shows **Set up two-factor authentication**:\nscan the QR code (or type the secret shown under it), save the recovery codes and tick\n**I have saved my recovery codes somewhere safe**, then enter the 6-digit code in the\nboxes (it is checked as soon as it is complete) or select **Verify and sign in**.\nThe three buttons in the top right corner set the sign-in page to the default theme,\nlight or dark.",
    "console": [
     "page:whats_new",
     "settings:customization"
@@ -1033,7 +1033,7 @@
    "page": "getting-started/first-run.md",
    "anchor": "sign-in-later",
    "heading": "Sign in later",
-   "text": "This screenshot was captured on a direct local connection. On the Compose stack over\nplain HTTP, **Remember me** is greyed out and reads \"Available when the console is\nserved over HTTPS\". It becomes available once the Console is behind TLS and\n`TLSOC_AUTH_COOKIE_SECURE=true`.\n\nWhen the backend seeded the demonstration administrator, the sign-in page shows a hint\nwith `Admin` / `Admin@123`. Sign in and launch setup (Settings opens only after launch),\nthen replace that account at once as\nSecure the administrator account describes.",
+   "text": "After you sign in following an update, a short **What's new** welcome shows the\nrelease's highlights once. Close it to go on; it never blocks the Console. You can open\nit again from **Communication → What's new**, and **Show What's new after updates** in\n**Settings → Account → Appearance** turns it off.\n\nSign-in, step 2: the password and Remember me.\n\nNote: Remember me over plain HTTP\n\nThis screenshot was captured on a direct local connection. On the Compose stack over\nplain HTTP, **Remember me** is greyed out and reads \"Available when the console is\nserved over HTTPS\". It becomes available once the Console is behind TLS and\n`TLSOC_AUTH_COOKIE_SECURE=true`.\n\nWhen the backend seeded the demonstration administrator, the sign-in page shows a hint\nwith `Admin` / `Admin@123`. Sign in and launch setup (Settings opens only after launch),\nthen replace that account at once as\nSecure the administrator account describes.",
    "console": [
     "page:whats_new",
     "settings:customization"
@@ -5667,7 +5667,15 @@
    "page": "administration/authentication.md",
    "anchor": "mfa",
    "heading": "MFA",
-   "text": "TOTP setup returns a secret and recovery codes once. Store recovery codes outside the\napplication. Confirmation is required before MFA becomes active. Disabling MFA is a\nsensitive operation and requires the authenticated account flow.\n\nAgentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from\nthe JWT secret when no dedicated key is supplied. For a durable deployment, configure\na separate stable key and include it in secret backup procedures.",
+   "text": "TOTP setup returns a secret and recovery codes once. Store recovery codes outside the\napplication. Confirmation is required before MFA becomes active. Disabling MFA is a\nsensitive operation and requires the authenticated account flow.\n\nAt sign-in, an account with MFA gets the **Enter your code** step after its password: one\ncode field drawn as two groups of three boxes, which accepts a typed, pasted or autofilled\ncode (`autocomplete=\"one-time-code\"`; spaces and a dash are dropped) and checks it as soon\nas it is complete. **Use a recovery code instead** takes a single-use recovery code\n(`XXXX-XXXX`; case, spaces and the dash do not matter), and **Change account** discards the\npending sign-in and returns to the username step. TOTP codes come from the authenticator\napp, so the step never offers to resend one. The confirmation step of MFA setup, in\nSettings and in the required setup at sign-in, uses the same code field with as many boxes\nas the enrollment's `digits` (6 by default). The sign-in code step itself always draws six\nboxes, because the sign-in page cannot read `mfa.digits`; keep the default of 6 unless\nevery account can use a recovery code (see\nKnown limitations).",
+   "console": []
+  },
+  {
+   "id": "administration/authentication#mfa:1",
+   "page": "administration/authentication.md",
+   "anchor": "mfa",
+   "heading": "MFA",
+   "text": "Agentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from\nthe JWT secret when no dedicated key is supplied. For a durable deployment, configure\na separate stable key and include it in secret backup procedures.",
    "console": []
   },
   {
@@ -10251,7 +10259,23 @@
    "page": "releases/known-limitations.md",
    "anchor": "two-factor-setup-screens-differ",
    "heading": "Two-factor setup screens differ",
-   "text": "The optional **Secure your account** step of the first-run setup keeps the Settings card\nlayout: the QR code beside the text, a secret that is cut off, and a smaller code field. In\nthe required two-factor setup on the sign-in page, the \"I have saved my recovery codes\" box\nand the Copy, Copy all and Download buttons are smaller than 44 px on a phone.",
+   "text": "The optional **Secure your account** step of the first-run setup keeps the Settings card\nlayout: the QR code beside the text and a secret that is cut off. In the required\ntwo-factor setup on the sign-in page, the \"I have saved my recovery codes\" box and the\nCopy, Copy all and Download buttons are smaller than 44 px on a phone.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-sign-in-code-step-draws-six-boxes:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-sign-in-code-step-draws-six-boxes",
+   "heading": "The sign-in code step draws six boxes",
+   "text": "The **Enter your code** step at sign-in always draws six boxes and takes at most six\ndigits, as the earlier six cells did: the sign-in page cannot read the `mfa.digits`\nsetting before the session exists. With `mfa.digits` set to 7 or 8, accounts sign in with\na recovery code. Keep the default of 6. MFA setup reads the digit count from the\nenrollment and draws as many boxes.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-fresh-sign-in-dialogs-code-field-is-not-checked:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-fresh-sign-in-dialogs-code-field-is-not-checked",
+   "heading": "The fresh sign-in dialog's code field is not checked",
+   "text": "The **Confirm your identity** dialog (a fresh sign-in before a sensitive action) shows an\noptional authentication code field, but `POST /api/auth/reauth` checks only the password\nand ignores any code. The field keeps its plain text input rather than the six boxes,\nbecause the boxes would suggest a check the server does not make.",
    "console": []
   },
   {

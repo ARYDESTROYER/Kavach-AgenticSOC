@@ -2148,11 +2148,18 @@ When auth is enabled, the relevant `Secrets` are `auth_enabled`,
 
 ### First login + OOBE
 
-The sign-in page (version 0.2) is one column on the Console's own colours with one short
-entrance and nothing moving afterwards. Its heading names the organization ("Sign in to
-Acme SOC"); Continue is always shown and errors sit under their field; single sign-on
-buttons are labelled by provider; a single sign-on error shows a fixed sentence, never text
-from the link. **Remember me** shows only its label. The confirmation the first time you
+The sign-in page is one white slab on a warm neutral canvas (a near-black slab on charcoal
+in the dark theme), with a few soft tiles drifting around it. The tiles hold still under
+reduced motion and on phones, where the slab fills the screen. The three buttons in the
+top right corner set the theme. Its heading names the organization ("Sign in to Acme
+SOC"); Continue is always shown and errors sit under their field; single sign-on buttons
+are labelled by provider; a single sign-on error shows a fixed sentence, never text from
+the link. With two-factor sign-in, the next step is **Enter your code**: one six-digit
+field drawn as two groups of three boxes, checked as soon as the sixth digit is in (or
+with **Verify and continue**). **Use a recovery code instead** switches to the
+single-use recovery code field, and **Change account** under the account name returns to
+the username step. An authenticator code cannot be sent again, so the step offers no
+"resend". **Remember me** shows only its label. The confirmation the first time you
 tick it says who can use this browser as you and what still ends the session (the schedule
 your administrator set, an administrator, signing out); it states no duration. When an
 administrator turned it off or the connection is insecure, the row stays visible, disabled,

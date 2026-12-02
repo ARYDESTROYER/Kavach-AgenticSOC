@@ -1,11 +1,18 @@
 /**
- * Source guard for the sign-in page's motion (Round 16 WP04, SPEC §3.6 and [login] R2).
+ * Source guard for the sign-in page's motion (Round 16 WP04, SPEC §3.6 and [login] R2;
+ * Round 17 restored the identity canvas).
  *
- * Reads styles/theme.css as text and holds every `@keyframes login-*` rule to the
- * recorded contract: it sits inside `@media (prefers-reduced-motion: no-preference)`,
- * animates only `opacity` and `transform`, and every animation that uses it runs once
- * (no `infinite`), fills `backwards`, and lasts at most 300ms (600ms for the brand
- * wash). The retired identity canvas (ambient tiles, gradient controls) stays gone.
+ * Reads styles/theme.css as text and holds the restored page to its recorded contract:
+ *
+ *  - every `@keyframes login-*` rule sits inside `@media (prefers-reduced-motion:
+ *    no-preference)` and animates only `opacity` and `transform`;
+ *  - the page's own motion (the entrance, the step transition, the error fade and the
+ *    spinner reveal) runs once, fills `backwards` and lasts at most 300ms;
+ *  - the shine button's sweep runs once per hover or focus, for at most one second;
+ *  - the drifting tiles move by transitions only (no keyframe, nothing infinite) and are
+ *    removed under `prefers-reduced-motion: reduce`, where the lattice stays still;
+ *  - the shine button's translucent layers are dropped under reduced transparency and
+ *    forced colours, and the code entry's caret blinks only under no-preference.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +47,10 @@ function blocks(source: string, pattern: RegExp): Array<{ header: string; body: 
 }
 
 const noPreference = blocks(css, /@media\s*\(prefers-reduced-motion:\s*no-preference\)/);
+const reduce = blocks(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 const keyframes = blocks(css, /@keyframes\s+login-[\w-]+/);
+const inside = (at: number, within: Array<{ start: number; end: number }>) =>
+  within.some((m) => at > m.start && at < m.end);
 
 function durationMs(token: string): number | null {
   const m = /^([\d.]+)(ms|s)$/.exec(token);
@@ -48,42 +58,58 @@ function durationMs(token: string): number | null {
   return Number(m[1]) * (m[2] === 's' ? 1000 : 1);
 }
 
+/** Every `animation:` declaration that uses one of the login keyframes. */
+function uses(): Array<{ selector: string; value: string; name: string }> {
+  const names = keyframes.map((k) => k.header.replace(/^@keyframes\s+/, ''));
+  return Array.from(css.matchAll(/([^{};]+)\{[^{}]*?animation\s*:\s*([^;]+);/g))
+    .map((m) => ({ selector: m[1].trim(), value: m[2].trim() }))
+    .map((u) => ({ ...u, name: names.find((name) => new RegExp(`\\b${name}\\b`).test(u.value)) ?? '' }))
+    .filter((u) => u.name);
+}
+
 describe('the sign-in page motion contract (theme.css)', () => {
   it('declares its keyframes, and only inside prefers-reduced-motion: no-preference', () => {
-    expect(keyframes.length).toBeGreaterThanOrEqual(3);
-    for (const k of keyframes) {
-      const inside = noPreference.some((m) => k.start > m.start && k.end < m.end);
-      expect(inside, k.header).toBe(true);
-    }
+    expect(keyframes.length).toBeGreaterThanOrEqual(5);
+    for (const k of keyframes) expect(inside(k.start, noPreference), k.header).toBe(true);
   });
 
   it('animates only opacity and transform in every login keyframe', () => {
     for (const k of keyframes) {
-      const properties = Array.from(k.body.matchAll(/([a-z-]+)\s*:/g), (m) => m[1]);
+      const properties = Array.from(k.body.matchAll(/([a-z-]+)\s*:/g), (m) => m[1]).filter(
+        // A step's easing is not an animated property.
+        (p) => p !== 'animation-timing-function',
+      );
       expect(properties.length, k.header).toBeGreaterThan(0);
       for (const property of properties) expect(['opacity', 'transform'], `${k.header}: ${property}`).toContain(property);
     }
   });
 
-  it('runs every login animation once, filled backwards, at most 300ms (the wash 600ms)', () => {
-    const names = keyframes.map((k) => k.header.replace(/^@keyframes\s+/, ''));
-    const uses = Array.from(css.matchAll(/([^{};]+)\{[^{}]*?animation\s*:\s*([^;]+);/g))
-      .map((m) => ({ selector: m[1].trim(), value: m[2].trim() }))
-      .filter((u) => names.some((name) => new RegExp(`\\b${name}\\b`).test(u.value)));
-    expect(uses.length).toBeGreaterThanOrEqual(names.length);
-    for (const { selector, value } of uses) {
+  it('runs the page motion once, filled backwards, at most 300ms', () => {
+    const page = uses().filter((u) => u.name !== 'login-shine-sweep');
+    expect(page.length).toBeGreaterThanOrEqual(5);
+    for (const { selector, value } of page) {
       expect(value, selector).not.toMatch(/\binfinite\b/);
       expect(value, selector).toMatch(/\bbackwards\b/);
       expect(value, selector).not.toMatch(/\bboth\b|\bforwards\b/);
       // The first time value is the duration (any second one is a delay).
       const duration = value.split(/\s+/).map(durationMs).find((ms) => ms !== null) ?? null;
       expect(duration, selector).not.toBeNull();
-      const limit = /login-canvas::before/.test(selector) ? 600 : 300;
-      expect(duration!, selector).toBeLessThanOrEqual(limit);
-      // Every use sits inside the no-preference block too.
-      const at = css.indexOf(value);
-      expect(noPreference.some((m) => at > m.start && at < m.end), selector).toBe(true);
+      expect(duration!, selector).toBeLessThanOrEqual(300);
+      expect(inside(css.indexOf(value), noPreference), selector).toBe(true);
     }
+  });
+
+  it('sweeps the shine button once per hover or focus, for at most one second', () => {
+    const sweep = uses().filter((u) => u.name === 'login-shine-sweep');
+    expect(sweep).toHaveLength(1);
+    const { selector, value } = sweep[0];
+    expect(selector).toMatch(/:hover/);
+    expect(selector).toMatch(/:focus-visible/);
+    expect(value).not.toMatch(/\binfinite\b/);
+    expect(value).toMatch(/\s1\s/);
+    const duration = value.split(/\s+/).map(durationMs).find((ms) => ms !== null) ?? 0;
+    expect(duration).toBeLessThanOrEqual(1000);
+    expect(inside(css.indexOf(value), noPreference)).toBe(true);
   });
 
   it('holds the spinners back for 300ms, so a fast load never flashes one', () => {
@@ -96,16 +122,37 @@ describe('the sign-in page motion contract (theme.css)', () => {
     expect(rule![1]).toMatch(/\bbackwards\b/);
   });
 
-  it('sets no will-change and keeps the retired identity canvas out', () => {
-    const signIn = css.slice(css.indexOf('.login-canvas::before'), noPreference.at(-1)!.end);
-    expect(signIn).not.toMatch(/will-change/);
-    for (const retired of ['.login-auth-canvas', '.login-auth-cell', '.login-shine-button', '.login-theme-pill', '--login-trail']) {
-      expect(css, retired).not.toContain(retired);
-    }
+  it('moves the tiles by transitions only, and removes them under reduced motion', () => {
+    const cell = /\.login-auth-cell\s*\{([^}]*)\}/.exec(css);
+    expect(cell, '.login-auth-cell is missing').not.toBeNull();
+    expect(cell![1]).toMatch(/transition-property/);
+    expect(cell![1]).not.toMatch(/animation/);
+    const still = reduce.find((b) => /\.login-auth-cell,\s*\.login-auth-trail\s*\{\s*display:\s*none\s*!important/.test(b.body));
+    expect(still, 'reduced motion must remove the tiles and trails').toBeDefined();
+    // The lattice guides are static lines: they never animate.
+    expect(css).not.toMatch(/\.login-auth-guide[^{]*\{[^}]*(animation|transition)/);
   });
 
-  it('drops the brand wash under reduced transparency and forced colours', () => {
-    const fallback = blocks(css, /@media\s*\(prefers-reduced-transparency:\s*reduce\),\s*\(forced-colors:\s*active\)/);
-    expect(fallback.some((b) => /\.login-canvas::before\s*\{\s*display:\s*none/.test(b.body))).toBe(true);
+  it('clips the tiles at the canvas, so they never add a scroll range', () => {
+    // `clip` makes no scroll container: a focus or a click can never scroll the page into
+    // empty canvas below the slab. `hidden` stays as the fallback where `clip` is unknown.
+    expect(css).toMatch(/\.login-auth-canvas\s*\{[^}]*overflow:\s*hidden;/);
+    const supports = blocks(css, /@supports\s*\(overflow:\s*clip\)/);
+    expect(supports.some((b) => /\.login-auth-canvas\s*\{\s*overflow:\s*clip;/.test(b.body))).toBe(true);
+  });
+
+  it('drops the shine layers under reduced transparency and forced colours', () => {
+    const transparency = blocks(css, /@media\s*\(prefers-reduced-transparency:\s*reduce\)/);
+    expect(
+      transparency.some((b) => /\.login-shine-button__sweep[\s\S]*display:\s*none\s*!important/.test(b.body)),
+    ).toBe(true);
+    const forced = blocks(css, /@media\s*\(forced-colors:\s*active\)/);
+    expect(forced.some((b) => /\.login-shine-button__label[\s\S]*ButtonText/.test(b.body))).toBe(true);
+  });
+
+  it('blinks the code entry caret only when motion is allowed', () => {
+    const blink = /\.otp-caret\s*\{[^}]*animation\s*:\s*([^;]+);/.exec(css);
+    expect(blink).not.toBeNull();
+    expect(inside(blink!.index, noPreference)).toBe(true);
   });
 });

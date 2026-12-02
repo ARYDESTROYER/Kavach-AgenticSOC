@@ -44,11 +44,14 @@
  *        hover inside a panel is never weaker than it was on the canvas.
  *      A separation is not a WCAG text or UI-component bar: the panel is identified by its
  *      grouping, never by its edge, and increased contrast adds a ≥ 3:1 edge (theme.css).
- *   5. THE SIGN-IN PAGE (Round 16 SPEC D9). It paints Console tokens straight on `--canvas`
- *      (no card), so its pairs are measured there: body, secondary and field-error text
- *      ≥ 4.5:1 on the canvas; the field edge `--input` ≥ 3:1 on the canvas and on the
- *      field fill `--background`; the focus ring ≥ 3:1 on the canvas. These replace the
- *      retired login-accents gate, whose subject (the gradient controls) was deleted.
+ *   5. THE SIGN-IN PAGE (Round 16 SPEC D9; Round 17). Its identity canvas
+ *      (`.login-auth-canvas`) re-points the Console tokens, so the pairs are measured with
+ *      that block laid over each theme: body, secondary (`--muted-foreground` and the
+ *      `--login-text-subtle` the canvas paints muted text in) and field-error text ≥ 4.5:1
+ *      on the slab (`--background`) and on the canvas; the field edge `--input` ≥ 3:1 on
+ *      the canvas and on the slab; the focus ring ≥ 3:1 on both. The shine button's
+ *      gradient and the translucent field edge are raw values this token gate cannot
+ *      see; gate-login-accents.mjs measures them.
  *   6. TEXT ON A SELECTED FILL. A selected tab or a pressed tile paints the selected fill
  *      (`--accent`, which a grouped panel re-points to `--panel-accent`), and muted text on
  *      the panel's selected wash is 4.2:1 in light. So a selected surface raises its muted
@@ -58,7 +61,8 @@
  * Usage:  node scripts/gate-contrast.mjs   (exit 0 = pass, 1 = fail)
  * Library: `checkContrast()` returns { ok, results[] } for the Vitest wiring.
  */
-import { parseThemeCss, resolveTokenRgb, contrastRatio } from './lib/theme-css.mjs';
+import fs from 'node:fs';
+import { parseThemeCss, resolveTokenRgb, contrastRatio, ruleTokens, THEME_CSS_PATH } from './lib/theme-css.mjs';
 
 const AA_TEXT = 4.5;
 const AA_NONTEXT = 3.0;
@@ -142,19 +146,40 @@ export const PANEL_STEP_SEPARATION = 1.03;
 /** The KPI tiles' hover wash: `hover:bg-accent/30` (KpiTile). */
 export const KPI_HOVER_WASH_ALPHA = 0.3;
 
-/** The sign-in page's text on the canvas it sits on (bar 5: AA normal text). */
-export const SIGN_IN_TEXT_AXES = ['--foreground', '--muted-foreground', '--critical-text'];
+/** The rule that holds the sign-in page's identity canvas tokens (bar 5). */
+export const SIGN_IN_SCOPE = '.login-auth-canvas';
+/** The sign-in page's text tokens (bar 5: AA normal text). */
+export const SIGN_IN_TEXT_AXES = ['--foreground', '--muted-foreground', '--login-text-subtle', '--critical-text'];
+/** The surfaces that text sits on: the slab (`--background`) and the canvas around it. */
+export const SIGN_IN_SURFACES = [
+  { name: 'slab', token: '--background' },
+  { name: 'canvas', token: '--canvas' },
+];
 /** The sign-in page's control edges and ring (bar 5: WCAG 1.4.11). */
 export const SIGN_IN_NON_TEXT_AXES = [
   { name: 'input on canvas (sign-in)', fg: '--input', bg: '--canvas' },
   { name: 'input on background (sign-in field fill)', fg: '--input', bg: '--background' },
   { name: 'ring on canvas (sign-in)', fg: '--ring', bg: '--canvas' },
+  { name: 'ring on background (sign-in slab)', fg: '--ring', bg: '--background' },
 ];
 
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
 /** The selected fills that ink is measured on: the canvas's and the grouped panel's. */
 export const SELECTED_FILLS = ['--accent', '--panel-accent'];
+
+/**
+ * The sign-in page's tokens in one theme: the theme map with the identity canvas block
+ * laid over it (and, in dark, the `.dark` canvas block over that), as the cascade does.
+ * A missing block yields the theme map unchanged, so every pair is still measured.
+ */
+function signInTokens(theme, map) {
+  const css = fs.readFileSync(THEME_CSS_PATH, 'utf8');
+  const out = new Map(map);
+  for (const [k, v] of ruleTokens(css, SIGN_IN_SCOPE)) out.set(k, v);
+  if (theme === 'dark') for (const [k, v] of ruleTokens(css, `.dark ${SIGN_IN_SCOPE}`)) out.set(k, v);
+  return out;
+}
 
 /** Alpha-composite a foreground wash over an opaque card (sRGB CSS compositing). */
 function composite(fg, bg, alpha) {
@@ -290,12 +315,23 @@ export function checkContrast() {
       panelAccent && panel ? composite(panelAccent, panel, KPI_HOVER_WASH_ALPHA) : null,
       panel,
     );
-    // Bar 5: the sign-in page, drawn on the canvas.
+    // Bar 5: the sign-in page, its identity canvas laid over the theme.
+    const signIn = signInTokens(theme, map);
     for (const t of SIGN_IN_TEXT_AXES) {
-      push(results, theme, `${t.slice(2)} on canvas (sign-in)`, 'sign-in-text', AA_TEXT, resolveTokenRgb(t, map), canvas);
+      for (const surface of SIGN_IN_SURFACES) {
+        push(
+          results,
+          theme,
+          `${t.slice(2)} on ${surface.name} (sign-in)`,
+          'sign-in-text',
+          AA_TEXT,
+          resolveTokenRgb(t, signIn),
+          resolveTokenRgb(surface.token, signIn),
+        );
+      }
     }
     for (const { name, fg, bg } of SIGN_IN_NON_TEXT_AXES) {
-      push(results, theme, name, 'sign-in-nontext', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
+      push(results, theme, name, 'sign-in-nontext', AA_NONTEXT, resolveTokenRgb(fg, signIn), resolveTokenRgb(bg, signIn));
     }
     // Bar 6: the ink a selected tab or pressed tile raises its muted text to.
     for (const t of SELECTED_TEXT_AXES) {

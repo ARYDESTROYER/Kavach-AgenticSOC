@@ -312,6 +312,23 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${card}`));
   });
 
+  it('the code step, the code entry and the drifting tiles stay off first paint (Round 17)', () => {
+    // The sign-in page loads the backdrop with its startup probes and the code step when a
+    // sign-in needs a second factor; neither is in the entry or preloaded with it. Their
+    // visible strings are literals only those chunks carry.
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    for (const name of ['CodeStep', 'OtpCodeInput', 'LoginAuthBackdrop']) {
+      const chunk = assets.find((f) => new RegExp(`^${name}-[^/]+\\.js$`).test(f));
+      expect(chunk, `${name} is its own lazy chunk`).toBeDefined();
+      expect(entryStaticImports()).not.toContain(chunk);
+      expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${chunk}`));
+    }
+    const entry = readEntry();
+    for (const marker of ['Change account', 'Use a recovery code instead', 'data-login-ambient-grid']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+  });
+
   it('entry chunk is well under the pre-Coupling-A 537 kB (page bodies are lazy)', () => {
     const html = readHtml();
     const m = html.match(/src="\/assets\/(index-[^"]+\.js)"/);
@@ -726,6 +743,12 @@ describe('eager login chain does not pull framer-motion (source guard)', () => {
       // Statically imported by Login.tsx, so on the eager chain too. The sign-in page
       // animates with CSS only (theme.css); this keeps it that way.
       ['soc', 'components', 'auth', 'login.api.ts'],
+      ['soc', 'components', 'auth', 'ShineButton.tsx'],
+      // Lazy, but loaded by the sign-in page itself (Round 17): the drifting tiles and
+      // the code step animate with CSS transitions and timers only, never `motion`.
+      ['soc', 'components', 'auth', 'LoginAuthBackdrop.tsx'],
+      ['soc', 'components', 'auth', 'CodeStep.tsx'],
+      ['soc', 'components', 'auth', 'OtpCodeInput.tsx'],
     ];
     // The `motion` PACKAGE specifier only — local `@/soc/components/motion` /
     // `./components/motion/*` imports start with `@`/`.` and never match.

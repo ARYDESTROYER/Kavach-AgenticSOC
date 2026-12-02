@@ -15,6 +15,7 @@ export interface ParsedThemeCss {
 }
 
 export function parseThemeCss(cssText?: string): ParsedThemeCss;
+export function ruleTokens(cssText: string, selector: string): Map<string, string>;
 export function resolveToken(name: string, map: Map<string, string>, seen?: Set<string>): string | null;
 export function parseHslTriple(triple: string): { h: number; s: number; l: number } | null;
 export function hslToRgb(h: number, s: number, l: number): Rgb;

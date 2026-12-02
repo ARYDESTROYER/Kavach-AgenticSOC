@@ -144,21 +144,28 @@ describe('BrandingEditor — faithful minimal login preview', () => {
 
     const shell = container.querySelector('[data-login-preview-shell="minimal"]');
     expect(shell).toHaveAttribute('data-login-preview-layout', 'split');
-    // The preview mirrors the real page: one column on the Console canvas with the
-    // static brand wash, a 400px measure, the mark, one heading, a 44px field and
-    // the primary Continue. No slab, ambient tiles, hero or gradient controls.
-    expect(shell).toHaveClass('login-canvas', 'bg-canvas', 'overflow-hidden');
-    expect(shell?.querySelector('[data-login-preview-slab]')).toBeNull();
-    expect(shell?.querySelector('[data-login-ambient-grid]')).toBeNull();
-    expect(shell?.querySelector('.login-auth-slab, .login-shine-button, .login-theme-pill')).toBeNull();
+    // The preview mirrors the real page (Round 17 restored the identity canvas): the
+    // 480 x 492 slab with its 384px measure, the mark, one heading, a 48px field and the
+    // shine Continue, on the identity canvas with a still frame of the drifting tiles.
+    const slab = container.querySelector('[data-login-preview-slab]');
+    expect(shell).toHaveClass('login-auth-canvas', 'overflow-hidden');
+    expect(slab?.parentElement).toHaveClass('w-[480px]');
+    expect(slab).toHaveClass('login-auth-slab', 'min-h-[492px]', 'w-[480px]', 'px-12', 'pb-24', 'pt-12');
+    expect(slab).not.toHaveClass('h-[492px]', 'border-x', 'shadow-elev2');
+    // A representative frozen frame of the tiles: it never starts ambient timers.
+    const ambient = shell?.querySelector('[data-login-ambient-grid]');
+    expect(ambient).toHaveAttribute('aria-hidden', 'true');
+    expect(ambient?.querySelectorAll('[data-login-ambient-tile]')).toHaveLength(4);
+    expect(ambient?.querySelectorAll('[data-login-ambient-visible="true"]')).toHaveLength(4);
+    expect(shell?.querySelector('.login-theme-pill')).toBeNull();
     const content = container.querySelector('[data-login-preview-content]');
-    expect(content).toHaveClass('w-[400px]');
+    expect(content).toHaveClass('w-[384px]');
     expect(content).toHaveTextContent('Triage at machine speed.');
     expect(content).toHaveTextContent('A body line.');
     expect(content).toHaveTextContent('Username');
     expect(content).toHaveTextContent('Continue');
-    expect(content?.querySelector('.h-11.border-input')).not.toBeNull();
-    expect(content?.querySelector('.bg-primary.text-primary-foreground')).not.toBeNull();
+    expect(content?.querySelector('.login-auth-control.h-12.border-input')).not.toBeNull();
+    expect(content?.querySelector('.login-shine-button .login-shine-button__label')).toHaveTextContent('Continue');
 
     // The old clipping fixed-height box is gone.
     expect(container.querySelector('.h-56')).toBeNull();

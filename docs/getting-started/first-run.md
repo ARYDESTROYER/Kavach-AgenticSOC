@@ -125,17 +125,22 @@ a few minutes, then try again." The page never shows the server's own error text
 you select a button before filling its field, the page says what is missing under the
 field, for example "Enter the 6-digit code." or "Enter a new password."
 
-With two-factor sign-in, type or paste the six-digit code; it is checked as soon as the
-last digit is in, and a wrong code reads "That code is not correct. Try again." Ten
-wrong codes in a row lock second-factor checks for the account for a while (see
+With two-factor sign-in, the next step is **Enter your code**: open your authenticator
+app and type or paste the six-digit code into the six boxes (a pasted code with a space
+or a dash works too). It is checked as soon as the last digit is in, and a wrong code
+reads "That code is not correct. Try again." under the boxes, which empty for the next
+try. Without your app, select **Use a recovery code instead** and enter one of the
+recovery codes you saved; **Change account**, beside "Signing in as" and your name,
+returns to the username step. Ten wrong codes in a row lock second-factor checks for the
+account for a while (see
 [Authentication](../administration/authentication.md#sessions)). If single sign-on
 fails, the page says in one short sentence what went wrong. An account that an
 administrator created or reset asks you to **Set a new password** before anything else;
 it needs at least 8 characters, not counting spaces at either end. An account that must
 use two-factor authentication but has none yet shows **Set up two-factor authentication**:
 scan the QR code (or type the secret shown under it), save the recovery codes and tick
-**I have saved my recovery codes somewhere safe**, then enter the 6-digit code and select
-**Verify and sign in**.
+**I have saved my recovery codes somewhere safe**, then enter the 6-digit code in the
+boxes (it is checked as soon as it is complete) or select **Verify and sign in**.
 The three buttons in the top right corner set the sign-in page to the default theme,
 light or dark.
 

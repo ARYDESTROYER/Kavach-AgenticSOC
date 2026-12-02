@@ -2,20 +2,23 @@
 /**
  * Round-5 W0-E E4 — the ONE design-gate runner (`npm run gates`).
  *
- * Runs all five gate checks in-process and reports a single pass/fail:
+ * Runs all six gate checks in-process and reports a single pass/fail:
  *   1. token-existence — every ALLOWED_TOKENS + palette token() name in theme.css (both themes)
  *   2. contrast        — WCAG AA (4.5:1 text / 3:1 non-text) across the semantic axes, both themes,
  *                        plus the grouped dashboard panel: AA text and badge text on `--panel` and
  *                        its hovered row, a ≥3:1 structural line on it, and the separations that
  *                        keep the panel and its muted / hover / selected steps visible, and the
- *                        sign-in page's token pairs on `--canvas`
+ *                        sign-in page's token pairs on its identity canvas (slab and canvas)
  *   3. grep: text-size — no NEW arbitrary `text-[<number>…]` in .tsx (baselined)
  *   4. grep: raw hex   — no NEW raw `#rrggbb` in .tsx (baselined)
  *   5. CVD             — --chart-* ramp resolves + stays separable under the 3 dichromacies
+ *   6. login accents:    the sign-in shine button's gradient keeps AA label contrast in every
+ *                        paint state, and the translucent field edge clears 3:1 on its fill
+ *                        (raw values gate 2 cannot see)
  *
- * Round 16 (SPEC D9) retired the sixth gate, "login accents", as subject removal: the
- * sign-in page's gradient button and appearance pill it measured are deleted, and the
- * page now paints only Console tokens, which gate 2 measures (its sign-in pairs).
+ * Round 16 (SPEC D9) retired the sixth gate with its subject, the gradient controls; Round 17
+ * restored the shine button at the operator's ask, so the gate came back with it (the
+ * appearance pill it also measured stays retired).
  *
  * The contrast + token-existence checkers ALSO run inside Vitest (design-gates.test.ts)
  * so CI enforces them even if `npm run gates` is not wired into a given pipeline. This
@@ -25,6 +28,7 @@ import { checkTokenExistence } from './gate-tokens.mjs';
 import { checkContrast } from './gate-contrast.mjs';
 import { checkGrepGuards } from './lib/grep-guard.mjs';
 import { checkCvd } from './gate-cvd.mjs';
+import { checkLoginAccents } from './gate-login-accents.mjs';
 
 let failed = 0;
 
@@ -84,6 +88,19 @@ function report(name, ok, detail) {
     problems.map((p) => `    [${p.theme}] ${p.sim}: ${p.a} vs ${p.b} (ΔE ${p.de})`).join('\n'),
   );
 }
+// 6. sign-in identity accents
+{
+  const { ok, results } = checkLoginAccents();
+  const fails = results.filter((r) => !r.pass);
+  report(
+    `login accents (${results.length} composites, both themes)`,
+    ok,
+    fails
+      .map((r) => `    ${r.name}: need ≥${r.bar}:1, got ${r.ratio ?? 'unresolved'}`)
+      .join('\n'),
+  );
+}
+
 if (failed) {
   console.error(`\n${failed} design gate(s) failed.`);
   process.exit(1);
