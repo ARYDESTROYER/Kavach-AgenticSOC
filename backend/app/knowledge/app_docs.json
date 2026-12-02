@@ -1877,7 +1877,7 @@
    "page": "analyst/case-manager.md",
    "anchor": "read-the-workspace",
    "heading": "Read the workspace",
-   "text": "**Take action** holds every other command, and **More options** holds **Copy link** and\n**Open in new tab**. **C** opens the close dialog whenever the case can be closed, even\nwhen Close case is not the primary action. On a resolved or closed case, **Take action**\nstill offers **Set disposition**, so an outcome that reads **Outcome not recorded** can be\nrecorded without reopening the case. A case the AI agent closed is reviewed instead of\nrelabelled: **Review this auto-close** takes the place of Set disposition, and a case\npicked for review shows a review chip in its header and a note at the top of the Summary\n(\"Picked at random for auto-close review. Classify it yourself, then compare with the\nAI.\") with **Start review** as its primary action. Both open the review in a side sheet;\nthe case stays readable beside it, and recording the review never changes the case\nunless you reopen it. In a narrow pane the primary action and **Take action** show as\nicons and **Ask AI** hides; **Ask about this case** in **Take action** opens the same\nchat.",
+   "text": "**Take action** holds every other command, and **More options** holds **Copy link** and\n**Open in new tab**. **C** opens the close dialog whenever the case can be closed, even\nwhen Close case is not the primary action. On a resolved or closed case, **Take action**\nstill offers **Set disposition**, so an outcome that reads **Outcome not recorded** can be\nrecorded without reopening the case. A case the AI agent closed is reviewed instead of\nrelabelled: **Review this auto-close** takes the place of Set disposition, and a case\npicked for review shows a review chip in its header and a note at the top of the Summary\n(\"Picked for auto-close review. Classify it yourself, then compare with the\nAI.\") with **Start review** as its primary action. Both open the review in a side sheet;\nthe case stays readable beside it, and recording the review never changes the case\nunless you reopen it. In a narrow pane the primary action and **Take action** show as\nicons and **Ask AI** hides; **Ask about this case** in **Take action** opens the same\nchat.",
    "console": []
   },
   {
@@ -4369,7 +4369,15 @@
    "page": "automation/auto-close-review.md",
    "anchor": "how-cases-are-picked",
    "heading": "How cases are picked",
-   "text": "Every pick writes an **Auto-close review requested** row to the audit log in Agent\nactivity, with the score, the share, the day's counts and the rule. If the audit log or\nthe review record cannot be written, the case is not picked and nothing about the case\nchanges.",
+   "text": "Every pick writes an **Auto-close review requested** row to the audit log in Agent\nactivity, with the review, the day, the rule and the sample's configured caps (never the\ncase's score or the day's counts). If the audit log or the review record cannot be\nwritten, the case is not picked and nothing about the case changes.",
+   "console": []
+  },
+  {
+   "id": "automation/auto-close-review#reviews-a-runbook-trial-asks-for:0",
+   "page": "automation/auto-close-review.md",
+   "anchor": "reviews-a-runbook-trial-asks-for",
+   "heading": "Reviews a runbook trial asks for",
+   "text": "A runbook trial runs a version in review beside the\nnormal investigation. When Agentic SOC closed a case automatically and the trial would not\nhave, the trial may ask for a review of that case (**Ask a person to review\ndisagreements**, on by default, at most 5 a day by default, in **Settings → Integrations →\nRunbooks → Trials**). The request goes into the same queue, writes the same audit row and\nshows the same band, so a reviewer cannot tell it from a random pick. It is counted apart:\nit never uses up the random sample's daily or per-rule caps, and it is left out of every\nfigure of the sample. The **Auto-close review** module on Agent effectiveness says how many\nthere were: \"4 reviews requested by runbook trials are not counted here.\" The trial reads\nthe person's classification for its own comparison.",
    "console": []
   },
   {
@@ -4387,7 +4395,7 @@
    "page": "automation/auto-close-review.md",
    "anchor": "reviewing-a-case",
    "heading": "Reviewing a case",
-   "text": "Picked cases wait in the Case Manager's **Review** scope, with the number still pending\nbeside it. A picked case shows a band under its header: \"Picked at random for auto-close\nreview. Classify it yourself, then compare with the AI.\" Choose **Start review**.\n\n1. **What was it?** Choose True positive, False positive, Benign or Unsure. Nothing is\n   chosen for you.\n2. Add a note if you like. The note is kept as precedent for future investigations,\n   like any grading comment, and is always treated as untrusted text.\n3. Optionally rate the AI's accuracy, reasoning and recommended action.\n4. Choose **Compare with the AI**. Only now does the card show the AI verdict and whether\n   your answer agrees with it. Your answer is locked from this point.\n5. Choose **Record review**.\n\nThe card measures the time from opening it to recording the review, so a manager can see\nreviews that took seconds. It is not a full blind review: the rest of the case page still\nshows the AI verdict.\n\nYou can also review an agent-closed case that was not picked, with **Review this\nauto-close** in **Take action**. That review is recorded as an ordinary grade, and such a\ncase can be reviewed again: each review is recorded, and Team activity counts only your\nlatest review of the case.",
+   "text": "Picked cases wait in the Case Manager's **Review** scope, with the number still pending\nbeside it. A picked case shows a band under its header: \"Picked for auto-close\nreview. Classify it yourself, then compare with the AI.\" Choose **Start review**.\n\n1. **What was it?** Choose True positive, False positive, Benign or Unsure. Nothing is\n   chosen for you.\n2. Add a note if you like. The note is kept as precedent for future investigations,\n   like any grading comment, and is always treated as untrusted text.\n3. Optionally rate the AI's accuracy, reasoning and recommended action.\n4. Choose **Compare with the AI**. Only now does the card show the AI verdict and whether\n   your answer agrees with it. Your answer is locked from this point.\n5. Choose **Record review**.\n\nThe card measures the time from opening it to recording the review, so a manager can see\nreviews that took seconds. It is not a full blind review: the rest of the case page still\nshows the AI verdict.\n\nYou can also review an agent-closed case that was not picked, with **Review this\nauto-close** in **Take action**. That review is recorded as an ordinary grade, and such a\ncase can be reviewed again: each review is recorded, and Team activity counts only your\nlatest review of the case.",
    "console": []
   },
   {
@@ -4427,7 +4435,7 @@
    "page": "automation/auto-close-review.md",
    "anchor": "demo-mode",
    "heading": "Demo Mode",
-   "text": "In Demo Mode the sample, the reviews and their audit rows live in the Demo stores and are\ngone when Demo Mode ends. A fresh Demo starts with six picked cases: three pending, two\nreviewed and agreeing, and one reviewed and disagreeing, by the Demo analysts.",
+   "text": "In Demo Mode the sample, the reviews and their audit rows live in the Demo stores and are\ngone when Demo Mode ends. A fresh Demo starts with six picked cases: three pending, two\nreviewed and agreeing, and one reviewed and disagreeing, by the Demo analysts. It also has\none pending review that the Demo's runbook trial asked for, which the module's figures leave\nout like any trial request.",
    "console": []
   },
   {
@@ -4747,6 +4755,72 @@
    "anchor": "sent-back-and-retired-versions",
    "heading": "Sent back and retired versions",
    "text": "The reason a publisher gives when sending a version back shows on the draft, in the\ngovernance strip, with who sent it back and when (\"Show all\" lists earlier ones), and on that\nversion in **History**, newest first, for as long as the version is kept.\n\nA retired runbook opens read only on its retired version (\"Retired · read only\", with who\nretired it and when), and someone with `runbooks:publish` can **Restore** it from the editor\nheader, which makes that version live again. A draft or a version in review the runbook still\nholds is kept and named under **Waiting**, with its review notes; once the runbook is restored\nyou work on it as usual. Restoring a version as a draft from **History** is how you start a\nretired runbook's next version: the draft waits beside the retired version until someone with\n`runbooks:publish` restores the runbook.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#trials:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "trials",
+   "heading": "Trials",
+   "text": "A trial measures what a new version would change before you publish it. It runs the\nversion's guidance in a separate investigation beside the normal one, on a sample of the\nnew cases it would guide once published, and compares what Agentic SOC would do with each.\nIt never changes a case, a verdict or what Agentic SOC decides, and it measures the AI\ninvestigation only: the steps people follow are measured after you publish. A version goes\nfrom **In trial** to **Published**; a trial never publishes anything by itself.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#starting-a-trial:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "starting-a-trial",
+   "heading": "Starting a trial",
+   "text": "- **Start trial** (`runbooks:publish`) is in the editor header of a version in review, or\n  of a draft, which it sends for review first. A version the investigator would not be\n  given cannot start a trial, and the editor says why under the header before you click: a\n  fallback (**Applies when: always**), a runbook that applies only after the verdict (it\n  names a verdict or a case status), one that names techniques or tags but no rule, one\n  over the investigator guidance limit, or one with problems to fix. Built-ins are trialled\n  through a copy (**Duplicate to customise**).\n- The **Start trial** dialog shows how many of the last 30 days' cases the version would\n  have guided (\"At least\" when the read was capped), the limits that apply (cases per day,\n  the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which\n  no separate investigation starts), and two\n  settings for this trial: the **Target paired cases** (30 to 2,000, 100 by default) and the\n  **Minimum days** (1 to 90, 14 by default).\n- Only first investigations of new cases are sampled, at most a set number a day, and no\n  separate investigation starts once the day's AI spend, the next call included, would reach\n  the budget headroom or the trials' own daily cap. A live run that did not reach its verdict\n  through the investigation (the kill switch, the time cap, a model failure or a budget\n  block) is never sampled. Its model calls appear on the **Runbook trial** line of the Cost\n  page and count inside the daily AI budget.\n- Cases the router closes on its benign shortcut never read a runbook, so the trial cannot\n  change them: they are counted, at no cost, and never take one of the trial's stored cases.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#while-a-trial-runs:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "while-a-trial-runs",
+   "heading": "While a trial runs",
+   "text": "- The library shows the runbook as **In trial vN**, and **In trial** in the State filter\n  lists every runbook with a running trial. A published runbook with a trial of its next\n  version keeps **Published v2** with \"v3 in trial\" under it. The governance strip shows an\n  **In trial** stage with the paired cases so far and the reading.\n- Its version cannot be edited. **Stop trial and edit** (or **Stop trial** in **More**)\n  asks for a reason and returns it to In review. The stopped trial stays on the Trial view,\n  marked Stopped, until a new trial starts; it is then listed under **Earlier trials**. It is\n  in **History** from the moment it stops.\n- **Publish vN** opens a dialog with the reading. When it is **Not enough evidence yet** or\n  **Trial behind**, you give a reason (\"Why publish now\"), which the publish row records\n  with the trial's evidence. If a case was classified since the view was read and the\n  reading changed, the dialog asks for the reason then. Sending the version back or retiring the runbook ends the\n  trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#reading-a-trial:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "reading-a-trial",
+   "heading": "Reading a trial",
+   "text": "The editor's **Trial** view (beside Edit and Preview, for people who can read cases) leads\nwith one word: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough\nevidence yet**, why, and the progress toward the target and the minimum days. The reading is\nchecked in this order:\n\n1. **Trial behind** at once when the trial would have closed a case the normal\n   investigation did not, and people confirmed it as a threat (the case is named), or when\n   the normal investigation made the right call significantly more often.\n2. **Not enough evidence yet** before 30 paired cases, before the minimum days, while more\n   than a fifth of the disagreements wait for a person's classification, or with fewer than\n   10 classified disagreements before the target.\n3. **Trial ahead** when the trial made the right call significantly more often.\n4. **No clear difference** otherwise.\n\n\"Significantly\" is an exact McNemar test on the classified disagreements, at 0.01 until the\ntrial reaches its target and 0.05 after, because a reading people look at every day is a\nseries of looks. These thresholds are fixed, not settings.\n\nBelow the reading:",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#reading-a-trial:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "reading-a-trial",
+   "heading": "Reading a trial",
+   "text": "- **Comparison**: the same paired cases in two columns, the normal investigation and the\n  investigation with this version: would close automatically, would escalate, left for a\n  person, agreed with people, right calls, missed threats, the median cost per case (with\n  `cost:view`) and the median time to a verdict. Below 30 cases a share shows only its\n  counts (\"27 of 27\"); from 30 it adds the rate (\"30 of 31 · 96.8%\"), and its explanation\n  gives the 95% interval.\n- **Where they differ**: the disagreements, how many people have classified, how many wait\n  for a classification, the blind reviews asked, and the paired test, which reads **Nothing\n  to test yet**, **No significant difference yet** or **Significant difference** (one input\n  of the reading, never a reading of its own).\n- **People**: on the cases the normal investigation sent to a person, how people classified\n  them and how often each AI path matched their call, labelled **Comparison, not cause**:\n  people saw the case after the normal investigation, so this is not a randomised human arm.\n- **Compared with what the normal investigation had**: the same figures by the guidance the\n  normal investigation was given (no runbook, an earlier version of this runbook, or another\n  runbook), and **By rule**.\n- **Sampled cases**: each case with both answers and people's classification. While a",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#reading-a-trial:2",
+   "page": "intelligence/runbooks.md",
+   "anchor": "reading-a-trial",
+   "heading": "Reading a trial",
+   "text": "classification can still arrive (the case is open, or it was closed and a review of it is\n  pending), both answers read \"Hidden while the case is open or in review\" and the Review\n  column reads Hidden, for every viewer: nobody working or reviewing the case learns either\n  answer, or why it was picked, here. They show once the case is classified, or closed with\n  no review pending.\n- **Not in the comparison**: cases the router closed on its benign shortcut before any\n  runbook is read (the same by construction, counted at no cost), investigations that never\n  read the runbook or are still running, cases left out and why (among them a real\n  investigation Demo Mode paused), the Lookup dry run counts per lookup, and the spend so\n  far. Each lookup of the dry run is also written to the Audit log, without its results.\n- **Earlier trials** of this runbook, each with its paired cases and reading.\n\nEvery figure in the reading, the comparison, Where they differ, People, the two breakdown\ntables and \"Not in the comparison\" explains itself: hover for the sentence, or select it for\nthe inputs, the steps and **Copy calculation**. (The sampled cases table lists each case's\nrecorded answers and cost as they are.) A share's explanation names its measure and its column, for\nexample \"Would close automatically, normal investigation: 32 of 33 paired cases\".",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#trial-settings:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "trial-settings",
+   "heading": "Trial settings",
+   "text": "**Settings → Integrations → Runbooks → Trials** (`runbooks.trial`) holds the switch for all\ntrials (off pauses every running trial), the sample (automatic, or a fixed share of the\nmatching cases), cases per trial per day, separate investigations per day for all trials,\nthe daily trial spend cap, the share of the daily budget at which trials stop, how many\ntrials may run at once, the defaults a new trial starts with (target paired cases, minimum\ndays), the days after which a trial stops sampling, the Lookup dry run, the disagreement\nreviews and how many a day, and **Require a trial before publishing**. Trials need runbooks\nand **Guide the agent with the matching runbook** on. The sample, the cases per trial per day,\nthe target, the minimum days, the days after which sampling stops, the Lookup dry run and the\ndisagreement reviews are copied onto a trial when it starts, so a change to them applies to\nnew trials. The switch, the separate investigations per day, the spend cap, the budget share,\nthe reviews per day, the trials at once and **Require a trial before publishing** apply at\nonce. See Configuration.",
+   "console": [
+    "settings:runbooks.runbooks-trials"
+   ]
+  },
+  {
+   "id": "intelligence/runbooks#demo-mode:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "demo-mode",
+   "heading": "Demo Mode",
+   "text": "A seeded Demo starts with one runbook in trial, **Scanner triage with the approved scanner\nlist** (a copy of the built-in Scanning and reconnaissance runbook), with about 30 paired\ncases over 18 days and a reading of Not enough evidence yet. Real trials are paused while\nDemo Mode is on, and Start trial and Stop trial are refused, as every runbook write is.",
    "console": []
   },
   {
@@ -8821,7 +8895,31 @@
    "page": "reference/configuration.md",
    "anchor": "runbooks",
    "heading": "Runbooks",
-   "text": "Stored values are repaired, never rejected: a malformed switch takes its default, and an\nout-of-range cadence or guidance limit is clamped. A settings write with a guidance limit\noutside 3,000 to 30,000 answers `422`.\n\n**Keys accepted from earlier versions.** A stored configuration from before Round 14 is\nmapped once, by meaning, when it is read, and then stamped:\n\n| Earlier key | Becomes |\n|---|---|\n| `playbooks.enabled: false` (procedures off in the investigator) | `runbooks.investigator_guidance: false` |\n| `runbooks.enabled: false` (the earlier meaning: stop reference runbook retrieval) | `runbooks.rag_corpus: false` |\n| `rag.use_runbooks: false` | `runbooks.rag_corpus: false` |\n\nAn earlier `true` maps to nothing, because the new defaults are on, and the new\n`runbooks.enabled` is never derived from an earlier key. After the mapping,\n`playbooks.enabled` and `rag.use_runbooks` stay readable as mirrors of\n`investigator_guidance` and `rag_corpus`: a settings write that changes only a mirror is\ncarried onto its successor, and a write that names the successor too keeps the\nsuccessor's value. A case-automation rule keeps the stored action value `run_playbook`;\nit now attaches a runbook (see Detection and rules).",
+   "text": "Stored values are repaired, never rejected: a malformed switch takes its default, and an\nout-of-range cadence or guidance limit is clamped. A settings write with a guidance limit\noutside 3,000 to 30,000 answers `422`.\n\n**Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →\nTrials**). A trial runs a version in review in a\nseparate investigation beside the normal one and compares what Agentic SOC would do. It\nnever changes a case or a decision. `sample_rate`, `max_cases_per_trial_per_day`,\n`target_pairs_default`, `min_days_default`, `max_days`, `lookup_dry_run` and\n`disagreement_review` are copied onto a trial when it starts, so a change to them applies to\nnew trials. Every other key applies at once: the switch pauses every running trial, and the\ndaily caps, the spend cap, the headroom and the review count bind running trials too.",
+   "console": []
+  },
+  {
+   "id": "reference/configuration#runbooks:3",
+   "page": "reference/configuration.md",
+   "anchor": "runbooks",
+   "heading": "Runbooks",
+   "text": "| Key | Default | Meaning |\n|---|---|---|\n| `enabled` | `true` | Runbook trials may run. Off pauses every trial; nothing is sampled or spent |\n| `sample_rate` | empty | The share of matching new cases a trial samples, 0.0005 to 1. Empty is automatic: aimed at the per-trial daily cap from yesterday's matching cases |\n| `max_cases_per_trial_per_day` | 20 | The most cases one trial investigates separately in a day, 1 to 500 |\n| `max_shadow_runs_per_day` | 100 | The most separate investigations all trials run in a day, 1 to 2,000 |\n| `daily_spend_usd` | 1.00 | The most all trials may spend in a UTC day, 0.01 to 1,000, inside the daily AI budget |\n| `budget_headroom` | 0.8 | No separate investigation starts once the day's AI spend, the next call included, would reach this share of the daily (or monthly) budget, stored as a fraction from 10% to 90%; with no budget limit set, only `daily_spend_usd` applies |\n| `max_active_trials` | 5 | The most trials running at once, 1 to 20 |\n| `target_pairs_default` | 100 | The paired cases a new trial aims for, 30 to 2,000; the publisher can change it when starting |\n| `min_days_default` | 14 | The fewest days a new trial runs before a reading other than Trial behind, 1 to 90 |\n| `max_days` | 90 | Days after which a trial stops sampling, 7 to 365 |\n| `lookup_dry_run` | `true` | Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only the counts |\n| `disagreement_review` | `true` | Ask a person, blind, to review a case closed automatically that the trial would not have closed |\n| `max_disagreement_reviews_per_day` | 5 | The most review requests all trials make in a day, 0 to 50, apart from the random sample's caps |\n| `require_trial_before_publish` | `false` | Publish an operator runbook version only from a trial |",
+   "console": []
+  },
+  {
+   "id": "reference/configuration#runbooks:4",
+   "page": "reference/configuration.md",
+   "anchor": "runbooks",
+   "heading": "Runbooks",
+   "text": "Stored trial values are repaired the same way: a malformed switch takes its default, and an\nout-of-range number is clamped (a whole-number field is cut to a whole number). A settings\nwrite with a trial value outside its range answers `422`. Every separate investigation's\nmodel call goes through the one gateway on its own `runbook_trial` usage surface and counts\ninside the daily AI budget.\n\n**Keys accepted from earlier versions.** A stored configuration from before Round 14 is\nmapped once, by meaning, when it is read, and then stamped:\n\n| Earlier key | Becomes |\n|---|---|\n| `playbooks.enabled: false` (procedures off in the investigator) | `runbooks.investigator_guidance: false` |\n| `runbooks.enabled: false` (the earlier meaning: stop reference runbook retrieval) | `runbooks.rag_corpus: false` |\n| `rag.use_runbooks: false` | `runbooks.rag_corpus: false` |",
+   "console": []
+  },
+  {
+   "id": "reference/configuration#runbooks:5",
+   "page": "reference/configuration.md",
+   "anchor": "runbooks",
+   "heading": "Runbooks",
+   "text": "An earlier `true` maps to nothing, because the new defaults are on, and the new\n`runbooks.enabled` is never derived from an earlier key. After the mapping,\n`playbooks.enabled` and `rag.use_runbooks` stay readable as mirrors of\n`investigator_guidance` and `rag_corpus`: a settings write that changes only a mirror is\ncarried onto its successor, and a write that names the successor too keeps the\nsuccessor's value. A case-automation rule keeps the stored action value `run_playbook`;\nit now attaches a runbook (see Detection and rules).",
    "console": []
   },
   {
@@ -10071,6 +10169,14 @@
    "anchor": "rolling-back-to-020-after-the-runbook-limits-grew",
    "heading": "Rolling back to 0.2.0 after the runbook limits grew",
    "text": "**Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned\nrollback, or edit it after the return.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#runbook-trials-measure-the-ai-investigation-not-people:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "runbook-trials-measure-the-ai-investigation-not-people",
+   "heading": "Runbook trials measure the AI investigation, not people",
+   "text": "A runbook trial compares two AI investigations of the\nsame case: the normal one and one with the version in trial. It has no randomised human arm.\nThe **People** column shows how people classified the cases the normal investigation sent\nto them and how often each AI path matched their call, but people saw those cases after the\nnormal investigation, so it is labelled \"Comparison, not cause\". Whether people work a case\nfaster or better with the runbook's steps is measured only after the version is published.\n\nA trial's separate investigations run in the backend process: a restart leaves a case that\nwas being investigated out of the comparison (\"Lost when the server restarted\"), and Demo Mode pauses\nreal trials while it is on.\n\n**Required change:** none.",
    "console": []
   },
   {

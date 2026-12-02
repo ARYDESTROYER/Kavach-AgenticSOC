@@ -13,6 +13,15 @@
  * 30,000 characters, default 6,000) sits under the guidance switch, with the count of
  * Published runbooks the entered value leaves to people only. The server counts them from
  * each version's stored length (`GET /api/runbooks?guidance_budget=`); nothing is rendered.
+ *
+ * Round 17: the Trials group (`runbooks.trial`, backend `RunbookTrialConfig`): whether
+ * trials may run, the sample, the daily caps and spend limits, what a new trial aims for,
+ * the Lookup dry run, the blind disagreement reviews and whether an operator version may be
+ * published only from a trial. The settings a trial snapshots when it starts (sample, cases
+ * per trial per day, target, minimum days, max days, lookup dry run, disagreement review)
+ * apply to new trials; the switch and the other limits apply to running trials at once.
+ * Trial spend counts inside the daily AI budget (#6); a trial never changes a case or what
+ * Agentic SOC decides (#3).
  */
 import * as React from 'react';
 
@@ -58,6 +67,92 @@ export const RUNBOOK_SETTINGS_DEFAULTS: Readonly<Omit<RunbookSettings, 'runbooks
   review_every_days_default: 180,
   investigator_guidance_max_chars: 6_000,
 });
+
+/** `Preferences.runbooks.trial`, mirrored from backend `RunbookTrialConfig` (Round 17). */
+export interface RunbookTrialSettingsBlock {
+  enabled: boolean;
+  /** `null` is automatic: aimed at the per-trial daily cap from yesterday's matched cases. */
+  sample_rate: number | null;
+  max_cases_per_trial_per_day: number;
+  max_shadow_runs_per_day: number;
+  daily_spend_usd: number;
+  budget_headroom: number;
+  max_active_trials: number;
+  target_pairs_default: number;
+  min_days_default: number;
+  max_days: number;
+  lookup_dry_run: boolean;
+  disagreement_review: boolean;
+  max_disagreement_reviews_per_day: number;
+  require_trial_before_publish: boolean;
+}
+
+/** Backend defaults (`config.RunbookTrialConfig`). */
+export const RUNBOOK_TRIAL_DEFAULTS: Readonly<RunbookTrialSettingsBlock> = Object.freeze({
+  enabled: true,
+  sample_rate: null,
+  max_cases_per_trial_per_day: 20,
+  max_shadow_runs_per_day: 100,
+  daily_spend_usd: 1,
+  budget_headroom: 0.8,
+  max_active_trials: 5,
+  target_pairs_default: 100,
+  min_days_default: 14,
+  max_days: 90,
+  lookup_dry_run: true,
+  disagreement_review: true,
+  max_disagreement_reviews_per_day: 5,
+  require_trial_before_publish: false,
+});
+
+/** `RUNBOOK_TRIAL_BOUNDS` (backend): `[low, high, integer]` per numeric field. */
+export const RUNBOOK_TRIAL_BOUNDS: Readonly<Record<string, readonly [number, number, boolean]>> = Object.freeze({
+  sample_rate: [0.0005, 1, false],
+  max_cases_per_trial_per_day: [1, 500, true],
+  max_shadow_runs_per_day: [1, 2_000, true],
+  daily_spend_usd: [0.01, 1_000, false],
+  budget_headroom: [0.1, 0.9, false],
+  max_active_trials: [1, 20, true],
+  target_pairs_default: [30, 2_000, true],
+  min_days_default: [1, 90, true],
+  max_days: [7, 365, true],
+  max_disagreement_reviews_per_day: [0, 50, true],
+});
+
+const TRIAL_SWITCH_KEYS = ['enabled', 'lookup_dry_run', 'disagreement_review', 'require_trial_before_publish'] as const;
+
+/** The trial block as the editor shows it: stored values over the defaults, repaired as the backend repairs them. */
+export function runbookTrialConfig(prefs: Pick<Preferences, 'runbooks'> | Preferences): RunbookTrialSettingsBlock {
+  const raw = (prefs as { runbooks?: { trial?: unknown } }).runbooks?.trial;
+  const stored = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const out: RunbookTrialSettingsBlock = { ...RUNBOOK_TRIAL_DEFAULTS };
+  for (const key of TRIAL_SWITCH_KEYS) {
+    if (typeof stored[key] === 'boolean') out[key] = stored[key] as boolean;
+  }
+  for (const [key, [lo, hi, integer]] of Object.entries(RUNBOOK_TRIAL_BOUNDS)) {
+    const value = stored[key];
+    if (key === 'sample_rate' && value === null) {
+      out.sample_rate = null;
+      continue;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    const clamped = Math.min(hi, Math.max(lo, value));
+    // The backend repair truncates (`int(clamped)`); the editor shows what it will store.
+    (out as unknown as Record<string, number>)[key] = integer ? Math.trunc(clamped) : clamped;
+  }
+  return out;
+}
+
+/** The sample choices: automatic, or a fixed share of the matching cases. */
+export const TRIAL_SAMPLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'auto', label: 'Automatic' },
+  { value: '1', label: 'Every matching case' },
+  { value: '0.5', label: 'Half of matching cases' },
+  { value: '0.25', label: 'A quarter of matching cases' },
+  { value: '0.1', label: '10% of matching cases' },
+  { value: '0.05', label: '5% of matching cases' },
+  { value: '0.01', label: '1% of matching cases' },
+];
 
 /** `RUNBOOK_REVIEW_DAYS_MIN` and `RUNBOOK_REVIEW_DAYS_MAX` (backend). */
 export const RUNBOOK_REVIEW_DAYS_BOUNDS = [30, 730] as const;
@@ -159,6 +254,19 @@ export function RunbooksSection({ prefs, update }: SecProps) {
   const set = (patch: Partial<RunbookSettings>) =>
     update({ runbooks: { ...stored, ...cfg, ...patch } } as Partial<Preferences>);
   const off = !cfg.enabled;
+  // Round 17: the trial block, merged onto the stored one so a key this editor does not know is kept.
+  const trial = runbookTrialConfig(prefs);
+  const storedTrial = (stored.trial && typeof stored.trial === 'object' ? stored.trial : {}) as Record<string, unknown>;
+  const setTrial = (patch: Partial<RunbookTrialSettingsBlock>) =>
+    update({ runbooks: { ...stored, ...cfg, trial: { ...storedTrial, ...trial, ...patch } } } as Partial<Preferences>);
+  const trialsOff = off || !cfg.investigator_guidance || !trial.enabled;
+  const sampleValue =
+    trial.sample_rate == null
+      ? 'auto'
+      : TRIAL_SAMPLE_OPTIONS.find((o) => o.value !== 'auto' && Number(o.value) === trial.sample_rate)?.value ?? String(trial.sample_rate);
+  const sampleOptions = TRIAL_SAMPLE_OPTIONS.some((o) => o.value === sampleValue)
+    ? TRIAL_SAMPLE_OPTIONS
+    : [...TRIAL_SAMPLE_OPTIONS, { value: sampleValue, label: `${Math.round(Number(sampleValue) * 10_000) / 100}% of matching cases` }];
 
   return (
     <SettingsSection title="Runbooks">
@@ -302,6 +410,170 @@ export function RunbooksSection({ prefs, update }: SecProps) {
               onChange={(v) => set({ review_every_days_default: v })}
             />
           </SettingRow>
+        </SettingsGroup>
+
+        <SettingsGroup
+          id="runbooks-trials"
+          title="Trials"
+          caption="A trial runs a version in review in a separate investigation beside the normal one, on the same new cases, and compares what Agentic SOC would do. It never changes a case or a decision. The sample, the cases per trial per day, the target, the minimum days, Stop sampling after, the lookup dry run and the disagreement reviews are copied onto a trial when it starts. The switch and every other limit here apply to running trials at once."
+        >
+          <SettingRow
+            variant="switch"
+            label="Runbook trials"
+            help={
+              off || !cfg.investigator_guidance
+                ? 'A trial measures the investigator guidance, so it needs runbooks and the guidance switch above on.'
+                : 'Off pauses every running trial at once; nothing is sampled or spent until it is back on.'
+            }
+            checked={trial.enabled}
+            disabled={off || !cfg.investigator_guidance}
+            onCheckedChange={(v) => setTrial({ enabled: v })}
+          />
+          <SettingRow
+            variant="select"
+            label="Sample"
+            help="Automatic aims each trial at its daily cap from yesterday's matching cases, so the cap does not fill by mid-morning. A fixed share samples that share of the matching new cases. Copied onto a trial when it starts, so a change applies to new trials."
+            value={sampleValue}
+            options={sampleOptions}
+            disabled={trialsOff}
+            onValueChange={(v) => setTrial({ sample_rate: v === 'auto' ? null : Number(v) })}
+          />
+          <SettingRow variant="field">
+            <NumPref
+              label="Cases per trial per day"
+              help="The most cases one trial investigates separately in a day, from 1 to 500. Copied onto a trial when it starts, so a change applies to new trials."
+              unit="cases"
+              value={trial.max_cases_per_trial_per_day}
+              min={1}
+              max={500}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ max_cases_per_trial_per_day: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Separate investigations per day"
+              help="The most all trials run in a day together, from 1 to 2,000. Applies to running trials at once."
+              unit="runs"
+              value={trial.max_shadow_runs_per_day}
+              min={1}
+              max={2_000}
+              step={10}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ max_shadow_runs_per_day: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Daily trial spend cap"
+              help="The most all trials may spend in a UTC day, inside the daily AI budget, from $0.01 to $1,000. Applies to running trials at once."
+              unit="USD"
+              value={trial.daily_spend_usd}
+              min={0.01}
+              max={1_000}
+              step={0.5}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ daily_spend_usd: v })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Stop trials at this share of the daily budget"
+              help="No separate investigation starts once the day's AI spend reaches this share of the daily budget, so live investigations keep the rest. From 10% to 90%. Applies to running trials at once."
+              unit="%"
+              value={Math.round(trial.budget_headroom * 100)}
+              min={10}
+              max={90}
+              step={5}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ budget_headroom: Math.round(v) / 100 })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Trials running at once"
+              help="From 1 to 20. Checked when a trial starts; running trials are never stopped by it."
+              unit="trials"
+              value={trial.max_active_trials}
+              min={1}
+              max={20}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ max_active_trials: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Target paired cases"
+              help="What a new trial aims for; the publisher can change it when starting. Until it is reached, the reading uses a stricter threshold. From 30 to 2,000. Copied onto a trial when it starts, so a change applies to new trials."
+              unit="cases"
+              value={trial.target_pairs_default}
+              min={30}
+              max={2_000}
+              step={10}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ target_pairs_default: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Minimum days"
+              help="A new trial gives no reading other than Trial behind before this many days. From 1 to 90. Copied onto a trial when it starts, so a change applies to new trials."
+              unit="days"
+              value={trial.min_days_default}
+              min={1}
+              max={90}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ min_days_default: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Stop sampling after"
+              help="A trial stops sampling after this many days and waits for a decision. From 7 to 365. Copied onto a trial when it starts, so a change applies to new trials."
+              unit="days"
+              value={trial.max_days}
+              min={7}
+              max={365}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ max_days: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow
+            variant="switch"
+            label="Lookup dry run"
+            help="Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only how many returned data. Copied onto a trial when it starts, so a change applies to new trials."
+            checked={trial.lookup_dry_run}
+            disabled={trialsOff}
+            onCheckedChange={(v) => setTrial({ lookup_dry_run: v })}
+          />
+          <SettingRow
+            variant="switch"
+            label="Ask a person to review disagreements"
+            help="When the trial would not have closed a case that was closed automatically, ask a person in the auto-close review to classify it. The request looks like any other review. Copied onto a trial when it starts, so a change applies to new trials."
+            checked={trial.disagreement_review}
+            disabled={trialsOff}
+            onCheckedChange={(v) => setTrial({ disagreement_review: v })}
+          />
+          <SettingRow variant="field">
+            <NumPref
+              label="Reviews per day"
+              help="The most review requests all trials make in a day, apart from the random sample's caps. From 0 to 50. Applies to running trials at once."
+              unit="reviews"
+              value={trial.max_disagreement_reviews_per_day}
+              min={0}
+              max={50}
+              disabled={trialsOff || !trial.disagreement_review}
+              onChange={(v) => setTrial({ max_disagreement_reviews_per_day: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow
+            variant="switch"
+            label="Require a trial before publishing"
+            help="Off by default, so an urgent fix can still be published at once. When on, a version you write can be published only from a trial; built-in runbooks are unaffected. Checked at each publish."
+            checked={trial.require_trial_before_publish}
+            disabled={off}
+            onCheckedChange={(v) => setTrial({ require_trial_before_publish: v })}
+          />
         </SettingsGroup>
       </div>
     </SettingsSection>

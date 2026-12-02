@@ -82,6 +82,8 @@ const STATES: ReadonlyArray<{ value: RunbookState | 'any'; label: string }> = [
   { value: 'published', label: 'Published' },
   { value: 'draft', label: 'Draft' },
   { value: 'in_review', label: 'In review' },
+  // Round 17: every runbook with a running trial, published or not.
+  { value: 'trial', label: 'In trial' },
   { value: 'retired', label: 'Retired' },
 ];
 const ORIGINS: ReadonlyArray<{ value: RunbookOrigin | 'any'; label: string }> = [
@@ -100,8 +102,22 @@ function useRouteOpts(): NavOpts | undefined {
   }
 }
 
-/** "Published v4", "Draft v5", "In review", "Retired" for a library row. */
+/** A row's running trial (Round 17), or null. */
+export function runningTrialOf(r: RunbookSummary): NonNullable<RunbookSummary['trial']> | null {
+  return r.trial && r.trial.phase !== 'ended' ? r.trial : null;
+}
+
+/** Whether a row passes the State filter: "In trial" lists every runbook with a running trial. */
+export function matchesState(r: RunbookSummary, state: RunbookState | 'any'): boolean {
+  if (state === 'any') return true;
+  if (state === 'trial') return !!runningTrialOf(r);
+  return r.state === state;
+}
+
+/** "Published v4", "Draft v5", "In review", "In trial v5", "Retired" for a library row. */
 export function stateText(r: RunbookSummary): string {
+  const trial = runningTrialOf(r);
+  if (r.state === 'trial' && trial) return `In trial v${trial.version.toLocaleString()}`;
   if (r.state === 'published' && r.live_version != null) return `Published v${r.live_version.toLocaleString()}`;
   if (r.state === 'draft' && r.draft_version != null) return `Draft v${r.draft_version.toLocaleString()}`;
   return RUNBOOK_STATE_LABEL[r.state];
@@ -200,12 +216,16 @@ function RunbookTitleLink({ r }: { r: RunbookSummary }) {
 
 function StateCell({ r }: { r: RunbookSummary }) {
   const text = stateText(r);
+  const trial = runningTrialOf(r);
+  if (r.state === 'trial') return <StatusDot tone="info">{text}</StatusDot>;
   if (r.state === 'in_review') return <StatusDot tone="warning">{text}</StatusDot>;
   if (r.state === 'retired') return <StatusDot tone="neutral">{text}</StatusDot>;
   return (
     <span className="flex flex-col">
       <span className="text-sm text-foreground">{text}</span>
-      {r.state === 'published' && r.draft_version != null ? (
+      {r.state === 'published' && trial ? (
+        <span className="text-xs text-info-text" data-trial-chip="">{`v${trial.version.toLocaleString()} in trial`}</span>
+      ) : r.state === 'published' && r.draft_version != null ? (
         <span className="text-xs text-muted-foreground">{`Draft v${r.draft_version.toLocaleString()} in progress`}</span>
       ) : null}
       {/* Round 17: the live version is over the investigator guidance limit in force. */}
@@ -625,7 +645,7 @@ function RunbookLibraryView({
   const rows = React.useMemo(
     () =>
       runbooks
-        .filter((r) => (state === 'any' ? true : r.state === state))
+        .filter((r) => matchesState(r, state))
         .filter((r) => (origin === 'any' ? true : r.origin === origin))
         .filter((r) => matchesQuery(r, q.trim()))
         .sort((a, b) => a.title.localeCompare(b.title)),
@@ -645,6 +665,12 @@ function RunbookLibraryView({
   const builtins = published.filter((r) => r.origin === 'builtin').length;
   const reviewDue = counted.filter((r) => !r.retired && isReviewDue(r.review_due_at)).length;
   const inReview = counted.filter((r) => r.state === 'in_review').length;
+  // Published runbooks whose next version is in a trial. A runbook in its first trial is not
+  // published, so it is not counted here (the State filter lists it under In trial).
+  const updatesInTrial = published.filter((r) => !!runningTrialOf(r)).length;
+  // Every running trial, first versions included: each waits for a publisher to publish or
+  // stop it, so Needs attention counts it beside the versions in review.
+  const inTrial = counted.filter((r) => !!runningTrialOf(r)).length;
   const libraryReady = !!library;
   const partial = !!metrics?.partial;
   const started = metrics?.per_runbook.reduce((n, r) => n + r.started, 0) ?? 0;
@@ -817,7 +843,9 @@ function RunbookLibraryView({
           {...(libraryReady
             ? {
                 value: published.length.toLocaleString(),
-                context: `${builtins.toLocaleString()} built-in · ${(published.length - builtins).toLocaleString()} yours`,
+                context: `${builtins.toLocaleString()} built-in · ${(published.length - builtins).toLocaleString()} yours${
+                  updatesInTrial ? ` · ${updatesInTrial.toLocaleString()} with a version in trial` : ''
+                }`,
               }
             : libraryState === 'error'
               ? { value: 'Unavailable', sub: 'The library could not be read.' }
@@ -847,8 +875,8 @@ function RunbookLibraryView({
           label="Needs attention"
           {...(libraryReady
             ? {
-                value: (reviewDue + inReview).toLocaleString(),
-                context: `${reviewDue.toLocaleString()} review due · ${inReview.toLocaleString()} in review`,
+                value: (reviewDue + inReview + inTrial).toLocaleString(),
+                context: `${reviewDue.toLocaleString()} review due · ${inReview.toLocaleString()} in review · ${inTrial.toLocaleString()} in trial`,
               }
             : libraryState === 'error'
               ? { value: 'Unavailable', sub: 'The library could not be read.' }

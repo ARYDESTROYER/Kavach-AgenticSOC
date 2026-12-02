@@ -17,7 +17,15 @@ case ids, rule names and dates never become Elasticsearch field names:
   (:class:`ReviewEntry`), oldest first. When it is full, the oldest completed or
   expired entries are dropped first, then the oldest pending ones.
 * ``days``: per operator day, how many cases were sampled overall and per rule, for
-  :data:`DAY_COUNTS_DAYS` days (the daily and per-rule caps read it).
+  :data:`DAY_COUNTS_DAYS` days (the daily and per-rule caps read it). Since Round 17 a
+  day also counts, under ``trial``, the blind reviews runbook trials requested; the
+  random sample's caps never read that count, so a trial never uses them up.
+
+Round 17: every entry carries ``reason`` (``random`` or ``runbook_trial``; an entry
+written before it reads ``random``). The reason stays in the ledger: the reviewer, the
+case's audit row and ``GET /api/cases/{id}/review`` never see it (blinding). An earlier
+build that re-saves the ledger drops ``reason`` and ``trial``, after which a
+trial-requested entry counts as a random one (``docs/operations/upgrades.md``).
 * ``evicted_through``: the newest sample time among the entries the ring has dropped
   (absent until it drops one), so a metrics window that starts after it is known to
   hold every sample, and one that starts at or before it reports "at least".
@@ -51,7 +59,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from ..constants import AUTO_CLOSE_REVIEW_NS
+from ..constants import AUTO_CLOSE_REVIEW_NS, REVIEW_REASON_RANDOM, REVIEW_REASONS
 
 logger = logging.getLogger("tlsoc.stores.auto_close_review")
 
@@ -125,6 +133,9 @@ class ReviewEntry:
     agrees: bool | None = None
     ai_verdict: str = ""
     elapsed_ms: int | None = None
+    #: Why the case is in the queue (Round 17): ``random`` (the sample) or
+    #: ``runbook_trial`` (a trial disagreed with the automatic close). Ledger only.
+    reason: str = REVIEW_REASON_RANDOM
 
     @classmethod
     def from_doc(cls, raw: Any) -> "ReviewEntry | None":
@@ -164,7 +175,14 @@ class ReviewEntry:
                 int(elapsed) if isinstance(elapsed, int) and not isinstance(elapsed, bool)
                 and 0 <= elapsed <= 86_400_000 else None
             ),
+            reason=raw.get("reason") if raw.get("reason") in REVIEW_REASONS else REVIEW_REASON_RANDOM,
         )
+
+    @property
+    def is_random(self) -> bool:
+        """True for an entry of the random sample (every figure of the sample reads
+        only these, Round 17)."""
+        return self.reason == REVIEW_REASON_RANDOM
 
     def to_doc(self) -> dict[str, Any]:
         return asdict(self)
@@ -251,6 +269,15 @@ class ReviewLedger:
         except (TypeError, ValueError):
             return 0
 
+    def trial_day_count(self, day: str) -> int:
+        """How many blind reviews runbook trials requested on ``day`` (Round 17), kept
+        apart from the random sample's count."""
+        bucket = self.days.get(day) or {}
+        try:
+            return max(0, int(bucket.get("trial", 0)))
+        except (TypeError, ValueError):
+            return 0
+
     def rule_count(self, day: str, rule: str) -> int:
         bucket = self.days.get(day) or {}
         rules = bucket.get("rules") if isinstance(bucket.get("rules"), dict) else {}
@@ -269,11 +296,15 @@ class ReviewLedger:
 
     # -- transitions (pure; callers run them inside :meth:`AutoCloseReviewStore.update`) #
     def add(self, entry: ReviewEntry, *, now: datetime, expiry_days: int) -> None:
-        """Append ``entry``, count it on its day (overall and for its rule), then keep
-        the ring within :data:`LEDGER_MAX_ENTRIES` and the counts within
-        :data:`DAY_COUNTS_DAYS` days."""
+        """Append ``entry``, count it on its day (overall and for its rule; a
+        trial-requested entry only under ``trial``, Round 17), then keep the ring within
+        :data:`LEDGER_MAX_ENTRIES` and the counts within :data:`DAY_COUNTS_DAYS` days."""
         self.entries.append(entry)
         bucket = self.days.setdefault(entry.day, {"n": 0, "rules": {}})
+        if not entry.is_random:
+            bucket["trial"] = self.trial_day_count(entry.day) + 1
+            self.evict(now=now, expiry_days=expiry_days)
+            return
         bucket["n"] = self.day_count(entry.day) + 1
         rules = bucket.get("rules") if isinstance(bucket.get("rules"), dict) else {}
         rules[entry.rule] = self.rule_count(entry.day, entry.rule) + 1
@@ -353,6 +384,9 @@ class ReviewLedger:
                 "n": max(0, n) if isinstance(n, int) and not isinstance(n, bool) else 0,
                 "rules": clean_rules,
             }
+            trial = bucket.get("trial")
+            if isinstance(trial, int) and not isinstance(trial, bool) and trial > 0:
+                days[day[:10]]["trial"] = trial
         evicted = _text(parsed.get("evicted_through"), _MAX_TS)
         return cls(
             entries=entries, days=days, rev=rev,

@@ -56,6 +56,8 @@ AUDIT_FIRST = {
     "step.updated", "step.decision_recorded", "step.action_recorded",
     "step.approved", "step.rejected", "step.evidence_collected",
     "step.ai_drafted", "step.ai_draft_confirmed",
+    # Round 17 runbook trials: a publisher's start and stop (the trial routes).
+    "runbook.trial_started", "runbook.trial_stopped",
 }
 #: Rows appended on their own: a consequence of a write that already has its row
 #: (``record_strict``, a failure is only logged), an export (a read), a best-effort
@@ -64,6 +66,9 @@ APPENDED_ONLY = {
     "run.attach_skipped", "run.started", "run.completed", "step.approval_requested",
     "case.closed_with_open_steps", "runbook.exported", "runbook.reindexed",
     "runbook.migration_skipped", "runbook.selected",
+    # Round 17: a trial's separate investigation records its own outcome (one summary
+    # row and one row per tool step); neither is audited first.
+    "runbook.trial_shadow_run", "runbook.trial_shadow_step",
 }
 CATEGORY_OF_RESOURCE = {"runbook": "config", "run": "case_work", "step": "case_work", "case": "case_work"}
 

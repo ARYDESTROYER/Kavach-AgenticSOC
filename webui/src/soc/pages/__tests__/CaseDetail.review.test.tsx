@@ -157,7 +157,7 @@ describe('a pending sample of the agent closes', () => {
     // the Summary's first block and the review chip's hover.
     const note = await screen.findByTestId('summary-review-note');
     expect(note).toHaveTextContent(
-      'Picked at random for auto-close review. Classify it yourself, then compare with the AI.',
+      'Picked for auto-close review. Classify it yourself, then compare with the AI.',
     );
     expect(screen.queryByTestId('case-review-band')).toBeNull();
     const chip = screen.getByTestId('case-review-chip');
@@ -170,7 +170,7 @@ describe('a pending sample of the agent closes', () => {
     expect(items).not.toContain('Set disposition');
     expect(items).not.toContain('Review this auto-close');
     // The note and the chip say the pending fact: the inspector does not repeat it.
-    expect(screen.queryByText('Picked at random for auto-close review. Waiting for a person.')).toBeNull();
+    expect(screen.queryByText('Picked for auto-close review. Waiting for a person.')).toBeNull();
   });
 
   it('opens the review card from Start review; recording it re-reads the case and tells the host', async () => {
@@ -217,7 +217,7 @@ describe('a case the agent closed with no pending review', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Review this auto-close' }));
     const sheet = await screen.findByRole('dialog', { name: 'Review this auto-close' });
     expect(await within(sheet).findByText('What was it?')).toBeInTheDocument();
-    expect(within(sheet).queryByText(/Picked at random/)).toBeNull();
+    expect(within(sheet).queryByText(/Picked for auto-close review/)).toBeNull();
   });
 
   it('offers no second review of a recorded sample', async () => {
@@ -233,7 +233,7 @@ describe('a case the agent closed with no pending review', () => {
     env.review = reviewState({ state: 'expired', expires_at: '2026-11-20T12:00:00Z' });
     await renderCase();
     const lines = await screen.findAllByTestId('facts-review');
-    expect(lines[0]).toHaveTextContent(/^Picked at random for auto-close review\. The review expired /);
+    expect(lines[0]).toHaveTextContent(/^Picked for auto-close review\. The review expired /);
   });
 });
 
@@ -257,7 +257,7 @@ describe('no review where none can be recorded', () => {
     expect(screen.queryByTestId('case-review-chip')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start review' })).toBeNull();
     const lines = await screen.findAllByTestId('facts-review');
-    expect(lines[0]).toHaveTextContent('Picked at random for auto-close review. Waiting for a person.');
+    expect(lines[0]).toHaveTextContent('Picked for auto-close review. Waiting for a person.');
   });
 
   it('a case an analyst closed keeps Set disposition and is never asked about', async () => {

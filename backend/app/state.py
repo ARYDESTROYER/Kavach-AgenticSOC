@@ -690,6 +690,21 @@ class AppState:
         return store
 
     @property
+    def runbook_library_view(self):
+        """The runbook library as the library and detail routes read it: the real
+        library, plus the Demo-only runbooks the active Demo stack holds in memory (Round
+        17, critique 5: the Demo trial's runbook, never written to the library). Reads
+        only; every write goes to :attr:`runbook_library`, which refuses it in Demo Mode."""
+        real = self.runbook_library
+        demo = self._demo
+        extra = getattr(demo, "demo_runbooks", None) if demo is not None else None
+        if not extra:
+            return real
+        from .engine.demo_runbook_trial import DemoRunbookLibraryView
+
+        return DemoRunbookLibraryView(real, extra)
+
+    @property
     def real_runbook_runs(self):
         """The REAL per-case run store (``stores.runbook_runs``), whatever Demo Mode
         shows (the cases reset clears it)."""
@@ -758,6 +773,209 @@ class AppState:
         store = AutoCloseReviewStore(demo.kv)
         self._demo_auto_close_review = (demo, store)
         return store
+
+    # ------------------------------------------------------------------ #
+    # Round 17 runbook trials. The store is built lazily over the shared KV and
+    # rebound when ``_wire()`` swaps the KV; Demo Mode has its own store on the Demo
+    # stack's KV (the real trials are never swapped out or written while Demo is on).
+    # ------------------------------------------------------------------ #
+    @property
+    def real_runbook_trials(self):
+        """The REAL runbook trial store (``stores.runbook_trials``), whatever Demo Mode
+        shows (the cases reset clears it)."""
+        store = getattr(self, "_real_runbook_trials_store", None)
+        kv = getattr(self, "_kv", None)
+        if store is None or store.kv is not kv:
+            from .stores.runbook_trials import RunbookTrialStore
+
+            store = RunbookTrialStore(kv)
+            self._real_runbook_trials_store = store
+        return store
+
+    @property
+    def runbook_trials(self):
+        """The runbook trial store for the active real/Demo boundary: Demo trials live
+        on the Demo stack's own KV and are gone when Demo Mode ends."""
+        demo = self._demo
+        if demo is None:
+            return self.real_runbook_trials
+        store = getattr(demo, "runbook_trials", None)
+        if store is not None:
+            return store
+        cached = getattr(self, "_demo_runbook_trials", None)
+        if cached is not None and cached[0] is demo:
+            return cached[1]
+        from .stores.runbook_trials import RunbookTrialStore
+
+        store = RunbookTrialStore(demo.kv)
+        self._demo_runbook_trials = (demo, store)
+        return store
+
+    @property
+    def trial_shadows(self):
+        """The runbook trial service of the active real/Demo boundary (the routes tell it
+        when a trial starts or ends)."""
+        demo = self._demo
+        if demo is not None:
+            service = getattr(demo, "trial_shadows", None)
+            if service is not None:
+                return service
+        return self.real_trial_shadows
+
+    @property
+    def real_trial_shadows(self):
+        """The REAL runbook trial service (``engine.runbook_trial_shadow``), built once:
+        its collaborators are read when used, so a ``_wire()`` rebuild is followed. It
+        pauses while Demo Mode is on (critique 5): a real separate investigation never
+        runs, and nothing real is sampled, while the Console shows Demo data."""
+        service = getattr(self, "_real_trial_shadows", None)
+        if service is None:
+            from .engine.runbook_trial_shadow import TrialEnv, TrialShadowService
+
+            service = TrialShadowService(TrialEnv(
+                store=lambda: self.real_runbook_trials,
+                library=lambda: self.runbook_library,
+                catalog=self._runbook_catalog,
+                audit=lambda: self._real_audit,
+                usage=lambda: self._real_usage_store,
+                cases=lambda: self._real_cases,
+                review_store=lambda: self.real_auto_close_review,
+                bus=self._process_bus,
+                inbox=lambda: self._real_inbox,
+                secrets=lambda: self.secrets,
+                cache=lambda: self.cache,
+                rag=lambda: self.rag,
+                budget_gate=lambda: self.budget_gate,
+                investigation_gate=lambda: self.investigation_gate,
+                spawn=self.spawn_mutation_task,
+                current=lambda: self._demo is None,
+                gateway_factory=self._trial_gateway,
+                lookup=self._trial_lookup,
+                demo=False,
+            ))
+            self._real_trial_shadows = service
+        return service
+
+    @staticmethod
+    def _process_bus():
+        from .realtime import get_event_bus
+
+        return get_event_bus()
+
+    def _trial_gateway(self, usage, guard, tenant_gate):
+        """The gateway of one real separate investigation: the real providers and
+        prices, every row on the ``runbook_trial`` surface (``usage``), the tenant
+        budget then the trial guard before every call. No provider health: a trial's
+        failures never trip the live breaker (the replay rule)."""
+        from .engine.runbook_trial_shadow import TrialBudgetGate, TrialGateway
+
+        return TrialGateway(
+            self.secrets, usage, self._provider_overrides, guard=guard,
+            price_overlay=self.price_overlay,
+            budget_gate=TrialBudgetGate(tenant_gate, guard) if guard is not None else tenant_gate,
+            custom_models=self.custom_models,
+            discounted_policy=lambda: self.prefs.batch,
+        )
+
+    async def _trial_lookup(self, case, template, events):
+        """One read-only lookup of a trial's dry run (``runbook_runs.execute_lookup`` as
+        the system runner, the case's own events): counts are kept, never results."""
+        from .engine.runbook_runs import execute_lookup
+        from .models import RUNBOOK_SYSTEM_RUNNER
+
+        return await execute_lookup(self, case, template, ran_by=RUNBOOK_SYSTEM_RUNNER,
+                                    events=events, load_events=False)
+
+    def _demo_trial_shadows(self, demo_stack):
+        """The Demo stack's runbook trial service (critique 5): the Demo store, Demo
+        audit, ledger, Inbox and bus, the deterministic mock model ($0) and no lookups;
+        it stops the moment the stack is no longer the active one, and the real
+        library is only read."""
+        from .engine.runbook_trial_shadow import TrialEnv, TrialGateway, TrialShadowService
+        from .stores.runbook_trials import RunbookTrialStore
+
+        if getattr(demo_stack, "runbook_trials", None) is None:
+            demo_stack.runbook_trials = RunbookTrialStore(demo_stack.kv)
+
+        def gateway(usage, guard, tenant_gate):  # noqa: ARG001 - Demo is $0, never gated
+            provider = getattr(demo_stack, "_provider", None)
+            overrides = {
+                name: provider for name in (
+                    "anthropic", "openai", "mock", "azure", "bedrock", "vertex", "openai_compatible",
+                )
+            } if provider is not None else {}
+            return TrialGateway(self.secrets, usage, overrides, demo=True)
+
+        return TrialShadowService(TrialEnv(
+            store=lambda: demo_stack.runbook_trials,
+            # The real library plus the Demo trial's runbook (critique 5), read only.
+            library=lambda: self._demo_library_view(demo_stack),
+            catalog=demo_stack.runbook_catalog,
+            audit=lambda: demo_stack.audit,
+            usage=lambda: demo_stack.usage_store,
+            cases=lambda: demo_stack.cases,
+            review_store=lambda: demo_stack.auto_close_review,
+            bus=lambda: demo_stack.event_bus,
+            inbox=lambda: demo_stack.inbox,
+            secrets=lambda: self.secrets,
+            cache=lambda: demo_stack._cache,  # noqa: SLF001 - same module owner
+            rag=lambda: demo_stack.rag_service,
+            budget_gate=lambda: None,
+            investigation_gate=lambda: None,
+            spawn=self.spawn_mutation_task,
+            current=lambda: self._demo is demo_stack,
+            gateway_factory=gateway,
+            lookup=None,
+            demo=True,
+        ))
+
+    def _demo_library_view(self, demo_stack):
+        """The runbook library ``demo_stack`` reads: the real library plus its Demo-only
+        runbooks (the Demo trial's runbook), read only."""
+        from .engine.demo_runbook_trial import DemoRunbookLibraryView
+
+        return DemoRunbookLibraryView(self.runbook_library, getattr(demo_stack, "demo_runbooks", None) or {})
+
+    async def _seed_demo_runbook_trial(self, demo_stack, cases, seed: int, now_ms: int) -> int:
+        """Seed the Demo runbook trial (Round 17, critique 5): the Demo copy of the
+        scanning runbook held in memory on ``demo_stack``, and its trial and records in
+        the Demo stack's own trial store, with a blind review asked through the Demo
+        auto-close review for the disagreement it holds. Real trials are never read or
+        written. Never raises."""
+        try:
+            from datetime import datetime as _dt
+            from datetime import timezone as _tz
+
+            from .engine.auto_close_review import request_trial_review
+            from .engine.demo_runbook_trial import (
+                DEMO_TRIAL_RUNBOOK_ID,
+                demo_trial_runbook,
+                seed_demo_runbook_trial,
+            )
+            from .stores.runbook_library import StoredRunbookRecord
+
+            dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
+            now = _dt.fromtimestamp(now_ms / 1000, tz=_tz.utc)
+            record = StoredRunbookRecord(runbook=demo_trial_runbook(now), revision=1)
+            demo_stack.demo_runbooks = {DEMO_TRIAL_RUNBOOK_ID: record}
+            if getattr(demo_stack, "runbook_trials", None) is None:
+                from .stores.runbook_trials import RunbookTrialStore
+
+                demo_stack.runbook_trials = RunbookTrialStore(demo_stack.kv)
+
+            async def review(case, when):
+                return await request_trial_review(
+                    store=demo_stack.auto_close_review, audit=demo_stack.audit, bus=None, case=case,
+                    prefs=dprefs, cap=int(dprefs.runbooks.trial.max_disagreement_reviews_per_day), now=when,
+                )
+
+            return await seed_demo_runbook_trial(
+                demo_stack.runbook_trials, cases, record=record, seed=seed, now_millis=now_ms,
+                prefs=dprefs, review=review,
+            )
+        except Exception as exc:  # noqa: BLE001 - a seeded trial never blocks enable
+            logger.warning("demo runbook trial seeding failed: %s", exc)
+            return 0
 
     async def _seed_demo_auto_close_reviews(self, demo_stack, cases, seed: int, now_ms: int) -> int:
         """Seed the Demo auto-close review sample (SPEC D6.13) into ``demo_stack``'s
@@ -1567,6 +1785,9 @@ class AppState:
         # Round 15 (SPEC D6.3): the auto-close review sample, after every other
         # post-decision hook. Real cases, the real ledger and the control audit.
         self._real_pipeline.review_sampler = self._real_review_sampler()
+        # Round 17: the runbook trials, after every other post-decision hook (a
+        # snapshot of the decided run, handed to a tracked background task; #3).
+        self._real_pipeline.trial_shadow = self.real_trial_shadows
         # (The realtime EventBus is now injected at pipeline CONSTRUCTION above — Round 5
         # Coupling-F — instead of this post-hoc setter. The bus is the module-global
         # singleton, best-effort + #3/#11-safe, and a no-op when realtime is off.)
@@ -3305,6 +3526,14 @@ class AppState:
             await self.run_runbook_migration(project_in_background=True)
         except Exception as exc:  # noqa: BLE001 - resumed at the next start
             logger.error("Runbook migration did not finish (%s); it resumes at the next start", exc)
+        # Round 17: a runbook trial's queue is process-local, so the records a restart
+        # left waiting are excluded as lost (counted, never silently dropped).
+        try:
+            lost = await self.real_trial_shadows.sweep_lost()
+            if lost:
+                logger.info("Runbook trials: %d separate investigations were lost on restart", lost)
+        except Exception as exc:  # noqa: BLE001 - never block startup on this
+            logger.warning("Runbook trial restart sweep skipped (%s)", exc)
         # Round 4: now that the PERSISTED prefs (incl. configured sources) are loaded,
         # re-point the primary log surface + (re)build the PollerManager fan-out so a
         # deployment that boots WITH multiple persisted PULL sources polls ALL of them,
@@ -3768,6 +3997,10 @@ class AppState:
                 handle, demo=demo_stack,
             ),
         )
+        # Round 17 (critique 5): the Demo stack's own runbook trials, on its own KV and
+        # mock model; the real service pauses while this stack is the active one.
+        demo_stack.trial_shadows = self._demo_trial_shadows(demo_stack)
+        demo_stack.pipeline.trial_shadow = demo_stack.trial_shadows
 
         # Pre-generate the backdated historical spread so "old" cases exist instantly.
         # Round 16 (B62): each seeded case's risk is computed from its own inputs, with
@@ -3899,6 +4132,10 @@ class AppState:
         # (three pending, two agreeing, one disagreeing) in the Demo ledger, with their
         # grades, history events and Demo audit rows. Never blocks enable.
         await self._seed_demo_auto_close_reviews(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+
+        # Round 17 (critique 5): the Demo runbook trial, on the Demo stack's own trial
+        # store, after the review sample (its blind review joins the same queue).
+        await self._seed_demo_runbook_trial(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
 
         # Seed one coherent, deterministic 24h funnel delta. The transient benign batch
         # contributes inbound volume only. Every seeded case in the current dashboard

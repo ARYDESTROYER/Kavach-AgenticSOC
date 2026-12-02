@@ -303,7 +303,31 @@ backend/app/
                      (library views + governance transitions) · runbook_runs
                      (per-case runs, steps, read-only lookups, AI help; never
                      changes the case, #3) · runbook_migration (one-shot startup
-                     conversion of stored legacy procedures) · chunking · case_id (customizable
+                     conversion of stored legacy procedures) · Round 17 runbook trials:
+                     runbook_trial (pure: which versions can be trialled, the
+                     as-if-published catalog and population, the pre-verdict preview,
+                     the salted sample and its automatic rate, the spend rules on the
+                     budget's UTC day, the self-healing end, viewer visibility and the
+                     audit row shapes) · runbook_trial_stats (pure: paired figures, the
+                     exact McNemar reading with the interim and final thresholds, the
+                     People column and the incumbent breakdown, blinding; never a score)
+                     · runbook_trial_shadow (the separate investigation: after a first
+                     investigation is saved and decided, the pipeline's post-decision
+                     hook hands a snapshot to a sampled trial; it runs on an isolated
+                     stack beside the live run [own case store, audit, bus, a frozen
+                     retrieval view without the trialled runbook, the live connector
+                     anchored to the live run's start], through the one gateway on the
+                     `runbook_trial` usage surface, inside the daily budget with its own
+                     caps, and never writes the live case #3/#6; each step, each dry-run
+                     lookup and the run are audited append-only; sampling is serialised
+                     so the caps hold, benign shortcuts are counted and never stored;
+                     reset cancels it, a restart excludes it, Demo pauses real trials and
+                     a real run Demo interrupts is excluded as `demo_paused`;
+                     `read_labels` is the one people's-label read) · demo_runbook_trial (Demo only: one
+                     in-memory runbook in trial, a copy of a built-in, with deterministic
+                     records over the seeded cases, served through a read-only library
+                     view beside the real store; never writes the real library or trials)
+                     · chunking · case_id (customizable
                      case-XXXX nomenclature; KV sequence + template) ·
                      time_windows (Round 12: the ONE window grammar — all time,
                      now-N[d|w|M|y], calendar tokens, ISO ranges — resolved in
@@ -426,7 +450,9 @@ backend/app/
                      · stack (per-CELL isolated stack on the DemoStack pattern with a
                      REAL gateway, a frozen capture-anchored log source, a frozen corpus
                      + memory + enrichment cache, a dual usage store tagging the real
-                     ledger with the single low-cardinality `replay` surface, and a spend
+                     ledger with the single low-cardinality `replay` surface [Round 17:
+                     the surface and the isolated case store's tags are parameters, so
+                     runbook trials reuse them], and a spend
                      limiter checked pre-flight on an estimate) · scoring (offline
                      production `decide()` (#3-safe, read-only), two-sided exact-binomial
                      McNemar over discordant cells, MEASURED self-consistency floor
@@ -515,6 +541,11 @@ backend/app/
                      runbook_library (Round 14: every operator runbook version +
                      the migration marker; KV only, no new index/table) ·
                      runbook_runs (per-case runs + the monthly run ledger; KV only)
+                     · runbook_trials (Round 17: the `runbook_trials` KV namespace: the
+                     current and ended trials per runbook, record pages that stop at
+                     2,000 and never evict, a 120-day ring of day counts, an active
+                     index; strict CAS, opaque `runbook_trial_`-prefixed fields; cleared
+                     by the cases reset)
                      · case_files (Round 15: case screenshots in the `case_files` KV
                      namespace: a strict-CAS per-case index, write-once image and
                      thumbnail documents, an organisation usage total; never on the Case
@@ -551,7 +582,7 @@ backend/app/
                      POST /chat + per-user /chat/conversations list/detail/rename/delete;
                      Round-4: acknowledge → INVESTIGATING + GET /api/logs [unified
                      scatter-gather over browse-capable sources] + /cases/{id}/forwarding
-                     + /sources/health) + **46 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage), ALL
+                     + /sources/health) + **47 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage; Round 17 added routes_runbook_trials), ALL
                      auto-discovered at boot (`main.py::discover_feature_routers()` walks
                      `app.api.routes_*`, requires a top-level `router: APIRouter` — no
                      manual registration needed): Round-3's routes_metrics ·
@@ -651,6 +682,12 @@ backend/app/
                      steps, approvals, read-only lookups under the caller's grants, the
                      AI draft and suggestion), `POST /api/runbooks/progress` and
                      `/lookup-test`; audit-first; `case.runbook` frames on `runbooks`] ·
+                     routes_runbook_trials [Round 17: `GET /api/runbooks/{id}/trial`
+                     (the reading, both arms, the People column; costs need `cost:view`;
+                     60 s per-viewer cache), `/trial/records` (blinded, signed cursor),
+                     `/trial/preview`, and Start trial and Stop trial under
+                     `runbooks:publish`; an ineligible version answers `422
+                     runbook_trial_ineligible`; audit-first] ·
                      routes_rbac [Round 15: `GET/PUT /api/rbac`, the role-based access
                      switch: stored Super admin role, strict fresh sign-in, audited as a
                      settings change to RBAC; `PUT /api/settings` answers `409
@@ -747,7 +784,10 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      Audit.tsx + components/audit/** (scopes, inspector side sheet, export
                      dialog on the audit_export job) · RuleLink + RuleSheet (one rule sheet
                      from every rule name) · Runbooks.tsx + runbooks/** (editor/, run/,
-                     shared/) + Personas.tsx + casedetail/RunbookPanel (the Response tab and
+                     shared/; Round 17 trial/: the lazy TrialPanel [reading, comparison,
+                     disagreements, People, incumbents, rules, sampled cases], the Start,
+                     Stop and Publish-from-trial dialogs, useTrialView, text and explain)
+                     + Personas.tsx + casedetail/RunbookPanel (the Response tab and
                      the Next step card); the Scans page is gone (`#/scans` redirects to
                      Case Manager's Closed by the AI agent filter) + Round 15:
                      TeamActivity.tsx + team/** (range control, per-day chart, person
@@ -1588,6 +1628,31 @@ a retelling — do not re-derive round detail from here.
   investigation tab carries the recommendation line; `OverviewPanel` and `DecisionLane` are
   gone. `decide()` and `engine/risk.py` untouched (#3); no new model call (#6); no new store,
   index or KV namespace (#12); no new dependency.
+- **Round 17, runbook trials** (2026-12-02, branch `claude/round17`, three parts and a review fix round): the operator
+  asked to run a runbook beside the normal investigation on the cases it matches, measure
+  whether it does better over time, and then move it from trial to the standard state. A
+  version in review goes **In trial** (opt-in, `runbooks:publish`), then **Published**: a
+  sampled new case gets a separate investigation with the trial version's guidance on an
+  isolated stack (`engine/runbook_trial*.py`, the `runbook_trials` KV namespace,
+  `routes_runbook_trials`), compared case by case with the live run and with people's
+  classifications. The reading is one of Trial ahead, No clear difference, Trial behind or
+  Not enough evidence yet (an exact McNemar test on the classified disagreements, 0.01 until
+  the target and 0.05 after; one trial-only missed threat reads Trial behind at once), with a
+  People column labelled "Comparison, not cause" and a breakdown by the guidance the normal
+  investigation had. A version the investigator would not be given cannot start (`422
+  runbook_trial_ineligible`, explained before the click); both answers stay hidden while a
+  case is open or its review is pending; a trial disagreeing with an automatic close may ask
+  for a blind review, counted apart from the random sample. Sampling is serialised so the
+  daily caps hold; the router's benign shortcuts are counted, never stored; a live run the
+  time cap stopped (the investigator's own stop included, `CaseBudget.time_capped`) is never
+  sampled; each Lookup dry run read is audited. The Console's Trial view is its own lazy chunk
+  (`webui/src/soc/runbooks/trial/**`); the Settings **Trials** group edits `runbooks.trial`;
+  the Demo seeds one runbook in trial (`engine/demo_runbook_trial.py`). Spend goes through
+  the one gateway on the `runbook_trial` surface inside the daily budget, stopping at 80% of
+  it and at its own caps (#6); the live case is never written and `decide()` and
+  `engine/risk.py` are untouched (#3); every shadow action is audited (#2); log values stay
+  fenced (#9); KV only, no new index or table (#12); no new dependency. A randomised human
+  arm is a known limitation.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

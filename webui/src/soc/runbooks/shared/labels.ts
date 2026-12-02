@@ -108,6 +108,7 @@ export const STEP_STATUS_LABEL: Readonly<Record<StepDisplayStatus, string>> = {
 export const RUNBOOK_STATE_LABEL: Readonly<Record<RunbookState, string>> = {
   draft: 'Draft',
   in_review: 'In review',
+  trial: 'In trial',
   published: 'Published',
   retired: 'Retired',
 };

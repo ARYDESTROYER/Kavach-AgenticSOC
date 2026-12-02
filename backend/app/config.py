@@ -1405,6 +1405,157 @@ _RUNBOOK_SWITCH_DEFAULTS: dict[str, bool] = {
 }
 
 
+#: Round 17 runbook trials: the inclusive range of every numeric
+#: ``runbooks.trial`` field and whether it is a whole number, ``{name: (low, high,
+#: is_integer)}``. ``sample_rate`` may also be ``null`` (automatic).
+RUNBOOK_TRIAL_RATE_MIN = 0.0005
+
+
+class RunbookTrialConfig(BaseModel):
+    """Runbook trials (Round 17), under ``Preferences.runbooks.trial``.
+
+    A trial runs a version that is in review in a separate investigation beside the
+    normal one, on a sample of the new cases it would guide, and compares what Agentic
+    SOC would do; people then choose to publish it. Trials are opt-in per version:
+    nothing is spent until a publisher starts one. Every separate investigation goes
+    through the one gateway on the ``runbook_trial`` usage surface, inside the daily AI
+    budget (#6), and never writes the live case or feeds ``decide()`` (#3).
+
+    * ``enabled``: trials may run. Off pauses every trial (no new samples); the
+      evidence is kept.
+    * ``sample_rate``: ``None`` aims the sample at ``max_cases_per_trial_per_day``
+      from yesterday's matched cases (at least 0.0005); a number is a fixed share,
+      0.0005 to 1.
+    * ``max_cases_per_trial_per_day`` and ``max_shadow_runs_per_day``: the per-trial and
+      the global daily caps on separate investigations.
+    * ``daily_spend_usd``: the most all trials may spend in a UTC day (the budget's
+      day), measured on the ``runbook_trial`` surface.
+    * ``budget_headroom``: no separate investigation starts once the day's AI spend
+      reaches this share of ``budget.daily_usd`` (or the 30-day spend this share of
+      ``budget.monthly_usd``), so live investigations keep the rest. Without a
+      ceiling the trial cap still binds.
+    * ``max_active_trials``: trials running at once in the deployment.
+    * ``target_pairs_default`` and ``min_days_default``: what a new trial aims for
+      (a publisher may change them at start); ``max_days`` ends sampling.
+    * ``lookup_dry_run``: run the trial version's read-only lookups on sampled cases
+      the normal path sent to a person, keeping counts only.
+    * ``disagreement_review`` and ``max_disagreement_reviews_per_day``: ask a person,
+      blind, to classify a case the normal path closed automatically and the trial
+      would not have, within this daily cap (apart from the random review's caps).
+    * ``require_trial_before_publish``: an operator version can then be published only
+      from a trial (built-ins are unaffected). Off by default so an urgent fix can
+      still be published directly.
+
+    Stored values are REPAIRED on load (clamped, a malformed value takes its default),
+    never rejected; a live settings WRITE is checked strictly
+    (``routes._reject_out_of_range_runbooks``), with :data:`RUNBOOK_TRIAL_BOUNDS`."""
+
+    enabled: bool = Field(default=True, description="Runbook trials may run. Off pauses every trial.")
+    sample_rate: float | None = Field(
+        default=None, ge=RUNBOOK_TRIAL_RATE_MIN, le=1.0,
+        description="The share of matching new cases a trial samples; empty for automatic.",
+    )
+    max_cases_per_trial_per_day: int = Field(
+        default=20, ge=1, le=500,
+        description="The most cases one trial investigates separately in a day.",
+    )
+    max_shadow_runs_per_day: int = Field(
+        default=100, ge=1, le=2_000,
+        description="The most separate investigations all trials run in a day.",
+    )
+    daily_spend_usd: float = Field(
+        default=1.0, ge=0.01, le=1_000.0,
+        description="The most all trials may spend in a day, in US dollars.",
+    )
+    budget_headroom: float = Field(
+        default=0.8, ge=0.1, le=0.9,
+        description="Stop trials once the day's AI spend reaches this share of the daily budget.",
+    )
+    max_active_trials: int = Field(
+        default=5, ge=1, le=20, description="The most trials running at once.",
+    )
+    target_pairs_default: int = Field(
+        default=100, ge=30, le=2_000, description="The paired cases a new trial aims for.",
+    )
+    min_days_default: int = Field(
+        default=14, ge=1, le=90, description="The fewest days a new trial runs before a reading.",
+    )
+    max_days: int = Field(
+        default=90, ge=7, le=365, description="Days after which a trial stops sampling.",
+    )
+    lookup_dry_run: bool = Field(
+        default=True, description="Run the trial version's read-only lookups and keep counts only.",
+    )
+    disagreement_review: bool = Field(
+        default=True,
+        description="Ask a person to review, blind, a case closed automatically that the trial would not have closed.",
+    )
+    max_disagreement_reviews_per_day: int = Field(
+        default=5, ge=0, le=50, description="The most review requests trials make in a day.",
+    )
+    require_trial_before_publish: bool = Field(
+        default=False, description="Publish an operator runbook version only from a trial.",
+    )
+
+    #: ``(low, high, is_integer)`` per numeric field (``sample_rate`` also takes
+    #: ``None``); the one table the load repair and the write rejection both read.
+    _BOUNDS: ClassVar[dict[str, tuple[float, float, bool]]] = {
+        "sample_rate": (RUNBOOK_TRIAL_RATE_MIN, 1.0, False),
+        "max_cases_per_trial_per_day": (1, 500, True),
+        "max_shadow_runs_per_day": (1, 2_000, True),
+        "daily_spend_usd": (0.01, 1_000.0, False),
+        "budget_headroom": (0.1, 0.9, False),
+        "max_active_trials": (1, 20, True),
+        "target_pairs_default": (30, 2_000, True),
+        "min_days_default": (1, 90, True),
+        "max_days": (7, 365, True),
+        "max_disagreement_reviews_per_day": (0, 50, True),
+    }
+    _SWITCHES: ClassVar[dict[str, bool]] = {
+        "enabled": True,
+        "lookup_dry_run": True,
+        "disagreement_review": True,
+        "require_trial_before_publish": False,
+    }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, RunbookTrialConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.runbooks.trial was %s; using defaults", type(data).__name__)
+            return {}
+        out: dict[str, Any] = dict(data)
+        for name, default in cls._SWITCHES.items():
+            if name in out:
+                out[name] = _remember_repair_bool(out[name], default)
+        for name, (lo, hi, integer) in cls._BOUNDS.items():
+            if name not in out:
+                continue
+            raw = out[name]
+            if name == "sample_rate" and raw is None:
+                continue
+            value = _repair_float(raw)
+            if value is None:
+                repaired: float | int | None = cls.model_fields[name].default
+            else:
+                clamped = min(max(value, float(lo)), float(hi))
+                repaired = int(clamped) if integer else clamped
+            if repaired != raw or isinstance(raw, (bool, str)):
+                logger.warning(
+                    "Preferences.runbooks.trial.%s=%r is invalid or outside %s..%s; repaired to %r",
+                    name, raw, lo, hi, repaired,
+                )
+            out[name] = repaired
+        return out
+
+
+#: The inclusive range of every numeric ``runbooks.trial`` field (Round 17).
+RUNBOOK_TRIAL_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookTrialConfig._BOUNDS)
+
+
 class RunbookConfig(BaseModel):
     """The one Runbooks feature (Round 14 SPEC §4.10.19), under ``Preferences.runbooks``.
     It replaces the retired procedure section and the old reference-runbook switch.
@@ -1459,6 +1610,8 @@ class RunbookConfig(BaseModel):
         le=RUNBOOK_GUIDANCE_CHARS_MAX,
     )
     runbooks_config_version: int = Field(default=CURRENT_RUNBOOKS_CONFIG_VERSION, ge=0)
+    #: Round 17 runbook trials (:class:`RunbookTrialConfig`), repaired on load.
+    trial: RunbookTrialConfig = Field(default_factory=lambda: RunbookTrialConfig())
 
     @model_validator(mode="before")
     @classmethod
@@ -1542,7 +1695,7 @@ def _section_value(section: Any, key: str) -> Any:
 #: block had only ``enabled``).
 _RUNBOOK_CURRENT_ONLY_KEYS: frozenset[str] = frozenset(
     set(_RUNBOOK_SWITCH_DEFAULTS) - {"enabled"}
-    | {"review_every_days_default", "investigator_guidance_max_chars"}
+    | {"review_every_days_default", "investigator_guidance_max_chars", "trial"}
 )
 
 #: The retired settings keys and the successor each one now mirrors (SPEC §4.10.19):

@@ -459,12 +459,12 @@ describe('FactsRail: the auto-close review in Outcome (Round 15, D8.4; WP7)', ()
     cleanup();
     renderRail(AGENT, { review: { state: state(), bandShown: false } });
     expect(screen.getByTestId('facts-review')).toHaveTextContent(
-      'Picked at random for auto-close review. Waiting for a person.',
+      'Picked for auto-close review. Waiting for a person.',
     );
     cleanup();
     renderRail(AGENT, { review: { state: state({ state: 'expired', expires_at: iso(-86_400_000) }), bandShown: false } });
     expect(screen.getByTestId('facts-review')).toHaveTextContent(
-      /^Picked at random for auto-close review\. The review expired .+ ago\.$/,
+      /^Picked for auto-close review\. The review expired .+ ago\.$/,
     );
   });
 

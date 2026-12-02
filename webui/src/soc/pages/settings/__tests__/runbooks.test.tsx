@@ -26,7 +26,10 @@ import {
   RUNBOOK_GUIDANCE_CHARS_BOUNDS,
   RUNBOOK_REVIEW_DAYS_BOUNDS,
   RUNBOOK_SETTINGS_DEFAULTS,
+  RUNBOOK_TRIAL_BOUNDS,
+  RUNBOOK_TRIAL_DEFAULTS,
   RunbooksSection,
+  runbookTrialConfig,
   runbooksConfig,
 } from '../runbooks';
 
@@ -106,11 +109,11 @@ describe('runbooksConfig mirrors the backend RunbookConfig', () => {
 });
 
 describe('RunbooksSection', () => {
-  it('shows the four groups and the library link, with every switch at its default', () => {
+  it('shows the five groups and the library link, with every switch at its default', () => {
     renderSection();
     expect(screen.getByRole('heading', { name: 'Runbooks', level: 2 })).toBeInTheDocument();
     const groups = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(groups).toEqual(['Library', 'Runbooks on cases', 'Agent and AI help', 'Publishing and review']);
+    expect(groups).toEqual(['Library', 'Runbooks on cases', 'Agent and AI help', 'Publishing and review', 'Trials']);
     expect(screen.getByRole('switch', { name: 'Runbooks enabled' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Attach the matching runbook' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Offer Draft note on Check steps' })).toBeChecked();
@@ -163,5 +166,75 @@ describe('RunbooksSection', () => {
     expect(container.textContent?.toLowerCase()).not.toContain('playbook');
     expect(container.textContent).not.toMatch(/—/);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/** The body of `class RunbookTrialConfig(BaseModel):` up to the next top-level class. */
+function trialConfigSource(): string {
+  const start = CONFIG_PY.indexOf('class RunbookTrialConfig(');
+  expect(start).toBeGreaterThan(-1);
+  const rest = CONFIG_PY.slice(start + 1);
+  const end = rest.search(/\nclass \w+/);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+describe('the Trials group (Round 17)', () => {
+  it('mirrors every default and bound of the backend RunbookTrialConfig', () => {
+    const src = trialConfigSource();
+    for (const [key, value] of Object.entries(RUNBOOK_TRIAL_DEFAULTS)) {
+      const py = value === null ? 'None' : typeof value === 'boolean' ? (value ? 'True' : 'False') : null;
+      if (py) {
+        expect(src, key).toMatch(new RegExp(`\\n\\s+${key}: [^=]+= Field\\(\\s*default=${py}\\b`));
+      } else {
+        const m = src.match(new RegExp(`\\n\\s+${key}: \\w+ = Field\\(\\s*default=([0-9_.]+)`));
+        expect(m, key).toBeTruthy();
+        expect(Number(m![1].replace(/_/g, '')), key).toBe(value);
+      }
+    }
+    for (const [key, [lo, hi, integer]] of Object.entries(RUNBOOK_TRIAL_BOUNDS)) {
+      const m = src.match(new RegExp(`"${key}": \\(([A-Z_]+|[0-9_.]+), ([0-9_.]+), (True|False)\\)`));
+      expect(m, key).toBeTruthy();
+      const low = m![1] === 'RUNBOOK_TRIAL_RATE_MIN' ? 0.0005 : Number(m![1].replace(/_/g, ''));
+      expect([low, Number(m![2].replace(/_/g, '')), m![3] === 'True'], key).toEqual([lo, hi, integer]);
+    }
+  });
+
+  it('repairs a stored trial block the way the backend does', () => {
+    const cfg = runbookTrialConfig({
+      runbooks: { trial: { enabled: 'yes', sample_rate: null, max_cases_per_trial_per_day: 900, budget_headroom: 0.01, max_days: 20.7, lookup_dry_run: false } },
+    } as unknown as Preferences);
+    expect(cfg.enabled).toBe(true);
+    expect(cfg.sample_rate).toBeNull();
+    expect(cfg.max_cases_per_trial_per_day).toBe(500);
+    expect(cfg.budget_headroom).toBe(0.1);
+    expect(cfg.max_days).toBe(20);
+    expect(cfg.lookup_dry_run).toBe(false);
+    expect(runbookTrialConfig({} as Preferences)).toEqual(RUNBOOK_TRIAL_DEFAULTS);
+  });
+
+  it('shows the group after Publishing and review and writes the trial block inside the runbooks patch', () => {
+    const { update, lastPatch } = renderSection({ future_key: 'kept', trial: { future_trial_key: 1, max_active_trials: 3 } });
+    expect(screen.getByRole('heading', { level: 3, name: 'Trials' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Runbook trials' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Require a trial before publishing' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Lookup dry run' }));
+    expect(update).toHaveBeenCalledTimes(1);
+    const patch = lastPatch();
+    expect(patch.future_key).toBe('kept');
+    const trial = patch.trial as Record<string, unknown>;
+    expect(trial.lookup_dry_run).toBe(false);
+    expect(trial.max_active_trials).toBe(3);
+    expect(trial.future_trial_key).toBe(1);
+  });
+
+  it('disables the trial settings with runbooks off, with the investigator guidance off, and with trials off', () => {
+    for (const runbooks of [{ enabled: false }, { investigator_guidance: false }, { trial: { enabled: false } }]) {
+      const { unmount } = renderSection(runbooks);
+      expect(screen.getByRole('switch', { name: 'Lookup dry run' })).toBeDisabled();
+      expect(screen.getByLabelText('Target paired cases')).toBeDisabled();
+      unmount();
+    }
+    renderSection({ investigator_guidance: false });
+    expect(screen.getByRole('switch', { name: 'Runbook trials' })).toBeDisabled();
   });
 });

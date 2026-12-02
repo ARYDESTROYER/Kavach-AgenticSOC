@@ -310,6 +310,138 @@ you work on it as usual. Restoring a version as a draft from **History** is how 
 retired runbook's next version: the draft waits beside the retired version until someone with
 `runbooks:publish` restores the runbook.
 
+## Trials
+
+A trial measures what a new version would change before you publish it. It runs the
+version's guidance in a separate investigation beside the normal one, on a sample of the
+new cases it would guide once published, and compares what Agentic SOC would do with each.
+It never changes a case, a verdict or what Agentic SOC decides, and it measures the AI
+investigation only: the steps people follow are measured after you publish. A version goes
+from **In trial** to **Published**; a trial never publishes anything by itself.
+
+### Starting a trial
+
+- **Start trial** (`runbooks:publish`) is in the editor header of a version in review, or
+  of a draft, which it sends for review first. A version the investigator would not be
+  given cannot start a trial, and the editor says why under the header before you click: a
+  fallback (**Applies when: always**), a runbook that applies only after the verdict (it
+  names a verdict or a case status), one that names techniques or tags but no rule, one
+  over the investigator guidance limit, or one with problems to fix. Built-ins are trialled
+  through a copy (**Duplicate to customise**).
+- The **Start trial** dialog shows how many of the last 30 days' cases the version would
+  have guided ("At least" when the read was capped), the limits that apply (cases per day,
+  the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which
+  no separate investigation starts), and two
+  settings for this trial: the **Target paired cases** (30 to 2,000, 100 by default) and the
+  **Minimum days** (1 to 90, 14 by default).
+- Only first investigations of new cases are sampled, at most a set number a day, and no
+  separate investigation starts once the day's AI spend, the next call included, would reach
+  the budget headroom or the trials' own daily cap. A live run that did not reach its verdict
+  through the investigation (the kill switch, the time cap, a model failure or a budget
+  block) is never sampled. Its model calls appear on the **Runbook trial** line of the Cost
+  page and count inside the daily AI budget.
+- Cases the router closes on its benign shortcut never read a runbook, so the trial cannot
+  change them: they are counted, at no cost, and never take one of the trial's stored cases.
+
+### While a trial runs
+
+- The library shows the runbook as **In trial vN**, and **In trial** in the State filter
+  lists every runbook with a running trial. A published runbook with a trial of its next
+  version keeps **Published v2** with "v3 in trial" under it. The governance strip shows an
+  **In trial** stage with the paired cases so far and the reading.
+- Its version cannot be edited. **Stop trial and edit** (or **Stop trial** in **More**)
+  asks for a reason and returns it to In review. The stopped trial stays on the Trial view,
+  marked Stopped, until a new trial starts; it is then listed under **Earlier trials**. It is
+  in **History** from the moment it stops.
+- **Publish vN** opens a dialog with the reading. When it is **Not enough evidence yet** or
+  **Trial behind**, you give a reason ("Why publish now"), which the publish row records
+  with the trial's evidence. If a case was classified since the view was read and the
+  reading changed, the dialog asks for the reason then. Sending the version back or retiring the runbook ends the
+  trial too, and retiring a runbook in trial needs `runbooks:publish`.
+- When the normal investigation closed a case and the trial would not have, a person may be
+  asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
+  without being told why.
+
+### Reading a trial
+
+The editor's **Trial** view (beside Edit and Preview, for people who can read cases) leads
+with one word: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough
+evidence yet**, why, and the progress toward the target and the minimum days. The reading is
+checked in this order:
+
+1. **Trial behind** at once when the trial would have closed a case the normal
+   investigation did not, and people confirmed it as a threat (the case is named), or when
+   the normal investigation made the right call significantly more often.
+2. **Not enough evidence yet** before 30 paired cases, before the minimum days, while more
+   than a fifth of the disagreements wait for a person's classification, or with fewer than
+   10 classified disagreements before the target.
+3. **Trial ahead** when the trial made the right call significantly more often.
+4. **No clear difference** otherwise.
+
+"Significantly" is an exact McNemar test on the classified disagreements, at 0.01 until the
+trial reaches its target and 0.05 after, because a reading people look at every day is a
+series of looks. These thresholds are fixed, not settings.
+
+Below the reading:
+
+- **Comparison**: the same paired cases in two columns, the normal investigation and the
+  investigation with this version: would close automatically, would escalate, left for a
+  person, agreed with people, right calls, missed threats, the median cost per case (with
+  `cost:view`) and the median time to a verdict. Below 30 cases a share shows only its
+  counts ("27 of 27"); from 30 it adds the rate ("30 of 31 · 96.8%"), and its explanation
+  gives the 95% interval.
+- **Where they differ**: the disagreements, how many people have classified, how many wait
+  for a classification, the blind reviews asked, and the paired test, which reads **Nothing
+  to test yet**, **No significant difference yet** or **Significant difference** (one input
+  of the reading, never a reading of its own).
+- **People**: on the cases the normal investigation sent to a person, how people classified
+  them and how often each AI path matched their call, labelled **Comparison, not cause**:
+  people saw the case after the normal investigation, so this is not a randomised human arm.
+- **Compared with what the normal investigation had**: the same figures by the guidance the
+  normal investigation was given (no runbook, an earlier version of this runbook, or another
+  runbook), and **By rule**.
+- **Sampled cases**: each case with both answers and people's classification. While a
+  classification can still arrive (the case is open, or it was closed and a review of it is
+  pending), both answers read "Hidden while the case is open or in review" and the Review
+  column reads Hidden, for every viewer: nobody working or reviewing the case learns either
+  answer, or why it was picked, here. They show once the case is classified, or closed with
+  no review pending.
+- **Not in the comparison**: cases the router closed on its benign shortcut before any
+  runbook is read (the same by construction, counted at no cost), investigations that never
+  read the runbook or are still running, cases left out and why (among them a real
+  investigation Demo Mode paused), the Lookup dry run counts per lookup, and the spend so
+  far. Each lookup of the dry run is also written to the Audit log, without its results.
+- **Earlier trials** of this runbook, each with its paired cases and reading.
+
+Every figure in the reading, the comparison, Where they differ, People, the two breakdown
+tables and "Not in the comparison" explains itself: hover for the sentence, or select it for
+the inputs, the steps and **Copy calculation**. (The sampled cases table lists each case's
+recorded answers and cost as they are.) A share's explanation names its measure and its column, for
+example "Would close automatically, normal investigation: 32 of 33 paired cases".
+
+### Trial settings
+
+**Settings → Integrations → Runbooks → Trials** (`runbooks.trial`) holds the switch for all
+trials (off pauses every running trial), the sample (automatic, or a fixed share of the
+matching cases), cases per trial per day, separate investigations per day for all trials,
+the daily trial spend cap, the share of the daily budget at which trials stop, how many
+trials may run at once, the defaults a new trial starts with (target paired cases, minimum
+days), the days after which a trial stops sampling, the Lookup dry run, the disagreement
+reviews and how many a day, and **Require a trial before publishing**. Trials need runbooks
+and **Guide the agent with the matching runbook** on. The sample, the cases per trial per day,
+the target, the minimum days, the days after which sampling stops, the Lookup dry run and the
+disagreement reviews are copied onto a trial when it starts, so a change to them applies to
+new trials. The switch, the separate investigations per day, the spend cap, the budget share,
+the reviews per day, the trials at once and **Require a trial before publishing** apply at
+once. See [Configuration](../reference/configuration.md#runbooks).
+
+### Demo Mode
+
+A seeded Demo starts with one runbook in trial, **Scanner triage with the approved scanner
+list** (a copy of the built-in Scanning and reconnaissance runbook), with about 30 paired
+cases over 18 days and a reading of Not enough evidence yet. Real trials are paused while
+Demo Mode is on, and Start trial and Stop trial are refused, as every runbook write is.
+
 ## The built-in library
 
 Twelve runbooks ship with Agentic SOC and are updated with its releases: phishing, malware

@@ -206,3 +206,108 @@ export function explainWilson(successes: number, n: number, z = 1.96): Explanati
     caveats: ['The interval describes the counted cases only.'],
   };
 }
+
+/**
+ * The two-sided exact McNemar p over the discordant pairs (`b` where the first arm was
+ * right, `c` where the second was): `min(1, 2 x sum(C(b + c, i), i = 0..min(b, c)) /
+ * 2^(b + c))`, the server's `engine/stats.mcnemar_exact` (Round 17 runbook trials). The
+ * sum is taken in log space, so it stays finite for any `b + c`; `b + c = 0` gives 1.
+ */
+export function mcnemarExact(b: number, c: number): number {
+  const n = Math.round(b) + Math.round(c);
+  if (!(n > 0)) return 1;
+  const k = Math.min(Math.round(b), Math.round(c));
+  const logs: number[] = [];
+  let term = -n * Math.LN2; // log(C(n, 0) / 2^n)
+  logs.push(term);
+  for (let i = 1; i <= k; i += 1) {
+    term += Math.log((n - i + 1) / i);
+    logs.push(term);
+  }
+  const top = Math.max(...logs);
+  const tail = Math.exp(top) * logs.reduce((sum, value) => sum + Math.exp(value - top), 0);
+  return Math.min(1, 2 * tail);
+}
+
+/** The continuity-corrected chi-square `(|b - c| - 1)^2 / (b + c)`, to 6 decimals; null without pairs. */
+export function mcnemarChi2Corrected(b: number, c: number): number | null {
+  const n = Math.round(b) + Math.round(c);
+  if (!(n > 0)) return null;
+  const value = (Math.abs(Math.round(b) - Math.round(c)) - 1) ** 2 / n;
+  return Math.round(value * 1e6) / 1e6;
+}
+
+/** How a paired test of two arms is named in its explanation. */
+export interface McNemarArms {
+  /** The arm counted in `b`, for example "the normal investigation". */
+  first: string;
+  /** The arm counted in `c`, for example "the trial". */
+  second: string;
+}
+
+/**
+ * The paired test of a runbook trial (Round 17): the exact McNemar p on the classified
+ * disagreements, the threshold in force (stricter before the trial reaches its target)
+ * and the continuity-corrected chi-square beside it. `b` counts the pairs the first arm
+ * got right, `c` those the second got right.
+ */
+export function explainMcNemar(
+  b: number,
+  c: number,
+  options: { alpha: number; interim: boolean; arms?: McNemarArms },
+): Explanation | null {
+  if (!Number.isFinite(b) || !Number.isFinite(c) || b < 0 || c < 0) return null;
+  const arms = options.arms ?? { first: 'the first arm', second: 'the second arm' };
+  const n = Math.round(b) + Math.round(c);
+  const threshold = `${trimmed(options.alpha, 4)}${options.interim ? ' (stricter until the target is reached)' : ''}`;
+  const inputs = [
+    { key: 'b', label: `Right with ${arms.first} only`, value: count(b), source: 'Classified disagreements' },
+    { key: 'c', label: `Right with ${arms.second} only`, value: count(c), source: 'Classified disagreements' },
+    { key: 'alpha', label: 'Threshold', value: threshold, source: 'Fixed, not a setting' },
+  ];
+  const caveats = [
+    'Only cases where the two would act differently and people classified the case are counted; agreeing cases cannot tell the two apart.',
+    'The exact test is conservative: it calls a difference only on strong evidence.',
+  ];
+  if (options.interim) {
+    caveats.push('People read a trial many times while it runs, so a stricter threshold applies until it reaches its target.');
+  }
+  if (n === 0) {
+    return {
+      metric: 'mcnemar',
+      title: 'Paired test',
+      value: null,
+      display: 'No classified disagreements yet',
+      summary: 'No classified disagreements yet, so there is nothing to test.',
+      formula: 'p = min(1, 2 x sum(C(b + c, i), i = 0..min(b, c)) / 2^(b + c))',
+      inputs,
+      steps: [],
+      provenance: 'server_computed',
+      caveats,
+    };
+  }
+  const k = Math.min(Math.round(b), Math.round(c));
+  const p = mcnemarExact(b, c);
+  const chi2 = mcnemarChi2Corrected(b, c);
+  const significant = p < options.alpha;
+  const pText = trimmed(p, 6);
+  return {
+    metric: 'mcnemar',
+    title: 'Paired test',
+    value: p,
+    display: `p = ${pText}`,
+    summary: `Exact McNemar on ${count(b)} against ${count(c)}: p = ${pText}, ${significant ? 'below' : 'not below'} the threshold ${trimmed(options.alpha, 4)}.`,
+    formula: 'p = min(1, 2 x sum(C(b + c, i), i = 0..min(b, c)) / 2^(b + c))',
+    inputs,
+    steps: [
+      { label: 'Pairs', expression: `b + c = ${count(b)} + ${count(c)}`, result: count(n) },
+      { label: 'Smaller count', expression: `min(${count(b)}, ${count(c)})`, result: count(k) },
+      { label: 'Exact p', expression: `min(1, 2 x sum(C(${count(n)}, i), i = 0..${count(k)}) / 2^${count(n)})`, result: pText },
+      { label: 'Chi-square, corrected', expression: `(|${count(b)} - ${count(c)}| - 1)^2 / ${count(n)}`, result: chi2 === null ? 'none' : trimmed(chi2, 6) },
+      { label: 'Compared', expression: `${pText} < ${trimmed(options.alpha, 4)}`, result: significant ? 'yes, a difference' : 'no clear difference' },
+    ],
+    rounding: 'p is shown to 6 decimals; the comparison uses the unrounded value.',
+    provenance: 'server_computed',
+    caveats,
+  };
+}

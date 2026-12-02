@@ -79,11 +79,21 @@ def withhold_replay_spend_text(text: Any) -> Any:
     return withhold_cost_text(out)
 
 
+#: The opening words of a runbook trial's spend row (Round 17,
+#: ``engine.runbook_trial.trial_shadow_summary``): ``runbook trial shadow record=...
+#: outcome=... calls=... tokens=... cost=0.001234``. The spend sits in the summary text
+#: (never in ``tool_input``) so the one read-time rule here withholds it on every read
+#: path, the audit list, the record read and the audit export.
+RUNBOOK_TRIAL_SPEND_LEAD = "runbook trial shadow record="
+
+
 def withhold_row_cost_text(action_type: Any, text: Any) -> Any:
     """A row's ``result_summary`` with its cost figures withheld when the row is one a
-    spend writer makes (:data:`COST_TEXT_ACTIONS`, or the replay experiment's spend row);
-    any other row's text is returned as it is, so evidence that happens to hold a ``$``,
-    a ``cost=`` or a ``spend_usd=`` is never changed."""
+    spend writer makes (:data:`COST_TEXT_ACTIONS`, the replay experiment's spend row, or
+    a runbook trial's spend row); any other row's text is returned as it is, so evidence
+    that happens to hold a ``$``, a ``cost=`` or a ``spend_usd=`` is never changed."""
+    if isinstance(text, str) and text.startswith(RUNBOOK_TRIAL_SPEND_LEAD):
+        return withhold_cost_text(text)
     kind = str(getattr(action_type, "value", action_type) or "").strip().lower()
     if kind == REPLAY_SPEND_ACTION:
         if isinstance(text, str) and text.startswith(REPLAY_SPEND_LEAD):
@@ -96,6 +106,6 @@ def withhold_row_cost_text(action_type: Any, text: Any) -> Any:
 
 __all__ = [
     "AMOUNT_HIDDEN", "COST_HIDDEN", "COST_TEXT_ACTIONS", "REPLAY_SPEND_ACTION",
-    "REPLAY_SPEND_LEAD", "withhold_cost_text", "withhold_replay_spend_text",
+    "REPLAY_SPEND_LEAD", "RUNBOOK_TRIAL_SPEND_LEAD", "withhold_cost_text", "withhold_replay_spend_text",
     "withhold_row_cost_text",
 ]

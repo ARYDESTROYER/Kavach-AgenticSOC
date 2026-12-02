@@ -639,6 +639,8 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   // Integrations › Runbooks
   { section: 'runbooks', anchor: 'runbooks-cases', label: 'Runbooks on cases', keywords: ['auto attach', 'attach', 'fallback', 'generic incident', 'no runbook', 'fallback runbook'] },
   { section: 'runbooks', anchor: 'runbooks-publishing', label: 'Publishing and review', keywords: ['publish', 'approver', 'distinct approver', 'review', 'step approvals', 'cadence'] },
+  // Round 17: runbook trials
+  { section: 'runbooks', anchor: 'runbooks-trials', label: 'Trials', keywords: ['trial', 'runbook trial', 'in trial', 'start trial', 'separate investigation', 'trial spend', 'sample rate', 'require a trial'] },
   // Security & access › Single sign-on & policy (Round 15, SPEC D3.4)
   { section: 'security', anchor: 'security-team-activity', label: 'Team activity page', keywords: ['team activity', 'analyst work', 'who did what', 'per-person', 'monitoring', 'daily work'] },
   // Organization › Advanced

@@ -45,7 +45,16 @@ export {
 } from './sla';
 export { explainPriority, explainSeverity, triageBand } from './triage';
 export { explainTimeToDetect } from './times';
-export { explainShare, explainPercentile, explainWilson, percentile, wilsonInterval } from './stats';
+export {
+  explainMcNemar,
+  explainPercentile,
+  explainShare,
+  explainWilson,
+  mcnemarChi2Corrected,
+  mcnemarExact,
+  percentile,
+  wilsonInterval,
+} from './stats';
 export { explainCost, recomputeCost } from './cost';
 export { explanationText, PROVENANCE_WORDS } from './text';
 

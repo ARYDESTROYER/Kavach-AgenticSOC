@@ -1,0 +1,383 @@
+/**
+ * The trial dialogs of the runbook editor (Round 17): Start trial, Stop trial and Publish
+ * from a trial.
+ *
+ * * **Start trial** reads `GET /api/runbooks/{id}/trial/preview` when it opens: what a
+ *   trial measures (the fixed statement), about how many new cases a day the version
+ *   would have guided on the facts as they stood before the verdict ("at least" when the
+ *   read was capped), the caps and the spend limits it runs under, and the target and the
+ *   minimum days (the two settings a publisher chooses at start). A version that cannot
+ *   start (the server's reason and sentence) is said before the click, and Start stays
+ *   disabled.
+ * * **Stop trial** asks for a reason; the version returns to In review.
+ * * **Publish** from a trial shows the reading and the disagreement sentence, and requires
+ *   a written reason when the reading is "Not enough evidence yet" or "Trial behind" (the
+ *   server refuses without one: `422 runbook_trial_reason_required`).
+ *
+ * Each dialog returns focus to the control that opened it (`returnFocusRef`).
+ */
+import * as React from 'react';
+
+import { Callout } from '@/design-system';
+import { getRunbookTrialPreview } from '@/lib/api-runbooks';
+import type { RunbookTrialPreview, RunbookTrialView } from '@/lib/types-runbooks';
+import { NumberField } from '@/soc/components/NumberField';
+import { Button } from '@/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
+import { Label } from '@/ui/label';
+import { Textarea } from '@/ui/textarea';
+
+import { RUNBOOK_LIMITS } from '../shared/labels';
+import { runbookFailure } from '../shared/errors';
+import {
+  READING_LABEL,
+  TRIAL_STATEMENT,
+  disagreementSentence,
+  percent,
+  plural,
+  publishNeedsReason,
+  readingSentences,
+  usd,
+} from './text';
+
+/** The inclusive bounds of the two start settings (`RUNBOOK_TRIAL_TARGET_PAIRS_*`, `..._MIN_DAYS_*`). */
+export const TRIAL_TARGET_BOUNDS = [30, 2_000] as const;
+export const TRIAL_MIN_DAYS_BOUNDS = [1, 90] as const;
+
+function returnTo(ref: React.RefObject<HTMLElement | null> | undefined) {
+  return (event: Event) => {
+    const target = ref?.current;
+    if (!target || !target.isConnected) return;
+    event.preventDefault();
+    target.focus();
+  };
+}
+
+/** The preview's expected volume, in words. */
+export function previewVolumeText(p: RunbookTrialPreview): string {
+  if (p.considered === 0) return `No case in the last ${plural(p.days, 'day')} to test against yet.`;
+  const perDay = p.per_day < 1 && p.per_day > 0 ? 'less than one' : `about ${Math.round(p.per_day).toLocaleString()}`;
+  return `${p.at_least ? 'At least ' : ''}${p.matched.toLocaleString()} of the ${p.considered.toLocaleString()} cases of the last ${plural(p.days, 'day')} would have been in this trial, ${perDay} a day.`;
+}
+
+/**
+ * The Spend line: the trials' own daily cap, and the headroom rule only when the AI budget
+ * has a limit for it to measure against. What the rule stops is each separate
+ * investigation; it never refuses Start trial.
+ */
+export function spendText(p: RunbookTrialPreview): string {
+  const cap = p.daily_spend_usd != null ? `At most ${usd(p.daily_spend_usd)} a day for all trials` : 'Capped daily for all trials';
+  const share = percent(p.budget_headroom);
+  if (p.headroom_daily) {
+    return `${cap}, and no separate investigation starts once the day's AI spend reaches ${share} of the daily budget.`;
+  }
+  if (p.headroom_monthly) {
+    return `${cap}, and no separate investigation starts once the month's AI spend reaches ${share} of the monthly budget.`;
+  }
+  return `${cap}.`;
+}
+
+// --------------------------------------------------------------------------- //
+// Start trial
+// --------------------------------------------------------------------------- //
+export interface StartTrialDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  runbookId: string;
+  version: number;
+  /** Starts the trial; resolves when it started (the editor shows the result). */
+  onStart: (settings: { target_pairs: number; min_days: number }) => Promise<boolean>;
+  busy: boolean;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
+}
+
+export function StartTrialDialog({ open, onOpenChange, runbookId, version, onStart, busy, returnFocusRef }: StartTrialDialogProps) {
+  const [preview, setPreview] = React.useState<RunbookTrialPreview | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [target, setTarget] = React.useState<number | null>(null);
+  const [minDays, setMinDays] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const ctrl = new AbortController();
+    setPreview(null);
+    setError(null);
+    getRunbookTrialPreview(runbookId, ctrl.signal)
+      .then((p) => {
+        if (ctrl.signal.aborted) return;
+        setPreview(p);
+        setTarget(p.settings.target_pairs);
+        setMinDays(p.settings.min_days);
+      })
+      .catch((err) => {
+        if (!ctrl.signal.aborted) setError(runbookFailure(err, 'What this trial would sample could not be read.').message);
+      });
+    return () => ctrl.abort();
+  }, [open, runbookId]);
+
+  const eligible = preview ? preview.eligibility.eligible : false;
+  const atLimit = !!preview && preview.active_trials >= preview.max_active_trials;
+  const canStart = eligible && !atLimit && target != null && minDays != null && !busy;
+  const settings = preview?.settings;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl" onCloseAutoFocus={returnTo(returnFocusRef)} data-start-trial-dialog="">
+        <DialogHeader>
+          <DialogTitle>Start a trial of v{version.toLocaleString()}</DialogTitle>
+          <DialogDescription>{TRIAL_STATEMENT}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          {error ? <p className="text-critical-text">{error}</p> : null}
+          {!preview && !error ? <p className="text-muted-foreground">Reading recent cases…</p> : null}
+          {preview && !preview.eligibility.eligible ? (
+            <Callout intent="warning" role="note" title="This version cannot start a trial" data-trial-ineligible={preview.eligibility.reason ?? ''}>
+              {preview.eligibility.message}
+            </Callout>
+          ) : null}
+          {preview && atLimit ? (
+            <Callout intent="warning" role="note" title="The trial limit is reached">
+              {`${preview.active_trials.toLocaleString()} trials are already running, the most Settings allows. Stop one first.`}
+            </Callout>
+          ) : null}
+          {preview && preview.eligibility.eligible ? (
+            <>
+              <p className="text-foreground" data-trial-preview="">
+                {previewVolumeText(preview)}
+              </p>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Sample</dt>
+                  <dd className="text-foreground">
+                    {settings?.sample_rate == null ? 'Automatic, aimed at the daily cap' : `${percent(settings.sample_rate)} of matching cases`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Cases a day</dt>
+                  <dd className="text-foreground">
+                    {`At most ${settings?.max_cases_per_day.toLocaleString()} for this trial, ${preview.max_shadow_runs_per_day.toLocaleString()} for all trials`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Spend</dt>
+                  <dd className="text-foreground" data-trial-spend="">
+                    {spendText(preview)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Running now</dt>
+                  <dd className="text-foreground">
+                    {`${preview.active_trials.toLocaleString()} of at most ${preview.max_active_trials.toLocaleString()} trials`}
+                  </dd>
+                </div>
+              </dl>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <NumberField
+                  label="Target paired cases"
+                  description="The reading uses a stricter threshold until this many cases are paired."
+                  value={target}
+                  onChange={setTarget}
+                  min={TRIAL_TARGET_BOUNDS[0]}
+                  max={TRIAL_TARGET_BOUNDS[1]}
+                  step={10}
+                  unit="cases"
+                  empty="keep"
+                />
+                <NumberField
+                  label="Minimum days"
+                  description="No reading other than Trial behind before this many days."
+                  value={minDays}
+                  onChange={setMinDays}
+                  min={TRIAL_MIN_DAYS_BOUNDS[0]}
+                  max={TRIAL_MIN_DAYS_BOUNDS[1]}
+                  unit="days"
+                  empty="keep"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Each separate investigation is one more AI investigation of the case, inside the daily AI budget. While the trial runs this version cannot be edited; stop the trial to edit it.
+              </p>
+            </>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={!canStart}
+            aria-busy={busy || undefined}
+            onClick={async () => {
+              if (target == null || minDays == null) return;
+              if (await onStart({ target_pairs: target, min_days: minDays })) onOpenChange(false);
+            }}
+            data-start-trial=""
+          >
+            Start trial
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// --------------------------------------------------------------------------- //
+// Stop trial
+// --------------------------------------------------------------------------- //
+export interface StopTrialDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  version: number;
+  /** Stop and then edit: the reason box says so. */
+  thenEdit?: boolean;
+  onStop: (reason: string) => Promise<boolean>;
+  busy: boolean;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
+}
+
+export function StopTrialDialog({ open, onOpenChange, version, thenEdit = false, onStop, busy, returnFocusRef }: StopTrialDialogProps) {
+  const [reason, setReason] = React.useState('');
+  React.useEffect(() => {
+    if (open) setReason('');
+  }, [open]);
+  const id = React.useId();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onCloseAutoFocus={returnTo(returnFocusRef)} data-stop-trial-dialog="">
+        <DialogHeader>
+          <DialogTitle>{thenEdit ? `Stop the trial of v${version.toLocaleString()} and edit it` : `Stop the trial of v${version.toLocaleString()}`}</DialogTitle>
+          <DialogDescription>
+            {thenEdit
+              ? 'The trial ends and its figures are kept. The version returns to In review, so you can edit it; a new trial starts on the new text.'
+              : 'The trial ends and its figures are kept. The version returns to In review, ready to publish or send back.'}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-reason`}>Reason</Label>
+          <Textarea
+            id={`${id}-reason`}
+            rows={3}
+            maxLength={RUNBOOK_LIMITS.reason}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={!reason.trim() || busy}
+            aria-busy={busy || undefined}
+            onClick={async () => {
+              if (await onStop(reason.trim())) onOpenChange(false);
+            }}
+            data-stop-trial=""
+          >
+            {thenEdit ? 'Stop trial and edit' : 'Stop trial'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// --------------------------------------------------------------------------- //
+// Publish from a trial
+// --------------------------------------------------------------------------- //
+export interface PublishFromTrialDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  version: number;
+  view: RunbookTrialView | null;
+  /**
+   * The server asked for a reason the view's reading did not: the reading changed since
+   * the view was read (it is cached for a minute), so the reason field is shown anyway.
+   */
+  reasonRequired?: boolean;
+  onPublish: (reason: string | null) => Promise<boolean>;
+  busy: boolean;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
+}
+
+export function PublishFromTrialDialog({
+  open,
+  onOpenChange,
+  version,
+  view,
+  reasonRequired = false,
+  onPublish,
+  busy,
+  returnFocusRef,
+}: PublishFromTrialDialogProps) {
+  const [reason, setReason] = React.useState('');
+  React.useEffect(() => {
+    if (open) setReason('');
+  }, [open]);
+  const id = React.useId();
+  const reading = view?.reading ?? null;
+  const readingNeedsReason = publishNeedsReason(reading?.reading ?? 'not_enough_evidence');
+  const needsReason = readingNeedsReason || reasonRequired;
+  const d = view?.disagreements ?? null;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl" onCloseAutoFocus={returnTo(returnFocusRef)} data-publish-trial-dialog="">
+        <DialogHeader>
+          <DialogTitle>Publish v{version.toLocaleString()}</DialogTitle>
+          <DialogDescription>
+            Publishing ends the trial. New cases get this version, and it guides the investigator and the people working them.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <p className="text-base font-semibold text-foreground" data-publish-reading={reading?.reading ?? 'none'}>
+            {reading ? READING_LABEL[reading.reading] : 'The reading could not be read'}
+          </p>
+          {reading ? (
+            <div className="space-y-1 text-foreground">
+              {readingSentences(reading).map((s) => (
+                <p key={s}>{s}</p>
+              ))}
+            </div>
+          ) : null}
+          {d ? <p className="text-muted-foreground">{disagreementSentence(d)}</p> : null}
+          {needsReason ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-reason`}>Why publish now</Label>
+              <Textarea
+                id={`${id}-reason`}
+                rows={3}
+                maxLength={RUNBOOK_LIMITS.reason}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                aria-describedby={`${id}-reason-help`}
+              />
+              <p id={`${id}-reason-help`} className="text-xs text-muted-foreground" data-publish-reason-help="">
+                {readingNeedsReason
+                  ? "The reading does not support publishing yet, so your reason is recorded in the Audit log with the trial's figures."
+                  : "The reading changed since this page read it and no longer supports publishing, so your reason is recorded in the Audit log with the trial's figures."}
+              </p>
+            </div>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={(needsReason && !reason.trim()) || busy}
+            aria-busy={busy || undefined}
+            onClick={async () => {
+              if (await onPublish(needsReason ? reason.trim() : null)) onOpenChange(false);
+            }}
+            data-publish-from-trial=""
+          >
+            Publish v{version.toLocaleString()}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

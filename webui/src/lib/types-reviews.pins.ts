@@ -19,6 +19,7 @@ import type {
   ReviewMetricsWindow,
   ReviewMissedThreat,
   ReviewMissedThreats,
+  ReviewTrialRequested,
   ReviewResult,
   ReviewRuleRow,
 } from './types-reviews';
@@ -42,6 +43,7 @@ export type ReviewPins = [
   Expect<SameFields<ReviewAgreement, 'ReviewAgreement'>>,
   Expect<SameFields<ReviewMissedThreat, 'ReviewMissedThreat'>>,
   Expect<SameFields<ReviewMissedThreats, 'ReviewMissedThreats'>>,
+  Expect<SameFields<ReviewTrialRequested, 'ReviewTrialRequested'>>,
   Expect<SameFields<ReviewRuleRow, 'ReviewRuleRow'>>,
   Expect<SameFields<ReviewDuration, 'ReviewDuration'>>,
   Expect<SameFields<ReviewDayRow, 'ReviewDayRow'>>,

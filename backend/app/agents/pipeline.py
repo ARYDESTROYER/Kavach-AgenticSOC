@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+import time
 import weakref
 from collections.abc import Awaitable, Callable, Iterable
 from types import SimpleNamespace
@@ -59,7 +60,8 @@ from ..tools.base import ToolRegistry
 from ..tools.enrich import EnrichTool
 from ..tools.es_query import DEFAULT_MAX_RESULT_CHARS, EsQueryTool
 from ..tools.rag import RagService, RagTool
-from ..utils import iso_now, new_id, truncate
+from ..engine.runbook_trial import is_first_investigation
+from ..utils import iso_now, new_id, now_utc, truncate
 from .common import entity_kql, normalize_kql
 from .formatter import Formatter
 from .graph import run_investigation
@@ -131,6 +133,26 @@ INVESTIGATION_RUN_PREFIX = "inv-"
 def current_investigation_run_id() -> str | None:
     """The id of the investigation running in this task, or ``None``."""
     return _INVESTIGATION_RUN_ID.get()
+
+
+#: Round 17 (runbook trials): how many ``error`` rows the current run wrote (a model
+#: or provider failure, the time cap). Observational only, set per run in
+#: ``_investigate_cluster_effect`` and counted by :class:`RunStampedAudit`; a trial
+#: reads it to leave out a live run that did not reach a clean verdict. Never read by
+#: ``decide()`` (#3).
+_RUN_ERROR_ROWS: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar(
+    "investigation_run_error_rows", default=None,
+)
+
+
+def detach_run_context() -> None:
+    """Forget the live run this task was spawned from (its run id, registry handle and
+    error counter), so detached work a run hands off (a runbook trial's separate
+    investigation) never stamps or reports into that run. Only the current task's own
+    context copy changes."""
+    _INVESTIGATION_RUN_ID.set(None)
+    _CURRENT_INVESTIGATION.set(None)
+    _RUN_ERROR_ROWS.set(None)
 
 
 # --------------------------------------------------------------------------- #
@@ -371,6 +393,9 @@ class RunStampedAudit:
         run_id = _INVESTIGATION_RUN_ID.get()
         if run_id is not None and fields.get("run_id") is None:
             fields["run_id"] = run_id
+        counter = _RUN_ERROR_ROWS.get()
+        if counter is not None and str(getattr(fields.get("action_type"), "value", fields.get("action_type"))) == ActionType.ERROR.value:
+            counter[0] += 1
         return fields
 
     async def record(self, **fields: Any) -> Any:
@@ -482,6 +507,7 @@ class InvestigationPipeline:
         review_sampler: ReviewSamplerHook | None = None,
         investigation_registry: Any = None,
         case_locks: CaseLocks | None = None,
+        trial_shadow: Any = None,
     ) -> None:
         self._es = es
         # Round 16 (SPEC §4.5 WP08): the memory-only run registry (None: untracked, as
@@ -522,6 +548,13 @@ class InvestigationPipeline:
         # ``runbook_attacher``; None (the replay stack, direct constructions) samples
         # nothing.
         self.review_sampler = review_sampler
+        # Round 17: the runbook trial hook (``engine.runbook_trial_shadow.
+        # TrialShadowService``), handed an immutable snapshot of a run after every other
+        # post-decision hook. It returns at once (its work runs in a tracked background
+        # task), never writes the live case and never feeds ``decide()`` (#3).
+        # Post-settable; None (the replay stack, a trial's own separate investigation,
+        # direct constructions) samples nothing.
+        self.trial_shadow = trial_shadow
         # Operator MEMORY store (durable trusted facts auto-injected into every
         # investigation). None → no memory injected (today's behaviour).
         self._memory = memory
@@ -847,6 +880,74 @@ class InvestigationPipeline:
         except Exception as exc:  # noqa: BLE001 - sampling never affects the case path
             logger.warning("auto-close review sampling skipped for %s: %s", case.case_id, exc)
 
+    def _maybe_trial_shadow(self, build: Callable[[], Any]) -> None:
+        """Hand a snapshot of this run to the runbook trials (Round 17). Runs after
+        ``apply()``, the save and every other post-decision hook; the snapshot is built
+        only when a trial may want it (``wants_snapshot``), and the hook itself only
+        spawns a tracked task, so the live path waits on nothing. A no-op without a hook
+        (the replay stack, a trial's own separate investigation). Never raises."""
+        hook = self.trial_shadow
+        if hook is None:
+            return
+        try:
+            wants = getattr(hook, "wants_snapshot", None)
+            if callable(wants) and not wants():
+                return
+            hook(build())
+        except Exception as exc:  # noqa: BLE001 - a trial never affects the case path
+            logger.warning("runbook trial hand-off skipped: %s", exc)
+
+    def _trial_snapshot(
+        self, *, case: Case, cluster: Cluster, enrichment: Any, persona_id: str,
+        memory_entries: Any, prefs: Preferences, source_surface: SourceSurface,
+        query_source: Any, started_at: Any, seconds: float, cost: float,
+        first_investigation: bool, live_eligible: bool, provenance: dict[str, Any],
+        guidance: RunbookGuidance, selection_existing: Case | None,
+    ) -> Any:
+        """The immutable :class:`~app.engine.runbook_trial_shadow.TrialSnapshot` of a
+        decided run: deep copies of the cluster and the saved case, and the run's
+        effective read-only log connector (the default source resolved)."""
+        import copy as _copy
+
+        from ..engine.runbook_trial_shadow import TrialSnapshot
+
+        effective = self._source if query_source is _DEFAULT_QUERY_SOURCE else query_source
+        incumbent = None
+        if guidance.runbook_id:
+            incumbent = {
+                "runbook_id": guidance.runbook_id, "version": guidance.version,
+                "status": guidance.status,
+            }
+        tags = (
+            tuple(str(t) for t in (selection_existing.tags or []))
+            if selection_existing is not None else None
+        )
+        consulted = provenance.get("runbook_consulted")
+        return TrialSnapshot(
+            case_id=case.case_id,
+            case_number=str(case.case_number or ""),
+            cluster=_copy.deepcopy(cluster),
+            enrichment=_copy.deepcopy(enrichment),
+            persona_id=persona_id,
+            memory_entries=tuple(memory_entries or ()),
+            prefs=prefs,
+            source_surface=source_surface.value,
+            query_source=effective,
+            started_at=started_at,
+            seconds=float(seconds),
+            cost_usd=float(cost or 0.0),
+            first_investigation=bool(first_investigation),
+            live_eligible=bool(live_eligible),
+            consultation_path=(str(provenance.get("consultation_path") or "") or None),
+            runbook_consulted=(bool(consulted) if consulted is not None else None),
+            incumbent=incumbent,
+            selection_tags=tags,
+            severity=cluster_severity_band(cluster, selection_existing, prefs),
+            source_types=source_type_map(prefs),
+            live_case=case.model_copy(deep=True),
+            demo="demo" in (case.tags or []),
+        )
+
     async def _maybe_index_resolved(self, case: Case) -> None:
         """Best-effort: index a terminal (closed/resolved) case into the RAG corpus
         as institutional memory (F11). OUTSIDE the decision logic — a failure never
@@ -1133,6 +1234,7 @@ class InvestigationPipeline:
         # One investigation run: every audit row until it returns carries its id (the
         # same id the run registry serves, Round 16 WP08).
         run_token = _INVESTIGATION_RUN_ID.set(run_id or new_id(INVESTIGATION_RUN_PREFIX))
+        errors_token = _RUN_ERROR_ROWS.set([0])
         try:
             return await self._investigate_cluster_run(
                 cluster, source_surface, prefs,
@@ -1140,6 +1242,7 @@ class InvestigationPipeline:
                 trigger=trigger, known_case_id=known_case_id, target_case_id=target_case_id,
             )
         finally:
+            _RUN_ERROR_ROWS.reset(errors_token)
             _INVESTIGATION_RUN_ID.reset(run_token)
 
     async def _investigate_cluster_run(
@@ -1238,6 +1341,14 @@ class InvestigationPipeline:
             )
             _mark_run("unchanged", existing)
             return existing
+        # Round 17 (runbook trials, critique 1): whether this run investigates the case
+        # for the first time (no stored case, or a candidate with no verdict and no
+        # decision yet: an event detection, a drained or below-floor candidate), read
+        # before ``existing`` is re-read below, and when the run began. Observational:
+        # only a runbook trial reads them, after the decision (#3).
+        first_investigation = is_first_investigation(existing)
+        run_started_at = now_utc()
+        run_started_clock = time.monotonic()
         # Kept outside the investigation try block so a later failure can preserve a
         # successfully completed retrieval observation instead of erasing it.
         procedure_provenance: dict[str, Any] = {}
@@ -1331,6 +1442,9 @@ class InvestigationPipeline:
             # investigator; the matching Published runbook is injected as TRUSTED
             # guidance (it can only RECOMMEND; code decides close/escalate, #3).
             persona, persona_reason = select_persona_with_reason(cluster, prefs)
+            # The stored case as the runbook selection read it (its tags and severity
+            # band), kept for a runbook trial's population match (Round 17).
+            selection_existing = existing
             guidance = await self._select_runbook(cluster, existing, prefs)
             platform_tuning = await self._platform_tuning_snapshot(cluster, prefs)
             # The selection row (Round 14 SPEC §4.10.9): actor ``runbook_selector``,
@@ -1377,6 +1491,7 @@ class InvestigationPipeline:
             # (currently: a provider outage behind the investigation time cap).
             # Declared before the branch so every path binds it.
             timeout_error: str | None = None
+            timed_out = False
             if budget.kill_switch:
                 procedure_provenance = {
                     "consultation_path": "kill_switch",
@@ -1448,6 +1563,7 @@ class InvestigationPipeline:
                     )
                     cost += flow_cost
                 except asyncio.TimeoutError:
+                    timed_out = True
                     # Account the spend already on the ledger before the cap fired so
                     # Case.token_cost reconciles with the usage rows (#6 — no spend is
                     # silently dropped). Use ONLY the sink here (flow_cost was never
@@ -1545,6 +1661,10 @@ class InvestigationPipeline:
                     ),
                     "retrieval_query_groups": procedure_provenance.get("retrieval_query_groups", []),
                     "knowledge": procedure_provenance.get("knowledge", []),
+                    # The case time budget stopped this run (the hard cap, the budget
+                    # running out, or a request outrunning its slice). Read by the
+                    # runbook trials to leave such a run out (Round 17); never decides.
+                    "time_capped": bool(timed_out or getattr(budget, "time_capped", False)),
                 },
             )
 
@@ -1684,6 +1804,26 @@ class InvestigationPipeline:
             # hook above, only for a terminal case the agent decided. It never writes
             # to the case and never feeds the decision (#3); a failure is logged.
             await self._maybe_sample_review(case, prefs)
+            # Round 17: the runbook trials, LAST, after the case is decided and saved and
+            # every other hook ran. The hook only receives a snapshot of this run and
+            # returns at once; it never writes the live case and never feeds the
+            # decision (#3). Only a run that reached its verdict through the graph is
+            # eligible (not the kill switch, the time cap or a model failure).
+            run_errors = _RUN_ERROR_ROWS.get()
+            self._maybe_trial_shadow(lambda: self._trial_snapshot(
+                case=case, cluster=cluster, enrichment=enrichment, persona_id=persona.id,
+                memory_entries=memory_entries, prefs=prefs, source_surface=source_surface,
+                query_source=query_source, started_at=run_started_at,
+                seconds=time.monotonic() - run_started_clock, cost=cost,
+                first_investigation=first_investigation,
+                live_eligible=bool(
+                    not budget.kill_switch and not timed_out
+                    and not getattr(budget, "time_capped", False)
+                    and not (run_errors is not None and run_errors[0] > 0)
+                ),
+                provenance=procedure_provenance, guidance=guidance,
+                selection_existing=selection_existing,
+            ))
             return case
         except Exception as exc:  # noqa: BLE001 — never drop an alert
             logger.exception("Pipeline failed for cluster %s; failing to human", cluster.signature)

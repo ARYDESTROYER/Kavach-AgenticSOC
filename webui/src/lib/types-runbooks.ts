@@ -370,7 +370,7 @@ export interface RunbookProgress {
 export type RunbookOrigin = 'builtin' | 'operator' | 'imported';
 
 /** The most advanced visible state of a library row. */
-export type RunbookState = 'draft' | 'in_review' | 'published' | 'retired';
+export type RunbookState = 'draft' | 'in_review' | 'trial' | 'published' | 'retired';
 
 export type RunbookVersionState = 'draft' | 'in_review' | 'published' | 'superseded' | 'retired';
 
@@ -428,6 +428,11 @@ export interface RunbookSummary {
    * older server.
    */
   over_guidance_budget?: boolean;
+  /**
+   * The current trial (Round 17): `state` reads `trial` when the runbook has no live version;
+   * with one it stays `published` and this chip says "v5 in trial". Absent from an older server.
+   */
+  trial?: RunbookTrialSummary | null;
 }
 
 export interface RunbookReviewNote {
@@ -495,6 +500,13 @@ export interface RunbookDetail {
   open_runs_by_version: Record<string, number>;
   revision: number;
   prompt_budget?: number;
+  /** The current trial (Round 17). Absent from an older server. */
+  trial?: RunbookTrialSummary | null;
+  /**
+   * Whether the working version can start a trial, with the sentence to show before the click
+   * (Round 17). Null when the viewer cannot start one; absent from an older server.
+   */
+  trial_eligibility?: RunbookTrialEligibility | null;
 }
 
 /**
@@ -842,6 +854,11 @@ export interface RunbookPublishBody {
   version: number;
   expected_revision: number;
   content_hash?: string | null;
+  /**
+   * Round 17: why the publisher publishes from a trial that reads "Not enough evidence yet"
+   * or "Trial behind" (required then: `422 runbook_trial_reason_required`).
+   */
+  trial_override_reason?: string | null;
 }
 
 export interface RunbookRejectBody {
@@ -948,6 +965,18 @@ export type RunbookErrorCode =
   | 'runbook_id_reserved'
   /** 409: the library is read-only in Demo Mode. */
   | 'runbook_demo_readonly'
+  /** 422: the version cannot start a trial; the body names the reason and its sentence. */
+  | 'runbook_trial_ineligible'
+  /** 409: the version is in a trial; stop the trial to edit it. */
+  | 'runbook_trial_active'
+  /** 409: no trial to stop, or one already running on this runbook. */
+  | 'runbook_trial_state'
+  /** 409: the deployment's limit of running trials is reached. */
+  | 'runbook_trial_limit'
+  /** 422: publishing from a weak or behind reading needs a reason. */
+  | 'runbook_trial_reason_required'
+  /** 409: the settings require a trial before an operator version is published. */
+  | 'runbook_trial_required'
   /** 409 on a case close sent with `require_open_steps_reason` (see {@link RunbookStepsOpenDetail}). */
   | 'runbook_steps_open'
   /** 410: an old-shape write (`/api/playbooks*`, `{id, content}` bodies, run-playbook). */
@@ -962,3 +991,335 @@ export type RunbookErrorCode =
   | 'lookup_unavailable'
   /** 503: the runbook store could not be read or written. */
   | 'runbook_store_unavailable';
+
+// --------------------------------------------------------------------------- //
+// Round 17 runbook trials. A trial runs a version that is in review in a separate
+// investigation beside the normal one, on the same new cases, and compares what Agentic
+// SOC would do; a publisher then decides whether to publish it. It never changes a case,
+// a verdict or what Agentic SOC decides (#3).
+// --------------------------------------------------------------------------- //
+/** `collecting` samples new cases; `complete` stopped sampling and waits for a decision (still "In trial"); `ended` is history. */
+export type RunbookTrialPhase = 'collecting' | 'complete' | 'ended';
+export type RunbookTrialEndReason = 'published' | 'stopped' | 'sent_back' | 'retired' | 'version_changed';
+/** The one reading a trial shows, never a score. */
+export type RunbookTrialReading = 'trial_behind' | 'not_enough_evidence' | 'trial_ahead' | 'no_clear_difference';
+/** Why a version cannot start a trial: the investigator would never be given it. */
+export type RunbookTrialIneligibleReason =
+  | 'runbooks_off'
+  | 'guidance_off'
+  | 'trials_off'
+  | 'builtin'
+  | 'not_in_review'
+  | 'fallback'
+  | 'no_criteria'
+  | 'after_verdict'
+  | 'never_matches_before_verdict'
+  | 'invalid'
+  | 'over_guidance_limit';
+/** What an arm would do with a case: close it automatically, escalate it, or leave it for a person. */
+export type RunbookTrialAction = 'close' | 'escalate' | 'person';
+export type RunbookTrialExclusion =
+  | 'policy_drift'
+  | 'trial_lost_match'
+  | 'lost_on_restart'
+  | 'failed'
+  | 'timeout'
+  | 'budget'
+  | 'kill_switch'
+  | 'spend_cap'
+  | 'headroom'
+  | 'reset'
+  | 'trial_ended'
+  | 'demo_paused';
+export type RunbookTrialIncumbentKind = 'none' | 'earlier_version' | 'other_runbook';
+
+/** Whether a version can start a trial, with the sentence shown before the click. */
+export interface RunbookTrialEligibility {
+  eligible: boolean;
+  reason: RunbookTrialIneligibleReason | null;
+  message: string;
+}
+
+/**
+ * The trial chip of a library row and the editor header. Without `cases:read` only `version`
+ * and `phase` are filled.
+ */
+export interface RunbookTrialSummary {
+  trial_id: string;
+  version: number;
+  phase: RunbookTrialPhase;
+  started_at: string | null;
+  started_by: string | null;
+  paired: number | null;
+  reading: RunbookTrialReading | null;
+}
+
+/** The settings snapshotted on a trial when it starts. `sample_rate` null is automatic. */
+export interface RunbookTrialSettings {
+  target_pairs: number;
+  min_days: number;
+  max_days: number;
+  sample_rate: number | null;
+  max_cases_per_day: number;
+  lookup_dry_run: boolean;
+  disagreement_review: boolean;
+}
+
+export interface RunbookTrialCounters {
+  population: number;
+  sampled: number;
+  recorded: number;
+  /** Sampled cases the router closed on its benign shortcut: counted, never recorded. */
+  identical: number;
+  excluded: Record<string, number>;
+  skipped: Record<string, number>;
+  cap_days: number;
+}
+
+/** `count` of `of`; `rate` and its Wilson 95% `interval` only from `minimum` (30). */
+export interface RunbookTrialShare {
+  count: number;
+  of: number;
+  minimum: number;
+  rate: number | null;
+  interval: [number, number] | null;
+}
+
+/** One column of the comparison: the normal investigation, or the trial. */
+export interface RunbookTrialArm {
+  arm: 'normal' | 'trial';
+  would_close: RunbookTrialShare;
+  would_escalate: RunbookTrialShare;
+  left_for_person: RunbookTrialShare;
+  agreed_with_people: RunbookTrialShare;
+  made_no_call: number;
+  missed_threats: number;
+  right_calls: RunbookTrialShare;
+  /** `null` without `cost:view`. */
+  median_cost_usd: number | null;
+  median_seconds: number | null;
+}
+
+export interface RunbookTrialCaseRef {
+  case_id: string;
+  case_number: string;
+  /** Untrusted text: render as text. */
+  rule: string;
+}
+
+export interface RunbookTrialDisagreements {
+  paired: number;
+  same_verdict: number;
+  discordant: number;
+  classified: number;
+  trial_right: number;
+  normal_right: number;
+  waiting: number;
+  unlabelled: number;
+  reviews_requested: number;
+  trial_only_missed: RunbookTrialCaseRef[];
+  work_off_people: number;
+  work_off_people_false_positive: number;
+  work_off_people_threat: number;
+}
+
+/** Exact two-sided McNemar on `(b, c)` with the threshold in force. */
+export interface RunbookTrialTest {
+  b: number;
+  c: number;
+  p_exact: number | null;
+  chi2_corrected: number | null;
+  alpha: number;
+  interim: boolean;
+  significant: boolean;
+}
+
+/** One reason behind the reading: a stable code and the numbers it compares. */
+export interface RunbookTrialReadingReason {
+  code:
+    | 'trial_only_missed_threat'
+    | 'normal_right_more_often'
+    | 'trial_right_more_often'
+    | 'min_days'
+    | 'min_pairs'
+    | 'waiting_for_classification'
+    | 'classified_disagreements'
+    | 'changed_few_cases'
+    | 'no_significant_difference'
+    | (string & {});
+  have: number | null;
+  need: number | null;
+}
+
+export interface RunbookTrialReadingView {
+  reading: RunbookTrialReading;
+  reasons: RunbookTrialReadingReason[];
+  paired: number;
+  target_pairs: number;
+  days_running: number;
+  min_days: number;
+  alpha: number;
+  interim: boolean;
+}
+
+export interface RunbookTrialIncumbentRow {
+  kind: RunbookTrialIncumbentKind;
+  runbook_id: string | null;
+  version: number | null;
+  paired: number;
+  discordant: number;
+  trial_right: number;
+  normal_right: number;
+  waiting: number;
+}
+
+/** The People column: a comparison, not a cause. */
+export interface RunbookTrialPeople {
+  cases: number;
+  classified: number;
+  false_positive: number;
+  threat: number;
+  resolved: number;
+  median_resolve_seconds: number | null;
+  trial_matched: RunbookTrialShare;
+  normal_matched: RunbookTrialShare;
+  note: 'comparison, not cause';
+}
+
+export interface RunbookTrialRuleRow {
+  /** Untrusted text: render as text. */
+  rule: string;
+  paired: number;
+  discordant: number;
+  trial_right: number;
+  normal_right: number;
+}
+
+export interface RunbookTrialSeparate {
+  identical_by_construction: number;
+  not_consulted: number;
+  pending: number;
+  excluded: Record<string, number>;
+}
+
+export interface RunbookTrialLookupTotals {
+  records: number;
+  ok: number;
+  empty: number;
+  partial: number;
+  error: number;
+  not_applicable: number;
+}
+
+export interface RunbookTrialMetaView {
+  trial_id: string;
+  version: number;
+  content_hash: string;
+  phase: RunbookTrialPhase;
+  started_at: string;
+  started_by: string;
+  ended_at: string | null;
+  ended_by: string | null;
+  end_reason: RunbookTrialEndReason | null;
+  end_note: string | null;
+  settings: RunbookTrialSettings;
+  counters: RunbookTrialCounters;
+}
+
+/** `GET /api/runbooks/{id}/trial`. Every cost is null (and `cost_withheld` true) without `cost:view`. */
+export interface RunbookTrialView {
+  runbook_id: string;
+  trial: RunbookTrialMetaView | null;
+  reading: RunbookTrialReadingView | null;
+  normal: RunbookTrialArm | null;
+  with_trial: RunbookTrialArm | null;
+  disagreements: RunbookTrialDisagreements | null;
+  test: RunbookTrialTest | null;
+  people: RunbookTrialPeople | null;
+  incumbents: RunbookTrialIncumbentRow[];
+  per_rule: RunbookTrialRuleRow[];
+  lookups: RunbookTrialLookupTotals | null;
+  separate: RunbookTrialSeparate | null;
+  previous: RunbookTrialSummary[];
+  cost_withheld: boolean;
+  spend_usd: number | null;
+  generated_at: string;
+}
+
+/** One arm of a record; `hidden: 'until_closed'` withholds the verdict and the action. */
+export interface RunbookTrialRecordArmView {
+  hidden: 'until_closed' | null;
+  verdict: string | null;
+  action: RunbookTrialAction | null;
+  status: string | null;
+  cost_usd: number | null;
+}
+
+export interface RunbookTrialRecordView {
+  record_id: string;
+  case_id: string;
+  case_number: string;
+  sampled_at: string;
+  /** Untrusted text: render as text. */
+  rule: string;
+  incumbent_kind: RunbookTrialIncumbentKind;
+  normal: RunbookTrialRecordArmView;
+  with_trial: RunbookTrialRecordArmView;
+  people: 'false_positive' | 'true_positive' | null;
+  /** Null while the record is blinded: whether a review was asked would say why the case was picked. */
+  review_requested: boolean | null;
+  excluded: boolean;
+  exclusion_reason: RunbookTrialExclusion | null;
+}
+
+/** `GET /api/runbooks/{id}/trial/records`: 50 blinded records a page, newest first. */
+export interface RunbookTrialRecordsPage {
+  records: RunbookTrialRecordView[];
+  total: number;
+  next_cursor: string | null;
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/preview` (`cases:read`, and `runbooks:manage` or `runbooks:publish`):
+ * what a trial of `version` would sample, for the Start trial dialog. `matched` of `considered`
+ * cases from the last `days` days would have been in its population on the facts as they stood
+ * before the verdict, about `per_day` a day; `at_least` marks lower bounds from a capped read.
+ * `daily_spend_usd` is null without `cost:view`.
+ */
+export interface RunbookTrialPreview {
+  version: number;
+  considered: number;
+  matched: number;
+  days: number;
+  per_day: number;
+  at_least: boolean;
+  eligibility: RunbookTrialEligibility;
+  settings: RunbookTrialSettings;
+  max_shadow_runs_per_day: number;
+  daily_spend_usd: number | null;
+  budget_headroom: number;
+  /** The headroom rule has a daily (or a monthly) budget limit to measure against. */
+  headroom_daily: boolean;
+  headroom_monthly: boolean;
+  active_trials: number;
+  max_active_trials: number;
+  trials_enabled: boolean;
+}
+
+/** `POST /api/runbooks/{id}/trial`. */
+export interface RunbookTrialStartBody {
+  version: number;
+  content_hash: string;
+  expected_revision: number;
+  /** 30 to 2,000; the setting's default when absent. */
+  target_pairs?: number | null;
+  /** 1 to 90; the setting's default when absent. */
+  min_days?: number | null;
+}
+
+/** `POST /api/runbooks/{id}/trial/stop`: back to In review, with a reason. */
+export interface RunbookTrialStopBody {
+  /** 1 to 5,000 characters. */
+  reason: string;
+  expected_revision?: number | null;
+}

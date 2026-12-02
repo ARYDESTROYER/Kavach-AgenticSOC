@@ -329,6 +329,26 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     }
   });
 
+  it('the runbook trial view stays off first paint, in its own lazy chunk (Round 17)', () => {
+    // The trial statement is a literal of the trial package only; the view's panel
+    // titles are literals of the Trial view, which the editor loads only when opened.
+    const entry = readEntry();
+    for (const marker of ['A trial runs this runbook', 'Comparison, not cause', 'Not in the comparison']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const panel = assets.find((f) => /^TrialPanel-[^/]+\.js$/.test(f));
+    expect(panel, 'the Trial view is its own lazy chunk').toBeDefined();
+    expect(fs.readFileSync(path.join(DIST, 'assets', panel as string), 'utf8')).toContain('Not in the comparison');
+    expect(entryStaticImports()).not.toContain(panel);
+    expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${panel}`));
+    const statement = assets.filter(
+      (f) => f.endsWith('.js') && fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes('A trial runs this runbook'),
+    );
+    expect(statement.length, 'the trial statement is emitted in a lazy chunk').toBeGreaterThan(0);
+    for (const name of statement) expect(entryStaticImports()).not.toContain(name);
+  });
+
   it('entry chunk is well under the pre-Coupling-A 537 kB (page bodies are lazy)', () => {
     const html = readHtml();
     const m = html.match(/src="\/assets\/(index-[^"]+\.js)"/);
@@ -652,6 +672,19 @@ describe('first-paint shell keeps the palette and Settings metadata lazy (source
         /export function (agentStepFromFrame|appendAgentStep|useAgentSteps)\b/,
       );
     }
+  });
+
+  it('no module of the runbook trial package is on the first-paint graph (Round 17)', () => {
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'trial');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'trial modules on the first-paint graph').toEqual([]);
+    // The editor reaches the Trial view only through React.lazy.
+    const editor = fs.readFileSync(path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'editor', 'RunbookEditor.tsx'), 'utf8');
+    expect(editor).toMatch(/React\.lazy\(\(\) => import\('\.\.\/trial\/TrialPanel'\)\)/);
+    expect(editor).not.toMatch(/^import[^;]*from '\.\.\/trial\/TrialPanel';/m);
   });
 
   it('AppShell reaches the command palette only through import()', () => {

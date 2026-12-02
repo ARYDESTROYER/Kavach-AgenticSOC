@@ -6347,6 +6347,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runbooks/{runbook_id}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial
+         * @description The current or last trial of a runbook and its reading.
+         */
+        get: operations["get_trial_api_runbooks__runbook_id__trial_get"];
+        put?: never;
+        /**
+         * Start Trial
+         * @description Start a trial of the version in review (or of a draft, which the start sends for
+         *     review in the same write). Refused, with no audit row, in Demo Mode, on a built-in,
+         *     on a stale revision or text, on a version the investigator would not be given
+         *     (``422 runbook_trial_ineligible`` with the reason and its sentence), when the
+         *     publisher wrote the version and a second approver is required, when the runbook
+         *     already has a trial, and at ``max_active_trials``.
+         */
+        post: operations["start_trial_api_runbooks__runbook_id__trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial Preview
+         * @description What a trial of the working version would sample: the cases of the last 30 days
+         *     that the version would have guided on the facts as they stood before their verdict
+         *     (at least, when the read was capped), whether it can start and why not, and the
+         *     settings a start would snapshot.
+         */
+        get: operations["get_trial_preview_api_runbooks__runbook_id__trial_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial Records
+         * @description The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
+         *     page, blinded: both arms are hidden (``until_closed``) while the case is open or
+         *     closed with its review pending and has no classification, for every viewer.
+         */
+        get: operations["get_trial_records_api_runbooks__runbook_id__trial_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Trial
+         * @description Stop the running trial with a reason; the version stays In review, ready to be
+         *     published or sent back. The final figures are recorded on the audit row.
+         */
+        post: operations["stop_trial_api_runbooks__runbook_id__trial_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runbooks/{runbook_id}/versions/{version}": {
         parameters: {
             query?: never;
@@ -8133,6 +8228,7 @@ export interface components {
             statement: string;
             time_spent_ms: components["schemas"]["ReviewDuration"];
             time_to_review_ms: components["schemas"]["ReviewDuration"];
+            trial_requested?: components["schemas"]["ReviewTrialRequested"];
             /** Unsure */
             unsure: number;
             window: components["schemas"]["ReviewMetricsWindow"];
@@ -13165,6 +13261,26 @@ export interface components {
             /** Sampled */
             sampled: number;
         };
+        /**
+         * ReviewTrialRequested
+         * @description Round 17: the reviews runbook trials asked for in the window (a trial disagreed
+         *     with an automatic close). They wait in the same queue and look the same to the
+         *     reviewer, and are never counted in the figures above ("not counted here"). Only the
+         *     window's count and how many were reviewed: no pending count, so the badge a
+         *     reviewer sees never tells a trial's pick from a random one (critique 7).
+         */
+        ReviewTrialRequested: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Reviewed
+             * @default 0
+             */
+            reviewed: number;
+        };
         /** RevokeOthersBody */
         RevokeOthersBody: {
             /**
@@ -14011,6 +14127,8 @@ export interface components {
              */
             revision: number;
             summary: components["schemas"]["RunbookSummary"];
+            trial?: components["schemas"]["RunbookTrialSummary"] | null;
+            trial_eligibility?: components["schemas"]["RunbookTrialEligibility"] | null;
             /** Versions */
             versions?: components["schemas"]["RunbookVersionListItem"][];
         };
@@ -14405,6 +14523,8 @@ export interface components {
             content_hash?: string | null;
             /** Expected Revision */
             expected_revision: number;
+            /** Trial Override Reason */
+            trial_override_reason?: string | null;
             /** Version */
             version: number;
         };
@@ -14714,7 +14834,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "in_review" | "published" | "retired";
+            state: "draft" | "in_review" | "trial" | "published" | "retired";
             /**
              * Step Count
              * @default 0
@@ -14730,10 +14850,836 @@ export interface components {
              * @default
              */
             title: string;
+            trial?: components["schemas"]["RunbookTrialSummary"] | null;
             /** Updated At */
             updated_at?: string | null;
             /** Updated By */
             updated_by?: string | null;
+        };
+        /**
+         * RunbookTrialArm
+         * @description One column of the comparison: ``normal`` (the live run) or ``trial``. Shares are
+         *     of the paired cases; agreement is with people's classification on the classified
+         *     paired cases only. ``made_no_call`` counts classified cases where the arm's verdict
+         *     was "needs a person". Costs are ``None`` without ``cost:view``.
+         */
+        RunbookTrialArm: {
+            agreed_with_people?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Arm
+             * @enum {string}
+             */
+            arm: "normal" | "trial";
+            left_for_person?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Made No Call
+             * @default 0
+             */
+            made_no_call: number;
+            /** Median Cost Usd */
+            median_cost_usd?: number | null;
+            /** Median Seconds */
+            median_seconds?: number | null;
+            /**
+             * Missed Threats
+             * @default 0
+             */
+            missed_threats: number;
+            right_calls?: components["schemas"]["RunbookTrialShare"];
+            would_close?: components["schemas"]["RunbookTrialShare"];
+            would_escalate?: components["schemas"]["RunbookTrialShare"];
+        };
+        /**
+         * RunbookTrialCaseRef
+         * @description A case named by a trial figure (only labelled, therefore classified, cases).
+         */
+        RunbookTrialCaseRef: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Case Number
+             * @default
+             */
+            case_number: string;
+            /**
+             * Rule
+             * @default
+             */
+            rule: string;
+        };
+        /**
+         * RunbookTrialCounters
+         * @description A trial's running counts: the cases its version matched (its population), the
+         *     cases sampled, the records written, the sampled cases the router closed on its
+         *     benign shortcut before any runbook is read (``identical``: the same by construction,
+         *     counted here and never written as a record, so they never fill the record bound),
+         *     the records left out by reason, the matched cases not sampled by reason, and the
+         *     operator days on which the trial's daily cap was reached.
+         */
+        RunbookTrialCounters: {
+            /**
+             * Cap Days
+             * @default 0
+             */
+            cap_days: number;
+            /** Excluded */
+            excluded?: {
+                [key: string]: number;
+            };
+            /**
+             * Identical
+             * @default 0
+             */
+            identical: number;
+            /**
+             * Population
+             * @default 0
+             */
+            population: number;
+            /**
+             * Recorded
+             * @default 0
+             */
+            recorded: number;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+            /** Skipped */
+            skipped?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RunbookTrialDisagreements
+         * @description Between the arms: the same verdict on ``same_verdict`` of ``paired``; a different
+         *     action on ``discordant``; of those, people classified ``classified`` (the trial made
+         *     the right call ``trial_right`` times, the normal investigation ``normal_right``
+         *     times), ``waiting`` can still get a label and ``unlabelled`` cannot (the case is
+         *     closed with no classification and no review pending). ``trial_only_missed`` lists
+         *     the cases the trial would close, the normal investigation did not, and people
+         *     confirmed as a threat. ``work_off_people``: cases the trial would close that the
+         *     normal investigation sent to a person, with how people classified them.
+         */
+        RunbookTrialDisagreements: {
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Reviews Requested
+             * @default 0
+             */
+            reviews_requested: number;
+            /**
+             * Same Verdict
+             * @default 0
+             */
+            same_verdict: number;
+            /** Trial Only Missed */
+            trial_only_missed?: components["schemas"]["RunbookTrialCaseRef"][];
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+            /**
+             * Unlabelled
+             * @default 0
+             */
+            unlabelled: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+            /**
+             * Work Off People
+             * @default 0
+             */
+            work_off_people: number;
+            /**
+             * Work Off People False Positive
+             * @default 0
+             */
+            work_off_people_false_positive: number;
+            /**
+             * Work Off People Threat
+             * @default 0
+             */
+            work_off_people_threat: number;
+        };
+        /**
+         * RunbookTrialEligibility
+         * @description Whether a version can start a trial (Round 17). ``reason`` is a stable code and
+         *     ``message`` the plain sentence the Console shows before the click; a refused start
+         *     answers ``422 runbook_trial_ineligible`` with the same two.
+         */
+        RunbookTrialEligibility: {
+            /**
+             * Eligible
+             * @default false
+             */
+            eligible: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Reason */
+            reason?: ("runbooks_off" | "guidance_off" | "trials_off" | "builtin" | "not_in_review" | "fallback" | "no_criteria" | "after_verdict" | "never_matches_before_verdict" | "invalid" | "over_guidance_limit") | null;
+        };
+        /**
+         * RunbookTrialIncumbentRow
+         * @description The comparison broken down by the guidance the normal investigation had.
+         */
+        RunbookTrialIncumbentRow: {
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "none" | "earlier_version" | "other_runbook";
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+            /** Version */
+            version?: number | null;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
+        /**
+         * RunbookTrialLookupTotals
+         * @description The Lookup dry run over the trial: records with a dry run and counts by status.
+         */
+        RunbookTrialLookupTotals: {
+            /**
+             * Empty
+             * @default 0
+             */
+            empty: number;
+            /**
+             * Error
+             * @default 0
+             */
+            error: number;
+            /**
+             * Not Applicable
+             * @default 0
+             */
+            not_applicable: number;
+            /**
+             * Ok
+             * @default 0
+             */
+            ok: number;
+            /**
+             * Partial
+             * @default 0
+             */
+            partial: number;
+            /**
+             * Records
+             * @default 0
+             */
+            records: number;
+        };
+        /**
+         * RunbookTrialMetaView
+         * @description A trial as the trial view shows it (no record, no case).
+         */
+        RunbookTrialMetaView: {
+            /**
+             * Content Hash
+             * @default
+             */
+            content_hash: string;
+            counters?: components["schemas"]["RunbookTrialCounters"];
+            /** End Note */
+            end_note?: string | null;
+            /** End Reason */
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed") | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Ended By */
+            ended_by?: string | null;
+            /**
+             * Phase
+             * @default collecting
+             * @enum {string}
+             */
+            phase: "collecting" | "complete" | "ended";
+            settings?: components["schemas"]["RunbookTrialSettings"];
+            /**
+             * Started At
+             * @default
+             */
+            started_at: string;
+            /**
+             * Started By
+             * @default
+             */
+            started_by: string;
+            /** Trial Id */
+            trial_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialPeople
+         * @description The People column: the paired cases the normal investigation left for a person
+         *     or escalated, how people classified them, their median time to resolve, and how
+         *     often each AI path's verdict matched people's call. A comparison, not a cause:
+         *     people saw the normal investigation's result, never the trial's.
+         */
+        RunbookTrialPeople: {
+            /**
+             * Cases
+             * @default 0
+             */
+            cases: number;
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * False Positive
+             * @default 0
+             */
+            false_positive: number;
+            /** Median Resolve Seconds */
+            median_resolve_seconds?: number | null;
+            normal_matched?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Note
+             * @default comparison, not cause
+             * @constant
+             */
+            note: "comparison, not cause";
+            /**
+             * Resolved
+             * @default 0
+             */
+            resolved: number;
+            /**
+             * Threat
+             * @default 0
+             */
+            threat: number;
+            trial_matched?: components["schemas"]["RunbookTrialShare"];
+        };
+        /**
+         * RunbookTrialPreview
+         * @description ``GET /api/runbooks/{id}/trial/preview`` (Round 17, critique 22): what a trial of
+         *     ``version`` would sample, for the Start trial dialog. ``matched`` of ``considered``
+         *     recent cases (the last ``days`` days) would have been in its population on the
+         *     facts as they stood before the verdict, about ``per_day`` a day; ``at_least`` is
+         *     true when the read was capped, so the counts are lower bounds. ``eligibility`` says
+         *     whether the version can start, and the settings and caps are what a start would
+         *     snapshot (``spend`` fields only with ``cost:view``).
+         */
+        RunbookTrialPreview: {
+            /**
+             * Active Trials
+             * @default 0
+             */
+            active_trials: number;
+            /**
+             * At Least
+             * @default false
+             */
+            at_least: boolean;
+            /**
+             * Budget Headroom
+             * @default 0.8
+             */
+            budget_headroom: number;
+            /**
+             * Considered
+             * @default 0
+             */
+            considered: number;
+            /** Daily Spend Usd */
+            daily_spend_usd?: number | null;
+            /**
+             * Days
+             * @default 30
+             */
+            days: number;
+            eligibility?: components["schemas"]["RunbookTrialEligibility"];
+            /**
+             * Headroom Daily
+             * @default false
+             */
+            headroom_daily: boolean;
+            /**
+             * Headroom Monthly
+             * @default false
+             */
+            headroom_monthly: boolean;
+            /**
+             * Matched
+             * @default 0
+             */
+            matched: number;
+            /**
+             * Max Active Trials
+             * @default 5
+             */
+            max_active_trials: number;
+            /**
+             * Max Shadow Runs Per Day
+             * @default 100
+             */
+            max_shadow_runs_per_day: number;
+            /**
+             * Per Day
+             * @default 0
+             */
+            per_day: number;
+            settings?: components["schemas"]["RunbookTrialSettings"];
+            /**
+             * Trials Enabled
+             * @default true
+             */
+            trials_enabled: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialReadingReason
+         * @description One reason behind the reading, as a stable code with the numbers it compares
+         *     (``have`` against ``need``), so the Console words the sentence.
+         */
+        RunbookTrialReadingReason: {
+            /** Code */
+            code: string;
+            /** Have */
+            have?: number | null;
+            /** Need */
+            need?: number | null;
+        };
+        /**
+         * RunbookTrialReadingView
+         * @description The verdict line: the reading, its reasons, the progress toward the target and
+         *     the days running against the minimum.
+         */
+        RunbookTrialReadingView: {
+            /**
+             * Alpha
+             * @default 0.01
+             */
+            alpha: number;
+            /**
+             * Days Running
+             * @default 0
+             */
+            days_running: number;
+            /**
+             * Interim
+             * @default true
+             */
+            interim: boolean;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Reading
+             * @default not_enough_evidence
+             * @enum {string}
+             */
+            reading: "trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference";
+            /** Reasons */
+            reasons?: components["schemas"]["RunbookTrialReadingReason"][];
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * RunbookTrialRecordArmView
+         * @description One arm of a record as the records table shows it. ``hidden`` is
+         *     ``until_closed`` while a label can still arrive and none has (the case is open, or
+         *     closed with a review pending), for every viewer: the verdict, the action, the status
+         *     and the cost are then withheld (blinding).
+         */
+        RunbookTrialRecordArmView: {
+            /** Action */
+            action?: ("close" | "escalate" | "person") | null;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Hidden */
+            hidden?: "until_closed" | null;
+            /** Status */
+            status?: string | null;
+            /** Verdict */
+            verdict?: string | null;
+        };
+        /**
+         * RunbookTrialRecordView
+         * @description One record, blinded (``engine.runbook_trial_stats.blind``).
+         */
+        RunbookTrialRecordView: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Case Number
+             * @default
+             */
+            case_number: string;
+            /**
+             * Excluded
+             * @default false
+             */
+            excluded: boolean;
+            /** Exclusion Reason */
+            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused") | null;
+            /**
+             * Incumbent Kind
+             * @default none
+             * @enum {string}
+             */
+            incumbent_kind: "none" | "earlier_version" | "other_runbook";
+            normal?: components["schemas"]["RunbookTrialRecordArmView"];
+            /** People */
+            people?: ("false_positive" | "true_positive") | null;
+            /** Record Id */
+            record_id: string;
+            /**
+             * Review Requested
+             * @default false
+             */
+            review_requested: boolean | null;
+            /**
+             * Rule
+             * @default
+             */
+            rule: string;
+            /**
+             * Sampled At
+             * @default
+             */
+            sampled_at: string;
+            with_trial?: components["schemas"]["RunbookTrialRecordArmView"];
+        };
+        /**
+         * RunbookTrialRecordsPage
+         * @description ``GET /api/runbooks/{id}/trial/records``: 50 blinded records a page, newest
+         *     first, with a signed cursor.
+         */
+        RunbookTrialRecordsPage: {
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /** Records */
+            records?: components["schemas"]["RunbookTrialRecordView"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
+         * RunbookTrialRuleRow
+         * @description One rule identity (untrusted text) among the top 10 by paired cases.
+         */
+        RunbookTrialRuleRow: {
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+        };
+        /**
+         * RunbookTrialSeparate
+         * @description What is shown apart from the test: pairs the runbook could not change (the
+         *     router's benign shortcut), pairs whose separate investigation never consulted the
+         *     runbook, records still running, and records left out by reason.
+         */
+        RunbookTrialSeparate: {
+            /** Excluded */
+            excluded?: {
+                [key: string]: number;
+            };
+            /**
+             * Identical By Construction
+             * @default 0
+             */
+            identical_by_construction: number;
+            /**
+             * Not Consulted
+             * @default 0
+             */
+            not_consulted: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+        };
+        /**
+         * RunbookTrialSettings
+         * @description The settings snapshotted on a trial when it starts (a later settings change
+         *     applies to new trials, except ``runbooks.trial.enabled``, which pauses every one).
+         *     ``sample_rate`` ``None`` is automatic (aimed at ``max_cases_per_day``).
+         */
+        RunbookTrialSettings: {
+            /**
+             * Disagreement Review
+             * @default true
+             */
+            disagreement_review: boolean;
+            /**
+             * Lookup Dry Run
+             * @default true
+             */
+            lookup_dry_run: boolean;
+            /**
+             * Max Cases Per Day
+             * @default 20
+             */
+            max_cases_per_day: number;
+            /**
+             * Max Days
+             * @default 90
+             */
+            max_days: number;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /** Sample Rate */
+            sample_rate?: number | null;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * RunbookTrialShare
+         * @description ``count`` of ``of``. ``rate`` and its Wilson 95% ``interval`` (``[low, high]``)
+         *     are given only from ``minimum`` cases: no rate without its n, and none below 30.
+         */
+        RunbookTrialShare: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Interval */
+            interval?: number[] | null;
+            /**
+             * Minimum
+             * @default 30
+             */
+            minimum: number;
+            /**
+             * Of
+             * @default 0
+             */
+            of: number;
+            /** Rate */
+            rate?: number | null;
+        };
+        /**
+         * RunbookTrialStartBody
+         * @description ``POST /api/runbooks/{id}/trial`` (Round 17): start a trial of the version in
+         *     review (or of a draft, which the start submits first), bound to the reviewed text
+         *     like a publish. ``target_pairs`` and ``min_days`` default to the settings.
+         */
+        RunbookTrialStartBody: {
+            /** Content Hash */
+            content_hash: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Min Days */
+            min_days?: number | null;
+            /** Target Pairs */
+            target_pairs?: number | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialStopBody
+         * @description ``POST /api/runbooks/{id}/trial/stop`` (Round 17): end the trial with a reason;
+         *     the version returns to In review.
+         */
+        RunbookTrialStopBody: {
+            /** Expected Revision */
+            expected_revision?: number | null;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * RunbookTrialSummary
+         * @description The trial chip of a library row and the editor header (Round 17). A viewer
+         *     without ``cases:read`` gets ``version`` and ``phase`` only (the other fields at their
+         *     defaults); a viewer without ``runbooks:manage`` or ``runbooks:publish`` sees the
+         *     chip only on a runbook that has a live or retired version.
+         */
+        RunbookTrialSummary: {
+            /** Paired */
+            paired?: number | null;
+            /**
+             * Phase
+             * @default collecting
+             * @enum {string}
+             */
+            phase: "collecting" | "complete" | "ended";
+            /** Reading */
+            reading?: ("trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference") | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Started By */
+            started_by?: string | null;
+            /**
+             * Trial Id
+             * @default
+             */
+            trial_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialTest
+         * @description The paired test on the classified decision-discordant pairs: exact two-sided
+         *     McNemar on ``(b, c)`` (``b`` normal right, ``c`` trial right), the
+         *     continuity-corrected chi-square beside it, and the threshold in force (the stricter
+         *     interim one before ``target_pairs``).
+         */
+        RunbookTrialTest: {
+            /**
+             * Alpha
+             * @default 0.01
+             */
+            alpha: number;
+            /**
+             * B
+             * @default 0
+             */
+            b: number;
+            /**
+             * C
+             * @default 0
+             */
+            c: number;
+            /** Chi2 Corrected */
+            chi2_corrected?: number | null;
+            /**
+             * Interim
+             * @default true
+             */
+            interim: boolean;
+            /** P Exact */
+            p_exact?: number | null;
+            /**
+             * Significant
+             * @default false
+             */
+            significant: boolean;
+        };
+        /**
+         * RunbookTrialView
+         * @description ``GET /api/runbooks/{id}/trial``: the current or last trial with its reading,
+         *     both arms, the disagreements and the test, the People column, the incumbent and
+         *     per-rule breakdowns, the Lookup dry run, what is shown apart, and the last five
+         *     trials. ``cost_withheld`` is true (and every cost ``None``) without ``cost:view``.
+         */
+        RunbookTrialView: {
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            disagreements?: components["schemas"]["RunbookTrialDisagreements"] | null;
+            /**
+             * Generated At
+             * @default
+             */
+            generated_at: string;
+            /** Incumbents */
+            incumbents?: components["schemas"]["RunbookTrialIncumbentRow"][];
+            lookups?: components["schemas"]["RunbookTrialLookupTotals"] | null;
+            normal?: components["schemas"]["RunbookTrialArm"] | null;
+            people?: components["schemas"]["RunbookTrialPeople"] | null;
+            /** Per Rule */
+            per_rule?: components["schemas"]["RunbookTrialRuleRow"][];
+            /** Previous */
+            previous?: components["schemas"]["RunbookTrialSummary"][];
+            reading?: components["schemas"]["RunbookTrialReadingView"] | null;
+            /** Runbook Id */
+            runbook_id: string;
+            separate?: components["schemas"]["RunbookTrialSeparate"] | null;
+            /** Spend Usd */
+            spend_usd?: number | null;
+            test?: components["schemas"]["RunbookTrialTest"] | null;
+            trial?: components["schemas"]["RunbookTrialMetaView"] | null;
+            with_trial?: components["schemas"]["RunbookTrialArm"] | null;
         };
         /**
          * RunbookValidation
@@ -25077,7 +26023,7 @@ export interface operations {
             query?: {
                 /** @description Search the id, title, summary and rule chips. */
                 q?: string;
-                state?: ("draft" | "in_review" | "published" | "retired") | null;
+                state?: ("draft" | "in_review" | "trial" | "published" | "retired") | null;
                 origin?: ("builtin" | "operator" | "imported") | null;
                 /** @description Also list built-ins a Published copy replaces. */
                 show_replaced?: boolean;
@@ -25814,6 +26760,172 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RunbookVersionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_api_runbooks__runbook_id__trial_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_trial_api_runbooks__runbook_id__trial_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunbookTrialStartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_preview_api_runbooks__runbook_id__trial_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_records_api_runbooks__runbook_id__trial_records_get: {
+        parameters: {
+            query?: {
+                trial_id?: string | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialRecordsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_trial_api_runbooks__runbook_id__trial_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunbookTrialStopBody"];
             };
         };
         responses: {

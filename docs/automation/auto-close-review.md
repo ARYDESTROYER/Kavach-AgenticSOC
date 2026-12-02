@@ -34,9 +34,22 @@ was not an automatic close are never picked.
 - **No backfill.** Picking starts with the first automatic close after an upgrade.
 
 Every pick writes an **Auto-close review requested** row to the audit log in Agent
-activity, with the score, the share, the day's counts and the rule. If the audit log or
-the review record cannot be written, the case is not picked and nothing about the case
-changes.
+activity, with the review, the day, the rule and the sample's configured caps (never the
+case's score or the day's counts). If the audit log or the review record cannot be
+written, the case is not picked and nothing about the case changes.
+
+### Reviews a runbook trial asks for
+
+A [runbook trial](../intelligence/runbooks.md#trials) runs a version in review beside the
+normal investigation. When Agentic SOC closed a case automatically and the trial would not
+have, the trial may ask for a review of that case (**Ask a person to review
+disagreements**, on by default, at most 5 a day by default, in **Settings → Integrations →
+Runbooks → Trials**). The request goes into the same queue, writes the same audit row and
+shows the same band, so a reviewer cannot tell it from a random pick. It is counted apart:
+it never uses up the random sample's daily or per-rule caps, and it is left out of every
+figure of the sample. The **Auto-close review** module on Agent effectiveness says how many
+there were: "4 reviews requested by runbook trials are not counted here." The trial reads
+the person's classification for its own comparison.
 
 ## Settings
 
@@ -57,7 +70,7 @@ and can still be recorded; it only stops counting as pending.
 ## Reviewing a case
 
 Picked cases wait in the Case Manager's **Review** scope, with the number still pending
-beside it. A picked case shows a band under its header: "Picked at random for auto-close
+beside it. A picked case shows a band under its header: "Picked for auto-close
 review. Classify it yourself, then compare with the AI." Choose **Start review**.
 
 1. **What was it?** Choose True positive, False positive, Benign or Unsure. Nothing is
@@ -142,7 +155,9 @@ it is recognised even after a rollback to an older build drops the grade's own m
 
 In Demo Mode the sample, the reviews and their audit rows live in the Demo stores and are
 gone when Demo Mode ends. A fresh Demo starts with six picked cases: three pending, two
-reviewed and agreeing, and one reviewed and disagreeing, by the Demo analysts.
+reviewed and agreeing, and one reviewed and disagreeing, by the Demo analysts. It also has
+one pending review that the Demo's runbook trial asked for, which the module's figures leave
+out like any trial request.
 
 ## Data, reset and export
 

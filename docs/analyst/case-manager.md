@@ -260,7 +260,7 @@ still offers **Set disposition**, so an outcome that reads **Outcome not recorde
 recorded without reopening the case. A case the AI agent closed is reviewed instead of
 relabelled: **Review this auto-close** takes the place of Set disposition, and a case
 picked for review shows a review chip in its header and a note at the top of the Summary
-("Picked at random for auto-close review. Classify it yourself, then compare with the
+("Picked for auto-close review. Classify it yourself, then compare with the
 AI.") with **Start review** as its primary action. Both open the review in a side sheet;
 the case stays readable beside it, and recording the review never changes the case
 unless you reopen it. In a narrow pane the primary action and **Take action** show as

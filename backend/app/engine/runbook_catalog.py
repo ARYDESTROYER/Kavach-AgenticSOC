@@ -89,6 +89,7 @@ from ..models import (
     RunbookReviewNote,
     RunbookStep,
     RunbookSummary,
+    RunbookTrialSummary,
     RunbookValidation,
     RunbookVersionDoc,
     RunbookVersionListItem,
@@ -343,11 +344,16 @@ def builtin_detail(item: BuiltinRunbook, *, replaced_by: str | None, runs_30d: i
 # Views: operator runbooks.
 # --------------------------------------------------------------------------- #
 def _visible_state(*, live: int | None, retired: bool, in_review: int | None,
-                   draft: int | None) -> str | None:
+                   draft: int | None, trial: bool = False) -> str | None:
+    """The most advanced visible state. ``trial`` (Round 17): an active trial on the
+    in-review version of a runbook with no live version reads ``trial``; with a live
+    version the row stays ``published`` and carries the trial chip."""
     if live is not None:
         return "published"
     if retired:
         return "retired"
+    if trial and in_review is not None:
+        return "trial"
     if in_review is not None:
         return "in_review"
     if draft is not None:
@@ -355,16 +361,26 @@ def _visible_state(*, live: int | None, retired: bool, in_review: int | None,
     return None
 
 
-def summary_from_row(row: Any, *, can_see_unpublished: bool, runs_30d: int | None = None) -> RunbookSummary | None:
+def summary_from_row(row: Any, *, can_see_unpublished: bool, runs_30d: int | None = None,
+                     trial: RunbookTrialSummary | None = None,
+                     can_read_cases: bool = True) -> RunbookSummary | None:
     """A library row (``stores.runbook_library.RunbookIndexRow``) as the viewer may see
     it, or ``None`` when nothing of it is visible (a never-published runbook seen
     without ``manage`` or ``publish``). The row's title and summary describe the live
     version when there is one, else the retired one, so a read-only viewer never
     reads unpublished text; nor does such a viewer learn who worked on a hidden draft
-    or when (:func:`_public_touch`)."""
+    or when (:func:`_public_touch`).
+
+    ``trial`` (Round 17) is the runbook's current trial: the row reads ``trial`` when
+    it has no live version, and carries the chip as the viewer may see it
+    (``runbook_trial.visible_trial``: a never-published runbook in trial stays hidden
+    from a viewer without ``manage`` or ``publish``, critique 14; a viewer without
+    ``cases:read`` gets the version and phase only)."""
     draft = row.draft_version if can_see_unpublished else None
     in_review = row.in_review_version if can_see_unpublished else None
-    state = _visible_state(live=row.live_version, retired=bool(row.retired), in_review=in_review, draft=draft)
+    active_trial = trial is not None and trial.phase != "ended"
+    state = _visible_state(live=row.live_version, retired=bool(row.retired), in_review=in_review, draft=draft,
+                           trial=active_trial and in_review == trial.version)
     if state is None:
         return None
     updated_at, updated_by = row.updated_at, row.updated_by
@@ -393,7 +409,17 @@ def summary_from_row(row: Any, *, can_see_unpublished: bool, runs_30d: int | Non
         updated_at=updated_at,
         updated_by=updated_by,
         migrated_from=row.migrated_from,
+        trial=(_visible_trial(trial, can_see_unpublished=can_see_unpublished,
+                              has_public_version=row.live_version is not None or bool(row.retired),
+                              can_read_cases=can_read_cases)
+               if active_trial else None),
     )
+
+
+def _visible_trial(trial: RunbookTrialSummary | None, **kwargs: bool) -> RunbookTrialSummary | None:
+    from .runbook_trial import visible_trial
+
+    return visible_trial(trial, **kwargs)
 
 
 def _public_touch(row: Any) -> tuple[str | None, str | None]:
@@ -425,12 +451,13 @@ def _visible_versions(doc: Any, can_see_unpublished: bool) -> list[RunbookVersio
 
 def operator_detail(
     doc: Any, revision: int, *, can_see_unpublished: bool, runs_30d: int | None,
-    open_runs: Mapping[int, int] | None = None,
+    open_runs: Mapping[int, int] | None = None, trial: RunbookTrialSummary | None = None,
+    can_read_cases: bool = True,
 ) -> RunbookDetail:
     """One operator runbook as the viewer may see it. Raises :func:`not_found` when
-    nothing of it is visible."""
+    nothing of it is visible. ``trial`` is its current trial (Round 17)."""
     summary = summary_from_row(index_row_for(doc, revision), can_see_unpublished=can_see_unpublished,
-                               runs_30d=runs_30d)
+                               runs_30d=runs_30d, trial=trial, can_read_cases=can_read_cases)
     if summary is None:
         raise not_found(doc.id)
     if doc.live is not None:
@@ -450,6 +477,7 @@ def operator_detail(
         ],
         open_runs_by_version=dict(open_runs or {}),
         revision=revision,
+        trial=summary.trial,
     )
 
 
@@ -608,6 +636,9 @@ def _matches_state(summary: RunbookSummary, wanted: str | None) -> bool:
         return summary.draft_version is not None
     if wanted == "in_review":
         return summary.in_review_version is not None
+    if wanted == "trial":
+        # Round 17: every runbook with a trial that has not ended, published or not.
+        return summary.trial is not None and summary.trial.phase != "ended"
     if wanted == "published":
         return summary.live_version is not None
     if wanted == "retired":
@@ -625,10 +656,13 @@ def library(
     origin: str | None = None,
     show_replaced: bool = False,
     migration: Any = None,
+    trials: Mapping[str, RunbookTrialSummary] | None = None,
+    can_read_cases: bool = True,
 ) -> RunbookLibrary:
     """``GET /api/runbooks`` (the new shape). Built-ins are always listed (there is no
     empty library) except those a Published copy replaces, which appear only with
-    ``show_replaced``. ``runs_30d`` is ``None`` when the viewer cannot read cases."""
+    ``show_replaced``. ``runs_30d`` is ``None`` when the viewer cannot read cases.
+    ``trials`` maps a runbook id to its current trial (Round 17)."""
     out: list[RunbookSummary] = []
 
     def _runs(runbook_id: str) -> int | None:
@@ -642,7 +676,8 @@ def library(
     for row in snap.rows:
         if row.id in BUILTIN_RUNBOOK_IDS:
             continue  # a built-in always wins an id collision; never listed twice
-        summary = summary_from_row(row, can_see_unpublished=can_see_unpublished, runs_30d=_runs(row.id))
+        summary = summary_from_row(row, can_see_unpublished=can_see_unpublished, runs_30d=_runs(row.id),
+                                   trial=(trials or {}).get(row.id), can_read_cases=can_read_cases)
         if summary is not None:
             out.append(summary)
     query = (q or "").strip()

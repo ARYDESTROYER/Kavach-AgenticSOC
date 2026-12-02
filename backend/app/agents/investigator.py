@@ -559,6 +559,9 @@ class Investigator:
                         f"\n[capped] model request exceeded its "
                         f"{round(request_timeout or 0.0, 3)}s slice of the case time budget"
                     )
+                    note_timeout = getattr(budget, "note_request_timeout", None)
+                    if callable(note_timeout):
+                        note_timeout()
                     break
                 except asyncio.CancelledError:
                     # The pipeline's hard cap cancelled the whole flow mid-request. Put

@@ -117,6 +117,18 @@
       { "successes": 14, "total": 20, "low": 0.481, "high": 0.8545 }
     ]
   },
+  "mcnemar": {
+    "rule": "two-sided exact binomial test on the discordant pairs: p = min(1, 2 x sum(C(b + c, i), i = 0..min(b, c)) / 2^(b + c)); the continuity-corrected chi-square (|b - c| - 1)^2 / (b + c) is shown beside it; b + c = 0 gives p 1 and no chi-square",
+    "decimals": 6,
+    "vectors": [
+      { "b": 1, "c": 0, "p_exact": 1.0, "chi2_corrected": 0.0 },
+      { "b": 2, "c": 10, "p_exact": 0.038574, "chi2_corrected": 4.083333 },
+      { "b": 4, "c": 1, "p_exact": 0.375, "chi2_corrected": 0.8 },
+      { "b": 12, "c": 1, "p_exact": 0.003418, "chi2_corrected": 7.692308 },
+      { "b": 0, "c": 0, "p_exact": 1.0, "chi2_corrected": null },
+      { "b": 700, "c": 800, "p_exact": 0.010559, "chi2_corrected": 6.534 }
+    ]
+  },
   "percentile": {
     "method": "linear interpolation between closest ranks",
     "vectors": [
