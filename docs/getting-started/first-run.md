@@ -148,8 +148,9 @@ administrator created or reset asks you to **Set a new password** before anythin
 it needs at least 8 characters, not counting spaces at either end. An account that must
 use two-factor authentication but has none yet shows **Set up two-factor authentication**:
 scan the QR code (or type the secret shown under it), save the recovery codes and tick
-**I have saved my recovery codes somewhere safe**, then enter the 6-digit code in the
-boxes (it is checked as soon as it is complete) or select **Verify and sign in**.
+**I have saved my recovery codes somewhere safe**, then enter the code from the app in the
+boxes, six digits unless your administrator set a longer code (it is checked as soon as it
+is complete) or select **Verify and sign in**.
 The three buttons in the top right corner set the sign-in page to the default theme,
 light or dark.
 

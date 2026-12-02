@@ -18,12 +18,6 @@ Routes (auto-discovered by ``main.discover_feature_routers``):
   with a signed cursor. While a label can still arrive (the case is open, or closed with
   its review pending) both arms, their costs and whether a review was asked are hidden,
   for every viewer (the blinding rule).
-
-Both answer ``409 runbook_scope_unsupported`` while row-level data scope applies to the
-caller: the figures and the sampled cases come from cases the caller may not read row by
-row, so a scoped caller gets none of them, like the runbook metrics and the match
-preview (SPEC D16). The library and detail chip keep the version and the phase only for
-such a caller, and the preview counts no case.
 * ``GET /api/runbooks/{id}/trial/preview``: what a trial would sample, on the facts as
   they stood before the verdict (critique 22), with whether the version can start
   (E3: the Console explains a refusal before the click).
@@ -32,6 +26,14 @@ such a caller, and the preview counts no case.
   stable reason and its sentence (E3).
 * ``POST /api/runbooks/{id}/trial/stop``: Stop trial with a reason
   (``runbooks:publish``); the version stays In review.
+
+The view and the records answer ``409 runbook_scope_unsupported`` while row-level data
+scope applies to the caller: the figures and the sampled cases come from cases the
+caller may not read row by row, so a scoped caller gets none of them, like the runbook
+metrics and the match preview (SPEC D16). The library and detail chip keep the version
+and the phase only for such a caller, the preview counts no case and says ``scoped``,
+and the trial's Inbox notices to a scoped starter name no figure (the missed-threat
+notice is not sent at all).
 
 Every write is audited BEFORE it becomes visible (``audit.write.audited_write``, the
 control audit: the library is real state); a refusal writes no row. While Demo Mode is
@@ -229,7 +231,7 @@ async def _labels(state: AppState, case_ids: list[str], now: datetime, *,
     """People's labels for the trial's cases, read now (a later or corrected
     classification counts): one bounded bulk case read, and the review state from the
     auto-close review ledger (``engine.runbook_trial_shadow.read_labels``). When the
-    ledger cannot be read the review states are unknown (blinded and waiting); with
+    cases or the ledger cannot be read the labels are unknown (blinded and waiting); with
     ``complete`` that raises instead, so a reading is never built on such a read (the
     view answers ``503 runbook_trial_unavailable``, a publish or a stop records what
     it can)."""
@@ -238,7 +240,7 @@ async def _labels(state: AppState, case_ids: list[str], now: datetime, *,
     expiry = int(getattr(getattr(state.prefs, "auto_close_review", None), "expiry_days", 7) or 7)
     labels = await read_labels(state.cases, state.auto_close_review, case_ids, now=now, expiry_days=expiry)
     if complete and not stats.labels_complete(labels):
-        raise RuntimeError("the auto-close review ledger could not be read")
+        raise RuntimeError("the trial's cases or the auto-close review ledger could not be read")
     return labels
 
 
@@ -496,8 +498,8 @@ async def get_trial_records(
     """The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
     page, blinded: both arms are hidden (``until_closed``) while the case is open or
     closed with its review pending and has no classification, for every viewer (also
-    while the review ledger cannot be read). ``409 runbook_scope_unsupported`` while
-    row-level data scope applies to the caller."""
+    while its case or the review ledger cannot be read). ``409 runbook_scope_unsupported``
+    while row-level data scope applies to the caller."""
     caller, _record = await _viewer_and_record(state, request, runbook_id)
     _refuse_scoped(caller)
     include_cost = await _cost_visible(request)
@@ -536,7 +538,8 @@ async def get_trial_preview(
     """What a trial of the working version would sample: the cases of the last 30 days
     that the version would have guided on the facts as they stood before their verdict
     (at least, when the read was capped), whether it can start and why not, and the
-    settings a start would snapshot."""
+    settings a start would snapshot. While row-level data scope applies to the caller
+    no case is counted and ``scoped`` is true."""
     viewer, record = await _viewer_and_record(state, request, runbook_id)
     if not viewer.can_see_unpublished:
         raise _http(404, "runbook_not_found", "This runbook does not exist, or you cannot see it.")
@@ -557,6 +560,7 @@ async def get_trial_preview(
         headroom_monthly=_has_ceiling(state, "monthly_usd"),
         max_active_trials=int(config.max_active_trials),
         trials_enabled=bool(config.enabled),
+        scoped=bool(viewer.scoped),
     )
     try:
         out.active_trials = len(await state.runbook_trials.active_trials())

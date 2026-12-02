@@ -1304,6 +1304,12 @@ export interface RunbookTrialPreview {
   active_trials: number;
   max_active_trials: number;
   trials_enabled: boolean;
+  /**
+   * Row-level data scope applies to the viewer, so no case was counted: the dialog says
+   * the figures are hidden instead of "No case in the last 30 days". Absent from an older
+   * server, which reads as false.
+   */
+  scoped?: boolean;
 }
 
 /** `POST /api/runbooks/{id}/trial`. */

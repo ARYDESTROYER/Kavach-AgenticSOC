@@ -10,8 +10,8 @@ build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
 before application version `v0.2.1` is tagged.
 
-The latest fully recorded local baseline is **14,469 backend tests** passed (29 skipped)
-and **10,238 Console tests** passed (1 skipped) across 812 files, the Round 17
+The latest fully recorded local baseline is **14,486 backend tests** passed (29 skipped)
+and **10,247 Console tests** passed (1 skipped) across 813 files, the Round 17
 closing figures. The Round 16 closing figures were **14,043 backend tests** passed
 (29 skipped) and **9,955 Console tests** passed (19 skipped) across 786 files. The
 Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
@@ -137,7 +137,7 @@ the receipt or linked automated evidence.
 | Area | Required browser path |
 | --- | --- |
 | Identity and setup | Sign-in username → password flow, optional demo/SSO controls when configured, theme switch, error/retry, software-keyboard-safe narrow layout, first-run setup progress/content/footer, and close/re-run behavior |
-| Sign-in page | The heading with the organization name, the slab on the identity canvas with the drifting tiles (they stop after 30 seconds; removed under reduced motion, where the guide grid stays still; no backdrop on a phone), the shine primary button, Remember me with no duration (its confirmation dialog the first time, and the disabled row with its reason when turned off or insecure), the **Enter your code** step (one field as two groups of three boxes, a pasted code with a space or a dash, the check on the sixth digit, a wrong code emptying the boxes with the focus box back on the first, an incomplete code named without being sent, **Use a recovery code instead** and back, **Change account**) and its return to the password step after five wrong codes, a fixed sentence for an `sso_error` link, at 1440 by 900 and 390 by 844 in both themes |
+| Sign-in page | The heading with the organization name, the slab on the identity canvas with the drifting tiles (they stop after 30 seconds; removed under reduced motion, where the guide grid stays still; no backdrop on a phone), the shine primary button, Remember me with no duration (its confirmation dialog the first time, and the disabled row with its reason when turned off or insecure), the **Enter your code** step (one field as two groups of three boxes for the default six digits, a pasted code with a space or a dash, the check on the last digit, a wrong code emptying the boxes with the focus box back on the first, an incomplete code named without being sent, **Use a recovery code instead** and back, **Change account**) and its return to the password step after five wrong codes, a fixed sentence for an `sso_error` link, at 1440 by 900 and 390 by 844 in both themes |
 | AI work on a case | The case header chip ("AI working · m:ss", "AI queued") and its popover across a full Reinvestigate (`202`, the finish toast and Inbox item, a second request refused), the queue row mark, the Case Manager navigation count and band line, the close and bulk dialogs' AI notes, Take action with Reinvestigate unavailable during a run, and one EventSource per tab |
 | Explainable numbers | Every explainable number on hover, focus and click: the risk score with its recorded inputs (and "not recorded" on an older case), the Decision card and its gate, severity, priority, the SLA line, cost and the usage popover, an Overview KPI panel and Show all samples, and Copy calculation; the queue row hover line is mouse-only |
 | Case records | The Evidence events table and its side sheet (Table and JSON, NDJSON download, Open in Logs, an aged-out or push-source reason), View all fields with and without `cost:view`, trace Details, History reasons, and Cites N events narrowing the table |

@@ -2282,7 +2282,8 @@ MFA is per-user, RFC-6238 TOTP, stdlib-only:
 2. The UI renders the `otpauth://` URI as an **inline-SVG QR** — **scan it** with
    Google Authenticator / Authy / 1Password / etc. (or type the `secret` by hand).
    **Save the recovery codes** (single-use, shown once).
-3. Confirm enrolment by entering a current 6-digit code:
+3. Confirm enrolment by entering a current code (6 digits by default; `mfa.digits` may ask
+   for 7 or 8):
    `POST /api/auth/mfa/confirm` — this persists MFA as enabled.
 
 After that, **login is two-phase**: the password call returns
@@ -2644,7 +2645,7 @@ every session across all users, force-terminable. These admin writes are
 you get `401 {code:"reauth_required"}` and the UI pops a re-auth modal
 (`POST /api/auth/reauth` with your password stamps a fresh `last_authn_at`; an account
 with two-factor sign-in also sends a current authenticator code or a recovery code, and
-the modal shows the six code boxes for it).
+the modal shows the code boxes for it, as many as the account's `mfa_digits`).
 
 | Action | Endpoint |
 |---|---|

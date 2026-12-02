@@ -6395,7 +6395,8 @@ export interface paths {
          * @description What a trial of the working version would sample: the cases of the last 30 days
          *     that the version would have guided on the facts as they stood before their verdict
          *     (at least, when the read was capped), whether it can start and why not, and the
-         *     settings a start would snapshot.
+         *     settings a start would snapshot. While row-level data scope applies to the caller
+         *     no case is counted and ``scoped`` is true.
          */
         get: operations["get_trial_preview_api_runbooks__runbook_id__trial_preview_get"];
         put?: never;
@@ -6418,8 +6419,8 @@ export interface paths {
          * @description The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
          *     page, blinded: both arms are hidden (``until_closed``) while the case is open or
          *     closed with its review pending and has no classification, for every viewer (also
-         *     while the review ledger cannot be read). ``409 runbook_scope_unsupported`` while
-         *     row-level data scope applies to the caller.
+         *     while its case or the review ledger cannot be read). ``409 runbook_scope_unsupported``
+         *     while row-level data scope applies to the caller.
          */
         get: operations["get_trial_records_api_runbooks__runbook_id__trial_records_get"];
         put?: never;
@@ -15285,6 +15286,11 @@ export interface components {
              * @default 0
              */
             per_day: number;
+            /**
+             * Scoped
+             * @default false
+             */
+            scoped: boolean;
             settings?: components["schemas"]["RunbookTrialSettings"];
             /**
              * Trials Enabled

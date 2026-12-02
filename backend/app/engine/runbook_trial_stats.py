@@ -99,9 +99,10 @@ _VERDICT_LABEL = {"FALSE_POSITIVE": FALSE_POSITIVE, "TRUE_POSITIVE": TRUE_POSITI
 # --------------------------------------------------------------------------- #
 # Labels
 # --------------------------------------------------------------------------- #
-#: The review state of a case whose auto-close review ledger could not be read: a
-#: review of it may be pending, so the case is treated as one that can still be
-#: labelled (blinded, and waiting), never as one with no review (review finding F2).
+#: The review state of a case whose auto-close review ledger could not be read, or
+#: whose case could not be read at all: a review of it may be pending, so the case is
+#: treated as one that can still be labelled (blinded, and waiting), never as one with
+#: no review (review finding F2) and never as one that does not exist.
 REVIEW_UNKNOWN = "unknown"
 
 
@@ -112,8 +113,8 @@ class CaseLabel:
     ``outcome`` is ``false_positive``, ``true_positive`` or ``None``; ``terminal`` says
     the case is closed or resolved; ``review`` is the state of its auto-close review
     (``pending``, ``completed``, ``expired``, :data:`REVIEW_UNKNOWN` when the review
-    ledger could not be read, or ``None``); ``resolve_seconds`` is the time from the
-    case's creation to its first close or resolve."""
+    ledger or the case itself could not be read, or ``None``); ``resolve_seconds`` is the
+    time from the case's creation to its first close or resolve."""
 
     outcome: str | None = None
     terminal: bool = False
@@ -136,9 +137,9 @@ class CaseLabel:
 
 
 def labels_complete(labels: Mapping[str, CaseLabel]) -> bool:
-    """Whether ``labels`` were read with the review ledger: False when any review
-    state is :data:`REVIEW_UNKNOWN`, so a reading built on them is not presented, or
-    stored, as complete."""
+    """Whether ``labels`` were read with every case and the review ledger: False when
+    any review state is :data:`REVIEW_UNKNOWN`, so a reading built on them is not
+    presented, or stored, as complete."""
     return not any(label.review == REVIEW_UNKNOWN for label in labels.values())
 
 

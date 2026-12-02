@@ -820,8 +820,9 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      page) · components/auth/ssoErrors.ts (fixed sentences for each
                      `sso_error` code; ThemeModePill is gone) · Round 17 (R17-SIGN):
                      components/auth/LoginAuthBackdrop (its own lazy chunk) and
-                     ShineButton restored, OtpCodeInput (one code field drawn as 3+3
-                     boxes), CodeStep and ReauthCode (lazy chunks: the Enter your code
+                     ShineButton restored, OtpCodeInput (one code field drawn as
+                     boxes, 3+3 for the default six digits and up to 4+4 for
+                     eight), CodeStep and ReauthCode (lazy chunks: the Enter your code
                      step and the Confirm your identity code entry) and codeChecks ·
                      skip-link.ts · hooks/useElementWidth ·
                      sources-primary.ts (`canBePrimary`) +
@@ -1003,7 +1004,7 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ```bash
 # Backend tests (offline; MUST stay green). Latest recorded full run: 14,498 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 14,469 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 14,486 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
@@ -1011,7 +1012,7 @@ uvicorn app.main:app --port 8088
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
 npm run docs:check                         # validate app 0.2.1 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 10,238 passed, 1 skipped / 812 files; zero stderr/console output
+npm run test:strict                        # -> latest recorded full run: 10,247 passed, 1 skipped / 813 files; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1075,8 +1076,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,469 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 10,238 passed, 1 skipped / 812 files) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,486 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 10,247 passed, 1 skipped / 813 files) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1316,17 +1317,19 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Current baseline (2026-12-02, Round 17 closing gates on the 0.2.1 records tree):** backend
-**14,469 pytest** passed, 29 skipped and 0 failed with the sandbox's proxy and AWS variables
-unset as CI runs; ruff fatal clean; webui **10,238 Vitest** specs passed, 1 skipped / 812 files
-with zero stderr or captured console output; full docs+app build clean (3,650 modules; entry
-chunk **318,629 B** measured unstamped with `npm run build`, inside the 318,986 B budget, the
-`PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 17 did not change, and
+**Current baseline (2026-12-02, Round 17 closing gates after the review fixes on PR #155):**
+backend **14,486 pytest** passed, 29 skipped and 0 failed with the sandbox's proxy and AWS
+variables unset as CI runs; ruff fatal clean; webui **10,247 Vitest** specs passed, 1 skipped /
+813 files with zero stderr or captured console output; full docs+app build clean (3,650 modules;
+entry chunk **318,805 B** measured unstamped with `npm run build`, inside the 318,986 B budget,
+the `PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 17 did not change, and
 under the 400,000 B ceiling; bundle-first-paint 33 of 33); eslint **0 errors, 0 warnings**; the
 design gates (contrast on 218 axes, 365 login accent composites), `check:types` (no drift),
-`docs:check`, `check_docs` (91 pages), the knowledge corpus (1,145 chunks), `check_version`,
-the release notes and the CI contract pass. On the integrated tree `d4c01945` before the
-records the figures were the same except 10,236 Vitest specs, 90 pages and 1,161 chunks.
+`docs:check`, `check_docs` (91 pages), the knowledge corpus (1,147 chunks), `check_version`,
+the release notes and the CI contract pass. On the 0.2.1 records tree before the review fixes
+the figures were the same except 14,469 pytest, 10,238 Vitest specs / 812 files, an entry chunk
+of 318,629 B and 1,145 chunks; on the integrated tree `d4c01945` before the records they were
+those except 10,236 Vitest specs, 90 pages and 1,161 chunks.
 
 **Round 16 baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4):** backend **14,043 pytest**
 passed, 29 skipped and 0 failed (27 PostgreSQL-only tests skip offline and run in the PostgreSQL
@@ -1645,8 +1648,8 @@ a retelling — do not re-derive round detail from here.
   which stop after 30 seconds, the shine button and 48px fields with edges at 3:1) beside the
   Round 16 appearance group and behaviours, and the `login accents` gate returns as step 6 of
   `npm run gates`; an account with two-factor sign-in gets the **Enter your code** step
-  (`OtpCodeInput`, one field drawn as two groups of three boxes and checked once at the sixth
-  digit, `CodeStep` as its own chunk, a recovery code instead, Change account, no resend), the
+  (`OtpCodeInput`, one field drawn as two groups of boxes, three and three for the default six
+  digits, and checked once at the last digit, `CodeStep` as its own chunk, a recovery code instead, Change account, no resend), the
   MFA setup card confirms with the same boxes, and `POST /api/auth/reauth` now checks the code
   or a recovery code for such an account under the sign-in lock (`401 reauth_required` with
   `code_required` or `bad_code`, `429 mfa_locked`). **The case Summary** (R17-SUM): the

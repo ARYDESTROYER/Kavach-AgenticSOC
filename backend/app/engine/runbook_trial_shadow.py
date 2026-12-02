@@ -491,6 +491,10 @@ class TrialEnv:
     #: bound to the stack), or None to skip the dry run.
     lookup: Callable[[Any, Any, list[Any]], Awaitable[Any]] | None = None
     demo: bool = False
+    #: Whether row-level data scope applies to a username's case reads (the person who
+    #: started a trial gets its Inbox notices). True for an account that cannot be
+    #: resolved, and when no check is wired (fail closed).
+    recipient_scoped: Callable[[str], Awaitable[bool]] | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -1112,8 +1116,9 @@ class TrialShadowService:
             if current is None or current.trial_id != trial.trial_id or current.phase == "ended":
                 return
             if not stats.labels_complete(labels):
-                # Labels read while the review ledger was down: a reading built on them
-                # is never stored; the next refresh or the Trial view computes it.
+                # Labels read while the cases or the review ledger could not be read: a
+                # reading built on them is never stored; the next refresh or the Trial
+                # view computes it.
                 return
             figures = stats.figures(current, records, labels, now=now, include_cost=False)
             reading = figures.reading.reading
@@ -1236,24 +1241,28 @@ async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[st
                       expiry_days: int) -> dict[str, Any]:
     """People's labels for the trial's cases, read now (a later or corrected
     classification counts): one bounded bulk case read in chunks of 500, and each case's
-    auto-close review state from the review ledger. A case that cannot be read stays
-    unlabelled. When the ledger cannot be read, every review state is
+    auto-close review state from the review ledger. A case the store does not hold stays
+    absent. A case whose chunk could not be read is not absent: its label is unknown
+    (``stats.CaseLabel(review=stats.REVIEW_UNKNOWN)``: open as far as anyone can tell, so
+    blinded and waiting). When the ledger cannot be read, every review state is
     ``stats.REVIEW_UNKNOWN``, never "no review": a closed, unclassified case may have a
-    blind review pending, so it stays blinded and waiting (review finding F2), and
-    ``stats.labels_complete`` says the labels are incomplete. Shared by the trial view
-    and the reading refresh."""
+    blind review pending, so it stays blinded and waiting (review finding F2). Either
+    way ``stats.labels_complete`` says the labels are incomplete, so no reading is built
+    or stored on them. Shared by the trial view and the reading refresh."""
     from . import runbook_trial_stats as stats
 
     ids = list(dict.fromkeys(cid for cid in case_ids if cid))
     if not ids:
         return {}
     cases: dict[str, Any] = {}
+    unread: set[str] = set()
     for start in range(0, len(ids), 500):
         chunk = ids[start:start + 500]
         try:
             cases.update(await cases_store.get_many(chunk))
-        except Exception as exc:  # noqa: BLE001 - unread cases stay unlabelled
+        except Exception as exc:  # noqa: BLE001 - unread cases read as unknown, never as absent
             logger.warning("runbook trial case labels not read: %s", exc)
+            unread.update(chunk)
     ledger = None
     ledger_unread = False
     try:
@@ -1265,6 +1274,9 @@ async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[st
     for case_id in ids:
         case = cases.get(case_id)
         if case is None:
+            if case_id in unread:
+                # Not read, so not known to be absent: a label may exist or arrive.
+                out[case_id] = stats.CaseLabel(review=stats.REVIEW_UNKNOWN)
             continue
         review = stats.REVIEW_UNKNOWN if ledger_unread else None
         if ledger is not None:
@@ -1386,28 +1398,71 @@ async def _notify(env: TrialEnv, trial: RunbookTrialMeta, *, title: str, body: s
     return True
 
 
+async def _recipient_scoped(env: TrialEnv, recipient: str) -> bool:
+    """Whether row-level data scope applies to the notice's recipient: such a person
+    cannot open the trial's figures (the view answers ``409
+    runbook_scope_unsupported``), so a notice never names them or invites a read. Fails
+    closed: no check wired, an account that cannot be resolved, or a check that raises
+    all count as scoped."""
+    check = env.recipient_scoped
+    if check is None:
+        return True
+    try:
+        return bool(await check(recipient))
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        logger.info("runbook trial notice recipient scope not read: %s", exc)
+        return True
+
+
+async def _mark_notified(env: TrialEnv, trial: RunbookTrialMeta, field: str) -> None:
+    try:
+        await env.store().update_current(
+            trial.runbook_id, trial.trial_id, lambda meta: meta.model_copy(update={field: True}),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
+#: The "trial complete" notice for a starter under row-level data scope: no
+#: invitation to read the trial, which that person cannot open, and no figure.
+COMPLETE_BODY_SCOPED = ("Sampling has stopped. Trial figures are hidden while row-level data scope is on. "
+                        "Open the runbook to publish the version with a reason, or to stop the trial.")
+
+
 async def notify_complete(env: TrialEnv, trial: RunbookTrialMeta) -> None:
-    """"Trial of {title} v{n} is complete", once, to the person who started it."""
+    """"Trial of {title} v{n} is complete", once, to the person who started it. A
+    starter under row-level data scope gets :data:`COMPLETE_BODY_SCOPED` instead of the
+    invitation to read the trial."""
     if trial.notified_complete:
         return
+    recipient = str(trial.started_by or "").strip()
+    if not recipient:
+        return
+    body = "Sampling has stopped. Open the runbook to read the trial and decide whether to publish it."
+    if await _recipient_scoped(env, recipient):
+        body = COMPLETE_BODY_SCOPED
     sent = await _notify(
         env, trial, event="complete",
         title=f"Trial of {trial.runbook_id} v{trial.version} is complete",
-        body="Sampling has stopped. Open the runbook to read the trial and decide whether to publish it.",
+        body=body,
     )
     if sent:
-        try:
-            await env.store().update_current(
-                trial.runbook_id, trial.trial_id,
-                lambda meta: meta.model_copy(update={"notified_complete": True}),
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        await _mark_notified(env, trial, "notified_complete")
 
 
 async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> None:
-    """"Trial of {title} v{n} would have closed a confirmed threat", once."""
+    """"Trial of {title} v{n} would have closed a confirmed threat", once. Never sent
+    to a starter under row-level data scope: it would tell them the reading (Trial
+    behind) and that people confirmed a threat on a case they may not read, and link to
+    a view that answers ``409``. The notice is then marked handled, so it is never
+    retried."""
     if trial.notified_missed_threat:
+        return
+    recipient = str(trial.started_by or "").strip()
+    if not recipient:
+        return
+    if await _recipient_scoped(env, recipient):
+        await _mark_notified(env, trial, "notified_missed_threat")
         return
     sent = await _notify(
         env, trial, event="missed_threat",
@@ -1416,17 +1471,11 @@ async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> None:
               "threat. Open the runbook to read the trial."),
     )
     if sent:
-        try:
-            await env.store().update_current(
-                trial.runbook_id, trial.trial_id,
-                lambda meta: meta.model_copy(update={"notified_missed_threat": True}),
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        await _mark_notified(env, trial, "notified_missed_threat")
 
 
 __all__ = [
-    "IDLE_RECHECK_S", "MAX_STEP_ROWS", "SHADOW_TAG", "AnchoredLogSource", "ShadowAuditLogger",
+    "COMPLETE_BODY_SCOPED", "IDLE_RECHECK_S", "MAX_STEP_ROWS", "SHADOW_TAG", "AnchoredLogSource", "ShadowAuditLogger",
     "ShadowJob", "ShadowObservation", "TrialBudgetGate", "TrialEnv", "TrialGateway",
     "TrialShadowService", "TrialSnapshot", "TrialSpendGuard", "TrialStack", "TrialVectorView",
     "classify", "live_action", "notify_complete", "notify_missed_threat", "offline_action", "read_labels",

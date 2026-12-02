@@ -1,7 +1,7 @@
 /**
  * Login building blocks: the credential fields, a client-side password-strength
  * meter, per-provider SSO brand icons, the inline field error, and the curated login
- * white-label key sets. (The six-digit code entry is `OtpCodeInput.tsx`, its own chunk.)
+ * white-label key sets. (The code entry is `OtpCodeInput.tsx`, its own chunk.)
  *
  * These are presentational pieces composed by `pages/Login.tsx`. They add NO new
  * dependencies and render all branding text as PLAIN text (#9). Nothing here animates.

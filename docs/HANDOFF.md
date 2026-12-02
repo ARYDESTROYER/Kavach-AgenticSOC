@@ -34,7 +34,9 @@
   (`engine/demo_runbook_trial.py`). See [Runbook trials](intelligence/runbooks.md#trials),
   [Agentic SOC 0.2.1](releases/0.2.1.md) and the Round 17 bullet in `AGENTS.md`. On
   `d4c01945` the backend passes 14,469 tests (29 skipped) and the Console 10,236 (1 skipped,
-  812 files); the entry chunk is 318,629 B against its 318,986 B budget.
+  812 files); the entry chunk is 318,629 B against its 318,986 B budget. After the review
+  fixes on PR #155 the backend passes 14,486 (29 skipped) and the Console 10,247 (1 skipped,
+  813 files), and the entry chunk is 318,805 B.
 - **Round 16 (2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
   heading to `Testing` through a pull request and then to the 0.2.0 release. It is built as
   the SPEC's work packages, each in its own worktree and independently reviewed; the
@@ -481,7 +483,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 14,469 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 14,486 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -490,7 +492,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 10,238 passed, 1 skipped / 812 files; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 10,247 passed, 1 skipped / 813 files; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION

@@ -2415,7 +2415,8 @@ WAI input-purpose guidance:
   path: `autocomplete="one-time-code"`, `inputMode="numeric"`, `pattern="[0-9]*"`,
   `maxLength` of the code length. Never six separate inputs.
 - **Drawn as boxes.** Under the transparent field, two joined groups of boxes (three and
-  three for a six-digit code) with a small square between them, 56px tall, on Console
+  three for a six-digit code, four and three for seven, four and four for eight) with a
+  small square between them, 56px tall, on Console
   tokens only (`border-input`, `bg-background`, `text-foreground`, `ring-ring`). The box
   for the next digit carries a caret and the focus ring while the field has focus,
   including focus that arrives with the step (`autoFocus`), and never sits past the
@@ -2435,8 +2436,10 @@ WAI input-purpose guidance:
   the focus returns to the field unless the person moved it elsewhere.
 - **Busy.** While a code is checked the field is read only and `aria-busy`, so focus never
   drops to the page; `disabled` is the native state.
-- **Length.** Six by default; the MFA setup card draws as many boxes as the enrollment URI's
-  `digits` (6 to 8).
+- **Length.** Six by default, up to 8 (`mfa.digits`): the sign-in code step draws as many
+  boxes as the sign-in challenge's `mfa_digits`, the fresh sign-in dialog as many as the
+  signed-in account's `mfa_digits`, and the MFA setup card as many as the enrollment URI's
+  `digits`.
 
 The fresh sign-in dialog (`ReauthDialog`) asks for the code only when the account has
 two-factor sign-in (the session says so, or the server answers `reason: code_required`),

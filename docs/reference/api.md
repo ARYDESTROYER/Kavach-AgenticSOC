@@ -280,9 +280,9 @@ decides. See [Runbook trials](../intelligence/runbooks.md#trials).
 
 | Operation | Contract |
 | --- | --- |
-| `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write. `503 runbook_trial_unavailable` when the trial, its cases or the auto-close review ledger cannot be read |
-| `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer; a closed, unclassified case stays hidden too while the review ledger cannot be read |
-| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). Needs `runbooks:manage` or `runbooks:publish` to see the working version |
+| `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write. `503 runbook_trial_unavailable` when the trial, its cases or the auto-close review ledger cannot be read; a reading is never built on, or stored from, such a read (a case the store could not read counts as unknown, not absent) |
+| `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer; a case stays hidden too while it, or the review ledger, cannot be read |
+| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). `scoped` is true when row-level data scope applies to the caller, so no case was counted. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
 | `POST /api/runbooks/{id}/trial` | `{version, content_hash, expected_revision, target_pairs?, min_days?}` (`runbooks:publish`): start a trial of the version in review, or of a draft, which the start sends for review in the same write. A version the investigator would not be given cannot start: `422 runbook_trial_ineligible` with `reason` (`fallback`, `after_verdict`, `never_matches_before_verdict`, `over_guidance_limit`, `invalid`, `builtin`, `guidance_off`, `trials_off`, ...) and the sentence. Also `409 runbook_trial_state` (a trial is already running), `409 runbook_trial_limit` (`runbooks.trial.max_active_trials`), `403 runbook_distinct_approver`, `409 runbook_conflict` |
 | `POST /api/runbooks/{id}/trial/stop` | `{reason, expected_revision?}` (`runbooks:publish`): stop the trial; the version stays In review. `409 runbook_trial_state` when no trial runs |
 
@@ -292,9 +292,13 @@ means ends on the next read (`version_changed`). A viewer without `runbooks:mana
 `runbooks:publish` never sees a runbook that was never published, nor its trial (`404`).
 While row-level data scope applies to the caller, the trial view and its records answer
 `409 runbook_scope_unsupported` (a trial's figures come from every case it sampled), the
-preview counts no case, the library and detail chip carry the version and the phase only,
-and publishing from a trial always needs `trial_override_reason` (its `422
-runbook_trial_reason_required` then names no reading).
+preview counts no case and answers `scoped: true`, the library and detail chip carry the
+version and the phase only, and publishing from a trial always needs
+`trial_override_reason` (its `422 runbook_trial_reason_required` then names no reading).
+The person who started a trial gets an Inbox notice when sampling stops and one the first
+time the trial would have closed a case people confirmed as a threat. When row-level data
+scope applies to that person (or the account cannot be found), the first says only that
+sampling stopped and that trial figures are hidden, and the second is not sent.
 Start and stop are audited first (`runbook.trial_started`, `runbook.trial_stopped`); every
 separate investigation writes one `runbook.trial_shadow_run` row and one
 `runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model

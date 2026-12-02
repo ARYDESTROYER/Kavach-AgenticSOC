@@ -376,7 +376,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
   const [useRecovery, setUseRecovery] = React.useState(false);
   // The code entry submits on its own; this keeps it to one request per code.
   const mfaInFlightRef = React.useRef(false);
-  // The code field (the six boxes or the recovery code): an empty submit or a refused
+  // The code field (the code boxes or the recovery code): an empty submit or a refused
   // code returns focus to it (a recovery field is disabled while the check runs, which
   // drops focus to the page).
   const mfaCodeRef = React.useRef<HTMLInputElement>(null);
@@ -763,7 +763,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
   };
 
   // --- Mode (MFA phase 2): exchange the TOTP / recovery code for a session ----- //
-  // The code entry calls this on its own when the sixth digit arrives (once: the entry,
+  // The code entry calls this on its own when the last digit arrives (once: the entry,
   // the ref and `busy` all guard it), and "Verify and continue" stays for recovery codes
   // and as a fallback.
   const verifyMfa = async (code: string) => {
@@ -1446,7 +1446,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                         code={mfaCode}
                         onCodeChange={(next) => {
                           setMfaCode(next);
-                          // The six boxes clear the code themselves when an error arrives;
+                          // The code boxes clear the code themselves when an error arrives;
                           // only a typed character clears the error.
                           if (error && next) clearFieldError();
                         }}

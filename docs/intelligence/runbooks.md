@@ -333,7 +333,9 @@ from **In trial** to **Published**; a trial never publishes anything by itself.
   the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which
   no separate investigation starts), and two
   settings for this trial: the **Target paired cases** (30 to 2,000, 100 by default) and the
-  **Minimum days** (1 to 90, 14 by default).
+  **Minimum days** (1 to 90, 14 by default). While row-level data scope applies to you, it
+  counts no case and says "Trial figures are hidden while row-level data scope is on."
+  instead.
 - Only first investigations of new cases are sampled, at most a set number a day, and no
   separate investigation starts once the day's AI spend, the next call included, would reach
   the budget headroom or the trials' own daily cap. A live run that did not reach its verdict
@@ -362,6 +364,11 @@ from **In trial** to **Published**; a trial never publishes anything by itself.
 - When the normal investigation closed a case and the trial would not have, a person may be
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
   without being told why.
+- The person who started the trial gets an Inbox notice when sampling stops, and one the
+  first time the trial would have closed a case people confirmed as a threat. While
+  row-level data scope applies to that person, the first says only that sampling stopped
+  and that trial figures are hidden, and the second is not sent, because it would name the
+  reading and a case they may not read.
 
 ### Reading a trial
 
@@ -409,9 +416,9 @@ Below the reading:
   pending), both answers read "Hidden while the case is open or in review" and the Review
   column reads Hidden, for every viewer: nobody working or reviewing the case learns either
   answer, or why it was picked, here. They show once the case is classified, or closed with
-  no review pending. While the review queue cannot be read, a closed case nobody has
-  classified stays hidden and counts as waiting, and the Trial view says it cannot be read
-  right now rather than show a reading built without it.
+  no review pending. While the review queue or a sampled case cannot be read, the case
+  stays hidden and counts as waiting, and the Trial view says it cannot be read right now
+  rather than show a reading built without it.
 - **Not in the comparison**: cases the router closed on its benign shortcut before any
   runbook is read (the same by construction, counted at no cost), investigations that never
   read the runbook or are still running, cases left out and why (among them a real

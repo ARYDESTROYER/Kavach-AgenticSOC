@@ -7,7 +7,7 @@
  *   2. Render the URI as a scannable QR (<QRCode>, dependency-free) AND always show
  *      the secret + URI as copyable text for manual entry.
  *   3. Show + let the operator copy/download the recovery codes.
- *   4. Enter a 6-digit code → POST /api/auth/mfa/confirm → enabled.
+ *   4. Enter the code (6 digits by default) → POST /api/auth/mfa/confirm → enabled.
  *
  * Turn-off flow: enter a current TOTP (or a recovery code) → POST /api/auth/mfa/disable.
  *
@@ -50,9 +50,9 @@
  * code inputs carry `autoComplete="one-time-code"` and never block paste, so a
  * password manager can autofill / the operator can paste a TOTP or recovery code.
  *
- * CODE ENTRY (Round 17): the confirm step uses the shared six-digit entry
- * (`OtpCodeInput`, one field drawn as two joined groups of three boxes) with as many
- * boxes as the enrollment's URI asks for. A complete code is checked on its own (in the
+ * CODE ENTRY (Round 17): the confirm step uses the shared code entry
+ * (`OtpCodeInput`, one field drawn as two joined groups of boxes, three and three for the
+ * default six digits) with as many boxes as the enrollment's URI asks for. A complete code is checked on its own (in the
  * sign-in mode only once the recovery codes are marked saved); the turn-off field stays
  * a plain text field because it also takes a recovery code.
  */
@@ -623,7 +623,7 @@ export function MfaSetupCard({
               className="space-y-2"
               noValidate
             >
-              {/* The six-digit entry (one field, two joined groups of three boxes). On the
+              {/* The code entry (one field, two joined groups of boxes). On the
                   sign-in page a refused code shows under it as the page's field error, and
                   the button sits 16px below. No autoFocus in any mode: focus starts at step
                   1 (or stays on the login-phase mode heading), and yanking it to this last

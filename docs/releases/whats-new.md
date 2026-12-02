@@ -61,8 +61,8 @@ Runbook trials, a calmer case Summary and the sign-in code step.
 <figcaption>The Summary tab, with the AI's reading first.</figcaption>
 </figure>
 
-- **The earlier sign-in page and an Enter your code step** (Improved, Security). The earlier sign-in design is back, and an account with two-factor sign-in enters its code in six boxes, in two groups of three. [Read more](../administration/authentication.md#mfa).
-    - Type, paste or autofill the code. A code pasted with a space or a dash fills every box, and the code is checked as soon as the sixth digit is in.
+- **The earlier sign-in page and an Enter your code step** (Improved, Security). The earlier sign-in design is back, and an account with two-factor sign-in enters its code in one box per digit, two groups of three for the default six digits. [Read more](../administration/authentication.md#mfa).
+    - Type, paste or autofill the code. A code pasted with a space or a dash fills every box, and the code is checked as soon as the last digit is in.
     - A wrong code is announced under the boxes, which empty for the next try.
     - **Use a recovery code instead** takes a recovery code, and **Change account** goes back to the start.
     - Confirming your identity before a sensitive action now asks for the code too, for an account with two-factor sign-in.

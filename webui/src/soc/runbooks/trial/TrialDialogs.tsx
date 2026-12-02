@@ -8,7 +8,8 @@
  *   read was capped), the caps and the spend limits it runs under, and the target and the
  *   minimum days (the two settings a publisher chooses at start). A version that cannot
  *   start (the server's reason and sentence) is said before the click, and Start stays
- *   disabled.
+ *   disabled. While row-level data scope applies to the publisher the preview counts no
+ *   case, and the volume line says the trial figures are hidden.
  * * **Stop trial** asks for a reason; the version returns to In review.
  * * **Publish** from a trial shows the reading and the disagreement sentence, and requires
  *   a written reason when the reading is "Not enough evidence yet" or "Trial behind" (the
@@ -55,8 +56,13 @@ function returnTo(ref: React.RefObject<HTMLElement | null> | undefined) {
   };
 }
 
-/** The preview's expected volume, in words. */
+/**
+ * The preview's expected volume, in words. While row-level data scope applies to the viewer
+ * the server counts no case (`scoped`), so the dialog says the figures are hidden rather than
+ * that there is no case to test against.
+ */
 export function previewVolumeText(p: RunbookTrialPreview): string {
+  if (p.scoped) return TRIAL_SCOPE_TEXT;
   if (p.considered === 0) return `No case in the last ${plural(p.days, 'day')} to test against yet.`;
   const perDay = p.per_day < 1 && p.per_day > 0 ? 'less than one' : `about ${Math.round(p.per_day).toLocaleString()}`;
   return `${p.at_least ? 'At least ' : ''}${p.matched.toLocaleString()} of the ${p.considered.toLocaleString()} cases of the last ${plural(p.days, 'day')} would have been in this trial, ${perDay} a day.`;

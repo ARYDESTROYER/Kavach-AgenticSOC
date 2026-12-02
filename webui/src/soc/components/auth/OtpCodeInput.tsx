@@ -1,19 +1,20 @@
 /**
- * OtpCodeInput: the six-digit authenticator code entry (Round 17).
+ * OtpCodeInput: the authenticator code entry (Round 17), six digits by default.
  *
  * ONE native text input carries the value, the label, the hint, the error and every
  * autofill path (`autocomplete="one-time-code"`, `inputMode="numeric"`,
  * `pattern="[0-9]*"`), so a screen reader meets a single labelled field and a password
- * manager or a phone's code suggestion fills it like any other. The six boxes drawn
- * under it, two joined groups of three with a small square between them, are
- * decoration (`aria-hidden`): each shows one digit, and the box where the next digit
+ * manager or a phone's code suggestion fills it like any other. The boxes drawn under
+ * it, one per digit in two joined groups with a small square between them (three and
+ * three for the default six digits, four and three for seven, four and four for eight),
+ * are decoration (`aria-hidden`): each shows one digit, and the box where the next digit
  * goes carries the caret and the focus ring while the field has focus. The field sits
  * over the boxes with transparent text, so a tap or click anywhere on the row lands in
  * it. This follows the GOV.UK Design System guidance for security codes (one field,
  * numeric keyboard, spaces and dashes accepted) rather than six separate inputs.
  *
  * - Typing keeps digits only; a pasted or autofilled code with spaces or a dash fills
- *   all six (the paste is read and normalised here, never blocked).
+ *   every box (the paste is read and normalised here, never blocked).
  * - When the last digit arrives the code is handed to `onComplete` once. The same code
  *   is not sent again until the field holds fewer digits. Six by default (`length`).
  * - `error` draws the boxes in the critical colour and shows the sentence under them in
@@ -139,8 +140,8 @@ export const OtpCodeInput = React.forwardRef<HTMLInputElement, OtpCodeInputProps
     placeCaret(el, otpDigits(el.value.slice(0, el.selectionStart ?? el.value.length), length).length);
   };
 
-  // A pasted code keeps its digits only, so "123 456" and "123-456" fill all six (the
-  // native six-character limit would otherwise cut a separated code short).
+  // A pasted code keeps its digits only, so "123 456" and "123-456" fill every box (the
+  // native length limit would otherwise cut a separated code short).
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     if (locked) return;
     const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
@@ -209,7 +210,8 @@ export const OtpCodeInput = React.forwardRef<HTMLInputElement, OtpCodeInputProps
     );
   };
 
-  // Two joined groups (three and three for a six-digit code) with a small square between.
+  // Two joined groups (three and three for a six-digit code, four and three for seven,
+  // four and four for eight) with a small square between.
   const split = Math.ceil(length / 2);
   const group = (from: number, to: number) => (
     <span

@@ -6761,6 +6761,10 @@ class RunbookTrialPreview(BaseModel):
     active_trials: int = 0
     max_active_trials: int = 5
     trials_enabled: bool = True
+    #: Row-level data scope applies to the caller, so no case was counted
+    #: (``considered`` and ``matched`` stay 0) and the Console says the figures are
+    #: hidden instead of saying there is no case to test against.
+    scoped: bool = False
 
 
 class RunbookTrialRecordsPage(BaseModel):

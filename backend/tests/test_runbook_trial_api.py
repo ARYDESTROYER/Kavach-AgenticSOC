@@ -754,3 +754,187 @@ def test_a_failed_review_ledger_read_keeps_records_blinded_and_the_view_unavaila
     refused = _publish(client, "acme-ledger")
     assert refused.status_code == 422
     assert refused.json()["detail"]["reading"] == "not_enough_evidence"
+
+
+# --------------------------------------------------------------------------- #
+# Codex follow-up A: the case store cannot be read
+# --------------------------------------------------------------------------- #
+def _break_case_reads(state: Any, monkeypatch: Any) -> None:
+    async def broken(_ids: Any) -> Any:
+        raise RuntimeError("the case store is unreachable")
+
+    monkeypatch.setattr(state.cases, "get_many", broken)
+
+
+def test_a_failed_case_read_is_not_read_as_no_case(box, monkeypatch) -> None:
+    """The view answers 503 rather than a reading built on the gap (the healthy
+    reading here is Trial behind, the gap would read Not enough evidence yet), the
+    records stay blinded, nothing is stored on the trial chip, and a publish from the
+    trial asks for a reason and records the fallback evidence, never figures."""
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-cases-down")
+    assert _start(client, "acme-cases-down").status_code == 200
+    _seed_view(client, state, "acme-cases-down")
+    _break_case_reads(state, monkeypatch)
+
+    view = client.get("/api/runbooks/acme-cases-down/trial")
+    assert view.status_code == 503, view.text
+    assert view.json()["detail"]["code"] == "runbook_trial_unavailable"
+    rows = client.get("/api/runbooks/acme-cases-down/trial/records").json()["records"]
+    assert {r["case_id"] for r in rows} == {"case-threat", "case-benign"}
+    for row in rows:
+        for arm in ("normal", "with_trial"):
+            assert row[arm]["hidden"] == "until_closed"
+            assert row[arm]["verdict"] is None and row[arm]["action"] is None
+        assert row["people"] is None and row["review_requested"] is None
+    meta = client.portal.call(state.runbook_trials.current, "acme-cases-down")
+    assert meta.last_reading is None and meta.last_paired == 0
+    chip = _detail(client, "acme-cases-down")["trial"]
+    assert chip["reading"] is None
+
+    refused = _publish(client, "acme-cases-down")
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"]["code"] == "runbook_trial_reason_required"
+    assert refused.json()["detail"]["reading"] == "not_enough_evidence"
+    published = _publish(client, "acme-cases-down", trial_override_reason="Checked by hand.")
+    assert published.status_code == 200, published.text
+    (row,) = audit_rows(state, action="runbook.published")
+    evidence = row["tool_input"]["trial"]
+    assert evidence["reading"] == "not_enough_evidence"
+    assert "paired" not in evidence and "waiting" not in evidence
+
+
+def test_a_stop_during_a_case_store_outage_records_no_reading(box, monkeypatch) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-cases-stop")
+    assert _start(client, "acme-cases-stop").status_code == 200
+    _seed_view(client, state, "acme-cases-stop")
+    _break_case_reads(state, monkeypatch)
+    response = client.post("/api/runbooks/acme-cases-stop/trial/stop", json={"reason": "Enough."})
+    assert response.status_code == 200, response.text
+    (row,) = audit_rows(state, action="runbook.trial_stopped")
+    assert "reading" not in row["tool_input"]["trial"]
+    doc = client.portal.call(state.runbook_trials.load_trial_doc, "acme-cases-stop")
+    ended = doc.history[0]
+    assert ended.end_reason == "stopped" and ended.last_reading is None
+
+
+# --------------------------------------------------------------------------- #
+# Codex follow-up B: the trial's Inbox notices to a starter under row-level scope
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def scoped_box() -> Any:
+    """Row-level data scope configured for real (no monkeypatch): a SOC manager reads
+    the cases assigned to them only; the super admin is never scoped."""
+    holder: dict[str, Any] = {}
+    rbac = {"object_scoping_enabled": True, "object_scope": {"soc_manager": {"cases": ["assignee"]}}}
+    with TestClient(_app(holder, secrets=auth_secrets(), auth=True, rbac=rbac)) as client:
+        holder["client"] = client
+        add_user(client, "mgr", "soc_manager")
+        yield holder
+
+
+def _trial_notices(client: TestClient, state: Any, username: str) -> list[Any]:
+    rows, _total = client.portal.call(lambda: state.inbox.list_for_user(username))
+    return [n for n in rows if (n.ref or {}).get("kind") == "runbook_trial"]
+
+
+def _second_version(client: TestClient, runbook_id: str) -> None:
+    """Version 1 published (so every reader sees the runbook), version 2 in review."""
+    _in_review(client, runbook_id)
+    assert _publish(client, runbook_id).status_code == 200
+    detail = _detail(client, runbook_id)
+    edit = client.put(f"/api/runbooks/{runbook_id}/draft", json={
+        "definition": {**detail["live"]["definition"], "summary": "Version two."},
+        "expected_revision": detail["revision"]})
+    assert edit.status_code == 200, edit.text
+
+
+def test_a_scoped_starter_is_never_told_of_a_missed_threat(scoped_box) -> None:
+    client, state = scoped_box["client"], scoped_box["state"]
+    login(client, *ADMIN)
+    _second_version(client, "scope-notice")
+    login(client, "mgr", "user-pass-12345")
+    started = _start(client, "scope-notice")
+    assert started.status_code == 200, started.text
+    login(client, *ADMIN)
+    _seed_view(client, state, "scope-notice")
+    # An unscoped reader opens the view: the reading is Trial behind, with one
+    # trial-only missed threat, and the starter's notices are sent from here.
+    view = client.get("/api/runbooks/scope-notice/trial")
+    assert view.status_code == 200 and view.json()["reading"]["reading"] == "trial_behind"
+    assert _trial_notices(client, state, "mgr") == []
+    meta = client.portal.call(state.runbook_trials.current, "scope-notice")
+    assert meta.started_by == "mgr" and meta.notified_missed_threat is True
+    # Handled, so it is not retried on the next read.
+    from app.api.routes_runbook_trials import invalidate_trial_views
+
+    invalidate_trial_views()
+    assert client.get("/api/runbooks/scope-notice/trial").status_code == 200
+    assert _trial_notices(client, state, "mgr") == []
+
+
+def test_an_unscoped_starter_is_still_told_of_a_missed_threat(scoped_box) -> None:
+    client, state = scoped_box["client"], scoped_box["state"]
+    login(client, *ADMIN)
+    _second_version(client, "plain-notice")
+    assert _start(client, "plain-notice").status_code == 200
+    _seed_view(client, state, "plain-notice")
+    assert client.get("/api/runbooks/plain-notice/trial").json()["reading"]["reading"] == "trial_behind"
+    (notice,) = _trial_notices(client, state, "Admin")
+    assert notice.ref["event"] == "missed_threat"
+    assert notice.title == "Trial of plain-notice v2 would have closed a confirmed threat"
+    assert client.portal.call(state.runbook_trials.current, "plain-notice").notified_missed_threat is True
+
+
+def test_the_complete_notice_never_invites_a_scoped_starter_to_read_the_trial(scoped_box) -> None:
+    """A scoped starter is told sampling stopped without an invitation to read the
+    trial; an unscoped starter keeps the invitation; an account that cannot be resolved
+    counts as scoped (fail closed)."""
+    from app.engine.runbook_trial_shadow import COMPLETE_BODY_SCOPED, notify_complete
+
+    client, state = scoped_box["client"], scoped_box["state"]
+    login(client, *ADMIN)
+    _second_version(client, "scope-done")
+    login(client, "mgr", "user-pass-12345")
+    assert _start(client, "scope-done").status_code == 200
+    env = state.real_trial_shadows.env
+    meta = client.portal.call(state.runbook_trials.current, "scope-done")
+    client.portal.call(notify_complete, env, meta)
+    (notice,) = _trial_notices(client, state, "mgr")
+    assert notice.ref["event"] == "complete" and notice.body == COMPLETE_BODY_SCOPED
+    assert "read the trial" not in notice.body
+    assert client.portal.call(state.runbook_trials.current, "scope-done").notified_complete is True
+
+    unscoped = meta.model_copy(update={"started_by": "Admin", "notified_complete": False})
+    client.portal.call(notify_complete, env, unscoped)
+    (admin_notice,) = _trial_notices(client, state, "Admin")
+    assert admin_notice.body.startswith("Sampling has stopped. Open the runbook to read the trial")
+
+    gone = meta.model_copy(update={"started_by": "someone-removed", "notified_complete": False})
+    assert client.portal.call(state._trial_recipient_scoped, "someone-removed") is True
+    client.portal.call(notify_complete, env, gone)
+    (gone_notice,) = _trial_notices(client, state, "someone-removed")
+    assert gone_notice.body == COMPLETE_BODY_SCOPED
+
+
+# --------------------------------------------------------------------------- #
+# Codex follow-up C: the preview says when it counted no case because of scope
+# --------------------------------------------------------------------------- #
+def test_the_preview_says_it_is_scoped_for_a_scoped_publisher(scoped_box) -> None:
+    from app.constants import Verdict
+
+    from tests.test_runbook_library_api import make_case, seed_cases
+
+    client, state = scoped_box["client"], scoped_box["state"]
+    login(client, *ADMIN)
+    _in_review(client, "scope-preview")
+    seed_cases(client, state, [make_case("case-sp1", rule_ids=["linux_auth"], verdict=Verdict.FALSE_POSITIVE)])
+    unscoped = client.get("/api/runbooks/scope-preview/trial/preview").json()
+    assert unscoped["scoped"] is False and unscoped["considered"] >= 1 and unscoped["matched"] >= 1
+    login(client, "mgr", "user-pass-12345")
+    scoped = client.get("/api/runbooks/scope-preview/trial/preview")
+    assert scoped.status_code == 200, scoped.text
+    body = scoped.json()
+    assert body["scoped"] is True and body["considered"] == 0 and body["matched"] == 0
+    assert body["eligibility"]["eligible"] is True

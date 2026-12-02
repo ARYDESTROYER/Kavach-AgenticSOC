@@ -945,3 +945,69 @@ async def test_a_reading_is_not_stored_from_a_failed_ledger_read(app_state, monk
     assert record.shadow.status == "ok"
     current = await app_state.real_runbook_trials.current(meta.runbook_id)
     assert (current.last_paired, current.last_reading) == (0, None)
+
+
+# --------------------------------------------------------------------------- #
+# Codex follow-up A: a case chunk that cannot be read is unknown, not absent
+# --------------------------------------------------------------------------- #
+class _FlakyCases(_Cases):
+    """Fails every read of a chunk that holds ``bad``."""
+
+    def __init__(self, cases: dict[str, Any], bad: str) -> None:
+        super().__init__(cases)
+        self.bad = bad
+
+    async def get_many(self, ids: list[str]) -> dict[str, Any]:
+        if self.bad in ids:
+            raise RuntimeError("the case store is unreachable")
+        return await super().get_many(ids)
+
+
+@pytest.mark.asyncio
+async def test_read_labels_marks_an_unread_case_unknown_and_leaves_an_absent_case_out() -> None:
+    from app.engine import runbook_trial_stats as stats
+    from app.engine.runbook_trial_shadow import read_labels
+    from app.models import Case
+
+    def closed(case_id: str) -> Case:
+        return Case(case_id=case_id, case_number=case_id.upper(), cluster_signature=f"sig-{case_id}",
+                    source_surface="automated_scan", entity={"type": "ip", "value": "198.51.100.7"},
+                    status="closed", verdict="FALSE_POSITIVE")
+
+    now = datetime.now(timezone.utc)
+    # 500 ids a chunk: the first chunk fails, the second holds one stored case and one
+    # the store does not hold.
+    first = [f"case-a{i:03d}" for i in range(500)]
+    store = _FlakyCases({"case-b-stored": closed("case-b-stored")}, bad="case-a000")
+    labels = await read_labels(store, None, [*first, "case-b-stored", "case-b-gone"], now=now, expiry_days=7)
+    unknown = labels["case-a123"]
+    assert unknown.review == stats.REVIEW_UNKNOWN and not unknown.terminal and not unknown.classified
+    assert stats.blinded(unknown) and unknown.can_still_be_labelled
+    assert all(labels[cid].review == stats.REVIEW_UNKNOWN for cid in first)
+    assert labels["case-b-stored"].terminal and labels["case-b-stored"].review is None
+    assert "case-b-gone" not in labels
+    assert not stats.labels_complete(labels)
+    # Every chunk read: nothing is unknown.
+    healthy = await read_labels(_Cases({"case-b-stored": closed("case-b-stored")}), None,
+                                ["case-b-stored", "case-b-gone"], now=now, expiry_days=7)
+    assert set(healthy) == {"case-b-stored"} and stats.labels_complete(healthy)
+
+
+@pytest.mark.asyncio
+async def test_a_reading_is_not_stored_from_a_failed_case_read(app_state, monkeypatch):
+    """The library chip's stored reading is never refreshed from labels read while the
+    case store was down."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+
+    async def broken(_ids: Any) -> Any:
+        raise RuntimeError("the case store is unreachable")
+
+    # Only the bulk read fails (the trial's labels); the live run reads case by case.
+    monkeypatch.setattr(app_state._real_cases, "get_many", broken)
+    await _investigate(app_state, ip="203.0.113.97")
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    assert record.shadow.status == "ok"
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert (current.last_paired, current.last_reading) == (0, None)

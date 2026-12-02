@@ -198,6 +198,21 @@ describe('Start trial', () => {
     });
     expect(onStart).toHaveBeenCalledWith({ target_pairs: 100, min_days: 14 });
   });
+
+  it('says the figures are hidden, not that there is no case, while row-level scope applies', async () => {
+    const scoped = preview({ scoped: true, considered: 0, matched: 0, per_day: 0 });
+    expect(previewVolumeText(scoped)).toBe('Trial figures are hidden while row-level data scope is on.');
+    expect(previewVolumeText(preview({ considered: 0, matched: 0, per_day: 0 }))).toBe(
+      'No case in the last 30 days to test against yet.',
+    );
+    mocks.getRunbookTrialPreview.mockResolvedValue(scoped);
+    render(<StartTrialDialog open onOpenChange={() => undefined} runbookId="op" version={2} onStart={vi.fn()} busy={false} />);
+    await waitFor(() => expect(document.querySelector('[data-trial-preview]')).toBeTruthy());
+    expect(document.querySelector('[data-trial-preview]')!.textContent).toBe(
+      'Trial figures are hidden while row-level data scope is on.',
+    );
+    expect(screen.queryByText(/No case in the last/)).toBeNull();
+  });
 });
 
 describe('Publish from a trial', () => {

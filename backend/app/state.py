@@ -852,9 +852,25 @@ class AppState:
                 gateway_factory=self._trial_gateway,
                 lookup=self._trial_lookup,
                 demo=False,
+                recipient_scoped=self._trial_recipient_scoped,
             ))
             self._real_trial_shadows = service
         return service
+
+    async def _trial_recipient_scoped(self, username: str) -> bool:
+        """Whether row-level data scope applies to ``username``'s case reads, from the
+        stored account and the rule ``GET /api/auth/me`` uses
+        (``api.routes._object_scoped_for``): a runbook trial's Inbox notices are worded
+        for it. An account that cannot be resolved counts as scoped (fail closed)."""
+        from .api.routes import _object_scoped_for
+
+        try:
+            user = await self.users.get(username)
+        except Exception:  # noqa: BLE001 - fail closed
+            return True
+        if user is None:
+            return True
+        return _object_scoped_for(self, user)
 
     @staticmethod
     def _process_bus():
@@ -927,6 +943,7 @@ class AppState:
             gateway_factory=gateway,
             lookup=None,
             demo=True,
+            recipient_scoped=self._trial_recipient_scoped,
         ))
 
     def _demo_library_view(self, demo_stack):

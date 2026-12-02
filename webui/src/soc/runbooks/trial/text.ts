@@ -40,9 +40,10 @@ export const PEOPLE_LIMIT =
 export const HIDDEN_UNTIL_CLOSED = 'Hidden while the case is open or in review';
 
 /**
- * What the Trial view and Publish say while row-level data scope applies to the viewer: a
- * trial's figures come from every case it sampled, so the server withholds them
- * (`409 runbook_scope_unsupported`), as it does the runbook metrics.
+ * What the Trial view, Publish and the Start trial dialog say while row-level data scope
+ * applies to the viewer: a trial's figures come from every case it sampled, so the server
+ * withholds them (`409 runbook_scope_unsupported`, and a preview that counts no case and
+ * says `scoped`), as it does the runbook metrics.
  */
 export const TRIAL_SCOPE_TEXT = 'Trial figures are hidden while row-level data scope is on.';
 
