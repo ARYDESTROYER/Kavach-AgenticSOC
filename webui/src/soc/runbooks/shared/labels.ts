@@ -332,38 +332,48 @@ export function isValidRunbookId(id: string): boolean {
   return RUNBOOK_ID_PATTERN.test(id) && !RESERVED_RUNBOOK_IDS.includes(id);
 }
 
-/** Limits of the runbook model (SPEC §4.10.2), mirrored for the editor's counters. */
+/**
+ * Limits of the runbook model (SPEC §4.10.2), mirrored for the editor's counters. Round 17
+ * raised every field limit tenfold, and every count of a runbook's own content with it,
+ * except the titles (`title`, `stepTitle`). The phases, the fewest options, the statuses,
+ * the lookup execution bounds (`filters`, `groupBy`, `limitMax`, `searchRows`), the review
+ * cadence and the investigator's `promptBudget` stay as they were (`backend/app/models.py`).
+ */
 export const RUNBOOK_LIMITS = {
   title: 120,
-  summary: 280,
-  useWhen: 500,
-  prerequisites: 500,
-  steps: 40,
+  summary: 2_800,
+  useWhen: 5_000,
+  prerequisites: 5_000,
+  owner: 1_200,
+  steps: 400,
   stepTitle: 160,
-  instructions: 2_000,
-  guidance: 300,
-  optionLabel: 80,
+  instructions: 20_000,
+  guidance: 3_000,
+  optionLabel: 800,
   optionsMin: 2,
-  optionsMax: 6,
+  optionsMax: 60,
   filters: 8,
+  filterValueChars: 2_560,
   groupBy: 2,
   limitMax: 50,
   searchRows: 20,
-  rules: 50,
-  ruleChars: 256,
-  mitre: 50,
-  sources: 20,
+  rules: 500,
+  ruleChars: 2_560,
+  mitre: 500,
+  sources: 200,
   statuses: 10,
-  tags: 20,
-  tagChars: 64,
-  references: 10,
-  retrievalQueries: 5,
-  retrievalQueryChars: 200,
+  tags: 200,
+  tagChars: 640,
+  references: 100,
+  retrievalQueries: 50,
+  retrievalQueryChars: 2_000,
   reviewMin: 30,
   reviewMax: 730,
   reviewDefault: 180,
   promptBudget: 3_000,
-  sourceBytes: 65_536,
+  sourceBytes: 655_360,
+  /** A reviewer's reason for sending a version back (`RUNBOOK_STEP_MAX_REASON_CHARS`). */
+  reason: 5_000,
 } as const;
 
 /** The default lookup window, relative to the case. */

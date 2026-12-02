@@ -176,11 +176,13 @@ async def test_drafts_only_on_check_steps_and_only_when_turned_on(app_state, mon
 
 @pytest.mark.asyncio
 async def test_confirming_a_draft_is_a_persons_act(app_state, monkeypatch) -> None:
-    _use(monkeypatch, FakeGateway("x" * 5000))
+    # Round 17: a draft holds up to 20,000 characters (a longer answer is cut, marked).
+    _use(monkeypatch, FakeGateway("x" * 25_000))
     case, run = await _generic_run(app_state, "case-confirm")
     drafted = await R.draft_step(app_state, case, run.run_id, "what-happened", actor="asha", context=None,
                                  dry_run=False, can_see_cost=True)
-    assert len(drafted.update.run.steps["what-happened"].ai_draft["text"]) == 2000
+    text = drafted.update.run.steps["what-happened"].ai_draft["text"]
+    assert len(text) == 20_000 and text.endswith("...")
     with pytest.raises(R.RunbookRunError):
         await R.confirm_draft(app_state, case, run.run_id, "scope", "text", actor="asha", context=None)
     upd = await R.confirm_draft(app_state, case, run.run_id, "what-happened", "Edited by Asha.",

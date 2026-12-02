@@ -18,7 +18,7 @@ import { TagInput } from '@/soc/components/TagInput';
 import { Input } from '@/ui/input';
 import { Textarea } from '@/ui/textarea';
 
-import { RunbookExternalLink, safeHttpsUrl } from '../shared/links';
+import { RUNBOOK_LINK_MAX_CHARS, RunbookExternalLink, safeHttpsUrl } from '../shared/links';
 import { RESERVED_RUNBOOK_IDS, RUNBOOK_ID_PATTERN, RUNBOOK_LIMITS } from '../shared/labels';
 import type { PlacedIssue } from './draft';
 import { fieldDomId } from './fieldIds';
@@ -167,6 +167,7 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
           label="Prerequisites"
           description="What must be in place first, such as access or a ticket queue. For people only."
           error={err('prerequisites')}
+          labelAction={<Counter value={defn.prerequisites} max={RUNBOOK_LIMITS.prerequisites} />}
         >
           <Textarea
             id={id('prerequisites')}
@@ -199,7 +200,12 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
             />
           </div>
         </div>
-        <Field label="Owner" description="The person who keeps this runbook current. Shown, never enforced." error={err('owner')}>
+        <Field
+          label="Owner"
+          description="The person who keeps this runbook current. Shown, never enforced."
+          error={err('owner')}
+          labelAction={<Counter value={defn.owner} max={RUNBOOK_LIMITS.owner} />}
+        >
           <Input
             id={id('owner')}
             value={defn.owner ?? ''}
@@ -232,7 +238,7 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
             value={defn.retrieval_queries}
             onChange={(retrieval_queries) => set({ retrieval_queries })}
             max={RUNBOOK_LIMITS.retrievalQueries}
-            maxLength={200}
+            maxLength={RUNBOOK_LIMITS.retrievalQueryChars}
             delimiters={[]}
           />
           {tagErrors('retrieval_queries').length ? (
@@ -248,7 +254,7 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
             value={defn.references}
             onChange={(references) => set({ references })}
             max={RUNBOOK_LIMITS.references}
-            maxLength={500}
+            maxLength={RUNBOOK_LINK_MAX_CHARS}
             delimiters={[' ']}
             validate={(t) => (safeHttpsUrl(t.trim()) ? null : 'Use an https link, such as https://attack.mitre.org/techniques/T1110/.')}
             placeholder="https://"

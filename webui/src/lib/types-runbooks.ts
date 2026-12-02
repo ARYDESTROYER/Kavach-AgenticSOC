@@ -95,7 +95,7 @@ export interface LookupTemplate {
 
 export interface DecisionOption {
   id: string;
-  /** At most 80 characters. */
+  /** At most 800 characters. */
   label: string;
   /** Later step ids this option skips (only steps still To do). */
   marks_not_applicable: string[];
@@ -123,7 +123,7 @@ export interface RunbookStep {
   target_minutes: number | null;
   /** Lookup steps only (required there). */
   lookup: LookupTemplate | null;
-  /** Decision steps only, 2 to 6 options. */
+  /** Decision steps only, 2 to 60 options. */
   options: DecisionOption[];
   /** RE&CT id, for example RA3101. */
   react: string | null;
@@ -149,7 +149,7 @@ export interface RunbookDefinition {
   /** 30 to 730, default 180. */
   review_every_days: number;
   /**
-   * https links only, at most 10. Only a published version is guaranteed to pass
+   * https links only, at most 100. Only a published version is guaranteed to pass
    * `validate_runbook`; a draft may hold any text here, so every rendered reference goes
    * through the one https-only link helper and a non-https value renders as plain text.
    */
@@ -238,7 +238,7 @@ export interface StepEvidence {
   kind: 'lookup_result' | 'link' | 'ticket';
   lookup: LookupResult | null;
   /**
-   * An absolute https link (at most 500 characters) or `null`: the server refuses any
+   * An absolute https link (at most 5,000 characters) or `null`: the server refuses any
    * other scheme and reads a stored non-https value as `null`. Still render it only
    * through the one https-only link helper, as for runbook `references`.
    */
@@ -256,9 +256,9 @@ export interface StepDecisionRecord {
 export interface StepActionRecord {
   performed_by: string;
   performed_at: string;
-  /** System or ticket reference, at most 200 characters. */
+  /** System or ticket reference, at most 2,000 characters. */
   where: string;
-  /** At most 500 characters. */
+  /** At most 5,000 characters. */
   outcome: string;
 }
 
@@ -272,7 +272,7 @@ export interface StepApproval {
 
 /** "AI draft · not part of the case until you confirm it". */
 export interface StepAiDraft {
-  /** At most 2,000 characters, plain text, never HTML. */
+  /** At most 20,000 characters, plain text, never HTML. */
   text: string;
   created_at: string;
   model: string;
@@ -286,9 +286,9 @@ export interface StepState {
   started_at: string | null;
   completed_at: string | null;
   completed_by: string | null;
-  /** Plain text, at most 4,000 characters. */
+  /** Plain text, at most 40,000 characters. */
   note: string;
-  /** Required for Not applicable and Blocked (1 to 500). */
+  /** Required for Not applicable and Blocked (1 to 5,000). */
   reason: string | null;
   evidence: StepEvidence[];
   decision: StepDecisionRecord | null;
@@ -308,7 +308,8 @@ export type RunAttachedBy = 'rule' | 'fallback' | 'person' | 'suggestion';
  * never given to the investigator), `no_match`, `guidance_off` (investigator guidance
  * turned off), `runbooks_off`, `library_unavailable` (fail closed), `selection_failed`
  * and `over_budget` (the winner's guidance is over the 3,000 character budget, so it
- * was not used).
+ * was not used: such a version can be published for people since Round 17, and the
+ * investigator is never given it, whole or cut).
  */
 export type RunbookGuidanceStatus =
   | 'matched'
@@ -803,7 +804,7 @@ export interface RunbookPublishBody {
 
 export interface RunbookRejectBody {
   version: number;
-  /** 1 to 500 characters. */
+  /** 1 to 5,000 characters. */
   reason: string;
   expected_revision?: number;
 }
@@ -838,7 +839,7 @@ export interface StepApprovalBody {
 }
 
 export interface StepDraftConfirmBody {
-  /** The draft as the person edited it (1 to 2,000 characters). */
+  /** The draft as the person edited it (1 to 20,000 characters). */
   text: string;
 }
 
@@ -870,7 +871,11 @@ export type RunbookErrorCode =
   | 'runbook_conflict'
   /** 422 with `issues[]`. */
   | 'runbook_invalid'
-  /** 422 with `length` and `budget`: the investigator guidance is over 3,000 characters. */
+  /**
+   * 422 with `length` and `budget`: the investigator guidance was over 3,000 characters.
+   * No longer answered since Round 17 (a version over the budget can be published, and the
+   * investigator is not given it); kept so an older server's answer still reads.
+   */
   | 'runbook_prompt_budget'
   /** 409: built-ins are read-only (duplicate one instead). */
   | 'runbook_readonly'

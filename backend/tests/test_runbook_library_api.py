@@ -307,9 +307,9 @@ def test_a_draft_may_hold_content_problems_but_never_a_bad_id(box) -> None:
     client = box["client"]
     no_steps = client.post("/api/runbooks", json={"definition": definition("half-done", steps=[], phases=[])})
     assert no_steps.status_code == 201, no_steps.text
-    # The 40-step limit binds drafts too (a storage limit, SPEC §4.10.5).
+    # The 400-step limit (Round 17; it was 40) binds drafts too (a storage limit, SPEC §4.10.5).
     item = builtin_runbook(BASE_BUILTIN)
-    many = [item.definition.steps[0].model_copy(update={"id": f"s{i}"}) for i in range(41)]
+    many = [item.definition.steps[0].model_copy(update={"id": f"s{i}"}) for i in range(401)]
     too_many = client.post("/api/runbooks", json={"definition": definition("too-long", steps=many)})
     assert too_many.status_code == 422 and too_many.json()["detail"]["code"] == "runbook_invalid"
     assert any(i["path"] == "steps" for i in too_many.json()["detail"]["issues"])
@@ -394,8 +394,10 @@ def test_creating_an_existing_id_is_a_conflict_with_the_latest(box) -> None:
 
 def test_an_oversized_body_is_refused_before_it_is_read(box) -> None:
     client, state = box["client"], box["state"]
+    # Round 17: the bound is 5 MiB (it was 512 KiB).
+    over = 5 * 1024 * 1024 + 1024
     response = client.post(
-        "/api/runbooks", content=b"{" + b" " * (600 * 1024) + b"}",
+        "/api/runbooks", content=b"{" + b" " * over + b"}",
         headers={"content-type": "application/json"},
     )
     assert response.status_code == 413
@@ -403,25 +405,26 @@ def test_an_oversized_body_is_refused_before_it_is_read(box) -> None:
     # Invalid JSON over the bound is refused too, not reported as bad JSON: the body
     # was never parsed (FastAPI parses before it solves any dependency, so the bound
     # sits in the route class, ahead of the parse).
-    broken = client.post("/api/runbooks", content=b"{" + b"x" * (600 * 1024),
+    assert response.json()["detail"]["message"] == "The request is larger than 5,120 KiB."
+    broken = client.post("/api/runbooks", content=b"{" + b"x" * over,
                          headers={"content-type": "application/json"})
     assert broken.status_code == 413 and broken.json()["detail"]["code"] == "runbook_body_too_large"
 
     # A body that declares no length (chunked) is read only until it passes the bound.
     def chunked() -> Any:
         yield b'{"source": "'
-        for _ in range(700):
+        for _ in range(5 * 1024 + 100):
             yield b"a" * 1024
         yield b'"}'
 
     streamed = client.post("/api/runbooks", content=chunked(), headers={"content-type": "application/json"})
     assert streamed.status_code == 413 and streamed.json()["detail"]["code"] == "runbook_body_too_large"
     for path in ("/api/runbooks/validate", "/api/runbooks/import", "/api/runbooks/match-preview"):
-        refused = client.post(path, content=b"{" + b"x" * (600 * 1024),
+        refused = client.post(path, content=b"{" + b"x" * over,
                               headers={"content-type": "application/json"})
         assert refused.status_code == 413, path
     made = create(client, "bounded")
-    big_draft = client.put("/api/runbooks/bounded/draft", content=b"{" + b"x" * (600 * 1024),
+    big_draft = client.put("/api/runbooks/bounded/draft", content=b"{" + b"x" * over,
                            headers={"content-type": "application/json"})
     assert big_draft.status_code == 413
     rows = len(audit_rows(state))

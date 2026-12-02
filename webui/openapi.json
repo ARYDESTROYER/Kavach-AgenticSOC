@@ -1409,14 +1409,14 @@
           "open_steps_reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "1 to 500 characters; audited on case.closed_with_open_steps.",
+            "description": "1 to 5,000 characters; audited on case.closed_with_open_steps.",
             "title": "Why the case closes with required runbook steps open"
           },
           "priority": {
@@ -2111,14 +2111,14 @@
           "open_steps_reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "1 to 500 characters; audited on case.closed_with_open_steps.",
+            "description": "1 to 5,000 characters; audited on case.closed_with_open_steps.",
             "title": "Why the case closes with required runbook steps open"
           },
           "priority": {
@@ -12829,7 +12829,7 @@
         "description": "``POST .../runbooks/{run_id}/abandon``.",
         "properties": {
           "reason": {
-            "maxLength": 500,
+            "maxLength": 5000,
             "minLength": 1,
             "title": "Reason",
             "type": "string"
@@ -12890,7 +12890,7 @@
           "note": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -13278,7 +13278,7 @@
           "source": {
             "anyOf": [
               {
-                "maxLength": 262144,
+                "maxLength": 2621440,
                 "type": "string"
               },
               {
@@ -13903,7 +13903,7 @@
             "title": "Expected Revision"
           },
           "reason": {
-            "maxLength": 500,
+            "maxLength": 5000,
             "minLength": 1,
             "title": "Reason",
             "type": "string"
@@ -14134,7 +14134,7 @@
           "source": {
             "anyOf": [
               {
-                "maxLength": 262144,
+                "maxLength": 2621440,
                 "type": "string"
               },
               {
@@ -14399,7 +14399,7 @@
           "note": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 40000,
                 "type": "string"
               },
               {
@@ -14411,7 +14411,7 @@
           "reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -15513,7 +15513,7 @@
         "properties": {
           "outcome": {
             "default": "",
-            "maxLength": 500,
+            "maxLength": 5000,
             "title": "Outcome",
             "type": "string"
           },
@@ -15531,7 +15531,7 @@
           },
           "where": {
             "default": "",
-            "maxLength": 200,
+            "maxLength": 2000,
             "title": "Where",
             "type": "string"
           }
@@ -15554,7 +15554,7 @@
           "reason": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -15592,7 +15592,7 @@
         "description": "``POST .../steps/{step_id}/draft/confirm``: the draft as the person edited it.",
         "properties": {
           "text": {
-            "maxLength": 2000,
+            "maxLength": 20000,
             "minLength": 1,
             "title": "Text",
             "type": "string"
@@ -15623,7 +15623,7 @@
         "type": "object"
       },
       "StepEvidence": {
-        "description": "One piece of evidence on a step: a stored lookup result, an https link or a\nticket reference (``url`` at most 500, ``label`` at most 120 characters).\n\n``url`` is https only (:func:`https_url`). A stored value that is not a safe https\nlink reads as ``None`` (the label still shows), so a row written before this rule,\nor by hand, can never reach a viewer as a ``javascript:`` or ``data:`` link.",
+        "description": "One piece of evidence on a step: a stored lookup result, an https link or a\nticket reference (``url`` at most 5,000, ``label`` at most 1,200 characters).\n\n``url`` is https only (:func:`https_url`). A stored value that is not a safe https\nlink reads as ``None`` (the label still shows), so a row written before this rule,\nor by hand, can never reach a viewer as a ``javascript:`` or ``data:`` link.",
         "properties": {
           "kind": {
             "enum": [
@@ -15689,7 +15689,7 @@
           "label": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "maxLength": 1200,
                 "type": "string"
               },
               {
@@ -15701,7 +15701,7 @@
           "url": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -15866,7 +15866,7 @@
         "type": "object"
       },
       "StepState": {
-        "description": "The live state of one step in a run. ``note`` is plain text (at most 4,000);\n``reason`` (1 to 500) is required for ``not_applicable`` and ``blocked``.\n\nThe dict-valued fields have fixed shapes (the TypeScript mirror types them):\n``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,\nperformed_at, where, outcome}``; ``approval`` ``{required_role, status:\npending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 2,000,\ncreated_at, model, usage_id, confirmed}``. An AI draft is never part of the case\nuntil a person confirms it, and the AI never sets a status (§4.10.10).",
+        "description": "The live state of one step in a run. ``note`` is plain text (at most 40,000);\n``reason`` (1 to 5,000) is required for ``not_applicable`` and ``blocked``.\n\nThe dict-valued fields have fixed shapes (the TypeScript mirror types them):\n``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,\nperformed_at, where, outcome}``; ``approval`` ``{required_role, status:\npending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 20,000,\ncreated_at, model, usage_id, confirmed}``. An AI draft is never part of the case\nuntil a person confirms it, and the AI never sets a status (§4.10.10).",
         "properties": {
           "action_record": {
             "anyOf": [

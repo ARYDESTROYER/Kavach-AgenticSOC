@@ -819,15 +819,21 @@ async def test_runs_bounds(monkeypatch) -> None:
     with pytest.raises(ValueError):
         await store.mutate("case-c", _add(_run("another-case", "rb")))
 
+    # Round 17: a step holds 100 pieces of evidence (it held 10).
+    full = _run("case-d0", "rb")
+    full.steps["step-1"] = StepState(evidence=[
+        StepEvidence(kind="link", url=f"https://example.com/{i}", label="Ticket") for i in range(100)
+    ])
+    await store.mutate("case-d0", _add(full))
     crowded = _run("case-d", "rb")
     crowded.steps["step-1"] = StepState(evidence=[
-        StepEvidence(kind="link", url=f"https://example.com/{i}", label="Ticket") for i in range(11)
+        StepEvidence(kind="link", url=f"https://example.com/{i}", label="Ticket") for i in range(101)
     ])
     with pytest.raises(RunDocumentFull) as caught:
         await store.mutate("case-d", _add(crowded))
     assert caught.value.reason == "evidence_count"
 
-    # The 512 KiB budget bounds the kept lookup TABLES: a table past it is refused, a
+    # The 5 MiB budget bounds the kept lookup TABLES: a table past it is refused, a
     # result without its table is not measured against it.
     monkeypatch.setattr(runs_mod, "RUNBOOK_CASE_EVIDENCE_MAX_BYTES", 200)
     heavy = _run("case-e", "rb")
@@ -895,17 +901,26 @@ def _wide_lookup(i: int) -> LookupResult:
 
 
 async def test_runs_a_case_at_the_evidence_cap_keeps_recording_every_lookup(kv) -> None:
-    """SPEC §4.10.21: a case at the evidence cap stays under 1 MiB and drops the
-    table with its note. Every later lookup is still stored with its count, facts and
-    parameters (only a table is ever shed), at the real bounds."""
+    """SPEC §4.10.21: a case at the evidence cap stays under its document bound (10
+    MiB since Round 17) and drops the table with its note. Every later lookup is still
+    stored with its count, facts and parameters (only a table is ever shed), at the
+    real bounds. The first full tables are written in one go (a lookup per write would
+    rewrite a document of several MiB some two hundred times), the rest one by one."""
+    assert runs_mod.RUNBOOK_CASE_EVIDENCE_MAX_BYTES == 5 * 1024 * 1024
+    assert runs_mod.RUNBOOK_CASE_DOC_MAX_BYTES == 10 * 1024 * 1024
     store = RunbookRunStore(kv)
-    await store.mutate("case-cap", _add(_run("case-cap", "rb", steps=40)))
+    run = _run("case-cap", "rb", steps=400)
+    table_bytes = runs_mod._bytes(_wide_lookup(0).table)
+    seeded = runs_mod.RUNBOOK_CASE_EVIDENCE_MAX_BYTES // table_bytes - 8
+    for i in range(1, seeded + 1):
+        run.steps[f"step-{i}"] = StepState(evidence=[StepEvidence(kind="lookup_result", lookup=_wide_lookup(i))])
+    await store.mutate("case-cap", _add(run))
     writes = [
         await store.record_lookup_result("case-cap", "run-rb", f"step-{i}", _wide_lookup(i))
-        for i in range(1, 41)
+        for i in range(seeded + 1, seeded + 21)
     ]
     dropped = [w for w in writes if w.table_dropped]
-    assert dropped, "the 512 KiB budget is reached within 40 full tables"
+    assert dropped, "the 5 MiB budget is reached within 20 more full tables"
     first_drop = writes.index(dropped[0])
     assert all(w.table_dropped for w in writes[first_drop:])
     assert all(not w.table_dropped for w in writes[:first_drop])
@@ -918,7 +933,7 @@ async def test_runs_a_case_at_the_evidence_cap_keeps_recording_every_lookup(kv) 
     assert runs_mod.lookup_table_bytes(case.runs) <= runs_mod.RUNBOOK_CASE_EVIDENCE_MAX_BYTES
     steps = case.run("run-rb").steps
     assert all(len([e for e in steps[f"step-{i}"].evidence if e.kind == "lookup_result"]) == 1
-               for i in range(1, 41))
+               for i in range(1, seeded + 21))
     raw = await kv.get(RUNBOOK_RUNS_NS, case_key("case-cap"))
     assert runs_mod._bytes(raw) < runs_mod.RUNBOOK_CASE_DOC_MAX_BYTES
     # A re-run of a step whose table was kept replaces it: the freed budget is reused.
@@ -926,8 +941,8 @@ async def test_runs_a_case_at_the_evidence_cap_keeps_recording_every_lookup(kv) 
     assert rerun.replaced is True and rerun.table_dropped is False
     # A person's link still lands on a case at its evidence limit.
     def _link(runs: list[RunbookRun]):
-        state = runs[0].steps["step-40"]
-        runs[0].steps["step-40"] = state.model_copy(update={"evidence": [
+        state = runs[0].steps[f"step-{seeded + 20}"]
+        runs[0].steps[f"step-{seeded + 20}"] = state.model_copy(update={"evidence": [
             *state.evidence, StepEvidence(kind="link", url="https://tickets.example.com/9", label="Ticket"),
         ]})
         return runs, None

@@ -87,8 +87,12 @@ GUIDANCE_LIBRARY_UNAVAILABLE = "library_unavailable"
 #: rendering error), so no runbook was offered. Kept apart from
 #: :data:`GUIDANCE_LIBRARY_UNAVAILABLE` so the audit trail says what happened (#2).
 GUIDANCE_SELECTION_FAILED = "selection_failed"
-#: The winner's rendering is over :data:`MAX_RUNBOOK_PROMPT_CHARS`. Publishing refuses
-#: such a version, so this is a defence only; the prompt never truncates (§4.10.9).
+#: The winner's rendering is over :data:`MAX_RUNBOOK_PROMPT_CHARS`. Since Round 17 such
+#: a version can be published (its fields may be ten times longer than before), and
+#: people run it; the investigator is never given it, neither whole nor cut, so the
+#: prompt never truncates (§4.10.9) and partial guidance can never stand in for the
+#: whole (a later step's escalate line overriding an earlier benign one). The editor's
+#: meter says so before the version is published.
 GUIDANCE_OVER_BUDGET = "over_budget"
 
 _GUIDANCE_SENTENCES: dict[str, str] = {

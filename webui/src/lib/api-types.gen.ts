@@ -8368,7 +8368,7 @@ export interface components {
             note: string;
             /**
              * Why the case closes with required runbook steps open
-             * @description 1 to 500 characters; audited on case.closed_with_open_steps.
+             * @description 1 to 5,000 characters; audited on case.closed_with_open_steps.
              */
             open_steps_reason?: string | null;
             /** Priority */
@@ -8617,7 +8617,7 @@ export interface components {
             note: string;
             /**
              * Why the case closes with required runbook steps open
-             * @description 1 to 500 characters; audited on case.closed_with_open_steps.
+             * @description 1 to 5,000 characters; audited on case.closed_with_open_steps.
              */
             open_steps_reason?: string | null;
             /** Priority */
@@ -15107,7 +15107,7 @@ export interface components {
         /**
          * StepEvidence
          * @description One piece of evidence on a step: a stored lookup result, an https link or a
-         *     ticket reference (``url`` at most 500, ``label`` at most 120 characters).
+         *     ticket reference (``url`` at most 5,000, ``label`` at most 1,200 characters).
          *
          *     ``url`` is https only (:func:`https_url`). A stored value that is not a safe https
          *     link reads as ``None`` (the label still shows), so a row written before this rule,
@@ -15211,13 +15211,13 @@ export interface components {
         };
         /**
          * StepState
-         * @description The live state of one step in a run. ``note`` is plain text (at most 4,000);
-         *     ``reason`` (1 to 500) is required for ``not_applicable`` and ``blocked``.
+         * @description The live state of one step in a run. ``note`` is plain text (at most 40,000);
+         *     ``reason`` (1 to 5,000) is required for ``not_applicable`` and ``blocked``.
          *
          *     The dict-valued fields have fixed shapes (the TypeScript mirror types them):
          *     ``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,
          *     performed_at, where, outcome}``; ``approval`` ``{required_role, status:
-         *     pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 2,000,
+         *     pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 20,000,
          *     created_at, model, usage_id, confirmed}``. An AI draft is never part of the case
          *     until a person confirms it, and the AI never sets a status (§4.10.10).
          */

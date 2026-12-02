@@ -106,6 +106,7 @@ from ..llm.pricing import (
 )
 from ..models import (
     AUDIT_MAX_CHANGES,
+    OPEN_STEPS_REASON_MAX_CHARS,
     AuditChange,
     AuditTarget,
     Case,
@@ -7688,9 +7689,11 @@ class _CaseActionFields(BaseModel):
     # runbook_steps_open``; every other caller closes exactly as before.
     open_steps_reason: str | None = Field(
         default=None,
-        max_length=500,
+        max_length=OPEN_STEPS_REASON_MAX_CHARS,
         title="Why the case closes with required runbook steps open",
-        description="1 to 500 characters; audited on case.closed_with_open_steps.",
+        description=(
+            f"1 to {OPEN_STEPS_REASON_MAX_CHARS:,} characters; audited on case.closed_with_open_steps."
+        ),
     )
     require_open_steps_reason: bool = Field(
         default=False,

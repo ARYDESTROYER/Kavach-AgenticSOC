@@ -12,7 +12,20 @@ History is reconstructed from `git log`.
 
 ## [Unreleased]
 
-No changes yet.
+### Changed
+
+- Runbook fields hold ten times as much text, and a runbook ten times as many of each
+  item: a summary takes 2,800 characters, use when and prerequisites 5,000 each, a step's
+  instructions 20,000, its focus, escalate and benign lines 3,000 each, a runbook up to 400
+  steps, a decision up to 60 options, Applies when up to 500 rules, 500 techniques, 200
+  sources and 200 tags, up to 50 search phrases and 100 references, and the Markdown file
+  640 KiB. On a case, a step's note takes 40,000 characters and a reason 5,000. The
+  runbook's title and a step's title keep their limits. The investigator's 3,000-character
+  budget stays: a version over it can now be published for people to run, and the
+  investigator is not given it (never part of it), which the editor's meter says before
+  publishing. Storage bounds grew with the content (20 MiB per runbook's history, 10 MiB
+  per case's runs, 5 MiB per library request). See
+  [Runbooks](docs/intelligence/runbooks.md#limits).
 
 ## [0.2.0] - 2026-12-02
 

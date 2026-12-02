@@ -20,7 +20,13 @@ import { Label } from '@/ui/label';
 import { Textarea } from '@/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 import type { RunbookRun, RunbookStep, StepAiDraft, StepState } from '@/lib/types-runbooks';
-import { KIND_STEP_NOTE, ProvenanceChip, RunbookExternalLink, StatusMark } from '@/soc/runbooks/shared';
+import {
+  KIND_STEP_NOTE,
+  ProvenanceChip,
+  RUNBOOK_LINK_MAX_CHARS,
+  RunbookExternalLink,
+  StatusMark,
+} from '@/soc/runbooks/shared';
 
 import { actorName, evidenceLinks, numberedSteps, utcTime, type NameOf } from './model';
 import { roleWords, type RoleLabels } from './roles';
@@ -29,10 +35,14 @@ import type { ActionDraft } from './useStepEditor';
 import { ARIA_DISABLED_LOOK } from './ui';
 
 /** The longest note a step keeps (`StepState.note`). */
-export const NOTE_MAX_CHARS = 4_000;
+export const NOTE_MAX_CHARS = 40_000;
+/** The longest AI draft a person may confirm as the note (`RUNBOOK_AI_DRAFT_MAX_CHARS`). */
+export const DRAFT_MAX_CHARS = 20_000;
 /** The longest "where" and "outcome" of a recorded action. */
-export const WHERE_MAX_CHARS = 200;
-export const OUTCOME_MAX_CHARS = 500;
+export const WHERE_MAX_CHARS = 2_000;
+export const OUTCOME_MAX_CHARS = 5_000;
+/** The longest evidence link a step keeps (`StepEvidence.url`). */
+export const EVIDENCE_LINK_MAX_CHARS = RUNBOOK_LINK_MAX_CHARS;
 
 /** A role in a sentence: "a SOC manager", "an incident lead" (`roles.ts`). */
 export { roleWords } from './roles';
@@ -308,7 +318,7 @@ export function AiDraftBox({
             id={fieldId}
             rows={4}
             value={text}
-            maxLength={2_000}
+            maxLength={DRAFT_MAX_CHARS}
             onChange={(event) => onText(event.target.value)}
             className="text-sm"
           />
@@ -783,7 +793,7 @@ export function AddEvidenceLink({
         <Input
           id={id}
           value={value}
-          maxLength={500}
+          maxLength={EVIDENCE_LINK_MAX_CHARS}
           disabled={disabled}
           placeholder="https://… or INC-1234"
           className="h-8 text-sm"

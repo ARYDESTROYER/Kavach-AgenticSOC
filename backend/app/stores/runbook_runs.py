@@ -5,8 +5,8 @@ Storage shape (KV only: no new index, table or migration, #12). Namespace
 
 * ``case:<case_id>``: every run on one case (:class:`app.models.RunbookRun`, at most
   :data:`app.models.MAX_RUNS_PER_CASE`), with live step progress, under the opaque
-  ``runbook_runs_json`` string. At most :data:`RUNBOOK_CASE_DOC_MAX_BYTES` (1 MiB), of
-  which kept lookup tables at most :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` (512 KiB).
+  ``runbook_runs_json`` string. At most :data:`RUNBOOK_CASE_DOC_MAX_BYTES` (10 MiB), of
+  which kept lookup tables at most :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` (5 MiB).
 * ``ledger:<yyyy-mm>``: one compact row per run (:class:`RunbookLedgerRow`), keyed
   on the UTC month the run STARTED, written only on run-level transitions (attach,
   complete, abandon, version switch). At most
@@ -36,11 +36,11 @@ edit, ``409 runbook_conflict``). A write that does not depend on the conflicting
 Evidence budget (§4.10.6): :meth:`RunbookRunStore.record_lookup_result` measures the
 case's lookup evidence before it writes; a re-run of a lookup REPLACES the step's
 earlier automatic result; a result whose table would take the kept lookup tables past
-the 512 KiB budget (or the document past 1 MiB) is stored with its ``table`` dropped
+the 5 MiB budget (or the document past 10 MiB) is stored with its ``table`` dropped
 and the note :data:`EVIDENCE_LIMIT_NOTE` (count, facts and parameters kept), so a case
-document stays under 1 MiB. The budget is measured on the kept TABLES, the only part
+document stays under 10 MiB. The budget is measured on the kept TABLES, the only part
 the drop rule can shed: a result without its table is always stored, and only the
-1 MiB document bound can refuse it, so a case at its evidence limit keeps recording
+10 MiB document bound can refuse it, so a case at its evidence limit keeps recording
 the count and facts of every later lookup.
 
 Demo Mode (SPEC §3.5): runs are Demo-swapped. ``AppState.runbook_runs`` hands out the
@@ -141,14 +141,15 @@ class RunLimitReached(RunbookRunsError):
 
 
 class RunDocumentFull(RunbookRunsError):
-    """A write would take the case document past 1 MiB (``reason="size"``), its kept
-    lookup tables past 512 KiB (``"evidence"``) or a step past
+    """A write would take the case document past 10 MiB (``reason="size"``), its kept
+    lookup tables past 5 MiB (``"evidence"``) or a step past
     :data:`RUNBOOK_STEP_MAX_EVIDENCE` evidence items (``"evidence_count"``).
     :meth:`RunbookRunStore.record_lookup_result` never raises ``"evidence"``: it
     drops the table instead."""
 
     _MESSAGES = {
-        "size": "This case's runbook record has reached its 1 MiB storage limit.",
+        "size": (f"This case's runbook record has reached its "
+                 f"{RUNBOOK_CASE_DOC_MAX_BYTES // (1024 * 1024)} MiB storage limit."),
         "evidence": "This case has reached its evidence limit.",
         "evidence_count": f"A step holds at most {RUNBOOK_STEP_MAX_EVIDENCE} pieces of evidence.",
     }
@@ -348,7 +349,7 @@ def evidence_bytes(runs: Iterable[RunbookRun]) -> int:
 
 
 def lookup_table_bytes(runs: Iterable[RunbookRun]) -> int:
-    """The serialised size of every lookup TABLE a case keeps: what the 512 KiB
+    """The serialised size of every lookup TABLE a case keeps: what the 5 MiB
     lookup-evidence budget (:data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES`) bounds. A lookup
     result without its table is not counted, so it can always be stored."""
     total = 0
@@ -441,7 +442,7 @@ def check_case_runs(runs: list[RunbookRun], case_id: str) -> None:
     run on ``case_id`` and at most one run per runbook (#4), at most
     :data:`RUNBOOK_STEP_MAX_EVIDENCE` evidence items per step and at most
     :data:`RUNBOOK_CASE_EVIDENCE_MAX_BYTES` of kept lookup tables
-    (:class:`RunDocumentFull`). The 1 MiB document bound is checked by the writer on
+    (:class:`RunDocumentFull`). The 10 MiB document bound is checked by the writer on
     the encoded document."""
     if len(runs) > MAX_RUNS_PER_CASE:
         raise RunLimitReached()
@@ -557,7 +558,7 @@ class RunbookRunStore:
         """Read-modify-write one case's runs. ``change`` receives a deep copy of the
         stored runs and returns ``(new_runs, result)``; ``new_runs is None`` is a
         no-op. It may raise a domain error, and nothing is written. Bounds are
-        checked on the new runs (:func:`check_case_runs`) and the 1 MiB document size.
+        checked on the new runs (:func:`check_case_runs`) and the 10 MiB document size.
 
         With ``expected_revision`` (a person's edit made against what they saw), a
         document at another revision is :class:`RunConflict` and never retried.
@@ -603,7 +604,7 @@ class RunbookRunStore:
         ``reason`` set to :data:`EVIDENCE_LIMIT_NOTE` (count, relation, facts and
         parameters kept). A result without a table is not measured against the
         evidence budget, so a case at its evidence limit keeps recording later
-        lookups; only a document that would pass 1 MiB even without the table raises
+        lookups; only a document that would pass 10 MiB even without the table raises
         :class:`RunDocumentFull` (``"size"``). The write does not depend on what
         another writer changed, so a lost race is retried on a fresh read. It never
         changes a step's status or ``revision`` (it changes nothing a person wrote, so

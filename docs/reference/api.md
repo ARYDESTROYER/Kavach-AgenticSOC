@@ -245,7 +245,7 @@ store write appends its own failure row (for example `runbook.publish_failed`). 
 library write answers `409 runbook_demo_readonly` ("Runbooks cannot be edited in Demo
 Mode."). When separate approval is on (`runbooks.require_distinct_approver`), a publisher
 who wrote or edited the version is refused with `403 runbook_distinct_approver`. Other
-codes: `413 runbook_body_too_large`, `422 runbook_invalid` (with the issues), `409
+codes: `413 runbook_body_too_large` (a body over 5 MiB), `422 runbook_invalid` (with the issues), `409
 runbook_state` (a transition that does not apply), `409 runbook_limit`, `503
 runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics and the
 match preview while row-level data scope is on.
@@ -303,7 +303,7 @@ and `cases:read`.
 ### Closing a case with required steps open
 
 The case action route (`POST /api/cases/{case_id}/action`) and the bulk route accept
-`open_steps_reason` (1 to 500 characters; runs of whitespace collapse to one space, and a
+`open_steps_reason` (1 to 5,000 characters; runs of whitespace collapse to one space, and a
 blank value counts as none). A person can always close a case: when its active runbook
 still has required steps open, the first terminal move records
 `case.closed_with_open_steps` with the reason, who closed it and how (`console`, `api`,
@@ -1402,7 +1402,7 @@ supported kinds and material parameters are:
 | Kind | Parameters |
 | --- | --- |
 | `case_reinvestigate` | `case_ids` plus optional `model` |
-| `case_lifecycle` | `case_ids`, canonical lifecycle `action`, its bounded optional action fields, and an optional shared `open_steps_reason` (1 to 500 characters, whitespace collapsed; recorded with `via: "bulk"`). `require_open_steps_reason` is not a parameter here and is refused (`422`) |
+| `case_lifecycle` | `case_ids`, canonical lifecycle `action`, its bounded optional action fields, and an optional shared `open_steps_reason` (1 to 5,000 characters, whitespace collapsed; recorded with `via: "bulk"`). `require_open_steps_reason` is not a parameter here and is refused (`422`) |
 | `case_assign` | `case_ids`, `assignee` |
 | `case_tag` | `case_ids`, one `tag` |
 | `data_export_archive` | optional safe `scopes` |

@@ -708,7 +708,8 @@ def test_runbook_vocabularies_and_reserved_ids() -> None:
         "reindex", "readme", "index",
     }
     assert "entity.ipaddr" not in m.RUNBOOK_TEMPLATE_VALUES and "entity.ip" in m.RUNBOOK_TEMPLATE_VALUES
-    assert (m.RUNBOOK_MAX_STEPS, m.MAX_OPERATOR_RUNBOOKS, m.MAX_RUNBOOK_VERSIONS, m.MAX_RUNS_PER_CASE) == (40, 200, 100, 5)
+    # Round 17 raised the step limit tenfold; the library's capacity stays.
+    assert (m.RUNBOOK_MAX_STEPS, m.MAX_OPERATOR_RUNBOOKS, m.MAX_RUNBOOK_VERSIONS, m.MAX_RUNS_PER_CASE) == (400, 200, 100, 5)
     for label in m.PHASE_LABELS.values():
         assert "\u2014" not in label and "playbook" not in label.lower()
 
@@ -898,11 +899,11 @@ def test_runbook_request_bodies_accept_the_documented_shapes() -> None:
         ("RunbookDraftBody", {"definition": None}),  # expected_revision is required
         ("RunbookStepUpdate", {"status": "done"}),
         ("RunbookStepUpdate", {"expected_revision": 1, "status": "waiting"}),
-        ("RunbookStepUpdate", {"expected_revision": 1, "note": "n" * 4_001}),
-        ("RunbookStepUpdate", {"expected_revision": 1, "reason": "r" * 501}),
+        ("RunbookStepUpdate", {"expected_revision": 1, "note": "n" * 40_001}),
+        ("RunbookStepUpdate", {"expected_revision": 1, "reason": "r" * 5_001}),
         ("StepApprovalBody", {"decision": "maybe"}),
         ("StepDraftConfirmBody", {"text": ""}),
-        ("StepDraftConfirmBody", {"text": "t" * 2_001}),
+        ("StepDraftConfirmBody", {"text": "t" * 20_001}),
         ("RunAbandonBody", {"reason": ""}),
         ("RunbookProgressBody", {"case_ids": [f"c{i}" for i in range(101)]}),
         ("RunbookProgressBody", {"case_ids": ["c" * 10_000]}),  # an id becomes part of a store key
@@ -915,7 +916,7 @@ def test_runbook_request_bodies_accept_the_documented_shapes() -> None:
         ("RunbookPublishBody", {"version": 5, "expected_revision": 3, "content_hash": "A" * 64}),
         ("RunbookAttachBody", {"runbook_id": ""}),
         ("StepActionRecordInput", {"performed_at": "t" * 65}),
-        ("RunbookLookupTestBody", {"lookup": {"tool": "log_stats", "filter": {f"f{i}": "v" * 100 for i in range(400)}},
+        ("RunbookLookupTestBody", {"lookup": {"tool": "log_stats", "filter": {f"f{i}": "v" * 1_000 for i in range(400)}},
                                    "case_id": "case-1"}),
     ],
 )
@@ -925,14 +926,18 @@ def test_runbook_request_bodies_enforce_their_bounds(model: str, data: dict) -> 
 
 
 def test_an_oversized_definition_is_refused_before_content_validation() -> None:
+    # Round 17: the transport bound is 2,621,440 characters (it was 262,144).
     defn = _definition().model_dump(mode="json")
-    defn["steps"] = [dict(defn["steps"][0], id=f"s{i}", instructions="i" * 2_000) for i in range(200)]
+    defn["steps"] = [dict(defn["steps"][0], id=f"s{i}", instructions="i" * 20_000) for i in range(200)]
     for model, extra in (("RunbookSourceBody", {}), ("RunbookDraftBody", {"expected_revision": 1})):
-        with pytest.raises(ValidationError, match="larger than"):
+        with pytest.raises(ValidationError, match="larger than 2,621,440 characters"):
             getattr(m, model).model_validate({"definition": defn, **extra})
-    # A realistic overrun (41 long steps) still reaches validate_runbook as issues.
-    defn["steps"] = defn["steps"][:41]
-    assert len(m.RunbookSourceBody.model_validate({"definition": defn}).definition.steps) == 41
+    # A realistic overrun (401 steps, or 40 steps of the longest instructions) still
+    # reaches validate_runbook as issues.
+    short = [dict(defn["steps"][0], id=f"t{i}", instructions="Look.") for i in range(401)]
+    assert len(m.RunbookSourceBody.model_validate({"definition": dict(defn, steps=short)}).definition.steps) == 401
+    defn["steps"] = defn["steps"][:40]
+    assert len(m.RunbookSourceBody.model_validate({"definition": defn}).definition.steps) == 40
 
 
 _REQUEST_BODIES = (
@@ -973,7 +978,7 @@ def test_the_old_runbook_write_shape_is_recognisable_after_validation() -> None:
     ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,<b>x</b>", "http://tickets.example/1",
      "HTTPS ://tickets.example", "https://", "https:///path", "//tickets.example/1", "/cases/1",
      "https://tickets.example/a b", 'https://tickets.example/"onmouseover=x', "https://t.example/\x00",
-     "vbscript:msgbox(1)", "https://" + "a" * 500],
+     "vbscript:msgbox(1)", "https://" + "a" * 5_000],
 )
 def test_evidence_links_are_https_only(url: str) -> None:
     with pytest.raises(ValidationError):
@@ -981,6 +986,17 @@ def test_evidence_links_are_https_only(url: str) -> None:
     # A stored row that somehow holds one reads as no link (the label still shows).
     stored = m.StepEvidence(kind="link", url=url, label="Ticket")
     assert stored.url is None and stored.label == "Ticket"
+
+
+def test_evidence_links_of_5000_characters_are_kept() -> None:
+    # Round 17: an evidence link holds 5,000 characters (it held 500); a label 1,200.
+    longest = "https://tickets.example/" + "a" * (5_000 - len("https://tickets.example/"))
+    assert m.StepEvidenceLinkInput(url=longest).url == longest
+    with pytest.raises(ValidationError, match="at most 5,000 characters"):
+        m.StepEvidenceLinkInput(url=longest + "a")
+    assert m.StepEvidenceLinkInput(kind="ticket", label="L" * 1_200).label == "L" * 1_200
+    with pytest.raises(ValidationError):
+        m.StepEvidenceLinkInput(kind="ticket", label="L" * 1_201)
 
 
 def test_evidence_links_keep_a_valid_https_url() -> None:

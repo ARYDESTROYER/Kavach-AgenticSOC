@@ -132,6 +132,13 @@ function LookupLine({ step, values }: { step: RunbookStep; values: CaseValues | 
 /** Shown in place of the meter for a fallback (`applies_when.always`) runbook. */
 export const FALLBACK_GUIDANCE_TEXT = 'A fallback is a checklist for people: the investigator is never given it as guidance.';
 
+/**
+ * Under the meter when the guidance is over its budget. Such a version can be published
+ * for people (Round 17); the investigator is not given it at all, never a cut copy.
+ */
+export const OVER_BUDGET_GUIDANCE_TEXT =
+  'Over the budget: people can run this version, but the investigator is not given it. To guide the investigator, shorten the focus, escalate and benign lines of the Triage and Investigate steps.';
+
 export function GuidanceMeter({
   guidance,
   fallback = false,
@@ -166,7 +173,7 @@ export function GuidanceMeter({
       </div>
       <p className="text-xs text-muted-foreground">
         {over
-          ? 'Over the budget: shorten the focus, escalate and benign lines of the Triage and Investigate steps before publishing.'
+          ? OVER_BUDGET_GUIDANCE_TEXT
           : 'The investigator reads the title, summary, use when, and the focus, escalate and benign lines of the Triage and Investigate steps. Instructions are for people only.'}
       </p>
     </div>

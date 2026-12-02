@@ -1757,7 +1757,7 @@ export function RunbookEditor({
               <Textarea
                 id="runbook-reject-reason"
                 rows={3}
-                maxLength={500}
+                maxLength={RUNBOOK_LIMITS.reason}
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
               />

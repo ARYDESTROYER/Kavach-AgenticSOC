@@ -26,6 +26,9 @@ export interface ActionDraft {
 
 const EMPTY_ACTION: ActionDraft = { where: '', outcome: '', performedAt: '' };
 
+/** The longest ticket reference a step keeps (`StepEvidence.label`, `RUNBOOK_EVIDENCE_MAX_LABEL_CHARS`). */
+export const EVIDENCE_LABEL_MAX_CHARS = 1_200;
+
 /** A `datetime-local` value (the viewer's zone) as a UTC ISO string, or undefined. */
 export function localInputToIso(value: string): string | undefined {
   const text = value.trim();
@@ -275,7 +278,7 @@ export function useStepEditor(step: RunbookStep, state: StepState): StepEditor {
       const text = value.trim();
       if (!text) return null;
       const isLink = /^https:\/\//i.test(text);
-      const evidence_link = isLink ? { kind: 'link' as const, url: text } : { kind: 'ticket' as const, label: text.slice(0, 120) };
+      const evidence_link = isLink ? { kind: 'link' as const, url: text } : { kind: 'ticket' as const, label: text.slice(0, EVIDENCE_LABEL_MAX_CHARS) };
       return ctx.updateStep(step.id, revision, { evidence_link });
     },
     [ctx, revision, step.id],

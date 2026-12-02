@@ -16,7 +16,7 @@ import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 /** The longest link the model stores (`RUNBOOK_EVIDENCE_MAX_URL_CHARS`). */
-export const RUNBOOK_LINK_MAX_CHARS = 500;
+export const RUNBOOK_LINK_MAX_CHARS = 5_000;
 
 // eslint-disable-next-line no-control-regex -- exactly the characters a URL parser strips or splits on
 const UNSAFE_CHARS = /[\u0000-\u0020\u007f-\u009f\u00a0\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u2064\u3000\ufeff\\]/;

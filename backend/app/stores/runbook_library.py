@@ -9,7 +9,7 @@ Storage shape (KV only: no new index, table or migration, #12). Namespace
   ``runbook_index_json``. Listing the library reads only this document.
 * ``rb:<id>``: every version of one operator runbook (:class:`StoredRunbook`: the
   definitions, their Markdown sources and metadata), one opaque string under
-  ``runbook_doc_json``, at most :data:`RUNBOOK_DOC_MAX_BYTES` (2 MiB) and
+  ``runbook_doc_json``, at most :data:`RUNBOOK_DOC_MAX_BYTES` (20 MiB) and
   :data:`app.models.MAX_RUNBOOK_VERSIONS` versions.
 * ``migration``: the migration marker (:class:`RunbookMigrationMarker`, §4.10.17)
   under ``runbook_migration_json``.
@@ -99,8 +99,12 @@ from ..utils import iso_now
 
 logger = logging.getLogger("tlsoc.stores.runbook_library")
 
-#: The bound of one runbook document (every version, definitions and sources).
-RUNBOOK_DOC_MAX_BYTES = 2 * 1024 * 1024
+#: The bound of one runbook document (every version, definitions and sources). Round
+#: 17 raised it tenfold with the content limits (a version of the largest runbook is
+#: about 1.4 MiB as stored), so a runbook keeps as many full-size versions as before.
+#: It stays far inside every backend's single-document bound (Elasticsearch's 100 MB
+#: request default; the SQL KV value is JSON text).
+RUNBOOK_DOC_MAX_BYTES = 20 * 1024 * 1024
 #: How often a write that does not depend on what changed is retried on a lost race.
 CAS_RETRIES = 3
 _SCHEMA_VERSION = 1
@@ -159,12 +163,12 @@ class RunbookConflict(RunbookStoreError):
 
 class RunbookLimitReached(RunbookStoreError):
     """A bound of SPEC §4.10.5 (``409 runbook_limit``): ``kind`` is ``"runbooks"``
-    (200 operator runbooks), ``"versions"`` (100 per runbook) or ``"size"`` (2 MiB)."""
+    (200 operator runbooks), ``"versions"`` (100 per runbook) or ``"size"`` (20 MiB)."""
 
     _MESSAGES = {
         "runbooks": f"The library already holds {MAX_OPERATOR_RUNBOOKS} runbooks, the limit.",
         "versions": f"This runbook already has {MAX_RUNBOOK_VERSIONS} versions, the limit.",
-        "size": "This runbook's history has reached the 2 MiB storage limit.",
+        "size": f"This runbook's history has reached the {RUNBOOK_DOC_MAX_BYTES // (1024 * 1024)} MiB storage limit.",
     }
 
     def __init__(self, kind: str) -> None:

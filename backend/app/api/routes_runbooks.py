@@ -363,7 +363,7 @@ def _target(runbook_id: str, label: str = "") -> AuditTarget:
 
 
 def _check_document(planned: Any) -> None:
-    """The storage bounds a write would hit (100 versions, 2 MiB, the stored-document
+    """The storage bounds a write would hit (100 versions, 20 MiB, the stored-document
     invariants), checked as a pre-check so a refusal writes no audit row (SPEC §3.6)."""
     import json
 

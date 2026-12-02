@@ -12,9 +12,16 @@ vi.mock('@/lib/api-runbooks', () => ({ testRunbookLookup: mocks.testRunbookLooku
 import type { RunbookDefinition } from '@/lib/types-runbooks';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import { AnalystPreview, FALLBACK_GUIDANCE_TEXT, FILL_FAILED_TEXT, fillAnnouncement } from '../AnalystPreview';
+import {
+  AnalystPreview,
+  FALLBACK_GUIDANCE_TEXT,
+  FILL_FAILED_TEXT,
+  OVER_BUDGET_GUIDANCE_TEXT,
+  fillAnnouncement,
+} from '../AnalystPreview';
 import { AppliesWhenEditor, MATCHING_HELP } from '../AppliesWhenEditor';
 import { addStep, changeKind, placeIssues, updateStep } from '../draft';
+import { DetailsForm } from '../DetailsForm';
 import { GovernanceStrip } from '../GovernanceStrip';
 import { issueLine } from '../IssuesSummary';
 import { MatchResults } from '../MatchPanel';
@@ -199,6 +206,26 @@ describe('the Lookup step form', () => {
   });
 });
 
+describe('the runbook details form', () => {
+  it('counts every text field against its Round 17 limit and keeps the title at 120', () => {
+    const defn = {
+      ...makeDefinition(),
+      title: 'T'.repeat(120),
+      summary: 's'.repeat(2_800),
+      use_when: 'u'.repeat(5_000),
+      prerequisites: 'p'.repeat(5_001),
+      owner: 'o'.repeat(1_200),
+    };
+    wrap(<DetailsForm defn={defn} readOnly={false} isNew={false} issues={[]} onChange={vi.fn()} onTouch={vi.fn()} />);
+    expect(screen.getByText('120 of 120')).toBeInTheDocument();
+    expect(screen.getByText('2,800 of 2,800')).toBeInTheDocument();
+    expect(screen.getByText('5,000 of 5,000')).toBeInTheDocument();
+    expect(screen.getByText('1,200 of 1,200')).toBeInTheDocument();
+    // One over reads as over (the server refuses it when it is published).
+    expect(screen.getByText('5,001 of 5,000')).toHaveClass('text-critical-text');
+  });
+});
+
 describe('the Decision step form', () => {
   it('adds options up to six and lets an option skip a later step', () => {
     let defn = makeDefinition();
@@ -217,6 +244,39 @@ describe('the Decision step form', () => {
     next = onChange.mock.calls.at(-1)?.[0] as RunbookDefinition;
     expect(next.steps.find((s) => s.id === decision.id)?.options[0].marks_not_applicable).toEqual([later.id]);
     expect(screen.getByRole('button', { name: 'Remove option 1' })).toBeDisabled();
+  });
+
+  it('adds options up to sixty (Round 17: it was six)', () => {
+    const defn = makeDefinition();
+    const decision = defn.steps.find((s) => s.kind === 'decision')!;
+    const options = Array.from({ length: 59 }, (_, i) => ({ id: `o${i}`, label: `Option ${i}`, marks_not_applicable: [] }));
+    const full = { ...decision, options };
+    const onChange = vi.fn();
+    const { unmount } = wrap(
+      <StepForm defn={defn} step={full} number={2} readOnly={false} issues={[]} onChange={onChange} onTouch={vi.fn()} canTest={false} testCases={[]} />,
+    );
+    const add = screen.getByRole('button', { name: 'Add option' });
+    expect(add).toBeEnabled();
+    fireEvent.click(add);
+    expect((onChange.mock.calls.at(-1)?.[0] as RunbookDefinition).steps.find((s) => s.id === decision.id)?.options).toHaveLength(60);
+    unmount();
+    wrap(
+      <StepForm defn={defn} step={{ ...decision, options: [...options, { id: 'o59', label: 'Option 59', marks_not_applicable: [] }] }} number={2} readOnly={false} issues={[]} onChange={vi.fn()} onTouch={vi.fn()} canTest={false} testCases={[]} />,
+    );
+    expect(screen.getByRole('button', { name: 'Add option' })).toBeDisabled();
+  });
+
+  it('counts the longer guidance and instructions against their new limits', () => {
+    const defn = makeDefinition();
+    const check = defn.steps.find((s) => s.kind === 'check')!;
+    const step = { ...check, focus: 'f'.repeat(3_000), instructions: 'i'.repeat(20_000), title: 'Q'.repeat(160) };
+    wrap(
+      <StepForm defn={defn} step={step} number={1} readOnly={false} issues={[]} onChange={vi.fn()} onTouch={vi.fn()} canTest={false} testCases={[]} />,
+    );
+    expect(screen.getByText('3,000 of 3,000')).toBeInTheDocument();
+    expect(screen.getByText('20,000 of 20,000')).toBeInTheDocument();
+    // The step's title keeps its limit.
+    expect(screen.getByText('160 of 160')).toBeInTheDocument();
   });
 });
 
@@ -367,10 +427,13 @@ describe('Preview as analyst', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('marks guidance over the budget', () => {
+  it('marks guidance over the budget and says people can still run it (Round 17)', () => {
     wrap(<AnalystPreview defn={makeDefinition()} cases={[]} guidance={{ chars: 3_200, budget: 3_000 }} />);
     expect(screen.getByRole('meter', { name: 'Investigator guidance length' })).toHaveAttribute('aria-valuetext', '3,200 of 3,000 characters');
-    expect(screen.getByText(/Over the budget/)).toBeInTheDocument();
+    expect(screen.getByText(OVER_BUDGET_GUIDANCE_TEXT)).toBeInTheDocument();
+    // A version over the budget can be published for people; the investigator is not given it.
+    expect(OVER_BUDGET_GUIDANCE_TEXT).toMatch(/^Over the budget: people can run this version, but the investigator is not given it\./);
+    expect(OVER_BUDGET_GUIDANCE_TEXT).not.toMatch(/before publishing/);
   });
 
   it('says a fallback runbook is never given to the investigator instead of measuring it', () => {

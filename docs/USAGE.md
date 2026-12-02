@@ -644,7 +644,7 @@ The body may carry `status` (for `set_status`), `disposition` (for
 `status_reason`
 on `hold` / `resolve` / `set_status`), and the existing `resolution` / `assignee` /
 `priority` / `tags`. Since Round 14 a terminal action also takes `open_steps_reason` (why
-the case closes with a required runbook step still open; 1 to 500 characters, whitespace
+the case closes with a required runbook step still open; 1 to 5,000 characters, whitespace
 collapsed) and `require_open_steps_reason` (ask the server to refuse with
 `409 runbook_steps_open`, naming the open steps, when that reason is missing). The
 Console's close dialog sends both; an API client that sends neither still closes, and the
@@ -1391,7 +1391,7 @@ attaches another Published runbook by hand (`POST /api/cases/{case_id}/runbooks`
 changes the verdict, and never changes `AutoClosePolicy`. Automatic closes never look at
 runbook steps. Closing a case by hand with a required step still open asks for a reason in
 the close dialog and never blocks the close: the action route takes `open_steps_reason`
-(1 to 500 characters, whitespace collapsed), and a client that sends
+(1 to 5,000 characters, whitespace collapsed), and a client that sends
 `require_open_steps_reason: true` without one receives `409 runbook_steps_open` naming the
 open steps. A bulk close carries the same reason through the `case_lifecycle` job.
 

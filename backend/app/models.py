@@ -5414,29 +5414,40 @@ RUNBOOK_TEMPLATE_VALUES: tuple[str, ...] = (
 RUNBOOK_DEFAULT_LOOKUP_WINDOW = "case_first_seen-1h..case_last_seen+1h"
 
 # Content limits ``validate_runbook`` enforces (SPEC §4.10.2, §4.10.5, §4.10.7).
-RUNBOOK_MAX_TITLE_CHARS = 120
-RUNBOOK_MAX_SUMMARY_CHARS = 280
-RUNBOOK_MAX_USE_WHEN_CHARS = 500
-RUNBOOK_MAX_PREREQUISITES_CHARS = 500
+#
+# Round 17 raised every field limit tenfold, and every count of a runbook's own
+# content with it, except the titles: the runbook's title and a step's title keep
+# their limits. What stays as it was, and why: the phases (a fixed vocabulary of six,
+# each used once), the fewest decision options (a minimum), the statuses (eight case
+# statuses, each listed once), the identifier grammars (ids, techniques, source ids,
+# roles), the numeric ranges (priority, review cadence, target minutes, minimum
+# events), the lookup execution bounds (filters, group by, window, rows: what one
+# lookup asks of a log source) and the library's capacity (runbooks, versions, runs
+# per case). The investigator's 3,000-character budget is not a field limit either
+# (``engine.runbook_model.MAX_RUNBOOK_PROMPT_CHARS``).
+RUNBOOK_MAX_TITLE_CHARS = 120                  # unchanged in Round 17: the title
+RUNBOOK_MAX_SUMMARY_CHARS = 2_800
+RUNBOOK_MAX_USE_WHEN_CHARS = 5_000
+RUNBOOK_MAX_PREREQUISITES_CHARS = 5_000
 RUNBOOK_MAX_PHASES = 6
-RUNBOOK_MAX_STEPS = 40
-RUNBOOK_MAX_RETRIEVAL_QUERIES = 5
-RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS = 200
-RUNBOOK_MAX_REFERENCES = 10
-RUNBOOK_MAX_SOURCE_BYTES = 65_536
-RUNBOOK_STEP_MAX_TITLE_CHARS = 160
-RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS = 2_000
-RUNBOOK_STEP_MAX_GUIDANCE_CHARS = 300          # focus, escalate_if, benign_if
+RUNBOOK_MAX_STEPS = 400
+RUNBOOK_MAX_RETRIEVAL_QUERIES = 50
+RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS = 2_000
+RUNBOOK_MAX_REFERENCES = 100
+RUNBOOK_MAX_SOURCE_BYTES = 655_360             # 640 KiB
+RUNBOOK_STEP_MAX_TITLE_CHARS = 160             # unchanged in Round 17: a step's title
+RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS = 20_000
+RUNBOOK_STEP_MAX_GUIDANCE_CHARS = 3_000        # focus, escalate_if, benign_if
 RUNBOOK_DECISION_MIN_OPTIONS = 2
-RUNBOOK_DECISION_MAX_OPTIONS = 6
-RUNBOOK_DECISION_MAX_LABEL_CHARS = 80
-RUNBOOK_APPLIES_MAX_RULES = 50
-RUNBOOK_APPLIES_MAX_RULE_CHARS = 256
-RUNBOOK_APPLIES_MAX_MITRE = 50
-RUNBOOK_APPLIES_MAX_SOURCES = 20
+RUNBOOK_DECISION_MAX_OPTIONS = 60
+RUNBOOK_DECISION_MAX_LABEL_CHARS = 800
+RUNBOOK_APPLIES_MAX_RULES = 500
+RUNBOOK_APPLIES_MAX_RULE_CHARS = 2_560
+RUNBOOK_APPLIES_MAX_MITRE = 500
+RUNBOOK_APPLIES_MAX_SOURCES = 200
 RUNBOOK_APPLIES_MAX_STATUSES = 10
-RUNBOOK_APPLIES_MAX_TAGS = 20
-RUNBOOK_APPLIES_MAX_TAG_CHARS = 64
+RUNBOOK_APPLIES_MAX_TAGS = 200
+RUNBOOK_APPLIES_MAX_TAG_CHARS = 640
 RUNBOOK_LOOKUP_MAX_FILTERS = 8
 RUNBOOK_LOOKUP_MAX_GROUP_BY = 2
 RUNBOOK_LOOKUP_MAX_WINDOW_DAYS = 30
@@ -5558,16 +5569,22 @@ RUNBOOK_LOOKUP_MAX_FACTS = 8
 RUNBOOK_LOOKUP_TABLE_MAX_COLUMNS = 6
 RUNBOOK_LOOKUP_TABLE_MAX_ROWS = 20
 RUNBOOK_LOOKUP_TABLE_MAX_CELL_CHARS = 200
-RUNBOOK_STEP_MAX_NOTE_CHARS = 4_000
-RUNBOOK_STEP_MAX_REASON_CHARS = 500
-RUNBOOK_STEP_MAX_EVIDENCE = 10
-RUNBOOK_EVIDENCE_MAX_URL_CHARS = 500
-RUNBOOK_EVIDENCE_MAX_LABEL_CHARS = 120
-RUNBOOK_ACTION_MAX_WHERE_CHARS = 200
-RUNBOOK_ACTION_MAX_OUTCOME_CHARS = 500
-RUNBOOK_AI_DRAFT_MAX_CHARS = 2_000
-RUNBOOK_CASE_DOC_MAX_BYTES = 1_048_576
-RUNBOOK_CASE_EVIDENCE_MAX_BYTES = 524_288
+# What a person writes on a run (Round 17: tenfold). The lookup result shape above is
+# written by code and stays as it was.
+RUNBOOK_STEP_MAX_NOTE_CHARS = 40_000
+RUNBOOK_STEP_MAX_REASON_CHARS = 5_000
+RUNBOOK_STEP_MAX_EVIDENCE = 100
+RUNBOOK_EVIDENCE_MAX_URL_CHARS = 5_000
+RUNBOOK_EVIDENCE_MAX_LABEL_CHARS = 1_200
+RUNBOOK_ACTION_MAX_WHERE_CHARS = 2_000
+RUNBOOK_ACTION_MAX_OUTCOME_CHARS = 5_000
+RUNBOOK_AI_DRAFT_MAX_CHARS = 20_000
+# The storage bounds of a case's runs (Round 17: tenfold with the content they hold,
+# so a case still takes five runs of the largest runbook). The ledger month keeps its
+# bound: its rows hold ids, counts and durations, never text a person writes, and the
+# largest row (400 steps) is about 60 KB.
+RUNBOOK_CASE_DOC_MAX_BYTES = 10_485_760        # 10 MiB
+RUNBOOK_CASE_EVIDENCE_MAX_BYTES = 5_242_880    # 5 MiB
 RUNBOOK_LEDGER_MONTH_MAX_BYTES = 524_288
 RUNBOOK_LEDGER_MONTHS_KEPT = 13
 #: Characters an https link may never contain: whitespace, controls, the quote and
@@ -5626,7 +5643,7 @@ class LookupResult(BaseModel):
 
 class StepEvidence(BaseModel):
     """One piece of evidence on a step: a stored lookup result, an https link or a
-    ticket reference (``url`` at most 500, ``label`` at most 120 characters).
+    ticket reference (``url`` at most 5,000, ``label`` at most 1,200 characters).
 
     ``url`` is https only (:func:`https_url`). A stored value that is not a safe https
     link reads as ``None`` (the label still shows), so a row written before this rule,
@@ -5644,13 +5661,13 @@ class StepEvidence(BaseModel):
 
 
 class StepState(BaseModel):
-    """The live state of one step in a run. ``note`` is plain text (at most 4,000);
-    ``reason`` (1 to 500) is required for ``not_applicable`` and ``blocked``.
+    """The live state of one step in a run. ``note`` is plain text (at most 40,000);
+    ``reason`` (1 to 5,000) is required for ``not_applicable`` and ``blocked``.
 
     The dict-valued fields have fixed shapes (the TypeScript mirror types them):
     ``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,
     performed_at, where, outcome}``; ``approval`` ``{required_role, status:
-    pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 2,000,
+    pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 20,000,
     created_at, model, usage_id, confirmed}``. An AI draft is never part of the case
     until a person confirms it, and the AI never sets a status (§4.10.10)."""
 
@@ -6175,17 +6192,18 @@ class RunbookStepsOpenDetail(BaseModel):
 # as :class:`RunbookSourceBody` with ``content`` set, which the route answers with
 # ``410 runbooks_moved`` (E14).
 # --------------------------------------------------------------------------- #
-#: A transport bound well above the 64 KiB content limit, so an oversized source is
+#: A transport bound well above the 640 KiB content limit, so an oversized source is
 #: reported as an issue, not refused by the framework.
-RUNBOOK_SOURCE_TRANSPORT_MAX_CHARS = 262_144
+RUNBOOK_SOURCE_TRANSPORT_MAX_CHARS = 2_621_440
 #: The same bound for a structured definition, measured as its JSON text: well above
-#: what ``validate_runbook``'s own limits allow (40 steps of at most about 3,000
-#: characters each), so a realistic overrun is still reported as issues, while an
-#: arbitrarily large body never reaches model or content validation.
-RUNBOOK_DEFINITION_TRANSPORT_MAX_CHARS = 262_144
-#: A lookup template in ``POST /api/runbooks/lookup-test`` (at most 8 filters).
-RUNBOOK_LOOKUP_TRANSPORT_MAX_CHARS = 16_384
-RUNBOOK_NOTE_MAX_CHARS = 500
+#: what ``validate_runbook``'s own limits allow (whose Markdown form is at most 640
+#: KiB), so a realistic overrun is still reported as issues, while an arbitrarily
+#: large body never reaches model or content validation.
+RUNBOOK_DEFINITION_TRANSPORT_MAX_CHARS = 2_621_440
+#: A lookup template in ``POST /api/runbooks/lookup-test`` (at most 8 filters of at
+#: most 2,560 characters each).
+RUNBOOK_LOOKUP_TRANSPORT_MAX_CHARS = 163_840
+RUNBOOK_NOTE_MAX_CHARS = 5_000
 RUNBOOK_PROGRESS_MAX_CASES = 100
 RUNBOOK_CASE_ID_MAX_CHARS = 128
 RUNBOOK_ID_MAX_CHARS = 64
@@ -6325,7 +6343,7 @@ class StepEvidenceLinkInput(_RunbookRequest):
             return None
         url = https_url(value)
         if url is None:
-            raise ValueError("Use an https link of at most 500 characters.")
+            raise ValueError(f"Use an https link of at most {RUNBOOK_EVIDENCE_MAX_URL_CHARS:,} characters.")
         return url
 
 
@@ -6392,5 +6410,6 @@ class RunbookLookupTestBody(_RunbookRequest):
         return _within_transport_bound(value, RUNBOOK_LOOKUP_TRANSPORT_MAX_CHARS, "The lookup")
 
 
-#: §4.10.15 ``open_steps_reason`` on every human terminal transition (D34).
-OPEN_STEPS_REASON_MAX_CHARS = 500
+#: §4.10.15 ``open_steps_reason`` on every human terminal transition (D34); Round 17
+#: raised it tenfold with the runbook's other reasons.
+OPEN_STEPS_REASON_MAX_CHARS = 5_000

@@ -149,8 +149,11 @@ METRICS_MAX_RECENT_RUNS = 10
 RUNS_30D_DAYS = 30
 #: A request body larger than this is refused with ``413 runbook_body_too_large``
 #: before it is parsed (the route class of ``api/routes_runbooks.py`` stops reading at
-#: the bound): the transport bounds of the bodies are 256 KiB of source or definition.
-RUNBOOK_BODY_MAX_BYTES = 512 * 1024
+#: the bound): the transport bounds of the bodies are 2,560 Ki characters of source or
+#: definition, and this is twice that in bytes, so a source within its transport bound
+#: passes however many of its characters JSON escapes (Round 17: tenfold, with the
+#: content limits). The Web UI's nginx gives the ``/api/runbooks`` paths the same bound.
+RUNBOOK_BODY_MAX_BYTES = 5 * 1024 * 1024
 #: The case scan page size for the metrics read.
 _SCAN_PAGE = 1000
 #: Past this many cases the metrics fold runs in a worker thread.
@@ -174,8 +177,7 @@ class CatalogError(Exception):
     """A refusal with its HTTP status, stable ``code`` and plain ``message``.
 
     ``extra`` is merged into the response detail (``issues`` for ``runbook_invalid``,
-    ``length`` for ``runbook_prompt_budget``, ``revision`` and ``latest`` for
-    ``runbook_conflict``)."""
+    ``revision`` and ``latest`` for ``runbook_conflict``)."""
 
     def __init__(self, status: int, code: str, message: str, **extra: Any) -> None:
         super().__init__(message)
@@ -230,14 +232,6 @@ def issues_error(issues: list[RunbookIssue], defn: RunbookDefinition | None, ver
     if code == "runbook_id_reserved":
         reserved = next((i for i in issues if i.path == "id"), issues[0])
         return CatalogError(422, code, reserved.message, issues=items)
-    if code == "runbook_prompt_budget" and defn is not None:
-        length = prompt_chars(defn, version)
-        return CatalogError(
-            422, code,
-            f"The investigator guidance is {length:,} characters; the limit is "
-            f"{MAX_RUNBOOK_PROMPT_CHARS:,}. Shorten it before publishing.",
-            length=length, budget=MAX_RUNBOOK_PROMPT_CHARS, issues=items,
-        )
     return invalid(issues)
 
 
@@ -742,10 +736,10 @@ def validation_origin(defn: RunbookDefinition) -> ViewerOrigin:
 
 def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[RunbookIssue]:
     """The issues that stop a DRAFT from being stored: its identity (a missing,
-    reserved, built-in or malformed id), its size and the 40-step limit (SPEC
+    reserved, built-in or malformed id), its size and the 400-step limit (SPEC
     §4.10.5). Every other content problem is allowed in a draft (the editor lists it)
     and blocks only submit and publish."""
-    issues = validate_runbook(defn, origin=origin, check_prompt_budget=False)
+    issues = validate_runbook(defn, origin=origin)
     return [
         i for i in issues
         if i.path == "id" or i.code == ISSUE_SOURCE_SIZE or (i.path == "steps" and i.code == ISSUE_TOO_MANY)
@@ -755,7 +749,9 @@ def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[Runbo
 def validation(defn: RunbookDefinition, parse_issues: Iterable[RunbookIssue] = (),
                *, origin: str = "operator", version: int | None = None) -> RunbookValidation:
     """``POST /api/runbooks/validate``: every issue (the parser's first) and the
-    investigator guidance length against its budget. Nothing is written."""
+    investigator guidance length against its budget (a measure for the editor's meter,
+    never an issue: a version over the budget can be published for people, and the
+    investigator is not given it). Nothing is written."""
     issues = [*parse_issues, *validate_runbook(defn, origin=origin, version=version)]
     return RunbookValidation(issues=issues, prompt_chars=prompt_chars(defn, version),
                              prompt_budget=MAX_RUNBOOK_PROMPT_CHARS)
@@ -941,8 +937,9 @@ def t_publish(doc: Any, number: int, *, actor: str, now: str, expected_hash: str
     ``expected_hash`` names other text than the stored version (``runbook_conflict``),
     when a second approver is required and the publisher wrote any of the version
     (``runbook_distinct_approver``, :func:`version_editors`), and when the version has
-    any validation issue (``runbook_invalid``, ``runbook_prompt_budget``): only valid,
-    reviewed text is ever trusted (#9). The previous live version becomes
+    any validation issue (``runbook_invalid``): only valid, reviewed text is ever
+    trusted (#9). A version over the investigator's budget can be published (Round
+    17): people run it, and the investigator is not given it (``over_budget``). The previous live version becomes
     ``superseded``; a retired one is superseded too (publishing un-retires the
     runbook). Publishing counts as a review: the next review falls due
     ``review_every_days`` from now."""

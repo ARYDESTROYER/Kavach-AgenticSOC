@@ -188,7 +188,8 @@ def test_an_unreadable_library_means_no_runbook() -> None:
 
 
 def test_an_over_budget_rendering_is_named_but_never_sent_or_truncated() -> None:
-    # Publishing refuses such a version; this is the defence behind it.
+    # Since Round 17 such a version can be published for people; the investigator is
+    # never given it, neither whole nor cut.
     long_focus = "word " * 59 + "end."
     steps = [
         RunbookStep(id=f"s{i}", phase="triage", kind="check", title=f"Question {i}?", focus=long_focus)

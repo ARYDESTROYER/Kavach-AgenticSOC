@@ -56,7 +56,7 @@ Every step is one of five kinds:
 |---|---|---|
 | Check | A person verifies something, written as the question it answers | Status, a note and an optional link; "Escalate if" and "Benign if" are shown as a pair |
 | Lookup | The suite runs a read-only query | The result, labelled "Collected automatically", with its parameters and when it ran |
-| Decision | A person picks one of two to six options | The option, who and when; an option can mark later steps Not applicable |
+| Decision | A person picks one of two to sixty options | The option, who and when; an option can mark later steps Not applicable |
 | Action | A person acts in another system | Who, when, where and the outcome; Agentic SOC does not run the action |
 | Record | A person notifies, documents or hands off | As for an action; Agentic SOC does not send anything |
 
@@ -131,8 +131,9 @@ has three views of the same runbook:
   starts. **Fill with** a recent matching case resolves the lookup values from that case (a
   screen reader hears when they arrive and which values the case does not have), and
   the meter shows the investigator guidance against its budget, for example "Investigator
-  guidance: 2,140 of 3,000 characters". A fallback runbook shows no meter: it is a
-  checklist for people and the investigator is never given it as guidance.
+  guidance: 2,140 of 3,000 characters". A version over it can be published, but the
+  investigator is not given it. A fallback runbook shows no meter: it is a checklist for
+  people and the investigator is never given it as guidance.
 - **Source** shows the Markdown. Chips and front matter are the same fields; edit either, and
   the outline follows as you type.
 
@@ -182,6 +183,43 @@ elsewhere add nothing. Done and Escape return you to the condition's chip you op
 from, or to **Add condition**; a click on another field leaves you in that field.
 Without `runbooks:manage`, `#/runbooks?id=new` says you cannot create runbooks instead of
 opening an empty draft.
+
+### Limits
+
+Every field has a limit, which the editor counts as you type and the server checks when you
+save. A draft may run over a field's limit, though never over the number of steps or the size
+of the Markdown file; only a version within every limit can be published.
+
+| What | Limit |
+|---|---|
+| Title | 120 characters |
+| Summary (one line) | 2,800 characters |
+| Use when, Prerequisites | 5,000 characters each |
+| Owner | 1,200 characters |
+| Steps | 400 per runbook |
+| A step's title or question | 160 characters |
+| A step's instructions | 20,000 characters |
+| Focus, Escalate if, Benign if | 3,000 characters each (one line) |
+| Decision options | 2 to 60 per Decision step, each label at most 800 characters |
+| Rules in Applies when | 500, each at most 2,560 characters |
+| Techniques | 500 |
+| Sources | 200 |
+| Tags | 200, each at most 640 characters |
+| Search phrases | 50, each at most 2,000 characters |
+| References | 100 https links, each at most 5,000 characters |
+| A lookup filter value | 2,560 characters |
+| The Markdown file | 640 KiB |
+
+On a case, a step's note holds up to 40,000 characters, a reason (Not applicable, Blocked,
+an approval, abandoning a run, or closing a case with required steps open) up to 5,000, a
+step's evidence up to 100 links or ticket references (a link up to 5,000 characters, a
+ticket reference up to 1,200), and a recorded action's where and outcome up to 2,000 and
+5,000. An AI draft a person confirms as the note holds up to 20,000 characters. A case keeps
+up to five runbook runs and 10 MiB of runbook records.
+
+The investigator reads at most 3,000 characters of a runbook (see
+[The Markdown format](#the-markdown-format)): that budget is not a field limit, and long
+fields count toward it.
 
 ## Lookups
 
@@ -354,11 +392,14 @@ Record where you blocked it (firewall, WAF or ticket number).
   links. Instructions are never part of the investigator's guidance.
 - A Lookup step holds its query in a fenced `lookup` block.
 - `version` is written on export and ignored on import. An unknown key is reported as a
-  problem, never dropped silently. A file is at most 64 KiB.
+  problem, never dropped silently. A file is at most 640 KiB.
 
 The investigator reads the title, summary and use when, then the kind, title, focus, escalate
 and benign lines of each Triage and Investigate step, then the step titles of the later phases.
-That guidance must fit in 3,000 characters; a version over the budget cannot be published.
+That guidance has a budget of 3,000 characters. A version over the budget can be published,
+and people run it as usual, but the investigator is not given it, never only part of it: a
+later step's "Escalate if" can never be left out while an earlier "Benign if" stays in. The
+investigation records why, and the editor's meter shows the length before you publish.
 
 ## Coming from an earlier version
 

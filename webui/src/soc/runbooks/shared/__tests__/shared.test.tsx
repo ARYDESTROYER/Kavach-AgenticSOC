@@ -25,7 +25,7 @@ import {
 } from '../legacy';
 import { isCaseFiguresHidden, runbookFailure } from '../errors';
 import { StatusMark } from '../chips';
-import { windowLabel } from '../labels';
+import { RUNBOOK_LIMITS, windowLabel } from '../labels';
 
 function summary(over: Partial<RunbookSummary> = {}): RunbookSummary {
   return {
@@ -56,6 +56,33 @@ function summary(over: Partial<RunbookSummary> = {}): RunbookSummary {
   };
 }
 
+describe('the runbook limits the editor counts against (Round 17)', () => {
+  it('are ten times what they were, except the titles', () => {
+    const before = {
+      summary: 280, useWhen: 500, prerequisites: 500, owner: 120, steps: 40, instructions: 2_000, guidance: 300,
+      optionLabel: 80, optionsMax: 6, filterValueChars: 256, rules: 50, ruleChars: 256, mitre: 50, sources: 20,
+      tags: 20, tagChars: 64, references: 10, retrievalQueries: 5, retrievalQueryChars: 200, sourceBytes: 65_536,
+      reason: 500,
+    } as const;
+    for (const [key, value] of Object.entries(before)) {
+      expect(RUNBOOK_LIMITS[key as keyof typeof before], key).toBe(value * 10);
+    }
+    expect(RUNBOOK_LIMITS.title).toBe(120);
+    expect(RUNBOOK_LIMITS.stepTitle).toBe(160);
+  });
+
+  it('keep the bounds that are not field limits', () => {
+    expect(RUNBOOK_LIMITS.promptBudget).toBe(3_000);
+    expect(RUNBOOK_LIMITS.optionsMin).toBe(2);
+    expect(RUNBOOK_LIMITS.statuses).toBe(10);
+    expect(RUNBOOK_LIMITS.filters).toBe(8);
+    expect(RUNBOOK_LIMITS.groupBy).toBe(2);
+    expect(RUNBOOK_LIMITS.limitMax).toBe(50);
+    expect(RUNBOOK_LIMITS.searchRows).toBe(20);
+    expect([RUNBOOK_LIMITS.reviewMin, RUNBOOK_LIMITS.reviewMax]).toEqual([30, 730]);
+  });
+});
+
 describe('the one https-only link helper', () => {
   it('accepts an absolute https link and returns it normalised', () => {
     expect(safeHttpsUrl('https://attack.mitre.org/techniques/T1110/')).toBe('https://attack.mitre.org/techniques/T1110/');
@@ -73,9 +100,16 @@ describe('the one https-only link helper', () => {
     ['https://example.com/\u202e'],
     [''],
     [42],
-    [`https://example.com/${'a'.repeat(500)}`],
+    [`https://example.com/${'a'.repeat(5_000)}`],
   ])('refuses %s', (value) => {
     expect(safeHttpsUrl(value)).toBeNull();
+  });
+
+  it('keeps a link of up to 5,000 characters (Round 17: it was 500)', () => {
+    const longest = `https://example.com/${'a'.repeat(5_000 - 'https://example.com/'.length)}`;
+    expect(longest).toHaveLength(5_000);
+    expect(safeHttpsUrl(longest)).toBe(longest);
+    expect(safeHttpsUrl(`${longest}a`)).toBeNull();
   });
 
   it('renders a safe link as a new-tab anchor and anything else as plain text', () => {

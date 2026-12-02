@@ -29,7 +29,6 @@ from app.engine.runbook_match import (
 from app.engine.runbook_model import (
     BUILTIN_RUNBOOK_IDS,
     ISSUE_BUILTIN_ID,
-    ISSUE_PROMPT_BUDGET,
     MAX_RUNBOOK_PROMPT_CHARS,
     blocking_error_code,
     builtin_runbook,
@@ -138,10 +137,14 @@ async def test_a_legacy_catalog_with_a_malformed_row_is_read_without_a_write(
     assert await getter(namespace, key) == before
 
 
-def test_a_runbook_beyond_the_investigator_prompt_budget_cannot_be_published() -> None:
-    """Round 14 successor of the procedure prompt budget (SPEC §4.10.9, E10): the
-    investigator guidance of a runbook is at most 3,000 characters, checked before it
-    can be made trusted, and the refusal names the budget."""
+def test_a_runbook_beyond_the_investigator_prompt_budget_never_reaches_the_investigator() -> None:
+    """Round 14 successor of the procedure prompt budget (SPEC §4.10.9, E10), as Round
+    17 left it: the investigator reads at most 3,000 characters of runbook guidance. A
+    version over the budget can be published for people (its fields may now be ten
+    times longer), but the investigator is never given it, neither whole nor cut, and
+    the selection says why."""
+    from app.agents.investigator import GUIDANCE_OVER_BUDGET, select_investigator_runbook
+    from app.config import Preferences
     definition = _operator_definition("too-large-for-prompt")
     extra = [
         RunbookStep(
@@ -157,9 +160,16 @@ def test_a_runbook_beyond_the_investigator_prompt_budget_cannot_be_published() -
     big = definition.model_copy(update={"steps": [*extra, *definition.steps]})
     assert prompt_chars(big, 1) > MAX_RUNBOOK_PROMPT_CHARS
     issues = validate_runbook(big, origin="operator", version=1)
-    assert {i.code for i in issues} == {ISSUE_PROMPT_BUDGET}, issues  # the budget alone
-    assert blocking_error_code(issues) == "runbook_prompt_budget"
-    assert any(f"{MAX_RUNBOOK_PROMPT_CHARS:,}" in i.message for i in issues)
+    assert issues == [] and blocking_error_code(issues) is None  # publishable for people
+    prefs = Preferences()
+    prefs.runbooks.fallback = False
+    rule = big.applies_when.rule_ids[0]
+    guidance = select_investigator_runbook(
+        _cluster(rule), prefs, [MatchableRunbook(id=big.id, version=1, origin="operator", definition=big)],
+    )
+    assert guidance.status == GUIDANCE_OVER_BUDGET and guidance.text is None and not guidance.selected
+    assert guidance.prompt_chars > MAX_RUNBOOK_PROMPT_CHARS
+    assert f"{MAX_RUNBOOK_PROMPT_CHARS:,}" in guidance.reason
     # Every built-in fits the same budget.
     for item in load_builtin_runbooks():
         assert prompt_chars(item.definition, item.version) <= MAX_RUNBOOK_PROMPT_CHARS, item.id
