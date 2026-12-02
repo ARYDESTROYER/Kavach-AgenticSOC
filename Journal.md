@@ -13936,3 +13936,10 @@
 - Tests: identity consistent; 19 of 19 interaction checks; 568 of 568 loads with 0 overflow, 0 blank, 0 axe serious or critical, 0 unexplained errors or failed requests (only the deliberate 401); below-serious findings identical to WP19; 19 of 19 review-pass checks; 0 of 580 screenshots mismatched their theme; no backend traceback.
 - Status: done; no product defect found. Recorded as "Release candidate pass" in acceptance/release-browser-receipt.md.
 - Next: the re-dated commit that is tagged gets a focused What's new check ("Released 2 Dec 2026") on its own Stable build before the tag.
+
+### 2026-12-02 06:40Z - orchestrator - Strict Console lane: browserslist data notice (#153)
+- Context: on #153 every Vitest test passed (787 files, 9,961 tests) but the strict gate failed with stderr-output.
+- Did: the stderr was browserslist's "browsers data (caniuse-lite) is 6 months old" notice, printed once when the newest browser release in the locked caniuse-lite data (2026-06-04) is more than 180 days old, so it began on 2026-12-01 and would fail any tree. Ran npm update caniuse-lite in webui: the lockfile moves 1.0.30001799 to 1.0.30001829 (data to 2026-11-24), no package.json change and no new dependency. testing.md now says how to refresh it; SPEC 8.2 PTD2 records it.
+- Tests: browserslist prints nothing after the update; npm run build clean (3,622 modules, entry 317.87 kB, no browserslist line).
+- Status: in progress: the local strict run and CI on #153.
+- Next: when #153 is green, ask the user to merge; then the promotion, main's push run, the focused What's new check and the tag.
