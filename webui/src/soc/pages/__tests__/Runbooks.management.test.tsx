@@ -229,7 +229,7 @@ describe('Runbooks library', () => {
     const strip = await screen.findByRole('group', { name: 'Runbook figures' });
     await waitFor(() => expect(within(strip).getByText('71%')).toBeInTheDocument());
     expect(within(strip).getByText('52 of 73 human-handled cases')).toBeInTheDocument();
-    expect(within(strip).getByText('1 review due · 1 in review')).toBeInTheDocument();
+    expect(within(strip).getByText('1 review due · 1 in review · 0 in trial')).toBeInTheDocument();
     const rules = screen.getByTestId('rules-without-runbook');
     expect(within(rules).getByText('vpn_auth_failed')).toBeInTheDocument();
     expect(within(rules).getByText('4 cases')).toBeInTheDocument();
@@ -524,6 +524,13 @@ describe('runbooks in trial (Round 17)', () => {
     const strip = await screen.findByRole('group', { name: 'Runbook figures' });
     await waitFor(() => expect(within(strip).getByText(/with a version in trial/)).toBeInTheDocument());
     expect(within(strip).getByText(/1 with a version in trial/)).toBeInTheDocument();
+  });
+
+  it('counts every running trial, a first trial included, under Needs attention (review finding)', async () => {
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, firstTrial, updateTrial, ended], migration: null });
+    renderPage();
+    const strip = await screen.findByRole('group', { name: 'Runbook figures' });
+    await waitFor(() => expect(within(strip).getByText(/2 in trial$/)).toBeInTheDocument());
   });
 
   it('lists every runbook with a running trial under the In trial filter, and no ended one', () => {

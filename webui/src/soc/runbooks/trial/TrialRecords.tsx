@@ -1,9 +1,11 @@
 /**
  * The trial's sampled cases (Round 17): 50 a page from the server, newest first, with
- * "Show more" following the signed cursor. Both arms of a case that is still open and
- * unclassified read "Hidden until the case is closed" for every viewer, so nobody working
- * the case learns either AI path's answer here. Cost needs `cost:view` (the server sends
- * none otherwise). Rule names are untrusted text (#9).
+ * "Show more" following the signed cursor. A refresh of the view re-reads the first page
+ * and merges it in place, so pages loaded with "Show more" stay. While a classification can
+ * still arrive (the case is open, or closed with its review pending) both arms and whether
+ * a review was asked are hidden for every viewer, so nobody working or reviewing the case
+ * learns either AI path's answer here. Cost needs `cost:view` (the server sends none
+ * otherwise). Rule names are untrusted text (#9).
  */
 import * as React from 'react';
 
@@ -16,7 +18,7 @@ import { Button } from '@/ui/button';
 import { formatDay } from '../shared/dates';
 import { runbookFailure } from '../shared/errors';
 import { TrialCaseLink } from './parts';
-import { ACTION_LABEL, EXCLUSION_LABEL, HIDDEN_UNTIL_CLOSED, usd } from './text';
+import { ACTION_LABEL, EXCLUSION_LABEL, HIDDEN_RULE, HIDDEN_UNTIL_CLOSED, usd } from './text';
 
 function verdictWord(verdict: string | null): string {
   switch ((verdict ?? '').toUpperCase()) {
@@ -58,6 +60,22 @@ function ArmCell({ arm, record, which }: { arm: RunbookTrialRecordArmView; recor
   );
 }
 
+function reviewText(record: RunbookTrialRecordView): string {
+  if (record.review_requested == null) return 'Hidden';
+  return record.review_requested ? 'Requested' : 'None';
+}
+
+/**
+ * A refreshed first page merged into the rows already shown: each re-read record replaces
+ * its stale copy, a new one goes on top, and the rows of later pages stay.
+ */
+export function mergeFirstPage(current: RunbookTrialRecordView[], first: RunbookTrialRecordView[]): RunbookTrialRecordView[] {
+  const fresh = new Map(first.map((r) => [r.record_id, r]));
+  const known = new Set(current.map((r) => r.record_id));
+  const added = first.filter((r) => !known.has(r.record_id));
+  return [...added, ...current.map((r) => fresh.get(r.record_id) ?? r)];
+}
+
 function peopleText(record: RunbookTrialRecordView): string {
   if (record.people === 'false_positive') return 'False positive';
   if (record.people === 'true_positive') return 'Threat';
@@ -78,6 +96,14 @@ export function TrialRecords({ runbookId, trialId, costWithheld, refreshKey }: T
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [state, setState] = React.useState<'loading' | 'ready' | 'error' | 'more'>('loading');
   const [error, setError] = React.useState<string | null>(null);
+  // Whether "Show more" loaded a later page for this trial: a refresh then merges the first
+  // page in place instead of replacing every row with it.
+  const pagedRef = React.useRef(false);
+  const trialRef = React.useRef(trialId);
+  if (trialRef.current !== trialId) {
+    trialRef.current = trialId;
+    pagedRef.current = false;
+  }
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -85,9 +111,13 @@ export function TrialRecords({ runbookId, trialId, costWithheld, refreshKey }: T
     getRunbookTrialRecords(runbookId, { trial_id: trialId }, ctrl.signal)
       .then((page) => {
         if (ctrl.signal.aborted) return;
-        setRows(page.records);
+        if (pagedRef.current) {
+          setRows((prev) => mergeFirstPage(prev, page.records));
+        } else {
+          setRows(page.records);
+          setCursor(page.next_cursor);
+        }
         setTotal(page.total);
-        setCursor(page.next_cursor);
         setState('ready');
         setError(null);
       })
@@ -104,7 +134,12 @@ export function TrialRecords({ runbookId, trialId, costWithheld, refreshKey }: T
     setState('more');
     try {
       const page = await getRunbookTrialRecords(runbookId, { trial_id: trialId, cursor });
-      setRows((prev) => [...prev, ...page.records]);
+      pagedRef.current = true;
+      // A record added since the first page shifts the pages by one: never show it twice.
+      setRows((prev) => {
+        const known = new Set(prev.map((r) => r.record_id));
+        return [...prev, ...page.records.filter((r) => !known.has(r.record_id))];
+      });
       setTotal(page.total);
       setCursor(page.next_cursor);
       setState('ready');
@@ -152,8 +187,8 @@ export function TrialRecords({ runbookId, trialId, costWithheld, refreshKey }: T
       id: 'review',
       header: 'Review',
       width: '7rem',
-      cell: (r) => (r.review_requested ? 'Requested' : <span className="text-muted-foreground">None</span>),
-      text: (r) => (r.review_requested ? 'Requested' : 'None'),
+      cell: (r) => (r.review_requested ? 'Requested' : <span className="text-muted-foreground">{reviewText(r)}</span>),
+      text: reviewText,
     },
     ...(costWithheld
       ? []
@@ -173,7 +208,7 @@ export function TrialRecords({ runbookId, trialId, costWithheld, refreshKey }: T
       as="section"
       title="Sampled cases"
       count={state === 'loading' ? undefined : total}
-      caption="Both answers stay hidden until a case is closed or classified"
+      caption={HIDDEN_RULE}
       padding="none"
       data-trial-records=""
     >

@@ -1661,6 +1661,10 @@ class InvestigationPipeline:
                     ),
                     "retrieval_query_groups": procedure_provenance.get("retrieval_query_groups", []),
                     "knowledge": procedure_provenance.get("knowledge", []),
+                    # The case time budget stopped this run (the hard cap, the budget
+                    # running out, or a request outrunning its slice). Read by the
+                    # runbook trials to leave such a run out (Round 17); never decides.
+                    "time_capped": bool(timed_out or getattr(budget, "time_capped", False)),
                 },
             )
 
@@ -1814,6 +1818,7 @@ class InvestigationPipeline:
                 first_investigation=first_investigation,
                 live_eligible=bool(
                     not budget.kill_switch and not timed_out
+                    and not getattr(budget, "time_capped", False)
                     and not (run_errors is not None and run_errors[0] > 0)
                 ),
                 provenance=procedure_provenance, guidance=guidance,

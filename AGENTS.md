@@ -318,9 +318,12 @@ backend/app/
                      retrieval view without the trialled runbook, the live connector
                      anchored to the live run's start], through the one gateway on the
                      `runbook_trial` usage surface, inside the daily budget with its own
-                     caps, and never writes the live case #3/#6; each step and the run
-                     are audited append-only; reset cancels it, a restart excludes it,
-                     Demo pauses real trials) · demo_runbook_trial (Demo only: one
+                     caps, and never writes the live case #3/#6; each step, each dry-run
+                     lookup and the run are audited append-only; sampling is serialised
+                     so the caps hold, benign shortcuts are counted and never stored;
+                     reset cancels it, a restart excludes it, Demo pauses real trials and
+                     a real run Demo interrupts is excluded as `demo_paused`;
+                     `read_labels` is the one people's-label read) · demo_runbook_trial (Demo only: one
                      in-memory runbook in trial, a copy of a built-in, with deterministic
                      records over the seeded cases, served through a read-only library
                      view beside the real store; never writes the real library or trials)
@@ -1625,7 +1628,7 @@ a retelling — do not re-derive round detail from here.
   investigation tab carries the recommendation line; `OverviewPanel` and `DecisionLane` are
   gone. `decide()` and `engine/risk.py` untouched (#3); no new model call (#6); no new store,
   index or KV namespace (#12); no new dependency.
-- **Round 17, runbook trials** (2026-12-02, branch `claude/round17`, three parts): the operator
+- **Round 17, runbook trials** (2026-12-02, branch `claude/round17`, three parts and a review fix round): the operator
   asked to run a runbook beside the normal investigation on the cases it matches, measure
   whether it does better over time, and then move it from trial to the standard state. A
   version in review goes **In trial** (opt-in, `runbooks:publish`), then **Published**: a
@@ -1637,9 +1640,12 @@ a retelling — do not re-derive round detail from here.
   the target and 0.05 after; one trial-only missed threat reads Trial behind at once), with a
   People column labelled "Comparison, not cause" and a breakdown by the guidance the normal
   investigation had. A version the investigator would not be given cannot start (`422
-  runbook_trial_ineligible`, explained before the click); both answers stay hidden until a
-  case is closed; a trial disagreeing with an automatic close may ask for a blind review,
-  counted apart from the random sample. The Console's Trial view is its own lazy chunk
+  runbook_trial_ineligible`, explained before the click); both answers stay hidden while a
+  case is open or its review is pending; a trial disagreeing with an automatic close may ask
+  for a blind review, counted apart from the random sample. Sampling is serialised so the
+  daily caps hold; the router's benign shortcuts are counted, never stored; a live run the
+  time cap stopped (the investigator's own stop included, `CaseBudget.time_capped`) is never
+  sampled; each Lookup dry run read is audited. The Console's Trial view is its own lazy chunk
   (`webui/src/soc/runbooks/trial/**`); the Settings **Trials** group edits `runbooks.trial`;
   the Demo seeds one runbook in trial (`engine/demo_runbook_trial.py`). Spend goes through
   the one gateway on the `runbook_trial` surface inside the daily budget, stopping at 80% of

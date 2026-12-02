@@ -517,6 +517,9 @@ def figures(
             separate.pending += 1
         else:
             excluded[exclusion_of(record) or "failed"] += 1
+    # Identical pairs are counted on the trial, never written as records (so they
+    # never fill the record bound); records from before that rule still count above.
+    separate.identical_by_construction += int(getattr(trial.counters, "identical", 0) or 0)
     separate.excluded = dict(sorted(excluded.items()))
     disc = discordance(pairs, labels)
     interim = len(pairs) < int(trial.settings.target_pairs)
@@ -560,12 +563,15 @@ def figures(
 # Blinding
 # --------------------------------------------------------------------------- #
 def blinded(label: CaseLabel | None) -> bool:
-    """True while the case is open and has no confirmed outcome: both arms' verdicts
-    and actions are then withheld from every viewer, a Super admin included, so nobody
-    working the case can learn either AI path's answer from the trial page."""
+    """True while a label can still arrive and none has: the case is open, or it is
+    closed with a review of it pending (a disagreement review is only ever asked for a
+    case the live path closed). Both arms' verdicts, actions and costs, and whether a
+    review was requested, are then withheld from every viewer, a Super admin included,
+    so nobody working or reviewing the case can learn either AI path's answer, or why
+    the case was picked, from the trial page."""
     if label is None:
         return True
-    return not label.terminal and not label.classified
+    return not label.classified and label.can_still_be_labelled
 
 
 def blind(record: RunbookTrialRecord, label: CaseLabel | None, *, runbook_id: str,
@@ -590,7 +596,8 @@ def blind(record: RunbookTrialRecord, label: CaseLabel | None, *, runbook_id: st
         normal=arm(record.live.verdict, normal_action(record), record.live.status, record.live.cost_usd),
         with_trial=arm(record.shadow.verdict, record.shadow.action, record.shadow.status, record.shadow.cost_usd),
         people=outcome,  # type: ignore[arg-type]
-        review_requested=bool(record.review_id),
+        # Whether a review was asked is itself a hint while the review is pending.
+        review_requested=None if hidden else bool(record.review_id),
         excluded=exclusion_of(record) is not None,
         exclusion_reason=exclusion_of(record),  # type: ignore[arg-type]
     )

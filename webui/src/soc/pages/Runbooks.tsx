@@ -668,6 +668,9 @@ function RunbookLibraryView({
   // Published runbooks whose next version is in a trial. A runbook in its first trial is not
   // published, so it is not counted here (the State filter lists it under In trial).
   const updatesInTrial = published.filter((r) => !!runningTrialOf(r)).length;
+  // Every running trial, first versions included: each waits for a publisher to publish or
+  // stop it, so Needs attention counts it beside the versions in review.
+  const inTrial = counted.filter((r) => !!runningTrialOf(r)).length;
   const libraryReady = !!library;
   const partial = !!metrics?.partial;
   const started = metrics?.per_runbook.reduce((n, r) => n + r.started, 0) ?? 0;
@@ -872,8 +875,8 @@ function RunbookLibraryView({
           label="Needs attention"
           {...(libraryReady
             ? {
-                value: (reviewDue + inReview).toLocaleString(),
-                context: `${reviewDue.toLocaleString()} review due · ${inReview.toLocaleString()} in review`,
+                value: (reviewDue + inReview + inTrial).toLocaleString(),
+                context: `${reviewDue.toLocaleString()} review due · ${inReview.toLocaleString()} in review · ${inTrial.toLocaleString()} in trial`,
               }
             : libraryState === 'error'
               ? { value: 'Unavailable', sub: 'The library could not be read.' }

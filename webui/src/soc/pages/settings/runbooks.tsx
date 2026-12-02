@@ -17,9 +17,11 @@
  * Round 17: the Trials group (`runbooks.trial`, backend `RunbookTrialConfig`): whether
  * trials may run, the sample, the daily caps and spend limits, what a new trial aims for,
  * the Lookup dry run, the blind disagreement reviews and whether an operator version may be
- * published only from a trial. A setting applies to new trials; the switch pauses every
- * trial. Trial spend counts inside the daily AI budget (#6); a trial never changes a case
- * or what Agentic SOC decides (#3).
+ * published only from a trial. The settings a trial snapshots when it starts (sample, cases
+ * per trial per day, target, minimum days, max days, lookup dry run, disagreement review)
+ * apply to new trials; the switch and the other limits apply to running trials at once.
+ * Trial spend counts inside the daily AI budget (#6); a trial never changes a case or what
+ * Agentic SOC decides (#3).
  */
 import * as React from 'react';
 
@@ -413,7 +415,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
         <SettingsGroup
           id="runbooks-trials"
           title="Trials"
-          caption="A trial runs a version in review in a separate investigation beside the normal one, on the same new cases, and compares what Agentic SOC would do. It never changes a case or a decision. These settings apply to new trials."
+          caption="A trial runs a version in review in a separate investigation beside the normal one, on the same new cases, and compares what Agentic SOC would do. It never changes a case or a decision. The sample, the cases per trial per day, the target, the minimum days, Stop sampling after, the lookup dry run and the disagreement reviews are copied onto a trial when it starts. The switch and every other limit here apply to running trials at once."
         >
           <SettingRow
             variant="switch"
@@ -421,7 +423,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
             help={
               off || !cfg.investigator_guidance
                 ? 'A trial measures the investigator guidance, so it needs runbooks and the guidance switch above on.'
-                : 'Off pauses every running trial; nothing is sampled or spent until it is back on.'
+                : 'Off pauses every running trial at once; nothing is sampled or spent until it is back on.'
             }
             checked={trial.enabled}
             disabled={off || !cfg.investigator_guidance}
@@ -430,7 +432,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow
             variant="select"
             label="Sample"
-            help="Automatic aims each trial at its daily cap from yesterday's matching cases, so the cap does not fill by mid-morning. A fixed share samples that share of the matching new cases."
+            help="Automatic aims each trial at its daily cap from yesterday's matching cases, so the cap does not fill by mid-morning. A fixed share samples that share of the matching new cases. Copied onto a trial when it starts, so a change applies to new trials."
             value={sampleValue}
             options={sampleOptions}
             disabled={trialsOff}
@@ -439,7 +441,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Cases per trial per day"
-              help="The most cases one trial investigates separately in a day, from 1 to 500."
+              help="The most cases one trial investigates separately in a day, from 1 to 500. Copied onto a trial when it starts, so a change applies to new trials."
               unit="cases"
               value={trial.max_cases_per_trial_per_day}
               min={1}
@@ -451,7 +453,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Separate investigations per day"
-              help="The most all trials run in a day together, from 1 to 2,000."
+              help="The most all trials run in a day together, from 1 to 2,000. Applies to running trials at once."
               unit="runs"
               value={trial.max_shadow_runs_per_day}
               min={1}
@@ -464,7 +466,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Daily trial spend cap"
-              help="The most all trials may spend in a UTC day, inside the daily AI budget, from $0.01 to $1,000."
+              help="The most all trials may spend in a UTC day, inside the daily AI budget, from $0.01 to $1,000. Applies to running trials at once."
               unit="USD"
               value={trial.daily_spend_usd}
               min={0.01}
@@ -477,7 +479,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Stop trials at this share of the daily budget"
-              help="No separate investigation starts once the day's AI spend reaches this share of the daily budget, so live investigations keep the rest. From 10% to 90%."
+              help="No separate investigation starts once the day's AI spend reaches this share of the daily budget, so live investigations keep the rest. From 10% to 90%. Applies to running trials at once."
               unit="%"
               value={Math.round(trial.budget_headroom * 100)}
               min={10}
@@ -490,7 +492,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Trials running at once"
-              help="From 1 to 20."
+              help="From 1 to 20. Checked when a trial starts; running trials are never stopped by it."
               unit="trials"
               value={trial.max_active_trials}
               min={1}
@@ -502,7 +504,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Target paired cases"
-              help="What a new trial aims for; the publisher can change it when starting. Until it is reached, the reading uses a stricter threshold. From 30 to 2,000."
+              help="What a new trial aims for; the publisher can change it when starting. Until it is reached, the reading uses a stricter threshold. From 30 to 2,000. Copied onto a trial when it starts, so a change applies to new trials."
               unit="cases"
               value={trial.target_pairs_default}
               min={30}
@@ -515,7 +517,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Minimum days"
-              help="A new trial gives no reading other than Trial behind before this many days. From 1 to 90."
+              help="A new trial gives no reading other than Trial behind before this many days. From 1 to 90. Copied onto a trial when it starts, so a change applies to new trials."
               unit="days"
               value={trial.min_days_default}
               min={1}
@@ -527,7 +529,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Stop sampling after"
-              help="A trial stops sampling after this many days and waits for a decision. From 7 to 365."
+              help="A trial stops sampling after this many days and waits for a decision. From 7 to 365. Copied onto a trial when it starts, so a change applies to new trials."
               unit="days"
               value={trial.max_days}
               min={7}
@@ -539,7 +541,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow
             variant="switch"
             label="Lookup dry run"
-            help="Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only how many returned data."
+            help="Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only how many returned data. Copied onto a trial when it starts, so a change applies to new trials."
             checked={trial.lookup_dry_run}
             disabled={trialsOff}
             onCheckedChange={(v) => setTrial({ lookup_dry_run: v })}
@@ -547,7 +549,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow
             variant="switch"
             label="Ask a person to review disagreements"
-            help="When the trial would not have closed a case that was closed automatically, ask a person in the auto-close review to classify it. The request looks like any other review."
+            help="When the trial would not have closed a case that was closed automatically, ask a person in the auto-close review to classify it. The request looks like any other review. Copied onto a trial when it starts, so a change applies to new trials."
             checked={trial.disagreement_review}
             disabled={trialsOff}
             onCheckedChange={(v) => setTrial({ disagreement_review: v })}
@@ -555,7 +557,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow variant="field">
             <NumPref
               label="Reviews per day"
-              help="The most review requests all trials make in a day, apart from the random sample's caps. From 0 to 50."
+              help="The most review requests all trials make in a day, apart from the random sample's caps. From 0 to 50. Applies to running trials at once."
               unit="reviews"
               value={trial.max_disagreement_reviews_per_day}
               min={0}
@@ -567,7 +569,7 @@ export function RunbooksSection({ prefs, update }: SecProps) {
           <SettingRow
             variant="switch"
             label="Require a trial before publishing"
-            help="Off by default, so an urgent fix can still be published at once. When on, a version you write can be published only from a trial; built-in runbooks are unaffected."
+            help="Off by default, so an urgent fix can still be published at once. When on, a version you write can be published only from a trial; built-in runbooks are unaffected. Checked at each publish."
             checked={trial.require_trial_before_publish}
             disabled={off}
             onCheckedChange={(v) => setTrial({ require_trial_before_publish: v })}

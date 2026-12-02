@@ -33,8 +33,14 @@ export const PEOPLE_NOTE = 'Comparison, not cause';
 export const PEOPLE_LIMIT =
   'People are compared on the cases the normal investigation sent to them. A trial does not give this runbook to people on live cases, so how people work with it is measured after you publish.';
 
-/** Records of an open case read this, for every viewer, until the case is closed or classified. */
-export const HIDDEN_UNTIL_CLOSED = 'Hidden until the case is closed';
+/**
+ * Both answers of a record read this, for every viewer, while a classification can still
+ * arrive and none has: the case is open, or it is closed with a review of it pending.
+ */
+export const HIDDEN_UNTIL_CLOSED = 'Hidden while the case is open or in review';
+
+/** The records table's rule, in one line. */
+export const HIDDEN_RULE = 'Both answers stay hidden until the case is classified, or closed with no review pending';
 
 export const READING_LABEL: Readonly<Record<RunbookTrialReading, string>> = {
   trial_ahead: 'Trial ahead',
@@ -83,6 +89,7 @@ export const EXCLUSION_LABEL: Readonly<Record<RunbookTrialExclusion, string>> = 
   headroom: 'The day’s AI spend was near the budget',
   reset: 'Cleared by a reset',
   trial_ended: 'The trial ended before it ran',
+  demo_paused: 'Demo Mode paused real trials while it waited or ran',
 };
 
 export const INCUMBENT_LABEL: Readonly<Record<RunbookTrialIncumbentKind, string>> = {
@@ -90,6 +97,16 @@ export const INCUMBENT_LABEL: Readonly<Record<RunbookTrialIncumbentKind, string>
   earlier_version: 'An earlier version of this runbook',
   other_runbook: 'Another runbook',
 };
+
+/**
+ * The paired test in words. Never one of the reading's four words (it is one input of the
+ * reading, not a verdict); the p-value itself stays in the explanation.
+ */
+export function testText(test: { p_exact: number | null; significant: boolean; interim: boolean }): string {
+  if (test.p_exact == null) return 'Nothing to test yet';
+  if (test.significant) return 'Significant difference';
+  return test.interim ? 'No significant difference yet' : 'No significant difference';
+}
 
 /** "1 case", "3 cases". */
 export function plural(n: number, one: string, many = `${one}s`): string {

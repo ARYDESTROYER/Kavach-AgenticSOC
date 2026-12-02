@@ -14,75 +14,73 @@ History is reconstructed from `git log`.
 
 ### Added
 
-- **Runbook trials: the contracts, the store and the reading** (Round 17, R17-TRIAL part
-  1). The groundwork for running a runbook version that is in review beside the normal
-  investigation and comparing what Agentic SOC would do, before a publisher chooses to
-  publish it ("In trial", then Published). Nothing runs yet: trials are opt-in per
-  version, so nothing is spent until a publisher starts one. The wire models and the
-  `runbooks.trial` settings (trial spend counts inside the daily AI budget, stops at 80%
-  of it, and has its own daily spend cap and a global daily cap; repaired on load, `422`
-  on an out-of-range write); one new KV namespace, `runbook_trials`, cleared by the cases
-  reset (no new index, table or migration); the pure rules (a version the investigator
-  would never be given cannot start a trial: a fallback, one over the investigator
-  guidance limit, or one that names a verdict, a status, or techniques or tags without a
-  rule); and the reading (paired cases, an exact McNemar test with a stricter threshold
-  until the target, one trial-only missed threat reads "Trial behind" at once, a People
-  column and a breakdown by the guidance the normal investigation had, blinding while a
-  case is open). The two McNemar functions moved to `engine/stats.py` unchanged; a replay
-  result is byte-identical. The audit catalog names the trial actions and the
-  `runbook_trial` actor, an agent that Team activity never counts.
-- **Runbook trials run, and a publisher can start, read and end one** (Round 17,
-  R17-TRIAL part 2). After a case's first investigation is saved and decided, a sampled
-  case of a running trial gets a separate investigation with the trial version's guidance,
-  on an isolated stack beside the live one: its own case store, audit trail and event bus,
-  a retrieval view that leaves out the trialled runbook, and the live connector anchored to
-  the live run's start. It never writes the live case, its trace, usage or history, and it
-  never changes a decision (`decide()` and `engine/risk.py` unchanged). Every model call
-  goes through the one gateway on its own `runbook_trial` usage surface, counts inside the
-  daily AI budget, stops at 80% of it and at the trial's own daily cap, and is refused
-  before the call once a cap is reached. Each step of the separate investigation and the
-  run itself are audited append-only (a query is recorded by its hash, never its text). A
-  case the router already found benign is an identical pair at no cost. A cases reset
-  cancels queued work, a restart leaves an in-flight case out as lost, and Demo Mode pauses
-  real trials. When the trial would not close a case that Agentic SOC closed automatically,
-  a blind review is requested in the auto-close review queue. New routes:
-  `GET /api/runbooks/{id}/trial` (the reading, both arms, the disagreements, the People
-  column, by incumbent and by rule; costs only with `cost:view`),
-  `GET /api/runbooks/{id}/trial/records` (blinded while a case is open, 50 a page, signed
-  cursor), `GET /api/runbooks/{id}/trial/preview`, `POST /api/runbooks/{id}/trial` (Start
-  trial) and `POST /api/runbooks/{id}/trial/stop` (Stop trial), under `runbooks:publish` to
-  start or stop. A version the investigator would never be given answers `422
-  runbook_trial_ineligible` with the reason. While a version is in trial it cannot be
-  edited (`409 runbook_trial_active`); publishing it from a reading that does not support
-  it needs a reason (`422 runbook_trial_reason_required`) and records the evidence; sending
-  it back or retiring the runbook ends the trial, and retiring one in trial needs
-  `runbooks:publish`. An optional policy requires a trial before publishing (`409
-  runbook_trial_required`). The library and the editor show **In trial** and a trial chip; a
-  reader sees a trial only on a runbook that is already published. The data export lists
-  the trials and their records. No new index, table or dependency.
-- **The Trial view, the trial actions and the trial settings in the Console** (Round 17,
-  R17-TRIAL part 3). The runbook editor gains **Start trial**, **Stop trial** (with **Stop
-  trial and edit**) and **Publish vN** from a trial, each in its own dialog: Start trial
-  shows the cases of the last 30 days the version would have guided, the limits in force and
-  the target paired cases and minimum days, and says before the click why a version cannot
-  start; Publish asks "Why publish now" when the reading is Not enough evidence yet or Trial
-  behind. A new **Trial** view, loaded as its own chunk, leads with one reading (Trial ahead,
-  No clear difference, Trial behind, Not enough evidence yet), its reasons and the progress,
-  then the paired comparison of the normal investigation and the trial, where they differ
-  with the exact McNemar test, the People column labelled "Comparison, not cause", the
-  breakdowns by the guidance the normal investigation had and by rule, the sampled cases
-  (both answers hidden until a case is closed), what is not in the comparison and earlier
-  trials. Every figure has an explanation; a share shows only its counts below 30 cases.
-  The library has an **In trial** state and filter and a "vN in trial" line under a
-  published runbook, the governance strip an **In trial** stage, History a Trials section,
-  and **Settings → Integrations → Runbooks** a **Trials** group for every `runbooks.trial`
-  key. The Explain contract gains a `mcnemar` section, held by the backend and the Console
-  tests, and the exact McNemar test no longer overflows past 1,023 disagreements. A seeded
-  Demo starts with one runbook in trial (a Demo-only copy of Scanning and reconnaissance,
-  about 30 paired cases over 18 days, Not enough evidence yet), held in memory beside the
-  real library: real trials stay paused, the real library and trials are never written, and
-  Start trial and Stop trial are refused in Demo Mode. No new dependency; the trial UI stays
-  off the entry chunk.
+- **Runbook trials: "In trial", then Published** (Round 17, R17-TRIAL). A publisher can
+  run a runbook version that is in review beside the normal investigation on the same new
+  cases, read over weeks whether it does better than the AI as it runs today and than
+  people, and then publish it. Trials are opt-in per version: nothing runs or is spent until
+  a publisher starts one.
+  - **How it runs.** After a case's first investigation is saved and decided, a sampled
+    case of a running trial gets a separate investigation with the trial version's
+    guidance, on an isolated stack: its own case store, audit trail and event bus, a
+    retrieval view that leaves out the trialled runbook, and the live connector anchored to
+    the live run's start. It never writes the live case, its trace, usage or history, and
+    never changes a decision (`decide()` and `engine/risk.py` unchanged). A live run that
+    did not reach its verdict through the investigation (the kill switch, the time cap,
+    including the investigator's own stop on its time budget, a model failure or a budget
+    block) is never sampled. Cases the router closes on its benign shortcut never read a
+    runbook: they are counted as the same by construction, at no cost, and never stored as
+    records, so they cannot fill a trial's record bound. Sampling decisions are serialised,
+    so the per-trial and global daily caps hold when live runs finish together, and a later
+    trial loses a case only to a trial that sampled it.
+  - **Cost and audit.** Every model call goes through the one gateway on its own
+    `runbook_trial` usage surface, counts inside the daily AI budget, stops at 80% of it
+    (the next call's estimate included) and at the trials' own daily cap and global daily
+    cap, and is refused before the call once a cap is reached. The separate investigation,
+    each of its tool steps and each lookup of the read-only Lookup dry run are audited
+    append-only (a query by its hash, never its text or results). A cases reset cancels
+    queued work; a restart leaves an in-flight case out as lost. Real trials pause while
+    Demo Mode is on, and a real separate investigation that was running when Demo Mode
+    turned on is left out as `demo_paused` with its spend still audited.
+  - **Starting, ending and publishing.** `POST /api/runbooks/{id}/trial` (Start trial) and
+    `POST /api/runbooks/{id}/trial/stop` (Stop trial), under `runbooks:publish`. A version
+    the investigator would never be given (over the guidance limit, a fallback, or one that
+    can only match after the verdict) answers `422 runbook_trial_ineligible` with the
+    reason, and the Console says why before the click. While a version is in trial it
+    cannot be edited (`409 runbook_trial_active`); publishing it from a reading that does
+    not support it needs a reason (`422 runbook_trial_reason_required`) and records the
+    evidence; sending it back or retiring the runbook ends the trial, and retiring one in
+    trial needs `runbooks:publish`. An optional policy requires a trial before publishing
+    (`409 runbook_trial_required`).
+  - **The reading.** `GET /api/runbooks/{id}/trial` leads with one reading (Trial ahead, No
+    clear difference, Trial behind, Not enough evidence yet), then the paired comparison of
+    the normal investigation and the trial, where they differ (an exact McNemar test with a
+    stricter threshold until the target; one trial-only missed threat reads Trial behind at
+    once), a People column labelled "Comparison, not cause", the breakdowns by the guidance
+    the normal investigation had (none, an earlier version, another runbook) and by rule,
+    and what is not in the comparison. Costs need `cost:view`.
+    `GET /api/runbooks/{id}/trial/records` pages the sampled cases, 50 at a time; both
+    answers, their costs and whether a review was asked stay hidden while the case is open
+    or a review of it is pending. When the trial would not close a case Agentic SOC closed
+    automatically, a blind review is requested in the auto-close review queue.
+  - **The Console.** The runbook editor gains **Start trial**, **Stop trial** (with **Stop
+    trial and edit**) and **Publish vN** from a trial, each in its own dialog, and a lazily
+    loaded **Trial** view. Every figure in the reading, the comparison, the disagreements,
+    the People column, the breakdowns and the cases set apart explains itself: a share
+    names its measure, its column and both numbers, and shows only its counts below 30
+    cases. The library has
+    an **In trial** state and filter, a "vN in trial" line under a published runbook and the
+    running trials in **Needs attention**; the governance strip an **In trial** stage with
+    the stored paired count and reading; History a Trials section and the In trial badge on
+    the version in trial; **Settings → Integrations → Runbooks** a **Trials** group that
+    says which settings a trial copies when it starts and which apply at once.
+  - **Records.** One new KV namespace, `runbook_trials`, cleared by the cases reset (no new
+    index, table, migration or dependency); the data export lists the trials and their
+    records. The two McNemar functions moved to `engine/stats.py` (a replay result is
+    byte-identical) and the exact test no longer overflows past 1,023 disagreements; the
+    Explain contract gains a `mcnemar` section. The audit catalog names the trial actions
+    and the `runbook_trial` actor, an agent that Team activity never counts. A seeded Demo
+    starts with one runbook in trial (a Demo-only copy of Scanning and reconnaissance),
+    held beside the real library, which is never written.
 
 ### Changed
 

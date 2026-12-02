@@ -15,7 +15,8 @@ Routes (auto-discovered by ``main.discover_feature_routers``):
   per viewer for :data:`VIEW_CACHE_SECONDS`, and dropped on every trial write
   (critique 23f).
 * ``GET /api/runbooks/{id}/trial/records``: the sampled cases, 50 a page, newest first,
-  with a signed cursor. Both arms are hidden until the case is closed or classified,
+  with a signed cursor. While a label can still arrive (the case is open, or closed with
+  its review pending) both arms, their costs and whether a review was asked are hidden,
   for every viewer (the blinding rule).
 * ``GET /api/runbooks/{id}/trial/preview``: what a trial would sample, on the facts as
   they stood before the verdict (critique 22), with whether the version can start
@@ -220,36 +221,23 @@ def eligibility_for(state: AppState, record: Any | None, runbook_id: str) -> Any
 async def _labels(state: AppState, case_ids: list[str], now: datetime) -> dict[str, stats.CaseLabel]:
     """People's labels for the trial's cases, read now (a later or corrected
     classification counts): one bounded bulk case read, and the review state from the
-    auto-close review ledger."""
-    ids = list(dict.fromkeys(cid for cid in case_ids if cid))
-    if not ids:
-        return {}
-    cases: dict[str, Any] = {}
-    cases_store = state.cases
-    for start in range(0, len(ids), 500):
-        chunk = ids[start:start + 500]
-        try:
-            cases.update(await cases_store.get_many(chunk))
-        except Exception as exc:  # noqa: BLE001 - unread cases stay unlabelled
-            logger.warning("runbook trial case labels not read: %s", exc)
-    ledger = None
-    try:
-        ledger = await state.auto_close_review.load()
-    except Exception:  # noqa: BLE001 - review states degrade alone
-        ledger = None
+    auto-close review ledger (``engine.runbook_trial_shadow.read_labels``)."""
+    from ..engine.runbook_trial_shadow import read_labels
+
     expiry = int(getattr(getattr(state.prefs, "auto_close_review", None), "expiry_days", 7) or 7)
-    out: dict[str, stats.CaseLabel] = {}
-    for case_id in ids:
-        case = cases.get(case_id)
-        if case is None:
-            continue
-        review = None
-        if ledger is not None:
-            entry = ledger.entry_for_case(case_id)
-            if entry is not None:
-                review = entry.state_at(now, expiry)
-        out[case_id] = stats.label_from_case(case, review=review)
-    return out
+    return await read_labels(state.cases, state.auto_close_review, case_ids, now=now, expiry_days=expiry)
+
+
+def _has_ceiling(state: AppState, field: str) -> bool:
+    """Whether the AI budget is on with a positive ``field`` limit (the headroom rule
+    measures against it; ``engine.runbook_trial.spend_block``)."""
+    budget = getattr(state.prefs, "budget", None)
+    if budget is None or not getattr(budget, "enabled", False):
+        return False
+    try:
+        return float(getattr(budget, field, None) or 0.0) > 0.0
+    except (TypeError, ValueError):
+        return False
 
 
 async def trial_evidence(state: AppState, meta: RunbookTrialMeta) -> dict[str, Any]:
@@ -478,8 +466,8 @@ async def get_trial_records(
     _cases=Depends(_CASES_READ),
 ) -> RunbookTrialRecordsPage:
     """The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
-    page, blinded: both arms read "Hidden until the case is closed" while the case is
-    open and unclassified, for every viewer."""
+    page, blinded: both arms are hidden (``until_closed``) while the case is open or
+    closed with its review pending and has no classification, for every viewer."""
     await _viewer_and_record(state, request, runbook_id)
     include_cost = await _cost_visible(request)
     doc = await state.runbook_trials.load_trial_doc(runbook_id)
@@ -534,6 +522,8 @@ async def get_trial_preview(
         max_shadow_runs_per_day=int(config.max_shadow_runs_per_day),
         daily_spend_usd=float(config.daily_spend_usd) if await _cost_visible(request) else None,
         budget_headroom=float(config.budget_headroom),
+        headroom_daily=_has_ceiling(state, "daily_usd"),
+        headroom_monthly=_has_ceiling(state, "monthly_usd"),
         max_active_trials=int(config.max_active_trials),
         trials_enabled=bool(config.enabled),
     )

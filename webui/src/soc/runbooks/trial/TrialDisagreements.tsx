@@ -13,9 +13,9 @@
 import { Panel } from '@/design-system';
 import type { RunbookTrialView } from '@/lib/types-runbooks';
 
-import { explainTrialShare, explainTrialTest } from './explain';
+import { explainTrialDisagreement, explainTrialPeople, explainTrialShare, explainTrialTest } from './explain';
 import { TrialFact, TrialFigure } from './parts';
-import { PEOPLE_LIMIT, PEOPLE_NOTE, disagreementSentence, plural, secondsText, shareText } from './text';
+import { PEOPLE_LIMIT, PEOPLE_NOTE, disagreementSentence, plural, secondsText, shareText, testText } from './text';
 
 export function TrialDisagreements({ view }: { view: RunbookTrialView }) {
   const d = view.disagreements;
@@ -33,17 +33,24 @@ export function TrialDisagreements({ view }: { view: RunbookTrialView }) {
       <div className="space-y-4">
         <p className="text-sm text-foreground">{disagreementSentence(d)}</p>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-          <TrialFact label="Would act differently">{d.discordant.toLocaleString()}</TrialFact>
-          <TrialFact label="Trial made the right call">{d.trial_right.toLocaleString()}</TrialFact>
-          <TrialFact label="Normal made the right call">{d.normal_right.toLocaleString()}</TrialFact>
-          <TrialFact label="Waiting for a classification">{d.waiting.toLocaleString()}</TrialFact>
-          <TrialFact label="Reviews requested" hint="Blind, in the auto-close review">
-            {d.reviews_requested.toLocaleString()}
+          <TrialFact label="Would act differently">
+            <TrialFigure explanation={explainTrialDisagreement('discordant', d)}>{d.discordant.toLocaleString()}</TrialFigure>
           </TrialFact>
+          <TrialFact label="Trial made the right call">
+            <TrialFigure explanation={explainTrialDisagreement('trial_right', d)}>{d.trial_right.toLocaleString()}</TrialFigure>
+          </TrialFact>
+          <TrialFact label="Normal made the right call">
+            <TrialFigure explanation={explainTrialDisagreement('normal_right', d)}>{d.normal_right.toLocaleString()}</TrialFigure>
+          </TrialFact>
+          <TrialFact label="Waiting for a classification">
+            <TrialFigure explanation={explainTrialDisagreement('waiting', d)}>{d.waiting.toLocaleString()}</TrialFigure>
+          </TrialFact>
+          <TrialFact label="Reviews requested" hint="Blind, in the auto-close review">
+            <TrialFigure explanation={explainTrialDisagreement('reviews', d)}>{d.reviews_requested.toLocaleString()}</TrialFigure>
+          </TrialFact>
+          {/* Never one of the reading's four words: the test is one input of the reading. */}
           <TrialFact label="Paired test" hint={test.interim ? 'Stricter threshold until the target' : 'Threshold from the target on'}>
-            <TrialFigure explanation={explainTrialTest(test)}>
-              {test.p_exact == null ? 'Nothing to test yet' : test.significant ? 'A difference' : 'No clear difference'}
-            </TrialFigure>
+            <TrialFigure explanation={explainTrialTest(test)}>{testText(test)}</TrialFigure>
           </TrialFact>
         </dl>
         {workLine ? (
@@ -59,6 +66,13 @@ export function TrialDisagreements({ view }: { view: RunbookTrialView }) {
 export function TrialPeople({ view }: { view: RunbookTrialView }) {
   const people = view.people;
   if (!people) return null;
+  const trialArm = `trial (v${(view.trial?.version ?? 0).toLocaleString()})`;
+  const subject = (arm: string) => ({
+    measure: 'Matched people’s call',
+    arm,
+    counted: 'Same verdict as people',
+    of: 'Classified cases sent to a person',
+  });
   return (
     <Panel
       as="section"
@@ -73,24 +87,34 @@ export function TrialPeople({ view }: { view: RunbookTrialView }) {
             : `The normal investigation sent ${plural(people.cases, 'paired case')} to a person; people classified ${people.classified.toLocaleString()}.`}
         </p>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-          <TrialFact label="False positives">{people.false_positive.toLocaleString()}</TrialFact>
-          <TrialFact label="Threats">{people.threat.toLocaleString()}</TrialFact>
+          <TrialFact label="False positives">
+            <TrialFigure explanation={explainTrialPeople('false_positive', people)}>{people.false_positive.toLocaleString()}</TrialFigure>
+          </TrialFact>
+          <TrialFact label="Threats">
+            <TrialFigure explanation={explainTrialPeople('threat', people)}>{people.threat.toLocaleString()}</TrialFigure>
+          </TrialFact>
           <TrialFact
             label="Median time to resolve"
             hint={people.resolved ? `Over ${plural(people.resolved, 'resolved case')}` : 'None resolved yet'}
           >
-            {people.median_resolve_seconds == null ? 'Not yet' : secondsText(people.median_resolve_seconds)}
+            {people.median_resolve_seconds == null ? (
+              'Not yet'
+            ) : (
+              <TrialFigure explanation={explainTrialPeople('resolve', people)}>{secondsText(people.median_resolve_seconds)}</TrialFigure>
+            )}
           </TrialFact>
           <TrialFact label="Trial matched their call">
             <TrialFigure
-              explanation={people.trial_matched.of ? explainTrialShare(people.trial_matched, 'classified cases', 'trial_people_trial') : null}
+              explanation={people.trial_matched.of ? explainTrialShare(people.trial_matched, subject(trialArm), 'trial_people_trial') : null}
             >
               {people.trial_matched.of ? shareText(people.trial_matched) : 'Nothing to compare yet'}
             </TrialFigure>
           </TrialFact>
           <TrialFact label="Normal matched their call">
             <TrialFigure
-              explanation={people.normal_matched.of ? explainTrialShare(people.normal_matched, 'classified cases', 'trial_people_normal') : null}
+              explanation={
+                people.normal_matched.of ? explainTrialShare(people.normal_matched, subject('normal investigation'), 'trial_people_normal') : null
+              }
             >
               {people.normal_matched.of ? shareText(people.normal_matched) : 'Nothing to compare yet'}
             </TrialFigure>

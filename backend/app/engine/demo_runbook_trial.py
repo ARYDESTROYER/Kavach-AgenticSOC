@@ -428,17 +428,33 @@ async def seed_demo_runbook_trial(
                     if review_id:
                         records[index] = item.model_copy(update={"review_id": review_id})
         await store.start(meta, max_active=10)
-        for item in records:
+        # The router's benign shortcuts are counted on the trial, never written as
+        # records (as a real trial counts them).
+        identical = [item for item in records if item.shadow.status == "identical"]
+        stored = [item for item in records if item.shadow.status != "identical"]
+        for item in stored:
             await store.append_record(item)
         excluded: dict[str, int] = {}
-        for item in records:
+        for item in stored:
             if item.excluded and item.exclusion_reason:
                 excluded[item.exclusion_reason] = excluded.get(item.exclusion_reason, 0) + 1
-        counters = RunbookTrialCounters(population=len(records), sampled=len(records), recorded=len(records),
-                                        excluded=excluded)
+        counters = RunbookTrialCounters(population=len(records), sampled=len(records), recorded=len(stored),
+                                        identical=len(identical), excluded=excluded)
+        # The reading as the Trial view computes it, stored on the trial so the library row
+        # and the governance strip show it before anyone opens the view.
+        from . import runbook_trial_stats as stats
+
+        labels = {
+            item.case_id: stats.label_from_case(by_id[item.case_id], review="pending" if item.review_id else None)
+            for item in stored if item.case_id in by_id
+        }
+        seeded = meta.model_copy(update={"counters": counters})
+        figures = stats.figures(seeded, stored, labels, now=now, include_cost=False)
+        update = {"counters": counters, "last_reading": figures.reading.reading,
+                  "last_paired": int(figures.disagreements.paired)}
         await store.update_current(meta.runbook_id, meta.trial_id,
-                                   lambda current: current.model_copy(update={"counters": counters}))
-        return len(records)
+                                   lambda current: current.model_copy(update=update))
+        return len(stored)
     except Exception as exc:  # noqa: BLE001 - the Demo starts without the trial
         logger.warning("demo runbook trial not seeded: %s", exc)
         return 0

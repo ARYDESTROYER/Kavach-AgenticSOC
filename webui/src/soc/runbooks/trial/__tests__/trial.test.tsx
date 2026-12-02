@@ -3,8 +3,8 @@
  *
  * Pins: each reading renders its word and sentences; the danger callout appears only with a
  * trial-only missed threat; no rate is rendered without its n (below 30 only the counts);
- * the cost row and column are absent without `cost:view`; an open case's record reads
- * "Hidden until the case is closed" in both arms; Start trial explains a version that
+ * the cost row and column are absent without `cost:view`; a record a label can still reach
+ * reads "Hidden while the case is open or in review" in both arms; Start trial explains a version that
  * cannot start before the click and sends the two start settings; Publish from a trial
  * asks for a reason exactly when the reading is weak or behind; the copy carries no em or
  * en dash and never the retired procedure word; the panel has no axe violations.
@@ -29,12 +29,14 @@ vi.mock('@/lib/api-runbooks', () => ({
 import type { RunbookTrialPreview } from '@/lib/types-runbooks';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import { PublishFromTrialDialog, StartTrialDialog, previewVolumeText } from '../TrialDialogs';
+import { PublishFromTrialDialog, StartTrialDialog, previewVolumeText, spendText } from '../TrialDialogs';
 import { TrialComparison } from '../TrialComparison';
+import { TrialDisagreements } from '../TrialDisagreements';
 import { TrialPanel } from '../TrialPanel';
 import { TrialReading } from '../TrialReading';
-import { TrialRecords } from '../TrialRecords';
-import { READING_LABEL, publishNeedsReason, reasonSentence, shareText } from '../text';
+import { TrialRecords, mergeFirstPage } from '../TrialRecords';
+import { explainReading, explainTrialShare } from '../explain';
+import { HIDDEN_UNTIL_CLOSED, READING_LABEL, publishNeedsReason, reasonSentence, shareText, testText } from '../text';
 import { makeView, record, share } from './fixtures';
 
 expect.extend(toHaveNoViolations);
@@ -62,6 +64,8 @@ function preview(over: Partial<RunbookTrialPreview> = {}): RunbookTrialPreview {
     max_shadow_runs_per_day: 100,
     daily_spend_usd: 1,
     budget_headroom: 0.8,
+    headroom_daily: true,
+    headroom_monthly: false,
     active_trials: 1,
     max_active_trials: 5,
     trials_enabled: true,
@@ -150,7 +154,7 @@ describe('the sampled cases', () => {
     await waitFor(() => expect(screen.getByText('CASE-000002')).toBeTruthy());
     const hidden = document.querySelectorAll('[data-arm-hidden="until_closed"]');
     expect(hidden).toHaveLength(2);
-    for (const el of Array.from(hidden)) expect(el.textContent).toBe('Hidden until the case is closed');
+    for (const el of Array.from(hidden)) expect(el.textContent).toBe('Hidden while the case is open or in review');
     expect(screen.getByRole('columnheader', { name: 'Trial cost' })).toBeTruthy();
   });
 
@@ -245,7 +249,8 @@ describe('the whole view', () => {
     for (const marker of ['data-trial-reading', 'data-trial-comparison', 'data-trial-disagreements', 'data-trial-people', 'data-trial-incumbents', 'data-trial-rules', 'data-trial-records', 'data-trial-separate']) {
       expect(container.querySelector(`[${marker}]`), marker).toBeTruthy();
     }
-    expect(screen.getByText('Scanning and reconnaissance v1')).toBeTruthy();
+    // The table (from sm up) and the phone list name it; only one shows at a time.
+    expect(screen.getAllByText('Scanning and reconnaissance v1')).toHaveLength(2);
     expect(container.textContent).toContain('Comparison, not cause');
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -262,5 +267,197 @@ describe('copy', () => {
       expect(text.toLowerCase(), file).not.toContain('playbook');
       expect(text.toLowerCase(), file).not.toContain('functioning');
     }
+  });
+});
+
+
+describe('review fixes', () => {
+  function renderPanel(view = makeView()) {
+    return render(
+      <TooltipProvider>
+        <TrialPanel
+          runbookId="scanner-triage-tuned"
+          view={view}
+          username="admin"
+          titles={new Map([['scanning-reconnaissance', 'Scanning and reconnaissance']])}
+          refreshKey={0}
+        />
+      </TooltipProvider>,
+    );
+  }
+
+  it('makes each breakdown table a named, focusable scroll region, so a keyboard can scroll it on a phone', async () => {
+    const { container } = renderPanel();
+    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    for (const marker of ['data-trial-incumbents', 'data-trial-rules']) {
+      const table = container.querySelector(`[${marker}] table`) as HTMLElement;
+      const region = table.parentElement as HTMLElement;
+      expect(region.getAttribute('role'), marker).toBe('region');
+      expect(region.getAttribute('tabindex'), marker).toBe('0');
+      expect(region.getAttribute('aria-label'), marker).toMatch(/scrolls sideways/);
+    }
+  });
+
+  it('gives every number on the view an explanation, the breakdowns and the counts set apart included', async () => {
+    const view = makeView('not_enough_evidence', {
+      people: {
+        cases: 3, classified: 2, false_positive: 1, threat: 1, resolved: 2, median_resolve_seconds: 3_600,
+        trial_matched: share(2, 2), normal_matched: share(1, 2), note: 'comparison, not cause',
+      },
+    });
+    const { container } = renderPanel(view);
+    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    const cells: Element[] = [];
+    for (const marker of ['data-trial-comparison', 'data-trial-incumbents', 'data-trial-rules']) {
+      for (const row of Array.from(container.querySelectorAll(`[${marker}] tbody tr`))) {
+        cells.push(...Array.from(row.querySelectorAll('td')).slice(1));
+      }
+    }
+    for (const marker of ['data-trial-disagreements', 'data-trial-people']) {
+      for (const fact of Array.from(container.querySelectorAll(`[${marker}] dl > div`))) {
+        const value = fact.querySelector('dd');
+        if (value) cells.push(value);
+      }
+    }
+    cells.push(...Array.from(container.querySelectorAll('[data-trial-separate] li')));
+    cells.push(...Array.from(container.querySelectorAll('[data-trial-group-item] dd')));
+    const numeric = cells.filter((el) => /\d/.test(el.textContent ?? ''));
+    expect(numeric.length).toBeGreaterThan(30);
+    for (const el of numeric) expect(el.querySelector('[data-explain-trigger]'), el.textContent ?? '').toBeTruthy();
+  });
+
+  it('names the measure, the column and both numbers in a share explanation', () => {
+    const e = explainTrialShare(
+      share(32, 33, 0.9697),
+      { measure: 'Would close automatically', arm: 'normal investigation', counted: 'Would close', of: 'Paired cases' },
+      'trial_would_close',
+    );
+    expect(e.title).toBe('Would close automatically, normal investigation');
+    expect(e.summary).toMatch(/^Would close automatically, normal investigation: 32 of 33 paired cases = 97%/);
+    expect(e.inputs.map((i) => [i.label, i.value])).toEqual([
+      ['Would close', '32'],
+      ['Paired cases', '33'],
+    ]);
+  });
+
+  it('never words the paired test as one of the four readings', async () => {
+    for (const t of [
+      { p_exact: null, significant: false, interim: true },
+      { p_exact: 1, significant: false, interim: true },
+      { p_exact: 1, significant: false, interim: false },
+      { p_exact: 0.001, significant: true, interim: false },
+    ]) {
+      expect(Object.values(READING_LABEL)).not.toContain(testText(t));
+    }
+    render(
+      <TooltipProvider>
+        <TrialDisagreements view={makeView('not_enough_evidence')} />
+      </TooltipProvider>,
+    );
+    expect(screen.getByText('No significant difference yet')).toBeTruthy();
+    expect(screen.queryByText('No clear difference')).toBeNull();
+  });
+
+  it('computes the reading explanation from its own numbers, and leaves rules after the deciding one unchecked', () => {
+    const behind = makeView('trial_behind').reading!;
+    const early = { ...behind, paired: 3, days_running: 2 };
+    const steps = explainReading(early, { b: 0, c: 0, waiting: 0, discordant: 1, missed: 1, p: null }).steps;
+    expect(steps[0].result).toBe('Trial behind');
+    expect(steps[2].result).toMatch(/^not checked/);
+    expect(steps[2].result).not.toBe('yes');
+    const waiting = makeView('not_enough_evidence').reading!;
+    expect(explainReading(waiting, { b: 1, c: 0, waiting: 2, discordant: 3, missed: 0, p: 1 }).steps[2].result).toMatch(/^not yet/);
+    const settled = { ...makeView('no_clear_difference').reading!, paired: 120, target_pairs: 100, days_running: 30 };
+    const done = explainReading(settled, { b: 6, c: 7, waiting: 0, discordant: 13, missed: 0, p: 1 }).steps;
+    expect(done[2].result).toBe('yes');
+    expect(done[3].result).toBe('no');
+  });
+
+  it('says the headroom stops each separate investigation, and only when the budget has a limit', () => {
+    const p = preview();
+    expect(spendText(p)).toBe("At most $1.00 a day for all trials, and no separate investigation starts once the day's AI spend reaches 80% of the daily budget.");
+    expect(spendText({ ...p, headroom_daily: false, headroom_monthly: true })).toMatch(/month's AI spend reaches 80% of the monthly budget/);
+    expect(spendText({ ...p, headroom_daily: false, headroom_monthly: false })).toBe('At most $1.00 a day for all trials.');
+    expect(spendText(p)).not.toMatch(/no trial starts/);
+  });
+
+  it('asks for a reason when the server asked, even on a reading that did not', () => {
+    render(
+      <PublishFromTrialDialog
+        open
+        onOpenChange={() => undefined}
+        version={1}
+        view={makeView('trial_ahead')}
+        reasonRequired
+        onPublish={vi.fn()}
+        busy={false}
+      />,
+    );
+    expect(screen.getByLabelText('Why publish now')).toBeTruthy();
+    expect(document.querySelector('[data-publish-reason-help]')!.textContent).toMatch(/changed since this page read it/);
+    expect((screen.getByRole('button', { name: 'Publish v1' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('names the guidance once per row: no runbook, this runbook, or another runbook under its title', async () => {
+    const view = makeView('not_enough_evidence', {
+      incumbents: [
+        { kind: 'none', runbook_id: null, version: null, paired: 10, discordant: 1, trial_right: 0, normal_right: 0, waiting: 1 },
+        { kind: 'earlier_version', runbook_id: 'scanner-triage-tuned', version: 1, paired: 8, discordant: 0, trial_right: 0, normal_right: 0, waiting: 0 },
+        { kind: 'other_runbook', runbook_id: 'scanning-reconnaissance', version: 1, paired: 13, discordant: 2, trial_right: 0, normal_right: 1, waiting: 1 },
+      ],
+    });
+    const { container } = renderPanel(view);
+    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    const row = (kind: string) => container.querySelector(`[data-trial-incumbent="${kind}"] td`)!.textContent;
+    expect(row('none')).toBe('No runbook');
+    expect(row('earlier_version')).toBe('This runbook, v1');
+    expect(row('other_runbook')).toBe('Scanning and reconnaissance v1Another runbook');
+  });
+
+  it('counts the lookup dry run per lookup, not as outcomes of a case', async () => {
+    const { container } = renderPanel();
+    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    // The explain trigger adds a hidden ", explain" for screen readers; the words are the rest.
+    const line = container.querySelector('[data-trial-apart="lookups"]')!.textContent!.replace(', explain', '');
+    expect(line).toBe('1 case had a lookup dry run: of its 2 lookups, 1 returned data, 1 came back empty, 0 partial, 0 failed. Only these counts are kept.');
+  });
+
+  it('hides whether a review was asked while the record is blinded', async () => {
+    mocks.getRunbookTrialRecords.mockResolvedValue({
+      records: [
+        record({
+          record_id: 'rbt-2', case_id: 'case-2', case_number: 'CASE-000002', people: null, review_requested: null,
+          normal: { hidden: 'until_closed', verdict: null, action: null, status: null, cost_usd: null },
+          with_trial: { hidden: 'until_closed', verdict: null, action: null, status: null, cost_usd: null },
+        }),
+      ],
+      total: 1,
+      next_cursor: null,
+    });
+    render(<TrialRecords runbookId="scanner-triage-tuned" trialId="trial-abc" costWithheld={false} refreshKey={0} />);
+    await waitFor(() => expect(screen.getByText('CASE-000002')).toBeTruthy());
+    expect(screen.getAllByText(HIDDEN_UNTIL_CLOSED)).toHaveLength(2);
+    expect(screen.getByText('Hidden')).toBeTruthy();
+    expect(screen.queryByText('Requested')).toBeNull();
+  });
+
+  it('keeps the pages loaded with Show more when the view refreshes', async () => {
+    const first = Array.from({ length: 2 }, (_, i) => record({ record_id: `rbt-a${i}`, case_id: `case-a${i}`, case_number: `CASE-A${i}` }));
+    const second = [record({ record_id: 'rbt-b0', case_id: 'case-b0', case_number: 'CASE-B0' })];
+    mocks.getRunbookTrialRecords
+      .mockResolvedValueOnce({ records: first, total: 3, next_cursor: 'next' })
+      .mockResolvedValueOnce({ records: second, total: 3, next_cursor: null })
+      .mockResolvedValueOnce({ records: [record({ record_id: 'rbt-new', case_id: 'case-new', case_number: 'CASE-NEW' }), ...first], total: 4, next_cursor: 'next' });
+    const { rerender } = render(<TrialRecords runbookId="op" trialId="trial-abc" costWithheld refreshKey={0} />);
+    await waitFor(() => expect(screen.getByText('CASE-A0')).toBeTruthy());
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    });
+    await waitFor(() => expect(screen.getByText('CASE-B0')).toBeTruthy());
+    rerender(<TrialRecords runbookId="op" trialId="trial-abc" costWithheld refreshKey={1} />);
+    await waitFor(() => expect(screen.getByText('CASE-NEW')).toBeTruthy());
+    expect(screen.getByText('CASE-B0')).toBeTruthy();
+    expect(screen.getAllByText('CASE-A0')).toHaveLength(1);
+    expect(mergeFirstPage([record({ record_id: 'x' })], [record({ record_id: 'x', people: 'true_positive' })])[0].people).toBe('true_positive');
   });
 });

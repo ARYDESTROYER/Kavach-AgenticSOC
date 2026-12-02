@@ -383,6 +383,60 @@ def test_records_are_blinded_and_paged_with_a_signed_cursor(box) -> None:
     assert forged.status_code == 400 and forged.json()["detail"]["code"] == "runbook_trial_cursor_invalid"
 
 
+def test_a_closed_case_waiting_for_its_blind_review_stays_blinded(box) -> None:
+    """Review finding: a disagreement review is only asked for a case the live path
+    closed, so a closed case with a pending review hides both arms, their costs and the
+    review flag; once nothing can label it any more, the record shows in full."""
+    from datetime import datetime, timezone
+
+    from app.constants import CaseStatus, DecisionBy, Verdict
+    from app.engine.auto_close_review import request_trial_review
+
+    from tests.test_runbook_library_api import make_case, seed_cases
+
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-blind")
+    assert _start(client, "acme-blind").status_code == 200
+    decision = [{"event": "decision", "ts": "2026-12-01T01:00:00+00:00", "status": "closed",
+                 "decision_by": "agent"}]
+    closed = make_case("case-closed-1", rule_ids=["linux_auth"], status=CaseStatus.CLOSED,
+                       decision_by=DecisionBy.AGENT, verdict=Verdict.FALSE_POSITIVE, confidence=0.95,
+                       history=decision)
+    plain = make_case("case-closed-2", rule_ids=["linux_auth"], status=CaseStatus.CLOSED,
+                      decision_by=DecisionBy.AGENT, verdict=Verdict.FALSE_POSITIVE, confidence=0.95,
+                      history=decision)
+    seed_cases(client, state, [closed, plain])
+    meta = client.portal.call(state.runbook_trials.current, "acme-blind")
+    prefs = state.prefs.model_copy(update={
+        "auto_close_review": state.prefs.auto_close_review.model_copy(update={"enabled": True}),
+    })
+
+    async def seed() -> None:
+        stored = await state.cases.get("case-closed-1")
+        review_id = await request_trial_review(
+            store=state.auto_close_review, audit=state._real_audit, bus=None, case=stored,
+            prefs=prefs, cap=5, now=datetime.now(timezone.utc),
+        )
+        assert review_id
+        record = _paired(meta.trial_id, 1, "case-closed-1", live="close", shadow="person")
+        await state.runbook_trials.append_record(record.model_copy(update={"review_id": review_id}))
+        await state.runbook_trials.append_record(
+            _paired(meta.trial_id, 2, "case-closed-2", live="close", shadow="close"))
+
+    client.portal.call(seed)
+    rows = {r["case_id"]: r for r in client.get("/api/runbooks/acme-blind/trial/records").json()["records"]}
+    pending = rows["case-closed-1"]
+    for arm in ("normal", "with_trial"):
+        assert pending[arm]["hidden"] == "until_closed"
+        assert pending[arm]["verdict"] is None and pending[arm]["action"] is None
+        assert pending[arm]["cost_usd"] is None
+    assert pending["review_requested"] is None
+    # A closed case nobody is asked to review any more shows both arms.
+    done = rows["case-closed-2"]
+    assert done["with_trial"]["hidden"] is None and done["with_trial"]["action"] == "close"
+    assert done["review_requested"] is False
+
+
 def test_the_preview_counts_on_the_facts_before_the_verdict(box) -> None:
     """Critique 22: a closed false positive that matches only on its rule still counts;
     the start dialog gets the eligibility and the caps too."""

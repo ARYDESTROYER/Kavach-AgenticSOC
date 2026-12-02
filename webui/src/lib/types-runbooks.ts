@@ -1029,7 +1029,8 @@ export type RunbookTrialExclusion =
   | 'spend_cap'
   | 'headroom'
   | 'reset'
-  | 'trial_ended';
+  | 'trial_ended'
+  | 'demo_paused';
 export type RunbookTrialIncumbentKind = 'none' | 'earlier_version' | 'other_runbook';
 
 /** Whether a version can start a trial, with the sentence shown before the click. */
@@ -1068,6 +1069,8 @@ export interface RunbookTrialCounters {
   population: number;
   sampled: number;
   recorded: number;
+  /** Sampled cases the router closed on its benign shortcut: counted, never recorded. */
+  identical: number;
   excluded: Record<string, number>;
   skipped: Record<string, number>;
   cap_days: number;
@@ -1263,7 +1266,8 @@ export interface RunbookTrialRecordView {
   normal: RunbookTrialRecordArmView;
   with_trial: RunbookTrialRecordArmView;
   people: 'false_positive' | 'true_positive' | null;
-  review_requested: boolean;
+  /** Null while the record is blinded: whether a review was asked would say why the case was picked. */
+  review_requested: boolean | null;
   excluded: boolean;
   exclusion_reason: RunbookTrialExclusion | null;
 }
@@ -1294,6 +1298,9 @@ export interface RunbookTrialPreview {
   max_shadow_runs_per_day: number;
   daily_spend_usd: number | null;
   budget_headroom: number;
+  /** The headroom rule has a daily (or a monthly) budget limit to measure against. */
+  headroom_daily: boolean;
+  headroom_monthly: boolean;
   active_trials: number;
   max_active_trials: number;
   trials_enabled: boolean;

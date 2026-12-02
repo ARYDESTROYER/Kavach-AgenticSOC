@@ -376,8 +376,18 @@ export function RunbookEditor({
   const [rejectReason, setRejectReason] = React.useState('');
   // Round 17: the trial dialogs (Start trial, Stop trial with or without editing after, Publish from a trial).
   const [startTrialOpen, setStartTrialOpen] = React.useState(false);
-  const [stopTrialOpen, setStopTrialOpen] = React.useState<'stop' | 'edit' | null>(null);
+  // The Stop trial dialog's open state and its mode are kept apart: the mode outlives the
+  // close, so the closing dialog keeps its title and its focus goes back to the button that
+  // opened it (Radix returns focus after the open state has already changed).
+  const [stopTrialOpen, setStopTrialOpen] = React.useState(false);
+  const [stopTrialMode, setStopTrialMode] = React.useState<'stop' | 'edit'>('stop');
+  const openStopTrial = (mode: 'stop' | 'edit') => {
+    setStopTrialMode(mode);
+    setStopTrialOpen(true);
+  };
   const [publishTrialOpen, setPublishTrialOpen] = React.useState(false);
+  /** The server asked for a reason the cached reading did not (the reading changed since it was read). */
+  const [publishReasonRequired, setPublishReasonRequired] = React.useState(false);
   const [pendingOpen, setPendingOpen] = React.useState<{
     id: string;
     detail?: RunbookDetail;
@@ -1135,6 +1145,13 @@ export function RunbookEditor({
         applyDetail(next, `Published v${publishable.version.toLocaleString()}. The trial ended; new cases get this version.`);
         published = true;
       } catch (err) {
+        if (runbookFailure(err).code === 'runbook_trial_reason_required') {
+          // The reading changed since the view was read (a case was classified): the
+          // dialog stays open and asks for the reason, and the view reads again.
+          setPublishReasonRequired(true);
+          trialReload();
+          return;
+        }
         failed(err, 'Could not publish this version.');
       }
     });
@@ -1558,7 +1575,7 @@ export function RunbookEditor({
     }
     if (activeTrial && canPublish && !demo && !retired) {
       moreItems.push(
-        <DropdownMenuItem key="stop-trial" onSelect={() => setStopTrialOpen('stop')}>
+        <DropdownMenuItem key="stop-trial" onSelect={() => openStopTrial('stop')}>
           <Square aria-hidden />
           Stop trial
         </DropdownMenuItem>,
@@ -1783,7 +1800,7 @@ export function RunbookEditor({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setStopTrialOpen('edit')}
+                onClick={() => openStopTrial('edit')}
                 data-stop-trial-edit=""
               >
                 Stop trial and edit
@@ -2020,21 +2037,23 @@ export function RunbookEditor({
               returnFocusRef={trialButtonRef}
             />
             <StopTrialDialog
-              open={stopTrialOpen !== null}
-              onOpenChange={(open) => {
-                if (!open) setStopTrialOpen(null);
-              }}
+              open={stopTrialOpen}
+              onOpenChange={setStopTrialOpen}
               version={activeTrial?.version ?? publishable.version}
-              thenEdit={stopTrialOpen === 'edit'}
-              onStop={(reason) => stopTrial(reason, stopTrialOpen === 'edit')}
+              thenEdit={stopTrialMode === 'edit'}
+              onStop={(reason) => stopTrial(reason, stopTrialMode === 'edit')}
               busy={busy === 'stop-trial'}
-              returnFocusRef={stopTrialOpen === 'edit' ? stopEditRef : moreTriggerRef}
+              returnFocusRef={stopTrialMode === 'edit' ? stopEditRef : moreTriggerRef}
             />
             <PublishFromTrialDialog
               open={publishTrialOpen}
-              onOpenChange={setPublishTrialOpen}
+              onOpenChange={(open) => {
+                setPublishTrialOpen(open);
+                if (open) setPublishReasonRequired(false);
+              }}
               version={publishable.version}
               view={trialState.view}
+              reasonRequired={publishReasonRequired}
               onPublish={publishFromTrial}
               busy={busy === 'publish'}
               returnFocusRef={trialButtonRef}

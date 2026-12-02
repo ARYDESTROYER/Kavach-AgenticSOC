@@ -60,6 +60,23 @@ export function previewVolumeText(p: RunbookTrialPreview): string {
   return `${p.at_least ? 'At least ' : ''}${p.matched.toLocaleString()} of the ${p.considered.toLocaleString()} cases of the last ${plural(p.days, 'day')} would have been in this trial, ${perDay} a day.`;
 }
 
+/**
+ * The Spend line: the trials' own daily cap, and the headroom rule only when the AI budget
+ * has a limit for it to measure against. What the rule stops is each separate
+ * investigation; it never refuses Start trial.
+ */
+export function spendText(p: RunbookTrialPreview): string {
+  const cap = p.daily_spend_usd != null ? `At most ${usd(p.daily_spend_usd)} a day for all trials` : 'Capped daily for all trials';
+  const share = percent(p.budget_headroom);
+  if (p.headroom_daily) {
+    return `${cap}, and no separate investigation starts once the day's AI spend reaches ${share} of the daily budget.`;
+  }
+  if (p.headroom_monthly) {
+    return `${cap}, and no separate investigation starts once the month's AI spend reaches ${share} of the monthly budget.`;
+  }
+  return `${cap}.`;
+}
+
 // --------------------------------------------------------------------------- //
 // Start trial
 // --------------------------------------------------------------------------- //
@@ -143,9 +160,8 @@ export function StartTrialDialog({ open, onOpenChange, runbookId, version, onSta
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Spend</dt>
-                  <dd className="text-foreground">
-                    {preview.daily_spend_usd != null ? `At most ${usd(preview.daily_spend_usd)} a day for all trials` : 'Capped daily for all trials'}
-                    {`, and no trial starts once the day's AI spend reaches ${percent(preview.budget_headroom)} of the daily budget.`}
+                  <dd className="text-foreground" data-trial-spend="">
+                    {spendText(preview)}
                   </dd>
                 </div>
                 <div>
@@ -276,19 +292,34 @@ export interface PublishFromTrialDialogProps {
   onOpenChange: (open: boolean) => void;
   version: number;
   view: RunbookTrialView | null;
+  /**
+   * The server asked for a reason the view's reading did not: the reading changed since
+   * the view was read (it is cached for a minute), so the reason field is shown anyway.
+   */
+  reasonRequired?: boolean;
   onPublish: (reason: string | null) => Promise<boolean>;
   busy: boolean;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
-export function PublishFromTrialDialog({ open, onOpenChange, version, view, onPublish, busy, returnFocusRef }: PublishFromTrialDialogProps) {
+export function PublishFromTrialDialog({
+  open,
+  onOpenChange,
+  version,
+  view,
+  reasonRequired = false,
+  onPublish,
+  busy,
+  returnFocusRef,
+}: PublishFromTrialDialogProps) {
   const [reason, setReason] = React.useState('');
   React.useEffect(() => {
     if (open) setReason('');
   }, [open]);
   const id = React.useId();
   const reading = view?.reading ?? null;
-  const needsReason = publishNeedsReason(reading?.reading ?? 'not_enough_evidence');
+  const readingNeedsReason = publishNeedsReason(reading?.reading ?? 'not_enough_evidence');
+  const needsReason = readingNeedsReason || reasonRequired;
   const d = view?.disagreements ?? null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -322,8 +353,10 @@ export function PublishFromTrialDialog({ open, onOpenChange, version, view, onPu
                 onChange={(e) => setReason(e.target.value)}
                 aria-describedby={`${id}-reason-help`}
               />
-              <p id={`${id}-reason-help`} className="text-xs text-muted-foreground">
-                The reading does not support publishing yet, so your reason is recorded in the Audit log with the trial's figures.
+              <p id={`${id}-reason-help`} className="text-xs text-muted-foreground" data-publish-reason-help="">
+                {readingNeedsReason
+                  ? "The reading does not support publishing yet, so your reason is recorded in the Audit log with the trial's figures."
+                  : "The reading changed since this page read it and no longer supports publishing, so your reason is recorded in the Audit log with the trial's figures."}
               </p>
             </div>
           ) : null}

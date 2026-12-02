@@ -14917,7 +14917,7 @@
         "type": "object"
       },
       "RunbookTrialCounters": {
-        "description": "A trial's running counts: the cases its version matched (its population), the\ncases sampled, the records written, the records left out by reason, the matched\ncases not sampled by reason, and the operator days on which the trial's daily cap\nwas reached.",
+        "description": "A trial's running counts: the cases its version matched (its population), the\ncases sampled, the records written, the sampled cases the router closed on its\nbenign shortcut before any runbook is read (``identical``: the same by construction,\ncounted here and never written as a record, so they never fill the record bound),\nthe records left out by reason, the matched cases not sampled by reason, and the\noperator days on which the trial's daily cap was reached.",
         "properties": {
           "cap_days": {
             "default": 0,
@@ -14930,6 +14930,11 @@
             },
             "title": "Excluded",
             "type": "object"
+          },
+          "identical": {
+            "default": 0,
+            "title": "Identical",
+            "type": "integer"
           },
           "population": {
             "default": 0,
@@ -15372,6 +15377,16 @@
           "eligibility": {
             "$ref": "#/components/schemas/RunbookTrialEligibility"
           },
+          "headroom_daily": {
+            "default": false,
+            "title": "Headroom Daily",
+            "type": "boolean"
+          },
+          "headroom_monthly": {
+            "default": false,
+            "title": "Headroom Monthly",
+            "type": "boolean"
+          },
           "matched": {
             "default": 0,
             "title": "Matched",
@@ -15503,7 +15518,7 @@
         "type": "object"
       },
       "RunbookTrialRecordArmView": {
-        "description": "One arm of a record as the records table shows it. ``hidden`` is\n``until_closed`` while the case is open and has no confirmed outcome, for every\nviewer: the verdict, the action and the status are then withheld (blinding).",
+        "description": "One arm of a record as the records table shows it. ``hidden`` is\n``until_closed`` while a label can still arrive and none has (the case is open, or\nclosed with a review pending), for every viewer: the verdict, the action, the status\nand the cost are then withheld (blinding).",
         "properties": {
           "action": {
             "anyOf": [
@@ -15600,7 +15615,8 @@
                   "spend_cap",
                   "headroom",
                   "reset",
-                  "trial_ended"
+                  "trial_ended",
+                  "demo_paused"
                 ],
                 "type": "string"
               },
@@ -15643,9 +15659,16 @@
             "type": "string"
           },
           "review_requested": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": false,
-            "title": "Review Requested",
-            "type": "boolean"
+            "title": "Review Requested"
           },
           "rule": {
             "default": "",
@@ -34352,7 +34375,7 @@
     },
     "/api/runbooks/{runbook_id}/trial/records": {
       "get": {
-        "description": "The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a\npage, blinded: both arms read \"Hidden until the case is closed\" while the case is\nopen and unclassified, for every viewer.",
+        "description": "The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a\npage, blinded: both arms are hidden (``until_closed``) while the case is open or\nclosed with its review pending and has no classification, for every viewer.",
         "operationId": "get_trial_records_api_runbooks__runbook_id__trial_records_get",
         "parameters": [
           {

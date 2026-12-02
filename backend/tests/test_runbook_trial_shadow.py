@@ -72,10 +72,11 @@ def _definition(runbook_id: str = "op-trial", *, rule: str = "linux_auth", title
 
 
 async def _trial(state, *, runbook_id: str = "op-trial", rule: str = "linux_auth",
-                 settings: RunbookTrialSettings | None = None) -> RunbookTrialMeta:
+                 settings: RunbookTrialSettings | None = None, definition: RunbookDefinition | None = None,
+                 started_at: str | None = None) -> RunbookTrialMeta:
     """An operator runbook in review and an active trial of it (straight in the stores)."""
     now = iso_now()
-    doc = catalog.new_operator_runbook(_definition(runbook_id, rule=rule), actor="author", now=now)
+    doc = catalog.new_operator_runbook(definition or _definition(runbook_id, rule=rule), actor="author", now=now)
     await state.runbook_library.create(doc)
     record = await state.runbook_library.update(
         runbook_id, lambda d: catalog.t_submit(d, 1, actor="author", now=now), expected_revision=1,
@@ -84,7 +85,7 @@ async def _trial(state, *, runbook_id: str = "op-trial", rule: str = "linux_auth
     assert in_review is not None
     meta = RunbookTrialMeta(
         trial_id=RT.new_trial_id(), runbook_id=runbook_id, version=1,
-        content_hash=catalog.stored_hash(in_review), started_at=now, started_by="publisher",
+        content_hash=catalog.stored_hash(in_review), started_at=started_at or now, started_by="publisher",
         settings=settings or RunbookTrialSettings(sample_rate=1.0),
     )
     await state.real_runbook_trials.start(meta, max_active=5)
@@ -113,6 +114,40 @@ async def _investigate(state, *, ip: str = "203.0.113.70", **kwargs: Any):
 
 async def _drain(state) -> None:
     await asyncio.wait_for(state.real_trial_shadows.drain(), timeout=30)
+
+
+class _Capture:
+    """Stands in for the trial hook: keeps each live run's snapshot, runs nothing."""
+
+    def __init__(self) -> None:
+        self.snaps: list[Any] = []
+
+    def wants_snapshot(self) -> bool:
+        return True
+
+    def __call__(self, snap: Any) -> None:
+        self.snaps.append(snap)
+
+
+async def _snapshots(state, ips: list[str], *, benign: bool = False, mock_provider: Any = None) -> list[Any]:
+    """Run one live investigation per ip and keep the snapshots the trials would get."""
+    from app.engine import runbook_runs
+
+    real = state._real_pipeline.trial_shadow
+    capture = _Capture()
+    state._real_pipeline.trial_shadow = capture
+    try:
+        for ip in ips:
+            if benign:
+                mock_provider.push("router", json.dumps(
+                    {"bucket": "obviously_benign", "confidence": 0.99, "reason": "scanner"}))
+            await state._real_pipeline.investigate_cluster(
+                make_cluster(ip=ip), SourceSurface.AUTOMATED_SCAN, state.prefs,
+            )
+            await runbook_runs.wait_for_background_lookups()
+    finally:
+        state._real_pipeline.trial_shadow = real
+    return capture.snaps
 
 
 def _rows(es, prefix: str) -> list[dict[str, Any]]:
@@ -291,23 +326,120 @@ async def test_an_event_detection_candidate_is_a_first_investigation(app_state):
 @pytest.mark.asyncio
 async def test_the_router_benign_shortcut_is_an_identical_pair_at_no_cost(app_state, mock_provider):
     """Critique 2: the runbook never reaches the cheap benign path, so the pair is
-    recorded as identical by construction and no separate investigation runs."""
+    counted as identical by construction, no separate investigation runs, and no record
+    is written (it could only fill the record bound)."""
+    from app.engine.runbook_trial_stats import figures
+
     await _settled(app_state)
     meta = await _trial(app_state)
     mock_provider.push("router", json.dumps({"bucket": "obviously_benign", "confidence": 0.99, "reason": "scanner"}))
     calls_before = len(mock_provider.calls)
-    live = await _investigate(app_state, ip="203.0.113.77")
+    await _investigate(app_state, ip="203.0.113.77")
     await _drain(app_state)
     # One model call in all: the live router. None for the trial.
     assert [c["role"] for c in mock_provider.calls[calls_before:]] == ["router"]
-    (record,) = await _records(app_state, meta)
-    assert record.case_id == live.case_id
-    assert record.shadow.status == "identical" and record.shadow.cost_usd == 0.0
-    assert record.shadow.consultation_path == RT.ROUTER_SHORTCUT_PATH
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert (current.counters.sampled, current.counters.identical, current.counters.recorded) == (1, 1, 0)
     # Shown apart from the test, never paired.
-    from app.engine.runbook_trial_stats import kind_of
+    view = figures(current, [], {}, now=datetime.now(timezone.utc), include_cost=True)
+    assert view.separate.identical_by_construction == 1 and view.disagreements.paired == 0
 
-    assert kind_of(record) == "identical"
+
+@pytest.mark.asyncio
+async def test_a_result_stores_the_paired_count_and_the_reading_for_the_library(app_state):
+    """Review finding: the library row and the governance strip read the trial's stored
+    paired count and reading; a record getting its result refreshes them, so they are
+    right before anyone opens the Trial view."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    assert (meta.last_paired, meta.last_reading) == (0, None)
+    await _investigate(app_state, ip="203.0.113.97")
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    assert record.shadow.status == "ok"
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.last_paired == 1 and current.last_reading == "not_enough_evidence"
+
+
+@pytest.mark.asyncio
+async def test_benign_shortcuts_never_fill_the_record_bound_or_pass_the_daily_cap(
+    app_state, mock_provider, monkeypatch,
+):
+    """Review finding: identical pairs skip the caps because they cost nothing, so they
+    must never become records: on a first day (automatic rate 1.0) they would fill the
+    record bound and end sampling with no separate investigation at all."""
+    import app.stores.runbook_trials as store_mod
+
+    monkeypatch.setattr(store_mod, "RECORDS_PER_PAGE", 2)
+    monkeypatch.setattr(store_mod, "MAX_PAGES", 2)
+    await _settled(app_state)
+    meta = await _trial(app_state, settings=RunbookTrialSettings(sample_rate=None, max_cases_per_day=2))
+    snaps = await _snapshots(app_state, [f"203.0.113.{200 + i}" for i in range(6)],
+                             benign=True, mock_provider=mock_provider)
+    service = app_state.real_trial_shadows
+    for snap in snaps:
+        await service.consider(snap)
+    await _drain(app_state)
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.phase == "collecting"
+    assert await _records(app_state, meta) == []
+    assert current.counters.identical == 6 and current.counters.recorded == 0
+    day = await app_state.real_runbook_trials.load_day(SH._day(SH._now(), app_state.prefs))
+    assert day.shadows == 0 and (day.trials.get(meta.trial_id) or {}).get("shadows", 0) == 0
+
+
+@pytest.mark.asyncio
+async def test_live_runs_finishing_together_never_pass_the_daily_cap(app_state, monkeypatch):
+    """Review finding: deciding a sample reads the day's counts and writes them back
+    later; with a real store's round trip, runs that finish together all read the same
+    count. The decision is serialised, so the cap holds."""
+    from app.stores.runbook_trials import RunbookTrialStore
+
+    await _settled(app_state)
+    meta = await _trial(app_state, settings=RunbookTrialSettings(sample_rate=1.0, max_cases_per_day=2))
+    snaps = await _snapshots(app_state, [f"203.0.113.{160 + i}" for i in range(6)])
+    original = RunbookTrialStore.load_day
+
+    async def slow_load_day(self, day):
+        await asyncio.sleep(0.005)  # a real KV round trip; the in-memory fake never yields
+        return await original(self, day)
+
+    monkeypatch.setattr(RunbookTrialStore, "load_day", slow_load_day)
+    service = app_state.real_trial_shadows
+    await asyncio.gather(*(service.consider(snap) for snap in snaps))
+    await _drain(app_state)
+    records = await _records(app_state, meta)
+    assert len(records) == 2
+    day = await app_state.real_runbook_trials.load_day(records[0].day)
+    assert day.shadows == 2
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("cap_trial") == 4
+
+
+@pytest.mark.asyncio
+async def test_a_lower_ranked_trial_samples_a_case_the_first_trial_skipped(app_state):
+    """Review finding: a later trial loses the case only to a trial that sampled it, not
+    to one that skipped it (here at its own daily cap)."""
+    await _settled(app_state)
+    first = await _trial(app_state, runbook_id="op-trial-a", started_at="2026-11-01T00:00:00Z")
+    second = await _trial(app_state, runbook_id="op-trial-b", started_at="2026-11-02T00:00:00Z")
+    day = SH._day(SH._now(), app_state.prefs)
+
+    def full(doc):
+        doc.trial(first.trial_id)["shadows"] = int(first.settings.max_cases_per_day)
+        return doc
+
+    await app_state.real_runbook_trials.update_day(day, full)
+    live = await _investigate(app_state, ip="203.0.113.90")
+    await _drain(app_state)
+    assert await _records(app_state, first) == []
+    (record,) = await _records(app_state, second)
+    assert record.case_id == live.case_id
+    a = await app_state.real_runbook_trials.current(first.runbook_id)
+    b = await app_state.real_runbook_trials.current(second.runbook_id)
+    assert a.counters.skipped == {"cap_trial": 1}
+    assert "another_trial" not in b.counters.skipped and b.counters.sampled == 1
 
 
 @pytest.mark.asyncio
@@ -316,6 +448,68 @@ async def test_a_kill_switch_run_is_left_out_as_ineligible(app_state):
     meta = await _trial(app_state)
     await _prefs(app_state, caps__kill_switch=True)
     await _investigate(app_state, ip="203.0.113.78")
+    await _drain(app_state)
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("ineligible_live") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_live_run_whose_model_failed_is_left_out_as_ineligible(app_state, mock_provider, monkeypatch):
+    """Spec 4.3: a run that did not reach its verdict through the graph is never
+    sampled. Here the investigator's provider fails on every call."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    original = mock_provider.complete
+
+    async def failing(role, *args, **kwargs):
+        if role == "investigator":
+            raise RuntimeError("provider down")
+        return await original(role, *args, **kwargs)
+
+    monkeypatch.setattr(mock_provider, "complete", failing)
+    await _investigate(app_state, ip="203.0.113.91")
+    await _drain(app_state)
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("ineligible_live") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_live_run_the_budget_blocked_is_left_out_as_ineligible(app_state):
+    """Spec 4.3: a live run the tenant budget blocked ended on the refusal, not on a
+    verdict, so it is ineligible (checked before the trial's own headroom rule)."""
+    from app.models import UsageDoc
+
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, budget__enabled=True, budget__daily_usd=0.5, budget__on_exceed="block")
+    await app_state._real_usage_store.write(UsageDoc(
+        role="investigator", provider="mock", model="mock", surface="automated_scan",
+        prompt_tokens=1, completion_tokens=1, total_tokens=2, cost=5.0,
+    ))
+    await _investigate(app_state, ip="203.0.113.92")
+    await _drain(app_state)
+    assert await _records(app_state, meta) == []
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.skipped.get("ineligible_live") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_live_run_that_hit_the_time_cap_is_left_out_as_ineligible(app_state, mock_provider, monkeypatch):
+    """Spec 4.3: a run stopped by ``caps.timeout_seconds`` is never sampled."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    await _prefs(app_state, caps__timeout_seconds=1)
+    original = mock_provider.complete
+
+    async def slow(role, *args, **kwargs):
+        if role == "investigator":
+            await asyncio.sleep(3)
+        return await original(role, *args, **kwargs)
+
+    monkeypatch.setattr(mock_provider, "complete", slow)
+    await _investigate(app_state, ip="203.0.113.93")
     await _drain(app_state)
     assert await _records(app_state, meta) == []
     current = await app_state.real_runbook_trials.current(meta.runbook_id)
@@ -472,6 +666,111 @@ async def test_real_trials_pause_while_demo_mode_is_on(app_state):
     assert (await app_state.real_runbook_trials.current(meta.runbook_id)) is not None
 
 
+@pytest.mark.asyncio
+async def test_demo_mode_turning_on_mid_run_still_audits_the_spend_and_excludes_the_record(
+    app_state, monkeypatch,
+):
+    """Review finding: a real separate investigation that was already spending when
+    Demo Mode turned on writes its summary row (with the spend, #2) and is left out as
+    ``demo_paused``, never left pending."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    gate = asyncio.Event()
+    waiting = asyncio.Event()
+    original = SH.TrialGateway.complete
+
+    async def slow(self, *args, **kwargs):
+        waiting.set()
+        await gate.wait()
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(SH.TrialGateway, "complete", slow)
+    await _investigate(app_state, ip="203.0.113.94")
+    await asyncio.wait_for(waiting.wait(), timeout=10)
+    app_state._demo = SimpleNamespace(run_id="demo-x", runbook_trials=None, trial_shadows=None)
+    gate.set()
+    try:
+        await _drain(app_state)
+    finally:
+        app_state._demo = None
+    (record,) = await _records(app_state, meta)
+    assert record.excluded and record.exclusion_reason == "demo_paused"
+    assert record.shadow.status != "pending" and record.shadow.calls >= 1
+    usage = [r for r in _rows(app_state.es, USAGE_INDEX) if r.get("surface") == RUNBOOK_TRIAL_LEDGER_SURFACE]
+    summary = [r for r in _rows(app_state.es, AUDIT_INDEX) if r.get("action") == "runbook.trial_shadow_run"]
+    assert usage and len(summary) == 1
+    assert summary[0]["tool_input"]["outcome"] == "excluded"
+    assert summary[0]["tool_input"]["reason"] == "demo_paused"
+    assert "cost=" in summary[0]["result_summary"]
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert current.counters.excluded == {"demo_paused": 1}
+
+
+@pytest.mark.asyncio
+async def test_a_case_waiting_when_demo_mode_turns_on_is_excluded_not_left_pending(app_state):
+    """Review finding: a queued separate investigation is left out as ``demo_paused``
+    (no model call), not dropped with its record pending until the next restart."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+    service = app_state.real_trial_shadows
+    await service._run_lock.acquire()  # a separate investigation is already running
+    try:
+        await _investigate(app_state, ip="203.0.113.95")
+        for _ in range(200):
+            records = await _records(app_state, meta)
+            if records:
+                break
+            await asyncio.sleep(0.01)
+        assert records and records[0].shadow.status == "pending"
+        app_state._demo = SimpleNamespace(run_id="demo-x", runbook_trials=None, trial_shadows=None)
+    finally:
+        service._run_lock.release()
+    try:
+        await _drain(app_state)
+    finally:
+        app_state._demo = None
+    (record,) = await _records(app_state, meta)
+    assert record.excluded and record.exclusion_reason == "demo_paused"
+    assert not [r for r in _rows(app_state.es, USAGE_INDEX) if r.get("surface") == RUNBOOK_TRIAL_LEDGER_SURFACE]
+    assert service._pending == 0
+
+
+@pytest.mark.asyncio
+async def test_each_lookup_of_the_dry_run_is_audited_durably(app_state):
+    """Review finding (#2): the Lookup dry run reads production data, so each lookup
+    leaves one durable step row: ids, the tool, the status and the row count, never the
+    bound parameters or the results, and never the live case."""
+    from app.models import LookupTemplate
+
+    await _settled(app_state)
+    defn = RunbookDefinition(
+        id="op-lookup", title=TRIAL_TITLE, summary="Check the source before closing.", priority=100,
+        applies_when=AppliesWhen(rule_ids=["linux_auth"]), phases=["triage"],
+        steps=[
+            RunbookStep(id="first", phase="triage", kind="check", title="Is the source known?",
+                        focus="Compare the source with last week."),
+            RunbookStep(id="count", phase="triage", kind="lookup", title="How many failures?",
+                        lookup=LookupTemplate(tool="log_stats", filter={"source.ip": "{{entity.ip}}"})),
+        ],
+    )
+    meta = await _trial(app_state, runbook_id="op-lookup", definition=RM.normalise_definition(defn))
+    live = await _investigate(app_state, ip="203.0.113.96")
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    assert record.shadow.status == "ok" and record.lookups is not None
+    rows = [r for r in _rows(app_state.es, AUDIT_INDEX)
+            if r.get("action") == "runbook.trial_shadow_step" and (r.get("tool_input") or {}).get("dry_run")]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["actor"] == "runbook_trial"
+    assert row["actor_type"] == "agent" and row.get("case_id") is None
+    assert row["tool_name"] == "lookup:log_stats"
+    assert row["tool_input"]["record_id"] == record.record_id and row["tool_input"]["trial_id"] == meta.trial_id
+    assert set(row["tool_input"]) == {"trial_id", "dry_run", "record_id", "tool", "query_sha", "status", "rows"}
+    # Nothing log-derived: the live case's ip never appears in the row (#9).
+    assert "203.0.113.96" not in json.dumps(row) and live.case_id not in json.dumps(row)
+
+
 # --------------------------------------------------------------------------- #
 # Fidelity primitives (critiques 11, 12, 17)
 # --------------------------------------------------------------------------- #
@@ -543,6 +842,24 @@ def test_every_way_a_separate_investigation_can_end_is_detected(kwargs, expected
     }
     base.update(kwargs)
     assert SH.classify(**base) == expected
+
+
+def test_a_time_capped_run_is_observed_as_a_timeout():
+    """The case time budget can stop a run cooperatively (a request outruns its slice)
+    with no error row; the provenance row says so and the separate investigation is
+    then excluded as a timeout, never scored as "left for a person"."""
+    from app.audit.audit_log import AuditLogger
+    from app.es.fake import InMemoryESClient
+
+    trial = RunbookTrialMeta(trial_id="trial-000000000000", runbook_id="op-trial", version=1)
+    logger_ = SH.ShadowAuditLogger(InMemoryESClient(), durable=None, trial=trial, record_id="rbt-0000000000000000")
+    assert isinstance(logger_, AuditLogger)
+    logger_._observe({"actor": "procedure_provenance", "tool_input": {"consultation_path": "investigator",
+                                                                      "time_capped": False}})
+    assert logger_.observed.timed_out is False
+    logger_._observe({"actor": "procedure_provenance", "tool_input": {"consultation_path": "investigator",
+                                                                      "time_capped": True}})
+    assert logger_.observed.timed_out is True
 
 
 def test_the_live_and_offline_actions():

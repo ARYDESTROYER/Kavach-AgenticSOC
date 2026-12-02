@@ -45,7 +45,7 @@ export function makeView(reading: RunbookTrialReading = 'not_enough_evidence', o
       end_reason: null,
       end_note: null,
       settings: { target_pairs: 100, min_days: 14, max_days: 90, sample_rate: null, max_cases_per_day: 60, lookup_dry_run: true, disagreement_review: true },
-      counters: { population: 36, sampled: 36, recorded: 36, excluded: { timeout: 1 }, skipped: {}, cap_days: 0 },
+      counters: { population: 36, sampled: 36, recorded: 36, identical: 0, excluded: { timeout: 1 }, skipped: {}, cap_days: 0 },
     },
     reading: {
       reading,

@@ -462,14 +462,17 @@ def spend_block(
       bucket, ``BudgetGate.surface_spend_today("runbook_trial")``) plus ``estimate``
       would pass ``daily_spend_usd``.
     * ``headroom``: with the budget on, the day's AI spend (``BudgetGate`` daily, chat
-      excluded as the budget excludes it) has reached ``budget_headroom`` of
-      ``budget.daily_usd``, or the 30-day spend that share of ``budget.monthly_usd``.
-      Live investigations keep the rest. With the budget off or no ceiling set, the
-      headroom rule has nothing to measure against and the trial cap alone binds.
+      excluded as the budget excludes it) plus ``estimate`` would reach
+      ``budget_headroom`` of ``budget.daily_usd``, or the 30-day spend plus ``estimate``
+      that share of ``budget.monthly_usd`` (the call about to start counts, as the
+      tenant gate counts it). Live investigations keep the rest. With the budget off or
+      no ceiling set, the headroom rule has nothing to measure against and the trial cap
+      alone binds.
 
     The tenant budget gate itself still runs on every call of the separate
     investigation (trial spend is inside the daily budget, never exempt)."""
-    if float(trial_spent_today) + max(0.0, float(estimate)) > float(daily_spend_usd):
+    extra = max(0.0, float(estimate))
+    if float(trial_spent_today) + extra > float(daily_spend_usd):
         return "spend_cap"
     if budget is None or not getattr(budget, "enabled", False):
         return None
@@ -482,7 +485,7 @@ def spend_block(
             ceiling = float(cap) if cap is not None else None
         except (TypeError, ValueError):
             ceiling = None
-        if ceiling is not None and ceiling > 0 and float(spent) >= share * ceiling:
+        if ceiling is not None and ceiling > 0 and float(spent) + extra >= share * ceiling:
             return "headroom"
     return None
 

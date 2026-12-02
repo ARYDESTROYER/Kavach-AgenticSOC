@@ -381,8 +381,11 @@ outside 3,000 to 30,000 answers `422`.
 **Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
 Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a
 separate investigation beside the normal one and compares what Agentic SOC would do. It
-never changes a case or a decision. A change applies to new trials; the switch pauses every
-running trial.
+never changes a case or a decision. `sample_rate`, `max_cases_per_trial_per_day`,
+`target_pairs_default`, `min_days_default`, `max_days`, `lookup_dry_run` and
+`disagreement_review` are copied onto a trial when it starts, so a change to them applies to
+new trials. Every other key applies at once: the switch pauses every running trial, and the
+daily caps, the spend cap, the headroom and the review count bind running trials too.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -391,7 +394,7 @@ running trial.
 | `max_cases_per_trial_per_day` | 20 | The most cases one trial investigates separately in a day, 1 to 500 |
 | `max_shadow_runs_per_day` | 100 | The most separate investigations all trials run in a day, 1 to 2,000 |
 | `daily_spend_usd` | 1.00 | The most all trials may spend in a UTC day, 0.01 to 1,000, inside the daily AI budget |
-| `budget_headroom` | 0.8 | No separate investigation starts once the day's AI spend reaches this share of the daily budget, stored as a fraction from 10% to 90% |
+| `budget_headroom` | 0.8 | No separate investigation starts once the day's AI spend, the next call included, would reach this share of the daily (or monthly) budget, stored as a fraction from 10% to 90%; with no budget limit set, only `daily_spend_usd` applies |
 | `max_active_trials` | 5 | The most trials running at once, 1 to 20 |
 | `target_pairs_default` | 100 | The paired cases a new trial aims for, 30 to 2,000; the publisher can change it when starting |
 | `min_days_default` | 14 | The fewest days a new trial runs before a reading other than Trial behind, 1 to 90 |

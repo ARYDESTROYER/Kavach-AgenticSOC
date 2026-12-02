@@ -6320,10 +6320,12 @@ RunbookTrialShadowStatus = Literal[
 #: ``budget`` and ``kill_switch``: the separate investigation ended that way;
 #: ``spend_cap`` and ``headroom``: refused before any provider call; ``reset``: a cases
 #: or factory reset ran while it was queued; ``trial_ended``: the trial ended (stopped,
-#: published, sent back) while the case waited, so nothing was spent on it.
+#: published, sent back) while the case waited, so nothing was spent on it;
+#: ``demo_paused``: Demo Mode turned on while it waited or ran (real trials pause
+#: while Demo is on; any spend is still audited on its summary row).
 RunbookTrialExclusion = Literal[
     "policy_drift", "trial_lost_match", "lost_on_restart", "failed", "timeout", "budget",
-    "kill_switch", "spend_cap", "headroom", "reset", "trial_ended",
+    "kill_switch", "spend_cap", "headroom", "reset", "trial_ended", "demo_paused",
 ]
 #: Which guidance the normal investigation had: none, an earlier version of the same
 #: runbook, or another runbook.
@@ -6358,15 +6360,18 @@ class RunbookTrialSettings(BaseModel):
 
 class RunbookTrialCounters(BaseModel):
     """A trial's running counts: the cases its version matched (its population), the
-    cases sampled, the records written, the records left out by reason, the matched
-    cases not sampled by reason, and the operator days on which the trial's daily cap
-    was reached."""
+    cases sampled, the records written, the sampled cases the router closed on its
+    benign shortcut before any runbook is read (``identical``: the same by construction,
+    counted here and never written as a record, so they never fill the record bound),
+    the records left out by reason, the matched cases not sampled by reason, and the
+    operator days on which the trial's daily cap was reached."""
 
     model_config = ConfigDict(extra="ignore")
 
     population: int = 0
     sampled: int = 0
     recorded: int = 0
+    identical: int = 0
     excluded: dict[str, int] = Field(default_factory=dict)
     skipped: dict[str, int] = Field(default_factory=dict)
     cap_days: int = 0
@@ -6698,8 +6703,9 @@ class RunbookTrialView(BaseModel):
 
 class RunbookTrialRecordArmView(BaseModel):
     """One arm of a record as the records table shows it. ``hidden`` is
-    ``until_closed`` while the case is open and has no confirmed outcome, for every
-    viewer: the verdict, the action and the status are then withheld (blinding)."""
+    ``until_closed`` while a label can still arrive and none has (the case is open, or
+    closed with a review pending), for every viewer: the verdict, the action, the status
+    and the cost are then withheld (blinding)."""
 
     hidden: Literal["until_closed"] | None = None
     verdict: str | None = None
@@ -6720,7 +6726,9 @@ class RunbookTrialRecordView(BaseModel):
     normal: RunbookTrialRecordArmView = Field(default_factory=RunbookTrialRecordArmView)
     with_trial: RunbookTrialRecordArmView = Field(default_factory=RunbookTrialRecordArmView)
     people: Literal["false_positive", "true_positive"] | None = None
-    review_requested: bool = False
+    #: None while the record is blinded: whether a review was asked would tell a
+    #: reviewer why the case was picked.
+    review_requested: bool | None = False
     excluded: bool = False
     exclusion_reason: RunbookTrialExclusion | None = None
 
@@ -6745,6 +6753,11 @@ class RunbookTrialPreview(BaseModel):
     max_shadow_runs_per_day: int = 100
     daily_spend_usd: float | None = None
     budget_headroom: float = 0.8
+    #: Whether the headroom rule has a ceiling to measure against: the AI budget is on
+    #: with a daily (``headroom_daily``) or a monthly (``headroom_monthly``) limit. With
+    #: neither, only the trials' own daily spend cap applies.
+    headroom_daily: bool = False
+    headroom_monthly: bool = False
     active_trials: int = 0
     max_active_trials: int = 5
     trials_enabled: bool = True

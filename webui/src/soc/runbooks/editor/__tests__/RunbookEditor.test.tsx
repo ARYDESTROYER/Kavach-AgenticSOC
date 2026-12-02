@@ -1659,7 +1659,7 @@ describe('runbook trials', () => {
       version: 2, considered: 400, matched: 120, days: 30, per_day: 4, at_least: false,
       eligibility: { eligible: true, reason: null, message: '' },
       settings: { target_pairs: 100, min_days: 14, max_days: 90, sample_rate: null, max_cases_per_day: 20, lookup_dry_run: true, disagreement_review: true },
-      max_shadow_runs_per_day: 100, daily_spend_usd: 1, budget_headroom: 0.8, active_trials: 0, max_active_trials: 5, trials_enabled: true,
+      max_shadow_runs_per_day: 100, daily_spend_usd: 1, budget_headroom: 0.8, headroom_daily: true, headroom_monthly: false, active_trials: 0, max_active_trials: 5, trials_enabled: true,
     });
     mocks.startRunbookTrial.mockResolvedValue(inReview());
     renderEditor();
@@ -1701,6 +1701,88 @@ describe('runbook trials', () => {
     );
   });
 
+  it('returns focus to Stop trial and edit when its dialog closes, and keeps the dialog in its edit form (review finding)', async () => {
+    const trial = { trial_id: 'trial-1', version: 2, phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: 41, reading: 'not_enough_evidence' };
+    mocks.getRunbookDetail.mockResolvedValue({ ...inReview(), trial });
+    renderEditor();
+    const opener = await screen.findByRole('button', { name: 'Stop trial and edit' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Stop the trial of v2 and edit it')).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(document.activeElement?.getAttribute('aria-label')).not.toBe('More actions');
+  });
+
+  it('asks for a reason when the server says the reading changed since the view was read (review finding)', async () => {
+    const trial = { trial_id: 'trial-1', version: 2, phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: 41, reading: 'trial_ahead' };
+    mocks.getRunbookDetail.mockResolvedValue({ ...inReview(), trial });
+    mocks.getRunbookTrial.mockResolvedValue({
+      runbook_id: 'my-runbook',
+      trial: {
+        trial_id: 'trial-1', version: 2, content_hash: 'hash-v2', phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha',
+        ended_at: null, ended_by: null, end_reason: null, end_note: null,
+        settings: { target_pairs: 100, min_days: 14, max_days: 90, sample_rate: null, max_cases_per_day: 20, lookup_dry_run: true, disagreement_review: true },
+        counters: { population: 0, sampled: 0, recorded: 0, identical: 0, excluded: {}, skipped: {}, cap_days: 0 },
+      },
+      reading: { reading: 'trial_ahead', reasons: [{ code: 'trial_right_more_often', have: 0.001, need: 0.01 }], paired: 120, target_pairs: 100, days_running: 30, min_days: 14, alpha: 0.05, interim: false },
+      normal: null, with_trial: null, disagreements: null, test: null, people: null, incumbents: [], per_rule: [],
+      lookups: null, separate: null, previous: [], cost_withheld: true, spend_usd: null, generated_at: '2026-12-01T00:00:00Z',
+    });
+    const message = 'The reading does not support publishing yet. Give a reason.';
+    mocks.publishRunbook
+      .mockRejectedValueOnce(new ApiError(422, message, { detail: { code: 'runbook_trial_reason_required', message } }))
+      .mockResolvedValueOnce(makeDetail({ draft: null, revision: 9 }));
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish v2' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelector('[data-publish-reading="trial_ahead"]')).toBeTruthy());
+    expect(within(dialog).queryByLabelText('Why publish now')).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Publish v2' }));
+    });
+    // The dialog stays open and now asks for the reason.
+    const reason = await within(screen.getByRole('dialog')).findByLabelText('Why publish now');
+    expect(screen.getByRole('dialog').querySelector('[data-publish-reason-help]')?.textContent).toMatch(/changed since this page read it/);
+    fireEvent.change(reason, { target: { value: 'A case was classified a minute ago; publishing anyway' } });
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish v2' }));
+    });
+    await waitFor(() =>
+      expect(mocks.publishRunbook).toHaveBeenLastCalledWith('my-runbook', {
+        version: 2,
+        expected_revision: 7,
+        content_hash: 'hash-v2',
+        trial_override_reason: 'A case was classified a minute ago; publishing anyway',
+      }),
+    );
+  });
+
+  it('shows the version in a running trial as In trial in History, not Waiting for review (review finding)', async () => {
+    const trial = { trial_id: 'trial-1', version: 2, phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: 41, reading: 'not_enough_evidence' };
+    const detail = {
+      ...inReview(),
+      trial,
+      versions: [
+        { version: 2, state: 'in_review' as const, published_by: null, published_at: null },
+        { version: 1, state: 'published' as const, published_by: 'priya', published_at: '2026-10-21T10:00:00Z' },
+      ],
+    };
+    mocks.getRunbookDetail.mockResolvedValue(detail);
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'History' }));
+    const row = await waitFor(() => {
+      const el = document.querySelector('[data-version="2"]') as HTMLElement | null;
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    expect(row.querySelector('[data-governance="trial"]')).toBeTruthy();
+    expect(row.textContent).toContain('In trial since');
+    expect(row.textContent).not.toContain('Waiting for review');
+  });
+
   it('shows the Trial view when the runbook has a trial', async () => {
     mocks.getRunbookDetail.mockResolvedValue(inReview());
     mocks.getRunbookTrial.mockResolvedValue({
@@ -1709,7 +1791,7 @@ describe('runbook trials', () => {
         trial_id: 'trial-1', version: 2, content_hash: 'hash-v2', phase: 'ended', started_at: '2026-11-01T00:00:00Z', started_by: 'asha',
         ended_at: '2026-11-20T00:00:00Z', ended_by: 'priya', end_reason: 'stopped', end_note: 'Rewording the benign line',
         settings: { target_pairs: 100, min_days: 14, max_days: 90, sample_rate: null, max_cases_per_day: 20, lookup_dry_run: true, disagreement_review: true },
-        counters: { population: 0, sampled: 0, recorded: 0, excluded: {}, skipped: {}, cap_days: 0 },
+        counters: { population: 0, sampled: 0, recorded: 0, identical: 0, excluded: {}, skipped: {}, cap_days: 0 },
       },
       reading: { reading: 'not_enough_evidence', reasons: [{ code: 'min_pairs', have: 4, need: 30 }], paired: 4, target_pairs: 100, days_running: 19, min_days: 14, alpha: 0.01, interim: true },
       normal: null, with_trial: null, disagreements: null, test: null, people: null, incumbents: [], per_rule: [],

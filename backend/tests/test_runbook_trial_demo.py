@@ -90,6 +90,8 @@ def test_the_seeded_demo_lists_one_runbook_in_trial(demo: TestClient) -> None:
     assert row["origin"] == "operator"
     assert row["trial"]["version"] == 1
     assert row["trial"]["phase"] == "collecting"
+    # The reading is on the row before anyone opens the Trial view (review finding).
+    assert row["trial"]["paired"] >= 30 and row["trial"]["reading"] is not None
     trial_rows = demo.get("/api/runbooks", params={"state": "trial"}).json()["runbooks"]
     assert [r["id"] for r in trial_rows] == [RID]
     detail = demo.get(f"/api/runbooks/{RID}").json()

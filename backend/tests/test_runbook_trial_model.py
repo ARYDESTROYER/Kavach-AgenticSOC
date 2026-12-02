@@ -295,13 +295,23 @@ def _spend(**kw: object) -> str | None:
 def test_spend_rules() -> None:
     assert _spend() is None
     assert _spend(trial_spent_today=0.995) == "spend_cap"
-    assert _spend(day_spent=7.99) is None and _spend(day_spent=8.0) == "headroom"  # 80% of $10
+    # 80% of $10, the call's $0.01 estimate included.
+    assert _spend(day_spent=7.98) is None and _spend(day_spent=8.0) == "headroom"
     assert _spend(budget=BudgetConfig(monthly_usd=100.0), month_spent=80.0) == "headroom"
     # Budget off, or no ceiling: the headroom rule has nothing to measure; the cap binds.
     assert _spend(budget=BudgetConfig(enabled=False), day_spent=1_000.0) is None
     assert _spend(budget=BudgetConfig(daily_usd=None), day_spent=1_000.0) is None
     assert _spend(budget=BudgetConfig(enabled=False), trial_spent_today=1.0) == "spend_cap"
     assert _spend(budget=None, day_spent=1_000.0) is None
+
+
+def test_the_headroom_rule_counts_the_call_about_to_start() -> None:
+    """Review finding: at 79.9% of the daily budget, a call whose estimate would carry
+    the day past the 80% stop is refused, as the tenant gate counts its estimate too."""
+    assert _spend(day_spent=7.99, estimate=0.0) is None
+    assert _spend(day_spent=7.99, estimate=0.02) == "headroom"
+    assert _spend(budget=BudgetConfig(monthly_usd=100.0), month_spent=79.99, estimate=0.02) == "headroom"
+    assert _spend(budget=BudgetConfig(monthly_usd=100.0), month_spent=79.0, estimate=0.02) is None
 
 
 # --------------------------------------------------------------------------- #

@@ -317,7 +317,17 @@ def test_an_open_unlabelled_case_hides_both_arms_from_every_viewer() -> None:
         view = S.blind(record, label, runbook_id="op-brute", include_cost=True)
         assert view.normal.hidden == view.with_trial.hidden == "until_closed"
         assert view.normal.verdict is None and view.with_trial.action is None and view.with_trial.cost_usd is None
-        assert view.review_requested
+        # Whether a review was asked is withheld too: it would say why the case was picked.
+        assert view.review_requested is None
+    # Closed, unclassified, its review still pending: a label can still arrive, so the
+    # record stays blinded (review finding).
+    pending = S.blind(record, S.CaseLabel(outcome=None, terminal=True, review="pending"),
+                      runbook_id="op-brute", include_cost=True)
+    assert pending.normal.hidden == pending.with_trial.hidden == "until_closed"
+    assert pending.review_requested is None
+    expired = S.blind(record, S.CaseLabel(outcome=None, terminal=True, review="expired"),
+                      runbook_id="op-brute", include_cost=True)
+    assert expired.with_trial.hidden is None and expired.review_requested is True
     closed = S.blind(record, _closed(FP), runbook_id="op-brute", include_cost=False)
     assert closed.normal.hidden is None and closed.with_trial.action == "close" and closed.people == FP
     assert closed.with_trial.cost_usd is None  # no cost:view

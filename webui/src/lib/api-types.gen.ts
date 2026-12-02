@@ -6409,8 +6409,8 @@ export interface paths {
         /**
          * Get Trial Records
          * @description The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
-         *     page, blinded: both arms read "Hidden until the case is closed" while the case is
-         *     open and unclassified, for every viewer.
+         *     page, blinded: both arms are hidden (``until_closed``) while the case is open or
+         *     closed with its review pending and has no classification, for every viewer.
          */
         get: operations["get_trial_records_api_runbooks__runbook_id__trial_records_get"];
         put?: never;
@@ -14910,9 +14910,11 @@ export interface components {
         /**
          * RunbookTrialCounters
          * @description A trial's running counts: the cases its version matched (its population), the
-         *     cases sampled, the records written, the records left out by reason, the matched
-         *     cases not sampled by reason, and the operator days on which the trial's daily cap
-         *     was reached.
+         *     cases sampled, the records written, the sampled cases the router closed on its
+         *     benign shortcut before any runbook is read (``identical``: the same by construction,
+         *     counted here and never written as a record, so they never fill the record bound),
+         *     the records left out by reason, the matched cases not sampled by reason, and the
+         *     operator days on which the trial's daily cap was reached.
          */
         RunbookTrialCounters: {
             /**
@@ -14924,6 +14926,11 @@ export interface components {
             excluded?: {
                 [key: string]: number;
             };
+            /**
+             * Identical
+             * @default 0
+             */
+            identical: number;
             /**
              * Population
              * @default 0
@@ -15240,6 +15247,16 @@ export interface components {
             days: number;
             eligibility?: components["schemas"]["RunbookTrialEligibility"];
             /**
+             * Headroom Daily
+             * @default false
+             */
+            headroom_daily: boolean;
+            /**
+             * Headroom Monthly
+             * @default false
+             */
+            headroom_monthly: boolean;
+            /**
              * Matched
              * @default 0
              */
@@ -15329,8 +15346,9 @@ export interface components {
         /**
          * RunbookTrialRecordArmView
          * @description One arm of a record as the records table shows it. ``hidden`` is
-         *     ``until_closed`` while the case is open and has no confirmed outcome, for every
-         *     viewer: the verdict, the action and the status are then withheld (blinding).
+         *     ``until_closed`` while a label can still arrive and none has (the case is open, or
+         *     closed with a review pending), for every viewer: the verdict, the action, the status
+         *     and the cost are then withheld (blinding).
          */
         RunbookTrialRecordArmView: {
             /** Action */
@@ -15362,7 +15380,7 @@ export interface components {
              */
             excluded: boolean;
             /** Exclusion Reason */
-            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended") | null;
+            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused") | null;
             /**
              * Incumbent Kind
              * @default none
@@ -15378,7 +15396,7 @@ export interface components {
              * Review Requested
              * @default false
              */
-            review_requested: boolean;
+            review_requested: boolean | null;
             /**
              * Rule
              * @default

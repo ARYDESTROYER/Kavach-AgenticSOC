@@ -413,6 +413,10 @@ class ShadowAuditLogger(AuditLogger):
             self.observed.selection_status = str(tool_input.get("runbook_status") or "") or None
         if actor == "procedure_provenance" and isinstance(tool_input, Mapping):
             self.observed.consultation_path = str(tool_input.get("consultation_path") or "") or None
+            if tool_input.get("time_capped"):
+                # The case time budget stopped the separate investigation (the hard cap,
+                # or the investigator's cooperative stop on a request slice).
+                self.observed.timed_out = True
             runbook = tool_input.get("runbook")
             if isinstance(runbook, Mapping):
                 self.observed.runbook_consulted = bool(runbook.get("consulted"))
@@ -639,6 +643,10 @@ class TrialShadowService:
         self.env = env
         self._tasks: set[asyncio.Task[Any]] = set()
         self._run_lock = asyncio.Lock()
+        #: Serialises deciding a sample, from reading the day's counts to writing the
+        #: pending record, so the caps and the queue bound hold when several live runs
+        #: finish together (no model work happens under it).
+        self._decide_lock = asyncio.Lock()
         self._generation = 0
         self._pending = 0
         self._idle_until = 0.0
@@ -699,6 +707,19 @@ class TrialShadowService:
         except Exception:  # noqa: BLE001
             return False
 
+    def _reset_since(self, generation: int) -> bool:
+        """A cases or factory reset ran since ``generation`` (the store is being
+        cleared), or this is the Demo service and its Demo stack is no longer the active
+        one (its store is discarded with it): the work is dropped, never recorded."""
+        if generation != self._generation:
+            return True
+        if self.env.demo:
+            try:
+                return not bool(self.env.current())
+            except Exception:  # noqa: BLE001
+                return True
+        return False
+
     # -- deciding the sample ---------------------------------------------------- #
     async def consider(self, snapshot: TrialSnapshot) -> RunbookTrialRecord | None:
         """Decide whether one active trial samples this live run and, when one does,
@@ -715,8 +736,9 @@ class TrialShadowService:
             if not trials:
                 self._idle_until = time.monotonic() + IDLE_RECHECK_S
                 return None
-            job = await self._decide(store, trials, snapshot, generation)
-            if job is None or not self._live(generation):
+            async with self._decide_lock:
+                job = await self._decide(store, trials, snapshot, generation)
+            if job is None:
                 return None
             return await self._run(store, job)
         except asyncio.CancelledError:
@@ -805,7 +827,8 @@ class TrialShadowService:
         global_cap = int(getattr(settings, "max_shadow_runs_per_day", 100) or 100)
         decisions: dict[str, RT.SampleDecision] = {}
         winner: _Candidate | None = None
-        for index, cand in enumerate(candidates):
+        identical_case = RT.identical_by_construction(snapshot.consultation_path)
+        for cand in candidates:
             trial = cand.trial
             started_day = _day(RT._parse(trial.started_at) or now, prefs)  # noqa: SLF001
             matched_yesterday = None if started_day >= day else y_doc.population(trial.trial_id)
@@ -815,18 +838,21 @@ class TrialShadowService:
             decision = RT.sample_decision(
                 trial=trial, case_id=snapshot.case_id, now=now, trials_enabled=enabled,
                 first_investigation=snapshot.first_investigation, live_eligible=snapshot.live_eligible,
-                in_population=True, already_recorded=False, other_trial_won=index > 0,
+                # Rank order: a later trial loses the case only to one that sampled it.
+                in_population=True, already_recorded=False, other_trial_won=winner is not None,
                 records_full=records_full, rate=rate, trial_today=shadows_today,
                 global_today=int(day_doc.shadows), global_cap=global_cap,
                 spend_block=spend_reason, queue_full=self._pending >= RT.SHADOW_QUEUE_MAX,
             )
-            identical = RT.identical_by_construction(snapshot.consultation_path)
-            if (not decision.sampled and identical and decision.reason in ("cap_trial", "cap_global", "spend_cap",
-                                                                            "headroom", "queue_full")):
-                # A pair the runbook could not change costs nothing and needs no
-                # separate investigation, so the caps and the spend rules never apply.
+            if (not decision.sampled and identical_case and decision.reason in ("cap_trial", "cap_global",
+                                                                                 "spend_cap", "headroom",
+                                                                                 "queue_full")):
+                # A pair the runbook could not change costs nothing, needs no separate
+                # investigation and is never written as a record (only counted), so
+                # the caps, the spend rules and the queue never apply to it.
                 decision = RT.SampleDecision(sampled=True, reason="sampled", score=decision.score, rate=rate)
-            if decision.sampled and await self._already_recorded(store, trial.trial_id, snapshot.case_id):
+            if (decision.sampled and not identical_case
+                    and await self._already_recorded(store, trial.trial_id, snapshot.case_id)):
                 decision = RT.SampleDecision(sampled=False, reason="already_recorded",
                                              score=decision.score, rate=rate)
             decisions[trial.trial_id] = decision
@@ -837,7 +863,7 @@ class TrialShadowService:
 
         if not self._live(generation):
             return None
-        identical = winner is not None and RT.identical_by_construction(snapshot.consultation_path)
+        identical = winner is not None and identical_case
 
         def change_day(doc: Any) -> Any:
             for cand in candidates:
@@ -846,7 +872,9 @@ class TrialShadowService:
                 decision = decisions[cand.trial.trial_id]
                 if decision.sampled:
                     entry["sampled"] = int(entry.get("sampled", 0)) + 1
-                    if not identical:
+                    if identical:
+                        entry["identical"] = int(entry.get("identical", 0) or 0) + 1
+                    else:
                         entry["shadows"] = int(entry.get("shadows", 0) or 0) + 1
                 else:
                     skipped = entry.setdefault("skipped", {})
@@ -862,12 +890,16 @@ class TrialShadowService:
             decision = decisions[cand.trial.trial_id]
             first_cap = decision.reason == "cap_trial" and not bool(
                 (day_doc.trials.get(cand.trial.trial_id) or {}).get("cap_reached"))
+            same = identical and winner is not None and cand.trial.trial_id == winner.trial.trial_id
             await store.update_current(cand.trial.runbook_id, cand.trial.trial_id,
-                                       lambda meta, d=decision, cap=first_cap: _count(meta, d, cap))
-        if winner is None:
+                                       lambda meta, d=decision, cap=first_cap, i=same: _count(meta, d, cap,
+                                                                                              identical=i))
+        if winner is None or identical:
+            # An identical pair is counted above and never written as a record, so it
+            # can neither fill the record bound nor end a trial's sampling.
             return None
         return await self._write_pending(store, winner, decisions[winner.trial.trial_id], snapshot, generation,
-                                         now=now, day=day, identical=identical)
+                                         now=now, day=day)
 
     async def _already_recorded(self, store: Any, trial_id: str, case_id: str) -> bool:
         try:
@@ -876,8 +908,8 @@ class TrialShadowService:
             return True
 
     async def _write_pending(self, store: Any, cand: _Candidate, decision: RT.SampleDecision,
-                             snapshot: TrialSnapshot, generation: int, *, now: datetime, day: str,
-                             identical: bool) -> ShadowJob | None:
+                             snapshot: TrialSnapshot, generation: int, *, now: datetime,
+                             day: str) -> ShadowJob | None:
         live = snapshot.live_case
         incumbent = snapshot.incumbent
         record = RunbookTrialRecord(
@@ -890,17 +922,7 @@ class TrialShadowService:
                 status=str(incumbent.get("status") or ""),
             ) if incumbent and incumbent.get("runbook_id") else None),
             live=_live_arm(snapshot),
-            shadow=RunbookTrialShadowArm(
-                status="identical" if identical else "pending",
-                runbook_consulted=False if identical else None,
-                consultation_path=snapshot.consultation_path if identical else None,
-                # The pair the runbook could not change: the same verdict and action as
-                # the normal investigation, at no cost.
-                verdict=_verdict(live) if identical else None,
-                confidence=float(getattr(live, "confidence", 0.0) or 0.0) if identical else 0.0,
-                risk_score=float(getattr(live, "risk_score", 0.0) or 0.0) if identical else 0.0,
-                action=(_live_arm(snapshot).offline_action if identical else None),
-            ),
+            shadow=RunbookTrialShadowArm(status="pending"),
         )
         if not self._live(generation):
             return None
@@ -909,8 +931,6 @@ class TrialShadowService:
             await self._mark_complete(store, cand.trial)
             return None
         await store.update_current(cand.trial.runbook_id, cand.trial.trial_id, _count_recorded)
-        if identical:
-            return None
         self._pending += 1
         return ShadowJob(snapshot=snapshot, trial=cand.trial, record_id=record.record_id,
                          definition=cand.definition, replaces=cand.replaces, origin=cand.origin,
@@ -934,8 +954,13 @@ class TrialShadowService:
     async def _run(self, store: Any, job: ShadowJob) -> RunbookTrialRecord | None:
         try:
             async with self._run_lock:
-                if not self._live(job.generation):
+                if self._reset_since(job.generation):
                     return None
+                if not self._live(job.generation):
+                    # Demo Mode turned on while the case waited: real trials pause, so
+                    # it is left out under a stated reason instead of staying pending.
+                    return await self._finish(store, job, shadow=None, excluded="demo_paused",
+                                              calls=0, tokens=0, cost=0.0)
                 return await self._run_one(store, job)
         finally:
             self._pending = max(0, self._pending - 1)
@@ -973,13 +998,17 @@ class TrialShadowService:
         cost = float(summary.get("total_cost", 0.0) or 0.0)
         tokens = int(summary.get("total_tokens", 0) or 0)
         calls = int(summary.get("call_count", 0) or 0)
-        if not self._live(job.generation):
+        if self._reset_since(job.generation):
             return None
         obs = stack.audit.observed
         status, excluded = classify(
             case=case, crashed=crashed, observed=obs, gateway_errors=getattr(gateway, "errors", []),
             guard_tripped=(guard.tripped if guard is not None else None), trial=job.trial,
         )
+        if not self._live(job.generation):
+            # Demo Mode turned on while it ran: the result is left out, and the summary
+            # row still carries its spend (#2), so no model call goes unaudited.
+            excluded = "demo_paused"
         verdict = _verdict(case) if case is not None else None
         shadow = RunbookTrialShadowArm(
             status=status,  # type: ignore[arg-type]
@@ -1054,6 +1083,7 @@ class TrialShadowService:
         if excluded:
             await store.update_current(job.trial.runbook_id, job.trial.trial_id,
                                        lambda meta, r=excluded: _count_excluded(meta, r))
+        await self._refresh_reading(store, job.trial, snap.prefs)
         if review_id:
             day = _day(_now(), snap.prefs)
 
@@ -1066,6 +1096,34 @@ class TrialShadowService:
             await self._mark_complete(store, job.trial)
         return saved
 
+    async def _refresh_reading(self, store: Any, trial: RunbookTrialMeta, prefs: Any) -> None:
+        """Store the paired count and the reading on the running trial when a record got
+        its result, so the library row and the governance strip show them without anyone
+        opening the Trial view first. Never raises (the view still computes them)."""
+        from . import runbook_trial_stats as stats
+
+        try:
+            now = _now()
+            records = await store.records(trial.trial_id)
+            expiry = int(getattr(getattr(prefs, "auto_close_review", None), "expiry_days", 7) or 7)
+            labels = await read_labels(self.env.cases(), self.env.review_store(), [r.case_id for r in records],
+                                       now=now, expiry_days=expiry)
+            current = await store.current(trial.runbook_id)
+            if current is None or current.trial_id != trial.trial_id or current.phase == "ended":
+                return
+            figures = stats.figures(current, records, labels, now=now, include_cost=False)
+            reading = figures.reading.reading
+            paired = int(figures.disagreements.paired)
+            if reading == current.last_reading and paired == current.last_paired:
+                return
+
+            def change(meta: RunbookTrialMeta) -> RunbookTrialMeta:
+                return meta.model_copy(update={"last_reading": reading, "last_paired": paired})
+
+            await store.update_current(trial.runbook_id, trial.trial_id, change)
+        except Exception as exc:  # noqa: BLE001 - the view still computes the reading
+            logger.info("runbook trial reading not refreshed: %s", exc)
+
     async def _lookup_dry_run(self, job: ShadowJob) -> RunbookTrialLookupCounts | None:
         """The trial version's ``on_attach`` lookups, run read-only on a sampled case the
         live path sent to a person, keeping counts by status only (never results, #7,
@@ -1073,8 +1131,8 @@ class TrialShadowService:
         runner = self.env.lookup
         if runner is None:
             return None
-        steps = [s for phase in (getattr(job.definition, "phases", None) or [])
-                 for s in (getattr(phase, "steps", None) or [])
+        # ``phases`` are plain phase ids; the steps sit in one ordered list.
+        steps = [s for s in (getattr(job.definition, "steps", None) or [])
                  if getattr(s, "kind", "") == "lookup" and getattr(s, "lookup", None) is not None
                  and getattr(s.lookup, "run", "") == "on_attach"]
         if not steps:
@@ -1084,15 +1142,49 @@ class TrialShadowService:
         for step in steps:
             if not self._live(job.generation):
                 return None
+            rows: int | None = None
             try:
                 result = await runner(job.snapshot.live_case, step.lookup, events)
                 status = str(getattr(result, "status", "error") or "error")
+                count = getattr(result, "count", None)
+                rows = int(count) if isinstance(count, int) else None
             except Exception:  # noqa: BLE001 - a dry run never fails the record
                 status = "error"
             if status not in ("ok", "empty", "partial", "error", "not_applicable"):
                 status = "error"
             setattr(counts, status, getattr(counts, status) + 1)
+            await self._lookup_row(job, step.lookup, status=status, rows=rows)
         return counts
+
+    async def _lookup_row(self, job: ShadowJob, template: Any, *, status: str, rows: int | None) -> None:
+        """One durable ``runbook.trial_shadow_step`` row per dry-run lookup on the real
+        append-only audit (#2): the dry run reads production logs, cases and enrichment,
+        so each read leaves a trace. Ids, the tool, a hash of the publisher's template,
+        the status and the row count; never the bound parameters or the results (#9),
+        and never the live case."""
+        tool = str(getattr(template, "tool", "") or "lookup")[:48]
+        try:
+            template_ref = template.model_dump(mode="json") if hasattr(template, "model_dump") else template
+        except Exception:  # noqa: BLE001
+            template_ref = tool
+        try:
+            await self.env.audit().record(
+                action_type=ActionType.TOOL_CALL, surface=RUNBOOK_TRIAL_LEDGER_SURFACE,
+                actor=RUNBOOK_TRIAL_ACTOR, actor_type="agent", action="runbook.trial_shadow_step",
+                outcome="success" if status in ("ok", "empty", "not_applicable") else (
+                    "partial" if status == "partial" else "failure"),
+                case_id=None, tool_name=f"lookup:{tool}",
+                target=AuditTarget(type="runbook", id=job.trial.runbook_id, label=job.trial.runbook_id),
+                tool_input={
+                    "trial_id": job.trial.trial_id, "dry_run": True,
+                    **RT.trial_step_fields(record_id=job.record_id, tool=f"lookup:{tool}", query=template_ref,
+                                           status=status, rows=rows),
+                },
+                result_summary=(f"runbook trial lookup dry run record={job.record_id} tool={tool} "
+                                f"status={status} rows={rows if rows is not None else 'none'}"),
+            )
+        except Exception as exc:  # noqa: BLE001 - best effort, like every agent audit row
+            logger.warning("runbook trial lookup row not written: %s", exc)
 
     async def _request_review(self, job: ShadowJob) -> str | None:
         """A blind review request through the auto-close review queue for a case the
@@ -1131,6 +1223,46 @@ class TrialShadowService:
         except Exception as exc:  # noqa: BLE001 - startup never fails on this
             logger.warning("runbook trial restart sweep skipped: %s", exc)
         return total
+
+
+# --------------------------------------------------------------------------- #
+# People's labels, read now
+# --------------------------------------------------------------------------- #
+async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[str], *, now: datetime,
+                      expiry_days: int) -> dict[str, Any]:
+    """People's labels for the trial's cases, read now (a later or corrected
+    classification counts): one bounded bulk case read in chunks of 500, and each case's
+    auto-close review state from the review ledger. A case that cannot be read stays
+    unlabelled. Shared by the trial view and the reading refresh."""
+    from . import runbook_trial_stats as stats
+
+    ids = list(dict.fromkeys(cid for cid in case_ids if cid))
+    if not ids:
+        return {}
+    cases: dict[str, Any] = {}
+    for start in range(0, len(ids), 500):
+        chunk = ids[start:start + 500]
+        try:
+            cases.update(await cases_store.get_many(chunk))
+        except Exception as exc:  # noqa: BLE001 - unread cases stay unlabelled
+            logger.warning("runbook trial case labels not read: %s", exc)
+    ledger = None
+    try:
+        ledger = await review_store.load() if review_store is not None else None
+    except Exception:  # noqa: BLE001 - review states degrade alone
+        ledger = None
+    out: dict[str, Any] = {}
+    for case_id in ids:
+        case = cases.get(case_id)
+        if case is None:
+            continue
+        review = None
+        if ledger is not None:
+            entry = ledger.entry_for_case(case_id)
+            if entry is not None:
+                review = entry.state_at(now, int(expiry_days))
+        out[case_id] = stats.label_from_case(case, review=review)
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -1190,11 +1322,14 @@ def _live_arm(snapshot: TrialSnapshot) -> RunbookTrialLiveArm:
     )
 
 
-def _count(meta: RunbookTrialMeta, decision: RT.SampleDecision, first_cap: bool) -> RunbookTrialMeta:
+def _count(meta: RunbookTrialMeta, decision: RT.SampleDecision, first_cap: bool, *,
+           identical: bool = False) -> RunbookTrialMeta:
     counters = meta.counters.model_copy(deep=True)
     counters.population += 1
     if decision.sampled:
         counters.sampled += 1
+        if identical:
+            counters.identical += 1
     else:
         counters.skipped[decision.reason] = int(counters.skipped.get(decision.reason, 0)) + 1
     if first_cap:
@@ -1284,5 +1419,5 @@ __all__ = [
     "IDLE_RECHECK_S", "MAX_STEP_ROWS", "SHADOW_TAG", "AnchoredLogSource", "ShadowAuditLogger",
     "ShadowJob", "ShadowObservation", "TrialBudgetGate", "TrialEnv", "TrialGateway",
     "TrialShadowService", "TrialSnapshot", "TrialSpendGuard", "TrialStack", "TrialVectorView",
-    "classify", "live_action", "notify_complete", "notify_missed_threat", "offline_action",
+    "classify", "live_action", "notify_complete", "notify_missed_threat", "offline_action", "read_labels",
 ]

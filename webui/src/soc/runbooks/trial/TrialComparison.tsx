@@ -1,7 +1,8 @@
 /**
  * The comparison (Round 17): what Agentic SOC would do with the same paired cases, the
  * normal investigation beside the investigation with this version. Every figure has its
- * explanation; a share shows its rate and Wilson interval only from 30 cases, never a rate
+ * explanation, naming its measure, its arm and both numbers; a share shows its rate and
+ * Wilson interval only from 30 cases, never a rate
  * without its n. Cost needs `cost:view` (the server sends none otherwise).
  */
 import { Panel } from '@/design-system';
@@ -9,7 +10,7 @@ import type { Explanation } from '@/lib/explain/types';
 import type { RunbookTrialArm, RunbookTrialShare, RunbookTrialView } from '@/lib/types-runbooks';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
-import { explainTrialMedian, explainTrialShare } from './explain';
+import { explainTrialMedian, explainTrialMissed, explainTrialShare } from './explain';
 import { TrialFigure } from './parts';
 import { secondsText, shareText, usd } from './text';
 
@@ -17,13 +18,17 @@ interface Row {
   key: string;
   label: string;
   help: string;
-  cell: (arm: RunbookTrialArm, armLabel: string) => { text: string; explanation: Explanation | null };
+  cell: (arm: RunbookTrialArm, armLabel: string, isTrial: boolean) => { text: string; explanation: Explanation | null };
 }
 
-function share(key: keyof RunbookTrialArm, noun: string) {
-  return (arm: RunbookTrialArm) => {
+/** A share row: the explanation names the measure, the arm and both numbers. */
+function share(key: keyof RunbookTrialArm, measure: string, counted: string, of: string) {
+  return (arm: RunbookTrialArm, armLabel: string) => {
     const value = arm[key] as RunbookTrialShare;
-    return { text: shareText(value), explanation: explainTrialShare(value, noun, `trial_${key}`) };
+    return {
+      text: shareText(value),
+      explanation: explainTrialShare(value, { measure, arm: armLabel, counted, of }, `trial_${key}`),
+    };
   };
 }
 
@@ -32,27 +37,40 @@ const ROWS: readonly Row[] = [
     key: 'would_close',
     label: 'Would close automatically',
     help: 'What the close policy would do with the verdict, run offline.',
-    cell: share('would_close', 'paired cases'),
+    cell: share('would_close', 'Would close automatically', 'Would close', 'Paired cases'),
   },
-  { key: 'would_escalate', label: 'Would escalate', help: 'Sent up the escalation path.', cell: share('would_escalate', 'paired cases') },
-  { key: 'left_for_person', label: 'Left for a person', help: 'Neither closed nor escalated.', cell: share('left_for_person', 'paired cases') },
+  {
+    key: 'would_escalate',
+    label: 'Would escalate',
+    help: 'Sent up the escalation path.',
+    cell: share('would_escalate', 'Would escalate', 'Would escalate', 'Paired cases'),
+  },
+  {
+    key: 'left_for_person',
+    label: 'Left for a person',
+    help: 'Neither closed nor escalated.',
+    cell: share('left_for_person', 'Left for a person', 'Left for a person', 'Paired cases'),
+  },
   {
     key: 'agreed_with_people',
     label: 'Agreed with people',
     help: 'Same verdict as people’s classification, on the classified cases only.',
-    cell: share('agreed_with_people', 'classified cases'),
+    cell: share('agreed_with_people', 'Agreed with people', 'Same verdict as people', 'Classified cases'),
   },
   {
     key: 'right_calls',
     label: 'Right calls',
     help: 'Closed a false positive, or did not close a threat.',
-    cell: share('right_calls', 'classified cases'),
+    cell: share('right_calls', 'Right calls', 'Right calls', 'Classified cases'),
   },
   {
     key: 'missed_threats',
     label: 'Missed threats',
     help: 'Would close a case people confirmed as a threat.',
-    cell: (arm) => ({ text: arm.missed_threats.toLocaleString(), explanation: null }),
+    cell: (arm, armLabel, isTrial) => ({
+      text: arm.missed_threats.toLocaleString(),
+      explanation: explainTrialMissed(arm, armLabel, isTrial),
+    }),
   },
 ];
 
@@ -102,8 +120,8 @@ export function TrialComparison({ view, version }: { view: RunbookTrialView; ver
           </TableHeader>
           <TableBody>
             {rows.map((row) => {
-              const a = row.cell(normal, 'the normal investigation');
-              const b = row.cell(trial, 'the trial');
+              const a = row.cell(normal, 'normal investigation', false);
+              const b = row.cell(trial, `trial (v${version.toLocaleString()})`, true);
               const differs = a.text !== b.text;
               return (
                 <TableRow key={row.key} data-trial-row={row.key}>
