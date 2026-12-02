@@ -887,3 +887,61 @@ def test_the_shadow_module_reaches_decide_only_through_the_offline_projection():
     text = (Path(SH.__file__)).read_text(encoding="utf-8")
     assert "case_manager" not in text.replace("``engine/case_manager.py``", "")
     assert "from .replay.scoring import offline_decision" in text
+
+
+# --------------------------------------------------------------------------- #
+# Review finding F2: an unreadable review ledger keeps the review state unknown
+# --------------------------------------------------------------------------- #
+class _Cases:
+    def __init__(self, cases: dict[str, Any]) -> None:
+        self.cases = cases
+
+    async def get_many(self, ids: list[str]) -> dict[str, Any]:
+        return {cid: self.cases[cid] for cid in ids if cid in self.cases}
+
+
+class _BrokenLedger:
+    async def load(self) -> Any:
+        raise RuntimeError("the review ledger is unreachable")
+
+
+@pytest.mark.asyncio
+async def test_read_labels_keeps_the_review_state_unknown_when_the_ledger_fails() -> None:
+    """A closed, unclassified case read while the review ledger is down might have a
+    blind review pending: its label says the review state is unknown, so the record
+    stays blinded and the pair waits (never "no review", never unlabelled)."""
+    from app.engine import runbook_trial_stats as stats
+    from app.engine.runbook_trial_shadow import read_labels
+    from app.models import Case
+
+    closed = Case(case_id="case-closed", case_number="CASE-0001", cluster_signature="sig",
+                  source_surface="automated_scan", entity={"type": "ip", "value": "198.51.100.7"},
+                  status="closed", verdict="FALSE_POSITIVE")
+    now = datetime.now(timezone.utc)
+    labels = await read_labels(_Cases({"case-closed": closed}), _BrokenLedger(), ["case-closed"],
+                               now=now, expiry_days=7)
+    label = labels["case-closed"]
+    assert label.review == stats.REVIEW_UNKNOWN and label.terminal and not label.classified
+    assert stats.blinded(label) and not stats.labels_complete(labels)
+    # Without a ledger at all (none configured) there is no review: nothing is unknown.
+    plain = await read_labels(_Cases({"case-closed": closed}), None, ["case-closed"], now=now, expiry_days=7)
+    assert plain["case-closed"].review is None and stats.labels_complete(plain)
+
+
+@pytest.mark.asyncio
+async def test_a_reading_is_not_stored_from_a_failed_ledger_read(app_state, monkeypatch):
+    """The library chip's stored reading is never refreshed from labels read while the
+    review ledger was down (the next refresh, or the Trial view, computes it)."""
+    await _settled(app_state)
+    meta = await _trial(app_state)
+
+    async def broken() -> Any:
+        raise RuntimeError("the review ledger is unreachable")
+
+    monkeypatch.setattr(app_state.real_auto_close_review, "load", broken)
+    await _investigate(app_state, ip="203.0.113.98")
+    await _drain(app_state)
+    (record,) = await _records(app_state, meta)
+    assert record.shadow.status == "ok"
+    current = await app_state.real_runbook_trials.current(meta.runbook_id)
+    assert (current.last_paired, current.last_reading) == (0, None)

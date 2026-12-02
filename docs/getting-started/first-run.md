@@ -126,11 +126,11 @@ you select a button before filling its field, the page says what is missing unde
 field, for example "Enter the 6-digit code." or "Enter a new password."
 
 With two-factor sign-in, the next step is **Enter your code** (badge 1 below): open your
-authenticator app and type or paste the six-digit code into the six boxes (a pasted code
-with a space or a dash works too). It is checked as soon as the last digit is in, and a
+authenticator app and type or paste the code into the boxes, six unless your
+administrator set a longer code (a pasted code with a space or a dash works too). It is checked as soon as the last digit is in, and a
 wrong code reads "That code is not correct. Try again." under the boxes, which empty for
-the next try. **Verify and continue** sends only a whole code: with fewer than six digits
-it says "Enter the 6-digit code." and spends no attempt. Without your app, select **Use a
+the next try. **Verify and continue** sends only a whole code: with fewer digits than the
+code has it says, for example, "Enter the 6-digit code." and spends no attempt. Without your app, select **Use a
 recovery code instead** (badge 2) and enter one of the recovery codes you saved, in the
 form `XXXX-XXXX`; **Change account** (badge 3), beside "Signing in as" and your name,
 returns to the username step. Ten wrong codes in a row lock second-factor checks for the

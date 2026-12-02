@@ -2315,7 +2315,8 @@ telemetry or repeated security claims.
   empty and explain an empty submit under the field ("Enter your username.", "Enter your
   password.", "Enter the 6-digit code.", "Enter a recovery code.", "Enter a new
   password."): a disabled button explains nothing. **Verify and continue** sends only a
-  whole code: fewer than six digits read "Enter the 6-digit code.", and a recovery code
+  whole code: fewer digits than the code has read "Enter the 6-digit code." (the length is
+  the `mfa.digits` setting the sign-in challenge reports as `mfa_digits`), and a recovery code
   that is not eight hexadecimal characters once case, spaces and dashes are set aside
   reads "Enter a recovery code in the form XXXX-XXXX.", so a code that cannot be right
   spends none of the pending sign-in's five attempts. The first-admin form and the mandated
@@ -2356,8 +2357,9 @@ telemetry or repeated security claims.
   Round 15 Light/Dark pill is not restored.)
 - **The code step.** See *One-time code entry* below. Its heading is "Enter your code"
   ("Enter a recovery code" in the recovery mode) and its description "Open your
-  authenticator app and enter the 6-digit code for {organization}." Under the six-digit
-  entry and **Verify and continue** sit one muted line, "Can't use your app?" with **Use a
+  authenticator app and enter the 6-digit code for {organization}." (the code length the
+  sign-in challenge reports). Under the code entry and **Verify and continue** sit one muted
+  line, "Can't use your app?" with **Use a
   recovery code instead** (and back), a thin rule, and "Signing in as {username}" with
   **Change account**, which discards the pending token and returns to the username step
   with the name selected. An authenticator code cannot be sent again, so the step never

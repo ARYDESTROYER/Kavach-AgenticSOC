@@ -6,8 +6,9 @@
  * the step paints whole and the first paint carries none of it. The page keeps the
  * state machine (the code, the error, the request); this file draws the step:
  *
- * - the six-digit entry (`OtpCodeInput`: one field, two joined groups of three boxes),
- *   which checks a complete code on its own, or the recovery-code field;
+ * - the code entry (`OtpCodeInput`: one field, two joined groups of boxes, as many as the
+ *   `mfa.digits` setting the sign-in reported, six by default), which checks a complete
+ *   code on its own, or the recovery-code field;
  * - **Verify and continue**, for a recovery code and as a fallback;
  * - the other way in: an authenticator code cannot be sent again, so there is no
  *   "resend"; the alternative is a single-use recovery code (and back);
@@ -21,33 +22,36 @@ import { Label } from '@/ui/label';
 import { FieldError, LOGIN_ERROR_ID, LoginTextInput } from '@/soc/components/auth/loginParts';
 import { OtpCodeInput } from '@/soc/components/auth/OtpCodeInput';
 import { ShineButton } from '@/soc/components/auth/ShineButton';
-import { otpCodeProblem, recoveryCodeProblem } from '@/soc/components/auth/codeChecks';
+import { otpCodeProblem, otpLength, recoveryCodeProblem } from '@/soc/components/auth/codeChecks';
 
 /** The sentence for a code that cannot be right yet (a short code, a recovery code not
  *  in the XXXX-XXXX form), or null when it may be sent. It lives in this chunk, which is
- *  loaded whenever the code step shows, so the entry does not carry it. */
-export function codeProblem(recovery: boolean, code: string): string | null {
-  return recovery ? recoveryCodeProblem(code) : otpCodeProblem(code);
+ *  loaded whenever the code step shows, so the entry does not carry it. `digits` is the
+ *  sign-in's `mfa_digits` (six when absent). */
+export function codeProblem(recovery: boolean, code: string, digits?: number): string | null {
+  return recovery ? recoveryCodeProblem(code) : otpCodeProblem(code, otpLength(digits));
 }
 
 export interface CodeStepProps {
   /** The account being signed in, as typed on the first step. */
   username: string;
-  /** Whether the recovery-code field is showing instead of the six boxes. */
+  /** Whether the recovery-code field is showing instead of the code boxes. */
   recovery: boolean;
   onRecoveryChange: (recovery: boolean) => void;
   code: string;
-  /** A typed or pasted code (digits only in the six boxes). */
+  /** A typed or pasted code (digits only in the code boxes). */
   onCodeChange: (code: string) => void;
-  /** A complete six-digit code, checked at once. */
+  /** A complete code, checked at once. */
   onComplete: (code: string) => void;
+  /** How many digits the authenticator code has (the sign-in's `mfa_digits`; six when absent). */
+  length?: number;
   onSubmit: (e: React.FormEvent) => void;
   onChangeAccount: () => void;
   error: string | null;
   busy: boolean;
-  /** The field shown (the six boxes or the recovery code): the page focuses it. */
+  /** The field shown (the code boxes or the recovery code): the page focuses it. */
   codeRef: React.Ref<HTMLInputElement>;
-  /** The step's instructions, which describe the six boxes. */
+  /** The step's instructions, which describe the code boxes. */
   describedBy?: string;
 }
 
@@ -61,6 +65,7 @@ export function CodeStep({
   code,
   onCodeChange,
   onComplete,
+  length,
   onSubmit,
   onChangeAccount,
   error,
@@ -123,6 +128,7 @@ export function CodeStep({
           hideLabel
           value={code}
           onChange={onCodeChange}
+          length={otpLength(length)}
           onComplete={onComplete}
           error={error}
           errorId={LOGIN_ERROR_ID}

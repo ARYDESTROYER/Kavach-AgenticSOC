@@ -76,7 +76,8 @@ curl --fail-with-body \
 ```
 
 An MFA-enabled account receives a short-lived `pending_token` after password
-verification and completes sign-in through `/api/auth/mfa/verify`. Session revocation
+verification, with `mfa_digits` (the `mfa.digits` setting, 6 to 8: how many digits its
+authenticator code has), and completes sign-in through `/api/auth/mfa/verify`. Session revocation
 and step-up reauthentication have dedicated endpoints in the auth group. No sign-in
 issues a refresh token: `POST /api/auth/refresh` is deprecated and every call answers
 `401` with code `session_invalid`, so a client signs in again when its access token
@@ -125,7 +126,9 @@ ended without stating how long it lasted, so it does not show `lifetime_seconds`
 field stays for API clients. A signed-in answer also carries `object_scoped` (Round 14):
 true when row-level data scope applies to the caller's case reads, and the Console then
 hides case-derived dashboard panels instead of showing totals the caller could not read
-row by row. With sign-in off it is absent, which reads as false. Bearer-token API clients
+row by row. With sign-in off it is absent, which reads as false. Its `user` also carries
+`mfa_digits` (Round 17), the authenticator code length a fresh sign-in checks, so the
+Console's code entry matches it. Bearer-token API clients
 are unaffected by the cookie change; their token lifetime is `AUTH_TOKEN_HOURS`, now at
 most 144 hours (a larger value is reduced to 144 with a startup warning).
 
@@ -265,8 +268,8 @@ Mode."). When separate approval is on (`runbooks.require_distinct_approver`), a 
 who wrote or edited the version is refused with `403 runbook_distinct_approver`. Other
 codes: `413 runbook_body_too_large` (a body over 5 MiB), `422 runbook_invalid` (with the issues), `409
 runbook_state` (a transition that does not apply), `409 runbook_limit`, `503
-runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics and the
-match preview while row-level data scope is on.
+runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics, the
+match preview and the trial view and records while row-level data scope is on.
 
 ### Trials
 
@@ -277,8 +280,8 @@ decides. See [Runbook trials](../intelligence/runbooks.md#trials).
 
 | Operation | Contract |
 | --- | --- |
-| `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write |
-| `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer |
+| `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write. `503 runbook_trial_unavailable` when the trial, its cases or the auto-close review ledger cannot be read |
+| `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer; a closed, unclassified case stays hidden too while the review ledger cannot be read |
 | `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). Needs `runbooks:manage` or `runbooks:publish` to see the working version |
 | `POST /api/runbooks/{id}/trial` | `{version, content_hash, expected_revision, target_pairs?, min_days?}` (`runbooks:publish`): start a trial of the version in review, or of a draft, which the start sends for review in the same write. A version the investigator would not be given cannot start: `422 runbook_trial_ineligible` with `reason` (`fallback`, `after_verdict`, `never_matches_before_verdict`, `over_guidance_limit`, `invalid`, `builtin`, `guidance_off`, `trials_off`, ...) and the sentence. Also `409 runbook_trial_state` (a trial is already running), `409 runbook_trial_limit` (`runbooks.trial.max_active_trials`), `403 runbook_distinct_approver`, `409 runbook_conflict` |
 | `POST /api/runbooks/{id}/trial/stop` | `{reason, expected_revision?}` (`runbooks:publish`): stop the trial; the version stays In review. `409 runbook_trial_state` when no trial runs |
@@ -287,6 +290,11 @@ While a trial runs, its version cannot be edited or discarded (`409
 runbook_trial_active`: stop the trial to edit it). A trial whose version changed by other
 means ends on the next read (`version_changed`). A viewer without `runbooks:manage` or
 `runbooks:publish` never sees a runbook that was never published, nor its trial (`404`).
+While row-level data scope applies to the caller, the trial view and its records answer
+`409 runbook_scope_unsupported` (a trial's figures come from every case it sampled), the
+preview counts no case, the library and detail chip carry the version and the phase only,
+and publishing from a trial always needs `trial_override_reason` (its `422
+runbook_trial_reason_required` then names no reading).
 Start and stop are audited first (`runbook.trial_started`, `runbook.trial_stopped`); every
 separate investigation writes one `runbook.trial_shadow_run` row and one
 `runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model

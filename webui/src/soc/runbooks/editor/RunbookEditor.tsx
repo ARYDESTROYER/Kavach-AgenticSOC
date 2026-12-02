@@ -31,6 +31,7 @@ import { toast } from 'sonner';
 import { Copy, Download, FlaskConical, History as HistoryIcon, MoreHorizontal, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
 
 import { Callout } from '@/design-system/callout';
+import { Panel } from '@/design-system/panel';
 import { api } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import {
@@ -130,7 +131,7 @@ import { DETAILS_ID, Outline } from './Outline';
 import { SourceView } from './SourceView';
 import { StepForm } from './StepForm';
 import { PublishFromTrialDialog, StartTrialDialog, StopTrialDialog } from '../trial/TrialDialogs';
-import { trialHistoryLines } from '../trial/text';
+import { TRIAL_SCOPE_TEXT, trialHistoryLines } from '../trial/text';
 import { useTrialView } from '../trial/useTrialView';
 import { formatDay } from '../shared/dates';
 
@@ -570,7 +571,10 @@ export function RunbookEditor({
   const readOnly = demo || builtin || !canManage || retired || inTrial;
   // The Trial view's data: read for an operator runbook by a viewer who may read cases.
   const trialState = useTrialView(isNew ? null : runbookId, !isNew && !!detail && !builtin && canCases);
-  const hasTrialView = !!trialState.view?.trial;
+  // Row-level data scope hides the trial's figures from this viewer: the Trial view of a
+  // running trial says so in one sentence instead of the figures.
+  const trialScoped = trialState.status === 'scope';
+  const hasTrialView = !!trialState.view?.trial || (trialScoped && !!activeTrial);
   // The strip's paired count and reading come from the trial view when it is loaded: the
   // chip on the detail holds the reading as it was last read, which can lag behind.
   const stripDetail = React.useMemo<RunbookDetail | null>(() => {
@@ -588,8 +592,8 @@ export function RunbookEditor({
   }, [detail?.revision, trialReload]);
   // A view that went away (the trial view of a runbook whose trial data is gone) falls back to Edit.
   React.useEffect(() => {
-    if (view === 'trial' && trialState.status === 'ready' && !hasTrialView) setView('edit');
-  }, [view, trialState.status, hasTrialView]);
+    if (view === 'trial' && (trialState.status === 'ready' || trialScoped) && !hasTrialView) setView('edit');
+  }, [view, trialState.status, trialScoped, hasTrialView]);
   // Markdown that does not read is an unsaved change wherever the person is.
   const changed = !!working && !!baseline && (!sameDefinition(working, baseline) || (sourceEdited && sourceStale));
   // Once a create or a copy hands over to the new runbook's own page, nothing is left unsaved here.
@@ -1849,6 +1853,12 @@ export function RunbookEditor({
           ) : null}
         </div>
 
+        {view === 'trial' && trialScoped ? (
+          <Panel as="section" title="Trial" data-trial-panel="scope">
+            <p className="text-sm text-muted-foreground">{TRIAL_SCOPE_TEXT}</p>
+          </Panel>
+        ) : null}
+
         {view === 'trial' && trialState.view ? (
           <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse" aria-busy="true" />}>
             <TrialPanel
@@ -2053,6 +2063,7 @@ export function RunbookEditor({
               }}
               version={publishable.version}
               view={trialState.view}
+              scoped={trialScoped}
               reasonRequired={publishReasonRequired}
               onPublish={publishFromTrial}
               busy={busy === 'publish'}

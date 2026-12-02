@@ -62,8 +62,10 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
   const [recovery, setRecovery] = React.useState(false);
   const [codeError, setCodeError] = React.useState<string | null>(null);
   // The account has two-factor: the session says so, or the server asked for the code
-  // (a session read before two-factor was turned on).
-  const accountMfa = Boolean(useOptionalAuth()?.mfaEnabled);
+  // (a session read before two-factor was turned on). Its code has `mfa.digits` digits.
+  const auth = useOptionalAuth();
+  const accountMfa = Boolean(auth?.mfaEnabled);
+  const digits = auth?.mfaDigits;
   const [serverAsked, setServerAsked] = React.useState(false);
   const codeNeeded = accountMfa || serverAsked;
   // The code field's chunk: undefined while loading, null if it failed to load.
@@ -133,7 +135,7 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
     if (!password || busy) return;
     // A code that cannot be right is named and never sent (it would count toward the
     // account's lock).
-    const problem = codeNeeded && codeUi ? codeUi.codeProblem(recovery, typed) : null;
+    const problem = codeNeeded && codeUi ? codeUi.codeProblem(recovery, typed, digits) : null;
     if (problem) return askCode(problem);
     setBusy(true);
     setError(null);
@@ -155,7 +157,7 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
         setCodeUi(ui);
         setServerAsked(true);
         setCode('');
-        return askCode(ui?.codeRefusalText(said.reason) ?? CODE_FIELD_FAILED_TEXT);
+        return askCode(ui?.codeRefusalText(said.reason, digits) ?? CODE_FIELD_FAILED_TEXT);
       }
       // The account's second-factor lock: a fixed sentence, never the server's text.
       // The api client words a wrong password ("That password is not correct. Try
@@ -251,6 +253,7 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
               onComplete={(full) => password && void submit(full)}
               busy={busy}
               codeRef={codeRef}
+              length={digits}
             />
           ) : codeNeeded && codeUi === null ? (
             <p role="alert" className="text-sm text-critical-text">

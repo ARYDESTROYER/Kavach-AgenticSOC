@@ -18,6 +18,12 @@ Routes (auto-discovered by ``main.discover_feature_routers``):
   with a signed cursor. While a label can still arrive (the case is open, or closed with
   its review pending) both arms, their costs and whether a review was asked are hidden,
   for every viewer (the blinding rule).
+
+Both answer ``409 runbook_scope_unsupported`` while row-level data scope applies to the
+caller: the figures and the sampled cases come from cases the caller may not read row by
+row, so a scoped caller gets none of them, like the runbook metrics and the match
+preview (SPEC D16). The library and detail chip keep the version and the phase only for
+such a caller, and the preview counts no case.
 * ``GET /api/runbooks/{id}/trial/preview``: what a trial would sample, on the facts as
   they stood before the verdict (critique 22), with whether the version can start
   (E3: the Console explains a refusal before the click).
@@ -218,14 +224,22 @@ def eligibility_for(state: AppState, record: Any | None, runbook_id: str) -> Any
                                 origin=getattr(doc, "origin", "operator"), prefs=prefs, state=working.state)
 
 
-async def _labels(state: AppState, case_ids: list[str], now: datetime) -> dict[str, stats.CaseLabel]:
+async def _labels(state: AppState, case_ids: list[str], now: datetime, *,
+                  complete: bool = False) -> dict[str, stats.CaseLabel]:
     """People's labels for the trial's cases, read now (a later or corrected
     classification counts): one bounded bulk case read, and the review state from the
-    auto-close review ledger (``engine.runbook_trial_shadow.read_labels``)."""
+    auto-close review ledger (``engine.runbook_trial_shadow.read_labels``). When the
+    ledger cannot be read the review states are unknown (blinded and waiting); with
+    ``complete`` that raises instead, so a reading is never built on such a read (the
+    view answers ``503 runbook_trial_unavailable``, a publish or a stop records what
+    it can)."""
     from ..engine.runbook_trial_shadow import read_labels
 
     expiry = int(getattr(getattr(state.prefs, "auto_close_review", None), "expiry_days", 7) or 7)
-    return await read_labels(state.cases, state.auto_close_review, case_ids, now=now, expiry_days=expiry)
+    labels = await read_labels(state.cases, state.auto_close_review, case_ids, now=now, expiry_days=expiry)
+    if complete and not stats.labels_complete(labels):
+        raise RuntimeError("the auto-close review ledger could not be read")
+    return labels
 
 
 def _has_ceiling(state: AppState, field: str) -> bool:
@@ -245,7 +259,7 @@ async def trial_evidence(state: AppState, meta: RunbookTrialMeta) -> dict[str, A
     counts it rests on (ids, codes and counts only)."""
     now = _now()
     records = await state.runbook_trials.records(meta.trial_id)
-    labels = await _labels(state, [r.case_id for r in records], now)
+    labels = await _labels(state, [r.case_id for r in records], now, complete=True)
     figures = stats.figures(meta, records, labels, now=now, include_cost=False)
     return {
         "trial_id": meta.trial_id,
@@ -304,6 +318,16 @@ async def _viewer_and_record(state: AppState, request: Request, runbook_id: str)
     return viewer, record
 
 
+def _refuse_scoped(viewer: Any) -> None:
+    """``409 runbook_scope_unsupported`` while row-level data scope applies to the
+    caller's case reads: a trial's figures and its sampled cases are read from every
+    case it sampled, whatever the caller's scope (review finding F1; the rule of the
+    runbook metrics, SPEC D16)."""
+    if viewer.scoped:
+        raise _http(409, "runbook_scope_unsupported",
+                    "Trial figures are hidden while row-level data scope is on.")
+
+
 async def _cost_visible(request: Request) -> bool:
     try:
         return ("cost", "view") in await resolve_grants(request, [("cost", "view")])
@@ -336,7 +360,7 @@ async def build_view(state: AppState, runbook_id: str, *, include_cost: bool) ->
     if meta is None:
         return view
     records = await store.records(meta.trial_id)
-    labels = await _labels(state, [r.case_id for r in records], now)
+    labels = await _labels(state, [r.case_id for r in records], now, complete=True)
     figures = stats.figures(meta, records, labels, now=now, include_cost=include_cost)
     active = meta.phase != "ended"
     if active:
@@ -395,8 +419,12 @@ async def get_trial(
     _read=Depends(_READ),
     _cases=Depends(_CASES_READ),
 ) -> RunbookTrialView:
-    """The current or last trial of a runbook and its reading."""
-    await _viewer_and_record(state, request, runbook_id)
+    """The current or last trial of a runbook and its reading. ``409
+    runbook_scope_unsupported`` while row-level data scope applies to the caller;
+    ``503 runbook_trial_unavailable`` when the trial, its cases or the review ledger
+    cannot be read."""
+    viewer, _record = await _viewer_and_record(state, request, runbook_id)
+    _refuse_scoped(viewer)
     include_cost = await _cost_visible(request)
     key = _cache_key(state, request, runbook_id, include_cost)
     cached = _VIEW_CACHE.get(key)
@@ -467,8 +495,11 @@ async def get_trial_records(
 ) -> RunbookTrialRecordsPage:
     """The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
     page, blinded: both arms are hidden (``until_closed``) while the case is open or
-    closed with its review pending and has no classification, for every viewer."""
-    await _viewer_and_record(state, request, runbook_id)
+    closed with its review pending and has no classification, for every viewer (also
+    while the review ledger cannot be read). ``409 runbook_scope_unsupported`` while
+    row-level data scope applies to the caller."""
+    caller, _record = await _viewer_and_record(state, request, runbook_id)
+    _refuse_scoped(caller)
     include_cost = await _cost_visible(request)
     doc = await state.runbook_trials.load_trial_doc(runbook_id)
     meta = doc.find(trial_id) if trial_id else (doc.current or (doc.history[0] if doc.history else None))

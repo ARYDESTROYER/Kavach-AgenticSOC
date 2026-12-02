@@ -22219,7 +22219,7 @@
     },
     "/api/auth/me": {
       "get": {
-        "description": "The session state the console boots from (PUBLIC).\n\nRound 12: REGISTRY-AWARE. Beyond the JWT signature/``exp``/active-user check it\nruns the same session-registry evaluation as every protected route (revocation,\nper-user token version, idle and absolute limits — standard or remembered). When\nthe session has ended it answers ``authenticated: false`` with a ``reason``\n(``revoked`` | ``idle_expired`` | ``absolute_expired`` | ``tv_mismatch``) and\nclears the cookie, so the console lands on the sign-in page instead of a shell\nwhere every call 401s. A session-store outage keeps trusting the JWT (as every\nprotected route does). A live session carries an additive ``session`` summary\n``{remember, expires_at, idle_expires_at}``.\n\nRound 14 (SPEC §4.4.5, D16): a signed-in answer also carries ``object_scoped``,\ntrue when row-level (object) data scope applies to the viewer's case reads (the\nrule the chat starters use, ``chat_starters.object_scoped``, failing closed), so\nthe Console hides case-derived dashboard panels instead of showing aggregates the\nviewer could not read row by row. With sign-in off the answer is unchanged (no\nviewer role, so no row scope: an absent ``object_scoped`` reads as false).",
+        "description": "The session state the console boots from (PUBLIC).\n\nRound 12: REGISTRY-AWARE. Beyond the JWT signature/``exp``/active-user check it\nruns the same session-registry evaluation as every protected route (revocation,\nper-user token version, idle and absolute limits — standard or remembered). When\nthe session has ended it answers ``authenticated: false`` with a ``reason``\n(``revoked`` | ``idle_expired`` | ``absolute_expired`` | ``tv_mismatch``) and\nclears the cookie, so the console lands on the sign-in page instead of a shell\nwhere every call 401s. A session-store outage keeps trusting the JWT (as every\nprotected route does). A live session carries an additive ``session`` summary\n``{remember, expires_at, idle_expires_at}``.\n\nRound 14 (SPEC §4.4.5, D16): a signed-in answer also carries ``object_scoped``,\ntrue when row-level (object) data scope applies to the viewer's case reads (the\nrule the chat starters use, ``chat_starters.object_scoped``, failing closed), so\nthe Console hides case-derived dashboard panels instead of showing aggregates the\nviewer could not read row by row. With sign-in off the answer is unchanged (no\nviewer role, so no row scope: an absent ``object_scoped`` reads as false).\n\nRound 17: the signed-in ``user`` also carries ``mfa_digits``, how many digits an\nauthenticator code has (``mfa.digits``, 6 to 8), so the fresh sign-in dialog draws\nand checks a code of the length ``POST /api/auth/reauth`` verifies.",
         "operationId": "auth_me_api_auth_me_get",
         "responses": {
           "200": {
@@ -34247,7 +34247,7 @@
     },
     "/api/runbooks/{runbook_id}/trial": {
       "get": {
-        "description": "The current or last trial of a runbook and its reading.",
+        "description": "The current or last trial of a runbook and its reading. ``409\nrunbook_scope_unsupported`` while row-level data scope applies to the caller;\n``503 runbook_trial_unavailable`` when the trial, its cases or the review ledger\ncannot be read.",
         "operationId": "get_trial_api_runbooks__runbook_id__trial_get",
         "parameters": [
           {
@@ -34375,7 +34375,7 @@
     },
     "/api/runbooks/{runbook_id}/trial/records": {
       "get": {
-        "description": "The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a\npage, blinded: both arms are hidden (``until_closed``) while the case is open or\nclosed with its review pending and has no classification, for every viewer.",
+        "description": "The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a\npage, blinded: both arms are hidden (``until_closed``) while the case is open or\nclosed with its review pending and has no classification, for every viewer (also\nwhile the review ledger cannot be read). ``409 runbook_scope_unsupported`` while\nrow-level data scope applies to the caller.",
         "operationId": "get_trial_records_api_runbooks__runbook_id__trial_records_get",
         "parameters": [
           {

@@ -262,3 +262,34 @@ def test_mfa_off_for_one_account_does_not_change_another(client):
     bob = _signin(client, "bob")
     assert _reauth(client, bob, "bob-password").status_code == 200
     assert _reauth(client, alice, "alice-password").json()["detail"]["reason"] == "code_required"
+
+
+# --------------------------------------------------------------------------- #
+# Review finding F3: the configured code length reaches the code entries
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("digits", [6, 7, 8])
+def test_the_configured_code_length_reaches_the_sign_in_and_the_fresh_sign_in(client, auth_state, digits):
+    """``mfa.digits`` may be 6 to 8 and the server checks codes of that length, so the
+    Console's code entries must learn it: the signed-in ``/auth/me`` user carries
+    ``mfa_digits`` (the fresh sign-in dialog) and so does the sign-in's second-factor
+    challenge (the Enter your code step). A code of that length then passes reauth."""
+    mfa = auth_state.prefs.mfa.model_copy(update={"digits": digits})
+    client.portal.call(auth_state.update_prefs, auth_state.prefs.model_copy(update={"mfa": mfa}))
+    token = _signin(client, "alice")
+    me = client.get("/api/auth/me", headers=_bearer(token)).json()
+    assert me["user"]["mfa_digits"] == digits
+    setup = client.post("/api/auth/mfa/setup", headers=_bearer(token)).json()
+    confirm = client.post(
+        "/api/auth/mfa/confirm",
+        json={"code": mfa_mod.totp(setup["secret"], ts=_FROZEN_NOW, digits=digits)},
+        headers=_bearer(token),
+    )
+    assert confirm.status_code == 200, confirm.text
+    challenge = client.post("/api/auth/login", json={"username": "alice", "password": "alice-password"})
+    client.cookies.clear()
+    assert challenge.status_code == 200, challenge.text
+    body = challenge.json()
+    assert body["requires_mfa"] is True and body["mfa_digits"] == digits and "token" not in body
+    code = mfa_mod.totp(setup["secret"], ts=_FROZEN_NOW + 30, digits=digits)
+    assert len(code) == digits
+    assert _reauth(client, token, "alice-password", code).status_code == 200

@@ -339,3 +339,25 @@ def test_records_of_another_trial_are_ignored() -> None:
     stray = _rec()
     stray.trial_id = "trial-ffffffffffff"
     assert _figures([stray, _rec()], {}).disagreements.paired == 1
+
+
+# --------------------------------------------------------------------------- #
+# Review finding F2: an unreadable review ledger is never read as "no review"
+# --------------------------------------------------------------------------- #
+def test_an_unknown_review_state_keeps_a_closed_case_blinded_and_waiting() -> None:
+    """When the auto-close review ledger could not be read, a closed case with no
+    classification may still have a review pending: it stays blinded and is counted as
+    waiting, never unlabelled, and the labels say they are incomplete."""
+    record = _rec("person", "close", review_id="acr-9")
+    unknown = S.CaseLabel(outcome=None, terminal=True, review=S.REVIEW_UNKNOWN)
+    assert unknown.can_still_be_labelled and S.blinded(unknown)
+    view = S.blind(record, unknown, runbook_id="op-brute", include_cost=True)
+    assert view.normal.hidden == view.with_trial.hidden == "until_closed"
+    assert view.review_requested is None
+    disc = S.discordance([record], {record.case_id: unknown})
+    assert (disc.waiting, disc.unlabelled) == (1, 0)
+    assert S.labels_complete({record.case_id: _closed(FP)})
+    assert not S.labels_complete({record.case_id: unknown})
+    # A classified case reads as classified whatever the ledger said.
+    classified = S.CaseLabel(outcome=FP, terminal=True, review=S.REVIEW_UNKNOWN)
+    assert not S.blinded(classified)

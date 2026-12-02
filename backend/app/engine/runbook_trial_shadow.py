@@ -1111,6 +1111,10 @@ class TrialShadowService:
             current = await store.current(trial.runbook_id)
             if current is None or current.trial_id != trial.trial_id or current.phase == "ended":
                 return
+            if not stats.labels_complete(labels):
+                # Labels read while the review ledger was down: a reading built on them
+                # is never stored; the next refresh or the Trial view computes it.
+                return
             figures = stats.figures(current, records, labels, now=now, include_cost=False)
             reading = figures.reading.reading
             paired = int(figures.disagreements.paired)
@@ -1233,7 +1237,11 @@ async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[st
     """People's labels for the trial's cases, read now (a later or corrected
     classification counts): one bounded bulk case read in chunks of 500, and each case's
     auto-close review state from the review ledger. A case that cannot be read stays
-    unlabelled. Shared by the trial view and the reading refresh."""
+    unlabelled. When the ledger cannot be read, every review state is
+    ``stats.REVIEW_UNKNOWN``, never "no review": a closed, unclassified case may have a
+    blind review pending, so it stays blinded and waiting (review finding F2), and
+    ``stats.labels_complete`` says the labels are incomplete. Shared by the trial view
+    and the reading refresh."""
     from . import runbook_trial_stats as stats
 
     ids = list(dict.fromkeys(cid for cid in case_ids if cid))
@@ -1247,16 +1255,18 @@ async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[st
         except Exception as exc:  # noqa: BLE001 - unread cases stay unlabelled
             logger.warning("runbook trial case labels not read: %s", exc)
     ledger = None
+    ledger_unread = False
     try:
         ledger = await review_store.load() if review_store is not None else None
-    except Exception:  # noqa: BLE001 - review states degrade alone
-        ledger = None
+    except Exception as exc:  # noqa: BLE001 - review states degrade to unknown, never to none
+        logger.warning("runbook trial review states not read: %s", exc)
+        ledger, ledger_unread = None, True
     out: dict[str, Any] = {}
     for case_id in ids:
         case = cases.get(case_id)
         if case is None:
             continue
-        review = None
+        review = stats.REVIEW_UNKNOWN if ledger_unread else None
         if ledger is not None:
             entry = ledger.entry_for_case(case_id)
             if entry is not None:

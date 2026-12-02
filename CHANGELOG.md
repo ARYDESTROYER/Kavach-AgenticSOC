@@ -60,7 +60,9 @@ History is reconstructed from `git log`.
     and what is not in the comparison. Costs need `cost:view`.
     `GET /api/runbooks/{id}/trial/records` pages the sampled cases, 50 at a time; both
     answers, their costs and whether a review was asked stay hidden while the case is open
-    or a review of it is pending. When the trial would not close a case Agentic SOC closed
+    or a review of it is pending (or the review ledger cannot be read, when the view answers
+    `503` rather than a reading built without it). Under row-level data scope both answer
+    `409 runbook_scope_unsupported`. When the trial would not close a case Agentic SOC closed
     automatically, a blind review is requested in the auto-close review queue.
   - **The Console.** The runbook editor gains **Start trial**, **Stop trial** (with **Stop
     trial and edit**) and **Publish vN** from a trial, each in its own dialog, and a lazily
@@ -86,7 +88,8 @@ History is reconstructed from `git log`.
   authenticator code is one field drawn as two joined groups of three boxes with a small
   square between them (`OtpCodeInput`): `autocomplete="one-time-code"` and a numeric
   keyboard, a pasted code with a space or a dash fills every box, the code is checked
-  once as soon as the sixth digit is in, and a wrong code is announced under the boxes,
+  once as soon as the last digit is in (six, or the `mfa.digits` setting's 7 or 8, which the
+  sign-in challenge carries as `mfa_digits`), and a wrong code is announced under the boxes,
   which empty for the next try, with the focus box back on the first one. The box for
   the next digit shows the focus as soon as the step opens; the caret blinks five times,
   then holds; under forced colours the boxes give way to a plain bordered field.
@@ -234,10 +237,11 @@ History is reconstructed from `git log`.
   `reason: code_required`, a wrong one `reason: bad_code`, counted toward the same lock as
   sign-in, which then answers `429 mfa_locked`. Before, the route checked only the
   password, so a session with the password alone passed every fresh-sign-in gate of such
-  an account. The **Confirm your identity** dialog shows the six code boxes (and **Use a
-  recovery code instead**) only for such an account, and a fixed sentence for each
-  refusal. An account without two-factor signs in again with the password alone, as
-  before. The request takes an optional `code` field; no other API changed.
+  an account. The **Confirm your identity** dialog shows the code boxes, as many as the
+  `mfa.digits` setting asks for (and **Use a recovery code instead**), only for such an
+  account, and a fixed sentence for each refusal. An account without two-factor signs in
+  again with the password alone, as before. The request takes an optional `code` field,
+  and the signed-in `GET /api/auth/me` user carries `mfa_digits`, the code length.
 
 ## [0.2.1] - 2026-12-09
 

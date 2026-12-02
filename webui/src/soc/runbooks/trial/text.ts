@@ -39,6 +39,13 @@ export const PEOPLE_LIMIT =
  */
 export const HIDDEN_UNTIL_CLOSED = 'Hidden while the case is open or in review';
 
+/**
+ * What the Trial view and Publish say while row-level data scope applies to the viewer: a
+ * trial's figures come from every case it sampled, so the server withholds them
+ * (`409 runbook_scope_unsupported`), as it does the runbook metrics.
+ */
+export const TRIAL_SCOPE_TEXT = 'Trial figures are hidden while row-level data scope is on.';
+
 /** The records table's rule, in one line. */
 export const HIDDEN_RULE = 'Both answers stay hidden until the case is classified, or closed with no review pending';
 

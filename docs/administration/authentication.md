@@ -122,21 +122,21 @@ application. Confirmation is required before MFA becomes active. Disabling MFA i
 sensitive operation and requires the authenticated account flow.
 
 At sign-in, an account with MFA gets the **Enter your code** step after its password: one
-code field drawn as two groups of three boxes, which accepts a typed, pasted or autofilled
+code field drawn as two groups of boxes (three and three for the default six digits), which
+accepts a typed, pasted or autofilled
 code (`autocomplete="one-time-code"`; spaces and a dash are dropped) and checks it as soon
 as it is complete. **Use a recovery code instead** takes a single-use recovery code
 (`XXXX-XXXX`; case, spaces and the dash do not matter), and **Change account** discards the
 pending sign-in and returns to the username step. TOTP codes come from the authenticator
-app, so the step never offers to resend one. The confirmation step of MFA setup, in
-Settings and in the required setup at sign-in, uses the same code field with as many boxes
-as the enrollment's `digits` (6 by default). The sign-in code step itself always draws six
-boxes, because the sign-in page cannot read `mfa.digits`; keep the default of 6 unless
-every account can use a recovery code (see
-[Known limitations](../releases/known-limitations.md)).
+app, so the step never offers to resend one. The code field draws as many boxes as the
+`mfa.digits` setting asks for (6 by default, up to 8): the sign-in step reads it from the
+sign-in's second-factor challenge, the fresh sign-in dialog from the signed-in account, and
+the confirmation step of MFA setup, in Settings and in the required setup at sign-in, from
+the enrollment.
 
 A sensitive action (an export, a reset, the role-based access switch, turning two-factor
 off and the like) asks for a fresh sign-in in the **Confirm your identity** dialog. For an
-account with two-factor sign-in, that dialog asks for the code too, with the same six
+account with two-factor sign-in, that dialog asks for the code too, with the same code
 boxes, and the server checks it under the sign-in rules: a current authenticator code,
 which cannot be used twice, or a single-use recovery code (**Use a recovery code
 instead**), which is then spent. A wrong code says "That code is not correct. Try again."

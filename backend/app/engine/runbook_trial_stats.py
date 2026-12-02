@@ -99,14 +99,21 @@ _VERDICT_LABEL = {"FALSE_POSITIVE": FALSE_POSITIVE, "TRUE_POSITIVE": TRUE_POSITI
 # --------------------------------------------------------------------------- #
 # Labels
 # --------------------------------------------------------------------------- #
+#: The review state of a case whose auto-close review ledger could not be read: a
+#: review of it may be pending, so the case is treated as one that can still be
+#: labelled (blinded, and waiting), never as one with no review (review finding F2).
+REVIEW_UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True)
 class CaseLabel:
     """What people said about a live case, read when the figures are computed.
 
     ``outcome`` is ``false_positive``, ``true_positive`` or ``None``; ``terminal`` says
     the case is closed or resolved; ``review`` is the state of its auto-close review
-    (``pending``, ``completed``, ``expired`` or ``None``); ``resolve_seconds`` is the time
-    from the case's creation to its first close or resolve."""
+    (``pending``, ``completed``, ``expired``, :data:`REVIEW_UNKNOWN` when the review
+    ledger could not be read, or ``None``); ``resolve_seconds`` is the time from the
+    case's creation to its first close or resolve."""
 
     outcome: str | None = None
     terminal: bool = False
@@ -120,11 +127,19 @@ class CaseLabel:
 
     @property
     def can_still_be_labelled(self) -> bool:
-        """A label can still arrive: the case is open, or a review of it is pending.
-        A closed case with no classification and no pending review stays unlabelled
-        (an expired review request among them), so it never holds the reading at "Not
-        enough evidence yet" forever."""
-        return not self.terminal or self.review == "pending"
+        """A label can still arrive: the case is open, or a review of it is pending
+        (or may be: the review ledger could not be read). A closed case with no
+        classification and no pending review stays unlabelled (an expired review request
+        among them), so it never holds the reading at "Not enough evidence yet"
+        forever."""
+        return not self.terminal or self.review in ("pending", REVIEW_UNKNOWN)
+
+
+def labels_complete(labels: Mapping[str, CaseLabel]) -> bool:
+    """Whether ``labels`` were read with the review ledger: False when any review
+    state is :data:`REVIEW_UNKNOWN`, so a reading built on them is not presented, or
+    stored, as complete."""
+    return not any(label.review == REVIEW_UNKNOWN for label in labels.values())
 
 
 def _parse(value: Any) -> datetime | None:
@@ -605,8 +620,8 @@ def blind(record: RunbookTrialRecord, label: CaseLabel | None, *, runbook_id: st
 
 __all__ = [
     "ALPHA_FINAL", "ALPHA_INTERIM", "FALSE_POSITIVE", "MAX_WAITING_SHARE",
-    "MIN_CLASSIFIED_DISAGREEMENTS", "MIN_PAIRS", "MIN_RATE_N", "TRUE_POSITIVE", "CaseLabel",
-    "Discordance", "TrialFigures", "blind", "blinded", "discordance", "exclusion_of", "figures",
-    "kind_of", "label_from_case", "mcnemar_test", "normal_action", "reading", "resolve_seconds",
-    "right_call", "share",
+    "MIN_CLASSIFIED_DISAGREEMENTS", "MIN_PAIRS", "MIN_RATE_N", "REVIEW_UNKNOWN", "TRUE_POSITIVE",
+    "CaseLabel", "Discordance", "TrialFigures", "blind", "blinded", "discordance", "exclusion_of",
+    "figures", "kind_of", "label_from_case", "labels_complete", "mcnemar_test", "normal_action",
+    "reading", "resolve_seconds", "right_call", "share",
 ]

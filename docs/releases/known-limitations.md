@@ -749,13 +749,11 @@ layout: the QR code beside the text and a secret that is cut off. In the require
 two-factor setup on the sign-in page, the "I have saved my recovery codes" box and the
 Copy, Copy all and Download buttons are smaller than 44 px on a phone.
 
-### The sign-in code step draws six boxes
+### The sign-in code step draws six boxes (resolved in 0.2.1)
 
-The **Enter your code** step at sign-in always draws six boxes and takes at most six
-digits, as the earlier six cells did: the sign-in page cannot read the `mfa.digits`
-setting before the session exists. With `mfa.digits` set to 7 or 8, accounts sign in with
-a recovery code. Keep the default of 6. MFA setup reads the digit count from the
-enrollment and draws as many boxes.
+The sign-in's second-factor challenge now carries `mfa_digits`, and the signed-in account
+carries it too, so the **Enter your code** step and the **Confirm your identity** dialog
+draw and check as many digits as `mfa.digits` asks for (6 to 8), as MFA setup does.
 
 ### Cost figures in recorded text follow cost:view, but search still matches them
 

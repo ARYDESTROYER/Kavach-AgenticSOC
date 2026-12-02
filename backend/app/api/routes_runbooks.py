@@ -1319,6 +1319,9 @@ async def publish_runbook(
     # Round 17 (D8): publishing from a trial is advisory, never a hard gate. The trial's
     # evidence is recorded on the publish row, and a reason is required when the reading
     # is "Not enough evidence yet" or "Trial behind". Pre-checks: a refusal writes no row.
+    # A caller under row-level data scope cannot read the trial (its routes answer 409
+    # runbook_scope_unsupported), so it always gives a reason and the refusal never
+    # names the reading.
     trial, evidence = None, None
     override = (body.trial_override_reason or "").strip() or None
     if builtin_runbook(runbook_id) is None and valid_runbook_id(runbook_id, "operator"):
@@ -1340,6 +1343,12 @@ async def publish_runbook(
             except Exception as exc:  # noqa: BLE001 - an unreadable trial asks for a reason
                 logger.warning("runbook trial evidence not read for %s: %s", runbook_id[:80], exc)
                 evidence = {"trial_id": trial.trial_id, "version": trial.version, "reading": "not_enough_evidence"}
+            if viewer.scoped and not override:
+                raise HTTPException(status_code=422, detail={
+                    "code": RT.TRIAL_REASON_REQUIRED_CODE,
+                    "message": "Trial figures are hidden while row-level data scope is on. Give a reason "
+                               "to publish from the trial.",
+                })
             if evidence.get("reading") in ("not_enough_evidence", "trial_behind") and not override:
                 raise HTTPException(status_code=422, detail={
                     "code": RT.TRIAL_REASON_REQUIRED_CODE,

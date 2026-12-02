@@ -451,6 +451,10 @@ export interface paths {
          *     the Console hides case-derived dashboard panels instead of showing aggregates the
          *     viewer could not read row by row. With sign-in off the answer is unchanged (no
          *     viewer role, so no row scope: an absent ``object_scoped`` reads as false).
+         *
+         *     Round 17: the signed-in ``user`` also carries ``mfa_digits``, how many digits an
+         *     authenticator code has (``mfa.digits``, 6 to 8), so the fresh sign-in dialog draws
+         *     and checks a code of the length ``POST /api/auth/reauth`` verifies.
          */
         get: operations["auth_me_api_auth_me_get"];
         put?: never;
@@ -6356,7 +6360,10 @@ export interface paths {
         };
         /**
          * Get Trial
-         * @description The current or last trial of a runbook and its reading.
+         * @description The current or last trial of a runbook and its reading. ``409
+         *     runbook_scope_unsupported`` while row-level data scope applies to the caller;
+         *     ``503 runbook_trial_unavailable`` when the trial, its cases or the review ledger
+         *     cannot be read.
          */
         get: operations["get_trial_api_runbooks__runbook_id__trial_get"];
         put?: never;
@@ -6410,7 +6417,9 @@ export interface paths {
          * Get Trial Records
          * @description The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a
          *     page, blinded: both arms are hidden (``until_closed``) while the case is open or
-         *     closed with its review pending and has no classification, for every viewer.
+         *     closed with its review pending and has no classification, for every viewer (also
+         *     while the review ledger cannot be read). ``409 runbook_scope_unsupported`` while
+         *     row-level data scope applies to the caller.
          */
         get: operations["get_trial_records_api_runbooks__runbook_id__trial_records_get"];
         put?: never;

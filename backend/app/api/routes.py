@@ -4338,6 +4338,9 @@ async def auth_login(
         return {
             "requires_mfa": True,
             "pending_token": auth.begin_mfa(user.username, remember=body.remember),
+            # Round 17: how many digits the authenticator code has (``mfa.digits``, 6 to
+            # 8), so the code step draws and checks that many.
+            "mfa_digits": _mfa_params(state)[0],
         }
     remember_seconds, remember_reason = _remember_decision(
         state, request, user, body.remember
@@ -4412,7 +4415,11 @@ async def auth_me(
     rule the chat starters use, ``chat_starters.object_scoped``, failing closed), so
     the Console hides case-derived dashboard panels instead of showing aggregates the
     viewer could not read row by row. With sign-in off the answer is unchanged (no
-    viewer role, so no row scope: an absent ``object_scoped`` reads as false)."""
+    viewer role, so no row scope: an absent ``object_scoped`` reads as false).
+
+    Round 17: the signed-in ``user`` also carries ``mfa_digits``, how many digits an
+    authenticator code has (``mfa.digits``, 6 to 8), so the fresh sign-in dialog draws
+    and checks a code of the length ``POST /api/auth/reauth`` verifies."""
     auth = state.auth
     if not auth.is_enabled:
         return {"authenticated": True, "auth_enabled": False, "user": None}
@@ -4496,6 +4503,7 @@ async def auth_me(
             "role": _resolved_role(state, user),
             "must_change_password": bool(user.must_change_password),
             "mfa_enabled": bool(getattr(user, "mfa_enabled", False)),
+            "mfa_digits": _mfa_params(state)[0],
         },
         "session": session,
         "object_scoped": _object_scoped_for(state, user),

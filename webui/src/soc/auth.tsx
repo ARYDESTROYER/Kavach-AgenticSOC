@@ -58,6 +58,8 @@ export interface AuthContextValue {
    * sign-in then asks for its code too. Optional so older test doubles stay valid.
    */
   mfaEnabled?: boolean;
+  /** How many digits the account's authenticator code has (`/auth/me` `mfa_digits`). */
+  mfaDigits?: number;
   /** Whether the initial sign-in and grants load is still in flight. */
   loading: boolean;
   /**
@@ -190,6 +192,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const username = me?.user?.username ?? null;
   const mustChangePassword = Boolean(me?.user?.must_change_password);
   const mfaEnabled = Boolean(me?.user?.mfa_enabled);
+  const mfaDigits = me?.user?.mfa_digits;
 
   // Who is signed in to this tab (null: nobody, or auth is off). When that person leaves
   // (a sign-out, an ended session, another person in this browser) the lazy modules that
@@ -228,6 +231,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role,
       mustChangePassword,
       mfaEnabled,
+      mfaDigits,
       loading,
       loadError,
       sessionEnded,
@@ -243,6 +247,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role,
       mustChangePassword,
       mfaEnabled,
+      mfaDigits,
       loading,
       loadError,
       sessionEnded,

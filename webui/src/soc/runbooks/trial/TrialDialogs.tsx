@@ -12,7 +12,8 @@
  * * **Stop trial** asks for a reason; the version returns to In review.
  * * **Publish** from a trial shows the reading and the disagreement sentence, and requires
  *   a written reason when the reading is "Not enough evidence yet" or "Trial behind" (the
- *   server refuses without one: `422 runbook_trial_reason_required`).
+ *   server refuses without one: `422 runbook_trial_reason_required`). While row-level data
+ *   scope hides the trial from the publisher, it says so and always asks for the reason.
  *
  * Each dialog returns focus to the control that opened it (`returnFocusRef`).
  */
@@ -31,6 +32,7 @@ import { RUNBOOK_LIMITS } from '../shared/labels';
 import { runbookFailure } from '../shared/errors';
 import {
   READING_LABEL,
+  TRIAL_SCOPE_TEXT,
   TRIAL_STATEMENT,
   disagreementSentence,
   percent,
@@ -293,6 +295,12 @@ export interface PublishFromTrialDialogProps {
   version: number;
   view: RunbookTrialView | null;
   /**
+   * Row-level data scope hides the trial from this publisher (the view answered
+   * `409 runbook_scope_unsupported`): the dialog says so and always asks for the reason,
+   * which the server then requires.
+   */
+  scoped?: boolean;
+  /**
    * The server asked for a reason the view's reading did not: the reading changed since
    * the view was read (it is cached for a minute), so the reason field is shown anyway.
    */
@@ -307,6 +315,7 @@ export function PublishFromTrialDialog({
   onOpenChange,
   version,
   view,
+  scoped = false,
   reasonRequired = false,
   onPublish,
   busy,
@@ -317,9 +326,9 @@ export function PublishFromTrialDialog({
     if (open) setReason('');
   }, [open]);
   const id = React.useId();
-  const reading = view?.reading ?? null;
-  const readingNeedsReason = publishNeedsReason(reading?.reading ?? 'not_enough_evidence');
-  const needsReason = readingNeedsReason || reasonRequired;
+  const reading = scoped ? null : (view?.reading ?? null);
+  const readingNeedsReason = !scoped && publishNeedsReason(reading?.reading ?? 'not_enough_evidence');
+  const needsReason = scoped || readingNeedsReason || reasonRequired;
   const d = view?.disagreements ?? null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -331,8 +340,8 @@ export function PublishFromTrialDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
-          <p className="text-base font-semibold text-foreground" data-publish-reading={reading?.reading ?? 'none'}>
-            {reading ? READING_LABEL[reading.reading] : 'The reading could not be read'}
+          <p className="text-base font-semibold text-foreground" data-publish-reading={scoped ? 'scope' : (reading?.reading ?? 'none')}>
+            {scoped ? TRIAL_SCOPE_TEXT : reading ? READING_LABEL[reading.reading] : 'The reading could not be read'}
           </p>
           {reading ? (
             <div className="space-y-1 text-foreground">
@@ -341,7 +350,7 @@ export function PublishFromTrialDialog({
               ))}
             </div>
           ) : null}
-          {d ? <p className="text-muted-foreground">{disagreementSentence(d)}</p> : null}
+          {d && !scoped ? <p className="text-muted-foreground">{disagreementSentence(d)}</p> : null}
           {needsReason ? (
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-reason`}>Why publish now</Label>
@@ -354,9 +363,11 @@ export function PublishFromTrialDialog({
                 aria-describedby={`${id}-reason-help`}
               />
               <p id={`${id}-reason-help`} className="text-xs text-muted-foreground" data-publish-reason-help="">
-                {readingNeedsReason
-                  ? "The reading does not support publishing yet, so your reason is recorded in the Audit log with the trial's figures."
-                  : "The reading changed since this page read it and no longer supports publishing, so your reason is recorded in the Audit log with the trial's figures."}
+                {scoped
+                  ? "You cannot read the trial's figures, so your reason is recorded in the Audit log with them."
+                  : readingNeedsReason
+                    ? "The reading does not support publishing yet, so your reason is recorded in the Audit log with the trial's figures."
+                    : "The reading changed since this page read it and no longer supports publishing, so your reason is recorded in the Audit log with the trial's figures."}
               </p>
             </div>
           ) : null}

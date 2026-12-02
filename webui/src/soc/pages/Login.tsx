@@ -21,8 +21,9 @@
  * drift around it (`LoginAuthBackdrop`, its own chunk, loaded with the startup probes and
  * still under `prefers-reduced-motion: reduce` and on phones), the shine primary button
  * (`ShineButton`), and the Round 16 appearance group in the corner. The code step
- * (`CodeStep`, its own chunk, loaded before the step shows) draws one six-digit field as
- * two joined groups of three boxes (`OtpCodeInput`). Every Round 16 behaviour stays: the fixed failure
+ * (`CodeStep`, its own chunk, loaded before the step shows) draws one code field as two
+ * joined groups of boxes (`OtpCodeInput`), as many as the challenge's `mfa_digits` (six by
+ * default). Every Round 16 behaviour stays: the fixed failure
  * sentences, the inline field errors, the step transition, Remember me without a
  * duration. The authentication state machine is unchanged and presentation independent.
  *
@@ -105,7 +106,7 @@ type RememberUi = Awaited<ReturnType<typeof loadRememberControls>>;
 // cannot load leaves a reload line in its place.
 const loadMfaSetup = retryingLoader(() => import('@/soc/components/MfaSetupCard'));
 type MfaSetupUi = Awaited<ReturnType<typeof loadMfaSetup>>;
-// The code step (the six-digit entry, the recovery field, Change account): its own chunk,
+// The code step (the code entry, the recovery field, Change account): its own chunk,
 // since only accounts with two-factor reach it. It loads while Sign in shows busy, so the
 // step never pops in; a chunk that cannot load leaves a reload line in its place.
 const loadCodeStep = retryingLoader(() => import('@/soc/components/auth/CodeStep'));
@@ -370,6 +371,8 @@ export default function Login({ onAuthenticated }: LoginProps) {
   // MFA phase 2 (Wave 2): the half-auth pending token + the entered code.
   const [pendingToken, setPendingToken] = React.useState('');
   const [mfaCode, setMfaCode] = React.useState('');
+  // How many digits the code has (the challenge's `mfa_digits`, the `mfa.digits` setting).
+  const [mfaDigits, setMfaDigits] = React.useState(6);
   const [useRecovery, setUseRecovery] = React.useState(false);
   // The code entry submits on its own; this keeps it to one request per code.
   const mfaInFlightRef = React.useRef(false);
@@ -724,6 +727,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
       if (res.requires_mfa && res.pending_token) {
         if (codeStepLoad) setCodeStepUi(await codeStepLoad);
         setPendingToken(res.pending_token);
+        setMfaDigits(res.mfa_digits || 6);
         setMfaCode('');
         setUseRecovery(false);
         setMode('mfa');
@@ -805,7 +809,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
     // missing and puts focus back on the code. Only a whole code is sent: a short code or
     // a malformed recovery code would spend one of the pending sign-in's five attempts
     // on something that cannot be right (the check lives in the code step's chunk).
-    const missing = codeStepUi?.codeProblem(useRecovery, mfaCode);
+    const missing = codeStepUi?.codeProblem(useRecovery, mfaCode, mfaDigits);
     if (missing) {
       setError(missing);
       mfaCodeRef.current?.focus();
@@ -897,7 +901,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
     // An authenticator code cannot be sent again, so the step never offers to resend one.
     mfa: useRecovery
       ? 'Enter one of your single-use recovery codes.'
-      : `Open your authenticator app and enter the 6-digit code for ${wordmark}.`,
+      : `Open your authenticator app and enter the ${mfaDigits}-digit code for ${wordmark}.`,
     'mfa-enroll':
       'Optional but recommended: add a second factor now. You can skip and set it up later.',
     'mfa-enroll-required':
@@ -1447,6 +1451,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                           if (error && next) clearFieldError();
                         }}
                         onComplete={(code) => void verifyMfa(code)}
+                        length={mfaDigits}
                         onSubmit={submitMfa}
                         onChangeAccount={changeAccount}
                         error={error}

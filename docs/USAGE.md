@@ -2161,8 +2161,9 @@ the screen. The three buttons in the
 top right corner set the theme. Its heading names the organization ("Sign in to Acme
 SOC"); Continue is always shown and errors sit under their field; single sign-on buttons
 are labelled by provider; a single sign-on error shows a fixed sentence, never text from
-the link. With two-factor sign-in, the next step is **Enter your code**: one six-digit
-field drawn as two groups of three boxes, checked as soon as the sixth digit is in (or
+the link. With two-factor sign-in, the next step is **Enter your code**: one code field
+drawn as two groups of boxes (three and three for the default six digits; `mfa.digits` may
+ask for 7 or 8), checked as soon as the last digit is in (or
 with **Verify and continue**, which sends only a whole code or a recovery code in the form
 `XXXX-XXXX`). **Use a recovery code instead** switches to the
 single-use recovery code field, and **Change account** under the account name returns to

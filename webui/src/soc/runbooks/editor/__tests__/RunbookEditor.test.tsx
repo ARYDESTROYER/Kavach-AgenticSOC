@@ -1811,4 +1811,31 @@ describe('runbook trials', () => {
     expect(screen.getByText(/Stopped on/)).toBeTruthy();
     expect(screen.getByText('Rewording the benign line')).toBeTruthy();
   });
+
+  it('says the trial figures are hidden under row-level data scope, never the raw refusal (review finding F1)', async () => {
+    // A scoped viewer's chip carries the version and the phase only.
+    const trial = { trial_id: 'trial-1', version: 2, phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: null, reading: null };
+    mocks.getRunbookDetail.mockResolvedValue({ ...inReview(), trial });
+    const raw = 'Request failed with status 409';
+    mocks.getRunbookTrial.mockRejectedValue(new ApiError(409, raw, { detail: { code: 'runbook_scope_unsupported', message: raw } }));
+    renderEditor();
+    const tab = await screen.findByRole('radio', { name: 'Trial' });
+    fireEvent.click(tab);
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-trial-panel="scope"]') as HTMLElement | null;
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    expect(within(panel).getByText('Trial figures are hidden while row-level data scope is on.')).toBeTruthy();
+    expect(screen.queryByText(raw)).toBeNull();
+    expect(mocks.getRunbookTrialRecords).not.toHaveBeenCalled();
+    // Publish says why it asks for a reason, and never shows a reading.
+    fireEvent.click(screen.getByRole('button', { name: 'Publish v2' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.querySelector('[data-publish-reading="scope"]')?.textContent).toBe(
+      'Trial figures are hidden while row-level data scope is on.',
+    );
+    expect(within(dialog).getByLabelText('Why publish now')).toBeTruthy();
+    expect(dialog.querySelector('[data-publish-reason-help]')?.textContent).toMatch(/cannot read the trial's figures/);
+  });
 });

@@ -637,3 +637,120 @@ def test_the_data_export_lists_every_trial_and_its_records(box) -> None:
     assert groups["runbook_trials"][0]["trial_id"] == meta.trial_id
     (manifest,) = groups["catalog_manifests"]
     assert manifest["runbook_trials"] == {"trials": 1, "records": 1, "rows_dropped": 0}
+
+
+# --------------------------------------------------------------------------- #
+# Row-level data scope (review finding F1): a trial's figures and its sampled cases
+# come from cases the caller may not be allowed to read row by row, so a scoped
+# caller gets none of them, like the runbook metrics and the match preview.
+# --------------------------------------------------------------------------- #
+def _scoped(monkeypatch: Any) -> None:
+    import app.engine.chat_starters as starters
+
+    monkeypatch.setattr(starters, "object_scoped", lambda _state, _role: True)
+
+
+def test_row_level_scope_hides_the_trial_view_and_its_records(box, monkeypatch) -> None:
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-scope")
+    assert _start(client, "acme-scope").status_code == 200
+    _seed_view(client, state, "acme-scope")
+    # Unscoped, the view and the records carry the sampled cases and the reading.
+    assert client.get("/api/runbooks/acme-scope/trial").json()["reading"]["reading"] == "trial_behind"
+    assert client.get("/api/runbooks/acme-scope/trial/records").json()["total"] == 2
+    _scoped(monkeypatch)
+    for path in ("/api/runbooks/acme-scope/trial", "/api/runbooks/acme-scope/trial/records"):
+        response = client.get(path)
+        assert response.status_code == 409, (path, response.text)
+        detail = response.json()["detail"]
+        assert detail["code"] == "runbook_scope_unsupported"
+        assert detail["message"] == "Trial figures are hidden while row-level data scope is on."
+        assert "case-threat" not in response.text and "case-benign" not in response.text
+    # The cached view of an unscoped read is not served to a scoped one either.
+    assert client.get("/api/runbooks/acme-scope/trial").status_code == 409
+    # The chip on the list and the detail keeps the version and the phase only.
+    chip = _detail(client, "acme-scope")["trial"]
+    assert chip["version"] == 1 and chip["phase"] == "collecting"
+    assert chip["paired"] is None and chip["reading"] is None
+    row = next(r for r in client.get("/api/runbooks").json()["runbooks"] if r["id"] == "acme-scope")
+    assert row["trial"]["reading"] is None and row["trial"]["paired"] is None
+    # The preview answers without counting a case.
+    preview = client.get("/api/runbooks/acme-scope/trial/preview").json()
+    assert preview["considered"] == 0 and preview["matched"] == 0
+
+
+def test_a_scoped_publisher_gives_a_reason_without_learning_the_reading(box, monkeypatch) -> None:
+    """The publish refusal names the reading for a caller who may read it; a scoped
+    publisher, who cannot open the trial, always gives a reason and is never told the
+    reading (the Console asks for one when it cannot read the trial)."""
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-scope-pub")
+    assert _start(client, "acme-scope-pub").status_code == 200
+    _scoped(monkeypatch)
+    rows = len(audit_rows(state))
+    refused = _publish(client, "acme-scope-pub")
+    assert refused.status_code == 422, refused.text
+    detail = refused.json()["detail"]
+    assert detail["code"] == "runbook_trial_reason_required"
+    assert "reading" not in detail and "not_enough_evidence" not in refused.text
+    assert len(audit_rows(state)) == rows
+    response = _publish(client, "acme-scope-pub", trial_override_reason="Reviewed outside the trial.")
+    assert response.status_code == 200, response.text
+    (row,) = audit_rows(state, action="runbook.published")
+    assert row["tool_input"]["trial"]["override_reason"] == "Reviewed outside the trial."
+
+
+# --------------------------------------------------------------------------- #
+# Review finding F2: the review ledger cannot be read
+# --------------------------------------------------------------------------- #
+def test_a_failed_review_ledger_read_keeps_records_blinded_and_the_view_unavailable(box, monkeypatch) -> None:
+    """A closed, unclassified case whose blind review is pending stays blinded when the
+    review ledger cannot be read (its review state is unknown, not absent); the view is
+    not built from such a read (503, the existing unavailable answer), and a publish
+    from the trial asks for a reason as it does when the trial cannot be read."""
+    from datetime import datetime, timezone
+
+    from app.constants import CaseStatus, DecisionBy, Verdict
+    from app.engine.auto_close_review import request_trial_review
+
+    from tests.test_runbook_library_api import make_case, seed_cases
+
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-ledger")
+    assert _start(client, "acme-ledger").status_code == 200
+    decision = [{"event": "decision", "ts": "2026-12-01T01:00:00+00:00", "status": "closed",
+                 "decision_by": "agent"}]
+    seed_cases(client, state, [make_case(
+        "case-ledger-1", rule_ids=["linux_auth"], status=CaseStatus.CLOSED, decision_by=DecisionBy.AGENT,
+        verdict=Verdict.FALSE_POSITIVE, confidence=0.95, history=decision)])
+    meta = client.portal.call(state.runbook_trials.current, "acme-ledger")
+    prefs = state.prefs.model_copy(update={
+        "auto_close_review": state.prefs.auto_close_review.model_copy(update={"enabled": True}),
+    })
+
+    async def seed() -> None:
+        stored = await state.cases.get("case-ledger-1")
+        review_id = await request_trial_review(
+            store=state.auto_close_review, audit=state._real_audit, bus=None, case=stored,
+            prefs=prefs, cap=5, now=datetime.now(timezone.utc),
+        )
+        assert review_id
+        record = _paired(meta.trial_id, 1, "case-ledger-1", live="close", shadow="person")
+        await state.runbook_trials.append_record(record.model_copy(update={"review_id": review_id}))
+
+    client.portal.call(seed)
+
+    async def broken() -> Any:
+        raise RuntimeError("the review ledger is unreachable")
+
+    monkeypatch.setattr(state.auto_close_review, "load", broken)
+    (row,) = client.get("/api/runbooks/acme-ledger/trial/records").json()["records"]
+    for arm in ("normal", "with_trial"):
+        assert row[arm]["hidden"] == "until_closed"
+        assert row[arm]["verdict"] is None and row[arm]["action"] is None
+    assert row["review_requested"] is None
+    view = client.get("/api/runbooks/acme-ledger/trial")
+    assert view.status_code == 503 and view.json()["detail"]["code"] == "runbook_trial_unavailable"
+    refused = _publish(client, "acme-ledger")
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["reading"] == "not_enough_evidence"

@@ -356,7 +356,8 @@ from **In trial** to **Published**; a trial never publishes anything by itself.
 - **Publish vN** opens a dialog with the reading. When it is **Not enough evidence yet** or
   **Trial behind**, you give a reason ("Why publish now"), which the publish row records
   with the trial's evidence. If a case was classified since the view was read and the
-  reading changed, the dialog asks for the reason then. Sending the version back or retiring the runbook ends the
+  reading changed, the dialog asks for the reason then. A publisher under row-level data
+  scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the
   trial too, and retiring a runbook in trial needs `runbooks:publish`.
 - When the normal investigation closed a case and the trial would not have, a person may be
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
@@ -366,8 +367,11 @@ from **In trial** to **Published**; a trial never publishes anything by itself.
 
 The editor's **Trial** view (beside Edit and Preview, for people who can read cases) leads
 with one word: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough
-evidence yet**, why, and the progress toward the target and the minimum days. The reading is
-checked in this order:
+evidence yet**, why, and the progress toward the target and the minimum days. A trial's
+figures and sampled cases come from every case it sampled, so while row-level data scope
+applies to you the Trial view of a running trial reads "Trial figures are hidden while
+row-level data scope is on." instead, as the runbook figures do, and the library shows the
+trial's version and stage without its reading. The reading is checked in this order:
 
 1. **Trial behind** at once when the trial would have closed a case the normal
    investigation did not, and people confirmed it as a threat (the case is named), or when
@@ -405,7 +409,9 @@ Below the reading:
   pending), both answers read "Hidden while the case is open or in review" and the Review
   column reads Hidden, for every viewer: nobody working or reviewing the case learns either
   answer, or why it was picked, here. They show once the case is classified, or closed with
-  no review pending.
+  no review pending. While the review queue cannot be read, a closed case nobody has
+  classified stays hidden and counts as waiting, and the Trial view says it cannot be read
+  right now rather than show a reading built without it.
 - **Not in the comparison**: cases the router closed on its benign shortcut before any
   runbook is read (the same by construction, counted at no cost), investigations that never
   read the runbook or are still running, cases left out and why (among them a real
