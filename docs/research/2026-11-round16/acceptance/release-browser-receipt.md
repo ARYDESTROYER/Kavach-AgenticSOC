@@ -196,3 +196,50 @@ Checks:                19 checks, 19 pass
 
 Screenshots are in the build scratchpad folder `round16/shots/WP19-review/`, not in the
 repository. Every server the pass started was stopped afterwards.
+
+## Release candidate pass
+
+The pre-tag change #151 (runbook writes over late reads, the step-reveal focus frame, Demo
+chat reading "Mar", date-bound tests, notes re-dated to 2026-11-30) and the promotion #152
+put a new tree on `main`, so the matrix above was repeated on a Stable build of that exact
+commit with the same harness, adapted only for ports, paths and the release date.
+
+```text
+Date (UTC):            2026-12-02 06:01 to 06:22
+Candidate:             v0.2.0, channel stable, SHA a012bbf59d79447f43e4a90ab79c24ff7e70f11b
+                       (main; tree equals Testing c35648e), build date 2026-12-02T05:58:19+00:00
+Build:                 npm run build, 3,622 modules, entry chunk 318,012 B; docs:check passes
+Console /release.json: version 0.2.0, channel stable, commitSha a012bbf...0f11b, same build time
+Backend build-info:    version 0.2.0, release_channel stable, commit_sha a012bbf...0f11b,
+                       same build time, provenance_complete true
+Badge:                 "v0.2.0 · Stable"; the popover's Console and backend builds agree
+Served by:             vite preview over webui/dist against run-demo.sh (seeded Demo, auth on),
+                       and a second vite preview against an empty backend (auth on)
+Browser:               Chromium 153.0.8010.12 (Playwright 1.63.0), headless, scale factor 2
+Routes swept:          the same 71 per combination x 2 viewports x 4 themes = 568 loads
+Interaction paths:     19 checks, 19 pass (the same checks as the first and second passes)
+Review-pass checks:    19 checks, 19 pass (as in the review pass above)
+Console/page errors:   0 unexplained (1 explained: the deliberate wrong password's 401)
+Failed requests:       0 unexplained (the same 401)
+Horizontal overflow:   0
+Blank main area:       0
+axe serious/critical:  0
+Backend logs:          no traceback and no ERROR line in any run
+```
+
+- **Expected change.** The What's new checks read "Released 30 Nov 2026" (the notes date in
+  `a012bbf`), where the passes above read 27 Nov 2026; the first-pass check now needs the
+  exact "Released ..." and "Installed here" text.
+- **Below serious, unchanged.** `empty-table-header` (minor) on the same 10 routes and
+  `heading-order` (moderate) on the `demo` Settings section, on every combination; nothing
+  new and nothing gone. System on a light browser renders dark on all 142 such loads, as
+  designed (the seeded organization default is dark).
+- **Screenshots.** 580 in the build scratchpad folder `round16/shots/RC2/` and 8 in its
+  `review/` folder, not in the repository; a luminance check found 0 of 580 mismatched.
+- **After this pass.** The second re-date (to 2026-12-02) changes the Console release notes
+  data and the Help Center, so the commit that is tagged gets a focused check of the What's
+  new welcome and page ("Released 2 Dec 2026") on its own Stable build before the tag; the
+  rest of the product is unchanged from `a012bbf`.
+- **Not covered**, as above: the nginx proxy, the Release update supervisor (M5), SSO,
+  creating the first account on the empty backend, browsers other than Chromium, and the
+  release.md §6.3 step 5 paths.

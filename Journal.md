@@ -13915,3 +13915,31 @@
 - Tests: the full backend suite with the clock pinned to 2026-12-04 and to 2027-03-15: 14,072 passed, 29 skipped, 0 failed each. npm run test:strict: 9,974 tests clean; the one failing file, bundle-first-paint.test.ts, read a stale local dist from 2026-11-24 and passes 30 of 30 on a fresh npm run build (3,622 modules, entry 317.87 kB). tsc, eslint (0 warnings), npm run gates, fatal ruff, mkdocs --strict, check_docs (90 pages), check_version in four contexts, and both generators' --check pass.
 - Status: in progress: CI on the pull request, then the user's decision to merge.
 - Next: after the merge, a fresh tree-replacement promotion into main; the v0.2.0 tag only after main's push aggregate is green and with the user's approval.
+
+### 2026-11-30 12:45Z - orchestrator - #151 into Testing, #152 into main, main green
+- Context: the pre-tag change (#151) was green with no review finding; the user approved merging it and then the promotion.
+- Did: squash-merged #151 into Testing as c35648e (tree equals the PR head feb0de0). Built one tree-replacement commit on main (81a0e8b, parent 55ffc8f, tree equal to Testing's c0afaed) and opened it as #152; with the user's approval it merged into main as a012bbf, whose tree equals Testing's.
+- Tests: CI on #151 and on #152 passed every lane and the CI passed aggregate; the Codex review found nothing on either. main's push run on a012bbf (run 46416709054) passed the CI passed aggregate; the Documentation run passed too.
+- Status: done; the v0.2.0 tag was not created on 2026-11-30.
+- Next: repeat the browser matrix on a Stable build of a012bbf, re-date to the tag day, promote again, then the tag with the user's approval after M1, M3, M6 and M7.
+
+### 2026-12-02 05:58Z - orchestrator - Second re-date to 2026-12-02; release candidate browser pass
+- Context: the user chose to repeat the browser matrix first and to tag on 2026-12-02, so the release dates move again through Testing.
+- Did: Testing (c35648e) merged into claude/round16 with no tree change. The CHANGELOG [0.2.0] heading, the notes date, the newest update's date (id 0.2.0.2026-12, unchanged) and the release page's intended tag date are now 2026-12-02; the Console release notes, the Help Center What's new page and the knowledge corpus were regenerated. SPEC 8.2 gained a PTD2 line. A browser sub-agent repeats the release matrix on a Stable-stamped build of a012bbf.
+- Tests: build_release_notes.py --check and build_app_knowledge.py --check are current; the rest below.
+- Status: in progress: gates, the browser receipt, then the pull request into Testing and a fresh promotion.
+- Next: after both merge and main's push run passes, ask the user before the v0.2.0 tag (after M1, M3, M6 and M7).
+
+### 2026-12-02 06:25Z - browser sub-agent - Release candidate browser pass on main a012bbf
+- Context: release page checklist step 3: repeat the browser matrix on a Stable build of the exact main commit a012bbf (tree equals Testing c35648e); read-only with respect to the repository.
+- Did: built a012bbf stamped stable (3,622 modules, entry 318,012 B, docs:check consistent), served it with vite preview against run-demo.sh (seeded Demo, auth on) and an empty backend, and reran the WP19 harness adapted for ports, paths and the 30 Nov 2026 notes date.
+- Tests: identity consistent; 19 of 19 interaction checks; 568 of 568 loads with 0 overflow, 0 blank, 0 axe serious or critical, 0 unexplained errors or failed requests (only the deliberate 401); below-serious findings identical to WP19; 19 of 19 review-pass checks; 0 of 580 screenshots mismatched their theme; no backend traceback.
+- Status: done; no product defect found. Recorded as "Release candidate pass" in acceptance/release-browser-receipt.md.
+- Next: the re-dated commit that is tagged gets a focused What's new check ("Released 2 Dec 2026") on its own Stable build before the tag.
+
+### 2026-12-02 06:40Z - orchestrator - Strict Console lane: browserslist data notice (#153)
+- Context: on #153 every Vitest test passed (787 files, 9,961 tests) but the strict gate failed with stderr-output.
+- Did: the stderr was browserslist's "browsers data (caniuse-lite) is 6 months old" notice, printed once when the newest browser release in the locked caniuse-lite data (2026-06-04) is more than 180 days old, so it began on 2026-12-01 and would fail any tree. Ran npm update caniuse-lite in webui: the lockfile moves 1.0.30001799 to 1.0.30001829 (data to 2026-11-24), no package.json change and no new dependency. testing.md now says how to refresh it; SPEC 8.2 PTD2 records it.
+- Tests: browserslist prints nothing after the update; npm run build clean (3,622 modules, entry 317.87 kB, no browserslist line).
+- Status: in progress: the local strict run and CI on #153.
+- Next: when #153 is green, ask the user to merge; then the promotion, main's push run, the focused What's new check and the tag.
