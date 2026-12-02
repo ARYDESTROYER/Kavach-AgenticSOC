@@ -13929,3 +13929,10 @@
 - Tests: build_release_notes.py --check and build_app_knowledge.py --check are current; the rest below.
 - Status: in progress: gates, the browser receipt, then the pull request into Testing and a fresh promotion.
 - Next: after both merge and main's push run passes, ask the user before the v0.2.0 tag (after M1, M3, M6 and M7).
+
+### 2026-12-02 06:25Z - browser sub-agent - Release candidate browser pass on main a012bbf
+- Context: release page checklist step 3: repeat the browser matrix on a Stable build of the exact main commit a012bbf (tree equals Testing c35648e); read-only with respect to the repository.
+- Did: built a012bbf stamped stable (3,622 modules, entry 318,012 B, docs:check consistent), served it with vite preview against run-demo.sh (seeded Demo, auth on) and an empty backend, and reran the WP19 harness adapted for ports, paths and the 30 Nov 2026 notes date.
+- Tests: identity consistent; 19 of 19 interaction checks; 568 of 568 loads with 0 overflow, 0 blank, 0 axe serious or critical, 0 unexplained errors or failed requests (only the deliberate 401); below-serious findings identical to WP19; 19 of 19 review-pass checks; 0 of 580 screenshots mismatched their theme; no backend traceback.
+- Status: done; no product defect found. Recorded as "Release candidate pass" in acceptance/release-browser-receipt.md.
+- Next: the re-dated commit that is tagged gets a focused What's new check ("Released 2 Dec 2026") on its own Stable build before the tag.
