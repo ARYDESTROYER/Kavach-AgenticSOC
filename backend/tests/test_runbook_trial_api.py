@@ -1074,6 +1074,71 @@ def test_a_starter_who_lost_the_trial_view_gets_no_figure(plain_rbac_box, publis
     assert client.get(f"/api/runbooks/{runbook_id}/trial").status_code == refusal
 
 
+def test_an_ordinary_publisher_gets_both_notices(plain_rbac_box) -> None:
+    """A stored SOC manager with no row-level scope (not a super admin) who started the
+    trial reads it, so both notices go out: the missed threat, and the complete notice
+    with its invitation to read the trial."""
+    from app.api.routes_runbook_trials import invalidate_trial_views
+    from app.engine.runbook_trial_shadow import COMPLETE_BODY, notify_complete
+
+    client, state = plain_rbac_box["client"], plain_rbac_box["state"]
+    login(client, *ADMIN)
+    _second_version(client, "mgr-notice")
+    login(client, "mgr", "user-pass-12345")
+    assert _start(client, "mgr-notice").status_code == 200
+    login(client, *ADMIN)
+    _seed_view(client, state, "mgr-notice")
+    invalidate_trial_views()
+    view = client.get("/api/runbooks/mgr-notice/trial")
+    assert view.status_code == 200 and view.json()["reading"]["reading"] == "trial_behind"
+    assert client.portal.call(state._trial_recipient_access, "mgr", True) == "reads"
+    (notice,) = _trial_notices(client, state, "mgr")
+    assert notice.ref["event"] == "missed_threat"
+    assert notice.title == "Trial of mgr-notice v2 would have closed a confirmed threat"
+    meta = client.portal.call(state.runbook_trials.current, "mgr-notice")
+    assert meta.started_by == "mgr" and meta.notified_missed_threat is True
+
+    client.portal.call(notify_complete, state.real_trial_shadows.env, meta)
+    (complete,) = [n for n in _trial_notices(client, state, "mgr") if n.ref["event"] == "complete"]
+    assert complete.body == COMPLETE_BODY
+
+
+def test_a_publish_right_from_a_custom_role_counts_for_the_notices(plain_rbac_box) -> None:
+    """The notice check reads the effective permissions, custom roles included: an
+    analyst whose ``runbooks:manage`` and ``runbooks:publish`` come only from a custom
+    role can open the trial of a runbook never published, so it is told of a missed
+    threat. Its base role alone could not open that trial."""
+    from app.api.routes_runbook_trials import invalidate_trial_views
+    from app.models import CustomRole
+
+    from tests._auth_helpers import ready_user
+
+    client, state = plain_rbac_box["client"], plain_rbac_box["state"]
+    client.portal.call(state.custom_roles.put,
+                       CustomRole(name="trial_pub", grants={"runbooks": ["publish", "manage"]}))
+    login(client, *ADMIN)
+    created = client.post("/api/users", json={
+        "username": "ana", "password": "user-pass-12345", "role": "analyst_tier2",
+        "custom_roles": ["trial_pub"],
+    })
+    assert created.status_code == 200, created.text
+    ready_user(client, "ana", "user-pass-12345")
+    _in_review(client, "custom-pub")
+    login(client, "ana", "user-pass-12345")
+    assert _start(client, "custom-pub").status_code == 200
+    assert client.get("/api/runbooks/custom-pub/trial").status_code == 200
+    assert client.portal.call(state._trial_recipient_access, "ana", False) == "reads"
+
+    login(client, *ADMIN)
+    _seed_view(client, state, "custom-pub")
+    invalidate_trial_views()
+    view = client.get("/api/runbooks/custom-pub/trial")
+    assert view.status_code == 200 and view.json()["reading"]["reading"] == "trial_behind"
+    (notice,) = _trial_notices(client, state, "ana")
+    assert notice.ref["event"] == "missed_threat"
+    assert client.portal.call(state.runbook_trials.current, "custom-pub").notified_missed_threat is True
+
+
 # --------------------------------------------------------------------------- #
 # Codex follow-up C: the preview says when it counted no case because of scope
 # --------------------------------------------------------------------------- #

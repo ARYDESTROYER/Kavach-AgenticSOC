@@ -859,9 +859,11 @@ class AppState:
 
     async def _trial_recipient_access(self, username: str, has_public_version: bool) -> str:
         """What ``username`` could read of a runbook trial now, for the trial's Inbox
-        notices (``engine.runbook_trial_shadow``): the checks ``GET
-        /api/runbooks/{id}/trial`` applies, in its order, so a notice and the Trial view
-        agree. The account is read as a signed-in request reads it, from the sign-in
+        notices (``engine.runbook_trial_shadow``): the authorization checks ``GET
+        /api/runbooks/{id}/trial`` applies (its grants, the never-published rule and
+        row-level data scope), in that order, so a notice and the Trial view agree on
+        who may read the figures. A pending forced password change, which the route also
+        enforces, is not checked: it withholds no grant. The account is read as a signed-in request reads it, from the sign-in
         service's view of every account (the accounts set in the environment, such as
         the single admin, and the stored ones). Its grants come from the effective
         permission matrix with custom roles and their denies (``api.deps.access_view_for``,

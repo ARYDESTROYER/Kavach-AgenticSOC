@@ -35,7 +35,7 @@
   [Agentic SOC 0.2.1](releases/0.2.1.md) and the Round 17 bullet in `AGENTS.md`. On
   `d4c01945` the backend passes 14,469 tests (29 skipped) and the Console 10,236 (1 skipped,
   812 files); the entry chunk is 318,629 B against its 318,986 B budget. After the review
-  fixes on PR #155 the backend passes 14,491 (29 skipped) and the Console 10,247 (1 skipped,
+  fixes on PR #155 the backend passes 14,493 (29 skipped) and the Console 10,247 (1 skipped,
   813 files), and the entry chunk is 318,805 B.
 - **Round 16 (2026-11):** ten operator asks on `claude/round16` (from `3cfd5c0`),
   heading to `Testing` through a pull request and then to the 0.2.0 release. It is built as
@@ -483,7 +483,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 14,491 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 14,493 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint

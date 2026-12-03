@@ -279,6 +279,19 @@ waiting share that keeps the reading at **Not enough evidence yet**.
 
 **Required change:** none.
 
+### A custom-role outage can drop a trial notice
+
+The trial's Inbox notices follow what the person who started the trial could open, read
+from their effective permissions. When the custom roles or the person's stored account
+cannot be read at that moment, the permission read falls back to the base role, as every
+request does. A starter whose `runbooks:manage` or `runbooks:publish` comes only from a
+custom role then reads as unable to open the trial of a runbook never published: the
+missed-threat notice is not sent and is not retried, and the complete notice names no
+figure. Every built-in role holds `runbooks:read` and `cases:read`, so this needs a custom
+role, a runbook never published and a store failure at once.
+
+**Required change:** none.
+
 ### Very long runbook runs reach the case's bound
 
 A case keeps up to 10 MiB of runbook records. A run of a 400-step runbook with a full note

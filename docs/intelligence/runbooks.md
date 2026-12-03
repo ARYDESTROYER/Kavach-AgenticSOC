@@ -368,8 +368,8 @@ from **In trial** to **Published**; a trial never publishes anything by itself.
   first time the trial would have closed a case people confirmed as a threat. Each follows
   what that person could open now, checked as the Trial view checks them. When they could
   not open it (row-level data scope applies, or the account is gone, disabled or without
-  the view's permissions), the first says only that sampling stopped, and the second is
-  not sent, because it would name the reading and a case they may not read. When that
+  the view's permissions), the first names no figure and does not invite a read of the
+  trial, and the second is not sent, because it would name the reading and a case they may not read. When that
   cannot be checked right now, the notice waits for the next read of the trial.
 
 ### Reading a trial
