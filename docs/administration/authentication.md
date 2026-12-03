@@ -45,8 +45,9 @@ administrator creates or resets must change its temporary password before anythi
 else; until then every other request answers `403` with code
 `password_change_required`. The seeded demonstration administrator is not flagged.
 
-Ten wrong second-factor codes in a row lock second-factor checks for the account for
-5 minutes, doubling for each further run up to an hour. An administrator who turns MFA
+Ten wrong second-factor codes in a row, at sign-in or at a fresh sign-in, lock
+second-factor checks for the account for 5 minutes, doubling for each further run up to
+an hour. An administrator who turns MFA
 off for the account also clears the lock, so the person can enrol again. Turning MFA
 off and enrolling a new authenticator both need a recent sign-in, and an enrolled
 account turns MFA off with a current code before it enrols a new one.
@@ -94,7 +95,7 @@ yours to set. After **Keep me signed in**:
   account** on the sign-in page, or **Forget this device** under **Settings → Account →
   Sessions & activity**, removes the remembered username;
 - two-factor authentication is still required at every sign-in, and sensitive actions
-  still ask for the password.
+  still ask for the password (and, with two-factor, the code).
 
 Administrators configure it in the **Remember me** group of the session policy under
 **Settings → Security & access → Single sign-on & policy**: turn it off, choose how long
@@ -119,6 +120,30 @@ deviations from NIST SP 800-63B-4.
 TOTP setup returns a secret and recovery codes once. Store recovery codes outside the
 application. Confirmation is required before MFA becomes active. Disabling MFA is a
 sensitive operation and requires the authenticated account flow.
+
+At sign-in, an account with MFA gets the **Enter your code** step after its password: one
+code field drawn as two groups of boxes (three and three for the default six digits), which
+accepts a typed, pasted or autofilled
+code (`autocomplete="one-time-code"`; spaces and a dash are dropped) and checks it as soon
+as it is complete. **Use a recovery code instead** takes a single-use recovery code
+(`XXXX-XXXX`; case, spaces and the dash do not matter), and **Change account** discards the
+pending sign-in and returns to the username step. TOTP codes come from the authenticator
+app, so the step never offers to resend one. The code field draws as many boxes as the
+`mfa.digits` setting asks for (6 by default, up to 8): the sign-in step reads it from the
+sign-in's second-factor challenge, the fresh sign-in dialog from the signed-in account, and
+the confirmation step of MFA setup, in Settings and in the required setup at sign-in, from
+the enrollment.
+
+A sensitive action (an export, a reset, the role-based access switch, turning two-factor
+off and the like) asks for a fresh sign-in in the **Confirm your identity** dialog. For an
+account with two-factor sign-in, that dialog asks for the code too, with the same code
+boxes, and the server checks it under the sign-in rules: a current authenticator code,
+which cannot be used twice, or a single-use recovery code (**Use a recovery code
+instead**), which is then spent. A wrong code says "That code is not correct. Try again."
+and counts toward the same lock as sign-in; while the lock holds the dialog says "Too many
+wrong codes. Wait a few minutes, then try again." An account without two-factor sees only
+the password field (`POST /api/auth/reauth`; see the
+[API reference](../reference/api.md)).
 
 Agentic SOC obfuscates stored TOTP secrets with `MFA_OBFUSCATION_KEY`, or derives a key from
 the JWT secret when no dedicated key is supplied. For a durable deployment, configure

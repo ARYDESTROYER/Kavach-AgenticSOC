@@ -47,7 +47,7 @@ newer Stable or Development material.
 
 | Documentation label | Application SemVer | Source identity | Channel |
 | --- | --- | --- | --- |
-| 0.2 installed Testing guide | 0.2.0 | candidate commit on `Testing` | Testing |
+| 0.2 installed Testing guide | 0.2.1 | candidate commit on `Testing` | Testing |
 | 0.2 prospective 0.2.0 Stable guide | 0.2.0 | exact verified `main` commit after it is tagged `v0.2.0` and all signed/public artifacts plus updater runtime and canonical deployment acceptance pass | Candidate; Stable only after full acceptance |
 | 0.2 public Stable guide | 0.2.x | current immutable release tag for the supported 0.2 line | Stable |
 | 0.1 installed prior Stable guide | 0.1.1 | verified `main` commit tagged `v0.1.1` | Stable |
@@ -72,7 +72,7 @@ incompatible or feature release receives a new documentation line rather than
 rewriting 0.2 silently, as 0.2.0 did for the 0.1 line.
 
 The channel is independent of SemVer. A Testing candidate and a Stable artifact may
-both report application version `0.2.0`; only accepted `main`/tag provenance may
+both report application version `0.2.1`; only accepted `main`/tag provenance may
 claim a Stable application build. Public documentation can receive corrections on
 `Testing`, but a published Stable correction receives a new patch version and tag.
 The installed Help Center therefore remains authoritative for the exact binaries
@@ -148,10 +148,10 @@ Before a Stable documentation publish, repository administrators must:
    `deploy` jobs for that tag.
 
 `main` must be the repository's default branch, with `Testing` as the integration
-branch. On 2026-11-27 the default was still `Testing`; the maintainer sets it back to
-`main` before the 0.2.0 tag. GitHub Actions Pages source selection is a one-time
-administrator setting; the workflow deliberately does not carry a personal access
-token that could change repository settings.
+branch. On 2026-11-27 the default was still `Testing`; on 2026-12-02 it was `main`
+(maintainer action M1), so a plain clone lands on Stable source. GitHub Actions Pages
+source selection is a one-time administrator setting; the workflow deliberately does
+not carry a personal access token that could change repository settings.
 
 Pull requests, `Testing` pushes, and the promoted `main` commit validate and assemble
 review artifacts. Publication uses the exact annotated release tag after it is shown

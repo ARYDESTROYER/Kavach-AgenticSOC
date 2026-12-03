@@ -1,7 +1,7 @@
 /**
  * The Next step card (Round 14, SPEC §4.10.11, C10 B): the first open step, ready to act
- * on, pinned on top of the runbook on the Response tab (the Brief's Next step row is its
- * short twin since Round 16).
+ * on, pinned on top of the runbook on the Response tab (the Summary's Next step module is
+ * its short twin since Round 17; the Brief's Next step row before it).
  *
  * The pinned card: a 3px primary rail and a neutral border; the step's phase and kind; its
  * title as an `h3` that takes focus after Confirm, Mark done or Record decision (the polite
@@ -45,7 +45,17 @@ import {
 } from './model';
 import { StepActions } from './StepActions';
 import { ActionRecordBlock, StepNote, useLookupRun } from './StepRow';
-import { ActionRecordForm, AiDraftBox, DecisionPicker, FocusLine, FrameworkRefs, Implications, NoteField, noteKey } from './StepParts';
+import {
+  ActionRecordForm,
+  AiDraftBox,
+  ClampedFocusLine,
+  DecisionPicker,
+  FocusLine,
+  FrameworkRefs,
+  Implications,
+  NoteField,
+  noteKey,
+} from './StepParts';
 import { useKeepFocus } from './useKeepFocus';
 import { useStepEditor } from './useStepEditor';
 
@@ -243,7 +253,8 @@ function PinnedStep({ item, total, compact }: { item: NumberedStep; total: numbe
       >
         {step.title}
       </h3>
-      {compact ? null : <FocusLine step={step} className="mt-1" />}
+      {/* The card keeps one height: a long focus line shows three lines, then "Show more". */}
+      {compact ? null : <ClampedFocusLine step={step} className="mt-1" />}
       <div className="mt-2 space-y-2">
         {step.kind === 'lookup' ? (
           <LookupEvidence

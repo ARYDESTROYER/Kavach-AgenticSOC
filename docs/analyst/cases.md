@@ -129,15 +129,15 @@ every tab, the **case facts** list the outcome, signal, times, source and entity
 and campaign, and the record. From a wide enough pane they are a column, shown or hidden
 with **]**; a narrower pane opens them in a side sheet.
 
-- **Brief**: the case at a glance. When a runbook is attached to an open case, its
-  **Next step** row sits at the top. Then four lanes, each tagged with where it comes
-  from: Evidence (why the detection fired), Assessment (the AI's summary in two or three
-  sentences and its recommendation), Decision (what the code decided, in plain words,
-  with the policy inputs and any automation applied) and People (runbook progress,
-  discussion, files and the last status change or runbook step a person made). **How this case was built** folds the input → correlate → risk
-  assigned → triage → investigate → decision story. Expanding Risk Assigned shows the
-  scoring run's arithmetic (with today's weights, said so, for older cases); the final
-  stage marker pulses.
+- **Summary**: the case at a glance, in modules tagged with where each comes from: the
+  AI summary (the AI's reading in at most three sentences and its recommended action),
+  the runbook's **Next step** on an open case, the Decision (who settled the case, in
+  plain words; **View record** opens the policy inputs and automation applied), the
+  Detection (how it fired, the primary entity and the events), the Context (ATT&CK
+  techniques and related cases, when there are any) and a five-row Timeline. **How this
+  case was built** opens the input → correlate → risk assigned → triage → investigate →
+  decision story in a side sheet; Risk Assigned shows the scoring run's arithmetic (with
+  today's weights, said so, for older cases).
 - **Evidence**: what the sources said. **What happened**, the entities, then **Threat
   context**: indicator reputation, ATT&CK context, and the persisted redacted Input
   alerts → Correlation cluster → Opened case explanation. Focus or hover its nodes for

@@ -204,7 +204,7 @@ prefixed Docker build/runtime metadata rather than `Secrets` fields:
 
 | Build/runtime value | Default | Purpose |
 |---|---|---|
-| `TLSOC_VERSION` | `0.2.0` in Compose | Machine SemVer for images and API identity |
+| `TLSOC_VERSION` | `0.2.1` in Compose | Machine SemVer for images and API identity |
 | `TLSOC_RELEASE_CHANNEL` | `testing` | Independent promotion stamp; use `stable` only for the accepted main/tag build |
 | `TLSOC_BUILD_SHA` | derived by the wrapper; `unknown` otherwise | Exact source revision. `scripts/agentic-soc-compose.sh` and `scripts/run-demo.sh` both source `scripts/lib/build-identity.sh`, which derives it from the checkout — but only when nothing supplied it. A supplied release identity (the supervised bootstrap) and a non-empty, non-`unknown` `.env` pin both win. An uncommitted **tracked** change is reported as `<sha>-dirty`; untracked files are ignored, so an operator note in the deployment directory does not mark the build dirty |
 | `TLSOC_BUILD_DATE` | derived by the wrapper; `unknown` otherwise | Reproducible-build timestamp supplied by the builder, derived from the HEAD commit date on the same terms as `TLSOC_BUILD_SHA` |
@@ -459,6 +459,7 @@ Full tables are in `docs/reference/configuration.md`.
 | `runbooks.{enabled,auto_attach,fallback,investigator_guidance,rag_corpus,ai_suggest,ai_step_drafts}` | all `true` | the one Runbooks feature (Settings → Integrations → Runbooks). None of them feeds `decide()` (#3) |
 | `runbooks.{require_distinct_approver,step_approvals}` | `false` | separation of duties for publishing, and per-step approver roles |
 | `runbooks.review_every_days_default` | `180` | review cadence of a new operator runbook, 30 to 730 days |
+| `runbooks.investigator_guidance_max_chars` | `6000` | how many characters of a Published runbook's guidance the investigator may read, 3,000 to 30,000 (repaired on load, `422` on an out-of-range write). A version over it guides people only. Each 1,000 characters adds about 250 tokens to every investigation step, so raise `caps.max_tokens` with it. The one-shot migration keeps the 3,000 floor |
 | retired keys `playbooks.enabled`, the earlier `runbooks.enabled`, `rag.use_runbooks` | accepted | mapped once by meaning (a stored `false` becomes `runbooks.investigator_guidance: false` or `runbooks.rag_corpus: false`), then stamped with `runbooks.runbooks_config_version: 1`; `playbooks.enabled` and `rag.use_runbooks` stay readable as mirrors of their successors |
 | `UserPrefs.misc.dashboards_hidden` · `UserPrefs.misc.dismissed_intros` | `[]` | per user: built-in dashboards hidden from the library (at most 8) and dismissed introductory notes (at most 50); a change is audited before it is saved |
 | `DashboardLayout.default_window` | absent (last 24 hours) | a personal board's starting window: `now-24h`, `now-7d`, `now-30d` or `now-90d` |

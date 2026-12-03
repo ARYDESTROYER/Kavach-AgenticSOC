@@ -198,11 +198,15 @@ class DualUsageStore:
     the one production gets, with no gateway behaviour change.
     """
 
-    def __init__(self, real: Any, mirror: UsageStore, job_id: str) -> None:
+    def __init__(self, real: Any, mirror: UsageStore, job_id: str,
+                 *, surface: str = REPLAY_LEDGER_SURFACE) -> None:
+        """``surface`` is the one ledger surface every row is tagged with: ``replay``
+        for a replay run (the default), ``runbook_trial`` for a runbook trial's
+        separate investigation (Round 17, ``engine.runbook_trial_shadow``)."""
         self._real = real
         self._mirror = mirror
         self._job_id = job_id
-        self._surface = REPLAY_LEDGER_SURFACE
+        self._surface = surface
 
     def _tagged(self, doc):
         return doc.model_copy(update={"surface": self._surface})
@@ -248,32 +252,43 @@ class ReplayGateway(LLMGateway):
         )
 
 
-class _ReplayCaseStore(CaseStore):
-    """A CaseStore over the throwaway replay ES that ASSERTS its own isolation.
+class IsolatedCaseStore(CaseStore):
+    """A CaseStore over a throwaway isolated ES that ASSERTS its own isolation.
 
-    The write-guard is the enforcement for "a replay writes zero rows to the production
-    case store": a mis-binding fails loudly here instead of silently upserting a real
-    case by cluster signature.
+    The write-guard is the enforcement for "an isolated run writes zero rows to the
+    production case store": a mis-binding fails loudly here instead of silently
+    upserting a real case by cluster signature. Shared by the replay harness and, since
+    Round 17, by a runbook trial's separate investigation; every case it saves gets the
+    caller's ``tags``.
     """
 
-    #: A replay never publishes ``case.changed`` (Round 12): its cases are an isolated
+    #: An isolated run never publishes ``case.changed`` (Round 12): its cases are an
     #: experiment and must never nudge an operator's live queue.
     publishes_case_events = False
 
-    def __init__(self, es: InMemoryESClient, job_id: str) -> None:
+    def __init__(self, es: InMemoryESClient, tags: Sequence[str] = ()) -> None:
         super().__init__(es)
         self._replay_es = es
-        self._job_id = job_id
+        self._isolated_tags = tuple(str(t) for t in tags if t)
 
     async def save(self, case) -> None:  # noqa: ANN001
         if self._es is not self._replay_es:
-            raise RuntimeError("replay case store is not bound to the isolated replay ES")
+            raise RuntimeError("case store is not bound to its isolated replay ES")
         tags = list(getattr(case, "tags", []) or [])
-        for tag in ("replay", f"run:{self._job_id[:12]}"):
-            if tag and tag not in tags:
+        for tag in self._isolated_tags:
+            if tag not in tags:
                 tags.append(tag)
         case.tags = tags
         await super().save(case)
+
+
+class _ReplayCaseStore(IsolatedCaseStore):
+    """The replay harness's isolated case store (the ``replay`` and ``run:<job>``
+    tags), kept under its historical name."""
+
+    def __init__(self, es: InMemoryESClient, job_id: str) -> None:
+        super().__init__(es, ("replay", f"run:{job_id[:12]}"))
+        self._job_id = job_id
 
 
 class _FrozenRagService(RagService):

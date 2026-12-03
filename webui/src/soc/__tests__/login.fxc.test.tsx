@@ -1,18 +1,21 @@
 /**
  * Sign-in polish (Round 16 acceptance fixes, package FXC).
  *
- *  - The column is top aligned at every width, so a step change or an error grows the
- *    page downward and never moves the field being retyped.
+ *  - The slab's top is anchored (Round 17: where a centred 492px slab would sit), so a
+ *    step change or an error grows it downward and never moves the field being retyped.
  *  - The mandated two-factor heading takes focus with no browser focus box.
- *  - A wide organization logo keeps its 40px height.
+ *  - A wide organization logo keeps its 56px height.
  *  - The forced change trims like the server and never shows the server's own text.
  *  - Verify and Set password stay enabled and explain an empty submit under the field.
  *  - Phone targets are 44px tall; the Back and Use text ends on the column edge.
  *  - One 16px rhythm between rows in every step.
  *  - An unnamed Google provider reads "Sign in with Google", and a long name wraps.
+ *
+ * Round 17 restored the Round 15 slab and its 48px fields and buttons, so the heights
+ * and the logo size below follow it; every behaviour above is unchanged.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock, changeMock, enrollSetupMock, enrollConfirmMock } =
   vi.hoisted(() => ({
@@ -101,7 +104,7 @@ async function toChangeStep() {
 async function toMfaStep() {
   loginMock.mockResolvedValue({ requires_mfa: true, pending_token: 'pend-1' });
   await signIn();
-  await screen.findByRole('group', { name: 'Authentication code' });
+  return (await screen.findByLabelText('Authentication code')) as HTMLInputElement;
 }
 
 const ENROLLMENT = {
@@ -135,16 +138,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Login: the column never jumps (desktop-column-jumps)', () => {
-  it('top aligns the column at every width instead of centring it', async () => {
+describe('Login: the slab never jumps (desktop-column-jumps)', () => {
+  it('anchors the slab top instead of centring it, at every width', async () => {
     const { container } = renderLogin();
-    // The loading shell and the form share one frame.
-    const shell = container.querySelector('main') as HTMLElement;
-    expect(shell.className).not.toMatch(/justify-center/);
+    // The loading shell and the form share one frame: the same section and slab classes.
+    const loadingSection = container.querySelector('main > section') as HTMLElement;
+    const loadingSlab = container.querySelector('.login-auth-slab') as HTMLElement;
     await screen.findByLabelText('Username');
-    const main = container.querySelector('main') as HTMLElement;
-    expect(main.className).not.toMatch(/\bsm:justify-center\b|\bsm:py-16\b/);
-    expect(main).toHaveClass('pt-[max(4rem,12dvh)]', 'sm:pt-[max(4rem,18dvh)]', 'pb-16');
+    const section = container.querySelector('main > section') as HTMLElement;
+    const slab = container.querySelector('[data-login-slab]') as HTMLElement;
+    expect(section.className).toBe(loadingSection.className);
+    expect(slab.className).toBe(loadingSlab.className);
+    // Never vertically centred (a centred slab shifts by half of every change).
+    expect(section.className).not.toMatch(/\bitems-center\b|\bsm:items-center\b/);
+    // From the small breakpoint up the top sits where a centred 492px slab would; on a
+    // phone the form starts at max(4rem, 12dvh).
+    expect(section).toHaveClass('justify-center', 'sm:pt-[max(3rem,calc(50dvh-15.375rem))]');
+    expect(slab).toHaveClass('pt-[max(4rem,12dvh)]', 'sm:min-h-[30.75rem]', 'sm:pt-12');
   });
 });
 
@@ -164,10 +174,14 @@ describe('Login: mandated two-factor setup (enroll-heading-focus-box, enroll-ste
   it('uses the sign-in field and button grammar and keeps the way back left aligned', async () => {
     renderLogin();
     const field = await toEnrollStep();
-    expect(field).toHaveClass('h-11', 'text-lg', 'sm:text-base');
-    expect(field.className).not.toMatch(/max-w-\[160px\]/);
+    // The six-digit entry (Round 17): one field over two joined groups of three boxes.
+    expect(field).toHaveClass('otp-code-input');
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code');
+    const entry = field.closest('[data-otp-code-input]') as HTMLElement;
+    expect(entry.className).not.toMatch(/max-w-/);
+    expect(entry.querySelectorAll('[data-otp-box]')).toHaveLength(6);
     const submit = screen.getByRole('button', { name: 'Verify and sign in' });
-    expect(submit).toHaveClass('h-11', 'w-full');
+    expect(submit).toHaveClass('h-12', 'w-full');
     // The secret wraps instead of being cut off under "Enter the secret by hand".
     const secret = screen.getByText(ENROLLMENT.secret);
     expect(secret).toHaveClass('break-all');
@@ -188,7 +202,8 @@ describe('Login: mandated two-factor setup (enroll-heading-focus-box, enroll-ste
     renderLogin();
     const field = await toEnrollStep();
     fireEvent.click(screen.getByRole('checkbox', { name: /I have saved my recovery codes/ }));
-    field.focus();
+    // The code entry draws its active box on focus, a state change: inside act.
+    act(() => field.focus());
     fireEvent.change(field, { target: { value: '000000' } });
     fireEvent.submit(field.closest('form') as HTMLFormElement);
     const message = await screen.findByText('That code did not work. Enter the current code from your app.');
@@ -208,13 +223,13 @@ describe('Login: mandated two-factor setup (enroll-heading-focus-box, enroll-ste
 });
 
 describe('Login: the organization logo (wide-logo-shrinks)', () => {
-  it('keeps a wide wordmark at its 40px height instead of a 40px square', async () => {
+  it('keeps a wide wordmark at its 56px height instead of a 56px square', async () => {
     brandingMock.mockResolvedValue({ ...BRANDING, logo_data_url: 'data:image/png;base64,AAAA' });
     const { container } = renderLogin();
     await screen.findByLabelText('Username');
     const logo = container.querySelector('[data-login-identity-pane] img') as HTMLImageElement;
-    expect(logo).toHaveClass('h-10', 'w-auto', 'max-w-48', 'object-contain', 'object-left');
-    expect(logo).not.toHaveClass('w-10');
+    expect(logo).toHaveClass('h-14', 'w-auto', 'max-w-48', 'object-contain', 'object-left');
+    expect(logo).not.toHaveClass('w-14');
   });
 });
 
@@ -271,19 +286,22 @@ describe('Login: forced password change (forced-change-raw-server-text, disabled
 describe('Login: the code step (disabled-submit-inconsistent)', () => {
   it('keeps Verify enabled and explains an empty submit under the code', async () => {
     renderLogin();
-    await toMfaStep();
+    const code = await toMfaStep();
     const verify = screen.getByRole('button', { name: 'Verify and continue' });
     expect(verify).toBeEnabled();
     fireEvent.click(verify);
-    expect(await screen.findByText('Enter the 6-digit code.')).toBeInTheDocument();
+    const message = await screen.findByText('Enter the 6-digit code.');
+    expect(message.closest('[role="alert"]')).toHaveAttribute('id', 'login-error');
     expect(verifyMock).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByLabelText('Authentication code digit 1')).toHaveFocus());
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    expect(code.getAttribute('aria-describedby')).toContain('login-error');
   });
 
   it('names a recovery code on the recovery field', async () => {
     renderLogin();
     await toMfaStep();
-    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code instead' }));
     const field = await screen.findByLabelText('Recovery code');
     fireEvent.click(screen.getByRole('button', { name: 'Verify and continue' }));
     expect(await screen.findByText('Enter a recovery code.')).toBeInTheDocument();
@@ -311,10 +329,10 @@ describe('Login: phone targets and edges (small-phone-targets, ghost-button-edge
   it('gives the code step links a 44px phone target', async () => {
     renderLogin();
     await toMfaStep();
-    for (const name of ['Use a recovery code', 'Back to sign in']) {
+    for (const name of ['Use a recovery code instead', 'Change account']) {
       expect(screen.getByRole('button', { name })).toHaveClass('min-h-11', 'sm:min-h-0');
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code instead' }));
     expect(
       await screen.findByRole('button', { name: 'Where can I find my recovery codes?' }),
     ).toHaveClass('min-h-11', 'sm:min-h-0');
@@ -371,7 +389,7 @@ describe('Login: single sign-on names (sso-label-raw-id)', () => {
     const long = within(group).getByRole('button', {
       name: 'Sign in with Northwind Okta Workforce Identity Cloud',
     });
-    expect(long).toHaveClass('whitespace-normal', 'min-h-11', 'h-auto');
+    expect(long).toHaveClass('whitespace-normal', 'min-h-12', 'h-auto');
     expect(long.querySelector('.truncate')).toBeNull();
   });
 });

@@ -75,6 +75,7 @@ from ..constants import (
     NOISE_KEY,
     NOISE_NS,
     RUNBOOK_RUNS_NS,
+    RUNBOOK_TRIALS_NS,
     USAGE_INDEX,
     USAGE_READ_PATTERN,
     ResetScope,
@@ -158,6 +159,11 @@ async def reset_service(
     attempted: list[str] = []
     failed: list[str] = []
 
+    # Round 17 (runbook trials, critique 18): cancel every queued and running separate
+    # investigation first, so none of them writes a record after the trial store is
+    # cleared below (each holds a copy of a case this reset removes).
+    await _cancel_trial_shadows(app_state)
+
     # ---- Tier 1: cases + case-adjacent KV + live-tail rings (all tiers). ---------
     attempted.append("cases")
     n, cases_ok = await _clear_cases(
@@ -192,6 +198,18 @@ async def reset_service(
             cleared.append(f"kv:runbook_runs:{removed_runs}")
         else:
             failed.append("kv:runbook_runs")
+    # Round 17: runbook trial records name cases, so the cases tier (and the sources
+    # tier) removes every document of the ``runbook_trials`` namespace: the trials, their
+    # records and the day counts (a trial measures cases that no longer exist). The
+    # runbook versions the trials measured stay in the library, In review. Factory is
+    # skipped: the wholesale KV purge covers it.
+    if scope != ResetScope.FACTORY:
+        attempted.append("kv:runbook_trials")
+        removed_trials, trials_ok = await _clear_runbook_trials(app_state)
+        if trials_ok:
+            cleared.append(f"kv:runbook_trials:{removed_trials}")
+        else:
+            failed.append("kv:runbook_trials")
     # Round 15 (SPEC D6.4): the auto-close review ledger names cases, so the cases tier
     # (and the sources tier) empties it. Factory is skipped: the wholesale KV purge
     # covers it.
@@ -544,6 +562,73 @@ async def _clear_runbook_runs(app_state: Any) -> tuple[int, bool]:
                 return removed, False
     except Exception as exc:  # noqa: BLE001 - reported; the cases reset continues
         logger.warning("runbook run clear failed (%s); cleared %d so far", exc, removed)
+        return removed, False
+
+
+async def _cancel_trial_shadows(app_state: Any) -> int:
+    """Cancel the real (and the active Demo) runbook trial work. Best effort: returns
+    how many tasks were cancelled."""
+    cancelled = 0
+    seen: set[int] = set()
+    for name in ("real_trial_shadows", "trial_shadows"):
+        try:
+            service = getattr(app_state, name, None)
+        except Exception:  # noqa: BLE001 - a property that cannot build has nothing to cancel
+            service = None
+        cancel = getattr(service, "cancel_all", None)
+        if service is None or id(service) in seen or not callable(cancel):
+            continue
+        seen.add(id(service))
+        try:
+            cancelled += int(await cancel() or 0)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("runbook trial work not cancelled (%s); continuing", exc)
+    return cancelled
+
+
+async def _clear_runbook_trials(app_state: Any) -> tuple[int, bool]:
+    """Remove every document of the ``runbook_trials`` KV namespace (Round 17,
+    ``stores.runbook_trials``): SQL deletes the namespace's KV rows in one statement;
+    Elasticsearch pages the config index for the documents tagged
+    ``runbook_trial_store: runbook_trials`` and deletes each by id. Best-effort like the
+    rest of the cases tier: returns ``(removed, ok)``."""
+    if _is_sql(app_state):
+        try:
+            removed = await _sql_delete_all(
+                app_state, "kv", where=f"namespace = '{RUNBOOK_TRIALS_NS}'", strict=True,
+            )
+            return removed, True
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("runbook trial clear failed (%s); continuing", exc)
+            return 0, False
+    es = getattr(app_state, "es", None)
+    if es is None:
+        return 0, False
+    query = {"bool": {"should": [
+        {"term": {"runbook_trial_store": RUNBOOK_TRIALS_NS}},
+        {"term": {"runbook_trial_store.keyword": RUNBOOK_TRIALS_NS}},
+    ], "minimum_should_match": 1}}
+    removed = 0
+    try:
+        while True:
+            resp = await es.search(CONFIG_INDEX, {"size": 500, "from": 0, "query": query,
+                                                  "_source": False})
+            hits = resp.get("hits", {}).get("hits", [])
+            if not hits:
+                return removed, True
+            progress = 0
+            for hit in hits:
+                doc_id = hit.get("_id")
+                if not doc_id or not str(doc_id).startswith(f"{RUNBOOK_TRIALS_NS}:"):
+                    continue
+                if await es.delete_doc(CONFIG_INDEX, str(doc_id), refresh=True):
+                    removed += 1
+                    progress += 1
+            if progress == 0:
+                logger.warning("runbook trial clear made no progress on a %d-hit page", len(hits))
+                return removed, False
+    except Exception as exc:  # noqa: BLE001 - reported; the cases reset continues
+        logger.warning("runbook trial clear failed (%s); cleared %d so far", exc, removed)
         return removed, False
 
 

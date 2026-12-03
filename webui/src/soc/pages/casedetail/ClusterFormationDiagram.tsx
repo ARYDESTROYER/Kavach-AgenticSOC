@@ -174,7 +174,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   // Middle-ellipsis keeps the distinguishing tail of a long id visible (CM-8); the full
   // id stays in the hover detail.
   const caseLabel = caseFullLabel ? middleEllipsis(caseFullLabel, 12, 6) : 'Opened case';
-  // The stored trigger sentence, as the Brief and Evidence show it (equal severity ends
+  // The stored trigger sentence, as the Summary and Evidence show it (equal severity ends
   // read as one value).
   const correlationSummary = triggerSentenceText(correlation.reason) || [
     correlation.group_by ? `Grouped by ${humanizeToken(correlation.group_by)}` : '',

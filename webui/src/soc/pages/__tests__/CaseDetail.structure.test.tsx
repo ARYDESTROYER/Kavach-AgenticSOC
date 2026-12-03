@@ -10,7 +10,7 @@
  *   container-query class, and the owner never hides, so M opens the owner popover at a
  *   30rem pane.
  * - A finding's "Cites N events" opens Evidence with its events filtered.
- * - No axe violations on the Brief.
+ * - No axe violations on the Summary.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -134,13 +134,13 @@ beforeEach(() => {
 });
 
 describe('the six tabs', () => {
-  it('opens every tab on its first block, Brief first and Chat last', async () => {
+  it('opens every tab on its first block, Summary first and Chat last', async () => {
     const user = userEvent.setup();
     await renderCase();
     const tabs = screen.getAllByRole('tab');
     // The labels in order (a count may follow; Response shows none with no runbook, since
     // the tab also holds the tasks and is never empty).
-    expect(tabs.map((t) => t.textContent)).toEqual(['Brief', 'Evidence', 'AI investigation', 'Response', 'Activity', 'Chat']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Summary', 'Evidence', 'AI investigation', 'Response', 'Activity', 'Chat']);
     expect(screen.getByRole('tablist', { name: 'Case sections' })).toHaveAttribute('data-density', 'compact');
     for (const [index, trigger] of tabs.entries()) {
       await user.click(trigger);
@@ -167,16 +167,22 @@ describe('the six tabs', () => {
     expect(activePanel().querySelector('[data-provenance="ai"]')).toBeNull();
     expect(activePanel().querySelector('[data-provenance="code"]')).toBeNull();
 
-    // The Brief holds the four lanes, one per author, the Decision the code's.
-    await user.click(tab(/^Brief/));
-    await waitFor(() => expect(tab(/^Brief/)).toHaveAttribute('data-state', 'active'));
-    const lanes = Array.from(activePanel().querySelectorAll('[data-lane]')).map((lane) => lane.getAttribute('data-lane'));
-    expect(lanes).toEqual(['source', 'ai', 'code', 'analyst']);
+    // The Summary holds the modules in one order, each single-author module tagged with
+    // who produced it: the AI summary the model's, the Decision the code's, the Detection
+    // the source's (Round 17).
+    await user.click(tab(/^Summary/));
+    await waitFor(() => expect(tab(/^Summary/)).toHaveAttribute('data-state', 'active'));
+    const modules = Array.from(activePanel().querySelectorAll('[data-summary-module]'));
+    expect(modules.map((m) => m.getAttribute('data-summary-module'))).toEqual(['ai-summary', 'decision', 'detection', 'timeline']);
+    expect(modules.map((m) => m.getAttribute('data-provenance-module'))).toEqual(['ai', 'code', 'source', null]);
+    for (const m of modules.slice(0, 3)) {
+      expect(m.querySelector(`[data-provenance="${m.getAttribute('data-provenance-module')}"]`)).not.toBeNull();
+    }
   });
 });
 
 describe('Alt+N names the same tab for every viewer', () => {
-  it('Alt+5 opens Activity and Alt+6 opens Chat; Alt+1 goes back to the Brief', async () => {
+  it('Alt+5 opens Activity and Alt+6 opens Chat; Alt+1 goes back to the Summary', async () => {
     await renderCase();
     act(() => (document.activeElement as HTMLElement | null)?.blur());
     pressAlt(5);
@@ -195,10 +201,10 @@ describe('Alt+N names the same tab for every viewer', () => {
     pressAlt(2);
     await waitFor(() => expect(tab(/^Evidence/)).toHaveAttribute('data-state', 'active'));
     pressAlt(1);
-    await waitFor(() => expect(tab(/^Brief/)).toHaveAttribute('data-state', 'active'));
+    await waitFor(() => expect(tab(/^Summary/)).toHaveAttribute('data-state', 'active'));
     // Alt+7 is nothing.
     pressAlt(7);
-    expect(tab(/^Brief/)).toHaveAttribute('data-state', 'active');
+    expect(tab(/^Summary/)).toHaveAttribute('data-state', 'active');
   });
 });
 
@@ -271,7 +277,7 @@ describe('a finding cites its events', () => {
 });
 
 describe('accessibility', () => {
-  it('has no axe violations on the Brief', async () => {
+  it('has no axe violations on the Summary', async () => {
     const { container } = await renderCase();
     await waitFor(() => expect(within(activePanel()).getAllByTestId('case-tab-first').length).toBeGreaterThan(0));
     expect(await axe(container)).toHaveNoViolations();

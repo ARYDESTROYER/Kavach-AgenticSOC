@@ -65,6 +65,15 @@ describe('AutoCloseReviewBody', () => {
     expect(screen.getByText('2h')).toBeInTheDocument();
   });
 
+  it('says how many reviews runbook trials asked for, kept out of these figures (Round 17)', () => {
+    const { rerender } = render(<AutoCloseReviewBody data={metrics()} />);
+    expect(screen.queryByTestId('review-trial-requested')).toBeNull();
+    rerender(<AutoCloseReviewBody data={metrics({ trial_requested: { count: 1, reviewed: 0 } })} />);
+    expect(screen.getByTestId('review-trial-requested')).toHaveTextContent('1 review requested by a runbook trial is not counted here.');
+    rerender(<AutoCloseReviewBody data={metrics({ trial_requested: { count: 4, reviewed: 2 } })} />);
+    expect(screen.getByTestId('review-trial-requested')).toHaveTextContent('4 reviews requested by runbook trials are not counted here.');
+  });
+
   it('shows the rate and its interval from thirty reviews', () => {
     render(
       <AutoCloseReviewBody

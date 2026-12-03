@@ -122,16 +122,30 @@ describe('the highlights the dialog offers', () => {
 });
 
 describe('the bundled notes', () => {
-  it('name the newest update the build injects, and the welcome announces the case tabs', () => {
+  it('name the newest update the build injects, and the welcome announces the trials and the Summary', () => {
     expect(RELEASE_NOTES.latest).toBe(WHATS_NEW_LATEST);
     expect(RELEASE_NOTES.releases[0].updates[0].id).toBe(WHATS_NEW_LATEST);
     const plan = decideWhatsNew(RELEASE_NOTES, undefined, { has: all });
     expect(plan?.kind).toBe('welcome');
-    const tabs = plan?.highlights.find((h) => h.id === 'case-tabs');
+    expect(plan?.release.version).toBe('0.2.1');
+    expect(plan?.highlights.map((h) => h.id).slice(0, 2)).toEqual(['runbook-trials', 'case-summary']);
+    expect(plan?.highlights.length).toBeLessThanOrEqual(MAX_DIALOG_HIGHLIGHTS);
+  });
+
+  it('show an account that saw 0.2.0 only what 0.2.1 adds', () => {
+    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.0.2026-12', { has: all });
+    expect(plan?.kind).toBe('updates');
+    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST]);
+    expect(plan?.highlights.some((h) => h.id === 'runbook-trials')).toBe(true);
+    expect(plan?.highlights.some((h) => h.id === 'case-tabs')).toBe(false);
+  });
+
+  it('keep the 0.2.0 notes as they shipped: the case tabs with the Brief', () => {
+    const release = RELEASE_NOTES.releases.find((r) => r.version === '0.2.0');
+    const tabs = release?.updates.flatMap((u) => u.highlights).find((h) => h.id === 'case-tabs');
     expect(tabs?.summary).toMatch(/Brief, Evidence, AI investigation, Response, Activity and Chat/);
     expect(tabs?.summary).toMatch(/Alt\+2, Alt\+4 and Alt\+5/);
     expect(tabs?.summary).toMatch(/Alt\+6/);
-    expect(plan?.highlights.length).toBeLessThanOrEqual(MAX_DIALOG_HIGHLIGHTS);
   });
 
   it('carry no em dash, en dash, no-break space or the word Round', () => {

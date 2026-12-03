@@ -303,7 +303,31 @@ backend/app/
                      (library views + governance transitions) · runbook_runs
                      (per-case runs, steps, read-only lookups, AI help; never
                      changes the case, #3) · runbook_migration (one-shot startup
-                     conversion of stored legacy procedures) · chunking · case_id (customizable
+                     conversion of stored legacy procedures) · Round 17 runbook trials:
+                     runbook_trial (pure: which versions can be trialled, the
+                     as-if-published catalog and population, the pre-verdict preview,
+                     the salted sample and its automatic rate, the spend rules on the
+                     budget's UTC day, the self-healing end, viewer visibility and the
+                     audit row shapes) · runbook_trial_stats (pure: paired figures, the
+                     exact McNemar reading with the interim and final thresholds, the
+                     People column and the incumbent breakdown, blinding; never a score)
+                     · runbook_trial_shadow (the separate investigation: after a first
+                     investigation is saved and decided, the pipeline's post-decision
+                     hook hands a snapshot to a sampled trial; it runs on an isolated
+                     stack beside the live run [own case store, audit, bus, a frozen
+                     retrieval view without the trialled runbook, the live connector
+                     anchored to the live run's start], through the one gateway on the
+                     `runbook_trial` usage surface, inside the daily budget with its own
+                     caps, and never writes the live case #3/#6; each step, each dry-run
+                     lookup and the run are audited append-only; sampling is serialised
+                     so the caps hold, benign shortcuts are counted and never stored;
+                     reset cancels it, a restart excludes it, Demo pauses real trials and
+                     a real run Demo interrupts is excluded as `demo_paused`;
+                     `read_labels` is the one people's-label read) · demo_runbook_trial (Demo only: one
+                     in-memory runbook in trial, a copy of a built-in, with deterministic
+                     records over the seeded cases, served through a read-only library
+                     view beside the real store; never writes the real library or trials)
+                     · chunking · case_id (customizable
                      case-XXXX nomenclature; KV sequence + template) ·
                      time_windows (Round 12: the ONE window grammar — all time,
                      now-N[d|w|M|y], calendar tokens, ISO ranges — resolved in
@@ -426,7 +450,9 @@ backend/app/
                      · stack (per-CELL isolated stack on the DemoStack pattern with a
                      REAL gateway, a frozen capture-anchored log source, a frozen corpus
                      + memory + enrichment cache, a dual usage store tagging the real
-                     ledger with the single low-cardinality `replay` surface, and a spend
+                     ledger with the single low-cardinality `replay` surface [Round 17:
+                     the surface and the isolated case store's tags are parameters, so
+                     runbook trials reuse them], and a spend
                      limiter checked pre-flight on an estimate) · scoring (offline
                      production `decide()` (#3-safe, read-only), two-sided exact-binomial
                      McNemar over discordant cells, MEASURED self-consistency floor
@@ -515,6 +541,11 @@ backend/app/
                      runbook_library (Round 14: every operator runbook version +
                      the migration marker; KV only, no new index/table) ·
                      runbook_runs (per-case runs + the monthly run ledger; KV only)
+                     · runbook_trials (Round 17: the `runbook_trials` KV namespace: the
+                     current and ended trials per runbook, record pages that stop at
+                     2,000 and never evict, a 120-day ring of day counts, an active
+                     index; strict CAS, opaque `runbook_trial_`-prefixed fields; cleared
+                     by the cases reset)
                      · case_files (Round 15: case screenshots in the `case_files` KV
                      namespace: a strict-CAS per-case index, write-once image and
                      thumbnail documents, an organisation usage total; never on the Case
@@ -551,7 +582,7 @@ backend/app/
                      POST /chat + per-user /chat/conversations list/detail/rename/delete;
                      Round-4: acknowledge → INVESTIGATING + GET /api/logs [unified
                      scatter-gather over browse-capable sources] + /cases/{id}/forwarding
-                     + /sources/health) + **46 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage), ALL
+                     + /sources/health) + **47 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage; Round 17 added routes_runbook_trials), ALL
                      auto-discovered at boot (`main.py::discover_feature_routers()` walks
                      `app.api.routes_*`, requires a top-level `router: APIRouter` — no
                      manual registration needed): Round-3's routes_metrics ·
@@ -651,6 +682,12 @@ backend/app/
                      steps, approvals, read-only lookups under the caller's grants, the
                      AI draft and suggestion), `POST /api/runbooks/progress` and
                      `/lookup-test`; audit-first; `case.runbook` frames on `runbooks`] ·
+                     routes_runbook_trials [Round 17: `GET /api/runbooks/{id}/trial`
+                     (the reading, both arms, the People column; costs need `cost:view`;
+                     60 s per-viewer cache), `/trial/records` (blinded, signed cursor),
+                     `/trial/preview`, and Start trial and Stop trial under
+                     `runbooks:publish`; an ineligible version answers `422
+                     runbook_trial_ineligible`; audit-first] ·
                      routes_rbac [Round 15: `GET/PUT /api/rbac`, the role-based access
                      switch: stored Super admin role, strict fresh sign-in, audited as a
                      settings change to RBAC; `PUT /api/settings` answers `409
@@ -720,8 +757,10 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      split-pane queue, persisted accessible desktop resize, selection +
                      permission-gated bulk work submitted as immutable background-job
                      snapshots; since Round 16 no page header, the `[` queue fold and
-                     the counted empty pane, and a six-tab detail (Brief, Evidence, AI
-                     investigation, Response, Activity, Chat on Alt+1 to Alt+6) under a
+                     the counted empty pane, and a six-tab detail (Summary (the Brief
+                     until Round 17), Evidence, AI investigation, Response, Activity, Chat
+                     on Alt+1 to Alt+6; Round 17 `casedetail/summary/**` draws the
+                     Summary as Panel modules with two side sheets) under a
                      118 px header with the case facts inspector (`]`); Cases list
                      hands an opened row to the exact Case Manager record) + Chat
                      (searchable 264px desktop history rail/mobile Sheet, newest-first
@@ -745,7 +784,10 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      Audit.tsx + components/audit/** (scopes, inspector side sheet, export
                      dialog on the audit_export job) · RuleLink + RuleSheet (one rule sheet
                      from every rule name) · Runbooks.tsx + runbooks/** (editor/, run/,
-                     shared/) + Personas.tsx + casedetail/RunbookPanel (the Response tab and
+                     shared/; Round 17 trial/: the lazy TrialPanel [reading, comparison,
+                     disagreements, People, incumbents, rules, sampled cases], the Start,
+                     Stop and Publish-from-trial dialogs, useTrialView, text and explain)
+                     + Personas.tsx + casedetail/RunbookPanel (the Response tab and
                      the Next step card); the Scans page is gone (`#/scans` redirects to
                      Case Manager's Closed by the AI agent filter) + Round 15:
                      TeamActivity.tsx + team/** (range control, per-day chart, person
@@ -771,10 +813,18 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      FactExplain) · casedetail/records/** (CaseEvents, CaseUsageButton,
                      AllFieldsSheet, FindingsList, AwaitingReason, NotificationsSent,
                      usageFormula; lib/api-case-records.ts) · casedetail/EvidencePanel,
-                     DecisionLane, triageReads · components/JsonTree (moved from the case
+                     triageReads, caseSheet (Round 17: the case's own side sheets) ·
+                     casedetail/summary/** (Round 17: SummaryPanel, SummaryModule, the six
+                     modules, DecisionRecordSheet, BuildStorySheet, model) ·
+                     components/JsonTree (moved from the case
                      page) · components/auth/ssoErrors.ts (fixed sentences for each
-                     `sso_error` code; the animated LoginAuthBackdrop, ShineButton and
-                     ThemeModePill are gone) · skip-link.ts · hooks/useElementWidth ·
+                     `sso_error` code; ThemeModePill is gone) · Round 17 (R17-SIGN):
+                     components/auth/LoginAuthBackdrop (its own lazy chunk) and
+                     ShineButton restored, OtpCodeInput (one code field drawn as
+                     boxes, 3+3 for the default six digits and up to 4+4 for
+                     eight), CodeStep and ReauthCode (lazy chunks: the Enter your code
+                     step and the Confirm your identity code entry) and codeChecks ·
+                     skip-link.ts · hooks/useElementWidth ·
                      sources-primary.ts (`canBePrimary`) +
                      settings/* data-driven section files grouped into five panels [was a
                      2673-line god-file, now a section registry; includes Organization
@@ -952,17 +1002,17 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 14,072 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 14,522 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 14,043 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 14,493 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
 
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
-npm run docs:check                         # validate app 0.2.0 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 9,955 passed, 19 skipped / 786 files; zero stderr/console output
+npm run docs:check                         # validate app 0.2.1 against bundled docs 0.2
+npm run test:strict                        # -> latest recorded full run: 10,247 passed, 1 skipped / 813 files; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1008,7 +1058,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
     feedback grammar, original theme-adaptive `SourceMark` asset catalog, and the
     JSON-serializable `DESIGN_SYSTEM_CATALOG`. Import from `@/design-system`; do not
     invent a page-local blocking loader or source mark. The catalog is an input for
-    future agent/MCP tooling; version 0.2.0 does **not** ship an MCP server. Since Round
+    future agent/MCP tooling; version 0.2.1 does **not** ship an MCP server. Since Round
     16 the Explain kit (`ExplainTrigger`, `ExplainPanel`) is its own subpath,
     `@/design-system/explain`, which never reaches the entry chunk.
   - **SOC-domain components** live in `webui/src/soc/components/*`
@@ -1026,13 +1076,13 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,043 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 9,955 passed, 19 skipped / 786 files) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,493 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 10,247 passed, 1 skipped / 813 files) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
   canonical remote branches are `Testing` for integration and `main` for Stable
-  promotion (the default branch once maintainer action M1 resets it). Keep the documented pull-request gates and the required
+  promotion (on 2026-12-02 the repository's default branch, maintainer action M1). Keep the documented pull-request gates and the required
   `CI passed` aggregate enforced through repository settings; branch names alone
   do not prove acceptance.
 - **CI/CD acceptance (non-negotiable):** `.github/workflows/ci.yml` exposes twenty
@@ -1127,8 +1177,15 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**Round 16 is the newest work**, in progress on branch `claude/round16` (from `3cfd5c0` on
-`Testing`) and heading to `Testing` through a pull request, then to the 0.2.0 release: the AI
+**Round 17 is the newest work**: four packages, each independently reviewed, merged on branch
+`claude/round17` (from `2e5f1835` on `Testing`) and heading to the **0.2.1** Testing candidate
+(documentation line 0.2): the earlier sign-in page with an Enter your code step (R17-SIGN), the
+case Summary in place of the Brief (R17-SUM), most runbook text fields and lists ten times
+larger with the guidance limit as a setting (R17-LIM), and runbook trials, In trial then
+Published (R17-TRIAL). See the Round 17 bullet in the round summary below; the Summary's measurement script is in
+`docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch
+`claude/round16` (from `3cfd5c0` on `Testing`) and merged into `Testing` as `72eafaf4` (PR
+#144), heading to the 0.2.0 release: the AI
 agent's work shown live on a case, a cleaner and segregated Case Manager, a quiet sign-in page,
 every number explainable on hover or click, every stored record reachable, a What's new screen
 and a Communication page that tracks every release, the 81 confirmed bug-hunt fixes, version
@@ -1165,10 +1222,10 @@ deep-audit hardening pass (2026-07-14/15)** fixed **47 verified findings** (0 cr
 high / 24 med / 13 low) from a 24-auditor + adversarial-verify Workflow — one atomic
 commit per finding on `Testing` (`c5516e5`→`abd0385`), local only, not tagged or pushed.
 See the "Deep-audit hardening" bullet in the round summary and the 2026-07-15 `Journal.md`
-entry. The product candidate is now Version **`0.2.0`** (documentation line 0.2; the
-never-tagged 0.1.13 candidate folds into it): changes must integrate and pass acceptance on
-`Testing`, then the exact accepted commit promotes to the Stable `main` branch and receives
-the immutable `v0.2.0` tag. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
+entry. The product candidate is now Version **`0.2.1`** (documentation line 0.2), a Testing
+candidate on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded: changes must
+integrate and pass acceptance on `Testing`, then the exact accepted commit promotes to the
+Stable `main` branch and receives the immutable `v0.2.1` tag. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
 exact current snapshot rather than an embedded HEAD hash. Round 9c (`559ce88`, PR
 #27) is historical;
 `feature/round7-ui-overhaul` (Rounds 7–8) merged via PR #23/#24, Round 9 via PR #25,
@@ -1176,9 +1233,9 @@ Round 9b via PR #26. Round 10 ("Autopilot & Comprehensive Ingestion + motion.dev
 flips the suite from "opt-in automation" to **comprehensive ingestion + smart-
 autopilot defaults ON out of the box** — see the Round-10 bullet below.
 
-**Release topology:** the remote now exposes canonical `Testing` and `main` (`main`
-becomes the default branch once maintainer action M1 resets it; on 2026-11-27 it was
-still `Testing`), and has `v0.1.1` as the last verified installable Stable tag.
+**Release topology:** the remote now exposes canonical `Testing` and `main` (`main` was
+the default branch on 2026-12-02, maintainer action M1; on 2026-11-27 it was still
+`Testing`), and has `v0.1.1` as the last verified installable Stable tag.
 The immutable `v0.1.4` and `v0.1.5` tags are failed, non-installable publication
 records. The immutable `v0.1.6` and `v0.1.7` tags are fully published and signed
 artifact records, but their canonical bootstrap acceptance failed before a usable
@@ -1210,18 +1267,22 @@ because both legacy application images omit the state-schema label and the updat
 compared one normalized absence with one raw absence. It is cryptographically valid
 but bootstrap-blocked, superseded, and not a supported installation source.
 Version 0.1.13 was never tagged; its legacy bootstrap correction folds into 0.2.0. Version
-0.2.0 is the current candidate: `v0.2.0` is created only from the fully verified promoted
-0.2.0 commit and becomes installable only after its signed plan, public GitHub Release,
-anonymous digest reads, and canonical runtime acceptance (a v0.1.1 bootstrap on PostgreSQL
-Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set first)
-pass. Version 0.2.0 changes no state schema, updater protocol, signed-plan schema, process
-privilege, or frozen-base bytes; it moves the update trust root, the GHCR namespace and the
+0.2.0 is the first release of the 0.2 line: the immutable `v0.2.0` tag was created on
+2026-12-02 from the fully verified promoted commit `57eab676`, and its signed plan, public
+GitHub Release and anonymously readable image digests were published the same day. It
+becomes installable only after canonical runtime acceptance (a v0.1.1 bootstrap on
+PostgreSQL Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set
+first, maintainer action M5) passes. Version 0.2.0 changes no state schema, updater
+protocol, signed-plan schema, process privilege, or frozen-base bytes; it moves the update trust root, the GHCR namespace and the
 OCI source label to the `ARYDESTROYER/Kavach-AgenticSOC` identity (artifacts of v0.1.12 and
 earlier stay valid under the former one). Repository-level branch
 protection, required-check, and `github-pages` environment policy remain administrator
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
-to `main` and a required dress rehearsal in a disposable repository).
+to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
+current Testing candidate; it changes no state schema, updater protocol, signed-plan schema,
+process privilege or frozen-base bytes, keeps the `ARYDESTROYER/Kavach-AgenticSOC` update
+repository, and adds one key-value namespace, `runbook_trials`, which a cases reset clears.
 
 **Process rule (Round 16): every update that reaches users adds a What's new entry with
 screenshots.** The entry goes into `docs/releases/notes/<VERSION>.json` (schema 1, one curated
@@ -1256,7 +1317,21 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Current baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4):** backend **14,043 pytest**
+**Current baseline (2026-12-02, Round 17 closing gates after the review fixes on PR #155):**
+backend **14,493 pytest** passed, 29 skipped and 0 failed with the sandbox's proxy and AWS
+variables unset as CI runs; ruff fatal clean; webui **10,247 Vitest** specs passed, 1 skipped /
+813 files with zero stderr or captured console output; full docs+app build clean (3,650 modules;
+entry chunk **318,805 B** measured unstamped with `npm run build`, inside the 318,986 B budget,
+the `PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 17 did not change, and
+under the 400,000 B ceiling; bundle-first-paint 33 of 33); eslint **0 errors, 0 warnings**; the
+design gates (contrast on 218 axes, 365 login accent composites), `check:types` (no drift),
+`docs:check`, `check_docs` (91 pages), the knowledge corpus (1,150 chunks), `check_version`,
+the release notes and the CI contract pass. On the 0.2.1 records tree before the review fixes
+the figures were the same except 14,469 pytest, 10,238 Vitest specs / 812 files, an entry chunk
+of 318,629 B and 1,145 chunks; on the integrated tree `d4c01945` before the records they were
+those except 10,236 Vitest specs, 90 pages and 1,161 chunks.
+
+**Round 16 baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4):** backend **14,043 pytest**
 passed, 29 skipped and 0 failed (27 PostgreSQL-only tests skip offline and run in the PostgreSQL
 lane, and 2 audit tests need Elasticsearch point-in-time snapshots), with the sandbox's proxy and
 AWS variables unset as CI runs (with them set, the 5 sandbox-only environment tests fail);
@@ -1565,6 +1640,65 @@ a retelling — do not re-derive round detail from here.
   bug hunt in `docs/research/2026-11-round16/review/bug-hunt.md`, the acceptance pass in
   `docs/research/2026-11-round16/acceptance/acceptance-pass.md`, and the Round 16
   `Journal.md` entries.
+- **Round 17** (2026-12-02, branch `claude/round17` from `2e5f1835`, heading to 0.2.1): four
+  operator asks, built as four packages, each independently reviewed, then merged and gated
+  together. **The sign-in page and the code step** (R17-SIGN): the operator asked for the
+  earlier sign-in look and an aesthetic one-time-code page. The Round 15 identity canvas
+  returns (one slab on a warm canvas, the `LoginAuthBackdrop` tiles as their own lazy chunk,
+  which stop after 30 seconds, the shine button and 48px fields with edges at 3:1) beside the
+  Round 16 appearance group and behaviours, and the `login accents` gate returns as step 6 of
+  `npm run gates`; an account with two-factor sign-in gets the **Enter your code** step
+  (`OtpCodeInput`, one field drawn as two groups of boxes, three and three for the default six
+  digits, and checked once at the last digit, `CodeStep` as its own chunk, a recovery code instead, Change account, no resend), the
+  MFA setup card confirms with the same boxes, and `POST /api/auth/reauth` now checks the code
+  or a recovery code for such an account under the sign-in lock (`401 reauth_required` with
+  `code_required` or `bad_code`, `429 mfa_locked`). **The case Summary** (R17-SUM): the
+  operator found the Brief cluttered and asked for a premium summary page in the manner of
+  Microsoft Sentinel and Cortex. The first case tab is the **Summary** again (id `overview`,
+  `tab=summary` accepted in a link): `casedetail/summary/**` draws the AI summary as the hero,
+  then Next step, Decision, Detection, Context and a five-row Timeline as design-system
+  `Panel` modules on a `@container/summary` grid (one, two or three columns by pane width;
+  from 64rem the Next step sits beside the hero and no module spans a wide, sparse band); the
+  Decision record (a flat list) and "How this case was built" open in non-modal side sheets
+  that return focus to their opener only when dismissed, never dismiss a modal case, and never
+  block the case's keyboard (`casedetail/caseSheet.ts`); the decision line never says the AI
+  closed a case; the triage read gains `mitre` and `mitre_total` from the bundled corpus (read
+  only, no enrichment call); the AI investigation tab carries the recommendation line;
+  `OverviewPanel` and `DecisionLane` are gone. **Runbook fields ten times larger** (R17-LIM):
+  runbook text fields and content lists ten times larger except the titles, while identifiers,
+  fixed-vocabulary values such as the case statuses, the six phases, lookup bounds and the
+  library's capacity keep their limits (a step's instructions 20,000 characters, 400 steps, the
+  Markdown file 640 KiB; 20 MiB per runbook's history, 10 MiB per case's runs and 5 MiB per library request, which the bundled
+  Web UI proxy allows on `/api/runbooks`), and the investigator guidance limit is a setting,
+  `runbooks.investigator_guidance_max_chars` (6,000 characters by default, 3,000 to 30,000): a
+  Published version over it guides people only and is no longer refused at publish, and the
+  case queue reads a small per-case progress summary instead of each case's runs. **Runbook
+  trials** (R17-TRIAL, three parts and a review fix round): the operator asked to run a
+  runbook beside the normal investigation on the cases it matches, measure whether it does
+  better over time, and then move it from trial to the standard state. A version in review
+  goes **In trial** (opt-in, `runbooks:publish`), then **Published**: a sampled new case gets
+  a separate investigation with the trial version's guidance on an isolated stack
+  (`engine/runbook_trial*.py`, the `runbook_trials` KV namespace, `routes_runbook_trials`),
+  compared case by case with the live run and with people's classifications. The reading is
+  one of Trial ahead, No clear difference, Trial behind or Not enough evidence yet (an exact
+  McNemar test on the classified disagreements, 0.01 until the target and 0.05 after; one
+  trial-only missed threat reads Trial behind at once), with a People column labelled
+  "Comparison, not cause" and a breakdown by the guidance the normal investigation had. A
+  version the investigator would not be given cannot start (`422 runbook_trial_ineligible`,
+  explained before the click); both answers stay hidden while a case is open or its review is
+  pending; a trial disagreeing with an automatic close may ask for a blind review, counted
+  apart from the random sample. Sampling is serialised so the daily caps hold; the router's
+  benign shortcuts are counted, never stored; a live run the time cap stopped (the
+  investigator's own stop included, `CaseBudget.time_capped`) is never sampled; each Lookup
+  dry run read is audited. The Console's Trial view is its own lazy chunk
+  (`webui/src/soc/runbooks/trial/**`); the Settings **Trials** group edits `runbooks.trial`;
+  the Demo seeds one runbook in trial (`engine/demo_runbook_trial.py`). Spend goes through the
+  one gateway on the `runbook_trial` surface inside the daily budget, stopping at 80% of it
+  and at its own caps (#6); the live case is never written and `decide()`, `engine/risk.py`
+  and `engine/signatures.py` are untouched (#3); every shadow action is audited (#2); log
+  values stay fenced (#9); one new KV namespace, `runbook_trials`, and no new index or table
+  (#12); no new dependency. A randomised human arm is a known limitation; the round's others
+  are in `docs/releases/known-limitations.md` under Version 0.2.1.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

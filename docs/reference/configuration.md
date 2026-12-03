@@ -48,14 +48,14 @@ rule. The image/build pipeline passes these names directly:
 
 | Variable | Meaning |
 |---|---|
-| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.0`) |
+| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.1`) |
 | `TLSOC_RELEASE_CHANNEL` | `testing` by default; set to `stable` only for the accepted `main`/tag build |
 | `TLSOC_BUILD_SHA` | Exact source commit embedded in `/api/health/build-info`, image metadata, and newly produced operational records. The shipped Compose and demo wrappers derive it from the checkout via `scripts/lib/build-identity.sh`; a value supplied by the supervised bootstrap, or pinned to a non-empty, non-`unknown` value in `.env`, is used unchanged. Only when every source is absent does it remain the literal `unknown` |
 | `TLSOC_BUILD_DATE` | Build timestamp embedded in `/api/health/build-info` and image metadata, derived on the same terms as `TLSOC_BUILD_SHA`. Supply BOTH or neither: a half-stamped pair identifies no reproducible build |
 | `TLSOC_SOURCE_URL` | Dockerfile build argument for the canonical source URL embedded in OCI image metadata; the reference Compose files currently use the Dockerfile's repository default |
 
 The release channel is independent of SemVer: both the accepted Testing candidate and
-its Stable promotion are application `0.2.0`. Promotion changes provenance/channel,
+its Stable promotion are application `0.2.1`. Promotion changes provenance/channel,
 not the source version.
 
 `GET /api/health/build-info` answers two deliberately different questions about the
@@ -371,10 +371,44 @@ it which cases the policy closes automatically.
 | `require_distinct_approver` | `false` | Nobody who wrote or edited a version may publish it |
 | `step_approvals` | `false` | Honour the approver role an Action or Record step names |
 | `review_every_days_default` | 180 | Review cadence of a new operator runbook, 30 to 730 days |
+| `investigator_guidance_max_chars` | 6,000 | How many characters of a Published runbook's investigator guidance the investigator may read, 3,000 to 30,000. A version over it is published for people only and never given to the investigator (a fallback never is, at any length). Each 1,000 characters adds about 250 tokens to every investigation step, so raise `caps.max_tokens` with it. The one-shot migration and the built-ins keep the 3,000 floor |
 | `runbooks_config_version` | 1 | Internal marker of the one-time mapping below |
 
-Stored values are repaired, never rejected: a malformed switch takes its default and an
-out-of-range cadence is clamped.
+Stored values are repaired, never rejected: a malformed switch takes its default, and an
+out-of-range cadence or guidance limit is clamped. A settings write with a guidance limit
+outside 3,000 to 30,000 answers `422`.
+
+**Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
+Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a
+separate investigation beside the normal one and compares what Agentic SOC would do. It
+never changes a case or a decision. `sample_rate`, `max_cases_per_trial_per_day`,
+`target_pairs_default`, `min_days_default`, `max_days`, `lookup_dry_run` and
+`disagreement_review` are copied onto a trial when it starts, so a change to them applies to
+new trials. Every other key applies at once: the switch pauses every running trial, and the
+daily caps, the spend cap, the headroom and the review count bind running trials too.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Runbook trials may run. Off pauses every trial; nothing is sampled or spent |
+| `sample_rate` | empty | The share of matching new cases a trial samples, 0.0005 to 1. Empty is automatic: aimed at the per-trial daily cap from yesterday's matching cases |
+| `max_cases_per_trial_per_day` | 20 | The most cases one trial investigates separately in a day, 1 to 500 |
+| `max_shadow_runs_per_day` | 100 | The most separate investigations all trials run in a day, 1 to 2,000 |
+| `daily_spend_usd` | 1.00 | The most all trials may spend in a UTC day, 0.01 to 1,000, inside the daily AI budget |
+| `budget_headroom` | 0.8 | No separate investigation starts once the day's AI spend, the next call included, would reach this share of the daily (or monthly) budget, stored as a fraction from 10% to 90%; with no budget limit set, only `daily_spend_usd` applies |
+| `max_active_trials` | 5 | The most trials running at once, 1 to 20 |
+| `target_pairs_default` | 100 | The paired cases a new trial aims for, 30 to 2,000; the publisher can change it when starting |
+| `min_days_default` | 14 | The fewest days a new trial runs before a reading other than Trial behind, 1 to 90 |
+| `max_days` | 90 | Days after which a trial stops sampling, 7 to 365 |
+| `lookup_dry_run` | `true` | Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only the counts |
+| `disagreement_review` | `true` | Ask a person, blind, to review a case closed automatically that the trial would not have closed |
+| `max_disagreement_reviews_per_day` | 5 | The most review requests all trials make in a day, 0 to 50, apart from the random sample's caps |
+| `require_trial_before_publish` | `false` | Publish an operator runbook version only from a trial |
+
+Stored trial values are repaired the same way: a malformed switch takes its default, and an
+out-of-range number is clamped (a whole-number field is cut to a whole number). A settings
+write with a trial value outside its range answers `422`. Every separate investigation's
+model call goes through the one gateway on its own `runbook_trial` usage surface and counts
+inside the daily AI budget.
 
 **Keys accepted from earlier versions.** A stored configuration from before Round 14 is
 mapped once, by meaning, when it is read, and then stamped:

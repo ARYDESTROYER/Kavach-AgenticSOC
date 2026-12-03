@@ -86,12 +86,19 @@ def test_every_seeded_rule_is_one_its_source_raises() -> None:
         assert case.title == f"{case.entity.type.value}:{case.entity.value} · {rule}"
 
 
+def _template(rname: str) -> dict[str, Any]:
+    """A seeded template by its rule name. A seeded case's summary is its template's
+    plain reading (Round 17), so the reading names the template's cases."""
+    every = [*gen._HIST_TEMPLATES, *(t for t, _status in gen._PRESEED_TEMPLATES)]  # noqa: SLF001
+    return next(t for t in every if t["rname"] == rname)
+
+
 def test_storyline_cases_carry_the_storylines_source_native_rule() -> None:
-    by_name = {c.summary.split(" (")[0]: c for c in _seeded(history_days=1)}
-    phishing = next(c for c in _seeded(history_days=1)
-                    if c.case_id.startswith("demo-recent-") and "Phishing" in c.summary)
+    seeded = _seeded(history_days=1)
+    phishing_reading = _template("Phishing → ATO on borrower portal")["reading"]
+    phishing = next(c for c in seeded if c.case_id.startswith("demo-recent-") and c.summary == phishing_reading)
     assert phishing.rule_ids == [gen.NATIVE_STORY_RULE_IDS[KEY_BY_SOURCE[phishing.source_id]]["phishing_chain"]]
-    rdp = by_name["RDP brute-force attempt"]
+    rdp = next(c for c in seeded if c.summary == _template("RDP brute-force attempt")["reading"])
     assert rdp.rule_ids == [gen.NATIVE_STORY_RULE_IDS[KEY_BY_SOURCE[rdp.source_id]]["rdp_bruteforce"]]
     # Every storyline rule still resolves to its storyline (the Demo model's verdicts).
     for case in _seeded():
@@ -114,7 +121,7 @@ def test_a_template_takes_each_of_its_sources_in_turn() -> None:
                                            now_millis=NOW)
     for position, tmpl in enumerate(gen._HIST_TEMPLATES):  # noqa: SLF001
         mine = spread[position::len(gen._HIST_TEMPLATES)]  # noqa: SLF001
-        assert mine and all(c.summary.startswith(tmpl["rname"]) for c in mine)
+        assert mine and all(c.summary == tmpl["reading"] for c in mine)
         reached = {KEY_BY_SOURCE[c.source_id] for c in mine}
         expected = set(tmpl.get("sources") or DS.DEMO_SOURCE_SPECS)
         assert reached == expected, (tmpl["rname"], reached, expected)

@@ -1,8 +1,8 @@
 /**
  * Round-6 auth-login compatibility for the minimal Login shell.
  *
- *  - finding 5  (glitch): every stored legacy layout uses the same quiet,
- *    theme-native identity column (Round 16 WP04: on the Console's own canvas).
+ *  - finding 5  (glitch): every stored legacy layout uses the same identity slab on
+ *    the identity canvas (Round 17 restored the Round 15 canvas and slab).
  *  - finding 17 (ux): the first paint is held until the setup-status probe settles,
  *    so a first-run install doesn't flash the 'signin' form before 'setup'.
  */
@@ -90,19 +90,17 @@ describe('Login — legacy full layout converges on the minimal identity shell (
     const { container } = renderLogin();
 
     await screen.findByLabelText('Username');
-    expect(container.querySelector('[data-login-layout="full"]')).toHaveClass(
-      'login-canvas',
-      'bg-canvas',
-      'relative',
-      'overflow-x-hidden',
-    );
+    // The canvas clips the drifting tiles itself (theme.css), so no overflow utility.
+    expect(container.querySelector('[data-login-layout="full"]')).toHaveClass('login-auth-canvas', 'relative');
     expect(container.querySelector('[data-login-layout="full"]')).toHaveAttribute(
       'data-login-shell',
       'minimal',
     );
-    expect(container.querySelector('[data-login-identity-pane]')).not.toBeNull();
-    // No card, slab or hero: the column sits straight on the canvas.
-    expect(container.querySelector('[data-login-panel], [data-login-slab]')).toBeNull();
+    // One opaque slab on the canvas, no hero or card inside it.
+    const slab = container.querySelector('[data-login-identity-pane]');
+    expect(slab).toHaveAttribute('data-login-slab');
+    expect(slab).toHaveClass('login-auth-slab');
+    expect(container.querySelector('[data-login-panel]')).toBeNull();
 
     const support = screen.getByRole('link', { name: /help/i });
     expect(support).toHaveClass('text-muted-foreground');
@@ -122,14 +120,15 @@ describe('Login — setup-status gate avoids the signin→setup flash (finding 1
     renderLogin();
 
     // Before status settles the sign-in form is NOT painted (no flash), but the final
-    // shell is already there: the canvas, the appearance control and a small glyph that
-    // reveals only after 300ms. No page-shaped skeleton.
+    // shell is already there: the canvas, the appearance control, the empty slab and a
+    // small glyph that reveals only after 300ms. No page-shaped skeleton.
     expect(screen.getByText('Loading sign-in')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     expect(screen.queryByLabelText('Username')).toBeNull();
     expect(screen.getByRole('group', { name: 'Appearance' })).toBeInTheDocument();
     const gate = document.querySelector('[data-login-loading]');
-    expect(gate).toHaveClass('login-canvas', 'bg-canvas');
+    expect(gate).toHaveClass('login-auth-canvas');
+    expect(gate?.querySelector('.login-auth-slab')).not.toBeNull();
     expect(screen.getByTestId('console-loading-glyph')).toHaveClass('login-delayed-reveal');
     expect(document.querySelector('[data-loading-shape]')).toBeNull();
 

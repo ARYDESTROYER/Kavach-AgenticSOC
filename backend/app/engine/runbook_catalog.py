@@ -58,7 +58,7 @@ import re
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Literal, Mapping
+from typing import Any, Callable, Collection, Iterable, Literal, Mapping
 
 from fastapi.responses import JSONResponse
 
@@ -74,6 +74,7 @@ from ..models import (
     RunbookDefinition,
     RunbookDetail,
     RunbookIssue,
+    RunbookGuidanceOverBudget,
     RunbookLibrary,
     RunbookMetrics,
     RunbookMetricsCohort,
@@ -88,6 +89,7 @@ from ..models import (
     RunbookReviewNote,
     RunbookStep,
     RunbookSummary,
+    RunbookTrialSummary,
     RunbookValidation,
     RunbookVersionDoc,
     RunbookVersionListItem,
@@ -149,8 +151,11 @@ METRICS_MAX_RECENT_RUNS = 10
 RUNS_30D_DAYS = 30
 #: A request body larger than this is refused with ``413 runbook_body_too_large``
 #: before it is parsed (the route class of ``api/routes_runbooks.py`` stops reading at
-#: the bound): the transport bounds of the bodies are 256 KiB of source or definition.
-RUNBOOK_BODY_MAX_BYTES = 512 * 1024
+#: the bound): the transport bounds of the bodies are 2,560 Ki characters of source or
+#: definition, and this is twice that in bytes, so a source within its transport bound
+#: passes however many of its characters JSON escapes (Round 17: tenfold, with the
+#: content limits). The Web UI's nginx gives the ``/api/runbooks`` paths the same bound.
+RUNBOOK_BODY_MAX_BYTES = 5 * 1024 * 1024
 #: The case scan page size for the metrics read.
 _SCAN_PAGE = 1000
 #: Past this many cases the metrics fold runs in a worker thread.
@@ -174,8 +179,7 @@ class CatalogError(Exception):
     """A refusal with its HTTP status, stable ``code`` and plain ``message``.
 
     ``extra`` is merged into the response detail (``issues`` for ``runbook_invalid``,
-    ``length`` for ``runbook_prompt_budget``, ``revision`` and ``latest`` for
-    ``runbook_conflict``)."""
+    ``revision`` and ``latest`` for ``runbook_conflict``)."""
 
     def __init__(self, status: int, code: str, message: str, **extra: Any) -> None:
         super().__init__(message)
@@ -230,14 +234,6 @@ def issues_error(issues: list[RunbookIssue], defn: RunbookDefinition | None, ver
     if code == "runbook_id_reserved":
         reserved = next((i for i in issues if i.path == "id"), issues[0])
         return CatalogError(422, code, reserved.message, issues=items)
-    if code == "runbook_prompt_budget" and defn is not None:
-        length = prompt_chars(defn, version)
-        return CatalogError(
-            422, code,
-            f"The investigator guidance is {length:,} characters; the limit is "
-            f"{MAX_RUNBOOK_PROMPT_CHARS:,}. Shorten it before publishing.",
-            length=length, budget=MAX_RUNBOOK_PROMPT_CHARS, issues=items,
-        )
     return invalid(issues)
 
 
@@ -328,6 +324,7 @@ def builtin_summary(
         applies_to=applies_to(defn),
         replaced_by=replaced_by,
         runs_30d=runs_30d,
+        prompt_chars=item.prompt_chars,
     )
 
 
@@ -347,11 +344,16 @@ def builtin_detail(item: BuiltinRunbook, *, replaced_by: str | None, runs_30d: i
 # Views: operator runbooks.
 # --------------------------------------------------------------------------- #
 def _visible_state(*, live: int | None, retired: bool, in_review: int | None,
-                   draft: int | None) -> str | None:
+                   draft: int | None, trial: bool = False) -> str | None:
+    """The most advanced visible state. ``trial`` (Round 17): an active trial on the
+    in-review version of a runbook with no live version reads ``trial``; with a live
+    version the row stays ``published`` and carries the trial chip."""
     if live is not None:
         return "published"
     if retired:
         return "retired"
+    if trial and in_review is not None:
+        return "trial"
     if in_review is not None:
         return "in_review"
     if draft is not None:
@@ -359,16 +361,26 @@ def _visible_state(*, live: int | None, retired: bool, in_review: int | None,
     return None
 
 
-def summary_from_row(row: Any, *, can_see_unpublished: bool, runs_30d: int | None = None) -> RunbookSummary | None:
+def summary_from_row(row: Any, *, can_see_unpublished: bool, runs_30d: int | None = None,
+                     trial: RunbookTrialSummary | None = None,
+                     can_read_cases: bool = True) -> RunbookSummary | None:
     """A library row (``stores.runbook_library.RunbookIndexRow``) as the viewer may see
     it, or ``None`` when nothing of it is visible (a never-published runbook seen
     without ``manage`` or ``publish``). The row's title and summary describe the live
     version when there is one, else the retired one, so a read-only viewer never
     reads unpublished text; nor does such a viewer learn who worked on a hidden draft
-    or when (:func:`_public_touch`)."""
+    or when (:func:`_public_touch`).
+
+    ``trial`` (Round 17) is the runbook's current trial: the row reads ``trial`` when
+    it has no live version, and carries the chip as the viewer may see it
+    (``runbook_trial.visible_trial``: a never-published runbook in trial stays hidden
+    from a viewer without ``manage`` or ``publish``, critique 14; a viewer without
+    ``cases:read`` gets the version and phase only)."""
     draft = row.draft_version if can_see_unpublished else None
     in_review = row.in_review_version if can_see_unpublished else None
-    state = _visible_state(live=row.live_version, retired=bool(row.retired), in_review=in_review, draft=draft)
+    active_trial = trial is not None and trial.phase != "ended"
+    state = _visible_state(live=row.live_version, retired=bool(row.retired), in_review=in_review, draft=draft,
+                           trial=active_trial and in_review == trial.version)
     if state is None:
         return None
     updated_at, updated_by = row.updated_at, row.updated_by
@@ -397,7 +409,17 @@ def summary_from_row(row: Any, *, can_see_unpublished: bool, runs_30d: int | Non
         updated_at=updated_at,
         updated_by=updated_by,
         migrated_from=row.migrated_from,
+        trial=(_visible_trial(trial, can_see_unpublished=can_see_unpublished,
+                              has_public_version=row.live_version is not None or bool(row.retired),
+                              can_read_cases=can_read_cases)
+               if active_trial else None),
     )
+
+
+def _visible_trial(trial: RunbookTrialSummary | None, **kwargs: bool) -> RunbookTrialSummary | None:
+    from .runbook_trial import visible_trial
+
+    return visible_trial(trial, **kwargs)
 
 
 def _public_touch(row: Any) -> tuple[str | None, str | None]:
@@ -429,14 +451,17 @@ def _visible_versions(doc: Any, can_see_unpublished: bool) -> list[RunbookVersio
 
 def operator_detail(
     doc: Any, revision: int, *, can_see_unpublished: bool, runs_30d: int | None,
-    open_runs: Mapping[int, int] | None = None,
+    open_runs: Mapping[int, int] | None = None, trial: RunbookTrialSummary | None = None,
+    can_read_cases: bool = True,
 ) -> RunbookDetail:
     """One operator runbook as the viewer may see it. Raises :func:`not_found` when
-    nothing of it is visible."""
+    nothing of it is visible. ``trial`` is its current trial (Round 17)."""
     summary = summary_from_row(index_row_for(doc, revision), can_see_unpublished=can_see_unpublished,
-                               runs_30d=runs_30d)
+                               runs_30d=runs_30d, trial=trial, can_read_cases=can_read_cases)
     if summary is None:
         raise not_found(doc.id)
+    if doc.live is not None:
+        summary.prompt_chars = int(doc.live.prompt_chars)
     versions = _visible_versions(doc, can_see_unpublished)
     return RunbookDetail(
         summary=summary,
@@ -452,6 +477,7 @@ def operator_detail(
         ],
         open_runs_by_version=dict(open_runs or {}),
         revision=revision,
+        trial=summary.trial,
     )
 
 
@@ -610,6 +636,9 @@ def _matches_state(summary: RunbookSummary, wanted: str | None) -> bool:
         return summary.draft_version is not None
     if wanted == "in_review":
         return summary.in_review_version is not None
+    if wanted == "trial":
+        # Round 17: every runbook with a trial that has not ended, published or not.
+        return summary.trial is not None and summary.trial.phase != "ended"
     if wanted == "published":
         return summary.live_version is not None
     if wanted == "retired":
@@ -627,10 +656,13 @@ def library(
     origin: str | None = None,
     show_replaced: bool = False,
     migration: Any = None,
+    trials: Mapping[str, RunbookTrialSummary] | None = None,
+    can_read_cases: bool = True,
 ) -> RunbookLibrary:
     """``GET /api/runbooks`` (the new shape). Built-ins are always listed (there is no
     empty library) except those a Published copy replaces, which appear only with
-    ``show_replaced``. ``runs_30d`` is ``None`` when the viewer cannot read cases."""
+    ``show_replaced``. ``runs_30d`` is ``None`` when the viewer cannot read cases.
+    ``trials`` maps a runbook id to its current trial (Round 17)."""
     out: list[RunbookSummary] = []
 
     def _runs(runbook_id: str) -> int | None:
@@ -644,7 +676,8 @@ def library(
     for row in snap.rows:
         if row.id in BUILTIN_RUNBOOK_IDS:
             continue  # a built-in always wins an id collision; never listed twice
-        summary = summary_from_row(row, can_see_unpublished=can_see_unpublished, runs_30d=_runs(row.id))
+        summary = summary_from_row(row, can_see_unpublished=can_see_unpublished, runs_30d=_runs(row.id),
+                                   trial=(trials or {}).get(row.id), can_read_cases=can_read_cases)
         if summary is not None:
             out.append(summary)
     query = (q or "").strip()
@@ -742,10 +775,10 @@ def validation_origin(defn: RunbookDefinition) -> ViewerOrigin:
 
 def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[RunbookIssue]:
     """The issues that stop a DRAFT from being stored: its identity (a missing,
-    reserved, built-in or malformed id), its size and the 40-step limit (SPEC
+    reserved, built-in or malformed id), its size and the 400-step limit (SPEC
     §4.10.5). Every other content problem is allowed in a draft (the editor lists it)
     and blocks only submit and publish."""
-    issues = validate_runbook(defn, origin=origin, check_prompt_budget=False)
+    issues = validate_runbook(defn, origin=origin)
     return [
         i for i in issues
         if i.path == "id" or i.code == ISSUE_SOURCE_SIZE or (i.path == "steps" and i.code == ISSUE_TOO_MANY)
@@ -753,12 +786,70 @@ def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[Runbo
 
 
 def validation(defn: RunbookDefinition, parse_issues: Iterable[RunbookIssue] = (),
-               *, origin: str = "operator", version: int | None = None) -> RunbookValidation:
+               *, origin: str = "operator", version: int | None = None,
+               prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS) -> RunbookValidation:
     """``POST /api/runbooks/validate``: every issue (the parser's first) and the
-    investigator guidance length against its budget. Nothing is written."""
+    investigator guidance length against ``prompt_budget``, the investigator guidance
+    limit in force (``runbooks.investigator_guidance_max_chars``, read by the route at
+    run time). The length is a measure for the editor's meter, never an issue: a
+    version over the limit can be published for people, and the investigator is not
+    given it. Nothing is written."""
     issues = [*parse_issues, *validate_runbook(defn, origin=origin, version=version)]
     return RunbookValidation(issues=issues, prompt_chars=prompt_chars(defn, version),
-                             prompt_budget=MAX_RUNBOOK_PROMPT_CHARS)
+                             prompt_budget=int(prompt_budget))
+
+
+def _builtin_fallback(runbook_id: str) -> bool:
+    item = builtin_runbook(runbook_id)
+    return item is not None and bool(item.definition.applies_when.always)
+
+
+def apply_guidance_budget(summaries: Iterable[RunbookSummary], live_chars: Mapping[str, int],
+                          budget: int, fallback_ids: Collection[str] = frozenset()) -> None:
+    """Mark each library row with its live version's investigator rendering length and
+    whether it is over ``budget`` (Round 17): such a runbook guides people only.
+    ``live_chars`` maps an operator runbook id to its live version's ``prompt_chars``
+    (a built-in row already carries its own). A row without a live version is never
+    marked, and neither is a fallback (Applies when: always, ``fallback_ids`` for the
+    operator runbooks): the investigator is never given a fallback, at any length, so
+    its length is never the reason."""
+    for summary in summaries:
+        if summary.live_version is None or summary.state != "published":
+            summary.prompt_chars = None
+            summary.over_guidance_budget = False
+            continue
+        if summary.origin != "builtin":
+            chars = live_chars.get(summary.id)
+            summary.prompt_chars = int(chars) if chars is not None else None
+            fallback = summary.id in fallback_ids
+        else:
+            fallback = _builtin_fallback(summary.id)
+        summary.over_guidance_budget = (
+            not fallback and summary.prompt_chars is not None and summary.prompt_chars > int(budget)
+        )
+
+
+def guidance_over_budget(snap: "CatalogSnapshot", live_chars: Mapping[str, int],
+                         budget: int, fallback_ids: Collection[str] = frozenset()) -> RunbookGuidanceOverBudget:
+    """The Published runbooks the investigator would not be given at ``budget`` (Round
+    17): every live operator version and every built-in no Published copy replaces
+    whose investigator rendering is longer than ``budget``, a fallback aside (Applies
+    when: always, ``fallback_ids`` for the operator runbooks; the investigator is never
+    given one at any length). Counted from the stored ``prompt_chars``; nothing is
+    rendered or written."""
+    over: list[str] = []
+    for item in snap.builtins:
+        if (item.id not in snap.replaced_by and not item.definition.applies_when.always
+                and int(item.prompt_chars) > int(budget)):
+            over.append(item.id)
+    for row in snap.rows:
+        if row.id in BUILTIN_RUNBOOK_IDS or row.live_version is None or row.id in fallback_ids:
+            continue
+        chars = live_chars.get(row.id)
+        if chars is not None and int(chars) > int(budget):
+            over.append(row.id)
+    over.sort()
+    return RunbookGuidanceOverBudget(budget=int(budget), count=len(over), runbook_ids=over)
 
 
 def publishable_issues(defn: RunbookDefinition, *, origin: str, version: int) -> list[RunbookIssue]:
@@ -941,9 +1032,10 @@ def t_publish(doc: Any, number: int, *, actor: str, now: str, expected_hash: str
     ``expected_hash`` names other text than the stored version (``runbook_conflict``),
     when a second approver is required and the publisher wrote any of the version
     (``runbook_distinct_approver``, :func:`version_editors`), and when the version has
-    any validation issue (``runbook_invalid``, ``runbook_prompt_budget``): only valid,
-    reviewed text is ever trusted (#9). The previous live version becomes
-    ``superseded``; a retired one is superseded too (publishing un-retires the
+    any validation issue (``runbook_invalid``): only valid, reviewed text is ever
+    trusted (#9). A version over the investigator guidance limit can be published
+    (Round 17): people run it, and the investigator is not given it (``over_budget``).
+    The previous live version becomes ``superseded``; a retired one is superseded too (publishing un-retires the
     runbook). Publishing counts as a review: the next review falls due
     ``review_every_days`` from now."""
     version = _require_version(doc, number)

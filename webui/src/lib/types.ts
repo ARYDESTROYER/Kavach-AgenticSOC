@@ -34,6 +34,11 @@ export interface AuthUser {
   must_change_password?: boolean;
   /** Wave 2 (MFA): whether this account has a second factor enrolled. */
   mfa_enabled?: boolean;
+  /**
+   * Round 17: how many digits an authenticator code has (the `mfa.digits` setting, 6 to
+   * 8), on the signed-in GET /api/auth/me user, so the fresh sign-in code entry matches it.
+   */
+  mfa_digits?: number;
   // ---- Round-2 Wave 2: self-service profile fields (all additive, defaulted). //
   // Every value here is operator/user-entered → render as PLAIN text (#9). The
   // backend `User.public()` projection NEVER includes password_hash/mfa_secret.
@@ -335,6 +340,8 @@ export interface LoginResult {
   mfa_enrollment_required?: boolean;
   /** A short-lived half-auth token to exchange at /api/auth/mfa/verify. */
   pending_token?: string;
+  /** Round 17: with `requires_mfa`, how many digits the authenticator code has (6 to 8). */
+  mfa_digits?: number;
   /** Round 12: whether this sign-in was remembered (persistent, bounded cookie). */
   remembered?: boolean;
   /** Why a remember request was or was not granted. */
@@ -1451,9 +1458,9 @@ export interface CaseLifecycleParams {
   status?: CaseStatus | null;
   /**
    * Round 14 (SPEC §4.10.15, D34): the bulk dialog's one shared reason for closing
-   * cases whose active runbook still has required steps open (1 to 500 characters;
-   * whitespace collapses and a blank reason is absent). Optional: a bulk close never
-   * fails an item for open steps.
+   * cases whose active runbook still has required steps open (1 to 5,000 characters
+   * since Round 17; whitespace collapses and a blank reason is absent). Optional: a bulk
+   * close never fails an item for open steps.
    */
   open_steps_reason?: string | null;
 }
@@ -2839,8 +2846,9 @@ export interface CaseActionInput {
   level?: number;
   /**
    * Round 14 (SPEC §4.10.15, D34): why a person closes with required runbook steps
-   * still open (at most 500 characters, audited on `case.closed_with_open_steps`). The
-   * server collapses runs of whitespace and treats a blank reason as absent. Also a
+   * still open (at most 5,000 characters since Round 17, audited on
+   * `case.closed_with_open_steps`). The server collapses runs of whitespace and treats a
+   * blank reason as absent. Also a
    * `case_lifecycle` job param ({@link CaseLifecycleParams}), where one shared reason
    * covers the whole bulk close.
    */

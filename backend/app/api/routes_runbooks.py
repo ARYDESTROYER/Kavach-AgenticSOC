@@ -51,7 +51,9 @@ from ..audit.write import AuditUnavailableError, audited_write
 from ..constants import ActionType
 from ..engine import runbook_catalog as catalog
 from ..engine.runbook_catalog import CatalogError
+from ..engine import runbook_trial as RT
 from ..engine.runbook_model import builtin_runbook, valid_runbook_id
+from ..config import RUNBOOK_GUIDANCE_CHARS_MAX, RUNBOOK_GUIDANCE_CHARS_MIN, runbook_guidance_budget
 from ..models import (
     RUNBOOK_STEP_MAX_REASON_CHARS,
     AuditTarget,
@@ -363,7 +365,7 @@ def _target(runbook_id: str, label: str = "") -> AuditTarget:
 
 
 def _check_document(planned: Any) -> None:
-    """The storage bounds a write would hit (100 versions, 2 MiB, the stored-document
+    """The storage bounds a write would hit (100 versions, 20 MiB, the stored-document
     invariants), checked as a pre-check so a refusal writes no audit row (SPEC §3.6)."""
     import json
 
@@ -405,16 +407,49 @@ async def _check_room(state: AppState, viewer: _Viewer) -> None:
         raise _http(_store_error(RunbookLimitReached("runbooks")))  # type: ignore[arg-type]
 
 
+async def _running_trial(state: AppState, runbook_id: str) -> Any:
+    """The runbook's running trial (after the self-healing end), or None. Read as a
+    pre-check, so it writes no audit row."""
+    from . import routes_runbook_trials as trials
+
+    if builtin_runbook(runbook_id) is not None or not valid_runbook_id(runbook_id, "operator"):
+        return None
+    record = await _record(state, runbook_id)
+    if record is None:
+        return None
+    return await trials.active_trial_for(state, runbook_id, record)
+
+
+async def _trial_guard(state: AppState, runbook_id: str, record: StoredRunbookRecord) -> None:
+    """Round 17: the version in trial must not change, so a draft save or discard is
+    refused while a trial runs (``409 runbook_trial_active``); the Console offers "Stop
+    trial and edit". A pre-check: the refusal writes no audit row."""
+    from . import routes_runbook_trials as trials
+
+    if await trials.active_trial_for(state, runbook_id, record) is not None:
+        raise HTTPException(status_code=409, detail={
+            "code": RT.TRIAL_ACTIVE_CODE,
+            "message": "This version is in trial. Stop the trial to edit it.",
+        })
+
+
 # --------------------------------------------------------------------------- #
 # Reads shared by routes.
 # --------------------------------------------------------------------------- #
+def _library(state: AppState) -> Any:
+    """The library the reads use: the real one, plus the Demo-only runbooks while Demo
+    Mode is on (Round 17, critique 5: the Demo trial's runbook). Writes always use
+    ``state.runbook_library``, which refuses them in Demo Mode."""
+    return getattr(state, "runbook_library_view", None) or state.runbook_library
+
+
 async def _record(state: AppState, runbook_id: str) -> StoredRunbookRecord | None:
     """The stored operator runbook, or ``None``. An id outside the operator grammar
     (or a reserved one) can name no stored runbook, so it is never looked up."""
     if not valid_runbook_id(runbook_id, "operator"):
         return None
     try:
-        return await state.runbook_library.get(runbook_id)
+        return await _library(state).get(runbook_id)
     except (RunbookStoreError, RunbookNotFound) as exc:
         err = _store_error(exc)
         if err is None:
@@ -468,25 +503,49 @@ async def _detail(state: AppState, viewer: _Viewer, runbook_id: str,
     """One runbook's detail as ``viewer`` may see it (a built-in or an operator
     runbook); ``404 runbook_not_found`` when nothing of it is visible. The run figures
     are read only once the runbook is known to be visible."""
+    from . import routes_runbook_trials as trials
+
+    budget = _guidance_budget(state)
     item = builtin_runbook(runbook_id)
     if item is not None:
-        snap = await catalog.snapshot(state.runbook_library)
+        snap = await catalog.snapshot(_library(state))
         runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
-        return catalog.builtin_detail(
+        out = catalog.builtin_detail(
             item, replaced_by=snap.replaced_by.get(item.id), runs_30d=runs_30d, open_runs=open_runs,
         )
-    if record is None:
-        record = await _require_record(state, runbook_id)
-    if catalog.summary_from_row(_row(record), can_see_unpublished=viewer.can_see_unpublished) is None:
-        raise _http(catalog.not_found(runbook_id))
-    runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
-    try:
-        return catalog.operator_detail(
-            record.runbook, record.revision, can_see_unpublished=viewer.can_see_unpublished,
-            runs_30d=runs_30d, open_runs=open_runs,
-        )
-    except CatalogError as err:
-        raise _http(err) from err
+    else:
+        if record is None:
+            record = await _require_record(state, runbook_id)
+        if catalog.summary_from_row(_row(record), can_see_unpublished=viewer.can_see_unpublished) is None:
+            raise _http(catalog.not_found(runbook_id))
+        runs_30d, open_runs = await _run_figures(state, viewer, runbook_id)
+        # Round 17: the runbook's running trial (after the self-healing end), shown as
+        # the viewer may see it (critique 14).
+        trial = await trials.active_trial_for(state, runbook_id, record)
+        try:
+            out = catalog.operator_detail(
+                record.runbook, record.revision, can_see_unpublished=viewer.can_see_unpublished,
+                runs_30d=runs_30d, open_runs=open_runs,
+                trial=RT.summary_of(trial) if trial is not None else None,
+                can_read_cases=viewer.sees_case_figures,
+            )
+        except CatalogError as err:
+            raise _http(err) from err
+        if trial is None and viewer.can_publish:
+            # E3: whether the working version can start a trial, and why not, so the
+            # Console explains a refusal before the click.
+            out.trial_eligibility = trials.eligibility_for(state, record, runbook_id)
+    if item is not None and viewer.can_publish:
+        out.trial_eligibility = trials.eligibility_for(state, None, runbook_id)
+    # Round 17: the limit in force, so every reader's meter and flag use it.
+    out.prompt_budget = budget
+    # A fallback (Applies when: always) is never given to the investigator at any
+    # length, so its length is never the reason and it is never flagged.
+    out.summary.over_guidance_budget = (
+        out.live is not None and not out.live.definition.applies_when.always
+        and int(out.live.prompt_chars) > budget
+    )
+    return out
 
 
 def _visible_version(doc: Any, number: int, viewer: _Viewer) -> RunbookVersionDoc:
@@ -574,6 +633,7 @@ async def _transition(
     extra_changes: Callable[[Any, Any], list[dict[str, Any]]] | None = None,
     tool_input: dict[str, Any] | Callable[[Any, Any], dict[str, Any]] | None = None,
     reproject: bool = False,
+    after: Callable[[], Awaitable[None]] | None = None,
 ) -> RunbookDetail:
     """One governance transition: pre-checks (no row), the action row, the strict
     compare-and-set write, then the viewer's detail of the result. ``tool_input`` may
@@ -610,6 +670,9 @@ async def _transition(
         result_summary=summary(planned), tool_input=inputs,
         reproject=_reproject_ids(record.runbook) if reproject else None,
     )
+    if after is not None:
+        # Round 17: what the change ends (a running trial), before the detail is read.
+        await after()
     return await _detail(state, viewer, runbook_id, updated)
 
 
@@ -631,6 +694,32 @@ def _review_default(state: AppState) -> int:
     return int(getattr(getattr(state.prefs, "runbooks", None), "review_every_days_default", 180) or 180)
 
 
+def _guidance_budget(state: AppState) -> int:
+    """The investigator guidance limit in force (``runbooks.investigator_guidance_max_chars``,
+    Round 17), read at run time from the settings the active pipeline runs on
+    (``execution_prefs``: the real settings, or while Demo Mode is on the Demo sandbox's,
+    whose ``runbooks`` block is always the live real one, ``DemoStack._demo_prefs``), so
+    the library, the runbook page and the investigator that runs agree."""
+    prefs = getattr(state, "execution_prefs", None)
+    return runbook_guidance_budget(prefs if prefs is not None else getattr(state, "prefs", None))
+
+
+async def _live_prompt_chars(state: AppState) -> tuple[dict[str, int], frozenset[str]]:
+    """Each Published operator runbook's live investigator rendering length, and the ids
+    whose live version is a fallback (Applies when: always, never given to the
+    investigator, so never flagged for its length), from the store's cached published
+    catalog (one read per library change). Fail-soft: an unreadable library gives
+    nothing, so the rows carry no length and no flag."""
+    try:
+        published = await state.runbook_library.published_catalog()
+    except Exception as exc:  # noqa: BLE001 - the flags degrade alone
+        logger.warning("runbook guidance lengths not read: %s", exc)
+        return {}, frozenset()
+    chars = {item.runbook.id: int(item.live.prompt_chars) for item in published}
+    fallback = frozenset(item.runbook.id for item in published if item.live.definition.applies_when.always)
+    return chars, fallback
+
+
 # --------------------------------------------------------------------------- #
 # Library (fixed paths first).
 # --------------------------------------------------------------------------- #
@@ -638,21 +727,29 @@ def _review_default(state: AppState) -> int:
 async def list_runbooks(
     request: Request,
     q: str = Query("", max_length=200, description="Search the id, title, summary and rule chips."),
-    state_filter: Literal["draft", "in_review", "published", "retired"] | None = Query(None, alias="state"),
+    state_filter: Literal["draft", "in_review", "trial", "published", "retired"] | None = Query(None, alias="state"),
     origin: Literal["builtin", "operator", "imported"] | None = Query(None),
     show_replaced: bool = Query(False, description="Also list built-ins a Published copy replaces."),
     shape: Literal["v1"] | None = Query(None, description="v1: the old runbook shape, for one release."),
+    guidance_budget: int | None = Query(
+        None, ge=RUNBOOK_GUIDANCE_CHARS_MIN, le=RUNBOOK_GUIDANCE_CHARS_MAX,
+        description="Count the Published runbooks over this investigator guidance limit instead of "
+                    "the one in force (the Settings preview); the rows keep the limit in force.",
+    ),
     state: AppState = Depends(get_state),
     _=Depends(require_permission("runbooks", "read")),
 ) -> Any:
     """The runbook library: every built-in and operator runbook the caller may see.
     ``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape
-    (Published runbooks only) with deprecation headers."""
+    (Published runbooks only) with deprecation headers. Each Published row carries its
+    investigator rendering length and whether it is over the investigator guidance
+    limit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks
+    over that limit, or over ``guidance_budget`` when one is given."""
     if shape == "v1":
         return await _v1_list(state)
     viewer = await _viewer(state, request)
     try:
-        snap = await catalog.snapshot(state.runbook_library)
+        snap = await catalog.snapshot(_library(state))
     except (RunbookStoreError, RunbookNotFound) as exc:
         await _raise(state, viewer, "", exc)
         raise AssertionError("unreachable")  # pragma: no cover
@@ -661,14 +758,27 @@ async def list_runbooks(
     except Exception as exc:  # noqa: BLE001 - the intro degrades alone
         logger.warning("runbook migration notice not read: %s", exc)
         notice = None
+    from . import routes_runbook_trials as trials
+
     library = catalog.library(
         snap,
         can_see_unpublished=viewer.can_see_unpublished,
         runs_30d=await _runs_30d(state, viewer),
         q=q, state=state_filter, origin=origin, show_replaced=show_replaced,
         migration=notice,
+        # Round 17: each running trial's chip (``state`` reads ``trial`` without a live
+        # version); the filter ``state=trial`` lists them.
+        trials=await trials.trial_summaries(state),
+        can_read_cases=viewer.sees_case_figures,
     )
     library.migrated_procedures = await _migrated_procedures(state, snap, viewer)
+    budget = _guidance_budget(state)
+    live_chars, fallback_ids = await _live_prompt_chars(state)
+    catalog.apply_guidance_budget(library.runbooks, live_chars, budget, fallback_ids)
+    library.prompt_budget = budget
+    library.over_guidance_budget = catalog.guidance_over_budget(
+        snap, live_chars, guidance_budget if guidance_budget is not None else budget, fallback_ids,
+    )
     return library
 
 
@@ -762,7 +872,8 @@ async def validate_runbook_route(
         raise _http(err) from err
     origin = catalog.validation_origin(parsed.definition)
     return catalog.validation(parsed.definition, parsed.parse_issues, origin=origin,
-                              version=parsed.version if origin == "builtin" else None)
+                              version=parsed.version if origin == "builtin" else None,
+                              prompt_budget=_guidance_budget(state))
 
 
 @router.post("/runbooks/match-preview", response_model=MatchPreview,
@@ -1022,6 +1133,7 @@ async def save_runbook_draft(
         await _raise(state, viewer, runbook_id, CatalogError(
             409, "runbook_conflict", "Someone else changed this draft. Reload it to see their changes.",
             revision=record.revision))
+    await _trial_guard(state, runbook_id, record)
     now, actor = iso_now(), _actor(request)
     try:
         parsed = catalog.definition_from_body(body.definition, body.source)
@@ -1089,6 +1201,7 @@ async def discard_runbook_draft(
         await _raise(state, viewer, runbook_id, CatalogError(
             409, "runbook_conflict", "Someone else changed this runbook. Reload it to see their changes.",
             revision=record.revision))
+    await _trial_guard(state, runbook_id, record)
     now, actor = iso_now(), _actor(request)
     try:
         remaining, removed = catalog.t_discard_draft(record.runbook.model_copy(deep=True), actor=actor, now=now)
@@ -1198,16 +1311,58 @@ async def publish_runbook(
     guidance and starts matching cases. The body names the revision (and the
     version's content hash) the publisher reviewed, so text changed since is never
     published unseen (``409 runbook_conflict``). Fresh sign-in is not required."""
+    from . import routes_runbook_trials as trials
+
     viewer = await _viewer(state, request)
     actor = _actor(request)
     distinct = bool(getattr(getattr(state.prefs, "runbooks", None), "require_distinct_approver", False))
-    return await _transition(
+    # Round 17 (D8): publishing from a trial is advisory, never a hard gate. The trial's
+    # evidence is recorded on the publish row, and a reason is required when the reading
+    # is "Not enough evidence yet" or "Trial behind". Pre-checks: a refusal writes no row.
+    # A caller under row-level data scope cannot read the trial (its routes answer 409
+    # runbook_scope_unsupported), so it always gives a reason and the refusal never
+    # names the reading.
+    trial, evidence = None, None
+    override = (body.trial_override_reason or "").strip() or None
+    if builtin_runbook(runbook_id) is None and valid_runbook_id(runbook_id, "operator"):
+        _demo_guard(state)
+        record = await _require_record(state, runbook_id)
+        trial = await trials.active_trial_for(state, runbook_id, record)
+        if trial is not None and int(trial.version) != int(body.version):
+            trial = None
+        if trial is None and bool(getattr(getattr(getattr(state.prefs, "runbooks", None), "trial", None),
+                                           "require_trial_before_publish", False)):
+            raise HTTPException(status_code=409, detail={
+                "code": RT.TRIAL_REQUIRED_CODE,
+                "message": "Settings require a trial before an operator runbook is published. Start a trial "
+                           "of this version first.",
+            })
+        if trial is not None:
+            try:
+                evidence = await trials.trial_evidence(state, trial)
+            except Exception as exc:  # noqa: BLE001 - an unreadable trial asks for a reason
+                logger.warning("runbook trial evidence not read for %s: %s", runbook_id[:80], exc)
+                evidence = {"trial_id": trial.trial_id, "version": trial.version, "reading": "not_enough_evidence"}
+            if viewer.scoped and not override:
+                raise HTTPException(status_code=422, detail={
+                    "code": RT.TRIAL_REASON_REQUIRED_CODE,
+                    "message": "Trial figures are hidden while row-level data scope is on. Give a reason "
+                               "to publish from the trial.",
+                })
+            if evidence.get("reading") in ("not_enough_evidence", "trial_behind") and not override:
+                raise HTTPException(status_code=422, detail={
+                    "code": RT.TRIAL_REASON_REQUIRED_CODE,
+                    "message": "The trial does not support publishing yet. Give a reason to publish anyway.",
+                    "reading": evidence.get("reading"),
+                })
+    trial_input = ({**(evidence or {}), "override_reason": override} if trial is not None else None)
+    detail = await _transition(
         state, request, viewer, runbook_id, action="runbook.published",
         expected_revision=body.expected_revision,
         apply=lambda doc, now: catalog.t_publish(
             doc, body.version, actor=actor, now=now, expected_hash=body.content_hash,
             require_distinct_approver=distinct),
-        summary=lambda doc: f"Published version {body.version:,}.",
+        summary=lambda doc: f"Published version {body.version:,}" + (" from its trial." if trial else "."),
         extra_changes=lambda before, after: [c for c in [
             catalog.audit_change("live content_hash", _live_hash(before), _live_hash(after)),
             catalog.audit_change("last_reviewed_by", before.last_reviewed_by, after.last_reviewed_by)] if c],
@@ -1216,9 +1371,15 @@ async def publish_runbook(
         tool_input=lambda _before, after: {
             "version": body.version, "content_hash": _live_hash(after), "reviewed_hash": body.content_hash,
             "distinct_approver": distinct,
+            **({"trial": trial_input} if trial_input is not None else {}),
         },
         reproject=True,
+        after=(
+            (lambda: trials.end_trial(state, runbook_id, trial, reason="published", actor=actor, note=override))
+            if trial is not None else None
+        ),
     )
+    return detail
 
 
 def _live_hash(doc: Any) -> str | None:
@@ -1237,16 +1398,26 @@ async def reject_runbook(
 ) -> RunbookDetail:
     """Send a version in review back to draft with a reason (required: a missing or
     blank one answers ``422 runbook_invalid`` before any audit row)."""
+    from . import routes_runbook_trials as trials
+
     viewer = await _viewer(state, request)
     actor = _actor(request)
-    return await _transition(
+    trial = await _running_trial(state, runbook_id)
+    detail = await _transition(
         state, request, viewer, runbook_id, action="runbook.rejected",
         expected_revision=body.expected_revision,
         apply=lambda doc, now: catalog.t_reject(doc, body.version, body.reason, actor=actor, now=now),
         summary=lambda _doc: f"Sent version {body.version:,} back to draft.",
         extra_changes=lambda _b, _a: [c for c in [catalog.audit_change("review_note", None, body.reason)] if c],
-        tool_input={"version": body.version},
+        tool_input={"version": body.version, **({"trial_id": trial.trial_id} if trial is not None else {})},
+        # Round 17: sending the trialled version back ends its trial (recorded in the
+        # trial history, not as a second audit row).
+        after=(
+            (lambda: trials.end_trial(state, runbook_id, trial, reason="sent_back", actor=actor, note=body.reason))
+            if trial is not None else None
+        ),
     )
+    return detail
 
 
 @router.post("/runbooks/{runbook_id}/retire", response_model=RunbookDetail)
@@ -1259,15 +1430,31 @@ async def retire_runbook(
 ) -> RunbookDetail:
     """Retire the live version: the runbook stops matching and stops guiding the
     investigator; runs that use it keep working."""
+    from . import routes_runbook_trials as trials
+
     viewer = await _viewer(state, request)
     actor = _actor(request)
-    return await _transition(
+    trial = await _running_trial(state, runbook_id)
+    if trial is not None and not viewer.can_publish:
+        # Retiring ends the running trial, which only a publisher may stop (critique 23c).
+        raise HTTPException(status_code=403, detail={
+            "code": trials.TRIAL_RETIRE_CODE,
+            "message": "A trial is running on this runbook. Retiring it ends the trial, which needs "
+                       "permission to publish runbooks.",
+        })
+    detail = await _transition(
         state, request, viewer, runbook_id, action="runbook.retired",
         expected_revision=body.expected_revision if body is not None else None,
         apply=lambda doc, now: catalog.t_retire(doc, actor=actor, now=now),
         summary=lambda _doc: "Retired the runbook.",
+        tool_input={"trial_id": trial.trial_id} if trial is not None else None,
         reproject=True,
+        after=(
+            (lambda: trials.end_trial(state, runbook_id, trial, reason="retired", actor=actor))
+            if trial is not None else None
+        ),
     )
+    return detail
 
 
 @router.post("/runbooks/{runbook_id}/restore", response_model=RunbookDetail)

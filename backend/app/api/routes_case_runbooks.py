@@ -188,13 +188,14 @@ async def runbook_progress(
     gate = asyncio.Semaphore(PROGRESS_READ_CONCURRENCY)
 
     async def one(case_id: str) -> tuple[str, RunbookProgress | None]:
+        # Round 17: from the case's compact progress summary, never its run document
+        # (up to 10 MiB); a case with no summary yet is read once and gets one.
         async with gate:
             try:
-                case_runs = await store.get(case_id)
+                return case_id, await store.read_progress(case_id)
             except Exception as exc:  # noqa: BLE001 (a chip is advisory)
                 logger.info("runbook progress for %s unavailable: %s", case_id[:80], exc)
                 return case_id, None
-        return case_id, runs_engine.case_progress(case_runs.runs)
 
     out: dict[str, RunbookProgress] = {}
     for case_id, progress in await asyncio.gather(*(one(cid) for cid in ids)):

@@ -69,7 +69,7 @@ yet. It works only while no account exists and setup is not complete: the moment
 first administrator exists, it locks itself.
 
 <figure markdown="span">
-[![First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](../assets/screenshots/install-01-create-admin.webp) ](../assets/screenshots/install-01-create-admin.webp)
+[![First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](../assets/screenshots/install-01-create-admin.webp) ](../assets/screenshots/install-01-create-admin.webp)
 <figcaption>Create your admin account, on a fresh install.</figcaption>
 </figure>
 
@@ -94,7 +94,7 @@ account. Select **Turn on two-factor** to enroll an authenticator app now, or
 **Settings → Account → Security & two-factor**.
 
 <figure markdown="span">
-[![Secure your account screen offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](../assets/screenshots/install-01b-secure-account.webp) ](../assets/screenshots/install-01b-secure-account.webp)
+[![Secure your account screen on the white sign-in panel offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](../assets/screenshots/install-01b-secure-account.webp) ](../assets/screenshots/install-01b-secure-account.webp)
 <figcaption>The optional second-factor offer after the account is created.</figcaption>
 </figure>
 
@@ -106,7 +106,7 @@ you it says "Welcome back". When single sign-on is set up, a **Sign in with** bu
 each provider follows Continue.
 
 <figure markdown="span">
-[![Sign-in screen titled Sign in to Agentic SOC with the username soc-admin entered and the Continue button.](../assets/screenshots/install-02a-sign-in-username.webp) ](../assets/screenshots/install-02a-sign-in-username.webp)
+[![Sign-in screen titled Sign in to Agentic SOC on a white panel framed by soft grey tiles, with the username soc-admin entered and the dark teal Continue button.](../assets/screenshots/install-02a-sign-in-username.webp) ](../assets/screenshots/install-02a-sign-in-username.webp)
 <figcaption>Sign-in, step 1: the username.</figcaption>
 </figure>
 
@@ -125,17 +125,32 @@ a few minutes, then try again." The page never shows the server's own error text
 you select a button before filling its field, the page says what is missing under the
 field, for example "Enter the 6-digit code." or "Enter a new password."
 
-With two-factor sign-in, type or paste the six-digit code; it is checked as soon as the
-last digit is in, and a wrong code reads "That code is not correct. Try again." Ten
-wrong codes in a row lock second-factor checks for the account for a while (see
-[Authentication](../administration/authentication.md#sessions)). If single sign-on
+With two-factor sign-in, the next step is **Enter your code** (badge 1 below): open your
+authenticator app and type or paste the code into the boxes, six unless your
+administrator set a longer code (a pasted code with a space or a dash works too). It is checked as soon as the last digit is in, and a
+wrong code reads "That code is not correct. Try again." under the boxes, which empty for
+the next try. **Verify and continue** sends only a whole code: with fewer digits than the
+code has it says, for example, "Enter the 6-digit code." and spends no attempt. Without your app, select **Use a
+recovery code instead** (badge 2) and enter one of the recovery codes you saved, in the
+form `XXXX-XXXX`; **Change account** (badge 3), beside "Signing in as" and your name,
+returns to the username step. Ten wrong codes in a row lock second-factor checks for the
+account for a while (see
+[Authentication](../administration/authentication.md#sessions)).
+
+<figure markdown="span">
+[![Enter your code step for analyst-1: six code boxes in two groups of three with the first three digits typed and the caret in the fourth box, the dark teal Verify and continue button, the Use a recovery code instead link and Change account.](../assets/screenshots/sign-in-code-step.webp) ](../assets/screenshots/sign-in-code-step.webp)
+<figcaption>Sign-in with two-factor: the Enter your code step.</figcaption>
+</figure>
+
+If single sign-on
 fails, the page says in one short sentence what went wrong. An account that an
 administrator created or reset asks you to **Set a new password** before anything else;
 it needs at least 8 characters, not counting spaces at either end. An account that must
 use two-factor authentication but has none yet shows **Set up two-factor authentication**:
 scan the QR code (or type the secret shown under it), save the recovery codes and tick
-**I have saved my recovery codes somewhere safe**, then enter the 6-digit code and select
-**Verify and sign in**.
+**I have saved my recovery codes somewhere safe**, then enter the code from the app in the
+boxes, six digits unless your administrator set a longer code (it is checked as soon as it
+is complete) or select **Verify and sign in**.
 The three buttons in the top right corner set the sign-in page to the default theme,
 light or dark.
 
@@ -145,7 +160,7 @@ it again from **Communication → What's new**, and **Show What's new after upda
 **Settings → Account → Appearance** turns it off.
 
 <figure markdown="span">
-[![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the Sign in button.](../assets/screenshots/install-02-sign-in.webp) ](../assets/screenshots/install-02-sign-in.webp)
+[![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the dark teal Sign in button.](../assets/screenshots/install-02-sign-in.webp) ](../assets/screenshots/install-02-sign-in.webp)
 <figcaption>Sign-in, step 2: the password and Remember me.</figcaption>
 </figure>
 

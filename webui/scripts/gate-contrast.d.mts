@@ -34,6 +34,10 @@ export const PANEL_TEXT_AXES: string[];
 export const PANEL_MUTED_TEXT_AXES: string[];
 /** The floor for the panel against the canvas. */
 export const PANEL_SEPARATION: number;
+/** Round 17: the provenance icon tokens measured on the panel and its hovered row (3:1). */
+export const PANEL_ICON_AXES: string[];
+/** Round 17 review: the text tokens the case's side sheets draw flat on `--card` (4.5:1). */
+export const SHEET_TEXT_AXES: string[];
 /** The floor for the panel's muted step against the panel. */
 export const PANEL_MUTED_SEPARATION: number;
 /** The floor for the in-panel hover (and the selected wash) against the panel. */
@@ -42,8 +46,12 @@ export const PANEL_HOVER_SEPARATION: number;
 export const PANEL_STEP_SEPARATION: number;
 /** The alpha of the KPI tiles' hover wash (`hover:bg-accent/30`). */
 export const KPI_HOVER_WASH_ALPHA: number;
-/** Text tokens measured on the canvas the sign-in page sits on. */
+/** The rule that holds the sign-in page's identity canvas tokens. */
+export const SIGN_IN_SCOPE: string;
+/** Text tokens measured on the sign-in page's slab and canvas. */
 export const SIGN_IN_TEXT_AXES: string[];
+/** The surfaces the sign-in text is measured on. */
+export const SIGN_IN_SURFACES: Array<{ name: string; token: string }>;
 /** The sign-in page's field edges and focus ring, with the surface each is measured on. */
 export const SIGN_IN_NON_TEXT_AXES: Array<{ name: string; fg: string; bg: string }>;
 /** The ink a selected tab or pressed tile raises its muted text to. */

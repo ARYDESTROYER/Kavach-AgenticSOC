@@ -74,7 +74,9 @@ from ..models import (
     RUNBOOK_LOOKUP_TABLE_MAX_CELL_CHARS,
     RUNBOOK_LOOKUP_TABLE_MAX_COLUMNS,
     RUNBOOK_LOOKUP_TABLE_MAX_ROWS,
+    RUNBOOK_MAX_STEPS,
     RUNBOOK_STEP_MAX_EVIDENCE,
+    RUNBOOK_STEP_MAX_REASON_CHARS,
     RUNBOOK_SYSTEM_RUNNER,
     AuditChange,
     AuditTarget,
@@ -1554,7 +1556,7 @@ def _apply_step_update(
             if target_state.status != "todo":
                 continue
             target_state.status = "not_applicable"
-            target_state.reason = skipped_reason[:500]
+            target_state.reason = skipped_reason[:RUNBOOK_STEP_MAX_REASON_CHARS]
             target_state.completed_at = now
             target_state.completed_by = actor
             target_state.revision += 1
@@ -1621,7 +1623,7 @@ def _apply_step_update(
                 st.completed_by = None
                 _mark_started(st, now)
             st.status = target
-            st.reason = reason[:500]
+            st.reason = reason[:RUNBOOK_STEP_MAX_REASON_CHARS]
         elif target == "in_progress":
             if st.status in _FINISHED_STEP:
                 raise _step_error("Reopen the step first.")
@@ -1653,7 +1655,7 @@ def _apply_step_update(
             raise _step_error("Give a reason.")
         if reason != st.reason:
             changes.append(AuditChange(field=f"{path}.reason", before=_audit_text(st.reason), after=_audit_text(reason)))
-            st.reason = reason[:500]
+            st.reason = reason[:RUNBOOK_STEP_MAX_REASON_CHARS]
 
     # Whatever moved the step (a status, a decision or a recorded action), the row
     # names the status and the approval with their before and after (§4.10.15): a
@@ -1924,7 +1926,7 @@ async def abandon_run(
         if run.status == "completed":
             raise _state_error("A completed runbook cannot be abandoned.")
         run.status = "abandoned"
-        run.abandoned_reason = clean[:500]
+        run.abandoned_reason = clean[:RUNBOOK_STEP_MAX_REASON_CHARS]
         run.revision += 1
         return runs, None
 
@@ -1932,7 +1934,7 @@ async def abandon_run(
         stack, case=case, action="run.abandoned", actor=actor, actor_type="human", context=context,
         change=change, result_summary="Runbook abandoned.",
         changes=[AuditChange(field="status", before="active", after="abandoned")],
-        tool_input={"run_id": run_id, "reason": clean[:500]},
+        tool_input={"run_id": run_id, "reason": clean[:RUNBOOK_STEP_MAX_REASON_CHARS]},
         frame_runs=lambda res, cr: [r for r in cr.runs if r.run_id == run_id],
     )
     stored = case_runs.run(run_id)
@@ -1995,7 +1997,7 @@ async def record_closed_with_open_steps(
             ),
             tool_input={
                 "via": via, "reason": reason, "note": note, "required_open": len(steps),
-                "steps": [s.model_dump(mode="json") for s in steps[:40]],
+                "steps": [s.model_dump(mode="json") for s in steps[:RUNBOOK_MAX_STEPS]],
             },
         )
     except Exception as exc:  # noqa: BLE001
@@ -3313,8 +3315,10 @@ async def suggest_runbook(
     pool = pool[:SUGGEST_MAX_CANDIDATES]
     if not pool:
         return RunbookSuggestion(candidate=None)
+    # Whole fields: the prompt cuts each to its share of the prompt and marks the cut
+    # (``agents.prompts.build_runbook_suggest_messages``).
     payload = [{"id": e.id, "title": e.definition.title, "summary": e.definition.summary,
-                "use_when": e.definition.use_when[:300]} for e in pool]
+                "use_when": e.definition.use_when} for e in pool]
     messages = build_runbook_suggest_messages(candidates=payload, case_context=_case_context(case, stack.prefs))
     model_cfg = _model_cfg(stack.prefs)
     if dry_run:

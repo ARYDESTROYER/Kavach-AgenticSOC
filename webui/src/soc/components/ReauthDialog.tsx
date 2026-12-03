@@ -15,10 +15,19 @@
  * export, which changes nothing, says so: "Sign in again to export audit events."),
  * else that it confirms a change. The first gated request names it; requests that
  * ride along on the open prompt do not change it.
+ *
+ * Round 17: for an account with two-factor sign-in the server checks the code too
+ * (a current authenticator code, or a single-use recovery code, under the sign-in
+ * rules), so the dialog asks for it with the one-time code entry (`ReauthCode`, its own
+ * chunk, loaded once the account is known to have two-factor). Without two-factor there
+ * is no code field. A code that cannot be right is named and not sent; each refusal
+ * (`bad_password`, `code_required`, `bad_code`, a lock) shows a fixed sentence.
  */
 import * as React from 'react';
 import { Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { api, ApiError, setReauthHandler, type ReauthGate } from '@/lib/api';
+import { useOptionalAuth } from '@/soc/auth';
+import { retryingLoader } from '@/soc/lazy-retry';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
@@ -35,6 +44,12 @@ import {
 
 type Resolver = (ok: boolean) => void;
 
+// The second-factor field: the one-time code entry, so its own chunk.
+const loadReauthCode = retryingLoader(() => import('@/soc/components/auth/ReauthCode'));
+type ReauthCodeUi = Awaited<ReturnType<typeof loadReauthCode>>;
+const CODE_FIELD_FAILED_TEXT = 'The code field could not load. Reload the page to try again.';
+
+
 export interface ReauthDialogProps {
   /** Register the gate only when auth is enabled (off → no-op, back-compat). */
   active: boolean;
@@ -44,6 +59,19 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
   const [open, setOpen] = React.useState(false);
   const [password, setPassword] = React.useState('');
   const [code, setCode] = React.useState('');
+  const [recovery, setRecovery] = React.useState(false);
+  const [codeError, setCodeError] = React.useState<string | null>(null);
+  // The account has two-factor: the session says so, or the server asked for the code
+  // (a session read before two-factor was turned on). Its code has `mfa.digits` digits.
+  const auth = useOptionalAuth();
+  const accountMfa = Boolean(auth?.mfaEnabled);
+  const digits = auth?.mfaDigits;
+  const [serverAsked, setServerAsked] = React.useState(false);
+  const codeNeeded = accountMfa || serverAsked;
+  // The code field's chunk: undefined while loading, null if it failed to load.
+  const [codeUi, setCodeUi] = React.useState<ReauthCodeUi | null>();
+  const codeRef = React.useRef<HTMLInputElement>(null);
+  const passwordRef = React.useRef<HTMLInputElement>(null);
   const [reveal, setReveal] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -59,11 +87,27 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
     setOpen(false);
     setPassword('');
     setCode('');
+    setRecovery(false);
+    setCodeError(null);
     setReveal(false);
     setError(null);
     setBusy(false);
     for (const resolve of waiters) resolve(ok);
   }, []);
+
+  // Load the code field as soon as the account is known to have two-factor, so it is
+  // there when the dialog opens.
+  React.useEffect(() => {
+    if (!active || !codeNeeded || codeUi !== undefined) return;
+    let live = true;
+    loadReauthCode().then(
+      (mod) => live && setCodeUi(mod),
+      () => live && setCodeUi(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [active, codeNeeded, codeUi]);
 
   React.useEffect(() => {
     if (!active) {
@@ -80,18 +124,52 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
     return () => setReauthHandler(null);
   }, [active]);
 
-  const submit = async () => {
-    if (!password) return;
+  const CodeField = codeUi?.ReauthCodeField;
+  const focusCode = () => window.setTimeout(() => codeRef.current?.focus(), 0);
+  const askCode = (sentence: string) => {
+    setCodeError(sentence);
+    focusCode();
+  };
+
+  const submit = async (typed: string = code) => {
+    if (!password || busy) return;
+    // A code that cannot be right is named and never sent (it would count toward the
+    // account's lock).
+    const problem = codeNeeded && codeUi ? codeUi.codeProblem(recovery, typed, digits) : null;
+    if (problem) return askCode(problem);
     setBusy(true);
     setError(null);
+    setCodeError(null);
     try {
-      await api.auth.reauth(password, code.trim() || undefined);
+      await api.auth.reauth(password, codeNeeded ? typed.trim() || undefined : undefined);
       settle(true);
     } catch (e) {
       setBusy(false);
+      const said =
+        (e instanceof ApiError && (e.body as { detail?: { code?: string; reason?: string } } | undefined)?.detail) ||
+        {};
+      // A missing or wrong code (`code_required`, a session read before two-factor was
+      // turned on; `bad_code`): the field's chunk words it, loaded first if need be.
+      const ui = said.reason?.includes('code')
+        ? codeUi ?? (await loadReauthCode().catch(() => null))
+        : undefined;
+      if (ui !== undefined) {
+        setCodeUi(ui);
+        setServerAsked(true);
+        setCode('');
+        return askCode(ui?.codeRefusalText(said.reason, digits) ?? CODE_FIELD_FAILED_TEXT);
+      }
+      // The account's second-factor lock: a fixed sentence, never the server's text.
       // The api client words a wrong password ("That password is not correct. Try
       // again.", reason `bad_password`); any other failure keeps the server's sentence.
-      setError(e instanceof ApiError && e.message ? e.message : 'Sign-in failed.');
+      setError(
+        said.code === 'mfa_locked'
+          ? 'Too many wrong codes. Wait a few minutes, then try again.'
+          : e instanceof ApiError && e.message
+            ? e.message
+            : 'Sign-in failed.',
+      );
+      if (said.reason === 'bad_password') window.setTimeout(() => passwordRef.current?.focus(), 0);
     }
   };
 
@@ -135,11 +213,13 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
             e.preventDefault();
             void submit();
           }}
+          noValidate
         >
           <div className="space-y-1.5">
             <Label htmlFor="reauth-pass">Password</Label>
             <div className="relative">
               <Input
+                ref={passwordRef}
                 id="reauth-pass"
                 type={reveal ? 'text' : 'password'}
                 className="pr-10"
@@ -162,20 +242,24 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
               </div>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reauth-code">
-              Authentication code <span className="text-muted-foreground">(if enabled)</span>
-            </Label>
-            <Input
-              id="reauth-code"
-              inputMode="numeric"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="one-time-code"
-              placeholder="123456 or a recovery code"
-              disabled={busy}
+          {codeNeeded && CodeField ? (
+            <CodeField
+              recovery={recovery}
+              setRecovery={setRecovery}
+              code={code}
+              setCode={setCode}
+              error={codeError}
+              setError={setCodeError}
+              onComplete={(full) => password && void submit(full)}
+              busy={busy}
+              codeRef={codeRef}
+              length={digits}
             />
-          </div>
+          ) : codeNeeded && codeUi === null ? (
+            <p role="alert" className="text-sm text-critical-text">
+              {CODE_FIELD_FAILED_TEXT}
+            </p>
+          ) : null}
           {error ? (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>

@@ -47,6 +47,11 @@ export interface HistorySheetProps {
   onRestore: (version: number) => Promise<void>;
   /** The control that opened the sheet; focus returns to it when the sheet closes. */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  /**
+   * Round 17: the runbook's trials, newest first, one line each ("Trial of v5 · 3 Nov to 1
+   * Dec · 112 paired cases · Published by you"); none hides the section.
+   */
+  trials?: string[];
 }
 
 /**
@@ -86,9 +91,15 @@ export function HistorySheet({
   restoreBlocked = null,
   onRestore,
   returnFocusRef,
+  trials = [],
 }: HistorySheetProps) {
   const versions = [...detail.versions].sort((a, b) => b.version - a.version);
   const newest = versions[0]?.version ?? null;
+  // Round 17: the version in review that is in a running trial reads In trial, not
+  // "Waiting for review" (the library still stores it as in review).
+  const runningTrial = detail.trial && detail.trial.phase !== 'ended' ? detail.trial : null;
+  const trialOf = (v: { version: number; state: string }) =>
+    !!runningTrial && v.state === 'in_review' && runningTrial.version === v.version;
   const live = detail.summary.live_version;
   const [from, setFrom] = React.useState<number | null>(null);
   const [to, setTo] = React.useState<number | null>(null);
@@ -192,15 +203,17 @@ export function HistorySheet({
               {versions.map((v) => (
                 <li key={v.version} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5" data-version={v.version}>
                   <span className="font-medium tabular-nums text-foreground">v{v.version.toLocaleString()}</span>
-                  <GovernanceBadge state={v.state} />
+                  <GovernanceBadge state={trialOf(v) ? 'trial' : v.state} />
                   <span className="min-w-0 flex-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                     {v.published_by
                       ? `Published by ${who(v.published_by, username)}${v.published_at ? ` on ${formatDay(v.published_at)}` : ''}`
                       : v.state === 'draft'
                         ? 'Not published'
-                        : v.state === 'in_review'
-                          ? 'Waiting for review'
-                          : ''}
+                        : trialOf(v)
+                          ? `In trial${runningTrial?.started_at ? ` since ${formatDay(runningTrial.started_at)}` : ''}`
+                          : v.state === 'in_review'
+                            ? 'Waiting for review'
+                            : ''}
                   </span>
                   {canRestore && v.state !== 'draft' ? (
                     <Button
@@ -234,6 +247,19 @@ export function HistorySheet({
               ))}
             </ol>
           </section>
+
+          {trials.length ? (
+            <section aria-label="Trials" className="space-y-2" data-history-trials="">
+              <h3 className="text-sm font-semibold text-foreground">Trials</h3>
+              <ol className="divide-y divide-border/70 rounded-lg border border-border">
+                {trials.map((line) => (
+                  <li key={line} className="px-3 py-2.5 text-sm text-foreground [overflow-wrap:anywhere]">
+                    {line}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           {versions.length > 1 ? (
             <section aria-label="Compare versions" className="space-y-3">

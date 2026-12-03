@@ -284,8 +284,10 @@ async def test_the_ledger_is_one_opaque_document_of_four_fields() -> None:
     assert set(entry) == {
         "review_id", "case_id", "case_number", "rule", "sampled_at", "day", "score", "state",
         "reviewer", "completed_at", "classification", "agrees", "ai_verdict", "elapsed_ms",
+        "reason",  # Round 17: random or runbook_trial, kept in the ledger only
     }
     assert entry["state"] == "pending" and entry["ai_verdict"] == "FALSE_POSITIVE"
+    assert entry["reason"] == "random"
     loaded = await store.load()
     assert loaded.rev == 1 and loaded.entries[0].case_id == case.case_id
 
@@ -1136,8 +1138,14 @@ async def test_demo_seeds_three_pending_two_agreeing_one_disagreeing(app_state: 
     try:
         ledger = await app_state.auto_close_review.load()
         now = datetime.now(timezone.utc)
-        states = [e.state_at(now, 7) for e in ledger.entries]
-        assert len(ledger.entries) == 6 and states.count("pending") == 3
+        # Round 17: the seeded runbook trial asks for one blind review of its own, kept
+        # apart from the random sample (reason ``runbook_trial``).
+        random_picks = [e for e in ledger.entries if e.reason == "random"]
+        trial_picks = [e for e in ledger.entries if e.reason == "runbook_trial"]
+        assert len(trial_picks) == 1 and trial_picks[0].state_at(now, 7) == "pending"
+        states = [e.state_at(now, 7) for e in random_picks]
+        assert len(random_picks) == 6 and states.count("pending") == 3
+        assert len(ledger.entries) == 7
         done = [e for e in ledger.entries if e.state == "completed"]
         assert sorted(e.agrees for e in done) == [False, True, True]
         assert all(e.reviewer in ("asha.iyer", "farhan.qureshi", "meera.pillai") for e in done)
@@ -1147,7 +1155,7 @@ async def test_demo_seeds_three_pending_two_agreeing_one_disagreeing(app_state: 
             assert grade.origin == "auto_close_review" and is_review_grade(case, grade)
             assert case.status == CaseStatus.CLOSED and case.decision_by == DecisionBy.AGENT
         rows = await app_state.audit.records(limit=5000)
-        assert sum(1 for r in rows if r.get("action") == "case.review_requested") == 6
+        assert sum(1 for r in rows if r.get("action") == "case.review_requested") == 7
         recorded = [r for r in rows if r.get("action") == "case.review_recorded"]
         assert len(recorded) == 3 and all(r["actor_type"] == "human" and r["outcome"] == "success" for r in recorded)
         # The real ledger and the control audit are untouched.
@@ -1228,10 +1236,11 @@ def test_the_review_store_and_engine_never_reach_model_facing_code() -> None:
             assert not name.startswith("app.stores.auto_close_review"), f"{path} imports the review ledger"
     # engine/auto_close_review only from the pipeline, the state, the Demo runtime, its
     # route, and (judgement call, recorded in the WP5 report) the Demo seed that writes
-    # entries as the sampler does.
+    # entries as the sampler does. Round 17: a runbook trial's worker asks for a blind
+    # review of a close it disagrees with (``request_trial_review``, the operator day).
     allowed = {
         "agents/pipeline.py", "state.py", "engine/demo_runtime.py", "api/routes_auto_close_review.py",
-        "engine/demo_generator.py",
+        "engine/demo_generator.py", "engine/runbook_trial_shadow.py",
     }
     for path in _app_files():
         rel = path.relative_to(APP).as_posix()

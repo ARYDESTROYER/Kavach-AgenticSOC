@@ -137,6 +137,14 @@ export function AutoCloseReviewBody({ data }: { data: AutoCloseReviewMetrics }) 
         <p className="text-sm text-muted-foreground" data-testid="review-statement">
           {data.statement}
         </p>
+        {data.trial_requested?.count ? (
+          <p className="text-sm text-muted-foreground" data-testid="review-trial-requested">
+            {/* Round 17: reviews a runbook trial asked for are kept out of the random sample's figures. */}
+            {data.trial_requested.count === 1
+              ? '1 review requested by a runbook trial is not counted here.'
+              : `${fmtNumber(data.trial_requested.count)} reviews requested by runbook trials are not counted here.`}
+          </p>
+        ) : null}
       </div>
       <div className="space-y-1" data-testid="review-missed-threats">
         <div className="flex items-center gap-2 text-sm font-medium text-foreground">

@@ -92,6 +92,13 @@ export interface TriageResponse {
   auto_close_policy?: Record<string, unknown> | null;
   sla?: Record<string, unknown> | null;
   asset_cidr?: Record<string, unknown> | null;
+  /**
+   * Round 17 (the case Summary): the case's MITRE ATT&CK techniques as the threat
+   * context lists them (bundled corpus only, at most eight), and how many it lists in all.
+   * Read defensively (`casedetail/triageReads.ts` `readTriageMitre`).
+   */
+  mitre?: Array<{ id: string; name?: string; tactics?: string[] }> | null;
+  mitre_total?: number | null;
 }
 
 /** GET /api/cases/{id}/triage — the four honest advisory chips. */

@@ -76,8 +76,9 @@ import type { RunbookMetrics } from '@/lib/types-runbooks';
 import { RouterProvider } from '@/soc/router';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import Runbooks, { PAGE_HELP, attachedBy, migrationText, nameLine, recentRunLine, stateText, stepsText } from '../Runbooks';
+import Runbooks, { PAGE_HELP, attachedBy, matchesState, migrationText, nameLine, recentRunLine, stateText, stepsText } from '../Runbooks';
 import { makeSummary } from '@/soc/runbooks/editor/__tests__/fixtures';
+import { PEOPLE_ONLY_GUIDANCE_TEXT } from '@/soc/runbooks/shared/labels';
 
 const LIBRARY = [
   makeSummary({ id: 'brute-force-password-spray', title: 'Brute force and password spray', origin: 'builtin', state: 'published', draft_version: null, live_version: 1 }),
@@ -154,6 +155,62 @@ describe('Runbooks library', () => {
     expect(within(table).getByText('mail_reported_phish')).toHaveAttribute('title', 'mail_reported_phish');
   });
 
+  it('flags a Published runbook too long for the AI investigator, quietly, and no other (Round 17)', async () => {
+    const long = makeSummary({
+      id: 'long-one', title: 'Long one', state: 'published', draft_version: null, live_version: 2,
+      prompt_chars: 7_819, over_guidance_budget: true,
+    });
+    const fits = makeSummary({
+      id: 'fits-one', title: 'Fits one', state: 'published', draft_version: null, live_version: 1,
+      prompt_chars: 2_000, over_guidance_budget: false,
+    });
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, long, fits], migration: null, prompt_budget: 6_000 });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    const flags = within(table).getAllByText(PEOPLE_ONLY_GUIDANCE_TEXT);
+    expect(flags).toHaveLength(1);
+    expect(flags[0].closest('tr')).toHaveTextContent('Long one');
+    // Quiet: secondary text, never an alert or a warning colour.
+    expect(flags[0]).toHaveClass('text-muted-foreground');
+    expect(flags[0].closest('[role="alert"]')).toBeNull();
+    expect(PEOPLE_ONLY_GUIDANCE_TEXT).toBe('Too long for the AI investigator: people only');
+  });
+
+  it('flags it on a phone too, on its own line under the row (Round 17)', async () => {
+    const long = makeSummary({
+      id: 'long-one', title: 'Long one', state: 'published', draft_version: null, live_version: 2,
+      prompt_chars: 7_819, over_guidance_budget: true,
+    });
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, long], migration: null, prompt_budget: 6_000 });
+    const realMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: /max-width:\s*767px/.test(query),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderPage();
+      const list = await screen.findByRole('list', { name: 'Runbooks' });
+      expect(screen.queryByRole('table', { name: 'Runbooks' })).toBeNull();
+      // ListRow places one copy for a phone (under the description) and one for wider
+      // screens; CSS shows one at a time. Both belong to the long runbook's row only.
+      const flags = within(list).getAllByText(PEOPLE_ONLY_GUIDANCE_TEXT);
+      expect(flags.length).toBeGreaterThan(0);
+      for (const flag of flags) {
+        expect(flag.closest('li')).toHaveTextContent('Long one');
+        expect(flag.closest('[data-guidance-flag]')).not.toBeNull();
+      }
+      expect(flags.some((flag) => flag.closest('.sm\\:hidden'))).toBe(true);
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
+  });
+
   it('filters by search and state, and clears back to the full list', async () => {
     renderPage();
     await screen.findByText('Phishing triage');
@@ -172,7 +229,7 @@ describe('Runbooks library', () => {
     const strip = await screen.findByRole('group', { name: 'Runbook figures' });
     await waitFor(() => expect(within(strip).getByText('71%')).toBeInTheDocument());
     expect(within(strip).getByText('52 of 73 human-handled cases')).toBeInTheDocument();
-    expect(within(strip).getByText('1 review due · 1 in review')).toBeInTheDocument();
+    expect(within(strip).getByText('1 review due · 1 in review · 0 in trial')).toBeInTheDocument();
     const rules = screen.getByTestId('rules-without-runbook');
     expect(within(rules).getByText('vpn_auth_failed')).toBeInTheDocument();
     expect(within(rules).getByText('4 cases')).toBeInTheDocument();
@@ -438,6 +495,49 @@ describe('recent runs wording', () => {
     expect(recentRunLine({ status: 'in_progress', attached_actor: 'runbook_selector', duration_minutes: 130 })).toBe('In progress · Agentic SOC · 2h 10m');
     expect(recentRunLine({ status: 'abandoned', attached_actor: '', duration_minutes: null })).toBe('Closed early');
     expect(nameLine(makeSummary({ origin: 'imported', summary: 'Converted.' }))).toBe('Imported · Converted.');
+  });
+});
+
+describe('runbooks in trial (Round 17)', () => {
+  const running = { trial_id: 't-1', version: 2, phase: 'collecting' as const, started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: 31, reading: 'not_enough_evidence' as const };
+  const firstTrial = makeSummary({ id: 'tuned', title: 'Tuned scanner triage', origin: 'operator', state: 'trial', live_version: null, draft_version: null, in_review_version: 2, trial: running });
+  const updateTrial = makeSummary({ id: 'phish-v3', title: 'Phishing v3', origin: 'operator', state: 'published', live_version: 2, draft_version: null, in_review_version: 3, trial: { ...running, trial_id: 't-2', version: 3 } });
+  const ended = makeSummary({ id: 'done', title: 'Done one', origin: 'operator', state: 'published', live_version: 3, draft_version: null, trial: { ...running, trial_id: 't-3', version: 3, phase: 'ended' as const } });
+
+  it('names the state "In trial" with its version, and keeps Published for a published runbook with a trial of its next version', async () => {
+    expect(stateText(firstTrial)).toBe('In trial v2');
+    expect(stateText(updateTrial)).toBe('Published v2');
+    expect(stateText(ended)).toBe('Published v3');
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, firstTrial, updateTrial, ended], migration: null });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    expect(within(table).getByText('In trial v2')).toBeInTheDocument();
+    const chips = table.querySelectorAll('[data-trial-chip]');
+    expect(chips).toHaveLength(1);
+    expect(chips[0].textContent).toBe('v3 in trial');
+    expect(chips[0].closest('tr')).toHaveTextContent('Phishing v3');
+  });
+
+  it('counts under Published only a published runbook trialling its next version, never a first trial', async () => {
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, firstTrial, updateTrial, ended], migration: null });
+    renderPage();
+    const strip = await screen.findByRole('group', { name: 'Runbook figures' });
+    await waitFor(() => expect(within(strip).getByText(/with a version in trial/)).toBeInTheDocument());
+    expect(within(strip).getByText(/1 with a version in trial/)).toBeInTheDocument();
+  });
+
+  it('counts every running trial, a first trial included, under Needs attention (review finding)', async () => {
+    mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, firstTrial, updateTrial, ended], migration: null });
+    renderPage();
+    const strip = await screen.findByRole('group', { name: 'Runbook figures' });
+    await waitFor(() => expect(within(strip).getByText(/2 in trial$/)).toBeInTheDocument());
+  });
+
+  it('lists every runbook with a running trial under the In trial filter, and no ended one', () => {
+    const rows = [...LIBRARY, firstTrial, updateTrial, ended];
+    expect(rows.filter((r) => matchesState(r, 'trial')).map((r) => r.id)).toEqual(['tuned', 'phish-v3']);
+    expect(rows.filter((r) => matchesState(r, 'published')).map((r) => r.id)).toEqual(['brute-force-password-spray', 'phish-v3', 'done']);
+    expect(rows.filter((r) => matchesState(r, 'any'))).toHaveLength(6);
   });
 });
 

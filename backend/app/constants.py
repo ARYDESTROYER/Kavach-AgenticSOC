@@ -334,6 +334,9 @@ RUNBOOK_LIBRARY_DOC_KEY_PREFIX = "rb:"
 RUNBOOK_RUNS_NS = "runbook_runs"
 RUNBOOK_RUNS_CASE_KEY_PREFIX = "case:"
 RUNBOOK_RUNS_LEDGER_KEY_PREFIX = "ledger:"
+#: Round 17: the compact progress summary written beside each case's run document, so
+#: the queue's progress read never loads a whole (up to 10 MiB) run document.
+RUNBOOK_RUNS_PROGRESS_KEY_PREFIX = "progress:"
 
 # Audit actors written by the Round 14 runbook feature (SPEC §4.10.9, §4.10.17). The
 # selector writes the investigator's ``DECISION`` row naming the winning runbook (the
@@ -342,6 +345,38 @@ RUNBOOK_RUNS_LEDGER_KEY_PREFIX = "ledger:"
 # a system actor.
 RUNBOOK_SELECTOR_ACTOR = "runbook_selector"
 RUNBOOK_MIGRATION_ACTOR = "runbook_migration"
+
+# --------------------------------------------------------------------------- #
+# Round 17 RUNBOOK TRIALS. A trial runs a version that is in review in a separate
+# investigation beside the normal one, on the same new cases, and compares what
+# Agentic SOC would do; people then choose to publish it. One new KV namespace, no new
+# index, table or migration (#12); every document holds one opaque canonical-JSON
+# string under a fixed ``runbook_trial_``-prefixed field (the reports-store rule).
+#
+# * ``trial:<runbook_id>``: the current trial and the last 20 ended ones.
+# * ``rec:<trial_id>:<page>``: up to 250 sampled cases a page, pages 0 to 7.
+# * ``day:<slot>``: one operator day of counts (a ring of 120 slots).
+#
+# A trial never writes the live case and never feeds ``case_manager.decide()`` (#3).
+# Every model call of its separate investigations goes through the one gateway and
+# lands on the ``runbook_trial`` usage surface, inside the daily AI budget (#6).
+# --------------------------------------------------------------------------- #
+RUNBOOK_TRIALS_NS = "runbook_trials"
+RUNBOOK_TRIALS_TRIAL_KEY_PREFIX = "trial:"
+RUNBOOK_TRIALS_RECORDS_KEY_PREFIX = "rec:"
+RUNBOOK_TRIALS_DAY_KEY_PREFIX = "day:"
+#: The usage surface of every model and embedding call a trial's separate
+#: investigation makes (the Cost page shows it as "Runbook trial").
+RUNBOOK_TRIAL_LEDGER_SURFACE = "runbook_trial"
+#: The audit actor of a trial's separate investigation (an agent, never a person, so
+#: Team activity never counts it).
+RUNBOOK_TRIAL_ACTOR = "runbook_trial"
+#: Why a case is in the auto-close review queue: the random sample, or a runbook trial
+#: that disagreed with an automatic close (a blind request). Kept in the review ledger
+#: only, never shown to the reviewer.
+REVIEW_REASON_RANDOM = "random"
+REVIEW_REASON_RUNBOOK_TRIAL = "runbook_trial"
+REVIEW_REASONS: tuple[str, ...] = (REVIEW_REASON_RANDOM, REVIEW_REASON_RUNBOOK_TRIAL)
 
 # --------------------------------------------------------------------------- #
 # Round 15 KV namespaces (SPEC §3.4, D5.1, D6.4). Same zero-migration KV pattern as

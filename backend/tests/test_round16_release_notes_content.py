@@ -7,9 +7,10 @@ notes, the way ``test_docs_round15_records.py`` checks the Help Center:
 
 - every ``help`` link with an anchor lands on a heading of its page (the generator
   checks the page only, and the strict Help Center build does not fail on an anchor);
-- the newest update names the tab each changed case shortcut now opens, from the tabs
+- the 0.2.0 update names the tab each changed case shortcut opens, from the tabs
   ``CaseDetail`` renders (SPEC D8: the welcome announces the Alt+2, Alt+4 and Alt+5
-  changes and Chat on Alt+6);
+  changes and Chat on Alt+6), with the first tab under the name 0.2.0 shipped (Round 17
+  renamed it Summary; published notes never change);
 - the 0.1.1 Case Manager line describes the Case Manager, and the other capabilities
   the 0.1 release record lists keep their own words.
 
@@ -114,11 +115,23 @@ def test_every_help_anchor_is_a_heading_of_its_page():
     assert missing == []
 
 
+# The tabs renamed after 0.2.0 shipped, by tab id (`overview` is the Summary tab): the label
+# now and the label 0.2.0 shipped. The 0.2.0 notes are published and never change, so they
+# keep the old name (Round 17 renamed the Brief to Summary).
+LABELS_AS_SHIPPED_IN_0_2_0 = {"overview": ("Summary", "Brief")}
+
+
 def test_the_newest_update_names_the_tab_each_changed_shortcut_opens():
     """SPEC D8: Alt+2, Alt+4 and Alt+5 changed meaning and Chat moved to Alt+6. The
     dialog shows only a highlight's summary, so the summary names the tabs those keys
-    open now, read from the rendered tab triggers."""
-    tabs = _case_tabs()
+    open, read from the rendered tab triggers, each under the label 0.2.0 shipped."""
+    tabs = []
+    for tab_id, tab_label, key in _case_tabs():
+        if tab_id in LABELS_AS_SHIPPED_IN_0_2_0:
+            now, shipped = LABELS_AS_SHIPPED_IN_0_2_0[tab_id]
+            assert tab_label == now, (tab_id, tab_label)
+            tab_label = shipped
+        tabs.append((tab_id, tab_label, key))
     assert len(tabs) == 6
     label = {key: tab_label for _id, tab_label, key in tabs}
     newest = _notes()["0.2.0"]["updates"][0]

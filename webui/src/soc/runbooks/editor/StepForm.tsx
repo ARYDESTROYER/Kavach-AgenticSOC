@@ -69,6 +69,7 @@ import {
   type KindFields,
   type PlacedIssue,
 } from './draft';
+import { Counter, counterHintId } from './Counter';
 import { fieldDomId } from './fieldIds';
 
 /** What each lookup tool reads (the server's `TOOL_RULES`). */
@@ -161,15 +162,6 @@ function ErrorList({ messages }: { messages: string[] }) {
   );
 }
 
-function Counter({ value, max }: { value: string | null | undefined; max: number }) {
-  const length = (value ?? '').length;
-  return (
-    <span className={cn('text-xs tabular-nums', length > max ? 'text-critical-text' : 'text-muted-foreground')}>
-      {length.toLocaleString()} of {max.toLocaleString()}
-    </span>
-  );
-}
-
 export function StepForm({
   defn,
   step,
@@ -243,11 +235,12 @@ export function StepForm({
           label={step.kind === 'check' ? 'Question for the analyst' : 'Title'}
           description={step.kind === 'check' ? 'Write a check as the question it answers.' : undefined}
           error={err('title')}
-          labelAction={<Counter value={step.title} max={RUNBOOK_LIMITS.stepTitle} />}
+          labelAction={<Counter value={step.title} max={RUNBOOK_LIMITS.stepTitle} controlId={id('title')} />}
           required
         >
           <Input
             id={id('title')}
+            aria-describedby={counterHintId(id('title'))}
             value={step.title}
             onChange={(e) => set({ title: e.target.value })}
             onBlur={() => onTouch('title')}
@@ -258,10 +251,11 @@ export function StepForm({
           label="Focus"
           description="Which fields to look at. The investigator reads this line."
           error={err('focus')}
-          labelAction={<Counter value={step.focus} max={RUNBOOK_LIMITS.guidance} />}
+          labelAction={<Counter value={step.focus} max={RUNBOOK_LIMITS.guidance} controlId={id('focus')} />}
         >
           <Input
             id={id('focus')}
+            aria-describedby={counterHintId(id('focus'))}
             value={step.focus ?? ''}
             onChange={(e) => set({ focus: e.target.value || null })}
             onBlur={() => onTouch('focus')}
@@ -270,18 +264,20 @@ export function StepForm({
         </Field>
         {guidancePair ? (
           <div className="grid gap-4 @container md:grid-cols-2">
-            <Field label="Escalate if" error={err('escalate_if')} labelAction={<Counter value={step.escalate_if} max={RUNBOOK_LIMITS.guidance} />}>
+            <Field label="Escalate if" error={err('escalate_if')} labelAction={<Counter value={step.escalate_if} max={RUNBOOK_LIMITS.guidance} controlId={id('escalate_if')} />}>
               <Textarea
                 id={id('escalate_if')}
+                aria-describedby={counterHintId(id('escalate_if'))}
                 rows={2}
                 value={step.escalate_if ?? ''}
                 onChange={(e) => set({ escalate_if: e.target.value || null })}
                 onBlur={() => onTouch('escalate_if')}
               />
             </Field>
-            <Field label="Benign if" error={err('benign_if')} labelAction={<Counter value={step.benign_if} max={RUNBOOK_LIMITS.guidance} />}>
+            <Field label="Benign if" error={err('benign_if')} labelAction={<Counter value={step.benign_if} max={RUNBOOK_LIMITS.guidance} controlId={id('benign_if')} />}>
               <Textarea
                 id={id('benign_if')}
+                aria-describedby={counterHintId(id('benign_if'))}
                 rows={2}
                 value={step.benign_if ?? ''}
                 onChange={(e) => set({ benign_if: e.target.value || null })}
@@ -294,10 +290,11 @@ export function StepForm({
           label="Instructions"
           description="For people only, never part of the investigator prompt. Paragraphs, lists, bold, italics, inline code and https links."
           error={err('instructions')}
-          labelAction={<Counter value={step.instructions} max={RUNBOOK_LIMITS.instructions} />}
+          labelAction={<Counter value={step.instructions} max={RUNBOOK_LIMITS.instructions} controlId={id('instructions')} />}
         >
           <Textarea
             id={id('instructions')}
+            aria-describedby={counterHintId(id('instructions'))}
             rows={4}
             value={step.instructions}
             onChange={(e) => set({ instructions: e.target.value })}

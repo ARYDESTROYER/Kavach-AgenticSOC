@@ -561,6 +561,11 @@ class DemoStack:
             # operator's own template and reset policy, so no Demo surface shows an
             # internal id where a case number belongs.
             "case_id_format": prefs.case_id_format.model_copy(update={"enabled": True}),
+            # Runbook settings are real settings (PUT /api/settings writes them, Demo Mode
+            # or not), so the sandbox follows them live, never a frozen copy in
+            # ``_prefs_override``: the Demo investigator and the library's guidance limit
+            # flag (routes_runbooks._guidance_budget) agree at every moment (Round 17).
+            "runbooks": self._get_prefs().runbooks,
         }
         demo = getattr(prefs, "demo", None)
         force = bool(getattr(demo, "force_capabilities", True)) if demo is not None else True

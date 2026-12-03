@@ -1,11 +1,11 @@
 ---
 title: Known limitations
-description: Release gates and explicit operating constraints for Agentic SOC 0.2.0.
+description: Release gates and explicit operating constraints for Agentic SOC 0.2.1.
 ---
 
 # Known limitations
 
-This list is part of the product contract for Agentic SOC `0.2.0` in Testing and,
+This list is part of the product contract for Agentic SOC `0.2.1` in Testing and,
 if the exact verified commit is published, its Stable artifacts. It distinguishes
 release gates from documented beta constraints so a green unit-test suite is never
 mistaken for release or production evidence.
@@ -16,9 +16,9 @@ mistaken for release or production evidence.
 
 The canonical `Testing` and `main` branches exist, but the default branch, branch
 protection, required checks, Pages source, and environment rules are GitHub repository
-settings; the application source cannot enforce or attest to them. `main` must be the
-default branch; on 2026-11-27 it was still `Testing`, so a plain clone lands on the
-integration branch until the maintainer sets it back before the 0.2.0 tag.
+settings; the application source cannot enforce or attest to them. On 2026-11-27 the
+default branch was still `Testing`; on 2026-12-02 it was `main` (maintainer action M1),
+so a plain clone lands on Stable source.
 
 **Required control:** require the fail-closed `CI passed` aggregate and reviewed
 promotion into `main`, set Pages source to **GitHub Actions**, and protect the
@@ -164,6 +164,168 @@ event/detection idempotency separate from the decision to attach, relate, or ope
 new case. Add tests for retries of one incident, distinct rules on the same entity,
 NAT/shared IPs, distant/reopened activity, legacy migration, and cross-source
 related-but-not-merged cases.
+
+## Version 0.2.1 (Testing candidate)
+
+These entries describe what 0.2.1 changes, listed in the `[Unreleased]` section of the
+changelog until the release is cut.
+
+### Rolling back to 0.2.0 after the runbook limits grew
+
+Runbook fields and the investigator guidance limit grew in this release, and every change
+is additive: 0.2.0 reads every runbook and every run on a case that this release writes.
+After an image-only rollback to 0.2.0:
+
+- **Published runbooks over 3,000 characters of investigator guidance stop guiding the
+  AI.** 0.2.0's limit is fixed at 3,000 characters. It keeps the
+  `runbooks.investigator_guidance_max_chars` setting in the stored preferences (it keeps
+  preference keys it does not know) but does not read it, so the investigator is not
+  given such a version. People still see and run it.
+- **Large writes are refused.** 0.2.0 refuses a library write once a runbook's stored
+  history is over 2 MiB, and a step change once a case's runbook runs are over 1 MiB
+  (this release allows 20 MiB and 10 MiB).
+- **Long text cannot be edited.** A step note over 4,000 characters or a reason over 500
+  stays readable but cannot be saved again on 0.2.0. A draft with more than 40 steps or
+  Markdown over 64 KiB cannot be saved there, and a version with a field over 0.2.0's
+  field limits, or over 3,000 characters of investigator guidance, cannot be submitted or
+  published there.
+- **Progress chips can lag after the return.** This release keeps a small progress
+  summary beside each case's runs, which the case queue reads. 0.2.0 does not write it,
+  so back on this release a case whose run changed on 0.2.0 shows its earlier progress
+  chip until its runbook changes again. The run itself is always read from the case's
+  runs.
+- **Trials stop.** 0.2.0 has no trials: it neither reads nor writes the `runbook_trials`
+  namespace, so nothing is sampled or spent while it runs, and a version in trial reads
+  In review there.
+- **The review reason is lost.** 0.2.0 drops the reason each auto-close review entry was
+  picked for when it saves the review ledger, so back on this release a review a trial
+  asked for counts as a random one.
+
+**Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned
+rollback, or edit it after the return.
+
+### Runbook trials measure the AI investigation, not people
+
+A [runbook trial](../intelligence/runbooks.md#trials) compares two AI investigations of the
+same case: the normal one and one with the version in trial. It has no randomised human arm.
+The **People** column shows how people classified the cases the normal investigation sent
+to them and how often each AI path matched their call, but people saw those cases after the
+normal investigation, so it is labelled "Comparison, not cause". Whether people work a case
+faster or better with the runbook's steps is measured only after the version is published.
+
+A trial's separate investigations run in the backend process: a restart leaves a case that
+was being investigated out of the comparison ("Lost when the server restarted"), and Demo Mode pauses
+real trials while it is on.
+
+**Required change:** none.
+
+### A long investigation can reach the token cap at the guidance limit
+
+Every 1,000 characters of investigator guidance adds about 250 tokens to each model step of
+an investigation, and the per-case cap `caps.max_tokens` is 20,000 by default. A five-step
+investigation that retrieves many knowledge passages can reach that cap even with guidance
+at or under the limit, and the investigator then stops and sends the case to a person.
+
+**Required change:** raise `caps.max_tokens` with a higher guidance limit (see
+[Runbooks](../intelligence/runbooks.md#limits)). A later release may scale the cap with
+the limit.
+
+### A trial's separate investigation reads the guidance, not the version's own passages
+
+The separate investigation of a trial searches the knowledge corpus without the trialled
+runbook's Published passages, and does not add the passages of the version in trial,
+because that would need embedding spend. It reads the version's guidance text only, so a
+trial measures the guidance, not how the version would be retrieved once published.
+
+**Required change:** none.
+
+### The Demo trial's costs are simulated
+
+In Demo Mode the Trial view shows simulated spend. The seeded records of the Demo's trial
+cost nothing on the trial side, and the normal investigation keeps each seeded case's
+simulated cost. Most of the cases the Demo trial pairs carry no recorded cost, so both
+median costs read $0.0000. A separate investigation the Demo runs on a new Demo case calls the Demo's
+mock model, which is never billed, and is priced at the Demo's fixed simulated rate. The
+cost rows and the spend so far on the Demo's Trial view say nothing about what a real
+trial spends.
+
+**Required change:** none.
+
+### Some figures in a trial's sampled cases have no explanation
+
+Every figure in a trial's reading and its tables explains itself on hover or click, but the
+sampled cases table lists each case's number, dates, rule and recorded cost as they are,
+with no explanation.
+
+**Required change:** none.
+
+### The Audit log shows a trial's reading under row-level scope
+
+The Audit log has no row-level data scope. The `runbook.trial_stopped` row of a trial, and
+the `runbook.published` row of a version published from one, carry the trial's evidence:
+its reading, the paired count, the disagreement counts, the cases waiting and the
+trial-only missed threats. A person under row-level data scope who holds `audit:view` (the
+SOC manager role does) can read there a reading the Trial view hides from them, as they can
+already read each case's decision rows.
+
+**Required change:** none; grant `audit:view` only to people who may see every case.
+
+### A sampled case that is gone counts as waiting
+
+A trial reads each sampled case when it builds its reading. A case the store no longer
+holds (removed outside Agentic SOC) counts as waiting for a classification, and both of
+its answers stay hidden. When the two investigations disagreed on it, it counts toward the
+waiting share that keeps the reading at **Not enough evidence yet**.
+
+**Required change:** none.
+
+### A custom-role outage can drop a trial notice
+
+The trial's Inbox notices follow what the person who started the trial could open, read
+from their effective permissions. When the custom roles or the person's stored account
+cannot be read at that moment, the permission read falls back to the base role, as every
+request does. A starter whose `runbooks:manage` or `runbooks:publish` comes only from a
+custom role then reads as unable to open the trial of a runbook never published: the
+missed-threat notice is not sent and is not retried, and the complete notice names no
+figure. Every built-in role holds `runbooks:read` and `cases:read`, so this needs a custom
+role, a runbook never published and a store failure at once.
+
+**Required change:** none.
+
+### Very long runbook runs reach the case's bound
+
+A case keeps up to 10 MiB of runbook records. A run of a 400-step runbook with a full note
+and reason on every step does not fit: a step change is refused with `409` after about 228
+such steps.
+
+**Required change:** none; keep notes on very long runs short.
+
+### A case link keeps the tab it was opened on
+
+In Case Manager, changing a case tab (a click or Alt+1 to Alt+6) does not rewrite `tab=` in
+the address. A copied address, a reload or Back opens the tab the case was opened on.
+
+**Required change:** none.
+
+### The build story says "Escalated by policy"
+
+When the case policy sends a case to a person, the Summary's Decision says "Sent to an
+analyst by the case policy." while the decision stage of **How this case was built** reads
+"Escalated by policy". Both describe the same decision.
+
+**Required change:** none.
+
+### Large runbook documents are indexed as text on Elasticsearch
+
+With the Elasticsearch state backend, the runbook library and the runs on cases live in
+the shared config index, in fields that are mapped dynamically as text. This release
+changes no mapping, so a runbook history of up to 20 MiB or a case's runs of up to
+10 MiB is analysed as text when it is written: the largest writes take longer and use
+more index space than before. PostgreSQL and SQLite store the same documents as JSON
+text.
+
+**Required change:** a later release can map these fields as stored and never indexed,
+as the screenshot content field already is.
 
 ## Version 0.2 constraints
 
@@ -589,8 +751,8 @@ says so and shows the open queue by assignee.
 
 ### Case chat is a sixth tab
 
-A case has six tabs this release: Brief, Evidence, AI investigation, Response, Activity
-and Chat. Alt+2, Alt+4 and Alt+5 open different tabs than in earlier releases, and Chat
+A case has six tabs this release: Summary (the Brief in 0.2.0), Evidence, AI
+investigation, Response, Activity and Chat. Alt+2, Alt+4 and Alt+5 open different tabs than in earlier releases, and Chat
 moved to Alt+6. A later release is planned to move case chat into the case facts column,
 which brings the tabs back to five and changes the keys again.
 
@@ -616,9 +778,15 @@ sign-in button; give it a display name.
 ### Two-factor setup screens differ
 
 The optional **Secure your account** step of the first-run setup keeps the Settings card
-layout: the QR code beside the text, a secret that is cut off, and a smaller code field. In
-the required two-factor setup on the sign-in page, the "I have saved my recovery codes" box
-and the Copy, Copy all and Download buttons are smaller than 44 px on a phone.
+layout: the QR code beside the text and a secret that is cut off. In the required
+two-factor setup on the sign-in page, the "I have saved my recovery codes" box and the
+Copy, Copy all and Download buttons are smaller than 44 px on a phone.
+
+### The sign-in code step draws six boxes (resolved in 0.2.1)
+
+The sign-in's second-factor challenge now carries `mfa_digits`, and the signed-in account
+carries it too, so the **Enter your code** step and the **Confirm your identity** dialog
+draw and check as many digits as `mfa.digits` asks for (6 to 8), as MFA setup does.
 
 ### Cost figures in recorded text follow cost:view, but search still matches them
 
@@ -648,7 +816,7 @@ cases; it is not shipped.
 ### The Demo does not show every live behaviour
 
 - A change to the auto-close policy in **Settings** changes the sentence in a case's
-  Decision lane, but the Demo keeps deciding with its own policy, so the two disagree until
+  Summary Decision, but the Demo keeps deciding with its own policy, so the two disagree until
   you undo the change.
 - The Demo runs every AI investigation at once, without the investigation slots, so "AI
   queued" and the queue's notice about waiting runs never show there.

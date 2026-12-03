@@ -35,6 +35,9 @@ from ..build_identity import build_identity_advisories, build_stamp
 from ..config import (
     AUTO_CLOSE_REVIEW_BOUNDS,
     CAPS_MINIMUMS,
+    RUNBOOK_GUIDANCE_CHARS_MAX,
+    RUNBOOK_GUIDANCE_CHARS_MIN,
+    RUNBOOK_TRIAL_BOUNDS,
     Preferences,
     SourceInstance,
     SuppressionRule,
@@ -106,6 +109,7 @@ from ..llm.pricing import (
 )
 from ..models import (
     AUDIT_MAX_CHANGES,
+    OPEN_STEPS_REASON_MAX_CHARS,
     AuditChange,
     AuditTarget,
     Case,
@@ -2064,6 +2068,69 @@ def _reject_out_of_range_auto_close_review(body: Any) -> None:
         )
 
 
+def _reject_out_of_range_runbooks(body: Any) -> None:
+    """422 on an out-of-range or malformed ``runbooks.investigator_guidance_max_chars``
+    in a REQUEST BODY (Round 17). ``RunbookConfig`` clamps a stored value on load so one
+    bad number never resets the block; a live edit asking for 50,000 must not silently
+    get 30,000. Like :func:`_reject_out_of_range_auto_close_review` it reads the BODY,
+    never the merged document."""
+    if not isinstance(body, dict):
+        return
+    block = body.get("runbooks")
+    if isinstance(block, dict) and "trial" in block:
+        _reject_out_of_range_runbook_trial(block["trial"])
+    if not isinstance(block, dict) or "investigator_guidance_max_chars" not in block:
+        return
+    raw = block["investigator_guidance_max_chars"]
+    whole = isinstance(raw, int) and not isinstance(raw, bool)
+    if whole and RUNBOOK_GUIDANCE_CHARS_MIN <= raw <= RUNBOOK_GUIDANCE_CHARS_MAX:
+        return
+    raise HTTPException(
+        status_code=422,
+        detail=(
+            "Invalid settings: runbooks.investigator_guidance_max_chars must be a whole number "
+            f"from {RUNBOOK_GUIDANCE_CHARS_MIN:,} to {RUNBOOK_GUIDANCE_CHARS_MAX:,} (received {raw!r})"
+        ),
+    )
+
+
+def _reject_out_of_range_runbook_trial(trial: Any) -> None:
+    """422 on an out-of-range or malformed ``runbooks.trial`` value in a REQUEST BODY
+    (Round 17). ``RunbookTrialConfig`` repairs a stored block on load; a live edit
+    asking for a 0.95 headroom must not silently get 0.9. The bounds are
+    :data:`~app.config.RUNBOOK_TRIAL_BOUNDS`, the table the repair reads."""
+    if trial is None:
+        return
+    if not isinstance(trial, dict):
+        raise HTTPException(status_code=422, detail="Invalid settings: runbooks.trial must be an object")
+    for name in ("enabled", "lookup_dry_run", "disagreement_review", "require_trial_before_publish"):
+        if name in trial and not isinstance(trial[name], bool):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid settings: runbooks.trial.{name} must be true or false (received {trial[name]!r})",
+            )
+    for name, (lo, hi, integer) in RUNBOOK_TRIAL_BOUNDS.items():
+        if name not in trial:
+            continue
+        raw = trial[name]
+        if name == "sample_rate" and raw is None:
+            continue
+        numeric = not isinstance(raw, bool) and isinstance(raw, (int, float))
+        finite = numeric and math.isfinite(float(raw))
+        whole = finite and (isinstance(raw, int) or float(raw).is_integer())
+        if finite and (whole or not integer) and lo <= float(raw) <= hi:
+            continue
+        expected = (
+            f"a whole number from {int(lo):,} to {int(hi):,}" if integer else f"a number from {lo:g} to {hi:g}"
+        )
+        if name == "sample_rate":
+            expected += " or null (automatic)"
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid settings: runbooks.trial.{name} must be {expected} (received {raw!r})",
+        )
+
+
 # --------------------------------------------------------------------------- #
 # Round 15 (SPEC D1.3): role-based access through PUT /api/settings
 # --------------------------------------------------------------------------- #
@@ -2303,6 +2370,7 @@ async def put_settings(
         _reject_out_of_range_caps(body)
         _reject_out_of_range_remember_me(body)
         _reject_out_of_range_auto_close_review(body)
+        _reject_out_of_range_runbooks(body)
         # Round 16 (B51): values that would save but cannot work answer 422.
         _reject_incoherent_settings(body, current)
         # Round 14 (SPEC §4.10.19): a retired runbook key the body CHANGES
@@ -4270,6 +4338,9 @@ async def auth_login(
         return {
             "requires_mfa": True,
             "pending_token": auth.begin_mfa(user.username, remember=body.remember),
+            # Round 17: how many digits the authenticator code has (``mfa.digits``, 6 to
+            # 8), so the code step draws and checks that many.
+            "mfa_digits": _mfa_params(state)[0],
         }
     remember_seconds, remember_reason = _remember_decision(
         state, request, user, body.remember
@@ -4344,7 +4415,11 @@ async def auth_me(
     rule the chat starters use, ``chat_starters.object_scoped``, failing closed), so
     the Console hides case-derived dashboard panels instead of showing aggregates the
     viewer could not read row by row. With sign-in off the answer is unchanged (no
-    viewer role, so no row scope: an absent ``object_scoped`` reads as false)."""
+    viewer role, so no row scope: an absent ``object_scoped`` reads as false).
+
+    Round 17: the signed-in ``user`` also carries ``mfa_digits``, how many digits an
+    authenticator code has (``mfa.digits``, 6 to 8), so the fresh sign-in dialog draws
+    and checks a code of the length ``POST /api/auth/reauth`` verifies."""
     auth = state.auth
     if not auth.is_enabled:
         return {"authenticated": True, "auth_enabled": False, "user": None}
@@ -4428,6 +4503,7 @@ async def auth_me(
             "role": _resolved_role(state, user),
             "must_change_password": bool(user.must_change_password),
             "mfa_enabled": bool(getattr(user, "mfa_enabled", False)),
+            "mfa_digits": _mfa_params(state)[0],
         },
         "session": session,
         "object_scoped": _object_scoped_for(state, user),
@@ -4578,6 +4654,9 @@ class RefreshBody(BaseModel):
 
 class ReauthBody(BaseModel):
     password: str = ""
+    # Round 17: the current authenticator code (or a single-use recovery code) when the
+    # account has two-factor sign-in turned on. Ignored for an account without it.
+    code: str = ""
 
 
 class RevokeOthersBody(BaseModel):
@@ -4769,7 +4848,16 @@ async def auth_reauth(
 ) -> dict[str, Any]:
     """Step-up (sudo): re-verify the current user's password and stamp a fresh
     ``last_authn_at`` on the session so a ``require_fresh_auth``-gated action is
-    unlocked for the policy window. Audited (#2)."""
+    unlocked for the policy window. Audited (#2).
+
+    Round 17: when the account has two-factor sign-in turned on, a fresh sign-in needs
+    its second factor too, under the sign-in rules: a current authenticator code (a
+    replayed time step is refused) or a single-use recovery code, which is spent. A
+    missing code answers ``reason: code_required`` and checks nothing; a wrong one
+    answers ``reason: bad_code`` and counts toward the same lock as sign-in, and while
+    that lock holds the answer is ``429 mfa_locked`` without checking any code."""
+    from ..auth import mfa as mfa_mod
+
     principal = _require_session(state, request)
     if not await state.auth.acheck_password(principal.username, body.password or ""):
         await _record_identity_event(
@@ -4778,13 +4866,59 @@ async def auth_reauth(
             target=_user_target(principal.username),
         )
         raise HTTPException(status_code=401, detail={"code": "reauth_required", "reason": "bad_password"})
+    method = ""
+    user = await state.users.get(principal.username)
+    if user is not None and user.mfa_enabled:
+        await _refuse_locked_mfa(state, request, user, pending=False)
+        code = (body.code or "").strip()
+        if not code:
+            await _record_identity_event(
+                state, request, action="auth.reauth_failed", outcome="failure",
+                actor=principal.username, surface="session",
+                summary="reauth failed: two-factor code missing",
+                target=_user_target(principal.username),
+            )
+            raise HTTPException(
+                status_code=401, detail={"code": "reauth_required", "reason": "code_required"},
+            )
+        digits, period = _mfa_params(state)
+        secret = mfa_mod.deobfuscate_secret(user.mfa_secret, state.secrets.mfa_server_key())
+        # The sign-in rules (mfa_verify): the TOTP step and a recovery code are both
+        # consumed inside the user store's compare-and-swap, so neither works twice.
+        if secret:
+            ok, step = mfa_mod.verify_totp(
+                secret, code, window=1, period=period, digits=digits,
+                last_step=user.mfa_last_step,
+            )
+            if ok and await state.users.consume_mfa(principal.username, step=int(step)):
+                method = "totp"
+        if not method:
+            matched = await mfa_mod.amatch_recovery_hash(code, list(user.mfa_recovery_hashes))
+            if matched is not None and await state.users.consume_mfa(
+                principal.username, recovery_hash=matched,
+            ):
+                method = "recovery"
+        if not method:
+            await _record_identity_event(
+                state, request, action="auth.mfa_failed", outcome="failure",
+                actor=principal.username, summary="reauth refused: invalid code",
+                target=_user_target(principal.username),
+            )
+            await _count_mfa_failure(state, request, principal.username, pending=False)
+            raise HTTPException(
+                status_code=401, detail={"code": "reauth_required", "reason": "bad_code"},
+            )
+        await state.refresh_users()
     sid = getattr(principal, "sid", "") or ""
     if sid:
         await state.sessions.stamp_authn(sid)
     await _record_identity_event(
         state, request, action="auth.reauthenticated", actor=principal.username,
-        surface="session", summary=_session_summary("session_reauth", sid, "step-up re-auth ok"),
+        surface="session",
+        summary=_session_summary("session_reauth", sid, "step-up re-auth ok"),
         target=_user_target(principal.username),
+        # Which second factor answered (totp or recovery); none without two-factor.
+        tool_input={"method": method} if method else None,
     )
     return {"ok": True}
 
@@ -7688,9 +7822,11 @@ class _CaseActionFields(BaseModel):
     # runbook_steps_open``; every other caller closes exactly as before.
     open_steps_reason: str | None = Field(
         default=None,
-        max_length=500,
+        max_length=OPEN_STEPS_REASON_MAX_CHARS,
         title="Why the case closes with required runbook steps open",
-        description="1 to 500 characters; audited on case.closed_with_open_steps.",
+        description=(
+            f"1 to {OPEN_STEPS_REASON_MAX_CHARS:,} characters; audited on case.closed_with_open_steps."
+        ),
     )
     require_open_steps_reason: bool = Field(
         default=False,

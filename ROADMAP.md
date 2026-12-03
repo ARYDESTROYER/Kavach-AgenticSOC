@@ -11,15 +11,23 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
-**Current candidate (Version `0.2.0`, documentation line 0.2; Round 16):** the
+**Current candidate (Version `0.2.1`, documentation line 0.2; Round 17):** runbook trials
+("In trial", then "Published"), the case Summary in place of the Brief, the restored
+sign-in page with an Enter your code step, and most runbook text fields and lists ten times
+longer (the titles, identifiers, phases, lookups and the library's size keep their limits);
+see the Round 17 entries in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a
+Testing candidate on top of 0.2.0.
+
+**Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
 `ARYDESTROYER/Kavach-AgenticSOC` identity with the Apache-2.0 license. 0.2.0 is a Stable
 release only when the exact accepted `main` commit has the immutable `v0.2.0` tag, its
 signed plan, public images and GitHub Release verify, and a canonical v0.1.1 bootstrap on
 PostgreSQL Compose (with `AGENTIC_SOC_UPDATE_REPOSITORY` set first) passes; the maintainer
-actions it depends on are SPEC §4.11 M1 to M7. Round 16 makes the AI agent's work visible,
-segregates the Case Manager into six tabs and an inspector, quiets the sign-in page,
-explains every number, reaches every stored case record, adds What's new and the
+actions it depends on are SPEC §4.11 M1 to M7. The `v0.2.0` tag and its signed release were
+published on 2026-12-02; the canonical v0.1.1 bootstrap (M5) is still with the maintainer.
+Round 16 makes the AI agent's work visible, segregates the Case Manager into six tabs and an
+inspector, quiets the sign-in page, explains every number, reaches every stored case record, adds What's new and the
 Communication group, and fixes the 81 bug-hunt ids (75 fixes and 6 merged duplicates); see
 `docs/research/2026-11-round16/SPEC.md` (§7 for the ranked backlog below, §8 "As built").
 

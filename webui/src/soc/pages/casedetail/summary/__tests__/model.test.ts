@@ -1,0 +1,496 @@
+/**
+ * The case Summary's pure rules (Round 17, `summary/model.ts`): the AI summary's lead, the
+ * Detection rows, the Decision's words, the replaced close, the short Timeline, which
+ * modules render and how wide. Ported from the Round 16 Brief's tests where the rule moved
+ * unchanged (the lead, the auto-close reading, the decision title).
+ */
+import { describe, expect, it } from 'vitest';
+
+import type { Case, CaseRationale } from '@/lib/types';
+
+import {
+  CLOSE_REPLACED_TEXT,
+  SUMMARY_MODULE_ORDER,
+  TIMELINE_MAX,
+  autoCloseLine,
+  decisionSummary,
+  closingAnalyst,
+  decisionTitle,
+  detectionFacts,
+  detectionLead,
+  epochField,
+  leadSentences,
+  normalizeSentence,
+  summaryModules,
+  summarySpans,
+  summaryTimeline,
+  utcTime,
+  windowWords,
+  type SummaryModuleId,
+} from '../model';
+
+const at = (iso: string) => Date.parse(iso);
+
+describe('leadSentences', () => {
+  it('keeps at most three sentences and never splits a number', () => {
+    expect(leadSentences('One. Two! Three? Four.')).toBe('One. Two! Three?');
+    expect(leadSentences('Risk rose to 62.5 points. Then it fell.')).toBe('Risk rose to 62.5 points. Then it fell.');
+    expect(leadSentences('Seen from 10.0.0.5 twice. Then quiet.')).toBe('Seen from 10.0.0.5 twice. Then quiet.');
+    expect(leadSentences('No terminal punctuation')).toBe('No terminal punctuation');
+    expect(leadSentences('')).toBe('');
+    expect(leadSentences(null)).toBe('');
+  });
+
+  it('compares sentences ignoring case, spacing and the end mark', () => {
+    expect(normalizeSentence('  Escalate   now. ')).toBe(normalizeSentence('escalate now'));
+  });
+});
+
+describe('time helpers', () => {
+  it('reads epoch millis and ISO strings, and nothing else', () => {
+    expect(epochField(1_700_000_000_000)).toBe(1_700_000_000_000);
+    expect(epochField('2026-11-03T04:21:00Z')).toBe(at('2026-11-03T04:21:00Z'));
+    for (const bad of [0, -1, Number.NaN, '', 'not a date', null, undefined, {}]) expect(epochField(bad)).toBeNull();
+    expect(utcTime(at('2026-11-03T04:21:00Z'), false)).toBe('04:21 UTC');
+    expect(utcTime(at('2026-11-03T04:21:00Z'), true)).toBe('2026-11-03 04:21 UTC');
+  });
+});
+
+describe('detectionFacts (orchestrator D1: entity and events, no rule or source rows)', () => {
+  it('names the entity with its type and scope words, as Evidence does', () => {
+    const facts = (type: string, value: string) => detectionFacts({ case_id: 'x', entity: { type, value } } as unknown as Case).entity;
+    expect(facts('user', 'pnair')).toEqual({ type: 'user', typeLabel: 'User', value: 'pnair', scope: 'Internal' });
+    expect(facts('ip', '10.0.0.5')?.scope).toBe('Internal');
+    expect(facts('ip', '192.168.1.4')?.scope).toBe('Internal');
+    expect(facts('ip', '203.0.113.9')?.scope).toBe('External');
+    expect(facts('host', 'web-01')?.scope).toBe('Internal');
+    expect(facts('domain', 'example.test')?.scope).toBeNull();
+    expect(detectionFacts({ case_id: 'x' } as Case).entity).toBeNull();
+    expect(detectionFacts({ case_id: 'x', entity: { type: 'ip', value: '   ' } } as unknown as Case).entity).toBeNull();
+  });
+
+  it('counts the events as the inspector does and spans the two recorded times', () => {
+    const facts = detectionFacts({
+      case_id: 'x',
+      member_event_keys: ['a', 'b', 'c'],
+      first_seen_millis: at('2026-11-03T04:21:00Z'),
+      last_seen_millis: at('2026-11-03T04:23:00Z'),
+    } as unknown as Case);
+    expect(facts.events).toEqual({ count: 3, countText: '3 events', span: '04:21 to 04:23 UTC' });
+    // Two days: each time carries its date.
+    expect(
+      detectionFacts({
+        case_id: 'x',
+        member_event_ids: ['a'],
+        first_seen_millis: at('2026-11-03T23:59:00Z'),
+        last_seen_millis: at('2026-11-04T00:01:00Z'),
+      } as unknown as Case).events,
+    ).toEqual({ count: 1, countText: '1 event', span: '2026-11-03 23:59 to 2026-11-04 00:01 UTC' });
+    // One time recorded: "first seen".
+    expect(detectionFacts({ case_id: 'x', first_seen_millis: at('2026-11-03T04:21:00Z') } as unknown as Case).events).toEqual({
+      count: 0,
+      countText: '',
+      span: 'first seen 04:21 UTC',
+    });
+    // An empty key list falls back to the ids (the inspector's rule).
+    expect(detectionFacts({ case_id: 'x', member_event_keys: [], member_event_ids: ['a', 'b'] } as unknown as Case).events?.count).toBe(2);
+    expect(detectionFacts({ case_id: 'x' } as Case).events).toBeNull();
+  });
+});
+
+describe('detectionLead (Round 17 review: how the detection fired, never the rule or the entity)', () => {
+  const lead = (trigger: Record<string, unknown> | undefined) =>
+    detectionLead({ case_id: 'x', trigger_reason: trigger } as unknown as Case);
+
+  it('reads the trigger fields in our own words', () => {
+    const every = {
+      rule_value: 'LP-ES-RISK-0099',
+      mode: 'every',
+      n: 1,
+      window_seconds: 120,
+      observed_count: 6,
+      entity: 'ip:192.0.2.62',
+      severity_min: 50,
+      severity_max: 50,
+      sentence: "'LP-ES-RISK-0099' event from ip 192.0.2.62 (rule configured to investigate every occurrence); severity 50\u201350",
+    };
+    expect(lead(every)).toBe('Every occurrence is investigated · severity 50');
+    expect(lead({ ...every, mode: 'threshold', n: 5, window_seconds: 300, severity_min: 50, severity_max: 75 })).toBe(
+      'At least 5 events in 5 minutes · severity 50 to 75',
+    );
+    expect(lead({ ...every, mode: 'never', severity_min: 0, severity_max: 0 })).toBe('Investigated on request');
+    expect(lead({ ...every, mode: 'other', observed_count: 1 })).toBe('1 matching event · severity 50');
+    // Never the rule, the entity or the internal phrase.
+    for (const mode of ['every', 'threshold', 'never']) {
+      const text = lead({ ...every, mode, n: 5, window_seconds: 300 });
+      expect(text).not.toMatch(/LP-ES-RISK|192\.0\.2\.62|rule configured/);
+    }
+  });
+
+  it("reads an older trigger's stored sentence, and nothing when none was recorded", () => {
+    expect(lead({ sentence: '40 failed logins in 2 minutes from 203.0.113.9.' })).toBe('40 failed logins in 2 minutes from 203.0.113.9.');
+    expect(lead({ sentence: "'r' event from ip 1.2.3.4; severity 75\u201375" })).toBe("'r' event from ip 1.2.3.4; severity 75");
+    expect(lead(undefined)).toBe('');
+    expect(lead({})).toBe('');
+  });
+
+  it('words a correlation window', () => {
+    expect(windowWords(120)).toBe('2 minutes');
+    expect(windowWords(60)).toBe('1 minute');
+    expect(windowWords(90)).toBe('90 seconds');
+    expect(windowWords(7200)).toBe('2 hours');
+  });
+});
+
+describe('the Decision words (moved from the Round 16 Decision lane)', () => {
+  const open = (over: Partial<Case>) => ({ case_id: 'c', status: 'needs_human', decision_by: 'system', ...over }) as Case;
+
+  it('evaluates a verdict against its own auto-close entry (B27)', () => {
+    const fp = open({ verdict: 'FALSE_POSITIVE', confidence: 0.87, risk_score: 12 });
+    expect(autoCloseLine({ enabled: true, min_confidence: 0.85, max_risk_score: 30 }, fp)).toBe(
+      'Eligible for auto-close: confidence is at or above the 0.85 bar and risk is within the policy ceiling.',
+    );
+    expect(autoCloseLine({ enabled: true, min_confidence: 0.85, max_risk_score: 10 }, fp)).toBe(
+      'Above the confidence bar, but risk exceeds the auto-close ceiling, so it is held for a human.',
+    );
+    expect(autoCloseLine({ enabled: true, min_confidence: 0.9 }, fp)).toBe(
+      'Below the 0.90 auto-close confidence bar, so it is held for a human.',
+    );
+    expect(autoCloseLine({ enabled: false }, fp)).toBe('False-positive auto-close is off, so a person decides.');
+    const tp = open({ verdict: 'TRUE_POSITIVE', confidence: 0.99, risk_score: 10 });
+    expect(autoCloseLine({ enabled: false }, tp)).toBe('True-positive auto-close is off, so a person decides.');
+    const nh = open({ verdict: 'NEEDS_HUMAN', confidence: 0.99, risk_score: 1 });
+    expect(autoCloseLine({ enabled: true, min_confidence: 0.1 }, nh)).toBe('Needs human review verdicts never auto-close. A person decides.');
+    expect(autoCloseLine(undefined, nh)).toBe('Needs human review verdicts never auto-close. A person decides.');
+  });
+
+  it('says nothing for a person close, an unassessed case or an unknown policy', () => {
+    expect(autoCloseLine({ enabled: true, min_confidence: 0.85 }, open({ verdict: 'FALSE_POSITIVE', decision_by: 'analyst', status: 'closed' }))).toBeNull();
+    expect(autoCloseLine({ enabled: true, min_confidence: 0.85 }, open({ verdict: undefined }))).toBeNull();
+    expect(autoCloseLine(undefined, open({ verdict: 'FALSE_POSITIVE' }))).toBeNull();
+  });
+
+  it('names the module "Decision", and "Analyst policy" for a declared-benign close', () => {
+    expect(decisionTitle(open({ verdict: 'TRUE_POSITIVE' }))).toBe('Decision');
+    expect(decisionTitle(open({ status: 'closed', decision_by: 'analyst' }))).toBe('Decision');
+    expect(
+      decisionTitle({ case_id: 'c', status: 'closed', decision_by: 'analyst_policy', disposition: 'benign' } as unknown as Case),
+    ).toBe('Analyst policy');
+  });
+
+  it("words the code's record, says the authority once and tags the code", () => {
+    const d = decisionSummary(
+      open({ verdict: 'NEEDS_HUMAN' }),
+      { decision_rationale: 'No confident close decision; routing to human (fail-safe).' } as unknown as CaseRationale,
+      { enabled: true, min_confidence: 0.85 },
+    );
+    expect(d).toMatchObject({
+      decidedBy: 'code',
+      kind: 'code',
+      title: 'Decision',
+      line: 'Sent to an analyst by the case policy.',
+      autoClose: 'Needs human review verdicts never auto-close. A person decides.',
+      authority: 'Made by code against the auto-close policy, never by the model.',
+    });
+  });
+
+  it("reads a person's close as the analyst's, with the policy's record before it", () => {
+    const d = decisionSummary(
+      {
+        case_id: 'c',
+        verdict: 'NEEDS_HUMAN',
+        status: 'closed',
+        decision_by: 'analyst',
+        history: [{ event: 'analyst_action', action: 'close', analyst: 'aryan', ts: '2026-10-09T10:00:00Z' }],
+      } as unknown as Case,
+      { decision_rationale: 'No confident close decision; routing to human (fail-safe).' } as unknown as CaseRationale,
+      undefined,
+    );
+    expect(d.decidedBy).toBe('analyst');
+    expect(d.kind).toBe('analyst');
+    // Round 17 review: the headline is the person's decision; what the code did before it
+    // is the muted secondary line.
+    expect(d.line).toBe('Closed by aryan.');
+    expect(d.secondary).toBe('Before that: Sent to an analyst by the case policy. This verdict never closes automatically.');
+    expect(d.autoClose).toBeNull();
+    expect(d.authority).toBe('A person closed this case, not the case policy.');
+  });
+
+  it("names the person who resolved the case from a status change, or says an analyst", () => {
+    const resolved = {
+      case_id: 'c',
+      verdict: 'TRUE_POSITIVE',
+      status: 'resolved',
+      decision_by: 'analyst',
+      updated_at: '2026-10-09T11:00:00Z',
+      status_history: [{ from_status: 'escalated', to_status: 'resolved', at: '2026-10-09T11:00:00Z', by: 'analyst' }],
+      history: [
+        { event: 'analyst_action', action: 'acknowledge', analyst: 'early', ts: '2026-10-09T10:00:00Z' },
+        { event: 'analyst_action', action: 'set_status', analyst: 'farhan', ts: '2026-10-09T11:00:00Z' },
+      ],
+    } as unknown as Case;
+    expect(closingAnalyst(resolved)).toBe('farhan');
+    const d = decisionSummary(resolved, null, undefined);
+    expect(d.line).toBe('Resolved by farhan.');
+    expect(d.secondary).toBe('');
+    expect(d.authority).toBe('A person resolved this case, not the case policy.');
+    // No closing action recorded: the line still says who settled it, without a name.
+    expect(decisionSummary({ case_id: 'c', status: 'closed', decision_by: 'analyst' } as Case, null, undefined).line).toBe(
+      'Closed by an analyst.',
+    );
+  });
+
+  it('never says the AI closed a case: an automatic close is the case policy\'s (#3)', () => {
+    const d = decisionSummary(
+      { case_id: 'c', verdict: 'FALSE_POSITIVE', status: 'closed', decision_by: 'agent', confidence: 0.97, risk_score: 8 } as Case,
+      {
+        decision_rationale:
+          'verdict=FALSE_POSITIVE status=closed decision_by=agent risk=8.0 cost=0.01 confidence=0.97 auto_close_gate=cleared',
+      } as unknown as CaseRationale,
+      { enabled: true, min_confidence: 0.85, max_risk_score: 30 },
+    );
+    expect(d.kind).toBe('code');
+    expect(d.line).toBe('Closed automatically by the case policy.');
+    expect(`${d.line} ${d.secondary} ${d.autoClose} ${d.authority}`).not.toMatch(/\bAI\b|agent/i);
+  });
+
+  it('says a case nobody decided yet is waiting for the code', () => {
+    const d = decisionSummary({ case_id: 'c', status: 'new' } as Case, null, undefined);
+    expect(d).toMatchObject({ decidedBy: 'none', kind: 'code', authority: '', autoClose: null });
+    expect(d.line).toBe("No decision yet. The code decides after the AI's verdict.");
+  });
+});
+
+describe('summaryTimeline', () => {
+  const base = {
+    case_id: 'c',
+    status: 'needs_human',
+    first_seen_millis: at('2026-11-03T08:05:00Z'),
+    created_at: '2026-11-03T08:08:00Z',
+  };
+
+  it('leads with the first event and the case opening, then the history oldest first', () => {
+    const tl = summaryTimeline({
+      ...base,
+      history: [
+        { event: 'decision', status: 'needs_human', decision_by: 'system', ts: '2026-11-03T08:09:00Z' },
+        { event: 'analyst_action', action: 'acknowledge', analyst: 'lee', ts: '2026-11-03T08:20:00Z' },
+      ],
+    } as unknown as Case);
+    expect(tl.rows.map((r) => r.key.replace(/^\d+-/, ''))).toEqual(['first-event', 'case-opened', 'decision', 'analyst_action']);
+    expect(tl.rows[0]).toMatchObject({ title: 'First event', kind: 'source' });
+    expect(tl.rows[1]).toMatchObject({ title: 'Case opened', kind: 'code' });
+    expect(tl.rows[3]).toMatchObject({ kind: 'analyst', who: 'lee' });
+    expect(tl).toMatchObject({ hidden: 0, folds: [], multiDay: false });
+  });
+
+  it('keeps the append order of the history, never re-sorting by time', () => {
+    const tl = summaryTimeline({
+      case_id: 'c',
+      history: [
+        { event: 'analyst_action', action: 'acknowledge', analyst: 'late', ts: '2026-11-03T09:00:00Z' },
+        { event: 'analyst_action', action: 'assign', analyst: 'early', ts: '2026-11-03T08:00:00Z', assignee: 'x' },
+      ],
+    } as unknown as Case);
+    expect(tl.rows.map((r) => r.who)).toEqual(['late', 'early']);
+  });
+
+  it('tags a decision as the code whatever ran before it, and arriving events as the source (#3)', () => {
+    const tl = summaryTimeline({
+      case_id: 'c',
+      history: [
+        { event: 'attach', added_events: 2, ts: '2026-11-03T08:10:00Z' },
+        { event: 'decision', status: 'escalated', decision_by: 'agent', ts: '2026-11-03T08:11:00Z' },
+      ],
+    } as unknown as Case);
+    expect(tl.rows.map((r) => r.kind)).toEqual(['source', 'code']);
+  });
+
+  it("words a decision row as the Decision module does, one phrasing per fact (Round 17 review)", () => {
+    const tl = summaryTimeline({
+      case_id: 'c',
+      history: [
+        // decide() routed it to a person and apply() escalated it.
+        { event: 'decision', status: 'needs_human', decision_by: 'system', escalate: true, rationale: 'True positive routed to human: tp auto-close disabled.', ts: '2026-11-03T08:11:00Z' },
+        { event: 'decision', status: 'escalated', decision_by: 'system', ts: '2026-11-03T08:12:00Z' },
+        { event: 'decision', status: 'closed', decision_by: 'agent', ts: '2026-11-03T08:13:00Z' },
+      ],
+    } as unknown as Case);
+    expect(tl.rows.map((r) => r.title)).toEqual([
+      'Sent to an analyst by the case policy',
+      'Sent to an analyst by the case policy',
+      'Closed automatically by the case policy',
+    ]);
+    // The Decision line and the decision row say the same thing.
+    const d = decisionSummary(
+      { case_id: 'c', status: 'escalated', verdict: 'TRUE_POSITIVE', decision_by: 'system' } as Case,
+      { decision_rationale: 'True positive routed to human: tp auto-close disabled.' } as unknown as CaseRationale,
+      undefined,
+    );
+    expect(d.line.startsWith(`${tl.rows[0].title}.`)).toBe(true);
+    expect(tl.rows.map((r) => r.title).join(' ')).not.toMatch(/Escalated automatically|\bAI\b/);
+  });
+
+  it('folds consecutive arriving events into one row with their sum', () => {
+    const tl = summaryTimeline({
+      case_id: 'c',
+      history: [
+        { event: 'attach', added_events: 2, ts: '2026-11-03T08:10:00Z' },
+        { event: 'attach', added_events: 3, ts: '2026-11-03T08:12:00Z' },
+        { event: 'attach', added_events: 1, ts: '2026-11-03T08:14:00Z' },
+        { event: 'decision', status: 'escalated', decision_by: 'system', ts: '2026-11-03T08:15:00Z' },
+        { event: 'attach', added_events: 4, ts: '2026-11-03T08:16:00Z' },
+      ],
+    } as unknown as Case);
+    expect(tl.rows.map((r) => r.title)).toEqual([
+      '6 new events attached',
+      expect.any(String),
+      expect.stringMatching(/^4 new events attached$|^4 new event/),
+    ]);
+    // The folded row carries the newest time of its run.
+    expect(tl.rows[0].ms).toBe(at('2026-11-03T08:14:00Z'));
+  });
+
+  it(`shows at most ${TIMELINE_MAX} rows: the first two, the newest two, and how many it folded`, () => {
+    const history = Array.from({ length: 6 }, (_, i) => ({
+      event: 'decision',
+      status: 'needs_human',
+      decision_by: 'system',
+      ts: `2026-11-03T08:${String(10 + i).padStart(2, '0')}:00Z`,
+    }));
+    const tl = summaryTimeline({ ...base, history } as unknown as Case);
+    expect(tl.rows).toHaveLength(4);
+    expect(tl.rows.slice(0, 2).map((r) => r.title)).toEqual(['First event', 'Case opened']);
+    expect(tl.hidden).toBe(4);
+    expect(tl.folds).toEqual([{ after: 2, count: 4 }]);
+    expect(tl.rows[3].ms).toBe(at('2026-11-03T08:15:00Z'));
+  });
+
+  it('always keeps the newest person row, with the replaced-close sentence', () => {
+    const history = [
+      { event: 'analyst_action', action: 'close', analyst: 'Admin', ts: '2026-11-03T08:10:00Z', classified_disposition: 'benign' },
+      { event: 'attach', added_events: 1, ts: '2026-11-03T08:11:00Z' },
+      { event: 'decision', status: 'needs_human', decision_by: 'system', ts: '2026-11-03T08:12:00Z' },
+      { event: 'decision', status: 'needs_human', decision_by: 'system', ts: '2026-11-03T08:13:00Z' },
+    ];
+    const tl = summaryTimeline({ ...base, history } as unknown as Case);
+    expect(tl.rows).toHaveLength(4);
+    const person = tl.rows.find((r) => r.kind === 'analyst');
+    expect(person).toMatchObject({ who: 'Admin', note: CLOSE_REPLACED_TEXT });
+    expect(tl.rows[3].ms).toBe(at('2026-11-03T08:13:00Z'));
+    expect(tl.hidden).toBe(2);
+    // The folded rows (08:11 and 08:12) come after the person's 08:10 close: the marker
+    // sits after the person row, never before it (Round 17 review).
+    expect(tl.folds).toEqual([{ after: 3, count: 2 }]);
+  });
+
+  it('puts each run of folded rows where it happened, and shows a lone folded row instead of a marker', () => {
+    const row = (min: number) => ({ event: 'decision', status: 'needs_human', decision_by: 'system', ts: `2026-11-03T08:${min}:00Z` });
+    const person = { event: 'analyst_action', action: 'acknowledge', analyst: 'lee', ts: '2026-11-03T08:14:00Z' };
+    // Two before the person row and two after: one marker before it, and the lone row
+    // after it shown, so the list reads in time order.
+    const tl = summaryTimeline({ ...base, history: [row(10), row(12), person, row(16), row(18)] } as unknown as Case);
+    expect(tl.rows.map((r) => r.ms)).toEqual([
+      at('2026-11-03T08:05:00Z'),
+      at('2026-11-03T08:08:00Z'),
+      at('2026-11-03T08:14:00Z'),
+      at('2026-11-03T08:16:00Z'),
+      at('2026-11-03T08:18:00Z'),
+    ]);
+    expect(tl.folds).toEqual([{ after: 2, count: 2 }]);
+    expect(tl.rows).toHaveLength(TIMELINE_MAX);
+    // A folded row's time always lies between the shown rows around its marker.
+    const t = summaryTimeline({ ...base, history: [row(10), person, row(16), row(17), row(18)] } as unknown as Case);
+    for (const fold of t.folds) {
+      const before = t.rows[fold.after - 1].ms as number;
+      const after = t.rows[fold.after]?.ms ?? Number.POSITIVE_INFINITY;
+      expect(before).toBeLessThan(after);
+    }
+    expect(t.folds.reduce((n, f) => n + f.count, 0)).toBe(t.hidden);
+  });
+
+  it('marks a case that spans UTC days', () => {
+    const tl = summaryTimeline({
+      case_id: 'c',
+      first_seen_millis: at('2026-11-03T23:58:00Z'),
+      created_at: '2026-11-04T00:02:00Z',
+    } as unknown as Case);
+    expect(tl.multiDay).toBe(true);
+    expect(summaryTimeline({ case_id: 'c' } as Case).rows).toEqual([]);
+  });
+});
+
+describe('summaryModules and summarySpans', () => {
+  const all = { nextStep: true, detection: true, context: true, timeline: true };
+
+  it('keeps one fixed order and always renders the AI summary and the Decision', () => {
+    expect(summaryModules(all)).toEqual([...SUMMARY_MODULE_ORDER]);
+    expect(summaryModules({ nextStep: false, detection: false, context: false, timeline: false })).toEqual(['ai-summary', 'decision']);
+  });
+
+  /** Lay the modules on an n-column grid and return each row's filled cell count. */
+  function rows(modules: SummaryModuleId[], cols: 2 | 3): number[] {
+    const spans = summarySpans(modules);
+    const span = (id: SummaryModuleId) => {
+      const cls = (spans[id] || '').split(' ');
+      const prefix = cols === 2 ? '@[36rem]/summary:' : '@[64rem]/summary:';
+      let n = 1;
+      // A narrower query applies at a wider pane too, unless the wider one overrides it.
+      for (const c of cls) if (c.startsWith('@[36rem]/summary:col-span-')) n = Number(c.split('-').pop());
+      if (cols === 3) for (const c of cls) if (c.startsWith(`${prefix}col-span-`)) n = Number(c.split('-').pop());
+      return Math.min(n, cols);
+    };
+    const out: number[] = [];
+    let row = 0;
+    for (const id of modules) {
+      const w = span(id);
+      if (row + w > cols) {
+        out.push(row);
+        row = 0;
+      }
+      row += w;
+      if (row === cols) {
+        out.push(row);
+        row = 0;
+      }
+    }
+    if (row) out.push(row);
+    return out;
+  }
+
+  it('leaves no empty cell in any absence, at two and at three columns', () => {
+    const flags = ['nextStep', 'detection', 'context', 'timeline'] as const;
+    for (let mask = 0; mask < 16; mask += 1) {
+      const input = Object.fromEntries(flags.map((f, i) => [f, Boolean(mask & (1 << i))])) as typeof all;
+      const modules = summaryModules(input);
+      for (const cols of [2, 3] as const) {
+        expect(rows(modules, cols).every((filled) => filled === cols), `${JSON.stringify(input)} at ${cols} columns`).toBe(true);
+      }
+    }
+  });
+
+  it('puts the Next step beside the AI summary at three columns, and leaves no wide sparse band', () => {
+    const spans = summarySpans(summaryModules(all));
+    // Two columns: each takes the row. Three: the hero two columns, the Next step one.
+    expect(spans['ai-summary']).toBe('@[36rem]/summary:col-span-2');
+    expect(spans['next-step']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
+    // Four cards: two rows of two at two columns; at three, narrow and wide, then wide
+    // and narrow (Decision beside a wide Detection, a wide Context beside the Timeline).
+    expect(spans.decision).toBe('');
+    expect(spans.detection).toBe('@[64rem]/summary:col-span-2');
+    expect(spans.context).toBe('@[64rem]/summary:col-span-2');
+    expect(spans.timeline).toBe('');
+    // No module but the hero (without a next step) or a lone card spans all three columns.
+    for (let mask = 0; mask < 16; mask += 1) {
+      const flags = ['nextStep', 'detection', 'context', 'timeline'] as const;
+      const input = Object.fromEntries(flags.map((f, i) => [f, Boolean(mask & (1 << i))])) as typeof all;
+      const modules = summaryModules(input);
+      const cards = modules.filter((id) => id !== 'ai-summary' && id !== 'next-step');
+      const s = summarySpans(modules);
+      for (const id of cards) {
+        if ((s[id] || '').includes('@[64rem]/summary:col-span-3')) expect(cards).toHaveLength(1);
+      }
+      expect((s['ai-summary'] || '').includes('@[64rem]/summary:col-span-3')).toBe(!input.nextStep);
+    }
+  });
+});

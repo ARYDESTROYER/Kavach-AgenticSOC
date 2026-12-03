@@ -22,8 +22,8 @@
  *                      notifications, and "View all fields" (`AllFieldsSheet`)
  *
  * The owner's one editable home is the header's meta strip, so the inspector does not
- * repeat it. The runbook's phases are the Response tab's (the Brief's People lane carries
- * the progress). From a 52rem pane the inspector is a column beside the tab content (`]`
+ * repeat it. The runbook's phases and progress are the Response tab's (the Summary's Next
+ * step module names the next step). From a 52rem pane the inspector is a column beside the tab content (`]`
  * shows or hides it); narrower panes open the same component in a non-blocking side sheet.
  *
  * SECURITY (#9): every case-derived value (names, ids, rule ids, entity, tags, source
@@ -288,7 +288,7 @@ export interface FactsRailProps {
   onOpenCampaign?: () => void;
   /**
    * Round 15 (D8.4): the case's auto-close review state. `bandShown` when the pending
-   * review is said elsewhere on screen (the header's review chip and the Brief's note), so
+   * review is said elsewhere on screen (the header's review chip and the Summary's note), so
    * the inspector does not repeat it.
    */
   review?: { state: CaseReviewState | null; bandShown: boolean };
@@ -300,12 +300,12 @@ export function reviewStatusLine(review: FactsRailProps['review']): string | nul
   const state = review?.state;
   if (!state || !state.agent_closed) return null;
   if (state.state === 'pending' && !review?.bandShown) {
-    return 'Picked at random for auto-close review. Waiting for a person.';
+    return 'Picked for auto-close review. Waiting for a person.';
   }
   if (state.state === 'expired') {
     return state.expires_at
-      ? `Picked at random for auto-close review. The review expired ${humanizeAge(state.expires_at)}.`
-      : 'Picked at random for auto-close review. The review expired.';
+      ? `Picked for auto-close review. The review expired ${humanizeAge(state.expires_at)}.`
+      : 'Picked for auto-close review. The review expired.';
   }
   return null;
 }
@@ -381,7 +381,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
     typeof c.objection_window_expires_at === 'string' && Date.parse(c.objection_window_expires_at) > Date.now();
   // After a person classified the case, the AI's confidence is the AI's, at assessment.
   // The bar is TODAY's policy, so it reads only against an open case: once the case ended,
-  // the decision record (the Brief) names the bar it was decided against, and today's
+  // the decision record (the Summary's Decision) names the bar it was decided against, and today's
   // ("auto-close off") beside "Auto-closed as false positive" would contradict it.
   const barConfidence = finite(c.confidence);
   const barRisk = finite(c.risk_score);

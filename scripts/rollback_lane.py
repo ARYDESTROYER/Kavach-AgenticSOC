@@ -40,6 +40,16 @@ append-only), the lockout counter reads reset when N-1 does not define it, and t
 What's new marker survives (``misc`` is a free dictionary in every release). An N-1
 that defines a field (the self-forward scenario) must keep it instead.
 
+Round 17 adds, unconditionally: in step 1, N sets the investigator guidance limit
+(``runbooks.investigator_guidance_max_chars``) to 9,000 characters and publishes an
+operator runbook whose investigator guidance is longer than the default 6,000 (and the
+3,000 that held through 0.2.0); every field of it stays within 0.2.0's field limits. In
+step 2, N-1 reads the runbook (the live version N published) and the settings. In step
+3, N reads the runbook unchanged; the limit reads 9,000 when N-1 defines it or keeps
+unknown preference keys (``preferences_roundtrip``, 0.2.0 and later), and the default
+6,000 when N-1's graceful stop rewrote the preferences from an older schema (the
+pinned release), so the runbook then reads as guiding people only.
+
 With ``"forward_contract": true`` in the pin file (set it once N-1 is a release that
 carries the forward-compatibility contract: tolerated unknown job kinds, preserved
 unknown preference keys, corpus-migration markers), the lane also plants synthetic
@@ -161,6 +171,28 @@ PREVIOUS_THEME = "dark"
 #: How the source of a release names each Round 16 field (``previous_defines``).
 DEFINES_RISK_INPUTS = "class RiskInputs("
 DEFINES_MFA_LOCKOUT = "mfa_failed_count"
+#: The Round 17 plants: an operator runbook whose investigator guidance is longer than
+#: the default limit, Published on N under a raised limit. Built from a built-in (its
+#: live definition, under another id) with added Check steps, each within 0.2.0's field
+#: limits (a step title of 160 characters, 300 of focus, escalate and benign text, 40
+#: steps), so N-1 reads it as it reads any other runbook.
+LONG_RUNBOOK_ID = "rollback-lane-long-guidance"
+LONG_RUNBOOK_TITLE = "Rollback lane: long investigator guidance"
+LONG_RUNBOOK_BASE = "brute-force-password-spray"
+LONG_RUNBOOK_EXTRA_STEPS = 6
+PREVIOUS_STEP_TITLE_CHARS = 160
+PREVIOUS_GUIDANCE_FIELD_CHARS = 300
+PREVIOUS_MAX_STEPS = 40
+#: The investigator guidance limits: the floor (the fixed limit through 0.2.0), the
+#: default and the value the lane sets, and the setting's key under ``runbooks``.
+GUIDANCE_FLOOR = 3_000
+GUIDANCE_DEFAULT = 6_000
+GUIDANCE_SETTING = 9_000
+GUIDANCE_SETTING_KEY = "investigator_guidance_max_chars"
+#: How a release's ``app/config.py`` names the setting (``previous_defines``), and the
+#: module of a release that keeps unknown preference keys when it saves them.
+DEFINES_GUIDANCE_SETTING = "investigator_guidance_max_chars"
+KEEPS_UNKNOWN_PREFERENCES = Path("app") / "preferences_roundtrip.py"
 #: The update id grammar (``models.DISMISSED_INTRO_ID_PATTERN``).
 UPDATE_ID_PATTERN = r"[a-z0-9][a-z0-9_.:-]{0,63}"
 
@@ -303,16 +335,65 @@ def whats_new_marker(path: Path = WHATS_NEW_LATEST) -> str:
     return marker
 
 
-def previous_defines(backend: Path, token: str) -> bool:
+def previous_defines(backend: Path, token: str, *, module: str = "models.py") -> bool:
     """Whether the backend at ``backend`` defines a stored field, read from its
-    ``app/models.py`` (``token`` is how the source names it). A release that does not
-    define a field drops it when it rewrites a document (Pydantic's default ``extra``
-    handling); one that defines it keeps it. The lane expects exactly that."""
+    ``app/<module>`` (``app/models.py`` unless named; ``token`` is how the source names
+    it). A release that does not define a field drops it when it rewrites a document
+    (Pydantic's default ``extra`` handling); one that defines it keeps it. The lane
+    expects exactly that."""
     try:
-        source = (backend / "app" / "models.py").read_text(encoding="utf-8")
+        source = (backend / "app" / module).read_text(encoding="utf-8")
     except OSError as exc:
-        raise LaneFailure(f"the previous backend has no readable app/models.py ({exc})") from exc
+        raise LaneFailure(f"the previous backend has no readable app/{module} ({exc})") from exc
     return token in source
+
+
+def previous_keeps_unknown_preferences(backend: Path) -> bool:
+    """Whether the backend at ``backend`` keeps preference keys it does not define when
+    it saves the preferences document (``app/preferences_roundtrip.py``, the forward
+    contract every release from 0.2.0 carries). One without it rewrites the document
+    from its own schema at its graceful stop, so an unknown key is dropped."""
+    return (backend / KEEPS_UNKNOWN_PREFERENCES).is_file()
+
+
+def _filler(lead: str, limit: int) -> str:
+    """Investigator guidance text of at most ``limit`` characters, cut at a word."""
+    words = (
+        f"{lead}: the source address, its network zone, the accounts it tried, the hosts it "
+        "reached afterwards, the reputation the enrichment returned and the sign-in history "
+        "of each account over the last seven days, read together before any conclusion is "
+        "drawn about whether the activity was expected"
+    )
+    return words if len(words) <= limit else words[:limit].rsplit(" ", 1)[0]
+
+
+def long_guidance_definition(base: dict[str, Any]) -> dict[str, Any]:
+    """The Round 17 plant (:data:`LONG_RUNBOOK_ID`): ``base`` (a built-in's live
+    definition, as N's detail route serves it) under another id and title, with
+    :data:`LONG_RUNBOOK_EXTRA_STEPS` added Check steps whose text fills 0.2.0's field
+    limits, so its investigator guidance is longer than :data:`GUIDANCE_DEFAULT` and
+    N-1 still reads every field. Pure."""
+    definition = json.loads(json.dumps(base))
+    definition["id"] = LONG_RUNBOOK_ID
+    definition["title"] = LONG_RUNBOOK_TITLE
+    steps = list(definition.get("steps") or [])
+    # After the last Investigate step, so the phases stay in order.
+    at = max((i + 1 for i, s in enumerate(steps) if s.get("phase") in ("triage", "investigate")), default=len(steps))
+    added: list[dict[str, Any]] = []
+    for index in range(1, LONG_RUNBOOK_EXTRA_STEPS + 1):
+        added.append({
+            "id": f"rollback-lane-check-{index}",
+            "phase": "investigate",
+            "kind": "check",
+            "title": f"Rollback lane check {index}: is the activity consistent with an approved task?",
+            "focus": _filler(f"Focus {index}", PREVIOUS_GUIDANCE_FIELD_CHARS),
+            "escalate_if": _filler(f"Escalate {index}", PREVIOUS_GUIDANCE_FIELD_CHARS),
+            "benign_if": _filler(f"Benign {index}", PREVIOUS_GUIDANCE_FIELD_CHARS),
+            "required": False,
+            "evidence": "note",
+        })
+    definition["steps"] = steps[:at] + added + steps[at:]
+    return definition
 
 
 def risk_cluster_doc(now_ms: int) -> dict[str, Any]:
@@ -527,6 +608,8 @@ class Lane:
         self.feedback_baseline = -1
         #: The Round 16 plants as N wrote them (the expected values of every read).
         self.round16: dict[str, Any] = {}
+        #: The Round 17 plant as N published it (its live version, hash and length).
+        self.round17: dict[str, Any] = {}
 
     # ----- set-up ------------------------------------------------------ #
     def materialise_previous(self) -> None:
@@ -977,6 +1060,92 @@ class Lane:
             "release-n again: the What's new marker survived N-1's preferences write",
         ]
 
+    # ----- the Round 17 plants ------------------------------------------ #
+    def plant_round17(self, boot: Boot) -> None:
+        """On release N: raise the investigator guidance limit to
+        :data:`GUIDANCE_SETTING`, then create and publish :func:`long_guidance_definition`
+        through N's own routes. N serves the runbook back as guidance the investigator
+        reads (under the raised limit, over the default)."""
+        status, body = boot.put("/api/settings", {"runbooks": {GUIDANCE_SETTING_KEY: GUIDANCE_SETTING}})
+        check(status == 200, f"release-n: the guidance limit write answered {status} {body}")
+        status, base = boot.get(f"/api/runbooks/{LONG_RUNBOOK_BASE}")
+        definition = ((base or {}).get("live") or {}).get("definition") if isinstance(base, dict) else None
+        check(status == 200 and isinstance(definition, dict), f"release-n: the built-in {LONG_RUNBOOK_BASE} answered {status}")
+        status, created = boot.post("/api/runbooks", {"definition": long_guidance_definition(definition)})
+        check(status == 201 and isinstance(created, dict), f"release-n: the long runbook create answered {status} {created}")
+        draft = created.get("draft") or {}
+        status, published = boot.post(f"/api/runbooks/{LONG_RUNBOOK_ID}/publish", {
+            "version": draft.get("version"), "expected_revision": created.get("revision"),
+            "content_hash": draft.get("content_hash"),
+        })
+        check(status == 200 and isinstance(published, dict), f"release-n: the long runbook publish answered {status} {published}")
+        live = published.get("live") or {}
+        chars = int(live.get("prompt_chars") or 0)
+        check(
+            GUIDANCE_DEFAULT < chars <= GUIDANCE_SETTING,
+            f"release-n: the long runbook's guidance is {chars:,} characters, expected over "
+            f"{GUIDANCE_DEFAULT:,} and at most {GUIDANCE_SETTING:,}",
+        )
+        self.round17 = {
+            "version": live.get("version"), "content_hash": live.get("content_hash"), "prompt_chars": chars,
+        }
+        self.assert_long_runbook(boot, budget=GUIDANCE_SETTING)
+        self.assert_runbook_choices(boot)
+
+    def assert_long_runbook(self, boot: Boot, *, budget: int) -> None:
+        """This build reads the guidance limit as ``budget`` and serves the long runbook
+        as N published it, flagged as guiding people only exactly when it is over."""
+        status, settings = boot.get("/api/settings")
+        check(status == 200 and isinstance(settings, dict), f"{boot.label}: /api/settings answered {status}")
+        runbooks = (settings.get("prefs") or settings).get("runbooks") or {}
+        check(
+            runbooks.get(GUIDANCE_SETTING_KEY) == budget,
+            f"{boot.label}: runbooks.{GUIDANCE_SETTING_KEY} is {runbooks.get(GUIDANCE_SETTING_KEY)!r}, expected {budget!r}",
+        )
+        status, detail = boot.get(f"/api/runbooks/{LONG_RUNBOOK_ID}")
+        check(status == 200 and isinstance(detail, dict), f"{boot.label}: the long runbook answered {status}")
+        live = detail.get("live") or {}
+        check(
+            live.get("version") == self.round17["version"] and live.get("content_hash") == self.round17["content_hash"],
+            f"{boot.label}: the long runbook's live version is not the one N published ({live.get('version')!r})",
+        )
+        check(
+            int(live.get("prompt_chars") or 0) == self.round17["prompt_chars"],
+            f"{boot.label}: the long runbook's guidance reads {live.get('prompt_chars')!r} characters",
+        )
+        check(detail.get("prompt_budget") == budget, f"{boot.label}: the detail's limit is {detail.get('prompt_budget')!r}")
+        over = self.round17["prompt_chars"] > budget
+        flag = (detail.get("summary") or {}).get("over_guidance_budget")
+        check(flag is over, f"{boot.label}: the long runbook's people-only flag is {flag!r}, expected {over!r}")
+
+    def round17_on_previous(self, boot: Boot) -> None:
+        """On release N-1: it reads the long runbook (the live version N published) and
+        the settings. N-1 is not asked to write either."""
+        status, detail = boot.get(f"/api/runbooks/{LONG_RUNBOOK_ID}")
+        check(status == 200 and isinstance(detail, dict), f"release-n-1: the long runbook answered {status}")
+        live = detail.get("live") or {}
+        check(
+            live.get("version") == self.round17["version"] and live.get("content_hash") == self.round17["content_hash"],
+            "release-n-1: the long runbook's live version is not the one N published",
+        )
+        status, _settings = boot.get("/api/settings")
+        check(status == 200, f"release-n-1: /api/settings answered {status}")
+
+    def assert_round17_return(self, boot: Boot) -> list[str]:
+        """On release N again: the long runbook as N published it, and the limit as N-1
+        left it (kept when N-1 defines it or keeps unknown preference keys, the default
+        otherwise). Returns the result line."""
+        kept = previous_defines(self.previous_backend, DEFINES_GUIDANCE_SETTING, module="config.py") or (
+            previous_keeps_unknown_preferences(self.previous_backend)
+        )
+        self.assert_long_runbook(boot, budget=GUIDANCE_SETTING if kept else GUIDANCE_DEFAULT)
+        if kept:
+            return [f"release-n again: the {GUIDANCE_SETTING:,}-character guidance limit survived; the long runbook guides the investigator"]
+        return [
+            f"release-n again: N-1's preferences rewrite dropped the guidance limit; it reads the default "
+            f"{GUIDANCE_DEFAULT:,} and the long runbook guides people only"
+        ]
+
     # ----- the phases -------------------------------------------------- #
     def phase_n(self) -> None:
         boot = self.boot("release-n", BACKEND, sys.executable)
@@ -1003,12 +1172,16 @@ class Lane:
         self.assert_runbook_choices(boot)
         self.plant_review_case(boot)
         self.plant_round16(boot)
+        self.plant_round17(boot)
         self.stop(boot)
         self.results.append("release-n: wrote an audit export, the migrated corpus and runbook settings")
         self.results.append("release-n: recorded an auto-close review and a screenshot on an agent-closed case")
         self.results.append(
             "release-n: wrote a case with recorded risk inputs, its rated ledger row, "
             "a locked account and a What's new marker"
+        )
+        self.results.append(
+            "release-n: raised the investigator guidance limit and published a runbook over the default"
         )
 
     def phase_previous(self) -> None:
@@ -1030,6 +1203,8 @@ class Lane:
         check(status == 200, f"release-n-1: the comment on the review case answered {status} {saved}")
         # The Round 16 plants (SPEC §3.7): read each, then rewrite what N-1 can write.
         self.round16_on_previous(boot)
+        # The Round 17 plant: N-1 reads the long runbook and the settings.
+        self.round17_on_previous(boot)
         self.stop(boot)
         self.results.append("release-n-1: healthy on release N data; corpus served; settings intact")
         self.results.append("release-n-1: made a full save of the reviewed case")
@@ -1037,6 +1212,7 @@ class Lane:
             "release-n-1: read the risk case, its spend, the locked account and the marker; "
             "rewrote the case, the account and the preferences"
         )
+        self.results.append("release-n-1: read the long runbook as N published it, and the settings")
 
     def phase_return(self) -> None:
         boot = self.boot("release-n-again", BACKEND, sys.executable)
@@ -1051,11 +1227,13 @@ class Lane:
         self.assert_review_grade_excluded(boot)
         self.assert_screenshot_served(boot)
         round16 = self.assert_round16_return(boot)
+        round17 = self.assert_round17_return(boot)
         self.stop(boot)
         self.results.append("release-n again: the runbook settings survived the round trip")
         self.results.append(review_marker_note(case))
         self.results.append("release-n again: the review grade stays excluded; the screenshot lists and serves")
         self.results.extend(round16)
+        self.results.extend(round17)
 
     # ----- synthetic future data (forward_contract) -------------------- #
     async def _plant_future(self) -> dict[str, Any]:

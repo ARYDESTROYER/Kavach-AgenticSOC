@@ -14,7 +14,7 @@ Open **Intelligence → Runbooks** to see the library. Every runbook is used in 
 
 - **The library and the editor**, where your team writes, reviews and publishes runbooks.
 - **The case**, where the matching runbook appears on the Response tab of Case detail and
-  Case Manager (the runbook and the case's tasks), with a Next step row on the Brief tab.
+  Case Manager (the runbook and the case's tasks), with a Next step module on the Summary tab.
 - **The investigator**, which reads the published runbook that specifically matches a
   cluster as trusted guidance before it investigates, and the knowledge search, which
   indexes published runbooks. The Generic incident fallback is never given to the
@@ -56,7 +56,7 @@ Every step is one of five kinds:
 |---|---|---|
 | Check | A person verifies something, written as the question it answers | Status, a note and an optional link; "Escalate if" and "Benign if" are shown as a pair |
 | Lookup | The suite runs a read-only query | The result, labelled "Collected automatically", with its parameters and when it ran |
-| Decision | A person picks one of two to six options | The option, who and when; an option can mark later steps Not applicable |
+| Decision | A person picks one of two to sixty options | The option, who and when; an option can mark later steps Not applicable |
 | Action | A person acts in another system | Who, when, where and the outcome; Agentic SOC does not run the action |
 | Record | A person notifies, documents or hands off | As for an action; Agentic SOC does not send anything |
 
@@ -130,9 +130,10 @@ has three views of the same runbook:
 - **Preview as analyst** shows the case's runbook as an analyst will see it before anyone
   starts. **Fill with** a recent matching case resolves the lookup values from that case (a
   screen reader hears when they arrive and which values the case does not have), and
-  the meter shows the investigator guidance against its budget, for example "Investigator
-  guidance: 2,140 of 3,000 characters". A fallback runbook shows no meter: it is a
-  checklist for people and the investigator is never given it as guidance.
+  the meter shows the investigator guidance against its limit, for example "Investigator
+  guidance: 2,140 of 6,000 characters". A version over it can be published, but the
+  investigator is not given it. A fallback runbook shows no meter: it is a checklist for
+  people and the investigator is never given it as guidance.
 - **Source** shows the Markdown. Chips and front matter are the same fields; edit either, and
   the outline follows as you type.
 
@@ -182,6 +183,43 @@ elsewhere add nothing. Done and Escape return you to the condition's chip you op
 from, or to **Add condition**; a click on another field leaves you in that field.
 Without `runbooks:manage`, `#/runbooks?id=new` says you cannot create runbooks instead of
 opening an empty draft.
+
+### Limits
+
+Every field has a limit, which the editor counts as you type and the server checks when you
+save. A draft may run over a field's limit, though never over the number of steps or the size
+of the Markdown file; only a version within every limit can be published.
+
+| What | Limit |
+|---|---|
+| Title | 120 characters |
+| Summary (one line) | 2,800 characters |
+| Use when, Prerequisites | 5,000 characters each |
+| Owner | 1,200 characters |
+| Steps | 400 per runbook |
+| A step's title or question | 160 characters |
+| A step's instructions | 20,000 characters |
+| Focus, Escalate if, Benign if | 3,000 characters each (one line) |
+| Decision options | 2 to 60 per Decision step, each label at most 800 characters |
+| Rules in Applies when | 500, each at most 2,560 characters |
+| Techniques | 500 |
+| Sources | 200 |
+| Tags | 200, each at most 640 characters |
+| Search phrases | 50, each at most 2,000 characters |
+| References | 100 https links, each at most 5,000 characters |
+| A lookup filter value | 2,560 characters |
+| The Markdown file | 640 KiB |
+
+On a case, a step's note holds up to 40,000 characters, a reason (Not applicable, Blocked,
+an approval, abandoning a run, or closing a case with required steps open) up to 5,000, a
+step's evidence up to 100 links or ticket references (a link up to 5,000 characters, a
+ticket reference up to 1,200), and a recorded action's where and outcome up to 2,000 and
+5,000. An AI draft a person confirms as the note holds up to 20,000 characters. A case keeps
+up to five runbook runs and 10 MiB of runbook records.
+
+The investigator reads a runbook only up to its guidance limit, 6,000 characters unless an
+administrator changes it (see [The Markdown format](#the-markdown-format)): that limit is
+not a field limit, and long fields count toward it.
 
 ## Lookups
 
@@ -272,6 +310,153 @@ you work on it as usual. Restoring a version as a draft from **History** is how 
 retired runbook's next version: the draft waits beside the retired version until someone with
 `runbooks:publish` restores the runbook.
 
+## Trials
+
+A trial measures what a new version would change before you publish it. It runs the
+version's guidance in a separate investigation beside the normal one, on a sample of the
+new cases it would guide once published, and compares what Agentic SOC would do with each.
+It never changes a case, a verdict or what Agentic SOC decides, and it measures the AI
+investigation only: the steps people follow are measured after you publish. A version goes
+from **In trial** to **Published**; a trial never publishes anything by itself.
+
+### Starting a trial
+
+- **Start trial** (`runbooks:publish`) is in the editor header of a version in review, or
+  of a draft, which it sends for review first. A version the investigator would not be
+  given cannot start a trial, and the editor says why under the header before you click: a
+  fallback (**Applies when: always**), a runbook that applies only after the verdict (it
+  names a verdict or a case status), one that names techniques or tags but no rule, one
+  over the investigator guidance limit, or one with problems to fix. Built-ins are trialled
+  through a copy (**Duplicate to customise**).
+- The **Start trial** dialog shows how many of the last 30 days' cases the version would
+  have guided ("At least" when the read was capped), the limits that apply (cases per day,
+  the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which
+  no separate investigation starts), and two
+  settings for this trial: the **Target paired cases** (30 to 2,000, 100 by default) and the
+  **Minimum days** (1 to 90, 14 by default). While row-level data scope applies to you, it
+  counts no case and says "Trial figures are hidden while row-level data scope is on."
+  instead.
+- Only first investigations of new cases are sampled, at most a set number a day, and no
+  separate investigation starts once the day's AI spend, the next call included, would reach
+  the budget headroom or the trials' own daily cap. A live run that did not reach its verdict
+  through the investigation (the kill switch, the time cap, a model failure or a budget
+  block) is never sampled. Its model calls appear on the **Runbook trial** line of the Cost
+  page and count inside the daily AI budget.
+- Cases the router closes on its benign shortcut never read a runbook, so the trial cannot
+  change them: they are counted, at no cost, and never take one of the trial's stored cases.
+
+### While a trial runs
+
+- The library shows the runbook as **In trial vN**, and **In trial** in the State filter
+  lists every runbook with a running trial. A published runbook with a trial of its next
+  version keeps **Published v2** with "v3 in trial" under it. The governance strip shows an
+  **In trial** stage with the paired cases so far and the reading.
+- Its version cannot be edited. **Stop trial and edit** (or **Stop trial** in **More**)
+  asks for a reason and returns it to In review. The stopped trial stays on the Trial view,
+  marked Stopped, until a new trial starts; it is then listed under **Earlier trials**. It is
+  in **History** from the moment it stops.
+- **Publish vN** opens a dialog with the reading. When it is **Not enough evidence yet** or
+  **Trial behind**, you give a reason ("Why publish now"), which the publish row records
+  with the trial's evidence. If a case was classified since the view was read and the
+  reading changed, the dialog asks for the reason then. A publisher under row-level data
+  scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the
+  trial too, and retiring a runbook in trial needs `runbooks:publish`.
+- When the normal investigation closed a case and the trial would not have, a person may be
+  asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
+  without being told why.
+- The person who started the trial gets an Inbox notice when sampling stops, and one the
+  first time the trial would have closed a case people confirmed as a threat. Each follows
+  what that person could open now, checked as the Trial view checks them. When they could
+  not open it (row-level data scope applies, or the account is gone, disabled or without
+  the view's permissions), the first names no figure and does not invite a read of the
+  trial, and the second is not sent, because it would name the reading and a case they may not read. When that
+  cannot be checked right now, the notice waits for the next read of the trial.
+
+### Reading a trial
+
+The editor's **Trial** view (beside Edit and Preview, for people who can read cases) leads
+with one word: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough
+evidence yet**, why, and the progress toward the target and the minimum days. A trial's
+figures and sampled cases come from every case it sampled, so while row-level data scope
+applies to you the Trial view of a running trial reads "Trial figures are hidden while
+row-level data scope is on." instead, as the runbook figures do, and the library shows the
+trial's version and stage without its reading. The reading is checked in this order:
+
+1. **Trial behind** at once when the trial would have closed a case the normal
+   investigation did not, and people confirmed it as a threat (the case is named), or when
+   the normal investigation made the right call significantly more often.
+2. **Not enough evidence yet** before 30 paired cases, before the minimum days, while more
+   than a fifth of the disagreements wait for a person's classification, or with fewer than
+   10 classified disagreements before the target.
+3. **Trial ahead** when the trial made the right call significantly more often.
+4. **No clear difference** otherwise.
+
+"Significantly" is an exact McNemar test on the classified disagreements, at 0.01 until the
+trial reaches its target and 0.05 after, because a reading people look at every day is a
+series of looks. These thresholds are fixed, not settings.
+
+Below the reading:
+
+- **Comparison**: the same paired cases in two columns, the normal investigation and the
+  investigation with this version: would close automatically, would escalate, left for a
+  person, agreed with people, right calls, missed threats, the median cost per case (with
+  `cost:view`) and the median time to a verdict. Below 30 cases a share shows only its
+  counts ("27 of 27"); from 30 it adds the rate ("30 of 31 · 96.8%"), and its explanation
+  gives the 95% interval.
+- **Where they differ**: the disagreements, how many people have classified, how many wait
+  for a classification, the blind reviews asked, and the paired test, which reads **Nothing
+  to test yet**, **No significant difference yet** or **Significant difference** (one input
+  of the reading, never a reading of its own).
+- **People**: on the cases the normal investigation sent to a person, how people classified
+  them and how often each AI path matched their call, labelled **Comparison, not cause**:
+  people saw the case after the normal investigation, so this is not a randomised human arm.
+- **Compared with what the normal investigation had**: the same figures by the guidance the
+  normal investigation was given (no runbook, an earlier version of this runbook, or another
+  runbook), and **By rule**.
+- **Sampled cases**: each case with both answers and people's classification. While a
+  classification can still arrive (the case is open, or it was closed and a review of it is
+  pending), both answers read "Hidden while the case is open or in review" and the Review
+  column reads Hidden, for every viewer: nobody working or reviewing the case learns either
+  answer, or why it was picked, here. They show once the case is classified, or closed with
+  no review pending. While the review queue or a sampled case cannot be read, the case
+  stays hidden and counts as waiting, and the Trial view says it cannot be read right now
+  rather than show a reading built without it.
+- **Not in the comparison**: cases the router closed on its benign shortcut before any
+  runbook is read (the same by construction, counted at no cost), investigations that never
+  read the runbook or are still running, cases left out and why (among them a real
+  investigation Demo Mode paused), the Lookup dry run counts per lookup, and the spend so
+  far. Each lookup of the dry run is also written to the Audit log, without its results.
+- **Earlier trials** of this runbook, each with its paired cases and reading.
+
+Every figure in the reading, the comparison, Where they differ, People, the two breakdown
+tables and "Not in the comparison" explains itself: hover for the sentence, or select it for
+the inputs, the steps and **Copy calculation**. (The sampled cases table lists each case's
+recorded answers and cost as they are.) A share's explanation names its measure and its column, for
+example "Would close automatically, normal investigation: 32 of 33 paired cases".
+
+### Trial settings
+
+**Settings → Integrations → Runbooks → Trials** (`runbooks.trial`) holds the switch for all
+trials (off pauses every running trial), the sample (automatic, or a fixed share of the
+matching cases), cases per trial per day, separate investigations per day for all trials,
+the daily trial spend cap, the share of the daily budget at which trials stop, how many
+trials may run at once, the defaults a new trial starts with (target paired cases, minimum
+days), the days after which a trial stops sampling, the Lookup dry run, the disagreement
+reviews and how many a day, and **Require a trial before publishing**. Trials need runbooks
+and **Guide the agent with the matching runbook** on. The sample, the cases per trial per day,
+the target, the minimum days, the days after which sampling stops, the Lookup dry run and the
+disagreement reviews are copied onto a trial when it starts, so a change to them applies to
+new trials. The switch, the separate investigations per day, the spend cap, the budget share,
+the reviews per day, the trials at once and **Require a trial before publishing** apply at
+once. See [Configuration](../reference/configuration.md#runbooks).
+
+### Demo Mode
+
+A seeded Demo starts with one runbook in trial, **Scanner triage with the approved scanner
+list** (a copy of the built-in Scanning and reconnaissance runbook), with about 30 paired
+cases over 18 days and a reading of Not enough evidence yet. Real trials are paused while
+Demo Mode is on, and Start trial and Stop trial are refused, as every runbook write is.
+
 ## The built-in library
 
 Twelve runbooks ship with Agentic SOC and are updated with its releases: phishing, malware
@@ -354,11 +539,24 @@ Record where you blocked it (firewall, WAF or ticket number).
   links. Instructions are never part of the investigator's guidance.
 - A Lookup step holds its query in a fenced `lookup` block.
 - `version` is written on export and ignored on import. An unknown key is reported as a
-  problem, never dropped silently. A file is at most 64 KiB.
+  problem, never dropped silently. A file is at most 640 KiB.
 
 The investigator reads the title, summary and use when, then the kind, title, focus, escalate
 and benign lines of each Triage and Investigate step, then the step titles of the later phases.
-That guidance must fit in 3,000 characters; a version over the budget cannot be published.
+That guidance has a limit: 6,000 characters unless an administrator sets another, from
+3,000 to 30,000, in **Investigator guidance limit** under Settings → Integrations → Runbooks.
+A version over the limit can be published, and people run it as usual, but the investigator
+is not given it, never only part of it: a later step's "Escalate if" can never be left out
+while an earlier "Benign if" stays in. The investigation records why. The editor's meter,
+the library and the runbook's page say so ("Too long for the AI investigator: people
+only"), and the setting counts the Published runbooks over the value you enter.
+
+A higher limit costs tokens: every 1,000 characters of guidance adds about 250 tokens to each
+model step of an investigation, which the per-case token cap (`caps.max_tokens`, 20,000 by
+default) counts. At the default an investigation makes the same steps it made at 3,000.
+With 12 events and 20 knowledge passages, a four-step investigation reaches the cap past
+about 8,000 characters and goes to a person, so raise the cap with the limit: a five-step
+investigation at 30,000 characters uses about 65,000 tokens.
 
 ## Coming from an earlier version
 

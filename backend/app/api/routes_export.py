@@ -697,6 +697,15 @@ async def _knowledge_catalog_groups(state: AppState) -> dict[str, list[Any]]:
         for legacy_id, row in sorted((await legacy.list_runbooks_strict()).items())
     ]
 
+    # Round 17: every runbook trial (current and ended) and its sampled records, as
+    # plain data (ids, codes, counts and both arms' verdicts and actions; never a log
+    # value). Strict like every catalog read: an outage fails the scope. Always the real
+    # store, like the runbook library above: a Demo trial is never exported.
+    trials_store = getattr(state, "real_runbook_trials", None)
+    runbook_trials = (
+        await trials_store.export_rows([str(row["id"]) for row in operator_runbook_library])
+        if trials_store is not None else []
+    )
     memories = list(await state.memory.list_strict(active_only=False))
     documents = list(await state.rag_service.snapshot_documents_strict())
     custom_models = list(await state.custom_models.list_models_strict())
@@ -722,6 +731,11 @@ async def _knowledge_catalog_groups(state: AppState) -> dict[str, list[Any]]:
             "bundled_runbooks": _REMOVED_BUNDLED_NOTE,
             "bundled_playbooks": _REMOVED_BUNDLED_NOTE,
         },
+        "runbook_trials": {
+            "trials": sum(1 for row in runbook_trials if row.get("kind") == "trial"),
+            "records": sum(1 for row in runbook_trials if row.get("kind") == "record"),
+            "rows_dropped": 0,
+        },
         "policy": (
             "operator runbooks include every version with its sanitized authoritative "
             "Markdown; built-in runbooks are safe versioned references only"
@@ -737,6 +751,7 @@ async def _knowledge_catalog_groups(state: AppState) -> dict[str, list[Any]]:
         "operator_playbooks": operator_playbooks,
         "bundled_runbooks": [],
         "bundled_playbooks": [],
+        "runbook_trials": runbook_trials,
         "memory": memories,
         # Metadata only: corpus chunks can contain upstream/log or operator-pasted
         # secrets and remain deliberately excluded from portable export.

@@ -4,8 +4,10 @@
  * The AI lane, in its one layout: one muted advisory line, the AI assessment (the model's
  * reading only, G17, with its findings), the inputs and the collapsed trace, which opening
  * lazy-loads when the parent hasn't fetched it yet, and which opens while an AI run is
- * under way. The decision moved to the Brief's Decision lane (DecisionLane.test.tsx) and
- * threat context to Evidence: no `code` provenance tag renders here. A request to open the
+ * under way. The decision is the Summary's Decision module (summary/__tests__/
+ * DecisionModule.test.tsx) and threat context is on Evidence: no `code` provenance tag
+ * renders here. The action the AI recommended reads "Recommended action" while the case is
+ * open and "Recommended at triage" once it ended (Round 17). A request to open the
  * trace (the audit log's "Open case trace", closing QA integ-06) opens it and brings it
  * into view once, and lands focus that had dropped on the trace heading.
  */
@@ -25,7 +27,7 @@ vi.mock('../records/FindingsList', async (importOriginal) => {
   };
 });
 
-import { AI_ADVISORY_LINE, InvestigationPanel, type InvestigationPanelProps } from '../InvestigationPanel';
+import { AI_ADVISORY_LINE, InvestigationPanel, recommendationLabel, type InvestigationPanelProps } from '../InvestigationPanel';
 import type { Case, CaseRationale } from '@/lib/types';
 import type { TimelineResponse, TraceSpan } from '@/soc/pages/CaseDetail.api';
 
@@ -122,7 +124,7 @@ describe('InvestigationPanel: the AI lane (Round 16, D8)', () => {
     expect(follows(assessment, trace)).toBe(true);
     // The advisory line is the tab's first block, where the case geometry is measured.
     expect(advisory).toHaveAttribute('data-testid', 'case-tab-first');
-    // The decision and threat context are the Brief's and Evidence's now.
+    // The decision and threat context are the Summary's and Evidence's now.
     expect(screen.queryByTestId('investigation-decision')).toBeNull();
     expect(screen.queryByTestId('investigation-threat-context')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Decision' })).toBeNull();
@@ -145,6 +147,42 @@ describe('InvestigationPanel: the AI lane (Round 16, D8)', () => {
     expect(screen.getByText('gpt-5.6-luna')).toBeInTheDocument();
   });
 
+  it('points at the Decision on the Summary in its advisory line (Round 17)', () => {
+    expect(AI_ADVISORY_LINE).toBe('Advisory. The case route is decided by code; see the Decision on the Summary.');
+  });
+
+  it('shows the recommended action while the case is open, and as "Recommended at triage" once it ended', () => {
+    const recommended = 'Reset the affected credentials and monitor for re-use.';
+    const { unmount } = renderCm({ c: { ...CASE, recommended_action: recommended } as Case });
+    const open = screen.getByTestId('ai-recommendation');
+    expect(open).toHaveTextContent(`Recommended action${recommended}`);
+    // Inside the AI assessment, after the model's reading.
+    expect(screen.getByTestId('investigation-assessment')).toContainElement(open);
+    const follows = Boolean(
+      screen.getByTestId('investigation-assessment-text').compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(follows).toBe(true);
+    unmount();
+
+    const { container, unmount: unmountEnded } = renderCm({
+      c: { ...CASE, status: 'closed', decision_by: 'analyst', recommended_action: recommended } as Case,
+    });
+    expect(screen.getByTestId('ai-recommendation')).toHaveTextContent(`Recommended at triage${recommended}`);
+    expect(screen.queryByText('Recommended action')).toBeNull();
+    // Still the AI's lane only: no code tag on the tab.
+    expect(container.querySelector('[data-provenance="code"]')).toBeNull();
+    unmountEnded();
+
+    // No recommendation, or a case the AI never assessed: no line.
+    const { unmount: unmountNone } = renderCm();
+    expect(screen.queryByTestId('ai-recommendation')).toBeNull();
+    unmountNone();
+    renderCm({ c: { ...CASE, verdict: undefined, recommended_action: recommended } as unknown as Case });
+    expect(screen.queryByTestId('ai-recommendation')).toBeNull();
+    expect(recommendationLabel({ ...CASE, status: 'resolved' } as Case)).toBe('Recommended at triage');
+    expect(recommendationLabel(CASE)).toBe('Recommended action');
+  });
+
   it('G17: the AI assessment is the model reading only, never the code decision text', () => {
     const code = 'No confident close decision; routing to human (fail-safe).';
     // No reasoning, no summary: the decision text never stands in for the AI.
@@ -157,7 +195,7 @@ describe('InvestigationPanel: the AI lane (Round 16, D8)', () => {
     expect(screen.getByTestId('investigation-assessment-text')).toHaveTextContent(
       'No assessment text was recorded for this investigation.',
     );
-    // The code's text is the Brief's Decision lane's line, never this tab's.
+    // The code's text is the Summary's Decision module's line, never this tab's.
     expect(screen.queryByText(code)).toBeNull();
     unmount();
 

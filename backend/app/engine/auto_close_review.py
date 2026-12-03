@@ -38,6 +38,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from ..constants import (
     AUTO_CLOSE_REVIEW_EVENT,
+    REVIEW_REASON_RUNBOOK_TRIAL,
     TERMINAL_CASE_STATUSES,
     ActionType,
     CaseStatus,
@@ -247,6 +248,42 @@ def select_for_review(
     return result(True, "selected")
 
 
+def select_for_trial_review(
+    ledger: ReviewLedger,
+    case: Any,
+    *,
+    cap: int,
+    now: datetime,
+    tz: str,
+) -> SampleDecision:
+    """Decide (pure) whether a runbook trial may ask a person to review ``case``, which
+    the live path closed automatically and the trial would not have (Round 17). The cap
+    is the trials' own (``runbooks.trial.max_disagreement_reviews_per_day``), counted
+    apart from the random sample's, which it never uses up. ``reason`` is ``selected``,
+    ``disabled``, ``not_eligible``, ``already_sampled`` or ``trial_cap``."""
+    case_id = str(getattr(case, "case_id", "") or "")
+    day = operator_day(now, tz)
+    rule = case_rule_identity(case)[:256]
+    count = ledger.trial_day_count(day)
+
+    def result(selected: bool, reason: str) -> SampleDecision:
+        return SampleDecision(
+            selected=selected, reason=reason, score=review_score(case_id) if case_id else 0.0,
+            sample_rate=0.0, day=day, day_count=count, daily_cap=max(0, int(cap)), rule=rule,
+            rule_count=0, per_rule_daily_cap=0,
+        )
+
+    if int(cap) <= 0:
+        return result(False, "disabled")
+    if not case_id or not sample_eligible(case):
+        return result(False, "not_eligible")
+    if ledger.entry_for_case(case_id) is not None:
+        return result(False, "already_sampled")
+    if count >= int(cap):
+        return result(False, "trial_cap")
+    return result(True, "selected")
+
+
 def new_entry(case: Any, decision: SampleDecision, now: datetime) -> ReviewEntry:
     """The pending ledger entry of a picked case (its AI verdict snapshotted now)."""
     return ReviewEntry(
@@ -297,12 +334,19 @@ def review_summary(
     (disagreeing reviews whose case is still closed)."""
     expiry = int(getattr(config, "expiry_days", 7) or 7)
     pending = sum(1 for e in ledger.entries if e.state_at(now, expiry) == STATE_PENDING)
+    # Round 17: ``pending`` is the review queue, which holds trial-requested reviews too
+    # (each looks the same to the reviewer); ``sampled_today`` is the random sample's
+    # count only, and ``trial_requested`` says how many pending reviews trials asked for.
+    trial_pending = sum(
+        1 for e in ledger.entries if not e.is_random and e.state_at(now, expiry) == STATE_PENDING
+    )
     return {
         "enabled": bool(getattr(config, "enabled", False)),
         "pending": pending,
         "disagreed_open": max(0, int(open_disagreements)),
         "sampled_today": ledger.day_count(operator_day(now, tz)),
         "daily_cap": int(getattr(config, "daily_cap", 0) or 0),
+        "trial_requested": trial_pending,
     }
 
 
@@ -338,7 +382,12 @@ def review_metrics(
             return False
         return (start is None or at >= start) and at < end
 
-    cohort = [e for e in ledger.entries if in_window(e)]
+    # Round 17: every figure of the sample reads the random entries only, so a review a
+    # runbook trial requested never shifts the sample's population; those are counted
+    # apart under ``trial_requested`` ("not counted here").
+    windowed = [e for e in ledger.entries if in_window(e)]
+    cohort = [e for e in windowed if e.is_random]
+    trial_cohort = [e for e in windowed if not e.is_random]
     states = Counter(e.state_at(now, expiry) for e in cohort)
     completed = [e for e in cohort if e.state == STATE_COMPLETED]
     rated = [e for e in completed if e.agrees is not None]
@@ -412,6 +461,11 @@ def review_metrics(
             "complete": bool(eligible_complete),
         },
         "ledger_complete": ledger_complete,
+        "trial_requested": {
+            "count": len(trial_cohort),
+            "reviewed": sum(1 for e in trial_cohort if e.state == STATE_COMPLETED),
+            "pending": sum(1 for e in trial_cohort if e.state_at(now, expiry) == STATE_PENDING),
+        },
     }
 
 
@@ -481,30 +535,8 @@ class ReviewSampler:
                 return False
             entry = new_entry(case, decision, now)
             label = entry.case_number or case_id
-            fields = {
-                "review_id": entry.review_id,
-                "score": entry.score,
-                "sample_rate": decision.sample_rate,
-                "day": decision.day,
-                "day_count": decision.day_count,
-                "daily_cap": decision.daily_cap,
-                "rule": decision.rule,
-                "rule_count": decision.rule_count,
-                "per_rule_daily_cap": decision.per_rule_daily_cap,
-            }
             # Audit first (#2): a case is in the sample only once its row is written.
-            await audit.record_strict(
-                action_type=ActionType.AUTOMATION, surface="auto_close_review",
-                actor="system", actor_type="system", action=REQUESTED_ACTION,
-                outcome="success", case_id=case_id,
-                target=AuditTarget(type="case", id=case_id, label=label),
-                changes=[AuditChange(field="auto_close_review.state", before=None, after=STATE_PENDING)],
-                tool_input=fields,
-                result_summary=(
-                    f"review_requested review_id={entry.review_id} "
-                    f"score={entry.score:.6f} rate={decision.sample_rate}"
-                ),
-            )
+            await record_review_request(audit, case_id=case_id, label=label, entry=entry, config=config)
 
             def _add(current: ReviewLedger) -> ReviewLedger | None:
                 if current.entry_for_case(case_id) is not None:
@@ -530,6 +562,91 @@ class ReviewSampler:
                 return False
         publish_review_frame(self._bus() if self._bus else None, case_id, entry.review_id, STATE_PENDING)
         return True
+
+
+def review_request_fields(entry: ReviewEntry, config: Any) -> dict[str, Any]:
+    """The ``tool_input`` of a ``case.review_requested`` row: the review id, the day,
+    the rule identity and the sample's configured caps. The same keys and the same kind
+    of values whatever picked the case (Round 17, blinding): never the case's sample
+    score, the day's counts or the reason, so the row cannot tell a reviewer that a
+    runbook trial disagreed with the close. The score and the reason stay in the
+    ledger."""
+    return {
+        "review_id": entry.review_id,
+        "sample_rate": float(getattr(config, "sample_rate", 0.0) or 0.0),
+        "day": entry.day,
+        "daily_cap": int(getattr(config, "daily_cap", 0) or 0),
+        "rule": entry.rule,
+        "per_rule_daily_cap": int(getattr(config, "per_rule_daily_cap", 0) or 0),
+    }
+
+
+async def record_review_request(
+    audit: Any, *, case_id: str, label: str, entry: ReviewEntry, config: Any,
+) -> None:
+    """Write the strict ``case.review_requested`` row of a picked case (the random
+    sample's and a runbook trial's request write the identical row shape, Round 17).
+    Raises when the row cannot be written: the case is then not picked."""
+    await audit.record_strict(
+        action_type=ActionType.AUTOMATION, surface="auto_close_review",
+        actor="system", actor_type="system", action=REQUESTED_ACTION,
+        outcome="success", case_id=case_id,
+        target=AuditTarget(type="case", id=case_id, label=label),
+        changes=[AuditChange(field="auto_close_review.state", before=None, after=STATE_PENDING)],
+        tool_input=review_request_fields(entry, config),
+        result_summary=f"review_requested review_id={entry.review_id}",
+    )
+
+
+async def request_trial_review(
+    *,
+    store: Any,
+    audit: Any,
+    bus: Any,
+    case: Any,
+    prefs: Any,
+    cap: int,
+    now: datetime | None = None,
+) -> str | None:
+    """Put ``case`` in the auto-close review queue because a runbook trial disagreed
+    with its automatic close (Round 17). Blind: the entry and its audit row look like a
+    random pick to the reviewer (the reason lives in the ledger only), the case is never
+    written, and the random sample's caps are never used up. Returns the review id, or
+    ``None`` when the case was not queued (the trials' cap, already queued, not an
+    automatic close, the review off, or an outage; never raises)."""
+    try:
+        config = getattr(prefs, "auto_close_review", None)
+        if config is None or not getattr(config, "enabled", False) or store is None or audit is None:
+            return None
+        when = now or datetime.now(timezone.utc)
+        tz = operator_zone(prefs)
+        case_id = str(getattr(case, "case_id", "") or "")
+        async with store.lock:
+            ledger = await store.load()
+            decision = select_for_trial_review(ledger, case, cap=cap, now=when, tz=tz)
+            if not decision.selected:
+                return None
+            entry = new_entry(case, decision, when)
+            entry.reason = REVIEW_REASON_RUNBOOK_TRIAL
+            await record_review_request(
+                audit, case_id=case_id, label=entry.case_number or case_id, entry=entry, config=config,
+            )
+
+            def _add(current: ReviewLedger) -> ReviewLedger | None:
+                if current.entry_for_case(case_id) is not None:
+                    return None
+                current.add(entry, now=when, expiry_days=int(getattr(config, "expiry_days", 7) or 7))
+                return current
+
+            await store.update(_add, locked=True)
+        publish_review_frame(bus, case_id, entry.review_id, STATE_PENDING)
+        return entry.review_id
+    except Exception as exc:  # noqa: BLE001 (a trial never affects the case path)
+        logger.warning(
+            "Runbook trial review request skipped for %s: %s",
+            str(getattr(case, "case_id", ""))[:80], exc,
+        )
+        return None
 
 
 def publish_review_frame(bus: Any, case_id: str, review_id: str, state: str) -> None:

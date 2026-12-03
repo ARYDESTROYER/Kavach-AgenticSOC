@@ -201,7 +201,7 @@ Then choose what to build:
 | --- | --- | --- |
 | **Stable 0.2.0** | `git checkout v0.2.0` | Only after the `v0.2.0` [GitHub Release](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases) exists with its signed plan. Git reports a detached HEAD, which is expected for a tag |
 | **Testing** | `git checkout Testing` | The integration branch: the next candidate, for evaluation of unreleased work |
-| **Current Stable source** | `git checkout main` | The last accepted Stable tree. Check it out explicitly: on 2026-11-27 the repository's default branch was still `Testing` |
+| **Current Stable source** | `git checkout main` | The last accepted Stable tree. On 2026-12-02 it was also the repository's default branch (on 2026-11-27 the default was still `Testing`) |
 
 Keep a full clone (no `--depth 1`): a later updater bootstrap checks that the release tag is an
 annotated tag contained in `origin/main`. Never create or move a release tag locally. Tags
@@ -425,7 +425,7 @@ account yet, the first screen is **Create your admin account**.
 
 ### 5.9 Create the first administrator
 
-![First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](docs/assets/screenshots/install-01-create-admin.webp)
+![First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](docs/assets/screenshots/install-01-create-admin.webp)
 
 *Figure 1. Create your admin account, the first screen of a new installation.*
 
@@ -439,7 +439,7 @@ account yet, the first screen is **Create your admin account**.
 
 Agentic SOC then offers a second factor:
 
-![Secure your account screen offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](docs/assets/screenshots/install-01b-secure-account.webp)
+![Secure your account screen on the white sign-in panel offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](docs/assets/screenshots/install-01b-secure-account.webp)
 
 *Figure 2. Secure your account. **Turn on two-factor** enrols a TOTP authenticator app now with a
 QR code and recovery codes; **Skip for now & continue** goes straight to setup. You can enrol
@@ -462,7 +462,7 @@ on.*
 Creating the administrator signs you in, so you go straight to the setup wizard. The sign-in
 screen is what you and your team see on every later visit. It has two steps.
 
-![Sign-in screen titled Sign in to Agentic SOC with the username soc-admin entered and the Continue button.](docs/assets/screenshots/install-02a-sign-in-username.webp)
+![Sign-in screen titled Sign in to Agentic SOC on a white panel framed by soft grey tiles, with the username soc-admin entered and the dark teal Continue button.](docs/assets/screenshots/install-02a-sign-in-username.webp)
 
 *Figure 3. Sign-in, step 1.*
 
@@ -471,7 +471,7 @@ screen is what you and your team see on every later visit. It has two steps.
 | 1 | **Username** | Type your username |
 | 2 | **Continue** | Moves to the password step |
 
-![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the Sign in button.](docs/assets/screenshots/install-02-sign-in.webp)
+![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the dark teal Sign in button.](docs/assets/screenshots/install-02-sign-in.webp)
 
 *Figure 4. Sign-in, step 2. **Back** returns to the username.*
 
@@ -665,7 +665,7 @@ them.
   **No triage activity yet** with **Connect a source** and **Start live demo** (which turns on the
   reversible, isolated Demo Mode).
 - The header holds the search box (<kbd>Ctrl</kbd>+<kbd>K</kbd>), notifications, the theme
-  toggle, the release badge (`v0.2.0 · Testing` for a source build), the update control
+  toggle, the release badge (`v0.2.1 · Testing` for a source build), the update control
   (**Enable updates** here; see [section 8](#8-updates)), the health pill (**Healthy**) and your
   account menu.
 - The navigation rail groups Overview, Triage (Cases, Case Manager, Campaigns, Logs, Workspace,
@@ -791,7 +791,7 @@ See [Users and RBAC](docs/administration/users-rbac.md) and
 | **Role-based access** | Off by default, so every signed-in account counts as Super admin. Turn it on as in [Accounts and roles](#accounts-and-roles) step 1, then check that **Settings → Security & access → Single sign-on & policy** shows **Role-based access** as **Enforced** |
 | **MFA** | Each person enrols in **Settings → Account → Security & two-factor**. Require it per account in the user dialog. The environment administrator can never enrol ([Accounts and roles](#accounts-and-roles) step 2) |
 | **Stable secrets** | Keep `TLSOC_AUTH_JWT_SECRET` (and `TLSOC_MFA_OBFUSCATION_KEY` if set) unchanged across restarts, outside Git, in a protected secret backup |
-| **TLS at a trusted ingress** | Put a TLS-terminating reverse proxy in front of port 8080 (example below). It must accept request bodies of at least 3 MiB for case screenshots. The Console itself serves plain HTTP |
+| **TLS at a trusted ingress** | Put a TLS-terminating reverse proxy in front of port 8080 (example below). It must accept request bodies of at least 5 MiB: a runbook draft save or import is one request of up to 5 MiB and a case screenshot one of up to 3 MiB. The Console itself serves plain HTTP |
 | **Secure cookies** | With TLS in place, set `TLSOC_AUTH_COOKIE_SECURE=true` in `.env` and run `./scripts/agentic-soc-compose.sh up --detach` (with your `-f` files, if any) |
 | **Restrict ports** | Allow port 8080 only from your ingress. Port 8088 is published for direct API access and HTTP push senders: firewall it to the hosts that need it, or block it. PostgreSQL and Redis are not published |
 | **Client addresses in the audit log** | The audit log trusts `X-Forwarded-For` only from proxies in `TRUSTED_PROXIES` (default `tlsoc-webui`). To record real client addresses behind your ingress, add it through an [override file](#use-an-override-file-for-local-changes) (see [`DEPLOY.md`](DEPLOY.md) section 3.2) |
@@ -806,9 +806,10 @@ See [Users and RBAC](docs/administration/users-rbac.md) and
 
 This mirrors the bundled proxy's settings: the live event stream (`/api/events`) and the chat
 stream (`/api/chat/stream`) must not be buffered, investigations can hold a request open for
-minutes, and a case screenshot is uploaded as one request of up to 3 MiB, above nginx's 1 MiB
-default body limit (without `client_max_body_size`, uploads fail with HTTP 413). Replace the
-host name and certificate paths with yours.
+minutes, a runbook draft save or import carries the whole runbook in one request of up to
+5 MiB, and a case screenshot is uploaded as one request of up to 3 MiB, both above nginx's
+1 MiB default body limit (without `client_max_body_size`, they fail with HTTP 413). Replace
+the host name and certificate paths with yours.
 
 ```nginx
 server {
@@ -816,7 +817,7 @@ server {
     server_name soc.example.com;
     ssl_certificate     /etc/ssl/soc.example.com/fullchain.pem;
     ssl_certificate_key /etc/ssl/soc.example.com/privkey.pem;
-    client_max_body_size 3m;        # case screenshot uploads (the bundled proxy allows 3 MiB)
+    client_max_body_size 5m;        # runbook saves and imports (up to 5 MiB) and case screenshots (up to 3 MiB), as the bundled proxy allows
 
     location / {
         proxy_pass http://127.0.0.1:8080;
@@ -1187,11 +1188,11 @@ manually.
          context: ./agentic-kibana
          dockerfile: webui/Dockerfile
          args:
-           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.0}
+           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.1}
            TLSOC_RELEASE_CHANNEL: ${TLSOC_RELEASE_CHANNEL:-testing}
            TLSOC_BUILD_SHA: ${TLSOC_BUILD_SHA:-unknown}
            TLSOC_BUILD_DATE: ${TLSOC_BUILD_DATE:-unknown}
-       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.0}
+       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.1}
        container_name: tlsoc-webui
        restart: unless-stopped
        depends_on:

@@ -6,7 +6,7 @@ description: Curated Agentic SOC API endpoint groups, authentication, pagination
 # API reference
 
 The **Agentic SOC API** is the FastAPI service behind the Agentic SOC Console. This page covers
-the public HTTP surface in application version **0.2.0** and documentation line
+the public HTTP surface in application version **0.2.1** and documentation line
 **0.2**. The API is mounted at `/api`; the service root is `/`.
 
 ## Interactive and machine-readable specifications
@@ -19,7 +19,7 @@ Each running API publishes:
 
 Build information reports the application version, independent release channel,
 commit SHA, build time, state backend, and OCSF version. A Testing candidate and its
-Stable promotion both remain `0.2.0`; `TLSOC_RELEASE_CHANNEL` distinguishes
+Stable promotion both remain `0.2.1`; `TLSOC_RELEASE_CHANNEL` distinguishes
 `testing` from the accepted `stable` build.
 
 The same identity is persisted on newly produced operational records. A Case's
@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 307 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 311 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -76,7 +76,8 @@ curl --fail-with-body \
 ```
 
 An MFA-enabled account receives a short-lived `pending_token` after password
-verification and completes sign-in through `/api/auth/mfa/verify`. Session revocation
+verification, with `mfa_digits` (the `mfa.digits` setting, 6 to 8: how many digits its
+authenticator code has), and completes sign-in through `/api/auth/mfa/verify`. Session revocation
 and step-up reauthentication have dedicated endpoints in the auth group. No sign-in
 issues a refresh token: `POST /api/auth/refresh` is deprecated and every call answers
 `401` with code `session_invalid`, so a client signs in again when its access token
@@ -86,6 +87,24 @@ Since 0.2, an account an administrator created or reset answers `403` with code
 `password_change_required` to every request but the password change until it sets a new
 password. Ten wrong second-factor codes in a row answer `429` with code `mfa_locked`, a
 `retry_after_seconds` value and a `Retry-After` header.
+
+**Fresh sign-in.** `POST /api/auth/reauth` takes `{"password": "...", "code": "..."}` and
+stamps the session's freshness, which the routes behind a fresh sign-in check. `code` is
+optional and read only for an account with two-factor sign-in turned on; there it is
+required and checked under the sign-in rules (Round 17): a current authenticator code,
+whose time step is then spent (a replay is refused), or a single-use recovery code, which
+is then spent. The refusals are fixed codes:
+
+| Answer | When |
+| --- | --- |
+| `401 {"code": "reauth_required", "reason": "bad_password"}` | The password is wrong (checked first; no code is read) |
+| `401 {"code": "reauth_required", "reason": "code_required"}` | Two-factor is on and no code was sent; nothing is counted |
+| `401 {"code": "reauth_required", "reason": "bad_code"}` | The code is wrong or already used; it counts toward the same lock as sign-in |
+| `429 {"code": "mfa_locked", ...}` | The account's second-factor checks are locked; no code is checked |
+
+A success answers `{"ok": true}` and writes an `auth.reauthenticated` audit row (with
+`tool_input.method` of `totp` or `recovery` when a code was checked); a refusal writes
+`auth.reauth_failed` (password, missing code) or `auth.mfa_failed` (wrong code).
 
 **Remember me.** `POST /api/auth/login` accepts an optional `remember: true`
 (`GET /api/auth/sso/authorize` takes `remember=true` as a query parameter). The server
@@ -107,7 +126,9 @@ ended without stating how long it lasted, so it does not show `lifetime_seconds`
 field stays for API clients. A signed-in answer also carries `object_scoped` (Round 14):
 true when row-level data scope applies to the caller's case reads, and the Console then
 hides case-derived dashboard panels instead of showing totals the caller could not read
-row by row. With sign-in off it is absent, which reads as false. Bearer-token API clients
+row by row. With sign-in off it is absent, which reads as false. Its `user` also carries
+`mfa_digits` (Round 17), the authenticator code length a fresh sign-in checks, so the
+Console's code entry matches it. Bearer-token API clients
 are unaffected by the cookie change; their token lifetime is `AUTH_TOKEN_HOURS`, now at
 most 144 hours (a larger value is reduced to 144 with a startup warning).
 
@@ -217,22 +238,22 @@ holder of `runbooks:manage` or `runbooks:publish`; for anyone else it does not e
 
 | Operation | Contract |
 | --- | --- |
-| `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see |
+| `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `trial`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see. `prompt_budget` is the investigator guidance limit in force (`runbooks.investigator_guidance_max_chars`); each Published row carries `prompt_chars` (its live version's guidance length) and `over_guidance_budget` (over that limit, so it guides people only; never set for a fallback). The library's `over_guidance_budget` counts the Published runbooks over that limit, or over `guidance_budget` (3,000 to 30,000, the Settings preview) when one is given; the rows always use the limit in force |
 | `GET /api/runbooks/metrics?window=` | Runs, completion times, skipped steps, coverage of cases that needed a person, rules with no runbook, and the with and without cohorts (a comparison, not a cause). Also needs `cases:read`. Each figure states its population; `partial` marks a lower bound. `400 runbook_window_invalid` for a window it cannot read |
-| `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length against its 3,000-character budget. Writes nothing |
+| `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length (`prompt_chars`) against the limit in force (`prompt_budget`, the setting `runbooks.investigator_guidance_max_chars`). Writes nothing |
 | `POST /api/runbooks/match-preview` | Which of the last 500 cases of the last 30 days a definition (or a stored runbook, by `id`) would get, where another runbook wins, and the near misses. Also needs `cases:read`. Attaches nothing |
 | `POST /api/runbooks` | Create a runbook as a version 1 draft from `{definition}` or `{source}` |
 | `POST /api/runbooks/import` | Import Markdown. Always a new draft: a clashing id is renamed and every problem is kept as an import note; the import is due for review at once |
-| `GET /api/runbooks/{id}` | One runbook: summary, live version, version list and, for `manage` or `publish`, its draft and in-review versions. A retired runbook also answers its retired version (`retired`: the text, `retired_by` and `retired_at`), which Restore brings back |
+| `GET /api/runbooks/{id}` | One runbook: summary, live version, version list and, for `manage` or `publish`, its draft and in-review versions. A retired runbook also answers its retired version (`retired`: the text, `retired_by` and `retired_at`), which Restore brings back. `prompt_budget` is the investigator guidance limit in force; the summary's `over_guidance_budget` says whether the live version is over it |
 | `GET /api/runbooks/{id}/versions/{n}` | One version with its Markdown source (`404 runbook_version_not_found` for a draft without `manage` or `publish`) |
 | `GET /api/runbooks/{id}/export?version=` | One version as a `text/markdown` attachment. The export is recorded in the audit log first; if that fails, nothing is sent (`503 audit_unavailable`) |
 | `PUT /api/runbooks/{id}/draft` | Save the draft from `{definition}` or `{source}` with `expected_revision`. Editing a Published runbook creates the next version as a draft; editing a version in review takes it back to draft. A save that changes nothing writes nothing |
 | `DELETE /api/runbooks/{id}/draft?expected_revision=` | Discard the draft or the version in review. A runbook that was never published disappears; published history is never deleted |
 | `POST /api/runbooks/{id}/duplicate` | Copy a built-in or operator runbook into a new draft (`<id>-custom`). A built-in's copy replaces the built-in for matching once it is Published |
 | `POST /api/runbooks/{id}/submit` | `{version, expected_revision?}`: send a valid draft for review |
-| `POST /api/runbooks/{id}/publish` | `{version, expected_revision, content_hash?}`: make that version live. The revision (and the content hash, when sent) is the one the publisher reviewed, so text changed since is never published unseen (`409 runbook_conflict`). No fresh sign-in is needed |
-| `POST /api/runbooks/{id}/reject` | `{version, reason, expected_revision?}`: send a version in review back to draft; a missing or blank reason is `422 runbook_invalid` |
-| `POST /api/runbooks/{id}/retire` | Retire the live version: it stops matching and stops guiding the investigator; runs that use it keep working |
+| `POST /api/runbooks/{id}/publish` | `{version, expected_revision, content_hash?, trial_override_reason?}`: make that version live. The revision (and the content hash, when sent) is the one the publisher reviewed, so text changed since is never published unseen (`409 runbook_conflict`). No fresh sign-in is needed. Publishing a version in trial ends the trial; when its reading is "Not enough evidence yet" or "Trial behind", a `trial_override_reason` is required (`422 runbook_trial_reason_required`), and the publish row records the trial's evidence and the reason. With `runbooks.trial.require_trial_before_publish` on, an operator version can be published only from a trial (`409 runbook_trial_required`) |
+| `POST /api/runbooks/{id}/reject` | `{version, reason, expected_revision?}`: send a version in review back to draft; a missing or blank reason is `422 runbook_invalid`. Sending back a version in trial ends the trial |
+| `POST /api/runbooks/{id}/retire` | Retire the live version: it stops matching and stops guiding the investigator; runs that use it keep working. While a trial runs, retiring ends it and needs `runbooks:publish` (`403 runbook_trial_publish_required`) |
 | `POST /api/runbooks/{id}/restore` | Republish the last live version of a retired runbook (`runbooks:publish`) |
 | `POST /api/runbooks/{id}/reviewed` | Mark reviewed: records the reviewer and the time without a new version |
 | `POST /api/runbooks/{id}/versions/{n}/restore` | A new draft from an earlier version (`runbooks:manage`); audited as a draft change, never as `runbook.restored` |
@@ -245,10 +266,47 @@ store write appends its own failure row (for example `runbook.publish_failed`). 
 library write answers `409 runbook_demo_readonly` ("Runbooks cannot be edited in Demo
 Mode."). When separate approval is on (`runbooks.require_distinct_approver`), a publisher
 who wrote or edited the version is refused with `403 runbook_distinct_approver`. Other
-codes: `413 runbook_body_too_large`, `422 runbook_invalid` (with the issues), `409
+codes: `413 runbook_body_too_large` (a body over 5 MiB), `422 runbook_invalid` (with the issues), `409
 runbook_state` (a transition that does not apply), `409 runbook_limit`, `503
-runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics and the
-match preview while row-level data scope is on.
+runbook_store_unavailable`, and `409 runbook_scope_unsupported` from the metrics, the
+match preview and the trial view and records while row-level data scope is on.
+
+### Trials
+
+A trial runs a version that is in review in a separate investigation beside the normal
+one, on a sample of the new cases it would guide once published, and compares what
+Agentic SOC would do with each. It never changes a case, a verdict or what Agentic SOC
+decides. See [Runbook trials](../intelligence/runbooks.md#trials).
+
+| Operation | Contract |
+| --- | --- |
+| `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write. `503 runbook_trial_unavailable` when the trial, its cases or the auto-close review ledger cannot be read; a reading is never built on, or stored from, such a read (a case the store could not read counts as unknown, not absent) |
+| `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer; a case stays hidden too while it, or the review ledger, cannot be read |
+| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). `scoped` is true when row-level data scope applies to the caller, so no case was counted. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
+| `POST /api/runbooks/{id}/trial` | `{version, content_hash, expected_revision, target_pairs?, min_days?}` (`runbooks:publish`): start a trial of the version in review, or of a draft, which the start sends for review in the same write. A version the investigator would not be given cannot start: `422 runbook_trial_ineligible` with `reason` (`fallback`, `after_verdict`, `never_matches_before_verdict`, `over_guidance_limit`, `invalid`, `builtin`, `guidance_off`, `trials_off`, ...) and the sentence. Also `409 runbook_trial_state` (a trial is already running), `409 runbook_trial_limit` (`runbooks.trial.max_active_trials`), `403 runbook_distinct_approver`, `409 runbook_conflict` |
+| `POST /api/runbooks/{id}/trial/stop` | `{reason, expected_revision?}` (`runbooks:publish`): stop the trial; the version stays In review. `409 runbook_trial_state` when no trial runs |
+
+While a trial runs, its version cannot be edited or discarded (`409
+runbook_trial_active`: stop the trial to edit it). A trial whose version changed by other
+means ends on the next read (`version_changed`). A viewer without `runbooks:manage` or
+`runbooks:publish` never sees a runbook that was never published, nor its trial (`404`).
+While row-level data scope applies to the caller, the trial view and its records answer
+`409 runbook_scope_unsupported` (a trial's figures come from every case it sampled), the
+preview counts no case and answers `scoped: true`, the library and detail chip carry the
+version and the phase only, and publishing from a trial always needs
+`trial_override_reason` (its `422 runbook_trial_reason_required` then names no reading).
+The person who started a trial gets an Inbox notice when sampling stops and one the first
+time the trial would have closed a case people confirmed as a threat. Both follow the
+checks the trial view would apply to that person now (`runbooks:read` and `cases:read`
+with custom roles and denies, the never-published rule, then row-level data scope; an
+account set in the environment is read as it signs in, and an unknown or disabled account
+fails closed). When the view would refuse them, the first names no figure and invites no
+read, and the second is not sent and never retried. When the checks cannot be read, neither
+is sent, and the next read of the trial tries again.
+Start and stop are audited first (`runbook.trial_started`, `runbook.trial_stopped`); every
+separate investigation writes one `runbook.trial_shadow_run` row and one
+`runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model
+calls are on the `runbook_trial` usage surface.
 
 ### Runs on cases
 
@@ -303,7 +361,7 @@ and `cases:read`.
 ### Closing a case with required steps open
 
 The case action route (`POST /api/cases/{case_id}/action`) and the bulk route accept
-`open_steps_reason` (1 to 500 characters; runs of whitespace collapse to one space, and a
+`open_steps_reason` (1 to 5,000 characters; runs of whitespace collapse to one space, and a
 blank value counts as none). A person can always close a case: when its active runbook
 still has required steps open, the first terminal move records
 `case.closed_with_open_steps` with the reason, who closed it and how (`console`, `api`,
@@ -854,7 +912,9 @@ echoes `review_applied` (another value is `400`). It reads at most the 2,000 cas
 ledger keeps.
 
 Each pick writes one `case.review_requested` audit row (actor `system`, shown in Agent
-activity) and publishes a `case.review` frame. Reopening from a review sends
+activity) and publishes a `case.review` frame. Since Round 17 the row names the review,
+the day, the rule and the sample's configured caps, and never the case's sample score, so
+a reviewer cannot tell a random pick from one a runbook trial asked for. Reopening from a review sends
 `review_via: "auto_close_review"` on `POST /api/cases/{case_id}/action`, recorded on the
 history entry and the audit row only; any other value is `422`, and bulk bodies refuse it.
 
@@ -920,7 +980,15 @@ written by 0.2 or later carry their rates and `price_basis` (see
 - `sla`: the case's SLA reading (the clock, its target, start, due time, stop and
   state), or `null`;
 - `asset_cidr`, only for a `settings:read` holder: today's internal network range that
-  holds the entity, labelled as today's configuration.
+  holds the entity, labelled as today's configuration;
+- `mitre` and `mitre_total` (Round 17): the case's MITRE ATT&CK techniques as the bundled
+  corpus names them, `{id, name, tactics}` in the order the case recorded them, at most
+  eight, with `mitre_total` counting all of them. An id the corpus does not know is left
+  out, and a sub-technique the corpus does not list reads as its parent, as the Threat
+  context does. Both are empty (`[]`, `0`) for a case without techniques, when the threat
+  context or its MITRE mapping is switched off, and on the not-found shell. The read calls
+  no enrichment provider and writes nothing; the case's Summary shows the techniques from
+  it.
 
 The risk calculation of a case says `weight_basis: "recorded_at_scoring"` when the case
 kept its inputs (`risk_breakdown.inputs`), else `current_preferences`. The decision span
@@ -1402,7 +1470,7 @@ supported kinds and material parameters are:
 | Kind | Parameters |
 | --- | --- |
 | `case_reinvestigate` | `case_ids` plus optional `model` |
-| `case_lifecycle` | `case_ids`, canonical lifecycle `action`, its bounded optional action fields, and an optional shared `open_steps_reason` (1 to 500 characters, whitespace collapsed; recorded with `via: "bulk"`). `require_open_steps_reason` is not a parameter here and is refused (`422`) |
+| `case_lifecycle` | `case_ids`, canonical lifecycle `action`, its bounded optional action fields, and an optional shared `open_steps_reason` (1 to 5,000 characters, whitespace collapsed; recorded with `via: "bulk"`). `require_open_steps_reason` is not a parameter here and is refused (`422`) |
 | `case_assign` | `case_ids`, `assignee` |
 | `case_tag` | `case_ids`, one `tag` |
 | `data_export_archive` | optional safe `scopes` |

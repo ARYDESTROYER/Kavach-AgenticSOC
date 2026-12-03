@@ -1,7 +1,7 @@
 /**
  * The one "give a reason" dialog of the run inside a case (Round 14, SPEC §4.10.3,
  * §4.10.7): Not applicable and Blocked on a step, rejecting an approval and abandoning a
- * run each need a short reason (1 to 500 characters), which is audited with the change.
+ * run each need a short reason (1 to 5,000 characters), which is audited with the change.
  *
  * Opened from state (a menu item or a button), so it captures the control that had focus
  * when it opened and gives focus back on close (WCAG 2.4.3), falling back to the caller's
@@ -31,7 +31,7 @@ import {
 import { ARIA_DISABLED_LOOK } from './ui';
 
 /** The longest reason a step, an approval or a run keeps. */
-export const REASON_MAX_CHARS = 500;
+export const REASON_MAX_CHARS = 5_000;
 
 /** What an empty reason says, once the person tried to submit it. */
 export const EMPTY_REASON_ERROR = 'Give a reason.';

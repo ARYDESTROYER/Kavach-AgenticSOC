@@ -7,7 +7,7 @@ cost-metered cases a person can review.**<br>
 The model recommends a verdict. Deterministic code makes the close or escalate decision.
 
 [![CI](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml/badge.svg?branch=Testing)](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml?query=branch%3ATesting)
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-2f81f7)](docs/releases/0.2.0.md)
+[![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-2f81f7)](docs/releases/0.2.1.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2f81f7)](LICENSE)
 [![Docs: Help Center](https://img.shields.io/badge/docs-Help%20Center-0a7ea4)](docs/index.md)
 
@@ -120,7 +120,7 @@ What it is not:
 ### Work as a team
 
 - **Case Manager:** an Active, Mine, Review and All queue beside the full case, with a
-  compact header, Brief, Evidence, AI investigation, Response, Activity and Chat tabs, the
+  compact header, Summary, Evidence, AI investigation, Response, Activity and Chat tabs, the
   case facts beside every tab, a close dialog that records the disposition and the actions
   taken, screenshots on the case, and bulk actions that run as background jobs. While the AI
   investigates a case, the header, the queue row and the navigation show it, and the close
@@ -167,16 +167,16 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.0 with
-synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+All images are real captures of the Console. The product views show version 0.2.0 (the
+Case Manager and Runbooks views 0.2.1) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with a false-positive case the AI closed automatically, open on its Brief tab: the Evidence lane, the Assessment lane, labelled AI, with the model's reading, and the Decision lane, labelled Code, which records that the case policy closed it."></a><br>
-      <sub><b>Case Manager.</b> On the Brief tab, the AI's advisory reading (AI) sits above the code's decision (Code).</sub>
+      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab: the AI summary, labelled AI, with the model's reading and its recommended action, the runbook's next step, then the Decision, labelled Code, which records that the case policy sent it to an analyst, beside the Detection, the Context and the Timeline."></a><br>
+      <sub><b>Case Manager.</b> On the Summary tab, the AI's advisory reading (AI) leads and the code's decision (Code) follows.</sub>
     </td>
     <td width="33%" valign="top">
       <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat at the end of an answer about new cases, showing a new-cases-by-severity table with top rules, the answer's lookups, time and simulated cost, and three suggested follow-up questions."></a><br>
@@ -193,7 +193,7 @@ dark theme by default. Select a thumbnail to open it full size.
       <sub><b>Dashboards.</b> Four built-in boards and your own.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics and a table of twelve published built-in runbooks such as Brute force and password spray."></a><br>
+      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics, Needs attention counting one runbook in trial, and a library of thirteen runbooks: the twelve published built-ins, such as Brute force and password spray, and one in trial."></a><br>
       <sub><b>Runbooks.</b> The governed library with run statistics.</sub>
     </td>
     <td width="33%" valign="top">
@@ -465,7 +465,7 @@ wizard: **Workspace**, **Data sources**, **AI runtime** and **Review & launch**.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below."></a><br>
+      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below."></a><br>
       <sub><b>1. Create your admin account.</b> At least 12 characters, not the username or a common password.</sub>
     </td>
     <td width="33%" valign="top">
@@ -496,8 +496,9 @@ Use `./scripts/agentic-soc-compose.sh` for every lifecycle command. After a supe
 update it preserves the digest-pinned release override that raw `docker compose` commands
 would bypass. For TLS, backups, SSO, notifications and hardening, read [DEPLOY.md](DEPLOY.md)
 and the [upgrade contract](docs/operations/upgrades.md). A TLS proxy you put in front of the
-Console must accept request bodies of at least 3 MiB (`client_max_body_size 3m` in nginx),
-because a case screenshot is uploaded as one request of up to 3 MiB.
+Console must accept request bodies of at least 5 MiB (`client_max_body_size 5m` in nginx),
+because a runbook draft save or import is one request of up to 5 MiB and a case screenshot
+one of up to 3 MiB.
 
 ## Configuration
 
@@ -623,8 +624,9 @@ check and how to run it locally.
 | **Testing** | `Testing` | Integrated candidates for acceptance testing. May contain changes that have not passed release acceptance. |
 | **Stable** | `main`, plus an immutable annotated `vX.Y.Z` tag | Accepted releases with signed, digest-pinned images and versioned documentation. |
 
-- The current source version is **0.2.0** (documentation line 0.2). The Console header
-  always shows the running version and channel, for example `v0.2.0 · Testing`.
+- The current source version is **0.2.1** (documentation line 0.2), a Testing candidate.
+  The Console header always shows the running version and channel, for example
+  `v0.2.1 · Testing`.
 - A tag is installable only when its signed GitHub Release, public digest-pinned images and
   canonical runtime acceptance all exist. Until 0.2.0 passes that gate, `v0.1.1` remains
   the last Stable tag verified as installable.
@@ -637,7 +639,7 @@ check and how to run it locally.
 Known limits of 0.2: one backend replica; HTTP push has no durable receipt inbox, so senders
 must retry; secrets entered in the Console are held in memory; several queue connectors
 still need transport-level validation. See [Release channels](docs/releases/channels.md),
-the [0.2.0 release notes](docs/releases/0.2.0.md), [Known limitations](docs/releases/known-limitations.md)
+the [0.2.0 release notes](docs/releases/0.2.0.md), the [0.2.1 candidate](docs/releases/0.2.1.md), [Known limitations](docs/releases/known-limitations.md)
 and [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap

@@ -1260,7 +1260,9 @@ def test_export_the_audit_log_leads_with_the_exporting_section():
     ("where is MFA", "authentication#mfa"),
     ("how do I configure SSO", "authentication#oidc-sso"),
     ("How do I duplicate a dashboard?", "dashboards#duplicate-a-built-in-board"),
-    ("How do reports work?", "cases#work-a-case"),
+    # The Reports section answers this directly (Round 17); before, the lead was a near
+    # tie between loosely related sections that any docs change could flip.
+    ("How do reports work?", "chat#reports"),
 ])
 def test_the_best_match_keeps_the_lead_when_no_neighbour_heading_names_more(question: str, section: str):
     answer = answer_app_question(question, grants=_role_grants("super_admin"))

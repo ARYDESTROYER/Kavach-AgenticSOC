@@ -1,6 +1,6 @@
 /**
  * The runbook outside the Runbook tab (Round 14, SPEC §4.10.11): the Next step card (on
- * the Brief as one row since Round 16), the inspector's Record, the tab count and the
+ * the Summary as its Next step module since Round 17), the inspector's Record, the tab count and the
  * queue chip, the Other tasks list with its "Added by" provenance, and the labels of
  * stored data from before Round 14. The inspector has no Runbook section since Round 16:
  * the run is the Response tab's.
@@ -31,7 +31,7 @@ import type { CaseTask } from '@/soc/pages/CaseDetail.api';
 import { TooltipProvider } from '@/ui/tooltip';
 import { caseOutcome } from '@/soc/components/outcome';
 import { FactsRail } from '@/soc/pages/casedetail/FactsRail';
-import { OverviewPanel } from '@/soc/pages/casedetail/OverviewPanel';
+import { SummaryPanel } from '@/soc/pages/casedetail/summary/SummaryPanel';
 import { AutomationApplied } from '@/soc/pages/casedetail/AutomationApplied';
 
 import { OtherTasks, OtherTasksLoader, taskAuthors } from '../OtherTasks';
@@ -70,20 +70,37 @@ const TASK: CaseTask = {
   logs: [],
 } as unknown as CaseTask;
 
-describe('the Brief Next step row', () => {
-  it('sits first on the Brief, as one row, when the case has a run', () => {
+describe('the Summary Next step module', () => {
+  it('follows the AI summary when the case has a run, and Open step opens that step', () => {
     const onOpenRunbook = vi.fn();
+    const run = makeRun();
     const { container } = render(
       <TooltipProvider>
-        <OverviewPanel c={CASE} runbookRun={makeRun()} onOpenRunbook={onOpenRunbook} />
+        <SummaryPanel c={CASE} runbookRun={run} onOpenRunbook={onOpenRunbook} />
       </TooltipProvider>,
     );
-    const panel = container.querySelector('[data-case-panel="overview"]') as HTMLElement;
-    const first = panel.firstElementChild as HTMLElement;
-    expect(first).toHaveAttribute('data-testid', 'case-tab-first');
-    expect(first.firstElementChild).toHaveAttribute('data-overview-runbook');
-    fireEvent.click(within(first.firstElementChild as HTMLElement).getByRole('button', { name: 'Open' }));
+    const panel = container.querySelector('[data-case-panel="summary"]') as HTMLElement;
+    expect(panel.firstElementChild).toHaveAttribute('data-testid', 'case-tab-first');
+    const modules = Array.from(panel.querySelectorAll('[data-summary-module]')).map((m) => m.getAttribute('data-summary-module'));
+    expect(modules.slice(0, 2)).toEqual(['ai-summary', 'next-step']);
+    const module = screen.getByTestId('summary-next-step');
+    expect(within(module).getByRole('heading', { level: 3, name: 'Next step' })).toBeInTheDocument();
+    fireEvent.click(within(module).getByRole('button', { name: 'Open step' }));
     expect(onOpenRunbook).toHaveBeenCalledTimes(1);
+    const stepId = onOpenRunbook.mock.calls[0][0];
+    expect(run.snapshot.steps.map((step) => step.id)).toContain(stepId);
+    expect(within(module).getByTestId('summary-next-step-title')).toHaveTextContent(
+      run.snapshot.steps.find((step) => step.id === stepId)?.title ?? '',
+    );
+  });
+
+  it('shows no Next step on a case that ended', () => {
+    render(
+      <TooltipProvider>
+        <SummaryPanel c={{ ...CASE, status: 'closed' } as Case} runbookRun={makeRun()} onOpenRunbook={vi.fn()} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByTestId('summary-next-step')).toBeNull();
   });
 });
 

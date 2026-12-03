@@ -124,8 +124,10 @@ or change `case_manager.decide()` or the auto-close policy.
 
 - **Built-in runbooks** are package data under `backend/app/runbooks/library/` (12 files),
   read only and versioned by the release. To ship a new one, add its Markdown file there,
-  keep its investigator guidance within the 3,000-character budget (a test checks each
-  bundled runbook), and give it an Applies when that does not shadow an existing one.
+  keep its investigator guidance within 3,000 characters, the floor of the investigator
+  guidance limit (`runbooks.investigator_guidance_max_chars`), so it guides the
+  investigator at every setting (a test checks each bundled runbook), and give it an
+  Applies when that does not shadow an existing one.
 - **Operator runbooks** live in the `runbook_library` key-value namespace and are written
   only through the library API (`/api/runbooks*`), which validates, records every change
   in the audit log before it is saved, and keeps Draft, In review, Published and Retired

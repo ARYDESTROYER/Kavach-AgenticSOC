@@ -1,6 +1,6 @@
 """Round 16 WP17D: a screenshot for every visible change on the release tracker.
 
-Each check reads a code or file fact first (the lanes the Brief renders, the image header,
+Each check reads a code or file fact first (the lanes the 0.2.0 Brief rendered, the image header,
 the notes) and then the record that relies on it. Offline: it reads repository files only.
 """
 
@@ -19,7 +19,6 @@ DOCS = REPO_ROOT / "docs"
 NOTES = DOCS / "releases" / "notes" / "0.2.0.json"
 ASSETS = DOCS / "assets" / "releases" / "0.2.0"
 RECORD = DOCS / "research" / "2026-11-round16" / "acceptance" / "screenshots.md"
-OVERVIEW_PANEL = REPO_ROOT / "webui" / "src" / "soc" / "pages" / "casedetail" / "OverviewPanel.tsx"
 README = REPO_ROOT / "README.md"
 QUICKSTART = DOCS / "getting-started" / "quickstart.md"
 CASE_MANAGER_SHOT = DOCS / "assets" / "screenshots" / "case-manager.webp"
@@ -168,25 +167,20 @@ def test_every_replaced_image_is_a_new_capture_of_the_same_frame():
     assert stale == []
 
 
-def _brief_lanes() -> list[str]:
-    """The names of the Brief's lanes, in the order OverviewPanel renders them."""
-    panel = _read(OVERVIEW_PANEL)
-    names = re.findall(r'name="([A-Z][a-z]+)"', panel)
-    assert names[:2] == ["Evidence", "Assessment"], names
-    assert "People" in names
-    return names
+# The lanes the 0.2.0 Brief rendered, in order. The published 0.2.0 notes are history: they
+# describe the release as it shipped, so this is a frozen record, not a read of today's code
+# (Round 17 replaced the Brief with the Summary).
+BRIEF_LANES_0_2_0 = ["Evidence", "Assessment", "Decision", "People"]
 
 
-def test_the_case_tabs_alt_names_the_lanes_the_brief_renders():
-    lanes = _brief_lanes()
-    assert "Assessment" in lanes
+def test_the_case_tabs_alt_names_the_lanes_the_0_2_0_brief_rendered():
     alt = _highlights()["case-tabs"]["screenshot"]["alt"]
     assert "Evidence, Assessment, Decision and People lanes" in alt
+    assert ", ".join(BRIEF_LANES_0_2_0[:-1]) + " and " + BRIEF_LANES_0_2_0[-1] in alt
     assert "Evidence, AI, Decision" not in alt
 
 
-def test_the_case_manager_alt_names_the_assessment_lane():
-    assert "Assessment" in _brief_lanes()
+def test_the_case_manager_alt_names_the_summary_and_the_ai_summary():
     for page in (README, QUICKSTART):
         text = _read(page)
         alts = re.findall(r'alt="(Case Manager[^"]*)"', text) + re.findall(
@@ -194,8 +188,9 @@ def test_the_case_manager_alt_names_the_assessment_lane():
         )
         assert alts, page.name
         for alt in alts:
-            assert "the Assessment lane, labelled AI" in alt, (page.name, alt)
-            assert "the AI lane, labelled AI" not in alt, (page.name, alt)
+            assert "Summary tab" in alt, (page.name, alt)
+            assert "the AI summary, labelled AI" in alt, (page.name, alt)
+            assert "Assessment lane" not in alt, (page.name, alt)
 
 
 def test_the_record_lists_every_file_this_package_added_or_replaced():

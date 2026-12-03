@@ -62,6 +62,7 @@ import {
 } from './branding.api';
 import { asLoginLayout, type LoginLayout } from './auth/loginParts';
 import { LOGIN_BRANDING_DEFAULTS } from './auth/login.api';
+import { LoginAuthBackdrop } from './auth/LoginAuthBackdrop';
 import { LoadError } from './LoadError';
 
 import { Button } from '@/ui/button';
@@ -522,24 +523,24 @@ interface PreviewHero {
 }
 
 /**
- * A small, faithful preview of the sign-in column. It mirrors the real page: the mark,
- * the one heading ("Sign in to {organization}" unless a headline replaces it), the
- * operator's description, a 44px field and the primary Continue on the Console's own
- * tokens. There is no hero, illustration, card or elevation.
+ * A small, faithful preview of the sign-in slab. It mirrors the real page: the mark, the
+ * one heading ("Sign in to {organization}" unless a headline replaces it), the
+ * operator's description, a 48px field and the shine Continue on the identity canvas.
+ * There is no hero or illustration.
  */
 function LoginPreviewCard({ hero }: { hero: PreviewHero }) {
   const title = hero.headline?.trim() || `Sign in to ${hero.wordmark}`;
   const description = hero.body?.trim() || hero.subtitle?.trim() || '';
   return (
-    <div data-login-preview-content className="w-[400px]">
-      <div className="mb-8 flex h-10 items-center">
+    <div data-login-preview-content className="w-[384px]">
+      <div className="mb-6 flex h-14 items-center">
         {hero.logoUrl ? (
-          <img src={hero.logoUrl} alt="" className="h-10 w-auto max-w-48 object-contain object-left" />
+          <img src={hero.logoUrl} alt="" className="h-14 w-auto max-w-48 object-contain object-left" />
         ) : (
-          <Shield className="h-7 w-7 text-primary" aria-hidden />
+          <Shield className="h-12 w-12 stroke-[1.35] text-primary" aria-hidden />
         )}
       </div>
-      <p className="break-words text-3xl text-foreground">{title}</p>
+      <p className="break-words text-display font-medium text-foreground">{title}</p>
       {description ? (
         <p className="mt-2 whitespace-pre-line break-words text-base text-muted-foreground">
           {description}
@@ -548,11 +549,13 @@ function LoginPreviewCard({ hero }: { hero: PreviewHero }) {
       <div className="mt-8 space-y-4">
         <div className="space-y-2">
           <p className="text-sm font-medium text-foreground">Username</p>
-          <div className="h-11 rounded-md border border-input bg-background" />
+          <div className="login-auth-control h-12 rounded-md border border-input bg-background" />
         </div>
-        <div className="flex h-11 items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground">
-          Continue
-        </div>
+        <span className="login-shine-button h-12 w-full">
+          <span className="login-shine-button__face h-full w-full">
+            <span className="login-shine-button__label">Continue</span>
+          </span>
+        </span>
       </div>
     </div>
   );
@@ -561,22 +564,31 @@ function LoginPreviewCard({ hero }: { hero: PreviewHero }) {
 /**
  * The full-screen sign-in arrangement at DESIGN size. Legacy layout values remain
  * visible in Settings for wire compatibility, but all three intentionally preview the
- * same centred column used by the real page, with its static brand wash.
+ * same identity canvas used by the real page: the slab, a still frame of its tiles and
+ * the appearance group.
  */
 function LoginPreviewStage({ layout, hero }: { layout: LoginLayout; hero: PreviewHero }) {
   return (
     <div
       data-login-preview-shell="minimal"
       data-login-preview-layout={layout}
-      className="login-canvas absolute inset-0 isolate overflow-hidden bg-canvas"
+      className="login-auth-canvas absolute inset-0 overflow-hidden"
     >
-      <div className="absolute right-6 top-6 flex gap-0.5 rounded-full border border-border bg-card p-0.5">
+      <div className="absolute right-6 top-6 z-40 flex gap-0.5 rounded-full border border-border bg-card p-0.5">
         <span className="h-7 w-7 rounded-full bg-foreground" />
         <span className="h-7 w-7 rounded-full" />
         <span className="h-7 w-7 rounded-full" />
       </div>
       <div className="flex min-h-full items-center justify-center px-12 py-12">
-        <LoginPreviewCard hero={hero} />
+        <div className="relative isolate w-[480px]">
+          <LoginAuthBackdrop staticFrame />
+          <div
+            data-login-preview-slab
+            className="login-auth-slab relative z-30 min-h-[492px] w-[480px] px-12 pb-24 pt-12"
+          >
+            <LoginPreviewCard hero={hero} />
+          </div>
+        </div>
       </div>
     </div>
   );

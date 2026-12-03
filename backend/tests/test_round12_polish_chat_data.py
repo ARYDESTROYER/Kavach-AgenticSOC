@@ -490,7 +490,8 @@ def test_demo_seed_text_names_verdicts_in_words() -> None:
     texts = [c.summary or "" for c in cases] + [h.reason or "" for c in cases for h in c.status_history]
     assert texts and not [t for t in texts if any(raw in t for raw in _RAW_VERDICT)]
     assert not [t for t in texts if "—" in t]
-    assert "Impossible-travel sign-in (needs human review)." in {c.summary for c in hitl}
+    # Round 17: a seeded summary is the AI's plain reading, never the verdict word.
+    assert gen.HITL_READING in {c.summary for c in hitl}
 
 
 def test_demo_mock_evidence_names_the_verdict_in_words(monkeypatch: pytest.MonkeyPatch) -> None:

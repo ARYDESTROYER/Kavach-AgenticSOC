@@ -232,10 +232,10 @@ only behind a flag.
 alpha hairline variants (`border-border/70` and the like), through the
 `--border-alpha-floor` the `border` colour carries — secondary text strengthens (and
 is never weaker than muted text), and materials turn solid with a defined bottom rule
-instead of the scroll-edge fade. The sign-in page has no rule of its own: it paints only
-Console tokens, so its hairlines and secondary text change with the rest of the Console.
-Its field edges and focus ring stay as they are, already at least 3:1 (see Identity
-surfaces).
+instead of the scroll-edge fade. The sign-in page's identity canvas re-declares its own
+neutrals, so it has its own increased-contrast block: borders and the field edge at least
+3:1 on the slab and the canvas, secondary text at least 7:1, the tile guides visibly
+stronger (see Identity surfaces).
 
 ## Page anatomy
 
@@ -710,8 +710,8 @@ outcome badge is never cut: when the outcome gives way, the `Analyst` tag drops 
 at any pane width (a long case number leaves the line short on a wide pane too), then the
 badge's words end in an ellipsis inside its whole border, and the whole outcome is its hover
 title. A review
-sample has no band in the header: its sentence is the review chip's hover and the Brief's
-first block. Tags, the campaign, the factor reading of the risk, Ask AI about the case
+sample has no band in the header: its sentence is the review chip's hover and the
+Summary's first block. Tags, the campaign, the factor reading of the risk, Ask AI about the case
 and the Sample mark live in the inspector. The primary action follows the status: Acknowledge when new; Close case while open,
 investigating or awaiting an analyst (Escalate is in Take action, and C opens the close
 dialog wherever a close is allowed); Resume when on hold; Mark resolved when escalated;
@@ -730,50 +730,88 @@ investigator runbook, the classification history and "View all fields"). T and "
 tags" open a hidden column first when it fits, and the sheet first when it does not; they
 open a folded Tags and campaign section and bring it into view, so the editor is never
 out of sight. The
-record sections are six underline tabs, one lane each: Brief, Evidence, AI
-investigation, Response, Activity and Chat, on Alt+1 to Alt+6. Older links still land:
+record sections are six underline tabs, one lane each: Summary, Evidence, AI
+investigation, Response, Activity and Chat, on Alt+1 to Alt+6. The Summary keeps the id
+`overview`, and a link may name it `tab=summary`. Older links still land:
 the retired Timeline tab and the "what happened" section open Evidence there, and so do
 the retired Threat context tab and the threat-context and related-cases sections.
 
-**Case tab bodies.** Every tab body is flat: sections divided by one hairline, each under
-a plain `text-base` heading (no icon, no card, no tinted panel), with a section's
-secondary detail behind a disclosure rather than a nested card. The parts of one section
-(Threat context's MITRE techniques, indicator reputation, clustering and asset context)
-are set apart by space under a smaller heading, never by a second hairline that would
-read as a sibling section. A link to a section holds it at the top of the pane while the
-content above it loads, and lets go when the analyst scrolls. A fact has one home: a
-tab never repeats the verdict, confidence, risk, status or owner the header and inspector
-already show. The **Brief** opens with the review sentence on a review sample and, on an
-open case, the runbook's next step as one 48px row, then four lanes, each tagged with who
-wrote it: Evidence (source: the trigger sentence and one quiet line of events, entity,
-times and source), Assessment (ai: the model's own reasoning, its first two or three
-sentences, and the recommendation while the case is open; once the case ended, the
-recommendation at triage is folded under it), Decision (code, or analyst when a person
-settled it, named "Analyst policy" when an operator's declared-benign rule closed it: the
-decision line, the auto-close reading against the policy entry for the case's verdict,
-the authority sentence once, with Policy inputs and Automation applied one disclosure
-away each) and People (analyst: the last thing a person did, then the runbook's progress
-and the counts of messages and screenshots). The decision line is a sentence about who
-settled the case and how, never the `key=value` record, which Policy inputs keeps word
-for word: "Escalated by the system." or "Closed by the AI agent." from the case
-manager's record, and "Sent to an analyst by the case policy." for every routing to a
-person, whether the lane reads the record or the rationale `decide()` wrote. The reason
-the code recorded ("Confidence was below the auto-close bar.") follows it only when there
-is no auto-close reading to say why. On a person's close the decision line is what the
-policy recorded before them ("Before the analyst: ..."), or nothing; the outcome, the
-person and the time are in the header, the inspector and the People lane. The People
-lane's last action is the newer of a person's last History entry (a status change, an
-owner change or a review) and the last runbook step a person finished, with when it
-happened. When a run decided after a person's close and the case is open again, it adds
-"The AI investigation then replaced the close." Work without either (messages,
-screenshots, steps with no name) reads "No status change by a person yet.", and a case
-nobody touched reads "No one has worked on this case yet." The Evidence, Assessment and
-People lanes link to their tabs. The Assessment lane never falls back to the
-deterministic decision's text, which belongs to the code and is shown, attributed to the
-code, only under the Brief's Decision lane (G17). A case the AI did not assess shows its
-system summary, untagged. While nobody has settled a case, the inspector's Outcome reads
-"Not classified yet" rather than repeat the AI verdict the header shows. "How this case
-was built" (the six-stage story) is folded at the end. **Evidence** is what the sources
+**Case tab bodies.** Every tab body except the Summary is flat: sections divided by one
+hairline, each under a plain `text-base` heading (no icon, no card, no tinted panel), with
+a section's secondary detail behind a disclosure rather than a nested card. The parts of
+one section (Threat context's MITRE techniques, indicator reputation, clustering and asset
+context) are set apart by space under a smaller heading, never by a second hairline that
+would read as a sibling section. A link to a section holds it at the top of the pane while
+the content above it loads, and lets go when the analyst scrolls. A fact has one home: no
+tab shows the header meta strip's current values (severity, risk, the AI verdict and
+confidence, owner, SLA, and the current status or outcome). A tab may name what happened
+as an event: the Summary's Timeline rows say a decision, a classification or an assignment
+when it happened, and its Decision says who settled the case. The inspector is a digest
+beside the tabs, so a tab may name what it lists (the Summary's entity and related cases).
+The **Summary** (Round 17, the Brief before it) is the one case tab drawn as modules, in
+the manner of an incident overview: each module is the design system's `Panel` (the tinted
+borderless `.surface-panel`, a 14px semibold `h3` title, at most one provenance tag, and
+most with one quiet link, an arrow after muted words, to the tab or section that holds the
+whole of it), on a grid that follows the case pane through `@container/summary`: one
+column, two from a 36rem pane, three from 64rem, with a 16px gap (20px from 64rem). A
+module without a tag keeps the tag's 18px box, so titles side by side share one baseline.
+The order is fixed in the DOM: the review note and an investigation error as notices above
+the grid, then **AI summary** (ai: the hero and the Summary's only large text, the model's
+own reading in at most three sentences at 16px medium, clamped to five lines, and the
+recommended action while the case is open, under the reading or, when the hero is at least
+52rem wide, beside it; a case the AI has not assessed is titled "Summary", untagged, with
+its system summary; a queued or running run adds one muted line in the queue's words),
+**Next step** (the runbook's next required step on an open case, its title clamped to two
+lines over one muted line with the runbook's name, the phase and the step's number, and
+"Open step" as the title row's link), **Decision** (code, or analyst when a person settled
+it, named "Analyst policy" when an operator's declared-benign rule closed it: the decision
+line at body size, what the code did before a person's close, and the auto-close reading
+in one explain trigger, the authority sentence once under it, and "View record", with the
+automation count, which opens the Decision record sheet), **Detection** (source: one lead
+line on how the detection fired, from the trigger's fields ("Every occurrence is
+investigated · severity 90", "At least 5 events in 2 minutes · severity 50 to 75"), never
+the rule, the entity or the stored sentence, which Evidence keeps (an older trigger reads
+as its stored sentence); then the primary entity with its scope words, Copy and Ask AI, and
+the events with two recorded times, side by side when the module is wide; no lead line
+when the detection recorded none, and no rule or source rows, which the title and the
+inspector hold), **Context** (the MITRE techniques from the triage read, up to four, in two
+columns when wide, tagged ai, and the related cases, tagged code; absent when the case has
+neither) and **Timeline** (five rows at most, oldest first, each with an icon tag for the
+source, the code or a person; events that arrived together fold into one row, a decision
+row uses the Decision's words, the newest person row always shows, a replaced close says
+"The AI investigation then replaced the close.", one "{n} more in Activity" row sits in
+each gap where rows were folded, and "Times in UTC" sits at the module's foot). At two
+columns the hero and the next step each take the row; at three the next step sits beside
+the hero (the hero takes the row when there is none), and the other modules fill rows of
+three: one alone takes the row, two read narrow then wide, three sit side by side, and four
+read narrow and wide, then wide and narrow (Decision beside a wide Detection, a wide Context
+beside the Timeline), so no band is wide and sparse and no absence leaves a hole. The
+decision line is a sentence about who settled the case and how, never the `key=value`
+record, which the Decision record keeps word for word: "Sent to an analyst by the case
+policy." for every routing to a person (an escalation included), "Closed automatically by
+the case policy." for every close the code made (never "by the AI": the code closes against
+the operator's policy, #3), and on a person's close the person's own decision ("Closed by
+meera.pillai."), with what the policy recorded before them as the muted line under it
+("Before that: ..."). The reason the code recorded follows the route only when there is no
+auto-close reading to say why. The AI summary never falls back to the deterministic
+decision's text, which belongs to the code and is shown, attributed to the code, only in
+the Decision (G17). Every number on the Summary is a raw count, a recorded time, an id or
+quoted data (`data-summary-value`), or sits inside an explain trigger. A module's link to a
+tab gives the selected tab's trigger focus, and a section link focuses the section's
+heading. The Decision record and "How this case was built" (the six-stage story) open
+beside the case in non-modal right sheets (34rem), one right-edge sheet at a time: either
+closes the other, the facts sheet and the review, and a tab change or a case switch closes
+them. The Decision record is a flat label and value list on the sheet's own surface (no
+tinted card, badge or accent bar), with what the decision did labelled "At decision time".
+Each sheet focuses its title on open and gives focus back to the control that opened it
+only when it is itself dismissed (Close, Escape); when another sheet, the review, a tab or
+a case takes its place, focus stays where that went. The case's own side sheets carry
+`data-case-sheet` (`casedetail/caseSheet.ts`): a click in one never dismisses a case opened
+as a modal sheet (from the Overview or Investigate), the wheel scrolls it there, and an
+open one never blocks Alt+1 to Alt+6 or J and K. The trace loads only when the Decision
+record opens and the stages only when the story opens. While nobody has settled a case,
+the inspector's Outcome reads "Not classified yet" rather than repeat the AI verdict the
+header shows. **Evidence** is what the sources
 said, and nothing the AI or the code made of it: What happened (the trigger, the source
 stage and the case's events, filtered when a finding's "Cites N events" opened the tab),
 Entities, Threat context, Related cases and the baseline. The events table is fixed
@@ -783,7 +821,9 @@ the message, with the rule above the message; the Rule column joins from 36rem, 
 from 44rem, Source IP from 56rem, and User and Host from 80rem. **AI investigation** is
 what the model said and did: one muted line saying it is advisory and that code decides
 the route, the AI assessment (reasoning, the findings, found and ruled out, the
-reproduce query, the full evidence one click away), the investigation inputs, the trace
+reproduce query, the full evidence one click away), the action the AI recommended
+("Recommended action" while the case is open, "Recommended at triage" once it ended), the
+investigation inputs, the trace
 (open while an AI run is under way; runbook AI help a person asked for is its own actor,
 Runbook, named after the person who asked and with its own call's cost) and earlier
 gradings; no code provenance tag shows on it. **Response** is the runbook run
@@ -791,7 +831,7 @@ for a viewer who may read runbooks and the case's tasks for everyone. **Activity
 Discussion and Files in the main column with History in a side column from a 52rem pane
 (a container query, never the viewport); it has no owner control and no tasks. History is the case's own lifecycle,
 newest first, with who, when and the actions taken. A decision entry gives the reason
-the code recorded, in the Decision lane's words; a status move gives the reason its
+the code recorded, in the Decision module's words; a status move gives the reason its
 dialog collected (Hold, De-escalate) when it differs from the note, and the resolution
 it recorded. A note longer than three lines is clamped with "Show more", so the whole
 note is one press away, and the list shows eight entries with "Show N earlier" below
@@ -2202,165 +2242,248 @@ paths, registry/deployment credentials, migration instructions, or Compose fragm
 
 ## Identity surfaces
 
-The sign-in page is one quiet column on the Console's own tokens. The form is the page.
-Round 16 (SPEC D9) replaced the earlier isolated identity canvas, its ambient tiles and
-its two gradient controls; nothing on this page has a palette of its own.
+The sign-in page is one opaque slab on an isolated identity canvas. Round 17 restored the
+Round 15 design at the operator's ask (Round 16 SPEC D9 had replaced it with a column on
+Console tokens) and kept every Round 16 behaviour: the fixed failure sentences, the inline
+field errors, the step transition, Remember me without a duration, the 44px phone targets
+and the three-button appearance group. The form is the page. Do not add a marketing hero,
+split context pane, assurance rail, trust-path diagram, decorative illustration, fake
+telemetry or repeated security claims.
 
-- **Canvas.** The page is `bg-canvas`, the same surface as the boot spinner and the
-  Console, so moving between them never changes colour. One static brand wash sits at the
-  top: `radial-gradient(60rem 28rem at 50% -8rem, hsl(var(--primary) / 0.08), transparent
-  70%)` on `.login-canvas::before`. It follows the organization accent, costs no
-  JavaScript, and is removed under `prefers-reduced-transparency: reduce` and
-  `forced-colors: active`. No slab, card, border, shadow, hero, illustration, fake
-  telemetry or repeated security claim.
-- **Column.** One column, 400px wide from the small breakpoint up and centred across the
-  viewport. It is top aligned at every width: at `max(4rem, 18dvh)` from the small
-  breakpoint up and, on phones, full width with 24px gutters at `max(4rem, 12dvh)`, in the
-  ordinary document scroll (no nested scroller). A step change or an error therefore grows
-  the page downward and never moves the heading or the field being retyped (a vertically
-  centred column shifted by half of every change). Every mode (sign-in, setup, MFA, MFA
-  enrollment, forced password change) uses the same column; taller modes grow and scroll
-  with the page. Rows sit on one 16px rhythm in every mode (`space-y-4`, a 16px gap under
-  a top alert and above the Remember me row under Continue).
-- **Hierarchy.** The organization logo, 40px tall at its own width up to 192px
-  (`object-contain`, left aligned, so a wordmark is never shrunk into a 40px square), or
-  the built-in shield (28px, `text-primary`), 32px above the heading. The page's one `h1`
-  is "Sign in to {organization}"; "Welcome back" appears only when this device remembers a
-  username; an operator `login_headline` replaces either and never stacks above a second
-  `h1`. A description appears only when it carries information: the operator's
-  `login_body` or `login_subtitle` on the identity step, and the instructions of the setup,
-  MFA, enrollment and forced-change modes. The password step has none, because the
-  identity row above the field already names the account. The hierarchy is left aligned
-  inside the centred column.
-- **Fields and actions.** Labels above fields; inputs 44px, 16px text on phones (no
-  browser focus zoom) and 14px from the small breakpoint up, with the Console `--input`
-  edge (at least 3:1 on the canvas and on the field fill) and the Console focus ring. The
-  primary action is the ordinary primary `Button` (`--primary` and
-  `--primary-foreground`, AA guarded for any operator accent), full width and 44px.
-  Credential fields keep password-manager `autocomplete` and paste. Every phone target is
-  at least 44px tall: the text links (`min-h-11`, natural height from the small breakpoint
-  up), **Back** and the demo **Use** (44px, 32px from the small breakpoint up, with `-mr-2`
-  so their text ends on the column edge like the links below them), the appearance buttons
-  (44px, 28px from the small breakpoint up) and the password reveal toggle (44px, its ring
-  drawn inside the field, 36px from the small breakpoint up). **Continue**, **Sign in**,
+- **Canvas.** `.login-auth-canvas` holds a fixed, login-scoped palette that is
+  independent of Console branding: light canvas, slab and muted tile `#fbfbf8`, `#fff` and
+  `#f5f4ef`; dark `#1a1a1e`, `#101013` and `#27272b`. The block re-points the Console
+  tokens (`--canvas`, `--background`, `--foreground`, `--muted-foreground`, `--border`,
+  `--input`, `--ring` and the rest), so every shared primitive on the page follows it;
+  `--primary` stays the organization accent (the mark, the setup buttons). The canvas
+  clips the drifting tiles (`overflow: clip`, `hidden` where `clip` is unknown), so they
+  never add a scroll range. Its text, field edges and ring are measured by the contrast
+  gate's sign-in pairs with the block laid over each theme (text 4.5:1 on the slab and on
+  the canvas; `--input` and `--ring` 3:1 on both), and the translucent field edge
+  (`--login-input-border` over the field fill, 3:1) by `gate-login-accents`. Increased
+  contrast (`prefers-contrast: more`) strengthens every neutral of the block, measured in
+  `foundations.test.ts`.
+- **Slab.** One borderless slab with no radius or elevation: 480px wide with a 384px
+  content measure, at least 492px tall, 48px top and side and 96px bottom insets from the
+  small breakpoint up. It is centred across the viewport, and its top sits where a centred
+  492px slab would (`max(3rem, 50dvh - 15.375rem)`), so a step change or an error grows it
+  downward and never moves the field being retyped. Below the small breakpoint it fills
+  the screen with 32px side insets, the form starting at `max(4rem, 12dvh)`, in the
+  ordinary document scroll (no nested scroller). Every mode (sign-in, setup, the code step,
+  MFA enrollment, forced password change) uses the same slab; taller modes grow. The
+  section aligns its items to the start, so the frame that holds the backdrop is exactly
+  as tall as the slab and never stretches past it.
+- **Backdrop.** `LoginAuthBackdrop`, its own chunk, loaded with the startup probes (the
+  first paint waits for it, so it never pops in; a chunk that cannot load leaves the slab
+  without tiles). Four explicit 0.5px guides align to the slab edges. Exactly four neutral
+  240px tiles reveal sparsely, dwell, move on a 1,800ms ease-in-out transition and fade
+  before their next randomized cycle; top and bottom use two horizontal endpoints, left
+  and right a two-by-two outer lattice. Only the top and bottom tiles may leave an
+  occasional warm directional trail (gold, amber, orange, vermilion or red) that retracts
+  when the move settles. The layer is pointer-inert, `aria-hidden`, below the opaque slab,
+  and not drawn at all below the small breakpoint (phones get the full-screen slab and no
+  backdrop). Under `prefers-reduced-motion: reduce` no timer runs and the tiles are
+  removed; the guides stay as a still grid. The cycle stops on its own after 30 seconds
+  (`LOGIN_AMBIENT_CADENCE.runMs`): the tiles fade out where they are and the still grid
+  remains. Motion that starts by itself and lasts more than five seconds needs a way to
+  pause or stop it (WCAG 2.2.2, Pause, Stop, Hide); a page whose only content is a sign-in
+  form has no place for a pause control, so the motion ends instead, well before most
+  people finish signing in. A theme change snaps the tile palette, the fields and the
+  appearance buttons over two frames instead of cross-fading them through grey. Do not
+  replace it with a gradient, glow, blurred blob or perpetual CSS drift.
+- **Hierarchy.** The organization logo, 56px tall at its own width up to 192px
+  (`object-contain`, left aligned, never squeezed into a square), or the built-in shield
+  (48px, `text-primary`), 24px above the heading. The page's one `h1` (`text-display`) is
+  "Sign in to {organization}"; "Welcome back" appears only when this device remembers a
+  username, and not after **Change account**, when someone is choosing another account;
+  an operator `login_headline` replaces either and never stacks above a second `h1`. A
+  hyphenated word in the heading ("two-factor") never breaks after its hyphen. A description appears only when it carries information: the operator's
+  `login_body` or `login_subtitle` on the identity step, and the instructions of the
+  other modes. The password step has none, because the identity row above the field
+  already names the account. The hierarchy is left aligned inside the centred slab.
+- **Fields and actions.** Labels above fields; inputs 48px (`.login-auth-control`: the
+  measured edge, a stronger edge and a soft halo on focus), 16px text on phones (no
+  browser focus zoom) and 14px from the small breakpoint up. **Continue**, **Sign in** and
+  **Verify and continue** are the shine button (see *Identity accents*), full width and
+  48px; the setup and forced-change submits are the ordinary primary `Button` at the same
+  size. Credential fields keep password-manager `autocomplete` and paste. Every phone
+  target is at least 44px tall: the text links (`min-h-11`, natural height from the small
+  breakpoint up), **Back** and the demo **Use** (44px, 32px from the small breakpoint up,
+  with `-mr-2` so their text ends on the content edge), the appearance buttons (44px, 28px
+  from the small breakpoint up) and the password reveal toggle. **Continue**, **Sign in**,
   "Verify and continue" and "Set password & continue" stay enabled while their field is
   empty and explain an empty submit under the field ("Enter your username.", "Enter your
   password.", "Enter the 6-digit code.", "Enter a recovery code.", "Enter a new
-  password."): a disabled button explains nothing. The first-admin form and the mandated
+  password."): a disabled button explains nothing. **Verify and continue** sends only a
+  whole code: fewer digits than the code has read "Enter the 6-digit code." (the length is
+  the `mfa.digits` setting the sign-in challenge reports as `mfa_digits`), and a recovery code
+  that is not eight hexadecimal characters once case, spaces and dashes are set aside
+  reads "Enter a recovery code in the form XXXX-XXXX.", so a code that cannot be right
+  spends none of the pending sign-in's five attempts. The first-admin form and the mandated
   setup keep their submit disabled until the policy hint or the saved-codes box is met.
+  Rows sit on one 16px rhythm in every mode.
 - **Identity first.** The identity step holds the username and **Continue**, which is
-  always rendered: an empty submit shows "Enter your username." under the field and keeps
-  the step. The password step repeats the identity as a quiet row with **Back** (or "Use a
-  different account" for a remembered device), the password with its reveal toggle, a
-  "Forgot password?" disclosure that says to ask an administrator, the Remember me row,
-  and **Sign in**. A hidden `autocomplete="username"` field stays in the password form.
+  always rendered. The password step repeats the identity as a quiet row with **Back** (or
+  "Use a different account" for a remembered device), the password with its reveal
+  toggle, a "Forgot password?" disclosure that says to ask an administrator, the Remember
+  me row, and **Sign in**. A hidden `autocomplete="username"` field stays in the password
+  form.
 - **Single sign-on.** When providers exist, an "or" divider follows the identity form,
-  then one full-width outline button per provider, at least 44px tall, with its mark and
-  visible text "Sign in with {name}"; a long name wraps onto a taller button instead of
-  being cut off. The name is the provider's display name or, when none is set, "Google" or
-  "Microsoft" by its type; the public providers route never offers the internal id in its
-  place. The visible text is the accessible name. No region is reserved
-  when single sign-on is off. When single sign-on is offered, the Remember me row also
-  sits under Continue.
+  then one full-width outline button per provider, at least 48px tall, with its mark and
+  visible text "Sign in with {name}"; a long name wraps. The name is the provider's
+  display name or, when none is set, "Google" or "Microsoft" by its type. When single
+  sign-on is offered, the Remember me row also sits under Continue.
 - **Remember me.** When it can be ticked, the row is the label "Remember me" alone, with
   no duration and no accessible description (Round 16 D6). The warning dialog the first
-  tick opens ("Stay signed in on this device?") is the disclosure: anyone who uses this
-  browser can open the Console as this account until they sign out or the session ends,
-  the session still ends on the administrator's schedule, and the device should be one
-  they trust. It states no duration or limit in hours, minutes or days (D6 as amended by
-  the acceptance pass). The checkbox draws the page's full-strength focus ring with a 2px
-  canvas offset, not the shared primitive's soft one. When an administrator turned it
-  off, or the connection is not secure, the row stays visible and disabled with its
-  one-line reason.
-- **Errors.** A field error (an empty field, wrong credentials, too many attempts, no
-  connection, a forced-change rule) renders under its field: 14px `text-critical-text`
-  with a 16px alert icon, `id="login-error"`, `role="alert"`, the field `aria-invalid` and
-  described by it. The forced change shows its errors under the confirm field and keeps
-  the focus in the new password. A quieter
-  second line may count attempts. Page errors that belong to no field (a single sign-on
-  callback failure, an expired enrollment) keep the top alert. A single sign-on error is a
+  tick opens ("Stay signed in on this device?") is the disclosure and states no duration.
+  When an administrator turned it off, or the connection is not secure, the row stays
+  visible and disabled with its one-line reason.
+- **Errors.** A field error renders under its field: `text-critical-text` with a 16px
+  alert icon, `id="login-error"`, `role="alert"`, the field `aria-invalid` and described
+  by it. Page errors that belong to no field (a single sign-on callback failure, an
+  expired enrollment, a spent code step) keep the top alert. A single sign-on error is a
   backend code mapped to a fixed sentence; the page never renders a query-string value
-  (B25). A refused sign-in, code or password change shows a fixed sentence too ("The
-  username or password is not correct.", "That code is not correct. Try again.", "Could
-  not reach the server. Try again." for a failed request or any 5xx, "Too many attempts.
-  Wait a few minutes, then try again." for a 429, "Sign in failed. Try again." for any
-  other sign-in or code refusal, and "Could not create the admin account." or "Could not
-  change the password." for any other refusal on the setup and forced-change steps); the
-  page never renders the server's raw text, except a 400 password rule on the first-admin
-  step. The forced change counts the new password without its outer spaces, as the
-  server does, and maps the server's length rule to "New password must be at least 8
-  characters." and any other 400 to "Could not change the password." The session-ended
-  notice keeps its calm info style. Fields are disabled while a request runs, which takes
-  the focus away, so a refused request puts focus back in the field to fix: the password,
-  the first code cell, the recovery code, the new password or the setup password.
-- **Appearance.** One `role="group"` named "Appearance" in the top-right corner: three
-  round icon buttons, "Use system theme", "Light theme" and "Dark theme", each with
-  `aria-pressed`. The first button is named "Use the organization default theme" while
-  Branding sets a light or dark default, and "Use system theme" otherwise; the pressed
-  button always matches the theme on screen. The pressed one is an inverted fill
-  (`bg-foreground text-background`), and under forced colours the system highlight. It
-  delegates to `ThemeProvider.setTheme`; signed-in pages use the preference layer.
-- **Two-factor.** Six code cells, 48px tall with 6px gaps (about 40px wide on a 320px
-  phone). The cells submit once when the sixth digit arrives; "Verify and continue" stays
-  for recovery codes and as a fallback. A wrong code clears the cells and focuses the
-  first one.
+  (B25). A refused sign-in, code or password change shows a fixed sentence ("The username
+  or password is not correct.", "That code is not correct. Try again.", "Could not reach
+  the server. Try again.", "Too many attempts. Wait a few minutes, then try again.",
+  "Sign in failed. Try again.", "Could not create the admin account.", "Could not change
+  the password."); the page never renders the server's raw text, except a 400 password
+  rule on the first-admin step. A refused request puts focus back in the field to fix.
+- **Appearance.** One `role="group"` named "Appearance" in the top-right corner, above the
+  slab: three round icon buttons, "Use system theme", "Light theme" and "Dark theme", each
+  with `aria-pressed`. The first is named "Use the organization default theme" while
+  Branding sets a light or dark default. The pressed one is an inverted fill, and under
+  forced colours the system highlight. It delegates to `ThemeProvider.setTheme`. (The
+  Round 15 Light/Dark pill is not restored.)
+- **The code step.** See *One-time code entry* below. Its heading is "Enter your code"
+  ("Enter a recovery code" in the recovery mode) and its description "Open your
+  authenticator app and enter the 6-digit code for {organization}." (the code length the
+  sign-in challenge reports). Under the code entry and **Verify and continue** sit one muted
+  line, "Can't use your app?" with **Use a
+  recovery code instead** (and back), a thin rule, and "Signing in as {username}" with
+  **Change account**, which discards the pending token and returns to the username step
+  with the name selected. An authenticator code cannot be sent again, so the step never
+  offers "resend". The step is its own chunk (`CodeStep`), whose load starts with the
+  sign-in request, so a two-factor account never waits for the answer and then for the
+  chunk; a chunk that cannot load leaves a reload line and **Back to sign in**. A code
+  step that ends in a forced password change shows **Set a new password**, never the
+  Console.
 - **Mandated two-factor setup.** The heading takes focus programmatically and draws no
-  focus box (`[outline:none]`: `outline-0` only zeroes the width, and Chromium still draws
-  its `auto` ring; `outline-none` is a permanent transparent outline that forced colours
-  paints). On this page the QR code sits centred above the steps, the secret wraps
-  instead of being cut off, and the code field and "Verify and sign in" use the sign-in
-  grammar (a 44px field with 16px phone text, a full-width 44px button). A refused code
-  shows under the code field as the page's field error (the field `aria-invalid` and
-  described by it, focus kept in it), never in the card's alert above the QR code, which
-  sat off screen on a phone and pushed the field down. Its sections keep the page's 16px
-  rhythm, not the Settings card's 20px. "Back to sign in" is left aligned with everything
-  else.
+  focus box (`[outline:none]`). The QR code sits centred above the steps, the secret
+  wraps, and the confirm step uses the one-time code entry with a full-width 48px **Verify
+  and sign in**; a complete code is checked on its own only once "I have saved my recovery
+  codes" is ticked. A refused code shows under the entry, never in the card's alert above
+  the QR code. "Back to sign in" is left aligned.
+- **Motion.** The slab enters once (opacity and an 8px rise, 280ms), the incoming form of
+  a step change slides 12px (200ms), a field error fades in (150ms) and the spinners
+  reveal after 300ms; each keyframe animates only `opacity` and `transform`, fills
+  `backwards` and exists only under `prefers-reduced-motion: no-preference`. The tiles move
+  by transitions under the backdrop's own timers, only where motion is allowed and the
+  screen is at least 640px wide. `login-motion-guard.test.ts` holds `theme.css` to this.
 - **Loading.** The page waits for the setup status, the single sign-on providers, the
-  branding and the Remember me chunk before it paints the form, so nothing flashes or pops
-  in. Meanwhile the final shell is in place: the canvas, the appearance group and the
-  column, with a small `LoadingGlyph` that reveals only after 300ms. On a cold load the page
+  branding, the Remember me chunk and the backdrop chunk before it paints the form.
+  Meanwhile the final shell is in place: the canvas, the appearance group and the empty
+  slab, with a small `LoadingGlyph` that reveals only after 300ms. On a cold load the page
   waits for ThemeProvider's own branding fetch instead of sending a second one; after a
   sign-out, or when that fetch is older than 30 seconds, it fetches again.
-- **Hand-off.** The boot and hand-off spinner (`CenterSpinner`) reveals after 300ms on the
-  same canvas, so a fast sign-in goes from the form to the Console without a spinner flash
-  or a colour jump. What's new appears only inside the Console, after the hand-off.
+- **Hand-off.** The boot and hand-off spinner (`CenterSpinner`) paints the identity
+  canvas (`#fbfbf8` light, `#1a1a1e` dark) at once and reveals only its spinner after
+  300ms, so a boot that ends on the sign-in page never changes colour, and a fast sign-in
+  goes from the form to the Console without a spinner flash. The one colour change is the
+  hand-off itself, from the identity canvas to the Console canvas. What's new appears only
+  inside the Console, after the hand-off.
 - **Footer.** The support link (it says it opens a new tab), operator notes and
   `footer_text` as one muted 12px line under the form, all plain text. Seeded demo
   credentials label the username and password under the form; their **Use** action fills
   the form and moves to the password step, and never submits it.
 
 Legacy `split`, `centered` and `full` branding values remain readable and round-trip for
-configuration compatibility, and so does `login_illustration`; all render the same column
-and no illustration is drawn. The Branding editor preview mirrors this column and its
-tokens.
+configuration compatibility, and so does `login_illustration`; all render the same slab
+and no illustration is drawn. The Branding editor preview mirrors this slab, a still frame
+of the tiles and the appearance group.
+
+### One-time code entry
+
+`OtpCodeInput` (`webui/src/soc/components/auth/`) is the one way the Console takes an
+authenticator code: the sign-in code step, the mandated setup at sign-in, the MFA setup
+card in Settings and the fresh sign-in dialog (`ReauthDialog`) of an account with
+two-factor. It follows the GOV.UK Design System guidance for security codes and the
+WAI input-purpose guidance:
+
+- **One field.** One native text input carries the label (visible, or screen-reader only
+  where the heading says it), the hint (`aria-describedby`), the error and every autofill
+  path: `autocomplete="one-time-code"`, `inputMode="numeric"`, `pattern="[0-9]*"`,
+  `maxLength` of the code length. Never six separate inputs.
+- **Drawn as boxes.** Under the transparent field, two joined groups of boxes (three and
+  three for a six-digit code, four and three for seven, four and four for eight) with a
+  small square between them, 56px tall, on Console
+  tokens only (`border-input`, `bg-background`, `text-foreground`, `ring-ring`). The box
+  for the next digit carries a caret and the focus ring while the field has focus,
+  including focus that arrives with the step (`autoFocus`), and never sits past the
+  digits there are, so after a refused code it is the first box again. The caret blinks
+  five times after it moves, then holds steady (WCAG 2.2.2), and only under no-preference
+  motion. The boxes are `aria-hidden`. Under forced colours the boxes give way to the
+  field itself, a plain bordered field in system colours with its own digits and caret,
+  because the boxes' fills and the small square are dropped there and typed digits would
+  land on top of them.
+- **Input.** Digits only; a pasted or autofilled code with spaces or a dash fills every
+  box (the paste is read and normalised, never blocked).
+- **Checked once.** A complete code is handed over once; the same code is not sent again
+  until the field holds fewer digits. **Verify** stays for a recovery code and as a
+  fallback.
+- **Errors.** The boxes take the critical colour, the sentence shows under them in a
+  `role="alert"` region the field is described by, the code clears for the next try, and
+  the focus returns to the field unless the person moved it elsewhere.
+- **Busy.** While a code is checked the field is read only and `aria-busy`, so focus never
+  drops to the page; `disabled` is the native state.
+- **Length.** Six by default, up to 8 (`mfa.digits`): the sign-in code step draws as many
+  boxes as the sign-in challenge's `mfa_digits`, the fresh sign-in dialog as many as the
+  signed-in account's `mfa_digits`, and the MFA setup card as many as the enrollment URI's
+  `digits`.
+
+The fresh sign-in dialog (`ReauthDialog`) asks for the code only when the account has
+two-factor sign-in (the session says so, or the server answers `reason: code_required`),
+because the server then checks it under the sign-in rules. Its code field is its own
+chunk (`ReauthCode`), so the entry carries only the dialog. A refused code shows a fixed
+sentence under the boxes ("That code is not correct. Try again."), and the lock a fixed
+sentence above the actions.
 
 ### Identity accents
 
-There are none. Round 16 (SPEC D9) retired the sign-in page's two expressive controls,
-the gradient primary button and the gradient appearance pill, together with the
-`gate-login-accents` design gate that measured their raw gradients. That is subject
-removal, not a softened gate: the page now paints only Console tokens, which the contrast
-gate measures in both themes, with sign-in pairs added in the same change (body,
-secondary and error text on `--canvas` at 4.5:1; `--input` on `--canvas` and on
-`--background`, and the focus ring on `--canvas`, at 3:1).
+The identity canvas, and only the identity canvas, carries one expressive control:
+`ShineButton`, the primary CTA (`webui/src/soc/components/auth/ShineButton.tsx`). It is
+styled entirely by `.login-auth-canvas`-scoped CSS in `theme.css` and animates with CSS
+transitions and one keyframe; no animation library. Used off the canvas it degrades to a
+plain, legible button. It is a deliberate exception to the surface grammar, not a licence
+to reintroduce decoration elsewhere: no Console page may adopt it. (The Round 15
+appearance pill, the second accent then, stays retired; the corner keeps the three-button
+appearance group.) Round 16 (SPEC D9) retired this control and its gate as subject
+removal; Round 17 restored both together, so the gate never lapsed while the control
+shipped.
 
-The rules that keep it that way:
+The exception holds only while these rules do:
 
-- **One accent.** The organization's `--primary` drives the button, the focus ring, the
-  mark and the wash. No other colour, gradient or glow appears on the page.
-- **Motion is CSS, short and once.** The column enters once (opacity and an 8px rise,
-  280ms), the incoming form of a step change slides 12px (forward or back, 200ms) while
-  the outgoing one leaves at once, a field error fades in (150ms), the spinners reveal
-  after 300ms, and the wash may fade in once (600ms). Every keyframe animates only
-  `opacity` and `transform`, fills `backwards` (a finished `both` fill would leave a
-  backdrop root), sets no `will-change`, never repeats and exists only under
-  `prefers-reduced-motion: no-preference`; under reduce the page simply appears. A
-  source test (`login-motion-guard.test.ts`) holds `theme.css` to this.
-- **Nothing moves after it settles.** No timers, intervals or perpetual animation run on
-  the page after the first paint, so there is nothing to pause (WCAG 2.2.2) and nothing
-  re-renders while the page sits open (`login.quiet.test.tsx`).
-- **No animation library.** The sign-in chain stays off `motion`, so the first paint
-  pulls nothing extra (`bundle-first-paint.test.ts`).
+- **Colour is measured, never eyeballed.** The button paints text on a raw gradient, so
+  the token contrast gate cannot see it. `webui/scripts/gate-login-accents.mjs` (step 6 of
+  `npm run gates`, and `design-gates.test.ts`) re-derives the worst case from `theme.css`,
+  compositing each face stop with the sweep at its peak keyframe opacity and the overlay
+  tint at its declared per-theme opacity, and measuring against both label stops. Every
+  composite clears 4.5:1. The same gate measures the canvas's translucent field edge over
+  its fill at 3:1, at rest and under increased contrast.
+- **Decoration never reaches the measured surface.** The halo renders outside an opaque
+  face (`z-index` 0 below 1, checked by the gate), and the button paints no background of
+  its own.
+- **The focus ring is drawn on the opaque face, never on the button**, with a 2px slab
+  offset, because an outer box-shadow on the button would sit underneath the halo.
+- **Disabled and busy are different states.** Busy keeps the identity and lets the
+  spinner carry the state (`[data-busy]` is excluded from the inert treatment).
+- **Every fallback is explicit.** The sweep runs once per hover or focus, only under
+  `prefers-reduced-motion: no-preference`; translucent and blurred layers, the tint
+  included, are dropped under `prefers-reduced-transparency: reduce`; under
+  `forced-colors: active` the button returns to the system palette and the
+  gradient-clipped label is un-clipped. Those fallbacks carry `!important` deliberately.
+- **The accessible name is the label alone.** The sweep is `aria-hidden`, the halo is a
+  pseudo-element, and an icon renders outside the clipped label span.
 
 ## Forms, Settings, and dangerous actions
 

@@ -15,8 +15,8 @@ vocabulary.
 
     The remote exposes both canonical branches, and `main` must be its default
     branch. On 2026-11-27 the default was still `Testing`, so a plain `git clone`
-    landed on the integration branch; the maintainer sets the default back to `main`
-    before the 0.2.0 tag. Check out `main` explicitly until then. Repository
+    landed on the integration branch; on 2026-12-02 the default was `main`
+    (maintainer action M1), so a plain clone lands on Stable source. Repository
     administrators must also keep the required pull-request gates and the
     `CI passed` aggregate enforced; a branch name alone never proves that a
     particular build passed acceptance.
@@ -68,10 +68,10 @@ healthy backend build before the new document activates.
 ## Version 0.2
 
 The current release line is documentation version **0.2**. The current source version
-is product version **0.2.0**. The work built on `Testing` after 0.1.12 is a new
-capability set, so under the rules in "Semantic versioning before 1.0" below it is a
-MINOR release with its own documentation line. The never-tagged 0.1.13 candidate is
-folded into 0.2.0. Version 0.2.0 is Stable only when its exact accepted `main` commit
+is product version **0.2.1**, a Testing candidate for the first 0.2 patch. The work built
+on `Testing` after 0.1.12 was a new capability set, so under the rules in "Semantic
+versioning before 1.0" below it shipped as the MINOR release 0.2.0 with its own
+documentation line. The never-tagged 0.1.13 candidate is folded into 0.2.0. Version 0.2.0 is Stable only when its exact accepted `main` commit
 is immutably tagged `v0.2.0` and its complete signed and public artifact set, updater
 runtime and canonical deployment acceptance verify. Until then, the last verified
 installable Stable release is v0.1.1.
@@ -84,8 +84,8 @@ installable Stable release is v0.1.1.
 | Repository and update trust root | `ARYDESTROYER/Kavach-AgenticSOC` |
 | Image namespace | `ghcr.io/arydestroyer/kavach-agenticsoc/{backend,webui,updater}` |
 | License | Apache-2.0 |
-| SemVer package and image version | `0.2.0` |
-| Git release tag | `v0.2.0` only from the exact verified `main` commit; absent before publication and immutable afterward |
+| SemVer package and image version | `0.2.1` (0.2.0 for the first release of the line) |
+| Git release tag | `v0.2.0`, then `v0.2.1`, each only from its exact verified `main` commit; absent before publication and immutable afterward |
 | Documentation selector and URL line | `0.2` and `/0.2/`; `/docs/0.1/` pages redirect to the same page of `/docs/0.2/` |
 | Plan source range | `>=0.1.1,<0.3.0` |
 | Integration branch/channel | `Testing` |
@@ -319,8 +319,8 @@ is not a Console acceptance receipt.
 
 ## Build and badge provenance
 
-SemVer and channel are independent. The 0.2.0 Testing candidate and its accepted
-Stable build can both report version `0.2.0`; the channel says where that build sits in
+SemVer and channel are independent. The 0.2.1 Testing candidate and its accepted
+Stable build can both report version `0.2.1`; the channel says where that build sits in
 the acceptance lifecycle. Stamp the mutable provenance fields explicitly; keep or
 override the Dockerfile's canonical source URL as appropriate:
 

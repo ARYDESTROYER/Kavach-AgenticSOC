@@ -213,6 +213,7 @@ def _bare_lane() -> "lane.Lane":
     instance.screenshot_id = ""
     instance.feedback_baseline = -1
     instance.round16 = {}
+    instance.round17 = {}
     return instance
 
 
@@ -713,6 +714,238 @@ class Round16PlantTests(unittest.TestCase):
             lane.WHATS_NEW_SEEN_KEY: lane.whats_new_marker(), lane.WHATS_NEW_AUTO_KEY: False,
         }})])
         self.assertEqual(instance.round16["marker"], lane.whats_new_marker())
+
+
+def _long_definition() -> dict:
+    """The Round 17 plant built from this checkout's built-in, as N would build it."""
+    with _Backend():
+        from app.engine.runbook_model import builtin_runbook
+
+        item = builtin_runbook(lane.LONG_RUNBOOK_BASE)
+        assert item is not None
+        return lane.long_guidance_definition(item.definition.model_dump(mode="json"))
+
+
+_LONG = {"version": 1, "content_hash": "sha256:rollback-lane-long", "prompt_chars": 7_819}
+
+
+def _long_detail(budget: int, *, prompt_chars: int = _LONG["prompt_chars"], **live: object) -> dict:
+    return {
+        "summary": {"id": lane.LONG_RUNBOOK_ID, "over_guidance_budget": prompt_chars > budget},
+        "live": {"version": _LONG["version"], "content_hash": _LONG["content_hash"],
+                 "prompt_chars": prompt_chars, **live},
+        "prompt_budget": budget,
+        "revision": 2,
+    }
+
+
+def _settings(budget: int | None) -> dict:
+    runbooks: dict = dict(lane.RUNBOOK_CHOICES)
+    if budget is not None:
+        runbooks[lane.GUIDANCE_SETTING_KEY] = budget
+    return {"prefs": {"runbooks": runbooks}}
+
+
+def _round17_responses(budget: int) -> dict:
+    base = {"live": {"definition": {"id": lane.LONG_RUNBOOK_BASE, "title": "Base", "steps": []}}}
+    return {
+        ("PUT", "/api/settings"): (200, {"ok": True}),
+        ("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_BASE}"): (200, base),
+        ("POST", "/api/runbooks"): (201, {"draft": {"version": 1, "content_hash": _LONG["content_hash"]}, "revision": 1}),
+        ("POST", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}/publish"): (200, _long_detail(budget)),
+        ("GET", "/api/settings"): (200, _settings(budget)),
+        ("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}"): (200, _long_detail(budget)),
+    }
+
+
+def _round17_lane(previous: Path | None = None) -> "lane.Lane":
+    instance = _bare_lane()
+    instance.round17 = dict(_LONG)
+    instance.previous_backend = previous or lane.BACKEND
+    return instance
+
+
+def _previous_files(tmp: str, files: dict) -> Path:
+    """A previous release's backend holding ``files`` (paths under ``app/``)."""
+    backend = Path(tmp) / "backend"
+    for name, text in files.items():
+        path = backend / "app" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return backend
+
+
+class Round17PlantTests(unittest.TestCase):
+    """Round 17: N publishes a runbook whose investigator guidance is over the default
+    limit under a raised limit; N-1 reads both; N reads the runbook unchanged and the
+    limit kept (N-1 defines it or keeps unknown preference keys) or the default."""
+
+    def test_the_long_runbook_is_valid_on_n_and_over_the_default_limit(self) -> None:
+        definition = _long_definition()
+        with _Backend():
+            from app.engine import runbook_catalog as catalog
+            from app.engine.runbook_model import prompt_chars, validate_runbook
+            from app.models import RunbookDefinition
+
+            parsed = RunbookDefinition.model_validate(definition)
+            self.assertEqual(catalog.draft_blocking_issues(parsed, origin="operator"), [])
+            self.assertEqual(validate_runbook(parsed, origin="operator", version=1), [])
+            chars = prompt_chars(parsed, 1)
+        self.assertGreater(chars, lane.GUIDANCE_DEFAULT)
+        self.assertLessEqual(chars, lane.GUIDANCE_SETTING)
+        self.assertGreater(lane.GUIDANCE_DEFAULT, lane.GUIDANCE_FLOOR)
+        self.assertEqual(definition["id"], lane.LONG_RUNBOOK_ID)
+
+    def test_every_field_of_the_long_runbook_is_within_the_previous_field_limits(self) -> None:
+        """So N-1 (0.2.0 and the pinned release) reads it as any other runbook."""
+        definition = _long_definition()
+        steps = definition["steps"]
+        self.assertLessEqual(len(steps), lane.PREVIOUS_MAX_STEPS)
+        self.assertLessEqual(len(definition["title"]), 120)
+        self.assertEqual(len({s["id"] for s in steps}), len(steps))
+        for step in steps:
+            self.assertLessEqual(len(step["title"]), lane.PREVIOUS_STEP_TITLE_CHARS, step["id"])
+            for key in ("focus", "escalate_if", "benign_if"):
+                self.assertLessEqual(len(step.get(key) or ""), lane.PREVIOUS_GUIDANCE_FIELD_CHARS, (step["id"], key))
+        phases = [s["phase"] for s in steps]
+        order = ["triage", "investigate", "contain", "eradicate", "recover", "close"]
+        self.assertEqual(phases, sorted(phases, key=order.index), "the added steps keep the phases in order")
+
+    def test_previous_defines_reads_the_named_module_and_the_pinned_release_keeps_nothing(self) -> None:
+        import subprocess
+
+        self.assertTrue(lane.previous_defines(lane.BACKEND, lane.DEFINES_GUIDANCE_SETTING, module="config.py"))
+        self.assertTrue(lane.previous_keeps_unknown_preferences(lane.BACKEND))
+        pin = lane.load_pin()
+        shown = subprocess.run(
+            ["git", "-C", str(ROOT), "show", f"{pin.previous_release}:backend/app/config.py"],
+            capture_output=True, text=True,
+        )
+        if shown.returncode != 0:  # pragma: no cover - a shallow clone without the pin
+            self.skipTest("the pinned release is not in this clone")
+        roundtrip = subprocess.run(
+            ["git", "-C", str(ROOT), "cat-file", "-e", f"{pin.previous_release}:backend/app/preferences_roundtrip.py"],
+            capture_output=True,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {"config.py": shown.stdout, "models.py": ""}
+            if roundtrip.returncode == 0:
+                files["preferences_roundtrip.py"] = ""
+            previous = _previous_files(tmp, files)
+            self.assertFalse(lane.previous_defines(previous, lane.DEFINES_GUIDANCE_SETTING, module="config.py"))
+            self.assertFalse(lane.previous_keeps_unknown_preferences(previous),
+                             "the pinned release rewrites the preferences from its own schema")
+        with self.assertRaises(lane.LaneFailure):
+            lane.previous_defines(Path("/nonexistent/backend"), lane.DEFINES_GUIDANCE_SETTING, module="config.py")
+
+    def test_release_n_raises_the_limit_then_creates_and_publishes_the_runbook(self) -> None:
+        instance = _round17_lane()
+        instance.round17 = {}
+        responses = _round17_responses(lane.GUIDANCE_SETTING)
+        boot = _FakeBoot("release-n", responses)
+        instance.plant_round17(boot)  # type: ignore[arg-type]
+        writes = [call for call in boot.calls if call[0] in ("POST", "PUT")]
+        self.assertEqual([call[:2] for call in writes], [
+            ("PUT", "/api/settings"),
+            ("POST", "/api/runbooks"),
+            ("POST", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}/publish"),
+        ])
+        self.assertEqual(writes[0][2], {"runbooks": {lane.GUIDANCE_SETTING_KEY: lane.GUIDANCE_SETTING}})
+        self.assertEqual(writes[1][2]["definition"]["id"], lane.LONG_RUNBOOK_ID)
+        self.assertEqual(writes[2][2], {"version": 1, "expected_revision": 1, "content_hash": _LONG["content_hash"]})
+        self.assertEqual(instance.round17, _LONG)
+
+        breaks = {
+            "the limit was not raised": (("GET", "/api/settings"), (200, _settings(lane.GUIDANCE_DEFAULT))),
+            "the runbook is under the default": (
+                ("POST", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}/publish"),
+                (200, _long_detail(lane.GUIDANCE_SETTING, prompt_chars=lane.GUIDANCE_DEFAULT))),
+            "the publish was refused": (
+                ("POST", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}/publish"), (409, {"detail": "runbook_conflict"})),
+            "the create was refused": (("POST", "/api/runbooks"), (422, {"detail": "runbook_invalid"})),
+            "the settings write was refused": (("PUT", "/api/settings"), (422, {"detail": "out of range"})),
+            "the runbook is flagged under the raised limit": (
+                ("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}"),
+                (200, {**_long_detail(lane.GUIDANCE_SETTING), "summary": {"over_guidance_budget": True}})),
+            "the runbook choices were lost": (("GET", "/api/settings"), (200, {"prefs": {"runbooks": {
+                lane.GUIDANCE_SETTING_KEY: lane.GUIDANCE_SETTING}}})),
+        }
+        for reason, (key, value) in breaks.items():
+            broken = dict(responses)
+            broken[key] = value
+            with self.assertRaises(lane.LaneFailure, msg=reason):
+                _round17_lane().plant_round17(_FakeBoot("release-n", broken))  # type: ignore[arg-type]
+
+    def test_release_n_minus_1_reads_the_runbook_and_the_settings_and_writes_nothing(self) -> None:
+        instance = _round17_lane()
+        responses = _round17_responses(lane.GUIDANCE_SETTING)
+        boot = _FakeBoot("release-n-1", responses)
+        instance.round17_on_previous(boot)  # type: ignore[arg-type]
+        self.assertEqual(boot.calls, [("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}"), ("GET", "/api/settings")])
+        for key, value in (
+            (("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}"), (404, {"detail": "runbook_not_found"})),
+            (("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}"), (200, {"live": None})),
+            (("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}"),
+             (200, _long_detail(lane.GUIDANCE_SETTING, content_hash="sha256:other"))),
+            (("GET", "/api/settings"), (500, {"detail": "boom"})),
+        ):
+            broken = dict(responses)
+            broken[key] = value
+            with self.assertRaises(lane.LaneFailure, msg=str(key)):
+                instance.round17_on_previous(_FakeBoot("release-n-1", broken))  # type: ignore[arg-type]
+
+    def test_release_n_again_reads_the_limit_kept_when_n_minus_1_defines_or_keeps_it(self) -> None:
+        kept = _round17_responses(lane.GUIDANCE_SETTING)
+        dropped = _round17_responses(lane.GUIDANCE_DEFAULT)
+        # This checkout as N-1 (the self-forward scenario): the limit must survive.
+        lines = _round17_lane().assert_round17_return(_FakeBoot("release-n-again", kept))  # type: ignore[arg-type]
+        self.assertIn("survived", lines[0])
+        with self.assertRaises(lane.LaneFailure, msg="a defining N-1 must keep the limit"):
+            _round17_lane().assert_round17_return(_FakeBoot("release-n-again", dropped))  # type: ignore[arg-type]
+        with tempfile.TemporaryDirectory() as tmp:
+            # 0.2.0 does not define the limit but keeps unknown preference keys.
+            carries = _previous_files(tmp, {"config.py": "class RunbookConfig(BaseModel):\n", "models.py": "",
+                                            "preferences_roundtrip.py": ""})
+            lines = _round17_lane(carries).assert_round17_return(_FakeBoot("release-n-again", kept))  # type: ignore[arg-type]
+            self.assertIn("survived", lines[0])
+            with self.assertRaises(lane.LaneFailure):
+                _round17_lane(carries).assert_round17_return(_FakeBoot("release-n-again", dropped))  # type: ignore[arg-type]
+
+    def test_release_n_again_reads_the_default_after_an_older_rewrite_and_flags_the_runbook(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            older = _previous_files(tmp, {"config.py": "class RunbookConfig(BaseModel):\n", "models.py": ""})
+            dropped = _round17_responses(lane.GUIDANCE_DEFAULT)
+            lines = _round17_lane(older).assert_round17_return(_FakeBoot("release-n-again", dropped))  # type: ignore[arg-type]
+            self.assertIn("reads the default", lines[0])
+            self.assertIn("people only", lines[0])
+            detail = dropped[("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}")][1]
+            self.assertIs(detail["summary"]["over_guidance_budget"], True)
+            with self.assertRaises(lane.LaneFailure, msg="an older N-1 cannot have kept the limit"):
+                _round17_lane(older).assert_round17_return(  # type: ignore[arg-type]
+                    _FakeBoot("release-n-again", _round17_responses(lane.GUIDANCE_SETTING)))
+            unflagged = dict(dropped)
+            unflagged[("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}")] = (
+                200, {**_long_detail(lane.GUIDANCE_DEFAULT), "summary": {"over_guidance_budget": False}})
+            with self.assertRaises(lane.LaneFailure, msg="over the default, the runbook is people only"):
+                _round17_lane(older).assert_round17_return(_FakeBoot("release-n-again", unflagged))  # type: ignore[arg-type]
+            changed = dict(dropped)
+            changed[("GET", f"/api/runbooks/{lane.LONG_RUNBOOK_ID}")] = (
+                200, _long_detail(lane.GUIDANCE_DEFAULT, version=2))
+            with self.assertRaises(lane.LaneFailure, msg="the live version must be the one N published"):
+                _round17_lane(older).assert_round17_return(_FakeBoot("release-n-again", changed))  # type: ignore[arg-type]
+
+    def test_each_phase_carries_the_round17_step_unconditionally(self) -> None:
+        import inspect
+
+        phase_n = inspect.getsource(lane.Lane.phase_n)
+        self.assertLess(phase_n.index("self.plant_round16(boot)"), phase_n.index("self.plant_round17(boot)"))
+        self.assertLess(phase_n.index("self.plant_round17(boot)"), phase_n.index("self.stop(boot)"))
+        previous = inspect.getsource(lane.Lane.phase_previous)
+        self.assertLess(previous.index("self.round17_on_previous(boot)"), previous.index("self.stop(boot)"))
+        back = inspect.getsource(lane.Lane.phase_return)
+        self.assertLess(back.index("self.assert_round17_return(boot)"), back.index("self.stop(boot)"))
+        self.assertIn("self.results.extend(round17)", back)
+        self.assertNotIn("forward_contract", phase_n + previous + back)
 
 
 if __name__ == "__main__":

@@ -84,24 +84,26 @@ role that may do bulk work), the search, and one **Filters** control. The queue 
   elsewhere updates its row, and a case that no longer matches the view leaves it.
 
 A link can also open a case on one of its tabs, for example
-`#/case_manager?caseId=<id>&tab=investigation`. `tab` is one of `overview` (Brief),
+`#/case_manager?caseId=<id>&tab=investigation`. `tab` is one of `overview` (Summary),
 `evidence`, `investigation` (AI investigation), `runbook` (Response), `collab`
-(Activity) or `chat`. `investigation` also opens the case's trace. Every tab opens for
+(Activity) or `chat`; `tab=summary` opens the Summary too, and the address is rewritten
+to `overview`. `investigation` also opens the case's trace. Every tab opens for
 everyone who can read the case. An older link still opens the case on the tab that
 holds its content now: the retired `timeline` tab lands on Evidence's **What happened**
 section, the retired `threat` tab on Evidence's **Threat context** section, and the
-address is rewritten to the new tab. A link with any other `tab` value, opened in a new
+address is rewritten to the new tab. `section=entities` opens Evidence on its
+**Entities** section. A link with any other `tab` value, opened in a new
 tab or from another page, opens Case Manager without the case; followed while Case
-Manager is already open, it opens the case and keeps the tab you are on (the Brief when
-no case was open).
+Manager is already open, it opens the case and keeps the tab you are on (the Summary
+when no case was open).
 
 Each row has two lines: the title and its age, then the severity, the risk ("Risk 72"),
 the case number, and the status of an open case or the outcome of one that ended (never
 both), with the owner's initial at the end. A small severity mark leads the row. For a
 role that may do bulk work it turns into the row's checkbox when you point at or focus
 the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
-on a touch screen. The runbook's progress is on the case's Response tab and in the
-Brief's People lane.
+on a touch screen. The runbook's progress is on the case's Response tab, and its next
+step is in the Summary's **Next step** module.
 Selecting a row opens the case in the workspace without leaving the queue, and switching
 cases never blanks the pane: the new case shows at once from its row and fills in as the
 full record arrives. On a narrow viewport, the queue is the complete first screen and
@@ -133,8 +135,8 @@ your role can use:
 | M, T | Change the owner or edit tags |
 | Alt+1 to Alt+6 | Switch case tabs |
 
-Alt+1 to Alt+6 open the case tabs in order: Brief, Evidence, AI investigation, Response,
-Activity and Chat. Three keys changed meaning in version 0.2: Alt+2 opens Evidence (it
+Alt+1 to Alt+6 open the case tabs in order: Summary, Evidence, AI investigation,
+Response, Activity and Chat. Three keys changed meaning in version 0.2: Alt+2 opens Evidence (it
 opened Runbook), Alt+4 opens Response (it opened Collaboration) and Alt+5 opens Activity
 (it opened Chat). Chat moved to Alt+6. In the open case, **]** shows or hides the case
 facts. **W** opens the AI run's details while an AI investigation is working on the
@@ -257,8 +259,8 @@ when Close case is not the primary action. On a resolved or closed case, **Take 
 still offers **Set disposition**, so an outcome that reads **Outcome not recorded** can be
 recorded without reopening the case. A case the AI agent closed is reviewed instead of
 relabelled: **Review this auto-close** takes the place of Set disposition, and a case
-picked for review shows a review chip in its header and a note at the top of the Brief
-("Picked at random for auto-close review. Classify it yourself, then compare with the
+picked for review shows a review chip in its header and a note at the top of the Summary
+("Picked for auto-close review. Classify it yourself, then compare with the
 AI.") with **Start review** as its primary action. Both open the review in a side sheet;
 the case stays readable beside it, and recording the review never changes the case
 unless you reopen it. In a narrow pane the primary action and **Take action** show as
@@ -277,7 +279,7 @@ until the others have given way. A long case number keeps its last six character
 shows the whole number when you point at it. The tabs sit under it. When they do not
 all fit (on a phone), the tab row scrolls sideways, fades at an edge that has more tabs
 past it, and moves to show the tab you open, whether you select it, use its Alt key or
-follow a lane's link.
+follow a module's link.
 
 Point at the risk, the AI verdict, the severity, the priority or the SLA to see a
 one-line formula with the real numbers, and select it for the whole calculation with
@@ -294,7 +296,7 @@ folding open or closed and remembered in this browser:
 
 - **Outcome**: the outcome of record (the analyst's classification, with who classified
   it and when, or **Not classified yet** while nobody has), the AI verdict and confidence (read against the auto-close bar for its
-  verdict while the case is open; once it ended, the Brief's Decision lane names the bar
+  verdict while the case is open; once it ended, the Summary's Decision names the bar
   it was decided against), how they relate,
   who decided, the objection window and, on a case the AI agent closed, its auto-close
   review (who reviewed it and when, or that the review expired);
@@ -319,9 +321,9 @@ offer **Ask AI**, which opens a Workspace chat about that value (see
 
 | Tab | Key | Purpose |
 | --- | --- | --- |
-| Brief | Alt+1 | The case at a glance, top to bottom: the review note on a case waiting for its auto-close review; the runbook's **Next step** row on an open case with a runbook; then four lanes, each tagged with where it comes from; Evidence, Assessment and People link to the tabs that hold their detail. **Evidence** (SIEM) says why the detection fired, with one line of counts and times. **Assessment** (AI) gives the model's summary and its recommended action (on a case that ended, the recommendation it made at triage, folded). **Decision** (Code, or tagged Analyst when a person settled the case; named **Analyst policy** when an operator's declared-benign policy closed it) gives the decision line (who settled the case and how in plain words, for example "Escalated by the system." or "Sent to an analyst by the case policy.", with the recorded reason when the auto-close reading does not give it; on a case a person settled, what the policy recorded before them), the auto-close reading, the authority sentence, **Policy inputs** (the decision record word for word) and **Automation applied**. **People** (Analyst) gives the runbook progress, the discussion and files, and the last human action: the newest status change or runbook step a person made ("Runbook step done by asha.iyer, 12m ago"), or "No status change by a person yet." when people have only worked steps, written or added screenshots; when an AI run decided again after a person closed or resolved the case and it is open again, the lane adds "The AI investigation then replaced the close." Last, **How this case was built** folds the six-stage input-to-decision story (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses) |
+| Summary | Alt+1 | The case at a glance, in the manner of an incident overview: a review note on a case waiting for its auto-close review and an investigation error, when present, then modules on calm panels, most with one quiet link to the tab or section that holds all of it. **AI summary** (AI) leads, the page's one headline: the model's own reading in at most three sentences, and the **Recommended action** while the case is open, beside the reading on a wide pane (a case the AI has not assessed says so, untagged, with its system summary; a queued or running AI investigation adds one line and says the reading is from the last completed run). **Next step** (on an open case with a runbook) names the runbook's next required step, its phase and number, with **Open step**, beside the AI summary on a wide pane. **Decision** (Code, or tagged Analyst when a person settled the case; named **Analyst policy** when an operator's declared-benign policy closed it) gives the decision line, who settled the case and how in plain words ("Sent to an analyst by the case policy.", "Closed automatically by the case policy.", or a person's own close, "Closed by meera.pillai.", with what the policy did before it under it), the auto-close reading, both explained on hover, and the authority sentence; **View record** opens the **Decision record** beside the case, with the policy inputs word for word and the automation applied after the decision. **Detection** (SIEM) says how the detection fired ("Every occurrence is investigated · severity 90"), the primary entity with its scope, **Copy** and **Ask AI** (select **Entity** to open Entities on Evidence), and the events with their first and last times. **Context**, when the case has any, lists up to four MITRE ATT&CK techniques with their tactics (tagged AI, "+N more" opens Threat context) and the related cases (tagged Code). **Timeline** tells the case in at most five rows, oldest first, in UTC: the first event, the case opening, then the history, with events that arrived together in one row, a decision in the Decision's words, the newest thing a person did always shown, and "N more in Activity" where rows were left out; when an AI run decided again after a person closed or resolved the case and it is open again, that row adds "The AI investigation then replaced the close." **How this case was built** opens the six-stage input-to-decision story beside the case (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses). The modules sit in one column on a narrow pane, two from a pane about 36rem wide and three from about 64rem |
 | Evidence | Alt+2 | What the sources said: **What happened** (why the detection fired and the source evidence, shown as untrusted data), **Entities** (the primary entity with its scope, type and enrichment, to copy or ask about), **Threat context** (IOC reputation, MITRE ATT&CK mapping, and the redacted persisted alert → correlation cluster → opened case explanation), then the related cases (grouped across sources, never merged), the signature's anomaly baseline when it has one, and the case's raw events (see [Every record of a case](#every-record-of-a-case)) |
-| AI investigation | Alt+3 | The AI's work only, under one advisory line: **AI assessment** (the model's reasoning, what it found and ruled out, the reproduction query, and the full assessment evidence one click away), the detailed **Investigation inputs**, the **Investigation trace** (folded; **Show trace**, a filter by All, Agent, Tool, Code, People, Chat or Runbook, and **Jump to decision**; each step's **Details** show what it recorded), and earlier gradings of the AI. The number on the tab counts the AI's own steps, the same number as the trace's "N AI steps" |
+| AI investigation | Alt+3 | The AI's work only, under one advisory line: **AI assessment** (the model's reasoning, what it found and ruled out, the reproduction query, and the full assessment evidence one click away), the action the AI recommended (**Recommended action** while the case is open, **Recommended at triage** once it ended), the detailed **Investigation inputs**, the **Investigation trace** (folded; **Show trace**, a filter by All, Agent, Tool, Code, People, Chat or Runbook, and **Jump to decision**; each step's **Details** show what it recorded), and earlier gradings of the AI. The number on the tab counts the AI's own steps, the same number as the trace's "N AI steps" |
 | Response | Alt+4 | For people who can read runbooks, the runbook on the case: its strip, progress, Next step card and phases (see [Work the runbook](#work-the-runbook)), then **Other tasks**, the case's free-form tasks. Everyone else sees the tasks alone, under **Tasks** |
 | Activity | Alt+5 | **Discussion**, the case thread with reactions; **Files**, the screenshots on the case; and **History**, every lifecycle change with who made it, when, why and the actions taken (an automatic decision shows the reason it recorded, in plain words, and a long note shows three lines with **Show more**), with the full activity feed behind **Show all activity**. While the AI works on the case, its live steps read "Investigation in progress", then "Investigation finished". The owner is changed in the case header, not here |
 | Chat | Alt+6 | Case-scoped use of the shared AI Analyst chat engine; its transcript stays when you switch tabs. Asked about the runbook, it names the same next step as the Next step card, by the same rule |
@@ -380,19 +382,23 @@ Every record a case keeps can be reached from the case:
   AI verdict it graded and whether it came from the auto-close review. On an indicator,
   **Providers** lists each provider's answer and how the scores were combined.
 
-Each fact has one home, so a figure shown in the header or the case facts is not
-repeated in a tab: the Brief's lanes never repeat the verdict, confidence, risk, status
-or owner. The header's risk and the Signal section's risk meter are the one pair that
+Each fact has one home, so a value shown in the header is not repeated in a tab: the
+Summary never shows the case's current verdict, confidence, risk, status, outcome or
+owner. What happened still appears as an event: the Timeline's rows say when a decision,
+a classification or an assignment happened, and the Decision says who settled the case.
+The case facts column is a digest beside the tabs, so the Summary may name what it also lists
+(the primary entity, the related cases). The header's risk and the Signal section's risk meter are the one pair that
 shows the same number twice, because the case facts are a column beside the tabs, not a
 tab. The risk views (the Signal section's risk factors and the Risk Assigned stage under
 How this case was built) are explanatory, not a second scoring engine. They render the
 score, confidence, and factors already recorded on the case. If a factor was
 not persisted, the UI does not manufacture a contribution to make the chart look full.
 
-The Brief's Assessment lane is always the model's own reasoning, tagged as AI. It is never
+The Summary's AI summary is always the model's own reasoning, tagged as AI. It is never
 the deterministic decision's text: that sentence belongs to the code and is shown, as the
-code's, in the Decision lane. A case the AI did not assess says "The AI did not assess
-this case." and shows its system summary under it.
+code's, in the Decision module. A case the AI has not assessed says "The AI has not
+assessed this case yet." (or "The AI did not assess this case." once it ended) and shows
+its system summary under it, without the AI tag.
 
 **Investigation inputs**, on the AI investigation tab, is also an evidence projection, not
 a feature-enabled list. It appears only when the latest investigation run recorded
@@ -542,7 +548,7 @@ run's result replaces a close you make now (see
 - **Close & next** (or **Resolve & next**) records the outcome and opens the next case
   in the queue.
 - When the case's runbook still has required steps open, the dialog lists them, each
-  with its status, and asks **Why are you closing with required steps open?** (1 to 500
+  with its status, and asks **Why are you closing with required steps open?** (1 to 5,000
   characters; optional when you mark a duplicate). The footer says what is still
   missing ("Pick a disposition."). The close is never blocked by the runbook: the reason
   is saved with your name in the case activity and the audit log, and the steps stay

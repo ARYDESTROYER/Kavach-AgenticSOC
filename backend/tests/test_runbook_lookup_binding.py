@@ -152,11 +152,18 @@ def test_resolved_parameters_hold_every_filter_and_setting() -> None:
     assert [f.key for f in bound.filters] == ["source.ip", "event.outcome"]
 
 
-@pytest.mark.parametrize("value", ["", "   ", "x" * 257, "line\nbreak", "tab\there", "pre-{{entity.ip}}",
+@pytest.mark.parametrize("value", ["", "   ", "x" * 2_561, "line\nbreak", "tab\there", "pre-{{entity.ip}}",
                                    "hidden​char"])
 def test_literal_values_are_bounded_and_plain(value: str) -> None:
     lookup = LookupTemplate(tool="log_stats", filter={"event.outcome": value})
     assert L.validate_lookup(lookup, owner=OWNER), value
+
+
+def test_a_literal_value_of_2560_characters_is_accepted() -> None:
+    # Round 17: a filter value holds 2,560 characters (it held 256).
+    assert L.LOOKUP_LITERAL_MAX_CHARS == 2_560
+    assert L.validate_lookup(LookupTemplate(tool="log_stats", filter={"event.outcome": "x" * 2_560}),
+                             owner=OWNER) == []
 
 
 def test_enrich_needs_an_indicator_template_of_an_indicator_kind() -> None:

@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "version": "0.2.1",
+  "status": "testing",
+  "date": null,
+  "title": "Runbook trials, a calmer case Summary and the sign-in code step",
+  "summary": "Trial a runbook version beside the AI before you publish it, read each case on its Summary, sign in with a new code step, and write longer runbooks.",
+  "docs": "releases/0.2.1/",
+  "updates": [
+    {
+      "id": "0.2.1.2026-12",
+      "date": null,
+      "title": "Runbook trials, a calmer case Summary and the sign-in code step",
+      "highlights": [
+        {
+          "id": "runbook-trials",
+          "kind": "new",
+          "area": "intelligence",
+          "title": "Trial a runbook version before you publish it",
+          "summary": "Start a trial on a version in review. Agentic SOC runs its guidance in a separate investigation beside the normal one, on new cases, and shows whether it would do better.",
+          "details": [
+            "A trial never changes a case, a verdict or what Agentic SOC decides. It measures the AI investigation; the steps people follow are measured after you publish.",
+            "One reading leads the **Trial** view: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough evidence yet**, with the paired cases and the progress toward the target.",
+            "One case the trial would have closed that people confirmed as a threat reads **Trial behind** at once, and the case is named.",
+            "The comparison is broken down by the guidance the normal investigation had (none, an earlier version or another runbook). A **People** column shows how people classified the cases sent to them: a comparison, not a cause.",
+            "Every figure in the reading and its tables explains itself on hover and on click. Both answers on a case stay hidden while it is open or in review.",
+            "A version the investigator would not be given cannot start a trial, and the editor says why before you click.",
+            "Trials are opt-in per version. Their spend counts inside the daily AI budget, stops at 80% of it, and has its own daily caps in Settings, Integrations, Runbooks, **Trials**.",
+            "When a trial would not have closed a case that was closed automatically, a person may be asked, blind, to review it in the auto-close review.",
+            "The library shows **In trial**. When you are ready, **Publish** moves the version from In trial to Published; a weak reading asks why."
+          ],
+          "requires": "runbooks:read",
+          "open": {"page": "runbooks"},
+          "help": "intelligence/runbooks/#trials",
+          "featured": true,
+          "screenshot": {
+            "light": "runbook-trials-light.webp",
+            "dark": "runbook-trials-dark.webp",
+            "alt": "The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.",
+            "caption": "A runbook in trial, with its reading and the paired comparison."
+          }
+        },
+        {
+          "id": "case-summary",
+          "kind": "improved",
+          "area": "cases",
+          "title": "A calmer case Summary",
+          "summary": "A case now opens on its Summary: the AI's own reading first, then who settled the case and how the detection fired, on calm panels that link to where the rest lives.",
+          "details": [
+            "**AI summary** leads: the model's own reading in at most three sentences, and the recommended action while the case is open.",
+            "**Next step** names the runbook's next step on an open case, with **Open step**.",
+            "**Decision** says who settled the case in plain words, such as \"Sent to an analyst by the case policy.\", and **View record** opens the policy inputs beside the case.",
+            "**Detection** says how the detection fired, with the entity and **Copy**, and the events.",
+            "**Context** lists the MITRE ATT&CK techniques and related cases, when there are any, and **Timeline** tells the case in at most five rows, in UTC.",
+            "The panels sit in one, two or three columns by the width of the case pane.",
+            "The Brief tab is now the Summary. Links that name the old tab still open it."
+          ],
+          "requires": "cases:read",
+          "open": {"page": "case_manager"},
+          "help": "analyst/case-manager/#the-six-tabs",
+          "featured": true,
+          "screenshot": {
+            "light": "case-summary-light.webp",
+            "dark": "case-summary-dark.webp",
+            "alt": "A case's Summary tab with the queue folded. The AI summary reads the phishing case in two sentences with the recommended action Escalate, beside the Next step at step 2 of 12. Below, the Decision says Sent to an analyst by the case policy, the Detection says Every occurrence is investigated with severity 90, and Context and Timeline list two techniques and three rows.",
+            "caption": "The Summary tab, with the AI's reading first."
+          }
+        },
+        {
+          "id": "sign-in-code",
+          "kind": "improved",
+          "area": "security",
+          "title": "The earlier sign-in page and an Enter your code step",
+          "summary": "The earlier sign-in design is back, and an account with two-factor sign-in enters its code in one box per digit, two groups of three for the default six digits.",
+          "details": [
+            "Type, paste or autofill the code. A code pasted with a space or a dash fills every box, and the code is checked as soon as the last digit is in.",
+            "A wrong code is announced under the boxes, which empty for the next try.",
+            "**Use a recovery code instead** takes a recovery code, and **Change account** goes back to the start.",
+            "Confirming your identity before a sensitive action now asks for the code too, for an account with two-factor sign-in.",
+            "The appearance buttons stay in the corner, and **Remember me** still has no duration."
+          ],
+          "help": "administration/authentication/#mfa",
+          "screenshot": {
+            "light": "sign-in-code-light.webp",
+            "dark": "sign-in-code-dark.webp",
+            "alt": "The Enter your code step at sign-in: six code boxes in two groups of three with three digits typed and the caret in the fourth box, the Verify and continue button, Use a recovery code instead, and Signing in as analyst-1 with Change account. The appearance buttons sit in the top right corner.",
+            "caption": "The Enter your code step."
+          }
+        },
+        {
+          "id": "runbook-limits",
+          "kind": "improved",
+          "area": "intelligence",
+          "title": "Runbook fields hold ten times as much",
+          "summary": "Runbook text fields and lists are ten times larger, and the investigator guidance limit is now a setting. The titles, identifiers, the six phases, lookups and the library's size keep their limits.",
+          "details": [
+            "A step's instructions take 20,000 characters, a runbook up to 400 steps, and the Markdown file up to 640 KiB.",
+            "The runbook's title and each step's title keep their limits, so lists, chips and the investigator's first line stay short.",
+            "The investigator guidance limit is in Settings, Integrations, Runbooks: 6,000 characters by default, from 3,000 to 30,000.",
+            "A Published version over that limit guides people only, and the editor, the library and the runbook's page say so.",
+            "Long instructions on a case show about twelve lines, with **Show all instructions**."
+          ],
+          "requires": "runbooks:read",
+          "open": {"page": "runbooks"},
+          "help": "intelligence/runbooks/#limits"
+        }
+      ]
+    }
+  ]
+}

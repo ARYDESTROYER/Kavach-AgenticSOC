@@ -451,16 +451,22 @@ def test_guidance_never_names_the_fallback() -> None:
 
 
 def test_guidance_over_the_character_budget_is_not_given(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A runbook whose rendering is over the guidance budget is not read by the
-    investigator, so no seeded case says it was."""
+    """A runbook whose rendering is over the investigator guidance limit in force
+    (``runbooks.investigator_guidance_max_chars``, Round 17) is not read by the
+    investigator, so no seeded case says it was. The built-ins all fit the 3,000 floor,
+    so the limit is lowered here below the setting's floor, as a stored value never is."""
     catalog = demo_builtin_catalog()
     case = next(c for c in _seeded(1337) if c.verdict is not None)
     assert gen.demo_investigator_guidance(case, catalog, prefs=Preferences()) is not None
-    monkeypatch.setattr(runbook_model, "MAX_RUNBOOK_PROMPT_CHARS", 10)
+    monkeypatch.setattr("app.config.runbook_guidance_budget", lambda _prefs: 10)
     assert gen.demo_investigator_guidance(case, catalog, prefs=Preferences()) is None
     cases = _seeded(1337)
     assert gen.seed_demo_runbook_guidance(cases, catalog, prefs=Preferences()) == 0
     assert not any(c.runbook_id for c in cases)
+    # The fixed constant no longer decides (the setting does).
+    monkeypatch.undo()
+    monkeypatch.setattr(runbook_model, "MAX_RUNBOOK_PROMPT_CHARS", 10)
+    assert gen.demo_investigator_guidance(case, catalog, prefs=Preferences()) is not None
 
 
 def test_a_seeded_run_and_its_case_guidance_name_the_same_runbook() -> None:

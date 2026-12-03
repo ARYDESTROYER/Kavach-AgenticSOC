@@ -50,7 +50,9 @@ SHIFT_WIDGET_TSX = WEBUI / "soc" / "dashboard" / "widgets" / "shift.tsx"
 RUN_DEMO_SH = REPO_ROOT / "scripts" / "run-demo.sh"
 ACTIVITY_TEXT_TS = WEBUI / "soc" / "components" / "caseActivityText.ts"
 TRACE_TSX = WEBUI / "soc" / "components" / "TraceTimeline.tsx"
-OVERVIEW_PANEL_TSX = WEBUI / "soc" / "pages" / "casedetail" / "OverviewPanel.tsx"
+# The sentence the Summary's Timeline adds to a replaced close (Round 17; the Brief's
+# People lane before it).
+SUMMARY_MODEL_TS = WEBUI / "soc" / "pages" / "casedetail" / "summary" / "model.ts"
 DECISION_TS = WEBUI / "lib" / "explain" / "decision.ts"
 
 
@@ -139,7 +141,7 @@ def test_the_trace_records_name_the_runbook_actor_and_filter() -> None:
 
 def test_the_people_lane_note_is_in_the_help_center() -> None:
     note = "The AI investigation then replaced the close."
-    assert note in _read(OVERVIEW_PANEL_TSX)
+    assert note in _read(SUMMARY_MODEL_TS)
     assert note in _flat(_read(CASE_MANAGER_MD))
 
 
@@ -370,7 +372,8 @@ def test_the_closing_baselines_agree_with_the_verification_record():
     bundle = _read(WEBUI / "soc" / "__tests__" / "bundle-first-paint.test.ts")
     assert "const PRE_REVAMP_ENTRY_BYTES = 317_962;" in bundle
     agents = _flat(_read(AGENTS))
-    assert "Current baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4)" in agents
+    # Round 17 moved the current baseline on; the Round 16 figures stay as its own paragraph.
+    assert "Round 16 baseline (2026-11-26, Round 16 closing gates, Round 16 SPEC §8.4)" in agents
     for fact in ("14,043 pytest", "9,955 Vitest", "786 files", "317,962 B"):
         assert fact in agents, fact
     testing = _flat(_read(DOCS / "development" / "testing.md"))

@@ -17,6 +17,70 @@ once per installation.
 
 Each release record holds the full notes and the known limits of that release.
 
+## Agentic SOC 0.2.1
+
+Testing candidate, not yet released. Runbook trials, a calmer case Summary and the sign-in code step. Trial a runbook version beside the AI before you publish it, read each case on its Summary, sign in with a new code step, and write longer runbooks.
+
+Read the [Agentic SOC 0.2.1 release record](0.2.1.md).
+
+What changed in this version, newest first.
+
+### Not yet released
+
+Runbook trials, a calmer case Summary and the sign-in code step.
+
+- **Trial a runbook version before you publish it** (New, Intelligence). Start a trial on a version in review. Agentic SOC runs its guidance in a separate investigation beside the normal one, on new cases, and shows whether it would do better. [Read more](../intelligence/runbooks.md#trials).
+    - A trial never changes a case, a verdict or what Agentic SOC decides. It measures the AI investigation; the steps people follow are measured after you publish.
+    - One reading leads the **Trial** view: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough evidence yet**, with the paired cases and the progress toward the target.
+    - One case the trial would have closed that people confirmed as a threat reads **Trial behind** at once, and the case is named.
+    - The comparison is broken down by the guidance the normal investigation had (none, an earlier version or another runbook). A **People** column shows how people classified the cases sent to them: a comparison, not a cause.
+    - Every figure in the reading and its tables explains itself on hover and on click. Both answers on a case stay hidden while it is open or in review.
+    - A version the investigator would not be given cannot start a trial, and the editor says why before you click.
+    - Trials are opt-in per version. Their spend counts inside the daily AI budget, stops at 80% of it, and has its own daily caps in Settings, Integrations, Runbooks, **Trials**.
+    - When a trial would not have closed a case that was closed automatically, a person may be asked, blind, to review it in the auto-close review.
+    - The library shows **In trial**. When you are ready, **Publish** moves the version from In trial to Published; a weak reading asks why.
+
+<figure markdown="span">
+[![The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.](../assets/releases/0.2.1/runbook-trials-light.webp#only-light) ](../assets/releases/0.2.1/runbook-trials-light.webp)
+[![The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.](../assets/releases/0.2.1/runbook-trials-dark.webp#only-dark) ](../assets/releases/0.2.1/runbook-trials-dark.webp)
+<figcaption>A runbook in trial, with its reading and the paired comparison.</figcaption>
+</figure>
+
+- **A calmer case Summary** (Improved, Cases). A case now opens on its Summary: the AI's own reading first, then who settled the case and how the detection fired, on calm panels that link to where the rest lives. [Read more](../analyst/case-manager.md#the-six-tabs).
+    - **AI summary** leads: the model's own reading in at most three sentences, and the recommended action while the case is open.
+    - **Next step** names the runbook's next step on an open case, with **Open step**.
+    - **Decision** says who settled the case in plain words, such as "Sent to an analyst by the case policy.", and **View record** opens the policy inputs beside the case.
+    - **Detection** says how the detection fired, with the entity and **Copy**, and the events.
+    - **Context** lists the MITRE ATT&CK techniques and related cases, when there are any, and **Timeline** tells the case in at most five rows, in UTC.
+    - The panels sit in one, two or three columns by the width of the case pane.
+    - The Brief tab is now the Summary. Links that name the old tab still open it.
+
+<figure markdown="span">
+[![A case's Summary tab with the queue folded. The AI summary reads the phishing case in two sentences with the recommended action Escalate, beside the Next step at step 2 of 12. Below, the Decision says Sent to an analyst by the case policy, the Detection says Every occurrence is investigated with severity 90, and Context and Timeline list two techniques and three rows.](../assets/releases/0.2.1/case-summary-light.webp#only-light) ](../assets/releases/0.2.1/case-summary-light.webp)
+[![A case's Summary tab with the queue folded. The AI summary reads the phishing case in two sentences with the recommended action Escalate, beside the Next step at step 2 of 12. Below, the Decision says Sent to an analyst by the case policy, the Detection says Every occurrence is investigated with severity 90, and Context and Timeline list two techniques and three rows.](../assets/releases/0.2.1/case-summary-dark.webp#only-dark) ](../assets/releases/0.2.1/case-summary-dark.webp)
+<figcaption>The Summary tab, with the AI's reading first.</figcaption>
+</figure>
+
+- **The earlier sign-in page and an Enter your code step** (Improved, Security). The earlier sign-in design is back, and an account with two-factor sign-in enters its code in one box per digit, two groups of three for the default six digits. [Read more](../administration/authentication.md#mfa).
+    - Type, paste or autofill the code. A code pasted with a space or a dash fills every box, and the code is checked as soon as the last digit is in.
+    - A wrong code is announced under the boxes, which empty for the next try.
+    - **Use a recovery code instead** takes a recovery code, and **Change account** goes back to the start.
+    - Confirming your identity before a sensitive action now asks for the code too, for an account with two-factor sign-in.
+    - The appearance buttons stay in the corner, and **Remember me** still has no duration.
+
+<figure markdown="span">
+[![The Enter your code step at sign-in: six code boxes in two groups of three with three digits typed and the caret in the fourth box, the Verify and continue button, Use a recovery code instead, and Signing in as analyst-1 with Change account. The appearance buttons sit in the top right corner.](../assets/releases/0.2.1/sign-in-code-light.webp#only-light) ](../assets/releases/0.2.1/sign-in-code-light.webp)
+[![The Enter your code step at sign-in: six code boxes in two groups of three with three digits typed and the caret in the fourth box, the Verify and continue button, Use a recovery code instead, and Signing in as analyst-1 with Change account. The appearance buttons sit in the top right corner.](../assets/releases/0.2.1/sign-in-code-dark.webp#only-dark) ](../assets/releases/0.2.1/sign-in-code-dark.webp)
+<figcaption>The Enter your code step.</figcaption>
+</figure>
+
+- **Runbook fields hold ten times as much** (Improved, Intelligence). Runbook text fields and lists are ten times larger, and the investigator guidance limit is now a setting. The titles, identifiers, the six phases, lookups and the library's size keep their limits. [Read more](../intelligence/runbooks.md#limits).
+    - A step's instructions take 20,000 characters, a runbook up to 400 steps, and the Markdown file up to 640 KiB.
+    - The runbook's title and each step's title keep their limits, so lists, chips and the investigator's first line stay short.
+    - The investigator guidance limit is in Settings, Integrations, Runbooks: 6,000 characters by default, from 3,000 to 30,000.
+    - A Published version over that limit guides people only, and the editor, the library and the runbook's page say so.
+    - Long instructions on a case show about twelve lines, with **Show all instructions**.
+
 ## Agentic SOC 0.2.0
 
 Released 2 December 2026. Visible AI work, explainable numbers and a clearer Case Manager. Everything since 0.1.1 in one release, under a new repository identity and the Apache-2.0 license.
