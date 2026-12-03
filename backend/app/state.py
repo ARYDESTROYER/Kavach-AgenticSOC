@@ -852,25 +852,47 @@ class AppState:
                 gateway_factory=self._trial_gateway,
                 lookup=self._trial_lookup,
                 demo=False,
-                recipient_scoped=self._trial_recipient_scoped,
+                recipient_access=self._trial_recipient_access,
             ))
             self._real_trial_shadows = service
         return service
 
-    async def _trial_recipient_scoped(self, username: str) -> bool:
-        """Whether row-level data scope applies to ``username``'s case reads, from the
-        stored account and the rule ``GET /api/auth/me`` uses
-        (``api.routes._object_scoped_for``): a runbook trial's Inbox notices are worded
-        for it. An account that cannot be resolved counts as scoped (fail closed)."""
-        from .api.routes import _object_scoped_for
+    async def _trial_recipient_access(self, username: str, has_public_version: bool) -> str:
+        """What ``username`` could read of a runbook trial now, for the trial's Inbox
+        notices (``engine.runbook_trial_shadow``): the checks ``GET
+        /api/runbooks/{id}/trial`` applies, in its order, so a notice and the Trial view
+        agree. The account is read as a signed-in request reads it, from the sign-in
+        service's view of every account (the accounts set in the environment, such as
+        the single admin, and the stored ones). Its grants come from the effective
+        permission matrix with custom roles and their denies (``api.deps.access_view_for``,
+        the core of every ``require_permission``): ``runbooks:read`` and ``cases:read``,
+        and ``runbooks:manage`` or ``runbooks:publish`` for a runbook never published
+        (``has_public_version`` false). Last, row-level data scope, with the rule ``GET
+        /api/auth/me`` uses.
 
-        try:
-            user = await self.users.get(username)
-        except Exception:  # noqa: BLE001 - fail closed
-            return True
+        Answers ``reads``; ``no_access`` for an account that cannot be resolved (unknown
+        or disabled: fail closed) or that lacks those grants; ``scoped`` when row-level
+        data scope applies. With sign-in off everyone reads, as the route allows. Raises
+        when the account or its grants cannot be read: the notice then waits for the
+        next read of the trial."""
+        from .api.deps import access_view_for
+        from .api.routes import _object_scoped_for
+        from .engine.runbook_trial import trial_routes_visible
+
+        auth = self.auth
+        if not auth.is_enabled:
+            return "reads"
+        user = auth.principal(username)
         if user is None:
-            return True
-        return _object_scoped_for(self, user)
+            return "no_access"
+        view = await access_view_for(self, user)
+        if not (view.allows("runbooks", "read") and view.allows("cases", "read")):
+            return "no_access"
+        can_see_unpublished = view.allows("runbooks", "manage") or view.allows("runbooks", "publish")
+        if not trial_routes_visible(can_see_unpublished=can_see_unpublished,
+                                    has_public_version=bool(has_public_version)):
+            return "no_access"
+        return "scoped" if _object_scoped_for(self, user) else "reads"
 
     @staticmethod
     def _process_bus():
@@ -943,7 +965,7 @@ class AppState:
             gateway_factory=gateway,
             lookup=None,
             demo=True,
-            recipient_scoped=self._trial_recipient_scoped,
+            recipient_access=self._trial_recipient_access,
         ))
 
     def _demo_library_view(self, demo_stack):

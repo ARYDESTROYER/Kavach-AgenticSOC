@@ -10,7 +10,7 @@ build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
 before application version `v0.2.1` is tagged.
 
-The latest fully recorded local baseline is **14,486 backend tests** passed (29 skipped)
+The latest fully recorded local baseline is **14,491 backend tests** passed (29 skipped)
 and **10,247 Console tests** passed (1 skipped) across 813 files, the Round 17
 closing figures. The Round 16 closing figures were **14,043 backend tests** passed
 (29 skipped) and **9,955 Console tests** passed (19 skipped) across 786 files. The

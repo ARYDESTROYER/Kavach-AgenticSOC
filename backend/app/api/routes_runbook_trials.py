@@ -31,9 +31,10 @@ The view and the records answer ``409 runbook_scope_unsupported`` while row-leve
 scope applies to the caller: the figures and the sampled cases come from cases the
 caller may not read row by row, so a scoped caller gets none of them, like the runbook
 metrics and the match preview (SPEC D16). The library and detail chip keep the version
-and the phase only for such a caller, the preview counts no case and says ``scoped``,
-and the trial's Inbox notices to a scoped starter name no figure (the missed-threat
-notice is not sent at all).
+and the phase only for such a caller, and the preview counts no case and says
+``scoped``. The trial's Inbox notices name no figure to a starter this view would refuse
+now (``engine.runbook_trial_shadow.notify_complete`` and ``notify_missed_threat``; the
+missed-threat notice is not sent at all).
 
 Every write is audited BEFORE it becomes visible (``audit.write.audited_write``, the
 control audit: the library is real state); a refusal writes no row. While Demo Mode is

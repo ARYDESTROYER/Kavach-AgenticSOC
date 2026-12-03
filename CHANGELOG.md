@@ -63,10 +63,12 @@ History is reconstructed from `git log`.
     or a review of it is pending (or the review ledger or the case itself cannot be read,
     when the view answers `503` rather than a reading built without it, and nothing is
     stored on the trial). Under row-level data scope both answer
-    `409 runbook_scope_unsupported`, the Start trial preview says `scoped` instead of
-    counting cases, and the trial's Inbox notices to a scoped starter name no figure: the
-    missed-threat notice is not sent, and the complete notice does not invite a read. When
-    the trial would not close a case Agentic SOC closed
+    `409 runbook_scope_unsupported` and the Start trial preview says `scoped` instead of
+    counting cases. The trial's Inbox notices name no figure to a starter the trial view
+    would refuse now (row-level scope, a lost permission, or an unknown or disabled
+    account): the missed-threat notice is not sent, and the complete notice does not
+    invite a read; when that cannot be checked, the notice waits for the next read of the
+    trial. When the trial would not close a case Agentic SOC closed
     automatically, a blind review is requested in the auto-close review queue.
   - **The Console.** The runbook editor gains **Start trial**, **Stop trial** (with **Stop
     trial and edit**) and **Publish vN** from a trial, each in its own dialog, and a lazily
@@ -228,9 +230,9 @@ History is reconstructed from `git log`.
   are cut on screen, and each runbook counter names its limit to a screen reader and
   announces the count from nine tenths of it once typing stops.
 
-- **The entry chunk stays inside its budget** (Round 17). On the integrated tree it
-  measures 318,629 B unstamped with `npm run build`, 667 B over the recorded 317,962 B
-  baseline and 357 B inside the 1,024 B allowance; the baseline is not raised.
+- **The entry chunk stays inside its budget** (Round 17). On the candidate it measures
+  318,805 B unstamped with `npm run build`, 843 B over the recorded 317,962 B baseline and
+  181 B inside the 1,024 B allowance; the baseline is not raised.
 
 ### Fixed
 

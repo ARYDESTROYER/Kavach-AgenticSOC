@@ -365,10 +365,12 @@ from **In trial** to **Published**; a trial never publishes anything by itself.
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
   without being told why.
 - The person who started the trial gets an Inbox notice when sampling stops, and one the
-  first time the trial would have closed a case people confirmed as a threat. While
-  row-level data scope applies to that person, the first says only that sampling stopped
-  and that trial figures are hidden, and the second is not sent, because it would name the
-  reading and a case they may not read.
+  first time the trial would have closed a case people confirmed as a threat. Each follows
+  what that person could open now, checked as the Trial view checks them. When they could
+  not open it (row-level data scope applies, or the account is gone, disabled or without
+  the view's permissions), the first says only that sampling stopped, and the second is
+  not sent, because it would name the reading and a case they may not read. When that
+  cannot be checked right now, the notice waits for the next read of the trial.
 
 ### Reading a trial
 

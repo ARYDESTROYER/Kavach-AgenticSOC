@@ -259,6 +259,26 @@ with no explanation.
 
 **Required change:** none.
 
+### The Audit log shows a trial's reading under row-level scope
+
+The Audit log has no row-level data scope. The `runbook.trial_stopped` row of a trial, and
+the `runbook.published` row of a version published from one, carry the trial's evidence:
+its reading, the paired count, the disagreement counts, the cases waiting and the
+trial-only missed threats. A person under row-level data scope who holds `audit:view` (the
+SOC manager role does) can read there a reading the Trial view hides from them, as they can
+already read each case's decision rows.
+
+**Required change:** none; grant `audit:view` only to people who may see every case.
+
+### A sampled case that is gone counts as waiting
+
+A trial reads each sampled case when it builds its reading. A case the store no longer
+holds (removed outside Agentic SOC) counts as waiting for a classification, and both of
+its answers stay hidden. When the two investigations disagreed on it, it counts toward the
+waiting share that keeps the reading at **Not enough evidence yet**.
+
+**Required change:** none.
+
 ### Very long runbook runs reach the case's bound
 
 A case keeps up to 10 MiB of runbook records. A run of a 400-step runbook with a full note

@@ -887,11 +887,57 @@ def test_an_unscoped_starter_is_still_told_of_a_missed_threat(scoped_box) -> Non
     assert client.portal.call(state.runbook_trials.current, "plain-notice").notified_missed_threat is True
 
 
+@pytest.fixture
+def env_admin_box() -> Any:
+    """Row-level data scope configured for real, plus the single administrator set in
+    the environment (``AUTH_ADMIN_USERNAME`` and ``AUTH_ADMIN_PASSWORD``): a super admin
+    with no stored account record."""
+    from tests.test_runbook_library_api import make_secrets
+
+    holder: dict[str, Any] = {}
+    secrets = make_secrets(auth_enabled=True, auth_jwt_secret="runbook-library-secret", auth_seed_admin=False,
+                           auth_admin_username="envadmin", auth_admin_password="Env-Admin-Pass-1")
+    rbac = {"object_scoping_enabled": True, "object_scope": {"soc_manager": {"cases": ["assignee"]}}}
+    with TestClient(_app(holder, secrets=secrets, auth=True, rbac=rbac)) as client:
+        holder["client"] = client
+        yield holder
+
+
+def test_an_environment_admin_starter_is_told_of_a_missed_threat(env_admin_box) -> None:
+    """The environment administrator has no stored account, but signs in as a super
+    admin and reads the trial freely, so the notices treat it as unscoped: the
+    missed-threat notice is sent and the complete notice keeps its invitation."""
+    from app.engine.runbook_trial_shadow import notify_complete
+
+    client, state = env_admin_box["client"], env_admin_box["state"]
+    login(client, "envadmin", "Env-Admin-Pass-1")
+    _second_version(client, "env-notice")
+    me = client.get("/api/auth/me").json()
+    assert me["user"]["role"] == "super_admin" and me["object_scoped"] is False
+    assert client.portal.call(state.users.get, "envadmin") is None
+    started = _start(client, "env-notice")
+    assert started.status_code == 200, started.text
+    _seed_view(client, state, "env-notice")
+    view = client.get("/api/runbooks/env-notice/trial")
+    assert view.status_code == 200 and view.json()["reading"]["reading"] == "trial_behind"
+    (notice,) = _trial_notices(client, state, "envadmin")
+    assert notice.ref["event"] == "missed_threat"
+    assert notice.title == "Trial of env-notice v2 would have closed a confirmed threat"
+    assert client.portal.call(state._trial_recipient_access, "envadmin", True) == "reads"
+    meta = client.portal.call(state.runbook_trials.current, "env-notice")
+    assert meta.started_by == "envadmin" and meta.notified_missed_threat is True
+
+    client.portal.call(notify_complete, state.real_trial_shadows.env, meta)
+    complete = [n for n in _trial_notices(client, state, "envadmin") if n.ref["event"] == "complete"]
+    assert len(complete) == 1
+    assert complete[0].body.startswith("Sampling has stopped. Open the runbook to read the trial")
+
+
 def test_the_complete_notice_never_invites_a_scoped_starter_to_read_the_trial(scoped_box) -> None:
     """A scoped starter is told sampling stopped without an invitation to read the
     trial; an unscoped starter keeps the invitation; an account that cannot be resolved
-    counts as scoped (fail closed)."""
-    from app.engine.runbook_trial_shadow import COMPLETE_BODY_SCOPED, notify_complete
+    gets no invitation either (fail closed)."""
+    from app.engine.runbook_trial_shadow import COMPLETE_BODY_NO_ACCESS, COMPLETE_BODY_SCOPED, notify_complete
 
     client, state = scoped_box["client"], scoped_box["state"]
     login(client, *ADMIN)
@@ -912,10 +958,120 @@ def test_the_complete_notice_never_invites_a_scoped_starter_to_read_the_trial(sc
     assert admin_notice.body.startswith("Sampling has stopped. Open the runbook to read the trial")
 
     gone = meta.model_copy(update={"started_by": "someone-removed", "notified_complete": False})
-    assert client.portal.call(state._trial_recipient_scoped, "someone-removed") is True
+    assert client.portal.call(state._trial_recipient_access, "someone-removed", True) == "no_access"
     client.portal.call(notify_complete, env, gone)
     (gone_notice,) = _trial_notices(client, state, "someone-removed")
-    assert gone_notice.body == COMPLETE_BODY_SCOPED
+    assert gone_notice.body == COMPLETE_BODY_NO_ACCESS
+    assert "read the trial" not in gone_notice.body
+
+
+def test_a_starter_whose_access_cannot_be_read_is_told_on_a_later_read(scoped_box, monkeypatch) -> None:
+    """Review note b: when what the starter may read cannot be read (here the account
+    lookup raises once), no notice is sent and none is marked handled; the next read
+    of the trial sends each notice once."""
+    from app.api.routes_runbook_trials import invalidate_trial_views
+    from app.engine.runbook_trial_shadow import notify_complete
+
+    client, state = scoped_box["client"], scoped_box["state"]
+    login(client, *ADMIN)
+    _second_version(client, "flaky-notice")
+    assert _start(client, "flaky-notice").status_code == 200
+    _seed_view(client, state, "flaky-notice")
+    real = state.auth.principal
+    failures = {"left": 1}
+
+    def flaky(username: str) -> Any:
+        if username == "Admin" and failures["left"] > 0:
+            failures["left"] -= 1
+            raise RuntimeError("the account view is being rebuilt")
+        return real(username)
+
+    monkeypatch.setattr(state.auth, "principal", flaky)
+    view = client.get("/api/runbooks/flaky-notice/trial")
+    assert view.status_code == 200 and view.json()["reading"]["reading"] == "trial_behind"
+    assert failures["left"] == 0
+    assert _trial_notices(client, state, "Admin") == []
+    meta = client.portal.call(state.runbook_trials.current, "flaky-notice")
+    assert meta.notified_missed_threat is False
+
+    invalidate_trial_views()
+    assert client.get("/api/runbooks/flaky-notice/trial").status_code == 200
+    (notice,) = _trial_notices(client, state, "Admin")
+    assert notice.ref["event"] == "missed_threat"
+    assert client.portal.call(state.runbook_trials.current, "flaky-notice").notified_missed_threat is True
+    invalidate_trial_views()
+    assert client.get("/api/runbooks/flaky-notice/trial").status_code == 200
+    assert len(_trial_notices(client, state, "Admin")) == 1
+
+    # The complete notice waits the same way, then goes out once with its invitation.
+    failures["left"] = 1
+    meta = client.portal.call(state.runbook_trials.current, "flaky-notice")
+    env = state.real_trial_shadows.env
+    client.portal.call(notify_complete, env, meta)
+    assert [n for n in _trial_notices(client, state, "Admin") if n.ref["event"] == "complete"] == []
+    assert client.portal.call(state.runbook_trials.current, "flaky-notice").notified_complete is False
+    client.portal.call(notify_complete, env, meta)
+    (complete,) = [n for n in _trial_notices(client, state, "Admin") if n.ref["event"] == "complete"]
+    assert complete.body.startswith("Sampling has stopped. Open the runbook to read the trial")
+
+
+@pytest.fixture
+def plain_rbac_box() -> Any:
+    """RBAC on with no row-level data scope: a SOC manager reads every case."""
+    holder: dict[str, Any] = {}
+    with TestClient(_app(holder, secrets=auth_secrets(), auth=True)) as client:
+        holder["client"] = client
+        add_user(client, "mgr", "soc_manager")
+        yield holder
+
+
+@pytest.mark.parametrize(("published", "denied", "refusal"), [
+    (True, {"cases": ["read"]}, 403),
+    (True, {"runbooks": ["read"]}, 403),
+    (False, {"runbooks": ["manage", "publish"]}, 404),
+])
+def test_a_starter_who_lost_the_trial_view_gets_no_figure(plain_rbac_box, published, denied, refusal) -> None:
+    """Review note c: a starter who no longer could open the Trial view (a deny on
+    ``cases:read`` or ``runbooks:read``, or, for a runbook never published, on both
+    ``runbooks:manage`` and ``runbooks:publish``) is treated like a scoped one: no
+    missed-threat notice, marked handled, and a complete notice without an invitation.
+    The route refuses that person the same way."""
+    from app.api.routes_runbook_trials import invalidate_trial_views
+    from app.engine.runbook_trial_shadow import COMPLETE_BODY_NO_ACCESS, notify_complete
+
+    client, state = plain_rbac_box["client"], plain_rbac_box["state"]
+    login(client, *ADMIN)
+    runbook_id = "lost-" + ("pub" if published else "new") + "-" + "-".join(sorted(denied))
+    if published:
+        _second_version(client, runbook_id)
+    else:
+        _in_review(client, runbook_id)
+    login(client, "mgr", "user-pass-12345")
+    assert _start(client, runbook_id).status_code == 200
+    assert client.get(f"/api/runbooks/{runbook_id}/trial").status_code == 200
+    login(client, *ADMIN)
+    _seed_view(client, state, runbook_id)
+
+    async def deny() -> None:
+        rbac = state.prefs.rbac.model_copy(update={"denies": {"soc_manager": denied}})
+        await state.update_prefs(state.prefs.model_copy(update={"rbac": rbac}))
+
+    client.portal.call(deny)
+    invalidate_trial_views()
+    view = client.get(f"/api/runbooks/{runbook_id}/trial")
+    assert view.status_code == 200 and view.json()["reading"]["reading"] == "trial_behind"
+    assert _trial_notices(client, state, "mgr") == []
+    meta = client.portal.call(state.runbook_trials.current, runbook_id)
+    assert meta.started_by == "mgr" and meta.notified_missed_threat is True
+    assert client.portal.call(state._trial_recipient_access, "mgr", published) == "no_access"
+
+    client.portal.call(notify_complete, state.real_trial_shadows.env, meta)
+    (notice,) = _trial_notices(client, state, "mgr")
+    assert notice.ref["event"] == "complete" and notice.body == COMPLETE_BODY_NO_ACCESS
+    assert client.portal.call(state.runbook_trials.current, runbook_id).notified_complete is True
+
+    login(client, "mgr", "user-pass-12345")
+    assert client.get(f"/api/runbooks/{runbook_id}/trial").status_code == refusal
 
 
 # --------------------------------------------------------------------------- #

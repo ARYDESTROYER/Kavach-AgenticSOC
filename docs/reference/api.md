@@ -296,9 +296,13 @@ preview counts no case and answers `scoped: true`, the library and detail chip c
 version and the phase only, and publishing from a trial always needs
 `trial_override_reason` (its `422 runbook_trial_reason_required` then names no reading).
 The person who started a trial gets an Inbox notice when sampling stops and one the first
-time the trial would have closed a case people confirmed as a threat. When row-level data
-scope applies to that person (or the account cannot be found), the first says only that
-sampling stopped and that trial figures are hidden, and the second is not sent.
+time the trial would have closed a case people confirmed as a threat. Both follow the
+checks the trial view would apply to that person now (`runbooks:read` and `cases:read`
+with custom roles and denies, the never-published rule, then row-level data scope; an
+account set in the environment is read as it signs in, and an unknown or disabled account
+fails closed). When the view would refuse them, the first names no figure and invites no
+read, and the second is not sent and never retried. When the checks cannot be read, neither
+is sent, and the next read of the trial tries again.
 Start and stop are audited first (`runbook.trial_started`, `runbook.trial_stopped`); every
 separate investigation writes one `runbook.trial_shadow_run` row and one
 `runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model

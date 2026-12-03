@@ -491,10 +491,12 @@ class TrialEnv:
     #: bound to the stack), or None to skip the dry run.
     lookup: Callable[[Any, Any, list[Any]], Awaitable[Any]] | None = None
     demo: bool = False
-    #: Whether row-level data scope applies to a username's case reads (the person who
-    #: started a trial gets its Inbox notices). True for an account that cannot be
-    #: resolved, and when no check is wired (fail closed).
-    recipient_scoped: Callable[[str], Awaitable[bool]] | None = None
+    #: What a username could read of a trial now (the person who started a trial gets
+    #: its Inbox notices), given whether the runbook has a public version:
+    #: :data:`RECIPIENT_READS`, :data:`RECIPIENT_SCOPED` or :data:`RECIPIENT_NO_ACCESS`;
+    #: it raises when that cannot be read. No check wired counts as no access (fail
+    #: closed).
+    recipient_access: Callable[[str, bool], Awaitable[str]] | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -1398,20 +1400,52 @@ async def _notify(env: TrialEnv, trial: RunbookTrialMeta, *, title: str, body: s
     return True
 
 
-async def _recipient_scoped(env: TrialEnv, recipient: str) -> bool:
-    """Whether row-level data scope applies to the notice's recipient: such a person
-    cannot open the trial's figures (the view answers ``409
-    runbook_scope_unsupported``), so a notice never names them or invites a read. Fails
-    closed: no check wired, an account that cannot be resolved, or a check that raises
-    all count as scoped."""
-    check = env.recipient_scoped
+#: What the person who started a trial could read of it now, for its Inbox notices:
+#: the Trial view; nothing, because row-level data scope applies to them; nothing,
+#: because the account is gone or lacks the view's grants.
+RECIPIENT_READS = "reads"
+RECIPIENT_SCOPED = "scoped"
+RECIPIENT_NO_ACCESS = "no_access"
+_RECIPIENT_ANSWERS = (RECIPIENT_READS, RECIPIENT_SCOPED, RECIPIENT_NO_ACCESS)
+
+
+async def _has_public_version(env: TrialEnv, runbook_id: str) -> bool | None:
+    """Whether the runbook was ever published (a live or a retired version), as the
+    Trial view's ``404`` rule reads it, or ``None`` when the library holds no such
+    runbook (the view answers ``404`` to everyone). Raises when the library cannot be
+    read."""
+    from ..stores.runbook_library import index_row_for
+    from .runbook_model import builtin_runbook
+
+    if builtin_runbook(runbook_id) is not None:
+        return True
+    record = await env.library().get(runbook_id)
+    if record is None:
+        return None
+    row = index_row_for(record.runbook, record.revision)
+    return row.live_version is not None or bool(row.retired)
+
+
+async def _recipient_access(env: TrialEnv, trial: RunbookTrialMeta, recipient: str) -> str | None:
+    """What the notice's recipient could read of the trial now, with the checks of
+    ``GET /api/runbooks/{id}/trial``: :data:`RECIPIENT_READS` when they could open the
+    Trial view; :data:`RECIPIENT_SCOPED` or :data:`RECIPIENT_NO_ACCESS` when they could
+    not, so a notice never names its figures or invites a read. ``None`` when it
+    cannot be read right now (the account, its grants or the runbook): the caller then
+    sends nothing and leaves the notice unhandled, so the next read of the trial tries
+    again. No check wired counts as no access (fail closed)."""
+    check = env.recipient_access
     if check is None:
-        return True
+        return RECIPIENT_NO_ACCESS
     try:
-        return bool(await check(recipient))
-    except Exception as exc:  # noqa: BLE001 - fail closed
-        logger.info("runbook trial notice recipient scope not read: %s", exc)
-        return True
+        public = await _has_public_version(env, trial.runbook_id)
+        if public is None:
+            return RECIPIENT_NO_ACCESS
+        answer = await check(recipient, public)
+    except Exception as exc:  # noqa: BLE001 - unknown, never guessed: retried later
+        logger.info("runbook trial notice recipient access not read: %s", exc)
+        return None
+    return answer if answer in _RECIPIENT_ANSWERS else RECIPIENT_NO_ACCESS
 
 
 async def _mark_notified(env: TrialEnv, trial: RunbookTrialMeta, field: str) -> None:
@@ -1423,24 +1457,33 @@ async def _mark_notified(env: TrialEnv, trial: RunbookTrialMeta, field: str) -> 
         pass
 
 
+#: The "trial complete" notice for a starter who can open the Trial view.
+COMPLETE_BODY = "Sampling has stopped. Open the runbook to read the trial and decide whether to publish it."
 #: The "trial complete" notice for a starter under row-level data scope: no
 #: invitation to read the trial, which that person cannot open, and no figure.
 COMPLETE_BODY_SCOPED = ("Sampling has stopped. Trial figures are hidden while row-level data scope is on. "
                         "Open the runbook to publish the version with a reason, or to stop the trial.")
+#: The "trial complete" notice for a starter whose account is gone, or who no longer
+#: holds the grants the Trial view needs: no invitation and no figure.
+COMPLETE_BODY_NO_ACCESS = "Sampling has stopped. Your current access does not include the trial's figures."
 
 
 async def notify_complete(env: TrialEnv, trial: RunbookTrialMeta) -> None:
     """"Trial of {title} v{n} is complete", once, to the person who started it. A
-    starter under row-level data scope gets :data:`COMPLETE_BODY_SCOPED` instead of the
-    invitation to read the trial."""
+    starter who could not open the Trial view gets :data:`COMPLETE_BODY_SCOPED` or
+    :data:`COMPLETE_BODY_NO_ACCESS` instead of the invitation to read it. When what
+    the starter may read cannot be read right now, nothing is sent and the notice stays
+    unhandled, so the next read of the trial sends it."""
     if trial.notified_complete:
         return
     recipient = str(trial.started_by or "").strip()
     if not recipient:
         return
-    body = "Sampling has stopped. Open the runbook to read the trial and decide whether to publish it."
-    if await _recipient_scoped(env, recipient):
-        body = COMPLETE_BODY_SCOPED
+    access = await _recipient_access(env, trial, recipient)
+    if access is None:
+        return
+    body = {RECIPIENT_READS: COMPLETE_BODY, RECIPIENT_SCOPED: COMPLETE_BODY_SCOPED}.get(
+        access, COMPLETE_BODY_NO_ACCESS)
     sent = await _notify(
         env, trial, event="complete",
         title=f"Trial of {trial.runbook_id} v{trial.version} is complete",
@@ -1451,17 +1494,22 @@ async def notify_complete(env: TrialEnv, trial: RunbookTrialMeta) -> None:
 
 
 async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> None:
-    """"Trial of {title} v{n} would have closed a confirmed threat", once. Never sent
-    to a starter under row-level data scope: it would tell them the reading (Trial
-    behind) and that people confirmed a threat on a case they may not read, and link to
-    a view that answers ``409``. The notice is then marked handled, so it is never
-    retried."""
+    """"Trial of {title} v{n} would have closed a confirmed threat", once. Sent only
+    to a starter who could open the Trial view: it tells the reading (Trial behind) and
+    that people confirmed a threat on one of its cases, and links to the view. For a
+    starter under row-level data scope, or whose account is gone or lacks the view's
+    grants, it is not sent and is marked handled, so it is never retried. When what the
+    starter may read cannot be read right now, nothing is sent or marked, so the next
+    read of the trial tries again."""
     if trial.notified_missed_threat:
         return
     recipient = str(trial.started_by or "").strip()
     if not recipient:
         return
-    if await _recipient_scoped(env, recipient):
+    access = await _recipient_access(env, trial, recipient)
+    if access is None:
+        return
+    if access != RECIPIENT_READS:
         await _mark_notified(env, trial, "notified_missed_threat")
         return
     sent = await _notify(
@@ -1475,8 +1523,9 @@ async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> None:
 
 
 __all__ = [
-    "COMPLETE_BODY_SCOPED", "IDLE_RECHECK_S", "MAX_STEP_ROWS", "SHADOW_TAG", "AnchoredLogSource", "ShadowAuditLogger",
-    "ShadowJob", "ShadowObservation", "TrialBudgetGate", "TrialEnv", "TrialGateway",
+    "COMPLETE_BODY", "COMPLETE_BODY_NO_ACCESS", "COMPLETE_BODY_SCOPED", "IDLE_RECHECK_S", "MAX_STEP_ROWS",
+    "RECIPIENT_NO_ACCESS", "RECIPIENT_READS", "RECIPIENT_SCOPED", "SHADOW_TAG", "AnchoredLogSource",
+    "ShadowAuditLogger", "ShadowJob", "ShadowObservation", "TrialBudgetGate", "TrialEnv", "TrialGateway",
     "TrialShadowService", "TrialSnapshot", "TrialSpendGuard", "TrialStack", "TrialVectorView",
     "classify", "live_action", "notify_complete", "notify_missed_threat", "offline_action", "read_labels",
 ]

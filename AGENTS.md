@@ -1002,9 +1002,9 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 14,498 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 14,520 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 14,486 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 14,491 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
@@ -1076,7 +1076,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,486 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,491 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
   `npm run build` clean + `npm run test:strict` (latest recorded full run: 10,247 passed, 1 skipped / 813 files) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
@@ -1318,14 +1318,14 @@ drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflo
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
 **Current baseline (2026-12-02, Round 17 closing gates after the review fixes on PR #155):**
-backend **14,486 pytest** passed, 29 skipped and 0 failed with the sandbox's proxy and AWS
+backend **14,491 pytest** passed, 29 skipped and 0 failed with the sandbox's proxy and AWS
 variables unset as CI runs; ruff fatal clean; webui **10,247 Vitest** specs passed, 1 skipped /
 813 files with zero stderr or captured console output; full docs+app build clean (3,650 modules;
 entry chunk **318,805 B** measured unstamped with `npm run build`, inside the 318,986 B budget,
 the `PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 17 did not change, and
 under the 400,000 B ceiling; bundle-first-paint 33 of 33); eslint **0 errors, 0 warnings**; the
 design gates (contrast on 218 axes, 365 login accent composites), `check:types` (no drift),
-`docs:check`, `check_docs` (91 pages), the knowledge corpus (1,147 chunks), `check_version`,
+`docs:check`, `check_docs` (91 pages), the knowledge corpus (1,149 chunks), `check_version`,
 the release notes and the CI contract pass. On the 0.2.1 records tree before the review fixes
 the figures were the same except 14,469 pytest, 10,238 Vitest specs / 812 files, an entry chunk
 of 318,629 B and 1,145 chunks; on the integrated tree `d4c01945` before the records they were
