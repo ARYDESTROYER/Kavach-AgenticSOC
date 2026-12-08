@@ -147,3 +147,23 @@ widths), light and dark.
   `webui/src/soc/__tests__/design-gates.test.ts` (the CVD count includes the new group; a
   lockstep test keeps the gate's set equal to the donut's map). Screens:
   `before-metrics-disposition-*`, `after8-metrics-disposition-*`.
+
+## Item 9: trend charts: no Y axis, a series called "Value", a smooth curve
+
+- Problem: confirmed in the Demo on Cost, "Spend over time": no Y axis, the tooltip read
+  "Value $0.0855", and seven daily buckets were drawn as a monotone curve that bulged
+  between days. `TrendArea` defaulted `showYAxis` to false, hard-coded `name="Value"` and
+  used `type="monotone"`.
+- Fix: `TrendArea` shows its Y axis by default (four ticks, its width sized to the widest
+  formatted label by `trendAxisWidth`, 32 to 80px), takes a `seriesName` (Cost passes
+  "Spend"), draws `linear` segments between buckets and marks every bucket as a point when
+  there are 14 or fewer (`TREND_POINT_DOTS_MAX`; the 24 hourly buckets of a day stay a
+  line). Cost is the only caller.
+- Files: `webui/src/soc/components/charts.tsx`, `webui/src/soc/pages/Cost.tsx`,
+  `docs/analyst/analytics.md` (Cost), `docs/development/ui-standard.md` (Evidence-led
+  analytics).
+- Tests: `webui/src/soc/components/__tests__/trend-area.round18.test.tsx` (new, real
+  recharts SVG in a fixed box: formatted Y ticks by default and hideable, a path of `L`
+  segments with no `C`, seven dots for seven buckets and none for 24, the tooltip says
+  "Spend" and not "Value", the axis width rule); the Cost page suites pass unchanged.
+  Screens: `before-cost-trend-*`, `after9-cost-trend-*`.

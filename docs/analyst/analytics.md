@@ -435,7 +435,10 @@ or calls), the detailed ledger with its cost composition, and the top cost drive
 tile and module names the range it covers, except **Today**. **Spend over time** places
 the ledger's hourly spend on the range's own time axis, hour by hour for the last 24
 hours and day by day for longer ranges, with the hours that had no spend counted as
-zero; the change on **Total cost** compares the second half of the range with the first.
+zero. It draws a straight line between buckets, marks each bucket as a point when there
+are 14 or fewer, has a spend scale on its left, and its tooltip names the series
+**Spend**. The change on **Total cost** compares the second half of the range with the
+first.
 **Per hour** and **Per day** divide the range total by the hours or days of the range
 itself, so a 7-day range reads per day over 7 days, not over the 8 calendar days it
 touches.

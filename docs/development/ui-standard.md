@@ -2120,6 +2120,12 @@ an **Insufficient** state, but missing evidence renders as an em dash—never ze
 Loading, unavailable, collecting, insufficient, and not-applicable are different
 operator states and must not be collapsed into one neutral card.
 
+A trend of bucketed values (spend per day, cases per hour) is drawn as it is (Round 18,
+`TrendArea`): a straight line between buckets (`linear`, never a smoothed curve that bulges
+between days and shows values no bucket had), each bucket marked as a point when there are
+14 or fewer, a Y axis sized to its widest label, and a tooltip that names the series
+("Spend", never "Value").
+
 A chart's slices are told apart by colour as well as by their legend (Round 18). Where a
 semantic palette maps two categories to one token, a categorical chart gives them distinct
 steps of the colour-blind-safe chart ramp instead: the Metrics disposition donut keeps True
