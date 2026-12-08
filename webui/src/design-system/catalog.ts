@@ -90,6 +90,24 @@ export const DESIGN_SYSTEM_CATALOG = {
       ],
     },
     {
+      id: 'navigation.panel-link',
+      module: '@/design-system/panel-link',
+      exportName: 'PanelLink',
+      purpose:
+        'The one link grammar in a panel title row ("View all", "Detail"): primary ink, underline on hover, a decorative trailing arrow icon',
+      variants: [
+        'a button that acts in place (navigates through the router, opens a sheet)',
+        'PANEL_LINK_CLASS for a link that must stay an <a>',
+        'a separate entry: imported from @/design-system/panel-link, never the barrel, and only from lazy chunks',
+      ],
+      accessibility: [
+        'named by its words; the arrow icon is aria-hidden, never a typed arrow in the name',
+        'a target of at least 24px (WCAG 2.5.8)',
+        'no hover fill and no dimmed ink: the primary is measured 4.5:1 on the panel and its hovered row',
+        'the shared focus ring',
+      ],
+    },
+    {
       id: 'typography.section-title',
       module: '@/design-system/panel',
       exportName: 'SectionTitle',

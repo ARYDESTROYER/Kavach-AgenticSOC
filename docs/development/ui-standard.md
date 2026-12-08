@@ -278,6 +278,10 @@ statement; `src/soc/__tests__/console-grammar.guard.test.ts` enforces its mechan
    sentence case). Panels in a row or grid are one gutter apart (`PANEL_GAP`). A panel's
    title is an `h2` under the page `h1`; a panel inside a titled group passes `level={3}`
    (`ChartCard` takes the same prop), so the heading outline keeps the group above it.
+   A link in the title row ("View all", "Detail") is a `PanelLink` (Round 18,
+   `@/design-system/panel-link`): 14px medium primary text, underlined on hover with no
+   fill, a decorative trailing arrow icon (never a typed arrow in the name) and a 24px
+   target; a link that must stay an `<a>` uses `PANEL_LINK_CLASS`.
 4. **No nested cards.** `Card` is for a selectable record, a contained editor or dialog
    content; never inside a panel (`Panel`, `ChartCard` or `KpiStrip`), and neither is a
    `StatCard` or a `chrome="framed"` `KpiTile` (the guard test fails on each). Charts use

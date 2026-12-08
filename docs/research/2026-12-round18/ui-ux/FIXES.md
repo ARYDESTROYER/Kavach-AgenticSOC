@@ -234,3 +234,27 @@ widths), light and dark.
   `webui/src/soc/pages/__tests__/CaseManager.test.tsx` (the select-all and row checkboxes'
   target classes, fine and coarse pointer); the six existing DataTable suites pass. Screen:
   `after25-cases-selected-light-1440.png`.
+
+## Item 17: panel header links used three grammars
+
+- Problem: on the Overview, "Detail →" was a ghost button with a tinted hover fill and a
+  typed arrow in its name, "View all" a plain text button with no arrow, and the flow's
+  "Review →" a typed arrow again.
+- Fix: one `PanelLink` (new, `webui/src/design-system/panel-link.tsx`, its own entry
+  `@/design-system/panel-link` so the barrel and the entry chunk never carry it): 14px
+  medium primary text, underlined on hover with no fill, a decorative `ArrowRight` icon (the
+  name is the words only, "Detail", "View all"), a 24px minimum target and the shared focus
+  ring; `PANEL_LINK_CLASS` for a link that must stay an `<a>`. The Overview's two panel
+  links use it, and the flow's "Review" takes the same icon in place of the typed arrow.
+  Catalog entry `navigation.panel-link`. The Summary's links (`casedetail/**`) belong to the
+  Summary package and were left alone; Metrics' "Open Cost" stays a router `<a>`.
+- Files: `webui/src/design-system/panel-link.tsx`, `webui/src/design-system/catalog.ts`,
+  `webui/src/soc/pages/Overview.tsx`, `webui/src/soc/components/NoiseFunnel.tsx`,
+  `docs/development/ui-standard.md` (Page anatomy), `docs/development/design-system.md`.
+- Tests: `webui/src/design-system/__tests__/panel-link.test.tsx` (new: the name is the words
+  with an `aria-hidden` arrow, the grammar classes and no hover fill, no axe violations in
+  a panel title row, its own entry and the catalog entry);
+  `webui/src/soc/pages/__tests__/overview-panels.test.tsx` (new: both Overview panel links
+  are PanelLinks with no typed arrow) and `webui/src/soc/__tests__/overview.inventory.test.tsx`
+  (the links by their new names). Screens: the sweep's `overview-1440-light-full.png`
+  (before), `after17-overview-links-*` and `after17-overview-link-hover-*`.

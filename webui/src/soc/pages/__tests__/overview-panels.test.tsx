@@ -831,8 +831,24 @@ describe('the Overview renders on grouped panels', () => {
       expect(link).toHaveClass('text-primary');
       expect(link.className).not.toMatch(/hover:text-primary\/\d/);
     }
-    // The ghost button's own hover would turn it to body text: it stays the link colour.
-    expect(detail).toHaveClass('hover:text-primary');
+  });
+
+  // Round 18 (UI/UX item 17): the panel header links were a ghost button with a tinted
+  // hover fill and a typed arrow ("Detail →") beside a plain text button ("View all"). Both
+  // are now one PanelLink: primary ink, underline on hover, no fill, an arrow icon kept out
+  // of the name, and a 24px target.
+  it('draws every panel header link in one grammar', async () => {
+    await mount();
+    const links = [screen.getByRole('button', { name: 'Detail' }), screen.getByRole('button', { name: 'View all' })];
+    for (const link of links) {
+      expect(link).toHaveAttribute('data-panel-link');
+      expect(link).toHaveClass('text-primary', 'hover:underline', 'min-h-6', 'font-medium', 'text-sm');
+      expect(link.className).not.toMatch(/(^|\s)hover:bg-/);
+      const arrow = link.querySelector('svg');
+      expect(arrow).not.toBeNull();
+      expect(arrow).toHaveAttribute('aria-hidden', 'true');
+      expect(link.textContent).not.toContain('→');
+    }
   });
 
   it('keeps a forced-colours backplate under the KPI label: the fluid numerals get an inset', () => {
