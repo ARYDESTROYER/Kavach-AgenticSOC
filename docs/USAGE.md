@@ -1456,7 +1456,7 @@ that, both in the **`SourceEditor`** (§2, and on the `SourceInstance` config):
   on manual — see §30 for the full per-feed model.
 
 **Cross-source correlation (default ON since Round 10, §33).** `cross_source_correlation`
-(**Settings → General → Detection**) runs a **second** pass that links clusters
+(**Settings → General → Risk & auto-close**) runs a **second** pass that links clusters
 from *different* sources that share an entity
 (`ip` / `host` / `user` / `file_hash` / `domain`) within a time window. Tunables:
 `time_window_seconds` (default 300), `min_sources_to_cluster` (default 2), and the
@@ -2510,7 +2510,7 @@ investigation skipped."* (`caps.timeout_seconds` = 120 is schema-level.)
 
 ### Auto-close policy
 
-Lives on **Settings → General → Detection**:
+Lives on **Settings → General → Risk & auto-close**:
 
 | Toggle | Pref | Default |
 |---|---|---|

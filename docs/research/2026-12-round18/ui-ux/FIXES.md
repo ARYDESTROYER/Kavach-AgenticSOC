@@ -167,3 +167,31 @@ widths), light and dark.
   segments with no `C`, seven dots for seven buckets and none for 24, the tooltip says
   "Spend" and not "Value", the axis width rule); the Cost page suites pass unchanged.
   Screens: `before-cost-trend-*`, `after9-cost-trend-*`.
+
+## Item 13: Settings "Detection" sat next to "Detection & rules"
+
+- Problem: the Settings rail listed "Detection" (correlation, risk weights, asset
+  criticality, escalation, the auto-close policy, cross-source links) beside "Detection &
+  rules" (the rule editor). The auto-close policy, the operator's control over
+  non-negotiable 3, hid behind a name that did not say so.
+- Fix: the section is titled "Risk & auto-close" in the rail, its heading, the command
+  palette, the console map and the docs. The id stays `detection`, so every
+  `#/settings?s=detection` link, its anchors and the chat's `settings:detection` topic keep
+  working; "detection", "close policy" and "decision policy" are search keywords. The Agent
+  effectiveness review module's hint names the new path. The console map was regenerated
+  (`npm run gen:console-map`) and the knowledge corpus rebuilt
+  (`scripts/build_app_knowledge.py`); the rebuild also carries the doc edits of items 2, 4,
+  7 and 9 above.
+- Files: `webui/src/soc/pages/settings/settings-sections-meta.ts`,
+  `webui/src/soc/pages/settings/detection.tsx`,
+  `webui/src/soc/pages/effectiveness/AutoCloseReviewModule.tsx`,
+  `backend/app/knowledge/{console_map,app_docs,manifest}.json`, and the docs that named the
+  section: `docs/administration/settings.md`, `docs/automation/auto-close-review.md`,
+  `docs/automation/index.md`, `docs/reference/configuration.md`, `docs/TROUBLESHOOTING.md`,
+  `docs/USAGE.md`, `docs/analyst/explainable-numbers.md`, `docs/analyst/kpi-glossary.md`.
+- Tests: `webui/src/soc/__tests__/console-map.contract.test.ts` (the committed map equals
+  the registry derivation), the Settings and effectiveness suites, and
+  `scripts/build_app_knowledge.py --check` (1,151 chunks, current) and
+  `scripts/check_docs.py` (91 pages); backend `test_app_knowledge.py`,
+  `test_chat_tools_knowledge.py` and `test_chat_contracts.py` pass (371). Screens:
+  `before-settings-detection-*`, `after13-settings-detection-*`.
