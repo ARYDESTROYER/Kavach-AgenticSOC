@@ -258,3 +258,38 @@ widths), light and dark.
   are PanelLinks with no typed arrow) and `webui/src/soc/__tests__/overview.inventory.test.tsx`
   (the links by their new names). Screens: the sweep's `overview-1440-light-full.png`
   (before), `after17-overview-links-*` and `after17-overview-link-hover-*`.
+
+## Gates on the final tree
+
+Run in the package worktree on the tree after the last commit:
+
+- `npm run test:strict`: 10,283 passed, 1 skipped, 817 files, no stderr (the strict
+  contract's own 5 checks pass).
+- `npx tsc --noEmit -p .` clean; `npm run lint` 0 errors, 0 warnings; `npm run check:types`
+  no drift.
+- `npm run gates`: token existence (37 tokens), contrast (222 axes in both themes, 4 more
+  than before: the highlighted menu row pairs), no new arbitrary text sizes or raw hex, CVD
+  (the chart ramp, the semantic axes and the new disposition set), login accents (365
+  composites).
+- `npm run build:app` clean; entry chunk 318,867 B, inside the 318,986 B budget
+  (`PRE_REVAMP_ENTRY_BYTES` 317,962 B plus 1,024 B) and under the 400,000 B ceiling;
+  `bundle-first-paint` 33 of 33 on the built `dist/`. The base was 318,805 B, so the
+  package adds 62 B to the entry (the menu rule's class name and the sign-in label).
+- `scripts/check_docs.py` (91 public pages) and `scripts/build_app_knowledge.py --check`
+  (1,151 chunks, current) pass; backend `test_app_knowledge.py`,
+  `test_chat_tools_knowledge.py` and `test_chat_contracts.py` pass (371).
+
+## Seen and left for later
+
+- In forced colours every menu, select and palette row draws an outline, because the rows'
+  `outline-none` is Tailwind's 2px transparent outline, which forced colours paint. It was
+  there before this package; the new highlight rule shows on top of it.
+- The palette keeps the previous query's case hits on screen until the new search answers
+  (a 180 ms debounce and the request); Enter in that moment opens a stale hit. The
+  selection reset fixes the order once the hits arrive, not the stale window.
+- Metrics' "Open Cost" and the other Analytics router links (`RouteTextLink`) stay plain
+  text links without the panel-link arrow; moving them to `PANEL_LINK_CLASS` is a small
+  follow-up across the Analytics pages.
+- In light, False positive (`chart-1`) and Benign (`chart-5`) are both blues; they are far
+  enough apart for the CVD gate (and the legend names them), but a reader may still group
+  them at a glance.
