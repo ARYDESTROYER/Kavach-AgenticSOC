@@ -2940,6 +2940,11 @@ chats** (saved conversations matched by content through
 `GET /api/chat/conversations?q=`), and **Ask AI**, which opens a new chat with the typed
 text in the composer for review; it never sends on its own.
 
+Pages whose name is the query, starts with it, or has a word that starts with it lead under
+**Go to page** ("appro" finds Approvals, "audit" finds Audit log), and Enter always opens
+the first row on screen: when the case and source hits arrive above the other rows, the
+selection moves back to the top unless you already moved it.
+
 ```bash
 curl -s "localhost:8088/api/search?q=10.10.1.152&limit=20"
 # -> { "query":"...", "cases":[...], "sources":[...], "nav":[...] }

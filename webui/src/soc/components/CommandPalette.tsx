@@ -14,6 +14,12 @@
  *       typed page name still opens that page (cmdk selects the first item);
  *   (d) remembers recently-jumped targets (localStorage) and surfaces them first.
  *
+ * What Enter opens is always the first row on screen (Round 18): pages whose name is,
+ * starts with, or has a word starting with the query lead under "Go to page", and when
+ * the remote case and source hits arrive (they render above the local rows cmdk had
+ * already selected) the selection moves back to the first row, unless the person has
+ * already moved it with the keyboard or the pointer.
+ *
  * SECURITY (#9): every case/source title, entity value and source name returned by
  * the search API is operator-/log-derived UNTRUSTED data — it is rendered here as
  * PLAIN text only (cmdk renders children as text), never as markup. cmdk's own
@@ -72,6 +78,26 @@ const PaletteSearch = React.lazy(() => import('@/soc/chat/report/PaletteSearch')
 
 const RECENTS_KEY = 'tlsoc.cmdk.recents';
 const RECENTS_MAX = 6;
+
+/** At most this many pages lead under "Go to page"; the rest stay in their rail groups. */
+const LEAD_PAGES_MAX = 5;
+
+/** Keys that move cmdk's selection: after one, the person's choice is kept. */
+const SELECTION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp']);
+
+/**
+ * How strongly a page name answers the query: 0 when it IS the query, 1 when it starts
+ * with it, 2 when one of its words does ("log" finds "Audit log"), `null` otherwise. A
+ * name that merely contains the letters ("og" in "Audit log") is not a lead.
+ */
+export function pageLeadRank(label: string, term: string): 0 | 1 | 2 | null {
+  if (!term) return null;
+  const name = label.toLowerCase();
+  if (name === term) return 0;
+  if (name.startsWith(term)) return 1;
+  if (name.split(/[^a-z0-9']+/).some((word) => word.startsWith(term))) return 2;
+  return null;
+}
 
 /**
  * A recently-jumped palette target persisted in localStorage. `kind: 'item'` marks a
@@ -158,6 +184,15 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
   const [query, setQuery] = React.useState('');
   const [results, setResults] = React.useState<SearchResult | null>(null);
   const [recents, setRecents] = React.useState<RecentItem[]>([]);
+  // cmdk's selection, controlled so the palette can move it back to the first row when
+  // remote hits arrive above it (what Enter opens must be the row on top).
+  const [selected, setSelected] = React.useState('');
+  const listRef = React.useRef<HTMLDivElement>(null);
+  // True once the person moved the selection (keys or pointer) since the query changed.
+  const chosenRef = React.useRef(false);
+  React.useEffect(() => {
+    chosenRef.current = false;
+  }, [query]);
 
   // Refresh the recents list each time the palette opens; clear the query on close.
   React.useEffect(() => {
@@ -194,6 +229,20 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
       window.clearTimeout(t);
     };
   }, [query, open]);
+
+  // Remote hits render ABOVE the local rows cmdk selected when the query changed, so a
+  // query such as "case" or a case number left Enter on a row below (often off screen).
+  // Once they arrive, select the first row again and keep it in view, unless the person
+  // already chose a row. Layout effect: the new rows are registered with cmdk by now
+  // (children's layout effects run first) and the move lands before paint.
+  React.useLayoutEffect(() => {
+    if (!open || chosenRef.current) return;
+    const first = listRef.current?.querySelector<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])');
+    const value = first?.getAttribute('data-value');
+    if (!first || !value) return;
+    setSelected(value);
+    first.scrollIntoView?.({ block: 'nearest' });
+  }, [results, open]);
 
   // Navigate + record the jump + close. Settings-section nav ids are valid PageIds. A
   // page jump is remembered by the page's navigation name; an `item` jump (a source)
@@ -297,24 +346,30 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
   const showRecents = term.length === 0 && recents.length > 0;
   const isDiscoveryState = term.length === 0;
 
-  // A page whose name IS the query ranks first (Round 14): typing "Approvals", "Cases" or
-  // "Models" opens that page on Enter, never a Settings section, an action or a search
-  // hit whose words merely contain it. Each such page is listed once, here, and left out
-  // of its rail group below (cmdk values stay unique).
-  const exactPages = React.useMemo(() => {
+  // Pages lead (Round 14, widened in Round 18): a page whose name IS the query first, then
+  // the pages whose name starts with it, then those with a word that starts with it, at
+  // most LEAD_PAGES_MAX. Typing "Approvals", "appro", "case" or "audit" opens that page on
+  // Enter, never a Settings section, an action or a search hit whose words merely contain
+  // it. Each such page is listed once, here, and left out of its rail group below (cmdk
+  // values stay unique).
+  const leadPages = React.useMemo(() => {
     if (!term) return [];
     const seen = new Set<string>();
-    const out: (typeof navGroups)[number]['targets'] = [];
+    const ranked: { rank: number; order: number; target: (typeof navGroups)[number]['targets'][number] }[] = [];
     for (const group of navGroups) {
       for (const t of group.targets) {
-        if (t.label.toLowerCase() !== term || seen.has(t.key)) continue;
+        const rank = pageLeadRank(t.label, term);
+        if (rank === null || seen.has(t.key)) continue;
         seen.add(t.key);
-        out.push(t);
+        ranked.push({ rank, order: ranked.length, target: t });
       }
     }
-    return out;
+    return ranked
+      .sort((a, b) => a.rank - b.rank || a.order - b.order)
+      .slice(0, LEAD_PAGES_MAX)
+      .map((r) => r.target);
   }, [navGroups, term]);
-  const exactKeys = new Set(exactPages.map((t) => t.key));
+  const leadKeys = new Set(leadPages.map((t) => t.key));
 
   const navItem = (t: (typeof navGroups)[number]['targets'][number]) => {
     const Icon = t.icon;
@@ -347,7 +402,15 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
         </DialogDescription>
         {/* shouldFilter=false: the SERVER ranks remote case/source hits; the local
             nav/action/recent items are filtered in render by `localMatch`. */}
-        <Command shouldFilter={false} loop>
+        <Command
+          shouldFilter={false}
+          loop
+          value={selected}
+          onValueChange={setSelected}
+          onKeyDown={(event) => {
+            if (SELECTION_KEYS.has(event.key)) chosenRef.current = true;
+          }}
+        >
           <CommandInput
             placeholder="Search cases, sources, settings, or actions…"
             value={query}
@@ -355,12 +418,18 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
             /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
             autoFocus
           />
-          <CommandList className="max-h-[min(60dvh,420px)]">
+          <CommandList
+            ref={listRef}
+            className="max-h-[min(60dvh,420px)]"
+            onPointerMove={() => {
+              chosenRef.current = true;
+            }}
+          >
             <CommandEmpty>No results.</CommandEmpty>
 
-            {/* The page the query names exactly: first, so it takes the default Enter. */}
-            {exactPages.length > 0 ? (
-              <CommandGroup heading="Go to page">{exactPages.map(navItem)}</CommandGroup>
+            {/* The pages the query names: first, so they take the default Enter. */}
+            {leadPages.length > 0 ? (
+              <CommandGroup heading="Go to page">{leadPages.map(navItem)}</CommandGroup>
             ) : null}
 
             {/* Recently visited (only on an empty query). */}
@@ -518,7 +587,7 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
             {navGroups.map((group) => {
               const items = group.targets.filter(
                 (t) =>
-                  !exactKeys.has(t.key) &&
+                  !leadKeys.has(t.key) &&
                   (!isDiscoveryState || t.depth === 'host') &&
                   localMatch('page', t.label, t.id),
               );

@@ -325,11 +325,89 @@ describe('CommandPalette: a page named exactly by the query comes first (Round 1
     expect(onNavigate).toHaveBeenCalledWith('approvals');
   });
 
-  it('adds no "Go to page" group for a partial name', async () => {
-    await renderPalette();
+  // Round 18 (UI/UX item 2): a page whose name STARTS with the query, or has a word that
+  // does, leads too (it was a partial name with no lead, so Enter opened a Settings row).
+  it('a partial name leads with the page it starts ("appro" opens Approvals on Enter)', async () => {
+    const { onNavigate } = await renderPalette();
     const input = await screen.findByPlaceholderText(/search cases, sources, settings/i);
     fireEvent.change(input, { target: { value: 'appro' } });
-    await waitFor(() => expect(document.querySelector('[cmdk-item][data-value="nav-approvals"]')).toBeTruthy());
-    expect(headings()).not.toContain('Go to page');
+    await waitFor(() => expect(headings()[0]).toBe('Go to page'));
+    expect(items()[0].getAttribute('data-value')).toBe('nav-approvals');
+    expect(items()[0]).toHaveAttribute('data-selected', 'true');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenCalledWith('approvals');
+  });
+});
+
+describe('CommandPalette: Enter opens the first row on screen (Round 18, UI/UX item 2)', () => {
+  beforeEach(() => {
+    searchMock.mockReset();
+    searchMock.mockResolvedValue({ query: '', cases: [], sources: [], nav: [] });
+    window.localStorage.clear();
+  });
+
+  const items = () => Array.from(document.querySelectorAll<HTMLElement>('[cmdk-item]'));
+  const headings = () => Array.from(document.querySelectorAll('[cmdk-group-heading]')).map((el) => el.textContent);
+  const selected = () => document.querySelector<HTMLElement>('[cmdk-item][data-selected="true"]');
+  const CASE = { type: 'case', id: 'case-046', case_number: 'CASE-000046', title: 'Impossible travel for pnair' };
+
+  it('"audit" leads with the Audit log page, above the Settings rows that mention auditing', async () => {
+    const { onNavigate } = await renderPalette();
+    const input = await screen.findByPlaceholderText(/search cases, sources, settings/i);
+    fireEvent.change(input, { target: { value: 'audit' } });
+    await waitFor(() => expect(headings()[0]).toBe('Go to page'));
+    expect(items()[0]).toHaveTextContent('Audit log');
+    expect(selected()).toBe(items()[0]);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenCalledWith('audit');
+  });
+
+  it('"case" leads with Cases and Case Manager, and remote case hits keep Enter on the first row', async () => {
+    searchMock.mockResolvedValue({ query: 'case', cases: [CASE], sources: [], nav: [] });
+    await renderPalette();
+    const input = await screen.findByPlaceholderText(/search cases, sources, settings/i);
+    fireEvent.change(input, { target: { value: 'case' } });
+    await waitFor(() => expect(screen.getByText('Impossible travel for pnair')).toBeInTheDocument(), { timeout: 2000 });
+    expect(headings()[0]).toBe('Go to page');
+    const lead = items()
+      .slice(0, 2)
+      .map((el) => el.textContent);
+    expect(lead).toEqual(['Cases', 'Case Manager']);
+    expect(selected()).toBe(items()[0]);
+  });
+
+  it('when remote hits arrive above the selected local row, the selection moves to the first row', async () => {
+    // "000046" names no page, setting or action: cmdk first selects a local chat entry,
+    // then the case hit renders above it. Enter must open the case on top.
+    searchMock.mockResolvedValue({ query: '000046', cases: [CASE], sources: [], nav: [] });
+    const { onNavigate } = await renderPalette();
+    const input = await screen.findByPlaceholderText(/search cases, sources, settings/i);
+    fireEvent.change(input, { target: { value: '000046' } });
+    await waitFor(() => expect(screen.getByText('Impossible travel for pnair')).toBeInTheDocument(), { timeout: 2000 });
+    await waitFor(() => expect(selected()).toHaveTextContent('Impossible travel for pnair'));
+    expect(selected()).toBe(items()[0]);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenCalledWith('cases', { caseId: 'case-046' });
+  });
+
+  it('keeps a row the person chose with the arrow keys before the remote hits arrived', async () => {
+    let resolveSearch: (value: unknown) => void = () => undefined;
+    searchMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSearch = resolve;
+        }),
+    );
+    await renderPalette();
+    const input = await screen.findByPlaceholderText(/search cases, sources, settings/i);
+    fireEvent.change(input, { target: { value: '000046' } });
+    await waitFor(() => expect(searchMock).toHaveBeenCalledWith('000046', 20), { timeout: 2000 });
+    await waitFor(() => expect(items().length).toBeGreaterThan(1));
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    const chosen = selected()?.getAttribute('data-value');
+    expect(chosen).toBeTruthy();
+    resolveSearch({ query: '000046', cases: [CASE], sources: [], nav: [] });
+    await waitFor(() => expect(screen.getByText('Impossible travel for pnair')).toBeInTheDocument());
+    expect(selected()?.getAttribute('data-value')).toBe(chosen);
   });
 });

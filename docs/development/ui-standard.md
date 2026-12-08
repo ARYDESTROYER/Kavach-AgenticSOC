@@ -1688,6 +1688,12 @@ own page instead.
   launcher should offer one calm first decision, then reveal precision on demand.
   Because the palette has wide, compact, and keyboard openers outside its Dialog,
   remember the exact opener and restore focus to it on Escape, selection, or close.
+  Enter opens the first row on screen (Round 18): pages whose name is the query, starts
+  with it, or has a word that starts with it lead under "Go to page" (at most five, exact
+  names first), and when the remote case and source hits render above the local rows cmdk
+  already selected, the palette moves its controlled selection back to the first row and
+  keeps it in view, unless the person moved it with the keys or the pointer since the
+  query changed.
 - The top bar compacts by its OWN width (`@container/topbar`; the tiers are
   `TOP_BAR_TIERS` in `soc/AppShell.tsx`), never the viewport, because the rail decides
   its width as much as the window does. The current page name has priority: it never

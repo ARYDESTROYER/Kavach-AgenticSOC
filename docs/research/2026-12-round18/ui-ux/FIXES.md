@@ -38,3 +38,27 @@ widths), light and dark.
   both pairs in both themes at 3:1). Screens: `before-menu-select-*`,
   `after1-menu-select-*`, `after1-menu-dropdown-*` and
   `after1-menu-select-light-forced-1440.png` (forced colours).
+
+## Item 2: command palette Enter opened a hidden or wrong row
+
+- Problem: confirmed in the Demo. Typing "case" listed the case hits first while the
+  selection (what Enter opens) stayed on the Settings row "Detection & rules", off screen
+  below them; "audit" selected Settings "Storage & retention" above the Audit log page;
+  "000046" showed the case on top but selected "Search chats". Only a page whose name was
+  the whole query led, and cmdk keeps its first selection when the remote hits mount above
+  it later (an item mount only selects when nothing is selected).
+- Fix: pages whose name is the query (first), starts with it, or has a word that starts
+  with it lead under "Go to page", at most five (`pageLeadRank`); a name that merely
+  contains the letters does not. The cmdk selection is now controlled: when the remote
+  results change, a layout effect selects the first row on screen and keeps it in view,
+  unless the person moved the selection with the arrow, Home, End or page keys or with
+  the pointer since the query changed.
+- Files: `webui/src/soc/components/CommandPalette.tsx`, `docs/analyst/logs-search.md`,
+  `docs/USAGE.md` (section 31), `docs/development/ui-standard.md` (Navigation).
+- Tests: `webui/src/soc/__tests__/command-palette.test.tsx`: "appro" leads with Approvals
+  and Enter opens it (replaces the Round 14 test that pinned no lead for a partial name);
+  "audit" leads with Audit log; "case" leads with Cases and Case Manager and keeps the
+  selection on top when case hits arrive; "000046" moves the selection to the case hit
+  that arrives above the chat rows and Enter opens the case; a row chosen with ArrowDown
+  before the hits arrive is kept. The four new tests fail on the previous code. Screens:
+  `before-palette-{case,audit,000046}-*` and `after2-palette-*`.
