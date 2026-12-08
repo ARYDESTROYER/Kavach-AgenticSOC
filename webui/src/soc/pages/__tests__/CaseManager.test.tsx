@@ -14,6 +14,7 @@ import CaseManager, {
   paneShortcutLabel,
   paneShortcuts,
   responsiveQueueWidth,
+  splitCaseNumber,
 } from '../CaseManager';
 import { listPickableUsers } from '../CaseDetail.api';
 
@@ -576,7 +577,8 @@ describe('CaseManager', () => {
     expect(within(critical).getByTestId('case-queue-severity')).toHaveTextContent('Critical');
     expect(within(critical).getByTestId('case-queue-severity')).toHaveClass('text-critical-text');
     expect(within(critical).getByText('Risk 92')).toBeInTheDocument();
-    expect(within(critical).getByText('CASE-2026-0092')).toHaveClass('font-mono');
+    expect(within(critical).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0092$/);
+    expect(within(critical).getByTestId('case-queue-id')).toHaveClass('font-mono');
     expect(within(critical).getByTestId('case-queue-status')).toHaveTextContent(/^Investigating$/);
     expect(within(critical).getByTestId('case-queue-status').querySelector('svg')).not.toBeNull();
     // The entity is not in this title: it stays in the row's accessible name, off the row.
@@ -589,7 +591,7 @@ describe('CaseManager', () => {
     const high = rows.find((row) => within(row).queryByText('Multiple failed logins')) as HTMLElement;
     expect(within(high).getByTestId('case-queue-severity')).toHaveTextContent('High');
     expect(within(high).getByText('Risk 68')).toBeInTheDocument();
-    expect(within(high).getByText('CASE-2026-0091')).toBeInTheDocument();
+    expect(within(high).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0091$/);
     expect(within(high).getByTestId('case-queue-status')).toHaveTextContent(
       /^Open · awaiting analyst$/,
     );
@@ -629,7 +631,7 @@ describe('CaseManager', () => {
     await screen.findByText('user:pnair impossible travel');
     const row = screen.getAllByTestId('case-queue-row')[0];
     expect(within(row).queryByText('User pnair')).not.toBeInTheDocument();
-    expect(within(row).getByText('CASE-2026-0100')).toBeInTheDocument();
+    expect(within(row).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0100$/);
     // Medium is reinforced by a dashed (gradient) rail, not a solid one.
     expect(within(row).getByTestId('case-queue-severity-rail').className).toMatch(
       /repeating-linear-gradient/,
@@ -960,6 +962,50 @@ describe('CaseManager', () => {
     const outcome = within(row).getByTestId('case-queue-outcome');
     expect(within(outcome).getByTestId('ai-run-mark-words').className).not.toMatch(/\bhidden\b/);
     expect(within(outcome).getByTestId('case-outcome')).toHaveClass('hidden', '@[30rem]/queue:inline-flex');
+  });
+
+  // Round 18 (UI/UX item 10): the status truncated on almost every row at the 340px
+  // default queue, because the case number never gave way. The status now comes before the
+  // number, and the number's prefix gives way below a 26rem queue (the sequence never does).
+  it('puts the status before the case number, whose prefix gives way below a 26rem queue', async () => {
+    render(<CaseManager />);
+    await screen.findByText('Suspicious S3 bucket exfiltration');
+    const row = document.querySelector(`[data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement;
+    const meta = within(row).getByTestId('case-queue-meta');
+    const status = within(meta).getByTestId('case-queue-status');
+    const id = within(meta).getByTestId('case-queue-id');
+    // Document order: severity, risk, status, number, owner.
+    expect(status.compareDocumentPosition(id) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(meta).getByTestId('case-queue-severity').compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The number: the full value as text and title, the prefix shown from 26rem only.
+    expect(id).toHaveTextContent(/^CASE-2026-0092$/);
+    expect(id).toHaveAttribute('title', 'CASE-2026-0092');
+    expect(id).toHaveClass('shrink-0', 'whitespace-nowrap');
+    const prefix = within(id).getByTestId('case-queue-id-prefix');
+    expect(prefix).toHaveTextContent(/^CASE-2026-$/);
+    expect(prefix).toHaveClass('hidden', '@[26rem]/queue:inline');
+    // The row's accessible name keeps the whole number.
+    expect(within(row).getAllByRole('button')[0].getAttribute('aria-label')).toContain('CASE-2026-0092');
+  });
+
+  it('splits a case number into the prefix that may give way and the sequence that never does', () => {
+    expect(splitCaseNumber('CASE-000046')).toEqual({ prefix: 'CASE-', sequence: '000046' });
+    expect(splitCaseNumber('CASE-2026-0091')).toEqual({ prefix: 'CASE-2026-', sequence: '0091' });
+    expect(splitCaseNumber('INC#42')).toEqual({ prefix: 'INC#', sequence: '42' });
+    // Nothing to split: all digits, no trailing digits.
+    expect(splitCaseNumber('000046')).toBeNull();
+    expect(splitCaseNumber('SOC-ALPHA')).toBeNull();
+  });
+
+  it('keeps an internal id (a case without a number) whole: no prefix to hide', async () => {
+    const unnumbered: Case = { ...OPEN_CRITICAL, case_number: '' } as Case;
+    mocks.listCases.mockImplementation(serve([unnumbered, OPEN_HIGH]));
+    render(<CaseManager />);
+    await screen.findByText('Suspicious S3 bucket exfiltration');
+    const row = document.querySelector(`[data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement;
+    const id = within(row).getByTestId('case-queue-id');
+    expect(within(id).queryByTestId('case-queue-id-prefix')).toBeNull();
+    expect(id).toHaveAttribute('title', OPEN_CRITICAL.case_id);
   });
 
   it('gives a cut status word its whole value on hover, in either density (XFCM)', async () => {

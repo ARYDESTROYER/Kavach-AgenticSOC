@@ -84,3 +84,25 @@ widths), light and dark.
   case below xl, and widening into the split opens the first case. Screens:
   `before-cm-phone-*-390`, `before-cm-tablet-*-1024`, `after4-cm-phone-*`,
   `after4-cm-tablet-*`.
+
+## Item 10: queue rows truncated the status on almost every row
+
+- Problem: confirmed in the Demo at 1440 px with the 340px default queue: "Investigat...",
+  "Escala..." on most rows. The case number never gave way (`shrink-0`) and sat before the
+  status, so the status words got about 40px.
+- Fix: line two reads severity, risk, status (or outcome), then the case number. The
+  number still never truncates, but below a 26rem queue (about 416px) it shows only its
+  trailing sequence ("000046"): `splitCaseNumber` splits "CASE-000046" into the prefix
+  that may give way and the sequence that never does, and the prefix carries
+  `CASE_NUMBER_PREFIX` (`hidden @[26rem]/queue:inline`). The full number stays in the row's
+  accessible name, its hover title and the case header; a case without a number keeps its
+  middle-ellipsised internal id. Measured in the Demo at the 340px queue: no status word
+  cut on any of the 15 active rows (was most of them); at a 461px queue (1920 px window)
+  the full "CASE-000046" shows.
+- Files: `webui/src/soc/pages/CaseManager.tsx`, `docs/analyst/case-manager.md`,
+  `docs/development/ui-standard.md` (Queue and detail workspaces).
+- Tests: `webui/src/soc/pages/__tests__/CaseManager.test.tsx`: the status comes before the
+  number, whose prefix has the 26rem class while the text, title and accessible name keep
+  the whole number; `splitCaseNumber` cases; an unnumbered case keeps its whole id; the
+  row anatomy tests read the number from `case-queue-id`. Screens: `before-cm-queue-*`,
+  `after10-cm-queue-*-1440`, `after10-cm-queue-wide-*-1920`.

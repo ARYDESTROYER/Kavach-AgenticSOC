@@ -587,9 +587,13 @@ page, pane, and panel padding into separate 32px gutters; the resizable detail p
 spend its width on evidence.
 
 Queue rows are a divided list, not boxed cards. A row has two lines: the title and its
-relative age, then the severity word, risk score, display id, and the status as
-sentence-case text with its glyph (a queue that has an outcome of record shows that
-instead, see below). A secondary fact that adds to the title stays in the row's
+relative age, then the severity word, risk score, the status as sentence-case text with
+its glyph (a queue that has an outcome of record shows that instead, see below) and the
+display id. The status comes before the id and truncates only when nothing else can give
+(Round 18): the id never truncates, and below a 26rem queue a case number shows only its
+trailing sequence ("000046"; `splitCaseNumber`, `CASE_NUMBER_PREFIX`), with the full number
+in the row's accessible name and hover title. A status lozenge cut to "Investigat..." hides
+the one word the row exists to show. A secondary fact that adds to the title stays in the row's
 accessible name. The word carries severity; a left rail only reinforces it (solid for
 critical and high, dashed for medium, none below). Hover, keyboard focus, selected (checked box and a
 light tint) and open (a stronger tint, a primary edge rail and `aria-current`) never

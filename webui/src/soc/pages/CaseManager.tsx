@@ -400,12 +400,34 @@ export const RUN_MARK_WORDS = 'hidden @[30rem]/queue:inline';
 /**
  * The compact outcome badge beside a run's mark, and the severity word at the start of
  * line two: both give way below a 30rem queue while a run shows. At the 340px default
- * queue a row with an owner leaves the status node about 63px, and the ring with "AI
- * working" needs 77px, so the words would run under the owner monogram. The severity
+ * queue a row with an owner left the status node about 63px (Round 16, before the case
+ * number's prefix gave way there in Round 18), and the ring with "AI working" needs 77px,
+ * so the words would run under the owner monogram. The severity
  * word frees that room; the leading glyph, the rail, the row's accessible name and the
  * case header keep the severity.
  */
 export const RUN_MARK_OUTCOME = 'hidden @[30rem]/queue:inline-flex';
+
+/**
+ * The case number's prefix ("CASE-", "SOC-2026-") shows from a 26rem queue only (Round 18,
+ * UI/UX item 10). At the 340px default queue the full number left the status words about
+ * 40px, so "Investigating" and "Escalated" were cut on almost every row; the sequence
+ * ("000046") is what tells two rows apart, so it never gives way, and the full number stays
+ * in the row's accessible name, its hover title and the case header.
+ */
+export const CASE_NUMBER_PREFIX = 'hidden @[26rem]/queue:inline';
+
+/**
+ * A case number split into the prefix that may give way and the sequence that never does:
+ * everything up to the trailing digits, then the digits. `null` when the number does not
+ * end in digits after a prefix (a custom template, or the internal id a case without a
+ * number falls back to), which then keeps its middle-ellipsised form.
+ */
+export function splitCaseNumber(caseNumber: string): { prefix: string; sequence: string } | null {
+  const match = /^(.*\D)(\d+)$/.exec(caseNumber.trim());
+  if (!match) return null;
+  return { prefix: match[1], sequence: match[2] };
+}
 
 interface RowJobState {
   /** The case is in a bulk job that is still running. */
@@ -474,6 +496,8 @@ const QueueRow: React.FC<{
 }) => {
   const severity = caseSeverity(item);
   const displayId = caseDisplayId(item);
+  // Only a real case number splits; the internal id a case without one falls back to does not.
+  const numberParts = (item.case_number || '').trim() ? splitCaseNumber(displayId) : null;
   const title = caseTitle(item);
   const fact = primaryFact(item);
   const risk = riskValue(item.risk_score);
@@ -691,13 +715,24 @@ const QueueRow: React.FC<{
                   <MetaDot />
                 </>
               ) : null}
-              {/* The case number names the row, so it never gives way: middleEllipsis
-                  bounds it at 14 characters, and the status beside it truncates first. */}
-              <span data-testid="case-queue-id" className="shrink-0 whitespace-nowrap font-mono" title={displayId}>
-                {middleEllipsis(displayId)}
-              </span>
-              <MetaDot />
+              {/* The status (or outcome) comes before the number (Round 18, UI/UX item 10):
+                  it is the row's state, and it truncates only when nothing else can give. */}
               {showOutcome ? outcomeNode : statusNode}
+              <MetaDot />
+              {/* The case number never truncates: its prefix gives way below a 26rem queue
+                  and the sequence stays (a number without one keeps middleEllipsis). */}
+              <span data-testid="case-queue-id" className="shrink-0 whitespace-nowrap font-mono" title={displayId}>
+                {numberParts ? (
+                  <>
+                    <span data-testid="case-queue-id-prefix" className={CASE_NUMBER_PREFIX}>
+                      {numberParts.prefix}
+                    </span>
+                    {numberParts.sequence}
+                  </>
+                ) : (
+                  middleEllipsis(displayId)
+                )}
+              </span>
               <span className="ml-auto flex shrink-0 items-center pl-1">
                 <OwnerMonogram name={owner} decorative />
               </span>
