@@ -59,8 +59,10 @@ const mocks = vi.hoisted(() => ({
   queueNotice: false,
   chatActivity: {} as Record<string, { status: 'running' | 'needs_input' | 'unread' | 'failed'; text: string }>,
   riskExplain: [] as Array<Record<string, unknown>>,
-  // Media queries the queue reads: the xl split and a coarse (touch) pointer.
-  media: { split: false, coarse: false },
+  // Media queries the queue reads: the xl split and a coarse (touch) pointer. The tests
+  // run in the desktop split unless they say otherwise (Round 18: below xl no case opens
+  // on arrival, so a test about a narrow window sets `split` false and opens its case).
+  media: { split: true, coarse: false },
 }));
 
 vi.mock('@/soc/investigations/useAiRun', () => ({
@@ -391,7 +393,7 @@ describe('CaseManager', () => {
     mocks.queueNotice = false;
     mocks.chatActivity = {};
     mocks.riskExplain = [];
-    mocks.media = { split: false, coarse: false };
+    mocks.media = { split: true, coarse: false };
     mocks.username = 'analyst.one';
     mocks.demoActive = false;
     mocks.permissions = new Set([
@@ -1653,6 +1655,7 @@ describe('CaseManager', () => {
   });
 
   it('Close & next below xl (queue hidden): lands on the next case title, never a hidden row', async () => {
+    mocks.media.split = false;
     render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
     await screen.findByText('1 of 2 active · 2 loaded');
     // Below xl the detail replaces the queue (`hidden xl:flex`). jsdom applies no
@@ -1678,8 +1681,52 @@ describe('CaseManager', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it('J below xl opens the next case and focuses its title, not the hidden queue', async () => {
+  // Round 18 (UI/UX item 4): below xl the case REPLACES the queue, so nothing opens on
+  // arrival there; the queue is the first screen until the person picks a case.
+  it('below xl lands on the queue: no case opens on arrival until one is chosen', async () => {
+    mocks.media.split = false;
     render(<CaseManager />);
+    await screen.findByText('2 active · 2 loaded');
+    // Give the arrival effect every chance to run: still no case.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('embedded-case-detail')).toBeNull();
+    expect(mocks.getCase).not.toHaveBeenCalled();
+    // The queue is not hidden behind a case.
+    expect(screen.getByRole('complementary', { name: 'Case queue' })).not.toHaveClass('hidden');
+    const firstRow = within(
+      document.querySelector(`[data-queue-row][data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement,
+    ).getAllByRole('button')[0];
+    fireEvent.click(firstRow);
+    await waitFor(() =>
+      expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_CRITICAL.case_id),
+    );
+  });
+
+  it('below xl a link that names a case still opens it', async () => {
+    mocks.media.split = false;
+    render(<CaseManager initialCaseId={OPEN_HIGH.case_id} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_HIGH.case_id),
+    );
+  });
+
+  it('a window widened to the split opens the first case, as the split always did', async () => {
+    mocks.media.split = false;
+    const { rerender } = render(<CaseManager />);
+    await screen.findByText('2 active · 2 loaded');
+    expect(screen.queryByTestId('embedded-case-detail')).toBeNull();
+    mocks.media.split = true;
+    rerender(<CaseManager />);
+    await waitFor(() =>
+      expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_CRITICAL.case_id),
+    );
+  });
+
+  it('J below xl opens the next case and focuses its title, not the hidden queue', async () => {
+    mocks.media.split = false;
+    render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
     await screen.findByTestId('embedded-case-detail');
     const first = within(
       document.querySelector(`[data-queue-row][data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement,
@@ -2513,9 +2560,10 @@ describe('CaseManager', () => {
     });
 
     it('keeps a saved fold for the split only: below xl the queue shows in full and [ does nothing', async () => {
+      mocks.media.split = false;
       window.localStorage.setItem('soc.caseManager.queueCollapsed', '1');
       const { unmount } = render(<CaseManager />);
-      await screen.findByTestId('embedded-case-detail');
+      await screen.findByText('2 active · 2 loaded');
       expect(screen.queryByTestId('case-queue-strip')).toBeNull();
       expect(screen.getByTestId('case-queue-content')).not.toHaveClass('hidden');
       fireEvent.keyDown(document.body, { key: '[' });
@@ -2602,7 +2650,8 @@ describe('CaseManager', () => {
     });
 
     it("keeps one Back below xl: the case header's, never a back bar of its own (WP16)", async () => {
-      render(<CaseManager />);
+      mocks.media.split = false;
+      render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
       await screen.findByTestId('embedded-case-detail');
       // The case header's Back (marked `data-case-header-back`, WP03) is the one back path
       // in every browser, so a phone shows one Back and the case starts 40px higher.

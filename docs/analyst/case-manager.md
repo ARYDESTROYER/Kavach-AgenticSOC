@@ -106,8 +106,11 @@ on a touch screen. The runbook's progress is on the case's Response tab, and its
 step is in the Summary's **Next step** module.
 Selecting a row opens the case in the workspace without leaving the queue, and switching
 cases never blanks the pane: the new case shows at once from its row and fills in as the
-full record arrives. On a narrow viewport, the queue is the complete first screen and
-the case workspace opens after selection. With no case open, the case pane says **No case
+full record arrives. In a window wide enough for the split (1280 px and wider) the newest
+case opens on arrival. In a narrower window, a phone included, the queue is the complete
+first screen: no case opens until you choose one (a link that names a case still opens
+it), and the case workspace then replaces the queue, with **Back** to return. With no case
+open, the case pane says **No case
 open** and offers up to three counted shortcuts into the queue, such as "4 critical
 cases", "2 cases awaiting an analyst" or "1 review waiting".
 

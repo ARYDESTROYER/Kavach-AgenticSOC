@@ -1275,11 +1275,15 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
     return index >= 0 ? index + 1 : null;
   }, [selectedCaseId, visibleCases]);
 
-  // Open the first case on arrival (an explicit pane dismiss suppresses this).
+  // Open the first case on arrival, only where the queue and the case sit side by side
+  // (the xl split; an explicit pane dismiss suppresses this too). Below xl the case
+  // REPLACES the queue, so opening one the person did not choose hid the queue they came
+  // for (Round 18, UI/UX item 4; Material 3 list-detail: on a compact window the list
+  // shows until an item is chosen). A link that names a case still opens it at any width.
   React.useEffect(() => {
-    if (loading || selectedCaseId || dismissedSelection || visibleCases.length === 0) return;
+    if (!splitShown || loading || selectedCaseId || dismissedSelection || visibleCases.length === 0) return;
     setSelectedCaseId(visibleCases[0].case_id);
-  }, [loading, selectedCaseId, dismissedSelection, visibleCases]);
+  }, [splitShown, loading, selectedCaseId, dismissedSelection, visibleCases]);
 
   // The roving tab stop follows the open case, else the first row.
   const effectiveFocusId =

@@ -567,7 +567,11 @@ unrelated cards. Pointer resizing and keyboard resizing are the same operation: 
 keys make a documented small step, Shift+Arrow a larger step, Home/End reach the safe
 bounds, and double-click resets. Clamp both panes to usable minimums, persist only a
 presentation preference locally, and remove the handle below the desktop breakpoint;
-compact layouts use an explicit back-to-list path.
+compact layouts use an explicit back-to-list path. A compact layout lands on the list
+(Material 3 list-detail: one pane at a time, the list until an item is chosen): a split
+may open its first record on arrival only where both panes show, and a deep link that
+names a record still opens it at any width (Round 18; the Case Manager opens its newest
+case on arrival only in the xl split).
 
 A routed split workspace may reclaim the shared shell gutter down to a consistent
 16px operational inset on every side, but it remains framed rather than touching the

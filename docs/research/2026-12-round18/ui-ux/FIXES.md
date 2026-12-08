@@ -62,3 +62,25 @@ widths), light and dark.
   that arrives above the chat rows and Enter opens the case; a row chosen with ArrowDown
   before the hits arrive is kept. The four new tests fail on the previous code. Screens:
   `before-palette-{case,audit,000046}-*` and `after2-palette-*`.
+
+## Item 4: Case Manager on a phone (and below 1280 px) opened case 1, not the queue
+
+- Problem: confirmed in the Demo at 390 px and 1024 px: the first screen was the detail of
+  CASE-000046 with no queue. The page opened the first case on arrival at every width, and
+  below the xl split the case replaces the queue, so the person landed in a case they did
+  not choose (Material 3 list-detail: on a compact window one pane shows, the list until an
+  item is chosen). The analyst guide already promised "the queue is the complete first
+  screen" on a narrow viewport.
+- Fix: the arrival effect opens the first case only when the split shows both panes
+  (`splitShown`, the `(min-width: 1280px)` query the page already reads). A link that
+  names a case still opens it at any width, and a window widened into the split opens the
+  first case as before.
+- Files: `webui/src/soc/pages/CaseManager.tsx`, `docs/analyst/case-manager.md`,
+  `docs/development/ui-standard.md` (Queue and detail workspaces).
+- Tests: `webui/src/soc/pages/__tests__/CaseManager.test.tsx`: the suite now runs in the
+  desktop split by default (most tests describe it) and the below-xl tests set the narrow
+  window and open their case by link; new tests: below xl nothing opens on arrival and no
+  case is read until a row is clicked (fails on the previous code), a link still opens its
+  case below xl, and widening into the split opens the first case. Screens:
+  `before-cm-phone-*-390`, `before-cm-tablet-*-1024`, `after4-cm-phone-*`,
+  `after4-cm-tablet-*`.
