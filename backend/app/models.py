@@ -2740,6 +2740,28 @@ class CaseEventsPage(BaseModel):
     rows: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class LogEventView(BaseModel):
+    """``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again
+    from its source on the read-only log client (#1) for the analyst's "View event".
+
+    ``available`` is false with a ``reason`` when the event cannot be shown:
+    ``not_found`` (the source answered without it), ``aged_out`` (a push source's
+    live-tail ring no longer holds it) or ``source_unavailable`` (the source failed or
+    timed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)
+    without ``_raw``; ``raw`` is the event document. Every value is source-controlled
+    UNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7)."""
+
+    source_id: str
+    source_name: str = ""
+    id: str
+    index: str | None = None
+    available: bool = False
+    reason: Literal["not_found", "aged_out", "source_unavailable"] | None = None
+    ts: str | None = None
+    row: dict[str, Any] = Field(default_factory=dict)
+    raw: dict[str, Any] = Field(default_factory=dict)
+
+
 # --------------------------------------------------------------------------- #
 # Round 16: AI investigation runs (SPEC §4.3 WP01, §4.5 WP08). The registry is memory
 # only (``engine/investigation_registry.py``); these are its read contracts.
