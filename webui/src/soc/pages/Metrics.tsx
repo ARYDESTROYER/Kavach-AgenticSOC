@@ -923,19 +923,22 @@ function verdictSegments(data: Metrics): DonutSegment[] {
  * The disposition donut's colour per outcome (Round 18, UI/UX item 8). The verdict palette
  * gives False positive and Benign the same blue-grey (`info`) and Duplicate and Undetermined
  * the muted grey, so four of six slices were two near-identical greys and the donut could not
- * be read without its legend. True positive and Suspicious keep their semantic red and
- * orange; the four non-threat outcomes take distinct steps of the colour-blind-safe chart
- * ramp, the grey "Other" step for Undetermined. `gate-cvd.mjs` (`CATEGORICAL_SETS`) proves the
- * six stay apart under normal vision and the three dichromacies, in both themes; the legend
- * still names every slice with its count and share.
+ * be read without its legend. True positive, Suspicious and False positive keep their
+ * semantic red, orange and blue-grey, so a label wears the same colour here as in the
+ * Verdict mix donut beside it; the three outcomes that shared a colour with one of them take
+ * distinct steps of the colour-blind-safe chart ramp. Undetermined takes the dark yellow, not
+ * the ramp's grey "Other" step: beside False positive's blue-grey that grey read as the same
+ * slice. `gate-cvd.mjs` (`CATEGORICAL_SETS`) proves the six stay apart under normal vision and
+ * the three dichromacies, in both themes; the legend still names every slice with its count
+ * and share.
  */
 export const DISPOSITION_DONUT_TOKEN: Readonly<Record<string, string>> = Object.freeze({
   true_positive: 'critical',
   suspicious: 'high',
-  false_positive: 'chart-1',
+  false_positive: 'info',
   benign: 'chart-5',
   duplicate: 'chart-4',
-  undetermined: 'chart-8',
+  undetermined: 'chart-7',
 });
 
 /** Disposition mix as donut segments, largest first. */

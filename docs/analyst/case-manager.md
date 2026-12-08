@@ -101,7 +101,10 @@ Each row has two lines: the title and its age, then the severity, the risk ("Ris
 the status of an open case or the outcome of one that ended (never both), and the case
 number, with the owner's initial at the end. In a queue narrower than about 416 px the
 case number shows its sequence only ("000046"), so the status keeps its whole word; the
-full number is in the row's hover title and on the case header. A small severity mark leads the row. For a
+full number is in the row's hover title and on the case header. The shorter form is used
+only when every case number in the queue starts the same way ("CASE-"); when your case
+number template puts a date after the sequence, or the numbers in the queue start
+differently, each row keeps its whole number. A small severity mark leads the row. For a
 role that may do bulk work it turns into the row's checkbox when you point at or focus
 the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
 on a touch screen. The runbook's progress is on the case's Response tab, and its next

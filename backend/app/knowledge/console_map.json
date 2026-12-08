@@ -956,11 +956,11 @@
     {
       "id": "settings:detection",
       "kind": "settings",
-      "label": "Risk & auto-close",
+      "label": "Correlation, risk, auto-close",
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close"
+        "Correlation, risk, auto-close"
       ],
       "page": "settings",
       "opts": {
@@ -1794,7 +1794,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close",
+        "Correlation, risk, auto-close",
         "Correlation"
       ],
       "page": "settings",
@@ -1819,7 +1819,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close",
+        "Correlation, risk, auto-close",
         "Risk weights"
       ],
       "page": "settings",
@@ -1844,7 +1844,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close",
+        "Correlation, risk, auto-close",
         "Asset criticality"
       ],
       "page": "settings",
@@ -1871,7 +1871,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close",
+        "Correlation, risk, auto-close",
         "Escalation"
       ],
       "page": "settings",
@@ -1895,7 +1895,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close",
+        "Correlation, risk, auto-close",
         "Auto-close policy"
       ],
       "page": "settings",
@@ -1921,7 +1921,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Risk & auto-close",
+        "Correlation, risk, auto-close",
         "Cross-source correlation"
       ],
       "page": "settings",
@@ -2716,8 +2716,8 @@
     {
       "id": "settings:detection",
       "kind": "settings",
-      "label": "Risk & auto-close",
-      "question": "What does Settings › General › Risk & auto-close control, and who can change it?",
+      "label": "Correlation, risk, auto-close",
+      "question": "What does Settings › General › Correlation, risk, auto-close control, and who can change it?",
       "docs": [],
       "console": "settings:detection"
     },

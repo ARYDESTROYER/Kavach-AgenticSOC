@@ -111,7 +111,10 @@ describe('AutoCloseReviewBody', () => {
 
   it('says when the review is off and when counts are lower bounds', () => {
     render(<AutoCloseReviewBody data={metrics({ enabled: false, ledger_complete: false, eligible: { count: 3, complete: false } })} />);
-    expect(screen.getByTestId('review-module-off')).toHaveTextContent('Auto-close review is off.');
+    // The same sentence as the Case Manager's Review lane, naming the section by its title.
+    expect(screen.getByTestId('review-module-off')).toHaveTextContent(
+      'Auto-close review is off. Turn it on in Settings → Correlation, risk, auto-close → Auto-close review.',
+    );
     expect(screen.getByTestId('review-eligible')).toHaveTextContent('at least');
   });
 });

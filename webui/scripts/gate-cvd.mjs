@@ -61,7 +61,7 @@ export const SEMANTIC_AXES = {
  * the two in lockstep.
  */
 export const CATEGORICAL_SETS = {
-  disposition: ['--critical', '--high', '--chart-1', '--chart-5', '--chart-4', '--chart-8'],
+  disposition: ['--critical', '--high', '--info', '--chart-5', '--chart-4', '--chart-7'],
 };
 
 /** CIE just-noticeable-difference floor — no two series may collapse below this ΔE*ab. */

@@ -52,7 +52,13 @@ widths), light and dark.
   contains the letters does not. The cmdk selection is now controlled: when the remote
   results change, a layout effect selects the first row on screen and keeps it in view,
   unless the person moved the selection with the arrow, Home, End or page keys or with
-  the pointer since the query changed.
+  the pointer since the query changed. Each opening starts afresh too (review finding
+  UIX-R2): the selection and the "moved by the person" flag reset when the palette opens
+  or closes, and the first-row effect also runs once the list has mounted (the list is
+  held in state through a callback ref; it is not there yet in the render where `open`
+  flips) and when the Recent rows load. Before, a value left by the last jump (or by cmdk
+  re-selecting a row of the closing list when the query cleared) stayed selected below
+  the refreshed Recent rows, so Enter on the reopened palette opened a different row.
 - Files: `webui/src/soc/components/CommandPalette.tsx`, `docs/analyst/logs-search.md`,
   `docs/USAGE.md` (section 31), `docs/development/ui-standard.md` (Navigation).
 - Tests: `webui/src/soc/__tests__/command-palette.test.tsx`: "appro" leads with Approvals
@@ -60,8 +66,12 @@ widths), light and dark.
   "audit" leads with Audit log; "case" leads with Cases and Case Manager and keeps the
   selection on top when case hits arrive; "000046" moves the selection to the case hit
   that arrives above the chat rows and Enter opens the case; a row chosen with ArrowDown
-  before the hits arrive is kept. The four new tests fail on the previous code. Screens:
-  `before-palette-{case,audit,000046}-*` and `after2-palette-*`.
+  before the hits arrive is kept. The four new tests fail on the previous code. Review
+  fix: after "appro" and Enter, and after a case hit opened with Enter, the reopened
+  palette selects the Recent row on top and Enter opens it (both fail on the previous
+  code). Measured in the Demo: both reopen paths select the first row on screen, light and
+  dark. Screens: `before-palette-{case,audit,000046}-*`, `after2-palette-*` and
+  `uix-final/r2-palette-reopen-after-{case,appro}-{light,dark}-1440.png`.
 
 ## Item 4: Case Manager on a phone (and below 1280 px) opened case 1, not the queue
 
@@ -96,7 +106,14 @@ widths), light and dark.
   that may give way and the sequence that never does, and the prefix carries
   `CASE_NUMBER_PREFIX` (`hidden @[26rem]/queue:inline`). The full number stays in the row's
   accessible name, its hover title and the case header; a case without a number keeps its
-  middle-ellipsised internal id. Measured in the Demo at the 340px queue: no status word
+  middle-ellipsised internal id. Review fix (UIX-R3): Settings, Cases allows a date after
+  the sequence ("CASE-00046-26"), a yearly or fiscal reset ("CASE-2025-0046" and
+  "CASE-2026-0046") and a changed prefix (a new sequence), so the trailing digits are not
+  always what tells two cases apart. The prefix now hides only when at least two loaded
+  rows have a number, every one splits and all share the same prefix
+  (`sharedCaseNumberPrefix`, read over every loaded row so the form does not change while
+  a search is typed); then two rows with different numbers always differ in the digits on
+  screen. Otherwise every row keeps its whole number. Measured in the Demo at the 340px queue: no status word
   cut on any of the 15 active rows (was most of them); at a 461px queue (1920 px window)
   the full "CASE-000046" shows.
 - Files: `webui/src/soc/pages/CaseManager.tsx`, `docs/analyst/case-manager.md`,
@@ -104,7 +121,13 @@ widths), light and dark.
 - Tests: `webui/src/soc/pages/__tests__/CaseManager.test.tsx`: the status comes before the
   number, whose prefix has the 26rem class while the text, title and accessible name keep
   the whole number; `splitCaseNumber` cases; an unnumbered case keeps its whole id; the
-  row anatomy tests read the number from `case-queue-id`. Screens: `before-cm-queue-*`,
+  row anatomy tests read the number from `case-queue-id`. Review fix:
+  `sharedCaseNumberPrefix` cases (the default and a year template share; a date after the
+  sequence, a yearly reset across years, a changed prefix, a number that does not split
+  and a single numbered row keep numbers whole), and a queue numbered "CASE-00046-26" and
+  "CASE-00047-26" renders both whole (fails on the previous code, which showed "26"). The
+  seeded Demo (default template) still shows "000046" at 1440 px with no status cut
+  (`uix-final/r3-case-manager-queue-*`). Screens: `before-cm-queue-*`,
   `after10-cm-queue-*-1440`, `after10-cm-queue-wide-*-1920`.
 
 ## Item 7: Metrics, Operational: the "Last 7d" picker did not apply to the page
@@ -133,20 +156,29 @@ widths), light and dark.
   Duplicate and Undetermined to the muted grey, so four of six slices were two greys and the
   donut could not be read without the legend.
 - Fix: the donut takes its colours from `DISPOSITION_DONUT_TOKEN`: True positive `critical`
-  (red) and Suspicious `high` (orange) keep their semantic hues; False positive `chart-1`
-  (blue), Benign `chart-5` (sky blue), Duplicate `chart-4` (reddish purple) and Undetermined
-  `chart-8` (the ramp's grey "Other"), all from the existing colour-blind-safe chart ramp, no
-  new token. The map lives in the lazy Metrics page (the palette module rides the entry
-  chunk). The CVD gate gained `CATEGORICAL_SETS.disposition`: the six stay at least ΔE 5.09
-  apart under normal vision and the three dichromacies in both themes (the JND floor is
-  2.3). Green was left out on purpose: it is the status axis's "done" colour.
+  (red), Suspicious `high` (orange) and False positive `info` (blue-grey) keep their
+  semantic hues; Benign `chart-5` (sky blue), Duplicate `chart-4` (reddish purple) and
+  Undetermined `chart-7` (dark yellow) come from the existing colour-blind-safe chart ramp,
+  no new token. The map lives in the lazy Metrics page (the palette module rides the entry
+  chunk). The CVD gate gained `CATEGORICAL_SETS.disposition`: the six stay at least ΔE 5.7
+  apart under the three dichromacies and 25.1 under normal vision, in both themes (the JND
+  floor is 2.3). Green was left out on purpose: it is the status axis's "done" colour.
+- Review fix (UIX-R4): the first version drew False positive in `chart-1` (vivid blue)
+  while the Verdict mix donut beside it draws False positive in `info`, so one label had
+  two colours on the page. False positive is back on `info`. Undetermined moved from the
+  grey `chart-8` to `chart-7`: next to `info` the neutral grey read as the same slice in the
+  Demo (ΔE 11.7 in light, 9.4 in dark, and the smallest slice sits beside the largest
+  around the ring); `chart-7` keeps the set's normal-vision minimum at 25.1 (it was 11.7
+  with the grey) and the dichromacy minimum at 5.7 (it was 5.09 before the review).
 - Files: `webui/src/soc/pages/Metrics.tsx`, `webui/scripts/gate-cvd.mjs` (and `.d.mts`),
   `docs/development/ui-standard.md` (Evidence-led analytics).
 - Tests: `webui/src/soc/__tests__/analytics-consolidation.test.tsx` (new: six outcomes, six
-  distinct legend colours, the expected tokens, labels with count and share),
+  distinct legend colours, the expected tokens, labels with count and share; review fix:
+  False positive and True positive wear the same colour in the Verdict mix legend),
   `webui/src/soc/__tests__/design-gates.test.ts` (the CVD count includes the new group; a
-  lockstep test keeps the gate's set equal to the donut's map). Screens:
-  `before-metrics-disposition-*`, `after8-metrics-disposition-*`.
+  lockstep test keeps the gate's set equal to the donut's map, and False positive is
+  `info`). Screens: `before-metrics-disposition-*`, `after8-metrics-disposition-*` (the
+  first version) and `uix-final/r4-metrics-donuts-{light,dark}-1440.png` (both donuts).
 
 ## Item 9: trend charts: no Y axis, a series called "Value", a smooth curve
 
@@ -174,17 +206,29 @@ widths), light and dark.
   criticality, escalation, the auto-close policy, cross-source links) beside "Detection &
   rules" (the rule editor). The auto-close policy, the operator's control over
   non-negotiable 3, hid behind a name that did not say so.
-- Fix: the section is titled "Risk & auto-close" in the rail, its heading, the command
-  palette, the console map and the docs. The id stays `detection`, so every
+- Fix: the section is titled "Correlation, risk, auto-close" in the rail, its heading, the
+  command palette, the console map and the docs. The id stays `detection`, so every
   `#/settings?s=detection` link, its anchors and the chat's `settings:detection` topic keep
   working; "detection", "close policy" and "decision policy" are search keywords. The Agent
   effectiveness review module's hint names the new path. The console map was regenerated
   (`npm run gen:console-map`) and the knowledge corpus rebuilt
   (`scripts/build_app_knowledge.py`); the rebuild also carries the doc edits of items 2, 4,
   7 and 9 above.
+- Review fixes: the first title, "Risk & auto-close", left out the section's first group,
+  Correlation (Alerts to open a case, Window), so a person looking for it was steered to
+  "Detection & rules" next door (UIX-R5). "Correlation, risk & auto-close" names it but
+  measured 179 to 181px in the 175px rail label and truncated; "Correlation, risk,
+  auto-close" measures 171px (173px in the active weight) and fits. The Case Manager's
+  Review lane still said "Turn it on in Settings, under Detection." (UIX-R1), the wording
+  item 13 set out to retire; it and the Effectiveness module now say "Turn it on in
+  Settings → Correlation, risk, auto-close → Auto-close review." through one helper,
+  `settingsPathText` in `settings-sections-meta.ts`, which builds the path from the
+  section's own title so a later rename cannot leave a pointer behind. The arrows replace
+  the commas because the title now has commas of its own.
 - Files: `webui/src/soc/pages/settings/settings-sections-meta.ts`,
   `webui/src/soc/pages/settings/detection.tsx`,
   `webui/src/soc/pages/effectiveness/AutoCloseReviewModule.tsx`,
+  `webui/src/soc/pages/CaseManager.tsx` (the Review lane sentence),
   `backend/app/knowledge/{console_map,app_docs,manifest}.json`, and the docs that named the
   section: `docs/administration/settings.md`, `docs/automation/auto-close-review.md`,
   `docs/automation/index.md`, `docs/reference/configuration.md`, `docs/TROUBLESHOOTING.md`,
@@ -193,8 +237,11 @@ widths), light and dark.
   the registry derivation), the Settings and effectiveness suites, and
   `scripts/build_app_knowledge.py --check` (1,151 chunks, current) and
   `scripts/check_docs.py` (91 pages); backend `test_app_knowledge.py`,
-  `test_chat_tools_knowledge.py` and `test_chat_contracts.py` pass (371). Screens:
-  `before-settings-detection-*`, `after13-settings-detection-*`.
+  `test_chat_tools_knowledge.py` and `test_chat_contracts.py` pass (371). Review fixes:
+  the Case Manager Review lane and the Effectiveness module tests pin the new sentence;
+  the console map and the corpus were regenerated again. Screens:
+  `before-settings-detection-*`, `after13-settings-detection-*` and
+  `uix-final/r5-settings-section-{light,dark}-1440.png` (the rail label whole).
 
 ## Item 20: the sign-in demo hint button said only "Use"
 
@@ -259,22 +306,39 @@ widths), light and dark.
   (the links by their new names). Screens: the sweep's `overview-1440-light-full.png`
   (before), `after17-overview-links-*` and `after17-overview-link-hover-*`.
 
+## Review findings
+
+The package review reported five findings; all five were confirmed and fixed in one
+follow-up commit (details under each item above):
+
+- UIX-R1 (major, item 13): the Case Manager's Review lane still pointed at "Detection".
+  Both review-off sentences now name the section through `settingsPathText`.
+- UIX-R2 (minor, item 2): reopening the palette after a jump left Enter on a row kept from
+  before. The selection now starts afresh on each opening.
+- UIX-R3 (minor, item 10): the number's prefix hid even when the trailing digits were a
+  date or restarted. It now hides only when every numbered row shares it.
+- UIX-R4 (minor, item 8): False positive had two colours on the Metrics page. It is `info`
+  in both donuts, and Undetermined moved off the grey beside it.
+- UIX-R5 (minor, item 13): the section title left out Correlation. It is now
+  "Correlation, risk, auto-close", which fits the rail.
+
 ## Gates on the final tree
 
-Run in the package worktree on the tree after the last commit:
+Run in the package worktree on the tree after the review-fix commit:
 
-- `npm run test:strict`: 10,283 passed, 1 skipped, 817 files, no stderr (the strict
-  contract's own 5 checks pass).
+- `npm run test:strict`: 10,287 passed, 1 skipped, 817 files, no stderr (the strict
+  contract's own 5 checks pass); the review fixes add 4 tests to the first version's 10,283.
 - `npx tsc --noEmit -p .` clean; `npm run lint` 0 errors, 0 warnings; `npm run check:types`
   no drift.
 - `npm run gates`: token existence (37 tokens), contrast (222 axes in both themes, 4 more
   than before: the highlighted menu row pairs), no new arbitrary text sizes or raw hex, CVD
-  (the chart ramp, the semantic axes and the new disposition set), login accents (365
-  composites).
-- `npm run build:app` clean; entry chunk 318,867 B, inside the 318,986 B budget
+  (the chart ramp, the semantic axes and the disposition set, now with `info` and
+  `chart-7`), login accents (365 composites).
+- `npm run build:app` clean; entry chunk 318,865 B, inside the 318,986 B budget
   (`PRE_REVAMP_ENTRY_BYTES` 317,962 B plus 1,024 B) and under the 400,000 B ceiling;
-  `bundle-first-paint` 33 of 33 on the built `dist/`. The base was 318,805 B, so the
-  package adds 62 B to the entry (the menu rule's class name and the sign-in label).
+  `bundle-first-paint` 33 of 33 on the built `dist/` (`REQUIRE_DIST_BUILD=1`). The base was
+  318,805 B, so the package adds 60 B to the entry (the menu rule's class name and the
+  sign-in label); the review fixes touch only lazy chunks.
 - `scripts/check_docs.py` (91 public pages) and `scripts/build_app_knowledge.py --check`
   (1,151 chunks, current) pass; backend `test_app_knowledge.py`,
   `test_chat_tools_knowledge.py` and `test_chat_contracts.py` pass (371).
@@ -290,6 +354,10 @@ Run in the package worktree on the tree after the last commit:
 - Metrics' "Open Cost" and the other Analytics router links (`RouteTextLink`) stay plain
   text links without the panel-link arrow; moving them to `PANEL_LINK_CLASS` is a small
   follow-up across the Analytics pages.
-- In light, False positive (`chart-1`) and Benign (`chart-5`) are both blues; they are far
-  enough apart for the CVD gate (and the legend names them), but a reader may still group
-  them at a glance.
+- A case hit opened from the palette is remembered as a Recent row that opens the Cases
+  list, not that case (`pushRecent` stores the page `cases` without the case id). It was
+  there before this package; the reopened palette now selects that row first, so the
+  shortcut is one Enter away but lands on the list.
+- In dark, Undetermined (`chart-7`, sand) is a warm yellow like Needs human (`warning`) in
+  the Verdict mix donut beside it. They are different labels in different charts, both
+  named in their legends, and the two outcomes are close in meaning (no decision yet).

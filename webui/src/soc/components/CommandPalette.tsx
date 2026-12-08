@@ -18,7 +18,8 @@
  * starts with, or has a word starting with the query lead under "Go to page", and when
  * the remote case and source hits arrive (they render above the local rows cmdk had
  * already selected) the selection moves back to the first row, unless the person has
- * already moved it with the keyboard or the pointer.
+ * already moved it with the keyboard or the pointer. Each opening starts on the first row
+ * too, never on the row a previous jump left selected.
  *
  * SECURITY (#9): every case/source title, entity value and source name returned by
  * the search API is operator-/log-derived UNTRUSTED data — it is rendered here as
@@ -187,15 +188,22 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
   // cmdk's selection, controlled so the palette can move it back to the first row when
   // remote hits arrive above it (what Enter opens must be the row on top).
   const [selected, setSelected] = React.useState('');
-  const listRef = React.useRef<HTMLDivElement>(null);
+  // The list element, held in state so the first-row effect below runs again once the
+  // dialog's portal has mounted it (it is not there yet in the render where `open` flips).
+  const [listEl, setListEl] = React.useState<HTMLDivElement | null>(null);
   // True once the person moved the selection (keys or pointer) since the query changed.
   const chosenRef = React.useRef(false);
   React.useEffect(() => {
     chosenRef.current = false;
   }, [query]);
 
-  // Refresh the recents list each time the palette opens; clear the query on close.
+  // Refresh the recents list each time the palette opens; clear the query on close. The
+  // selection starts afresh both ways: cmdk re-selects a row of the closing list when the
+  // query clears, and a value kept from the last jump would otherwise stay selected below
+  // the refreshed Recent rows when the palette opens again.
   React.useEffect(() => {
+    setSelected('');
+    chosenRef.current = false;
     if (open) {
       setRecents(loadRecents());
     } else {
@@ -233,16 +241,18 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
   // Remote hits render ABOVE the local rows cmdk selected when the query changed, so a
   // query such as "case" or a case number left Enter on a row below (often off screen).
   // Once they arrive, select the first row again and keep it in view, unless the person
-  // already chose a row. Layout effect: the new rows are registered with cmdk by now
-  // (children's layout effects run first) and the move lands before paint.
+  // already chose a row. The same holds when the palette opens (once its list has
+  // mounted) and when the Recent rows load above the rest. Layout effect: the new rows
+  // are registered with cmdk by now (children's layout effects run first) and the move
+  // lands before paint.
   React.useLayoutEffect(() => {
-    if (!open || chosenRef.current) return;
-    const first = listRef.current?.querySelector<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])');
+    if (!open || !listEl || chosenRef.current) return;
+    const first = listEl.querySelector<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])');
     const value = first?.getAttribute('data-value');
     if (!first || !value) return;
     setSelected(value);
     first.scrollIntoView?.({ block: 'nearest' });
-  }, [results, open]);
+  }, [results, recents, open, listEl]);
 
   // Navigate + record the jump + close. Settings-section nav ids are valid PageIds. A
   // page jump is remembered by the page's navigation name; an `item` jump (a source)
@@ -419,7 +429,7 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
             autoFocus
           />
           <CommandList
-            ref={listRef}
+            ref={setListEl}
             className="max-h-[min(60dvh,420px)]"
             onPointerMove={() => {
               chosenRef.current = true;

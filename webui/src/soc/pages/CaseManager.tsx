@@ -74,6 +74,7 @@ import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import type { AutoCloseReviewSummary } from '@/lib/types-reviews';
+import { settingsPathText } from '@/soc/pages/settings/settings-sections-meta';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errorMessage';
 import { DASH, humanizeAge, humanizeToken } from '@/lib/format';
@@ -235,7 +236,8 @@ const REVIEW_EMPTY_TITLE: Readonly<Record<QueueReview, string>> = {
 };
 export const REVIEW_EMPTY_DESCRIPTION =
   'A small random sample of the cases the AI agent closes waits here for a person to classify.';
-export const REVIEW_OFF_DESCRIPTION = 'Auto-close review is off. Turn it on in Settings, under Detection.';
+/** Built from the Settings section's own title, so a rename cannot leave it pointing nowhere. */
+export const REVIEW_OFF_DESCRIPTION = `Auto-close review is off. Turn it on in ${settingsPathText('detection', 'Auto-close review')}.`;
 
 type Density = 'comfortable' | 'compact';
 type ConfirmableBulkAction = 'acknowledge' | 'reinvestigate';
@@ -411,22 +413,48 @@ export const RUN_MARK_OUTCOME = 'hidden @[30rem]/queue:inline-flex';
 /**
  * The case number's prefix ("CASE-", "SOC-2026-") shows from a 26rem queue only (Round 18,
  * UI/UX item 10). At the 340px default queue the full number left the status words about
- * 40px, so "Investigating" and "Escalated" were cut on almost every row; the sequence
- * ("000046") is what tells two rows apart, so it never gives way, and the full number stays
- * in the row's accessible name, its hover title and the case header.
+ * 40px, so "Investigating" and "Escalated" were cut on almost every row. The trailing
+ * digits never give way, and the full number stays in the row's accessible name, its hover
+ * title and the case header. The prefix hides only when every numbered row in the queue
+ * shares it (`sharedCaseNumberPrefix`), so the digits left on screen still tell the rows
+ * apart; otherwise each row keeps its whole number.
  */
 export const CASE_NUMBER_PREFIX = 'hidden @[26rem]/queue:inline';
 
 /**
- * A case number split into the prefix that may give way and the sequence that never does:
- * everything up to the trailing digits, then the digits. `null` when the number does not
- * end in digits after a prefix (a custom template, or the internal id a case without a
- * number falls back to), which then keeps its middle-ellipsised form.
+ * A case number split into everything up to its trailing digits and those digits. `null`
+ * when the number does not end in digits after a prefix (a custom template, or the
+ * internal id a case without a number falls back to), which then keeps its
+ * middle-ellipsised form.
  */
 export function splitCaseNumber(caseNumber: string): { prefix: string; sequence: string } | null {
   const match = /^(.*\D)(\d+)$/.exec(caseNumber.trim());
   if (!match) return null;
   return { prefix: match[1], sequence: match[2] };
+}
+
+/**
+ * The prefix the queue may hide below a 26rem queue (Round 18, UI/UX item 10), or `null`
+ * to keep every number whole. Settings, Cases lets a template put the date after the
+ * sequence ("CASE-00046-26") or reset the sequence each year or quarter ("CASE-2025-0046"
+ * and "CASE-2026-0046"), and a changed prefix starts a new sequence, so the trailing digits
+ * are not always the part that tells two cases apart. The prefix hides only when at least
+ * two rows have a number, every one of them splits, and all share the same prefix: then
+ * two rows with different numbers always differ in the digits left on screen. Rows without
+ * a number (their internal id) are not counted; they keep their own form.
+ */
+export function sharedCaseNumberPrefix(caseNumbers: readonly string[]): string | null {
+  let shared: string | null = null;
+  let count = 0;
+  for (const raw of caseNumbers) {
+    if (!raw.trim()) continue;
+    const parts = splitCaseNumber(raw);
+    if (!parts) return null;
+    if (shared === null) shared = parts.prefix;
+    else if (parts.prefix !== shared) return null;
+    count += 1;
+  }
+  return count >= 2 ? shared : null;
 }
 
 interface RowJobState {
@@ -472,6 +500,8 @@ const QueueRow: React.FC<{
   /** Keep the checkbox in the slot (a selection, a running bulk job, a touch screen). */
   revealCheckbox?: boolean;
   selectionDisabled: boolean;
+  /** Every numbered row in the queue shares the number's prefix, so it may give way. */
+  splitNumber?: boolean;
   job: RowJobState | null;
   registerButton: (id: string, el: HTMLButtonElement | null) => void;
   onOpen: () => void;
@@ -487,6 +517,7 @@ const QueueRow: React.FC<{
   selectable = true,
   revealCheckbox = false,
   selectionDisabled,
+  splitNumber = false,
   job,
   registerButton,
   onOpen,
@@ -496,8 +527,9 @@ const QueueRow: React.FC<{
 }) => {
   const severity = caseSeverity(item);
   const displayId = caseDisplayId(item);
-  // Only a real case number splits; the internal id a case without one falls back to does not.
-  const numberParts = (item.case_number || '').trim() ? splitCaseNumber(displayId) : null;
+  // Only a real case number splits, and only when the queue's numbers share the prefix;
+  // the internal id a case without a number falls back to never does.
+  const numberParts = splitNumber && (item.case_number || '').trim() ? splitCaseNumber(displayId) : null;
   const title = caseTitle(item);
   const fact = primaryFact(item);
   const risk = riskValue(item.risk_score);
@@ -721,8 +753,9 @@ const QueueRow: React.FC<{
                   it is the row's state, and it truncates only when nothing else can give. */}
               {showOutcome ? outcomeNode : statusNode}
               <MetaDot />
-              {/* The case number never truncates: its prefix gives way below a 26rem queue
-                  and the sequence stays (a number without one keeps middleEllipsis). */}
+              {/* The case number never truncates: a prefix every row shares gives way below
+                  a 26rem queue and the trailing digits stay (otherwise the number is whole,
+                  and a number without trailing digits keeps middleEllipsis). */}
               <span data-testid="case-queue-id" className="shrink-0 whitespace-nowrap font-mono" title={displayId}>
                 {numberParts ? (
                   <>
@@ -1304,6 +1337,12 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   );
   const visibleRef = React.useRef(visibleCases);
   visibleRef.current = visibleCases;
+  // Read over every loaded row (not only the rows the search being typed leaves), so the
+  // numbers do not change form with each keystroke.
+  const splitNumbers = React.useMemo(
+    () => sharedCaseNumberPrefix(rows.map((row) => row.case_number || '')) !== null,
+    [rows],
+  );
   const rowsById = React.useMemo(() => new Map(rows.map((row) => [row.case_id, row])), [rows]);
 
   const position = React.useMemo(() => {
@@ -3236,6 +3275,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                   selectable={canBulk}
                                   revealCheckbox={revealCheckboxes}
                                   selectionDisabled={bulkBusy}
+                                  splitNumber={splitNumbers}
                                   job={rowJob(item.case_id)}
                                   registerButton={registerButton}
                                   onOpen={() => selectCase(item.case_id)}

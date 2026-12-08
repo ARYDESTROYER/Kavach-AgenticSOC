@@ -239,7 +239,8 @@ export function DemoModeSection() {
           </div>
 
           {/* Knobs: shared NumberField (+/- steppers, clamp-on-blur) + LabeledSlider,
-              matching Settings › Detection so the demo config uses the same primitives. */}
+              matching Settings › Correlation, risk, auto-close so the demo config uses the same
+              primitives. */}
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <NumberField
               label="History"

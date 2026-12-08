@@ -24,6 +24,7 @@ import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainWilson } from '@/lib/explain/stats';
+import { settingsPathText } from '@/soc/pages/settings/settings-sections-meta';
 import type { Explanation } from '@/lib/explain/types';
 
 /**
@@ -103,7 +104,7 @@ export function AutoCloseReviewBody({ data }: { data: AutoCloseReviewMetrics }) 
     <div className="space-y-4">
       {!data.enabled ? (
         <p className="text-sm text-muted-foreground" data-testid="review-module-off">
-          Auto-close review is off. Turn it on in Settings, Risk & auto-close, Auto-close review.
+          Auto-close review is off. Turn it on in {settingsPathText('detection', 'Auto-close review')}.
         </p>
       ) : null}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">

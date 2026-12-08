@@ -619,15 +619,23 @@ describe('the disposition donut (Round 18, UI/UX item 8)', () => {
       Undetermined: colour('Undetermined'),
     };
     expect(colours).toEqual({
-      'False positive': 'hsl(var(--chart-1))',
+      'False positive': 'hsl(var(--info))',
       'True positive': 'hsl(var(--critical))',
       Suspicious: 'hsl(var(--high))',
       Benign: 'hsl(var(--chart-5))',
       Duplicate: 'hsl(var(--chart-4))',
-      Undetermined: 'hsl(var(--chart-8))',
+      Undetermined: 'hsl(var(--chart-7))',
     });
     // Four of the six were two near-identical greys; now no two slices share a colour.
     expect(new Set(Object.values(colours)).size).toBe(6);
+    // A label wears one colour on the page: False positive and True positive are the same
+    // colour here as in the Verdict mix donut beside it.
+    const verdict = within(await screen.findByRole('region', { name: 'Verdict mix' })).getAllByRole('listitem');
+    const verdictColour = (label: string) =>
+      ((verdict.find((li) => li.textContent?.startsWith(label)) as HTMLElement).querySelector('span[aria-hidden]') as HTMLElement)
+        .style.background;
+    expect(verdictColour('False positive')).toBe(colours['False positive']);
+    expect(verdictColour('True positive')).toBe(colours['True positive']);
     // Every slice is still named, with its count and share.
     expect(rows[0]).toHaveTextContent(/False positive\s*35\s*45%/);
   });

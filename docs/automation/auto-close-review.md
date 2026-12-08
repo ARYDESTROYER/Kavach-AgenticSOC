@@ -53,7 +53,8 @@ the person's classification for its own comparison.
 
 ## Settings
 
-Open **Settings → Risk & auto-close** and find **Auto-close review**, beside the auto-close bars.
+Open **Settings → Correlation, risk, auto-close** and find **Auto-close review**, beside the
+auto-close bars.
 Changing it needs `settings:manage`.
 
 | Setting | Default | Range |

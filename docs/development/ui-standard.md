@@ -596,7 +596,10 @@ its glyph (a queue that has an outcome of record shows that instead, see below) 
 display id. The status comes before the id and truncates only when nothing else can give
 (Round 18): the id never truncates, and below a 26rem queue a case number shows only its
 trailing sequence ("000046"; `splitCaseNumber`, `CASE_NUMBER_PREFIX`), with the full number
-in the row's accessible name and hover title. A status lozenge cut to "Investigat..." hides
+in the row's accessible name and hover title. The prefix hides only when every numbered row
+loaded in the queue shares it (`sharedCaseNumberPrefix`, at least two rows), so the digits
+left on screen still tell any two rows apart; a template with a date after the sequence, a
+yearly reset across years or a changed prefix keeps every number whole. A status lozenge cut to "Investigat..." hides
 the one word the row exists to show. A secondary fact that adds to the title stays in the row's
 accessible name. The word carries severity; a left rail only reinforces it (solid for
 critical and high, dashed for medium, none below). Hover, keyboard focus, selected (checked box and a
@@ -1705,7 +1708,9 @@ own page instead.
   names first), and when the remote case and source hits render above the local rows cmdk
   already selected, the palette moves its controlled selection back to the first row and
   keeps it in view, unless the person moved it with the keys or the pointer since the
-  query changed.
+  query changed. Each time the palette opens, the selection starts afresh on the first
+  row once the list and its Recent rows have rendered, never on a row kept from the
+  previous jump.
 - The top bar compacts by its OWN width (`@container/topbar`; the tiers are
   `TOP_BAR_TIERS` in `soc/AppShell.tsx`), never the viewport, because the rail decides
   its width as much as the window does. The current page name has priority: it never
@@ -2132,11 +2137,13 @@ between days and shows values no bucket had), each bucket marked as a point when
 
 A chart's slices are told apart by colour as well as by their legend (Round 18). Where a
 semantic palette maps two categories to one token, a categorical chart gives them distinct
-steps of the colour-blind-safe chart ramp instead: the Metrics disposition donut keeps True
-positive red and Suspicious orange and draws False positive, Benign, Duplicate and
-Undetermined as `chart-1`, `chart-5`, `chart-4` and the grey `chart-8`
-(`DISPOSITION_DONUT_TOKEN`), where the verdict palette had given them two near-identical
-greys. Each such mixed set is its own group in `gate-cvd.mjs` (`CATEGORICAL_SETS`), measured
+steps of the colour-blind-safe chart ramp instead, and a label keeps one colour across the
+charts on a page: the Metrics disposition donut keeps True positive red, Suspicious orange
+and False positive the blue-grey `info` (the Verdict mix donut beside it draws them the
+same) and draws Benign, Duplicate and Undetermined as `chart-5`, `chart-4` and the dark
+yellow `chart-7` (`DISPOSITION_DONUT_TOKEN`), where the verdict palette had given four of the
+six two near-identical greys. A neutral grey is not used beside `info`: the two read as one
+slice. Each such mixed set is its own group in `gate-cvd.mjs` (`CATEGORICAL_SETS`), measured
 apart under normal vision and the three dichromacies in both themes, and the legend still
 names every slice with its count and share.
 

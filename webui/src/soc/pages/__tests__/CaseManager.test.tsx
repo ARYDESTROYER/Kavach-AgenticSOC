@@ -14,6 +14,7 @@ import CaseManager, {
   paneShortcutLabel,
   paneShortcuts,
   responsiveQueueWidth,
+  sharedCaseNumberPrefix,
   splitCaseNumber,
 } from '../CaseManager';
 import { listPickableUsers } from '../CaseDetail.api';
@@ -995,6 +996,46 @@ describe('CaseManager', () => {
     // Nothing to split: all digits, no trailing digits.
     expect(splitCaseNumber('000046')).toBeNull();
     expect(splitCaseNumber('SOC-ALPHA')).toBeNull();
+  });
+
+  it('hides a number prefix only when every numbered row shares it, so the digits left still tell rows apart', () => {
+    // The default template, and a year template within one year: one shared prefix.
+    expect(sharedCaseNumberPrefix(['CASE-000046', 'CASE-000047', 'CASE-000101'])).toBe('CASE-');
+    expect(sharedCaseNumberPrefix(['CASE-2026-0091', 'CASE-2026-0092'])).toBe('CASE-2026-');
+    // A row without a number (its internal id) is not counted.
+    expect(sharedCaseNumberPrefix(['CASE-000046', '', '  ', 'CASE-000047'])).toBe('CASE-');
+    // A date field after the sequence ("{prefix}-{seq:05d}-{yy}"): the trailing digits are
+    // the year, the same on every row, so the numbers stay whole.
+    expect(sharedCaseNumberPrefix(['CASE-00046-26', 'CASE-00047-26'])).toBeNull();
+    // A yearly reset ("{prefix}-{year}-{seq:04d}"): the same sequence in two years.
+    expect(sharedCaseNumberPrefix(['CASE-2025-0046', 'CASE-2026-0046'])).toBeNull();
+    // A changed prefix starts a new sequence: "0046" twice.
+    expect(sharedCaseNumberPrefix(['CASE-0046', 'INC-0046'])).toBeNull();
+    // A number that does not split beside ones that do ("000046" and "CASE-000046").
+    expect(sharedCaseNumberPrefix(['000046', 'CASE-000046'])).toBeNull();
+    expect(sharedCaseNumberPrefix(['CASE-ALPHA', 'CASE-000046'])).toBeNull();
+    // One numbered row says nothing about what its trailing digits are.
+    expect(sharedCaseNumberPrefix(['CASE-00046-26'])).toBeNull();
+    expect(sharedCaseNumberPrefix(['CASE-000046', ''])).toBeNull();
+    expect(sharedCaseNumberPrefix([])).toBeNull();
+  });
+
+  it('keeps every number whole when the numbers in the queue do not share a prefix (a date after the sequence)', async () => {
+    const dated = [
+      { ...OPEN_CRITICAL, case_number: 'CASE-00046-26' },
+      { ...OPEN_HIGH, case_number: 'CASE-00047-26' },
+    ] as Case[];
+    mocks.listCases.mockImplementation(serve(dated));
+    render(<CaseManager />);
+    await screen.findByText('Suspicious S3 bucket exfiltration');
+    for (const item of dated) {
+      const row = document.querySelector(`[data-case-id="${item.case_id}"]`) as HTMLElement;
+      const id = within(row).getByTestId('case-queue-id');
+      // No prefix that gives way: the whole number is the text, not "26".
+      expect(within(id).queryByTestId('case-queue-id-prefix')).toBeNull();
+      expect(id).toHaveTextContent(new RegExp(`^${item.case_number}$`));
+      expect(id).toHaveAttribute('title', item.case_number);
+    }
   });
 
   it('keeps an internal id (a case without a number) whole: no prefix to hide', async () => {
@@ -2865,7 +2906,11 @@ describe('CaseManager', () => {
       mocks.routeOpts = { review: 'pending' } as never;
       render(<CaseManager />);
       expect(await screen.findByText('No reviews waiting')).toBeInTheDocument();
-      expect(await screen.findByText('Auto-close review is off. Turn it on in Settings, under Detection.')).toBeInTheDocument();
+      // It names the Settings section by its current title (it said "under Detection" after
+      // that section was renamed, beside the rule editor's "Detection & rules").
+      expect(
+        await screen.findByText('Auto-close review is off. Turn it on in Settings → Correlation, risk, auto-close → Auto-close review.'),
+      ).toBeInTheDocument();
       // The footer still leads to the completed reviews.
       await user.click(screen.getByRole('button', { name: 'Show completed reviews' }));
       expect(await screen.findByText('Reviewed backup job')).toBeInTheDocument();

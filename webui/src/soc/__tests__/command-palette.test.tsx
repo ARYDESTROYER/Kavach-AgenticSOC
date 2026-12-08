@@ -7,6 +7,7 @@
  * fully offline; every provider the palette consumes is supplied real (auth/prefs/
  * theme/demo/router) with mocked load-time api calls.
  */
+import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -409,5 +410,92 @@ describe('CommandPalette: Enter opens the first row on screen (Round 18, UI/UX i
     resolveSearch({ query: '000046', cases: [CASE], sources: [], nav: [] });
     await waitFor(() => expect(screen.getByText('Impossible travel for pnair')).toBeInTheDocument());
     expect(selected()?.getAttribute('data-value')).toBe(chosen);
+  });
+});
+
+describe('CommandPalette: reopening after a jump selects the first row (Round 18, UI/UX item 2)', () => {
+  beforeEach(() => {
+    searchMock.mockReset();
+    searchMock.mockResolvedValue({ query: '', cases: [], sources: [], nav: [] });
+    window.localStorage.clear();
+  });
+
+  const items = () => Array.from(document.querySelectorAll<HTMLElement>('[cmdk-item]'));
+  const selected = () => document.querySelector<HTMLElement>('[cmdk-item][data-selected="true"]');
+  const input = () => screen.findByPlaceholderText(/search cases, sources, settings/i);
+  const CASE = { type: 'case', id: 'case-046', case_number: 'CASE-000046', title: 'Impossible travel for pnair' };
+
+  /** The shell's wiring: a jump closes the palette, and Ctrl+K (here a button) opens it. */
+  function Harness({ onNavigate }: { onNavigate: (...args: unknown[]) => void }) {
+    const [open, setOpen] = React.useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Reopen palette
+        </button>
+        <CommandPalette open={open} onOpenChange={setOpen} onNavigate={onNavigate} />
+      </>
+    );
+  }
+
+  async function renderHarness() {
+    const onNavigate = vi.fn();
+    render(
+      <ThemeProvider>
+        <TooltipProvider>
+          <AuthProvider>
+            <PrefsProvider>
+              <DemoProvider>
+                <RouterProvider>
+                  <Harness onNavigate={onNavigate} />
+                </RouterProvider>
+              </DemoProvider>
+            </PrefsProvider>
+          </AuthProvider>
+        </TooltipProvider>
+      </ThemeProvider>,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[cmdk-item][data-value="action-search-chats"]')).toBeTruthy(),
+    );
+    return onNavigate;
+  }
+
+  async function reopen() {
+    await waitFor(() => expect(document.querySelector('[cmdk-root]')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen palette', hidden: true }));
+    await waitFor(() =>
+      expect(document.querySelector('[cmdk-item][data-value="action-search-chats"]')).toBeTruthy(),
+    );
+  }
+
+  it('after "appro" and Enter, the reopened palette selects the Recent Approvals row on top', async () => {
+    window.localStorage.setItem('tlsoc.cmdk.recents', JSON.stringify([{ page: 'chat', label: 'Workspace' }]));
+    const onNavigate = await renderHarness();
+    fireEvent.change(await input(), { target: { value: 'appro' } });
+    await waitFor(() => expect(items()[0].getAttribute('data-value')).toBe('nav-approvals'));
+    fireEvent.keyDown(await input(), { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith('approvals');
+
+    await reopen();
+    await waitFor(() => expect(items()[0].getAttribute('data-value')).toMatch(/^recent Approvals /));
+    await waitFor(() => expect(selected()).toBe(items()[0]));
+    fireEvent.keyDown(await input(), { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith('approvals');
+  });
+
+  it('after a case hit opens on Enter, the reopened palette selects the first row, not a row kept from before', async () => {
+    searchMock.mockResolvedValue({ query: '000046', cases: [CASE], sources: [], nav: [] });
+    const onNavigate = await renderHarness();
+    fireEvent.change(await input(), { target: { value: '000046' } });
+    await waitFor(() => expect(selected()).toHaveTextContent('Impossible travel for pnair'), { timeout: 2000 });
+    fireEvent.keyDown(await input(), { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith('cases', { caseId: 'case-046' });
+
+    await reopen();
+    await waitFor(() => expect(items()[0].getAttribute('data-value')).toMatch(/^recent Impossible travel for pnair /));
+    await waitFor(() => expect(selected()).toBe(items()[0]));
+    fireEvent.keyDown(await input(), { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith('cases');
   });
 });

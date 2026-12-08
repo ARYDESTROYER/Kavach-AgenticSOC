@@ -113,9 +113,11 @@ describe('design gate: the disposition donut stays in lockstep with its CVD grou
     expect(order.map((k) => `--${DISPOSITION_DONUT_TOKEN[k]}`)).toEqual(CATEGORICAL_SETS.disposition);
     // Six distinct colours: no two outcomes share a token any more.
     expect(new Set(Object.values(DISPOSITION_DONUT_TOKEN)).size).toBe(6);
-    // True positive and Suspicious keep their semantic hues.
+    // True positive, Suspicious and False positive keep their semantic hues (the Verdict
+    // mix donut beside it draws True positive and False positive in the same colours).
     expect(DISPOSITION_DONUT_TOKEN.true_positive).toBe('critical');
     expect(DISPOSITION_DONUT_TOKEN.suspicious).toBe('high');
+    expect(DISPOSITION_DONUT_TOKEN.false_positive).toBe('info');
   });
 });
 

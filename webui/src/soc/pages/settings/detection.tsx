@@ -128,7 +128,7 @@ export function DetectionSection({ prefs, update }: SecProps) {
   );
   const resetWeights = () => update({ risk_weights: { ...RISK_WEIGHT_DEFAULTS } });
   return (
-    <SettingsSection title="Risk & auto-close">
+    <SettingsSection title="Correlation, risk, auto-close">
       <SettingsGroup
         id="detection-correlation"
         title="Correlation"
