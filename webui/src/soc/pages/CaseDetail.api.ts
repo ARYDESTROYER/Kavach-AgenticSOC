@@ -18,7 +18,7 @@
  * case's status/verdict/disposition (the backend enforces this).
  */
 import { api } from '@/lib/api';
-import type { TraceSpanCostBasis, TraceSpanDetail } from '@/lib/types';
+import type { TraceSpanCostBasis, TraceSpanDetail, TriageRelatedCase } from '@/lib/types';
 
 /* ------------------------------------------------------------- triage chips -- */
 
@@ -99,6 +99,12 @@ export interface TriageResponse {
    */
   mitre?: Array<{ id: string; name?: string; tactics?: string[] }> | null;
   mitre_total?: number | null;
+  /**
+   * Round 18 (the visual case Summary): at most five related cases from the case store,
+   * correlation linked first, then the same entity. Read defensively
+   * (`casedetail/triageReads.ts` `readTriageRelated`).
+   */
+  related?: TriageRelatedCase[] | null;
 }
 
 /** GET /api/cases/{id}/triage — the four honest advisory chips. */

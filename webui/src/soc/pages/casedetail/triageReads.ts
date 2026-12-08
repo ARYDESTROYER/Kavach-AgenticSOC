@@ -12,7 +12,7 @@
  * caller to render as text (#9).
  */
 import type { AssetRangeReading, SlaClockWire, SlaReadingWire } from '@/lib/explain/builders';
-import type { Case, SlaPolicy } from '@/lib/types';
+import type { Case, SlaPolicy, TriageRelatedCase, TriageRelationship } from '@/lib/types';
 
 import { serverSlaReading, slaReading, type SlaReading } from './caseFacts';
 import type { FpPolicy } from './shared';
@@ -130,6 +130,41 @@ export function readTriageMitre(response: unknown): TriageMitre | null {
   }
   const total = num(record(response)?.mitre_total);
   return { techniques, total: Math.max(techniques.length, total !== undefined ? Math.floor(total) : 0) };
+}
+
+const RELATIONSHIPS: ReadonlySet<string> = new Set(['correlated', 'same_entity', 'same_rule']);
+
+/**
+ * The triage read's `related` (Round 18), or null when the read carries none (an older
+ * server, or a value of the wrong shape). Every entry needs a case id; the case itself and
+ * a repeated id are dropped; an unknown relationship token is dropped; at most five. Every
+ * string stays plain data for the caller to render as text (#9).
+ */
+export function readTriageRelated(response: unknown, selfId?: string | null): TriageRelatedCase[] | null {
+  const raw = record(response)?.related;
+  if (!Array.isArray(raw)) return null;
+  const out: TriageRelatedCase[] = [];
+  const seen = new Set<string>(selfId ? [selfId] : []);
+  for (const item of raw) {
+    const entry = record(item);
+    const id = typeof entry?.case_id === 'string' ? entry.case_id.trim() : '';
+    if (!entry || !id || seen.has(id)) continue;
+    seen.add(id);
+    const relationship = Array.isArray(entry.relationship)
+      ? (entry.relationship.filter((t): t is TriageRelationship => typeof t === 'string' && RELATIONSHIPS.has(t)))
+      : [];
+    out.push({
+      case_id: id,
+      case_number: str(entry.case_number)?.trim() ?? '',
+      title: str(entry.title)?.trim() ?? '',
+      verdict: str(entry.verdict),
+      status: str(entry.status),
+      created_at: str(entry.created_at),
+      relationship: [...new Set(relationship)],
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
 }
 
 /**
