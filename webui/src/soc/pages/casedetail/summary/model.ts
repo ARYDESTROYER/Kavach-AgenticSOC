@@ -1,13 +1,18 @@
 /**
- * The case Summary's pure rules (Round 17): which modules render and how wide, the AI
- * summary's lead, the Detection rows, the Decision's words and the short Timeline.
+ * The case Summary's pure rules (Round 17, redrawn in Round 18): which modules render and
+ * how wide, the AI summary's lead, the detection facts, the decision's words and the
+ * case's history in order.
  *
- * Moved here from the Round 16 Brief (`OverviewPanel` and `DecisionLane`) and narrowed to
- * what the Summary shows; one rule per fact, so the tests, the Summary and the docs agree.
+ * Round 18 (the visual Summary, package SUM) keeps the words and puts the pictures in
+ * their own pure models beside this one: `situation-model.ts` (the gate meter, the risk
+ * composition, the SLA clocks), `activity-model.ts` (the two lanes), `scope-model.ts`,
+ * `chain-model.ts` and `related-model.ts`. One rule per fact, so the tests, the Summary
+ * and the docs agree.
  *
  * Nothing here fetches, decides or mutates a case (#3). Every case-derived value is
  * returned as PLAIN DATA for the caller to render as a text node (#9).
  */
+import { recordedRiskInputs } from '@/lib/explain/risk';
 import type { Case, CaseRationale, Provenance } from '@/lib/types';
 
 import { isAutoClosedByAI } from '@/soc/components/badges';
@@ -92,6 +97,18 @@ export interface DetectionFacts {
   events: DetectionEvents | null;
 }
 
+/**
+ * The last event's time as recorded at scoring: the first event plus the span the risk
+ * score recorded (`risk_breakdown.inputs.span_seconds`), or null when either is missing.
+ * The Case has no `last_seen_millis` of its own, so a caller labels this "at scoring".
+ */
+export function lastSeenAtScoring(c: Case): number | null {
+  const first = epochField(c.first_seen_millis);
+  const span = recordedRiskInputs(c.risk_breakdown)?.span_seconds;
+  if (first === null || typeof span !== 'number' || !Number.isFinite(span) || span < 0) return null;
+  return first + Math.round(span * 1000);
+}
+
 /** A recorded number of the trigger, or null. */
 function triggerNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -158,13 +175,15 @@ export function detectionFacts(c: Case): DetectionFacts {
   // One rule for the count, the inspector's (`SignalProfile.caseEventCount`).
   const count = caseEventCount(c);
   const first = epochField(c.first_seen_millis) ?? epochField(c.detected_at);
-  const last = epochField(c.last_seen_millis);
+  // Round 18: the Case never carries `last_seen_millis` (only the cluster did), so the end
+  // of the span is the first event plus the span recorded at scoring, and says so.
+  const last = lastSeenAtScoring(c);
   let span = '';
   if (first !== null) {
     const dated = last !== null && utcDay(first) !== utcDay(last);
     span =
-      last !== null && last !== first
-        ? `${utcTime(first, dated).replace(/ UTC$/, '')} to ${utcTime(last, dated)}`
+      last !== null && last > first
+        ? `${utcTime(first, dated).replace(/ UTC$/, '')} to ${utcTime(last, dated)} (at scoring)`
         : `first seen ${utcTime(first, false)}`;
   }
   const events: DetectionEvents | null =
@@ -541,65 +560,145 @@ function pairs(list: number[]): Array<[number, number]> {
 
 /* --------------------------------------------------------------- modules -- */
 
-/** The Summary's modules, in their one DOM order. */
-export const SUMMARY_MODULE_ORDER = ['ai-summary', 'next-step', 'decision', 'detection', 'context', 'timeline'] as const;
+/** The Summary's modules, in their one DOM order (Round 18). */
+export const SUMMARY_MODULE_ORDER = [
+  'situation',
+  'ai-summary',
+  'response',
+  'attack-chain',
+  'activity',
+  'scope',
+  'related',
+] as const;
 export type SummaryModuleId = (typeof SUMMARY_MODULE_ORDER)[number];
 
-/** Which modules have something to say (a module with no data does not render). */
+/** How the Attack chain draws: none, compact chips (one or two tactics) or the full strip. */
+export type AttackChainForm = 'none' | 'compact' | 'full';
+
+/** Which modules have something to draw (a module with nothing to draw does not render). */
 export interface SummaryModuleInputs {
-  nextStep: boolean;
-  detection: boolean;
-  context: boolean;
-  timeline: boolean;
+  response: boolean;
+  attackChain: AttackChainForm;
+  activity: boolean;
+  scope: boolean;
+  related: boolean;
 }
 
-/** The modules that render, in order. The AI summary and the Decision always render. */
+/** The modules that render, in order. The Situation band and the AI summary always render. */
 export function summaryModules(input: SummaryModuleInputs): SummaryModuleId[] {
   return SUMMARY_MODULE_ORDER.filter((id) => {
-    if (id === 'next-step') return input.nextStep;
-    if (id === 'detection') return input.detection;
-    if (id === 'context') return input.context;
-    if (id === 'timeline') return input.timeline;
+    if (id === 'response') return input.response;
+    if (id === 'attack-chain') return input.attackChain !== 'none';
+    if (id === 'activity') return input.activity;
+    if (id === 'scope') return input.scope;
+    if (id === 'related') return input.related;
     return true;
   });
 }
 
-const TWO = '@[36rem]/summary:col-span-2';
-const THREE_ONE = '@[64rem]/summary:col-span-1';
-const THREE_TWO = '@[64rem]/summary:col-span-2';
-const THREE_ALL = '@[64rem]/summary:col-span-3';
+/** The span classes, each written out whole so Tailwind generates them. */
+const SPAN_TWO: Record<1 | 2, string> = { 1: '', 2: '@[36rem]/summary:col-span-2' };
+const SPAN_THREE: Record<1 | 2 | 3, string> = {
+  1: '@[64rem]/summary:col-span-1',
+  2: '@[64rem]/summary:col-span-2',
+  3: '@[64rem]/summary:col-span-3',
+};
+
+/** A module's preferred span at three columns and at two. */
+function preferred(
+  id: SummaryModuleId,
+  modules: readonly SummaryModuleId[],
+  chain: AttackChainForm,
+): { three: 1 | 2 | 3; two: 1 | 2 } {
+  switch (id) {
+    case 'ai-summary':
+      return { three: modules.includes('response') ? 2 : 3, two: 2 };
+    case 'response':
+      return { three: 1, two: 2 };
+    case 'attack-chain':
+      return chain === 'full' ? { three: 3, two: 2 } : { three: 1, two: 2 };
+    case 'activity':
+      return { three: 2, two: 2 };
+    case 'scope':
+      return { three: 1, two: 1 };
+    case 'related':
+      return { three: 3, two: 1 };
+    case 'situation':
+    default:
+      return { three: 3, two: 2 };
+  }
+}
 
 /**
- * The column span of each rendered module (Round 17 review: no wide, sparse bands; no hole
- * in any absence). Reading order and DOM order stay the module order.
- *
- *   - One column below a 36rem pane: every module takes the row.
- *   - Two columns (from 36rem): the AI summary and the Next step each take the row; the
- *     other modules pair up, and the last of an odd count takes the row.
- *   - Three columns (from 64rem): the AI summary takes two columns with the Next step
- *     beside it (the whole row when there is no next step). The other modules fill rows of
- *     three: one alone takes the row; two read narrow then wide; three sit side by side;
- *     four read narrow and wide, then wide and narrow (Decision beside a wide Detection,
- *     a wide Context beside the Timeline).
+ * Pack spans row by row over `columns`: a module that does not fit closes the row by
+ * widening the module before it, and the last module fills its row, so no cell is empty.
  */
-export function summarySpans(modules: readonly SummaryModuleId[]): Partial<Record<SummaryModuleId, string>> {
-  const out: Partial<Record<SummaryModuleId, string>> = {};
-  const next = modules.includes('next-step');
-  if (modules.includes('ai-summary')) out['ai-summary'] = next ? TWO : `${TWO} ${THREE_ALL}`;
-  if (next) out['next-step'] = `${TWO} ${THREE_ONE}`;
-  const cards = modules.filter((id) => id !== 'ai-summary' && id !== 'next-step');
-  const n = cards.length;
-  // Three columns: the span of each card by its place and the count.
-  const three: Record<number, readonly number[]> = { 1: [3], 2: [1, 2], 3: [1, 1, 1], 4: [1, 2, 2, 1] };
-  cards.forEach((id, i) => {
-    const classes: string[] = [];
-    const twoFill = n % 2 === 1 && i === n - 1;
-    if (twoFill) classes.push(TWO);
-    const span = three[n]?.[i] ?? 1;
-    if (span === 3) classes.push(THREE_ALL);
-    else if (span === 2) classes.push(THREE_TWO);
-    else if (twoFill) classes.push(THREE_ONE);
-    out[id] = classes.join(' ');
-  });
+function pack(ids: readonly SummaryModuleId[], want: (id: SummaryModuleId) => number, columns: number): Map<SummaryModuleId, number> {
+  const out = new Map<SummaryModuleId, number>();
+  let row: SummaryModuleId[] = [];
+  let used = 0;
+  const close = () => {
+    if (row.length && used < columns) {
+      const last = row[row.length - 1];
+      out.set(last, (out.get(last) ?? 1) + (columns - used));
+    }
+    row = [];
+    used = 0;
+  };
+  for (const id of ids) {
+    const span = Math.min(columns, Math.max(1, want(id)));
+    if (used + span > columns) close();
+    out.set(id, span);
+    row.push(id);
+    used += span;
+    if (used === columns) close();
+  }
+  close();
   return out;
 }
+
+/**
+ * The column span of each rendered module (Round 18). Reading order and DOM order stay the
+ * module order; the grid follows the case pane (`@container/summary`).
+ *
+ *   - One column below a 36rem pane: every module takes the row.
+ *   - Two columns (from 36rem): every module takes the row, except the Scope and the
+ *     Related cases, which sit side by side when both are there.
+ *   - Three columns (from 64rem): the Situation band takes the row; the AI summary takes
+ *     two columns with the Response beside it (the row when there is none); a full Attack
+ *     chain takes the row; the Activity takes two columns with the Scope beside it; the
+ *     Related cases take the row. With a compact Attack chain, the Activity spans two rows
+ *     and the chain and the Scope stack in the column beside it (`ACTIVITY_BLOCK`), so the
+ *     short chain never leaves a tall empty panel. Rows are packed so none has a hole.
+ */
+export function summarySpans(
+  modules: readonly SummaryModuleId[],
+  chain: AttackChainForm = 'compact',
+): Partial<Record<SummaryModuleId, string>> {
+  const block = chain === 'compact' && ACTIVITY_BLOCK.every((id) => modules.includes(id));
+  const three = pack(
+    block ? modules.filter((id) => !ACTIVITY_BLOCK.includes(id)) : modules,
+    (id) => preferred(id, modules, chain).three,
+    3,
+  );
+  const two = pack(modules, (id) => preferred(id, modules, chain).two, 2);
+  const out: Partial<Record<SummaryModuleId, string>> = {};
+  for (const id of modules) {
+    const w = (two.get(id) ?? 2) as 1 | 2;
+    if (block && ACTIVITY_BLOCK.includes(id)) {
+      out[id] = [SPAN_TWO[w], id === 'activity' ? ACTIVITY_BLOCK_SPAN : SPAN_THREE[1]].filter(Boolean).join(' ');
+      continue;
+    }
+    const t = (three.get(id) ?? 3) as 1 | 2 | 3;
+    out[id] = [SPAN_TWO[w], SPAN_THREE[t]].filter(Boolean).join(' ');
+  }
+  return out;
+}
+
+/**
+ * The three modules that form one block at three columns when the Attack chain is compact:
+ * the chain on top of the Scope in one column, the Activity two columns wide and two rows
+ * tall beside them (grid auto-placement puts the Scope under the chain).
+ */
+const ACTIVITY_BLOCK: readonly SummaryModuleId[] = ['attack-chain', 'activity', 'scope'];
+const ACTIVITY_BLOCK_SPAN = '@[64rem]/summary:col-span-2 @[64rem]/summary:row-span-2';

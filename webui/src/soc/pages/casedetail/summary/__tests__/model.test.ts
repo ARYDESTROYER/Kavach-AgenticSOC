@@ -1,8 +1,9 @@
 /**
- * The case Summary's pure rules (Round 17, `summary/model.ts`): the AI summary's lead, the
- * Detection rows, the Decision's words, the replaced close, the short Timeline, which
- * modules render and how wide. Ported from the Round 16 Brief's tests where the rule moved
- * unchanged (the lead, the auto-close reading, the decision title).
+ * The case Summary's pure rules (Round 17, `summary/model.ts`; Round 18): the AI summary's
+ * lead, the detection facts (the span ends at the span recorded at scoring, never a
+ * `last_seen_millis` the Case does not carry), the Decision's words, the replaced close,
+ * the case's history in order, which modules render and how wide (no hole at any width).
+ * Ported from the Round 16 Brief's tests where the rule moved unchanged.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -69,23 +70,41 @@ describe('detectionFacts (orchestrator D1: entity and events, no rule or source 
     expect(detectionFacts({ case_id: 'x', entity: { type: 'ip', value: '   ' } } as unknown as Case).entity).toBeNull();
   });
 
-  it('counts the events as the inspector does and spans the two recorded times', () => {
-    const facts = detectionFacts({
-      case_id: 'x',
-      member_event_keys: ['a', 'b', 'c'],
-      first_seen_millis: at('2026-11-03T04:21:00Z'),
-      last_seen_millis: at('2026-11-03T04:23:00Z'),
-    } as unknown as Case);
-    expect(facts.events).toEqual({ count: 3, countText: '3 events', span: '04:21 to 04:23 UTC' });
-    // Two days: each time carries its date.
-    expect(
-      detectionFacts({
+  it('counts the events as the inspector does and spans the first event to the span recorded at scoring', () => {
+    // Round 18: the Case never carries `last_seen_millis` (the cluster did), so a stored
+    // one is ignored and the end is the first event plus `risk_breakdown.inputs.span_seconds`.
+    const scored = (first: string, spanSeconds: number, extra: Record<string, unknown> = {}) =>
+      ({
         case_id: 'x',
-        member_event_ids: ['a'],
-        first_seen_millis: at('2026-11-03T23:59:00Z'),
-        last_seen_millis: at('2026-11-04T00:01:00Z'),
-      } as unknown as Case).events,
-    ).toEqual({ count: 1, countText: '1 event', span: '2026-11-03 23:59 to 2026-11-04 00:01 UTC' });
+        first_seen_millis: at(first),
+        last_seen_millis: at('2030-01-01T00:00:00Z'),
+        risk_breakdown: {
+          volume: 1,
+          velocity: 0,
+          reputation: 0,
+          diversity: 0,
+          asset_criticality: 0,
+          inputs: {
+            event_count: 3,
+            span_seconds: spanSeconds,
+            effective_window_seconds: spanSeconds,
+            rule_type_count: 1,
+            reputation_input: 0,
+            asset_value: 0,
+            total_weight: 1,
+            weights: { volume: 1, velocity: 0, reputation: 0, diversity: 0, asset_criticality: 0 },
+          },
+        },
+        ...extra,
+      }) as unknown as Case;
+    const facts = detectionFacts(scored('2026-11-03T04:21:00Z', 120, { member_event_keys: ['a', 'b', 'c'] }));
+    expect(facts.events).toEqual({ count: 3, countText: '3 events', span: '04:21 to 04:23 UTC (at scoring)' });
+    // Two days: each time carries its date.
+    expect(detectionFacts(scored('2026-11-03T23:59:00Z', 120, { member_event_ids: ['a'] })).events).toEqual({
+      count: 1,
+      countText: '1 event',
+      span: '2026-11-03 23:59 to 2026-11-04 00:01 UTC (at scoring)',
+    });
     // One time recorded: "first seen".
     expect(detectionFacts({ case_id: 'x', first_seen_millis: at('2026-11-03T04:21:00Z') } as unknown as Case).events).toEqual({
       count: 0,
@@ -420,77 +439,93 @@ describe('summaryTimeline', () => {
   });
 });
 
-describe('summaryModules and summarySpans', () => {
-  const all = { nextStep: true, detection: true, context: true, timeline: true };
+describe('summaryModules and summarySpans (Round 18)', () => {
+  const all = { response: true, attackChain: 'compact' as const, activity: true, scope: true, related: true };
 
-  it('keeps one fixed order and always renders the AI summary and the Decision', () => {
+  it('keeps one fixed order and always renders the Situation band and the AI summary', () => {
     expect(summaryModules(all)).toEqual([...SUMMARY_MODULE_ORDER]);
-    expect(summaryModules({ nextStep: false, detection: false, context: false, timeline: false })).toEqual(['ai-summary', 'decision']);
+    expect(SUMMARY_MODULE_ORDER).toEqual(['situation', 'ai-summary', 'response', 'attack-chain', 'activity', 'scope', 'related']);
+    expect(summaryModules({ response: false, attackChain: 'none', activity: false, scope: false, related: false })).toEqual([
+      'situation',
+      'ai-summary',
+    ]);
   });
 
-  /** Lay the modules on an n-column grid and return each row's filled cell count. */
-  function rows(modules: SummaryModuleId[], cols: 2 | 3): number[] {
-    const spans = summarySpans(modules);
-    const span = (id: SummaryModuleId) => {
-      const cls = (spans[id] || '').split(' ');
-      const prefix = cols === 2 ? '@[36rem]/summary:' : '@[64rem]/summary:';
-      let n = 1;
-      // A narrower query applies at a wider pane too, unless the wider one overrides it.
-      for (const c of cls) if (c.startsWith('@[36rem]/summary:col-span-')) n = Number(c.split('-').pop());
-      if (cols === 3) for (const c of cls) if (c.startsWith(`${prefix}col-span-`)) n = Number(c.split('-').pop());
-      return Math.min(n, cols);
-    };
-    const out: number[] = [];
-    let row = 0;
-    for (const id of modules) {
-      const w = span(id);
-      if (row + w > cols) {
-        out.push(row);
-        row = 0;
-      }
-      row += w;
-      if (row === cols) {
-        out.push(row);
-        row = 0;
-      }
-    }
-    if (row) out.push(row);
-    return out;
+  /** The span a module takes at `cols` columns, and whether it spans two rows. */
+  function spanOf(spans: Partial<Record<SummaryModuleId, string>>, id: SummaryModuleId, cols: 1 | 2 | 3): { w: number; tall: boolean } {
+    const cls = (spans[id] || '').split(' ');
+    let w = 1;
+    if (cols >= 2) for (const c of cls) if (c.startsWith('@[36rem]/summary:col-span-')) w = Number(c.split('-').pop());
+    if (cols === 3) for (const c of cls) if (c.startsWith('@[64rem]/summary:col-span-')) w = Number(c.split('-').pop());
+    return { w: Math.min(w, cols), tall: cols === 3 && cls.includes('@[64rem]/summary:row-span-2') };
   }
 
-  it('leaves no empty cell in any absence, at two and at three columns', () => {
-    const flags = ['nextStep', 'detection', 'context', 'timeline'] as const;
+  /** Place the modules on a `cols`-column grid as CSS auto-placement does; return the holes. */
+  function holes(modules: SummaryModuleId[], chain: 'none' | 'compact' | 'full', cols: 1 | 2 | 3): number {
+    const spans = summarySpans(modules, chain);
+    const grid: boolean[][] = [];
+    const free = (r: number, c: number) => !(grid[r]?.[c] ?? false);
+    let cursorR = 0;
+    let cursorC = 0;
+    for (const id of modules) {
+      const { w, tall } = spanOf(spans, id, cols);
+      const h = tall ? 2 : 1;
+      for (;;) {
+        if (cursorC + w > cols) {
+          cursorR += 1;
+          cursorC = 0;
+        }
+        let fits = true;
+        for (let r = cursorR; r < cursorR + h; r += 1) for (let c = cursorC; c < cursorC + w; c += 1) if (!free(r, c)) fits = false;
+        if (fits) break;
+        cursorC += 1;
+      }
+      for (let r = cursorR; r < cursorR + h; r += 1) {
+        grid[r] = grid[r] ?? [];
+        for (let c = cursorC; c < cursorC + w; c += 1) grid[r][c] = true;
+      }
+      cursorC += w;
+    }
+    let empty = 0;
+    for (const row of grid) for (let c = 0; c < cols; c += 1) if (!row?.[c]) empty += 1;
+    return empty;
+  }
+
+  it('leaves no empty cell in any absence, at one, two and three columns', () => {
     for (let mask = 0; mask < 16; mask += 1) {
-      const input = Object.fromEntries(flags.map((f, i) => [f, Boolean(mask & (1 << i))])) as typeof all;
-      const modules = summaryModules(input);
-      for (const cols of [2, 3] as const) {
-        expect(rows(modules, cols).every((filled) => filled === cols), `${JSON.stringify(input)} at ${cols} columns`).toBe(true);
+      for (const chain of ['none', 'compact', 'full'] as const) {
+        const input = {
+          response: Boolean(mask & 1),
+          attackChain: chain,
+          activity: Boolean(mask & 2),
+          scope: Boolean(mask & 4),
+          related: Boolean(mask & 8),
+        };
+        const modules = summaryModules(input);
+        for (const cols of [1, 2, 3] as const) {
+          expect(holes(modules, chain, cols), `${JSON.stringify(input)} at ${cols} columns`).toBe(0);
+        }
       }
     }
   });
 
-  it('puts the Next step beside the AI summary at three columns, and leaves no wide sparse band', () => {
-    const spans = summarySpans(summaryModules(all));
-    // Two columns: each takes the row. Three: the hero two columns, the Next step one.
-    expect(spans['ai-summary']).toBe('@[36rem]/summary:col-span-2');
-    expect(spans['next-step']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
-    // Four cards: two rows of two at two columns; at three, narrow and wide, then wide
-    // and narrow (Decision beside a wide Detection, a wide Context beside the Timeline).
-    expect(spans.decision).toBe('');
-    expect(spans.detection).toBe('@[64rem]/summary:col-span-2');
-    expect(spans.context).toBe('@[64rem]/summary:col-span-2');
-    expect(spans.timeline).toBe('');
-    // No module but the hero (without a next step) or a lone card spans all three columns.
-    for (let mask = 0; mask < 16; mask += 1) {
-      const flags = ['nextStep', 'detection', 'context', 'timeline'] as const;
-      const input = Object.fromEntries(flags.map((f, i) => [f, Boolean(mask & (1 << i))])) as typeof all;
-      const modules = summaryModules(input);
-      const cards = modules.filter((id) => id !== 'ai-summary' && id !== 'next-step');
-      const s = summarySpans(modules);
-      for (const id of cards) {
-        if ((s[id] || '').includes('@[64rem]/summary:col-span-3')) expect(cards).toHaveLength(1);
-      }
-      expect((s['ai-summary'] || '').includes('@[64rem]/summary:col-span-3')).toBe(!input.nextStep);
-    }
+  it('puts the Response beside the AI summary, and stacks a compact chain over the Scope beside a tall Activity', () => {
+    const spans = summarySpans(summaryModules(all), 'compact');
+    expect(spans.situation).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
+    expect(spans['ai-summary']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2');
+    expect(spans.response).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
+    expect(spans['attack-chain']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
+    expect(spans.activity).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2 @[64rem]/summary:row-span-2');
+    expect(spans.scope).toBe('@[64rem]/summary:col-span-1');
+    // Two columns: the Scope beside the Related cases; three: the Related cases take the row.
+    expect(spans.related).toBe('@[64rem]/summary:col-span-3');
+  });
+
+  it('gives a full Attack chain the row, the Activity two columns beside the Scope, and the hero the row without a runbook', () => {
+    const spans = summarySpans(summaryModules({ ...all, response: false, attackChain: 'full' }), 'full');
+    expect(spans['ai-summary']).toContain('@[64rem]/summary:col-span-3');
+    expect(spans['attack-chain']).toContain('@[64rem]/summary:col-span-3');
+    expect(spans.activity).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2');
+    expect(spans.scope).toBe('@[64rem]/summary:col-span-1');
   });
 });

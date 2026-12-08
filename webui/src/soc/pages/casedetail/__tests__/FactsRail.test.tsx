@@ -378,14 +378,11 @@ describe('FactsRail', () => {
     expect(screen.queryByTestId('facts-auto-close-bar')).toBeNull();
   });
 
-  it('keeps the risk factors one click away behind a disclosure', () => {
+  it('keeps the Signal a digest: the Summary draws the risk factors, so the rail has no disclosure (D3)', () => {
     renderRail({ ...FULL, risk_breakdown: { volume: 40, velocity: 10 } } as unknown as Case);
-    const toggle = screen.getByRole('button', { name: 'Show risk factors' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /risk factors/i })).toBeNull();
     expect(screen.queryByTestId('risk-factor-grid')).toBeNull();
-    fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: 'Hide risk factors' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('risk-factor-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('case-signal-profile')).toBeInTheDocument();
   });
 
   it('carries the tags, the campaign, the case number with Ask AI and the Sample mark', () => {

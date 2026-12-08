@@ -1,31 +1,34 @@
 /**
- * CaseDetail: the Summary tab, id `overview` (Round 17; the Round 16 Brief and the Round 15
- * Overview before it). The operator asked for a calm, premium overview in the manner of
- * Microsoft Sentinel's incident Overview and Cortex XSIAM's case overview: one headline,
- * then a small grid of modules on panels, each with the same frame and one quiet link to
- * the tab that holds all of it. Details are shelved in the other tabs and in two sheets.
+ * CaseDetail: the Summary tab, id `overview` (Round 17; redrawn in Round 18 as a visual
+ * incident overview). The operator said the Round 17 Summary "is just text": it held no
+ * data graphic and half of a wide pane was empty. Round 18 draws it in the manner of
+ * Microsoft Sentinel, Defender XDR, Cortex XSIAM and CrowdStrike Falcon: a band of three
+ * instruments, the AI's reading as the one block of prose, and one data graphic in every
+ * other module, on recorded data only.
  *
  * Top to bottom, in one fixed DOM order (reading, tab and screen reader order agree):
  *
  *   NOTICES       a pending auto-close review sample and an investigation error, when
  *                 present, full width and outside the grid;
- *   AI SUMMARY    the hero: the model's reading (G17) and the recommended action;
- *   NEXT STEP     the runbook's next required step on an open case;
- *   DECISION      what settled the case, by the code or a person; "View record" opens the
- *                 Decision record (policy inputs and automation) beside the case;
- *   DETECTION     the trigger sentence, the primary entity and the events;
- *   CONTEXT       the MITRE techniques and the related cases, when any;
- *   TIMELINE      the case's story in five rows; "How this case was built" opens beside it.
+ *   SITUATION     the verdict and confidence against the auto-close bar of today's policy
+ *                 (and who settled the case), the risk composition, the SLA clock (D5);
+ *   AI SUMMARY    the model's reading (G17), the recommended action, the logs it queried and
+ *                 its key findings;
+ *   RESPONSE      the runbook run as a phase strip, and its next step on an open case;
+ *   ATTACK CHAIN  the MITRE techniques on the tactics in kill-chain order;
+ *   ACTIVITY      the detection window and the case clock, two lanes with their own scales;
+ *   SCOPE         the values the case's events name, with counts;
+ *   RELATED       the related cases (the triage read) and the campaign.
  *
  * The grid follows the case pane, never the viewport (`@container/summary`): one column
- * below 36rem, two from 36rem, three from 64rem; the hero and the next step take a whole
- * row and the last module of an unfinished row fills it (`summarySpans`). A module with no
- * data does not render.
+ * below 36rem, two from 36rem, three from 64rem; rows are packed so none has a hole
+ * (`summarySpans`). A module with nothing to draw does not render.
  *
- * One home per fact: the Summary never restates the header's meta strip (severity, status
- * or outcome, risk, AI verdict and confidence, owner, SLA). It makes no request of its own:
- * MITRE names come on the triage read the header makes; the trace and the stages load only
- * when their sheets open.
+ * One home per fact, amended (D1): the header keeps the current values as chips; the
+ * Summary draws the instrument behind them. Its one read of its own is the case's events,
+ * after first paint, for a viewer who holds `sources:read` (D2, `useSummaryEvents`); it
+ * never reads the threat context (enrichment). MITRE names and related cases ride on the
+ * triage read; the trace and the stages load only when their sheets open.
  *
  * SECURITY (#9): every case-derived value renders as a text node or inside InlineCode. #3:
  * read only; it never decides or mutates the case.
@@ -33,24 +36,34 @@
 import * as React from 'react';
 import { AlertTriangle, ClipboardCheck } from 'lucide-react';
 
-import type { Case, CaseRationale, InvestigationView } from '@/lib/types';
+import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
+import type { Case, CaseRationale, InvestigationView, TriageRelatedCase } from '@/lib/types';
 import type { RunbookRun } from '@/lib/types-runbooks';
 
 import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 
 import { isTerminalStatus } from '@/soc/components/outcome';
 import type { CaseTab } from '@/soc/case-tabs';
+import type { Campaign } from '@/soc/pages/Campaigns.api';
+import type { TriageChips } from '@/soc/pages/CaseDetail.api';
 
 import { REVIEW_BAND_TEXT } from '../review/review-plan';
 import { CASE_MANAGER_PANEL_PADDING, type FpPolicy } from '../shared';
+import { caseEventCount } from '../SignalProfile';
 import type { TriageMitre } from '../triageReads';
+import { ActivityModule, hasActivity } from './ActivityModule';
 import { AiSummaryModule } from './AiSummaryModule';
-import { ContextModule, hasContext } from './ContextModule';
-import { DecisionModule } from './DecisionModule';
-import { DetectionModule, hasDetection } from './DetectionModule';
+import { AttackChainModule } from './AttackChainModule';
+import { chainReading } from './chain-model';
 import { summaryModules, summarySpans } from './model';
-import { hasNextStep, NextStepModule } from './NextStepModule';
-import { hasTimeline, TimelineModule } from './TimelineModule';
+import { useMinuteNow } from './parts';
+import { relatedReading } from './related-model';
+import { RelatedModule } from './RelatedModule';
+import { ResponseModule } from './ResponseModule';
+import { scopeReading } from './scope-model';
+import { ScopeModule } from './ScopeModule';
+import { SituationBand } from './SituationBand';
+import { useSummaryEvents } from './useSummaryEvents';
 
 export interface SummaryPanelProps {
   c: Case;
@@ -62,16 +75,34 @@ export interface SummaryPanelProps {
   onOpenSection?: (tab: CaseTab, section: string) => void;
   /** A pending auto-close review sample: the Summary's first notice says why it is here. */
   reviewPending?: boolean;
-  /** The runbook run whose next step the Summary shows (an open case with a run). */
+  /** The runbook run the Response module draws. */
   runbookRun?: RunbookRun | null;
   /** Open the Response tab, on a step when one is named. */
   onOpenRunbook?: (stepId: string | null) => void;
-  /** The auto-close entry for the case's verdict (B27). */
+  /** The auto-close entry for the case's verdict (B27): today's policy. */
   policy?: FpPolicy;
   /** The triage read's MITRE techniques (Round 17); null until it arrives. */
   triageMitre?: TriageMitre | null;
+  /** The triage read's related cases (Round 18); null until it arrives. */
+  triageRelated?: TriageRelatedCase[] | null;
+  /** The triage chips (the risk factors behind the composition). */
+  triage?: TriageChips | null;
+  /** The server's SLA reading (the triage read). */
+  serverSla?: SlaReadingWire | null;
+  /** Today's internal network range that holds the entity (`settings:read` only). */
+  assetRange?: AssetRangeReading | null;
+  /** The campaign the case belongs to, if any. */
+  campaign?: Campaign | null;
   /** The AI run queued or running on the case, if any. */
   aiRun?: InvestigationView | null;
+  /** The viewer holds `sources:read`: the Summary may read the case's events (D2). */
+  canReadEvents?: boolean;
+  /** Open Evidence narrowed to a finding's cited events. */
+  onShowEvents?: (eventIds: string[]) => void;
+  /** Open another case (a related case). */
+  onOpenCase?: (caseId: string) => void;
+  /** Open the campaigns page. */
+  onOpenCampaign?: () => void;
   /** Open the Decision record beside the case; the opener gets focus back. */
   onOpenDecisionRecord?: (opener: HTMLElement | null) => void;
   /** Open "How this case was built" beside the case; the opener gets focus back. */
@@ -94,20 +125,34 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
   onOpenRunbook,
   policy,
   triageMitre = null,
+  triageRelated = null,
+  triage = null,
+  serverSla = null,
+  assetRange = null,
+  campaign = null,
   aiRun = null,
+  canReadEvents = false,
+  onShowEvents,
+  onOpenCase,
+  onOpenCampaign,
   onOpenDecisionRecord,
   onOpenBuildStory,
 }) => {
   const terminal = isTerminalStatus(c.status);
-  const run = runbookRun && !terminal && onOpenRunbook && hasNextStep(runbookRun) ? runbookRun : null;
-  const related = relatedCaseCount(c);
+  const now = useMinuteNow();
+  const events = useSummaryEvents(c.case_id, canReadEvents, caseEventCount(c));
+  const chain = chainReading(triageMitre);
+  const scope = scopeReading(c, events);
+  const related = relatedReading(c, triageRelated);
+  const run = runbookRun && runbookRun.snapshot?.steps?.length ? runbookRun : null;
   const modules = summaryModules({
-    nextStep: Boolean(run),
-    detection: hasDetection(c),
-    context: hasContext(triageMitre, related),
-    timeline: hasTimeline(c),
+    response: Boolean(run),
+    attackChain: chain.form,
+    activity: hasActivity(c),
+    scope: scope.rows.length > 0,
+    related: related.items.length > 0 || Boolean(campaign),
   });
-  const spans = summarySpans(modules);
+  const spans = summarySpans(modules, chain.form);
   const open = (tab: CaseTab) => (onOpenTab ? () => onOpenTab(tab) : undefined);
   const section = (tab: CaseTab, name: string) => (onOpenSection ? () => onOpenSection(tab, name) : undefined);
 
@@ -140,6 +185,21 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
         >
           {modules.map((id) => {
             switch (id) {
+              case 'situation':
+                return (
+                  <SituationBand
+                    key={id}
+                    c={c}
+                    rationale={rationale}
+                    policy={policy}
+                    triage={triage}
+                    serverSla={serverSla}
+                    assetRange={assetRange}
+                    aiRun={aiRun}
+                    onOpenDecisionRecord={onOpenDecisionRecord}
+                    className={spans[id]}
+                  />
+                );
               case 'ai-summary':
                 return (
                   <AiSummaryModule
@@ -148,52 +208,46 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                     rationale={rationale}
                     aiRun={aiRun}
                     onOpenInvestigation={open('investigation')}
+                    onShowEvents={onShowEvents}
                     className={spans[id]}
                   />
                 );
-              case 'next-step':
-                return run && onOpenRunbook ? (
-                  <NextStepModule key={id} run={run} onOpenStep={(stepId) => onOpenRunbook(stepId)} className={spans[id]} />
+              case 'response':
+                return run ? (
+                  <ResponseModule key={id} run={run} open={!terminal} onOpenStep={onOpenRunbook} className={spans[id]} />
                 ) : null;
-              case 'decision':
+              case 'attack-chain':
                 return (
-                  <DecisionModule
+                  <AttackChainModule
                     key={id}
-                    c={c}
-                    rationale={rationale}
-                    policy={policy}
-                    onOpenRecord={onOpenDecisionRecord}
-                    className={spans[id]}
-                  />
-                );
-              case 'detection':
-                return (
-                  <DetectionModule
-                    key={id}
-                    c={c}
-                    onOpenEvidence={open('evidence')}
-                    onOpenEntities={section('evidence', 'entities')}
-                    className={spans[id]}
-                  />
-                );
-              case 'context':
-                return (
-                  <ContextModule
-                    key={id}
-                    mitre={triageMitre}
-                    relatedCount={related}
+                    chain={chain}
                     onOpenThreatContext={section('evidence', 'threat-context')}
-                    onOpenRelated={section('evidence', 'related-cases')}
                     className={spans[id]}
                   />
                 );
-              case 'timeline':
+              case 'activity':
                 return (
-                  <TimelineModule
+                  <ActivityModule
                     key={id}
                     c={c}
+                    events={events}
+                    now={now}
                     onOpenActivity={open('collab')}
                     onOpenBuildStory={onOpenBuildStory}
+                    className={spans[id]}
+                  />
+                );
+              case 'scope':
+                return <ScopeModule key={id} scope={scope} onOpenEntities={section('evidence', 'entities')} className={spans[id]} />;
+              case 'related':
+                return (
+                  <RelatedModule
+                    key={id}
+                    related={related}
+                    campaign={campaign}
+                    onOpenCase={onOpenCase}
+                    onOpenCampaign={onOpenCampaign}
+                    onOpenRelated={section('evidence', 'related-cases')}
                     className={spans[id]}
                   />
                 );

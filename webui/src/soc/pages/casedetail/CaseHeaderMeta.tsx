@@ -282,6 +282,69 @@ function useWidth(ref: React.RefObject<HTMLElement | null>, active: boolean): nu
   return width;
 }
 
+/**
+ * Whether the owner's name gives way whole (Round 18, UI/UX item 18): true once the name
+ * would show cut (its text wider than its box), so the strip shows the owner's disk alone
+ * rather than a cut word. It comes back when the strip has grown by the name's width since
+ * it went (a wider pane, the queue folded), and on an owner change. In a layout that does
+ * not measure (no boxes) the name always shows.
+ */
+export function useNameGivesWay(
+  nameRef: React.RefObject<HTMLElement | null>,
+  stripRef: React.RefObject<HTMLElement | null>,
+  owner: string,
+): boolean {
+  const [hidden, setHidden] = React.useState(false);
+  const hiddenAt = React.useRef<number | null>(null);
+  const natural = React.useRef(0);
+
+  // A shown name that is cut gives way; a hidden one comes back once the strip has grown
+  // by the name's width (at most 160px) since it went. Reads the boxes, never renders.
+  const measure = React.useCallback(() => {
+    const name = nameRef.current;
+    const strip = stripRef.current;
+    if (!name || !strip) return;
+    const at = hiddenAt.current;
+    if (at !== null) {
+      if (strip.clientWidth >= at + Math.min(natural.current, 160)) {
+        hiddenAt.current = null;
+        setHidden(false);
+      }
+      return;
+    }
+    if (name.clientWidth <= 0) return;
+    natural.current = name.scrollWidth;
+    if (name.scrollWidth > name.clientWidth + 1) {
+      hiddenAt.current = strip.clientWidth;
+      setHidden(true);
+    }
+  }, [nameRef, stripRef]);
+
+  // A new owner starts with its name shown, and is measured again.
+  React.useLayoutEffect(() => {
+    hiddenAt.current = null;
+    setHidden(false);
+  }, [owner]);
+
+  // Measure once the name is shown (first paint, a new owner, a name that came back).
+  React.useLayoutEffect(() => {
+    if (!hidden) measure();
+  }, [hidden, owner, measure]);
+
+  // And whenever the strip or the name's box changes size (a narrower pane, the queue
+  // folded or unfolded, a chip that came or went beside the name).
+  React.useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    if (nameRef.current) observer.observe(nameRef.current);
+    return () => observer.disconnect();
+  }, [nameRef, stripRef, measure]);
+
+  return hidden;
+}
+
 /** Copy the case's display id; confirms in place and via a toast. */
 const CopyId: React.FC<{ value: string }> = ({ value }) => {
   const [copied, setCopied] = React.useState(false);
@@ -397,6 +460,9 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const ended = useAiRunFinished(c.case_id);
   const stripRef = React.useRef<HTMLDivElement | null>(null);
   const runFit = runChipFit(useWidth(stripRef, aiRunning || Boolean(ended?.shown)));
+  // Round 18 (UI/UX item 18): the owner's name never shows as a cut word ("Unassi...").
+  const ownerNameRef = React.useRef<HTMLSpanElement | null>(null);
+  const ownerNameHidden = useNameGivesWay(ownerNameRef, stripRef, owner);
 
   const assignToMe = React.useCallback(async () => {
     if (!currentUser) return;
@@ -553,6 +619,7 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
             data-meta-item="owner"
             aria-keyshortcuts="M"
             aria-label={owner ? `${assignedToLabel(owner)}. Change owner` : 'Unassigned. Choose an owner'}
+            title={ownerNameHidden ? owner || 'Unassigned' : undefined}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-sm text-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               META_SHRINK.owner,
@@ -565,11 +632,16 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
               <UserRound className="size-3.5 text-muted-foreground" aria-hidden />
             )}
             <span
+              ref={ownerNameRef}
               data-testid="case-detail-owner-name"
+              data-name-hidden={ownerNameHidden ? '' : undefined}
               className={cn(
                 'min-w-0 max-w-[10rem] truncate',
                 META_HIDE.ownerName,
                 META_RUN_ROOM.ownerName,
+                // Short of room, the name goes whole and the disk stays (its name is the
+                // button's accessible name and its hover title).
+                ownerNameHidden && '!hidden',
                 !owner && 'text-muted-foreground',
               )}
             >

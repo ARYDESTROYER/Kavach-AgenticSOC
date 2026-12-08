@@ -1,14 +1,16 @@
 /**
- * The case Summary's layout (Round 17, spec §4.2 and critique 8 and 18).
+ * The case Summary's layout (Round 17; Round 18, the visual Summary spec §3 and §9).
  *
  *   - The grid follows the case pane through `@container/summary`, never the viewport:
  *     one column, two from a 36rem pane, three from 64rem.
- *   - DOM order is the fixed module order; at two columns the AI summary and the Next step
- *     take the whole row; at three the Next step sits beside the hero and no other module
- *     spans a whole wide band; no absence leaves a hole.
- *   - Module titles are `h3`; the modules are the design system's Panel, never a Card.
- *   - Every number on the Summary is either a raw count, a recorded time, an id or quoted
- *     data (`data-summary-value`), or sits inside an explain trigger.
+ *   - DOM order is the fixed module order; the Situation band takes the row; at three
+ *     columns the Response sits beside the AI summary, a compact Attack chain stacks over
+ *     the Scope beside a two-row Activity, and no absence leaves a hole.
+ *   - Module titles are `h3` (the band is a region named "Situation"); the modules are the
+ *     design system's Panel, never a Card; no chart library.
+ *   - Every number on the Summary is a raw count, a recorded time, the time between two
+ *     recorded times, an id, quoted data, a threshold of today's policy or a hidden list
+ *     that repeats a graphic (`data-summary-value`), or sits inside an explain trigger.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -111,63 +113,54 @@ describe('the Summary grid', () => {
     expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl|2xl):/);
   });
 
-  it('renders the modules in the fixed order, the Next step beside the hero at three columns', () => {
+  it('renders the modules in the fixed order, the Situation band across, the Response beside the AI summary', () => {
     renderSummary();
-    expect(moduleIds()).toEqual(['ai-summary', 'next-step', 'decision', 'detection', 'context', 'timeline']);
-    // Two columns: the hero and the Next step each take the row. Three: the hero takes two
-    // columns and the Next step the third, as the right-hand widget of an incident overview.
-    for (const id of ['ai-summary', 'next-step']) expect(classOf(id)).toContain('@[36rem]/summary:col-span-2');
-    expect(classOf('ai-summary')).not.toContain('@[64rem]/summary:col-span-3');
-    expect(classOf('next-step')).toContain('@[64rem]/summary:col-span-1');
-    // Four cards: two rows of two at two columns; at three no card spans the whole row.
-    expect(classOf('decision')).not.toContain('col-span');
-    expect(classOf('detection')).toContain('@[64rem]/summary:col-span-2');
-    expect(classOf('context')).toContain('@[64rem]/summary:col-span-2');
-    expect(classOf('timeline')).not.toContain('col-span');
+    expect(moduleIds()).toEqual(['situation', 'ai-summary', 'response', 'attack-chain', 'activity', 'scope', 'related']);
+    expect(classOf('situation')).toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-2');
+    expect(classOf('response')).toContain('@[64rem]/summary:col-span-1');
+    // Three tactics lit: the full strip takes the row.
+    expect(classOf('attack-chain')).toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('activity')).toContain('@[64rem]/summary:col-span-2');
+    expect(classOf('activity')).not.toContain('row-span-2');
+    expect(classOf('scope')).toContain('@[64rem]/summary:col-span-1');
+    expect(classOf('related')).toContain('@[64rem]/summary:col-span-3');
   });
 
-  it('gives the hero the whole row when there is no Next step', () => {
-    renderSummary(FULL, { runbookRun: null });
+  it('stacks a compact Attack chain over the Scope beside a two-row Activity', () => {
+    renderSummary(FULL, { triageMitre: { techniques: [MITRE.techniques[0]], total: 1 } });
+    expect(screen.getByTestId('summary-chain-strip')).toHaveAttribute('data-form', 'compact');
+    expect(classOf('attack-chain')).toContain('@[64rem]/summary:col-span-1');
+    expect(classOf('activity')).toContain('@[64rem]/summary:row-span-2');
+    expect(classOf('scope')).toContain('@[64rem]/summary:col-span-1');
+  });
+
+  it('gives the AI summary the whole row when there is no runbook, and leaves out what has nothing to draw', () => {
+    renderSummary(FULL, { runbookRun: null, triageMitre: null, c: { ...FULL, related_case_ids: [] } as unknown as Case });
+    expect(moduleIds()).toEqual(['situation', 'ai-summary', 'activity', 'scope']);
+    expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('activity')).toContain('@[64rem]/summary:col-span-2');
+    expect(classOf('scope')).toContain('@[64rem]/summary:col-span-1');
+  });
+
+  it('keeps the band and the AI summary for a case with nothing else to draw', () => {
+    renderSummary({ case_id: 'c9', status: 'new' } as Case, { runbookRun: null, triageMitre: null, rationale: null });
+    expect(moduleIds()).toEqual(['situation', 'ai-summary']);
     expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-3');
   });
 
-  it('closes the hole a missing Context leaves', () => {
-    renderSummary(FULL, { triageMitre: null, c: { ...FULL, related_case_ids: [] } as unknown as Case });
-    expect(moduleIds()).toEqual(['ai-summary', 'next-step', 'decision', 'detection', 'timeline']);
-    // Three cards: the Timeline fills the second row at two columns and keeps one cell at three.
-    expect(classOf('timeline')).toContain('@[36rem]/summary:col-span-2');
-    expect(classOf('timeline')).toContain('@[64rem]/summary:col-span-1');
-  });
-
-  it('closes the hole a missing Detection leaves', () => {
-    const noDetection = {
-      ...FULL,
-      entity: undefined,
-      trigger_reason: undefined,
-      member_event_keys: [],
-      first_seen_millis: undefined,
-      last_seen_millis: undefined,
-    } as unknown as Case;
-    renderSummary(noDetection);
-    expect(moduleIds()).toEqual(['ai-summary', 'next-step', 'decision', 'context', 'timeline']);
-    expect(classOf('timeline')).toContain('@[36rem]/summary:col-span-2');
-    expect(classOf('timeline')).toContain('@[64rem]/summary:col-span-1');
-  });
-
-  it('lets the Decision take the whole row when it is the only card', () => {
-    renderSummary({ case_id: 'c9', status: 'new' } as Case, { runbookRun: null, triageMitre: null, rationale: null });
-    expect(moduleIds()).toEqual(['ai-summary', 'decision']);
-    expect(classOf('decision')).toContain('@[36rem]/summary:col-span-2');
-    expect(classOf('decision')).toContain('@[64rem]/summary:col-span-3');
-  });
-
-  it('titles every module with an h3 on the panel surface', () => {
+  it('titles every module but the band with an h3 on the panel surface', () => {
     renderSummary();
     for (const module of document.querySelectorAll('[data-summary-module]')) {
       expect(module.tagName).toBe('SECTION');
       expect(module).toHaveClass('surface-panel');
-      expect(module.querySelector('h3')).not.toBeNull();
       expect(module.querySelector('h2, h4')).toBeNull();
+      if (module.getAttribute('data-summary-module') === 'situation') {
+        expect(module).toHaveAttribute('aria-label', 'Situation');
+        expect(module.querySelector('h3')).toBeNull();
+      } else {
+        expect(module.querySelector('h3')).not.toBeNull();
+      }
     }
   });
 });
@@ -176,22 +169,33 @@ describe('the Summary source', () => {
   const DIR = path.resolve(process.cwd(), 'src/soc/pages/casedetail/summary');
   const files = readdirSync(DIR).filter((name) => /\.tsx?$/.test(name));
 
-  it('imports no Card: modules are panels, and nothing nests a card in one', () => {
+  it('imports no Card and no chart library: modules are panels, graphics are hand-built', () => {
     expect(files.length).toBeGreaterThan(5);
     for (const name of files) {
       const text = readFileSync(path.join(DIR, name), 'utf8');
       expect(text, name).not.toMatch(/from '@\/ui\/card'/);
       expect(text, name).not.toMatch(/<Card\b/);
+      expect(text, name).not.toMatch(/from 'recharts'|soc\/components\/charts'|charts-soc'/);
     }
+  });
+
+  it('never reads the threat context: its one read of its own is the events', () => {
+    const text = files.map((name) => readFileSync(path.join(DIR, name), 'utf8')).join('\n');
+    expect(text).not.toMatch(/threatContext\(|\/threat-context/);
+    expect(text).toMatch(/getCaseEvents\(/);
   });
 });
 
 describe('numbers on the Summary', () => {
-  /** The values a reader takes as they are: a raw count, a recorded time, an id or quoted data. */
-  const AS_RECORDED = new Set(['count', 'time', 'id', 'quoted']);
+  /**
+   * The values a reader takes as they are: a raw count, a recorded time, the time between
+   * two recorded times, an id, quoted data, a threshold of today's policy, or a hidden list
+   * that repeats a graphic's reading.
+   */
+  const AS_RECORDED = new Set(['count', 'time', 'span', 'id', 'quoted', 'policy', 'mirror']);
 
-  it('are raw counts, recorded times, ids or quoted data, or sit inside an explain trigger', () => {
-    renderSummary();
+  it('are raw counts, recorded times, ids, quoted data or policy thresholds, or sit inside an explain trigger', () => {
+    renderSummary(FULL, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
     const root = screen.getByTestId('case-tab-first');
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const loose: string[] = [];
@@ -206,15 +210,16 @@ describe('numbers on the Summary', () => {
       if (el.closest('[data-explain-trigger]')) continue;
       loose.push(text.trim());
     }
-    expect(checked).toBeGreaterThan(8);
+    expect(checked).toBeGreaterThan(20);
     expect(loose).toEqual([]);
   });
 
-  it('puts the auto-close reading, with its policy bar, inside the decision explainer', () => {
-    renderSummary();
-    const reading = screen.getByTestId('decision-auto-close');
-    expect(reading).toHaveTextContent('Below the 0.85 auto-close confidence bar, so it is held for a human.');
+  it('puts the combined auto-close reading, with its policy bar, inside the decision explainer', () => {
+    renderSummary(FULL, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
+    const reading = screen.getByTestId('summary-gate-caption');
+    expect(reading).toHaveTextContent(
+      "Held for a person by today's policy: confidence 60% is below the 85% bar; risk 23 is at or below the 30 ceiling.",
+    );
     expect(reading.closest('[data-explain-trigger]')).not.toBeNull();
-    expect(screen.getByTestId('decision-line').closest('[data-explain-trigger]')).toBe(reading.closest('[data-explain-trigger]'));
   });
 });

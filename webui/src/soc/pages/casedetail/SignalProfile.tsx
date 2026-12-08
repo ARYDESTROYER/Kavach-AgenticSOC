@@ -1,16 +1,17 @@
 /**
- * SignalProfile: the case's deterministic risk score and the five recorded risk factors,
- * each with a text equivalent (Round 12: moved out of the Overview into the facts rail so
- * it is visible on every tab, CM-6; Round 15: the factors sit behind a disclosure).
+ * SignalProfile: the case's deterministic risk score as a meter, and the rules for the five
+ * recorded risk factors' words (Round 12: moved out of the Overview into the facts rail so
+ * it is visible on every tab, CM-6; Round 15: the factors sat behind a disclosure; Round 18,
+ * D3: the disclosure is gone and the Summary's Situation band draws the factors, reading
+ * their words from `caseRiskFactors` here).
  *
- * The risk meter and every factor bar are coloured by VALUE (the one `scoreBand`
- * ladder), never by what kind of thing they are, so a Risk 7 case is never painted red.
+ * The risk meter is coloured by VALUE (the one `scoreBand` ladder), never by what kind of
+ * thing it is, so a Risk 7 case is never painted red.
  *
  * SECURITY (#9): factor reasons are composed from numbers and fixed copy; the entity
  * value they may mention is rendered as a plain text node.
  */
 import * as React from 'react';
-import { ChevronRight, Info } from 'lucide-react';
 
 import type { Case, RiskInputs } from '@/lib/types';
 import { humanizeToken } from '@/lib/format';
@@ -18,13 +19,11 @@ import { cn } from '@/lib/cn';
 import { displayBand, displayScore, trimmed } from '@/lib/explain/rounding';
 import { memberCountNote, recordedRiskInputs, type AssetRangeReading } from '@/lib/explain/risk';
 
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
 import { scoreBand, type ScoreBand } from '@/soc/components/palette';
 import type { TriageChips } from '@/soc/pages/CaseDetail.api';
 
 import { RiskExplain } from './explain/RiskExplain';
 
-const FIELD_LABEL = 'text-xs font-medium text-muted-foreground';
 
 /** Clamp an arbitrary score-like value into the visible 0..100 range. */
 export function boundedScore(value: number): number {
@@ -233,80 +232,6 @@ export function riskFactorCaseReason(
   return `For ${entity}, the deterministic breakdown stores Asset criticality at ${score}/100; the configured policy entry itself is not exposed here.`;
 }
 
-/**
- * Five recorded deterministic risk inputs. Each label is a real focusable Tooltip
- * trigger: hover and keyboard focus explain both the engine meaning and the exact
- * case fact we possess. The rows never infer a missing event span/provider/policy.
- */
-export const RiskFactorProfile: React.FC<{ factors: RiskFactor[] }> = ({ factors }) => {
-  if (!factors.length) return null;
-  return (
-    <TooltipProvider delayDuration={0}>
-      <div
-        className="pt-1"
-        role="group"
-        aria-label="Recorded risk factors"
-      >
-        <div className="mb-2">
-          <span className={FIELD_LABEL}>Recorded risk factors</span>
-        </div>
-        <div
-          data-testid="risk-factor-grid"
-          className="grid min-w-0 grid-cols-[max-content_minmax(2.5rem,1fr)_2rem] items-center gap-x-2 gap-y-2"
-        >
-          {factors.map((factor) => {
-            const value = boundedScore(factor.value);
-            const rounded = Math.round(value);
-            return (
-              <React.Fragment key={factor.key}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={`Explain ${factor.label} risk factor, recorded ${rounded} out of 100`}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {factor.label}
-                      <Info className="h-3 w-3 shrink-0" aria-hidden />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" className="max-w-xs space-y-2 p-3">
-                    <p className="font-semibold text-popover-foreground">
-                      What {factor.label.toLowerCase()} measures
-                    </p>
-                    <p>{factor.definition}</p>
-                    <p className="border-t border-border pt-2">
-                      <span className="font-semibold text-popover-foreground">This case: </span>
-                      {factor.caseReason}
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-                <div
-                  role="progressbar"
-                  aria-label={`${factor.label} risk factor: ${rounded} out of 100`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={rounded}
-                  className="h-1.5 min-w-0 overflow-hidden rounded-full bg-muted"
-                >
-                  <div
-                    aria-hidden="true"
-                    className={cn('h-full rounded-full', riskFactorBarColor(value))}
-                    style={{ width: `${value}%` }}
-                  />
-                </div>
-                <span className="text-right text-xs tabular-nums text-foreground">
-                  {rounded}
-                </span>
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
-    </TooltipProvider>
-  );
-};
-
 
 /** Build the recorded risk-factor rows for a case (never infers a missing input). */
 export function caseRiskFactors(c: Case, triage: TriageChips | null): RiskFactor[] {
@@ -369,18 +294,16 @@ export function caseEventCount(c: Case): number {
 
 /**
  * The facts rail's risk reading (Round 15, D8.4 "Signal"): the deterministic risk score
- * as a meter, and the five recorded factors behind one disclosure, so the rail stays a
- * column of facts and the factor bars are one click away. The AI confidence is part of
- * the Outcome section's AI line, its one home.
+ * as a meter and the events the case holds, a digest beside the tabs. Round 18 (D3): the
+ * factor disclosure is gone, because the Summary's Situation band draws the five weighted
+ * factors as the risk composition. The AI confidence is part of the Outcome section's AI
+ * line, its one home.
  */
 export const SignalProfile: React.FC<SignalProfileProps> = ({ c, triage, assetRange = null, onShowEvents, className }) => {
   const riskVal = typeof triage?.risk?.value === 'number' ? triage.risk.value : c.risk_score;
   // The shown integer (rounded half up) and ITS band: the one rule for every score (D4).
   const shown = displayScore(riskVal);
   const ourRiskBand: ScoreBand | null = typeof riskVal === 'number' ? displayBand(riskVal) : null;
-  const factors = caseRiskFactors(c, triage);
-  const [showFactors, setShowFactors] = React.useState(false);
-  const factorsId = React.useId();
   const eventCount = caseEventCount(c);
   const eventWords = `${eventCount.toLocaleString('en-US')} event${eventCount === 1 ? '' : 's'}`;
   return (
@@ -419,26 +342,6 @@ export const SignalProfile: React.FC<SignalProfileProps> = ({ c, triage, assetRa
           )}
           .
         </p>
-      ) : null}
-      {factors.length ? (
-        <div className="space-y-2">
-          <button
-            type="button"
-            aria-expanded={showFactors}
-            aria-controls={factorsId}
-            onClick={() => setShowFactors((open) => !open)}
-            className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronRight
-              className={cn('size-3.5 transition-transform duration-fast', showFactors && 'rotate-90')}
-              aria-hidden
-            />
-            {showFactors ? 'Hide risk factors' : 'Show risk factors'}
-          </button>
-          <div id={factorsId} hidden={!showFactors}>
-            {showFactors ? <RiskFactorProfile factors={factors} /> : null}
-          </div>
-        </div>
       ) : null}
     </div>
   );

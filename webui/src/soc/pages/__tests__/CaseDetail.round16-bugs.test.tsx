@@ -140,7 +140,7 @@ describe('B27: the case page states the auto-close policy decide() acts on', () 
 
   it('states the reading against the false-positive entry on the decision', async () => {
     await renderCase();
-    expect(await screen.findByText(/Eligible for auto-close: confidence is at or above the 0\.85 bar/)).toBeInTheDocument();
+    expect(await screen.findByText(/Meets today's auto-close policy: confidence 87% is at or above the 85% bar and risk 12 is at or below the 30 ceiling/)).toBeInTheDocument();
   });
 });
 
@@ -183,7 +183,7 @@ describe('settings:read gates the settings read (C60)', () => {
     grants.current = new Set(['cases:read', 'cases:write', 'cases:comment', 'cases:assign']);
     await renderCase();
     // The policy line comes from the triage read's entry for the verdict.
-    expect(await screen.findByText(/Eligible for auto-close: confidence is at or above the 0\.85 bar/)).toBeInTheDocument();
+    expect(await screen.findByText(/Meets today's auto-close policy: confidence 87% is at or above the 85% bar and risk 12 is at or below the 30 ceiling/)).toBeInTheDocument();
     expect(await screen.findByTestId('facts-auto-close-bar')).toHaveTextContent('confidence 87% >= 85% (met)');
     expect(api.getSettings).not.toHaveBeenCalled();
   });

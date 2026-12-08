@@ -1,13 +1,14 @@
 /**
- * SummaryPanel: the case Summary tab (Round 17; ported from the Round 16 Brief's tests).
+ * SummaryPanel: the case Summary tab (Round 17; redrawn as a visual overview in Round 18).
  *
- * The AI summary leads with the model's own reading (G17: never the code's decision text),
- * the recommended action while the case is open, then the Next step, the Decision, the
- * Detection, the Context and a short Timeline, most with one quiet link. The Summary never
- * shows the header's current values (S6): no verdict words, confidence, "Risk N", status or
- * outcome words, owner; what happened appears as Timeline events. A pending review sample and an investigation
- * error are notices above the grid. Every case-derived value renders as text (#9); the
- * Summary never decides (#3).
+ * The Situation band leads (D5): the AI's verdict and confidence drawn against the
+ * auto-close bar of today's policy with who settled the case, the risk's composition and
+ * the SLA clock. Then the AI summary (the model's own reading, G17, the recommended action,
+ * the logs it queried and its key findings), the Response strip, the Attack chain, the
+ * Activity lanes, the Scope and the Related cases. Every module but the AI summary holds a
+ * graphic (`role="img"` with a full-reading name and a hidden list); colour is never alone.
+ * A pending review sample and an investigation error are notices above the grid. Every
+ * case-derived value renders as text (#9); the Summary never decides (#3).
  */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render as testingRender, screen, within } from '@testing-library/react';
@@ -15,6 +16,7 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import type { ComponentProps, ReactElement } from 'react';
 import { TooltipProvider } from '@/ui/tooltip';
 
+import type { SlaReadingWire } from '@/lib/explain/sla';
 import type { Case, CaseRationale, InvestigationView } from '@/lib/types';
 import type { RunbookRun } from '@/lib/types-runbooks';
 
@@ -28,10 +30,30 @@ function render(ui: ReactElement) {
   return testingRender(<TooltipProvider>{ui}</TooltipProvider>);
 }
 
+const INPUTS = {
+  event_count: 3,
+  span_seconds: 120,
+  effective_window_seconds: 120,
+  rate_per_minute: 1.5,
+  velocity_rule: 'rate',
+  rule_values: ['ssh_bruteforce'],
+  rule_type_count: 1,
+  reputation_input: 0,
+  reputation_source: 'not_ip_entity',
+  asset_value: 0,
+  asset_match: 'none',
+  weights: { volume: 0.25, velocity: 0.2, reputation: 0.3, diversity: 0.15, asset_criticality: 0.1 },
+  total_weight: 1,
+  zero_weight_fallback: false,
+  refs: { volume: 50, velocity: 10, diversity: 5 },
+  scored_at: '2026-11-03T08:08:00Z',
+  inputs_version: 1,
+};
+
 const CASE = {
   case_id: 'c1',
-  status: 'open',
-  verdict: 'true_positive',
+  status: 'escalated',
+  verdict: 'TRUE_POSITIVE',
   risk_score: 40,
   confidence: 0.9,
   assignee: 'lee',
@@ -44,10 +66,11 @@ const CASE = {
   mitre: ['T1110'],
   member_event_keys: ['k1', 'k2', 'k3'],
   entity: { type: 'user', value: 'pnair' },
-  trigger_reason: { sentence: '5 failed logins in 2 minutes for one user.' },
+  trigger_reason: { mode: 'every', severity_min: 70, severity_max: 70 },
   first_seen_millis: Date.parse('2026-11-03T08:05:00Z'),
   created_at: '2026-11-03T08:08:00Z',
-  history: [{ event: 'decision', status: 'needs_human', decision_by: 'system', ts: '2026-11-03T08:09:00Z' }],
+  history: [{ event: 'decision', status: 'needs_human', decision_by: 'system', escalate: true, ts: '2026-11-03T08:09:00Z' }],
+  risk_breakdown: { volume: 35.26, velocity: 15, reputation: 0, diversity: 20, asset_criticality: 0, total: 14.8, inputs: INPUTS },
 } as unknown as Case;
 
 const RATIONALE = {
@@ -55,6 +78,11 @@ const RATIONALE = {
   reasoning:
     'Five failed logons then a success from a new ASN. The pattern matches credential stuffing. The account has no travel on file. Recommend a reset.',
   decision_rationale: 'No confident close decision; routing to human (fail-safe).',
+  tools: [{ tool: 'es_query', query: 'user : "pnair"', summary: '3 event(s) matched; returning 3.' }],
+  evidence: [
+    { summary: 'Five failed sign-ins from one address. Then a success.', event_ids: ['e1', 'e2'] },
+    { summary: 'No match in the threat feeds for the address.', event_ids: [] },
+  ],
 } as unknown as CaseRationale;
 
 const RUN = {
@@ -67,70 +95,200 @@ const RUN = {
     steps: [
       { id: 's1', phase: 'triage', title: 'Confirm the sign-in', kind: 'check', required: true },
       { id: 's2', phase: 'investigate', title: 'Reputation of the sign-in IP', kind: 'lookup', required: true },
+      { id: 's3', phase: 'contain', title: 'Reset the password', kind: 'action', required: true },
     ],
   },
   steps: { s1: { status: 'done' } },
 } as unknown as RunbookRun;
 
+const SLA: SlaReadingWire = {
+  clock: 'response',
+  start_at: '2026-11-03T08:08:00Z',
+  anchor: 'created',
+  responded_at: null,
+  target_minutes: 120,
+  due_at: '2026-11-03T10:08:00Z',
+  elapsed_minutes: 3000,
+  state: 'breached',
+  priority: 'P3',
+  priority_source: 'priority_matrix',
+  running: true,
+  breached: true,
+  clocks: {
+    response: { target_minutes: 120, start_at: '2026-11-03T08:08:00Z', due_at: '2026-11-03T10:08:00Z', stopped_at: null, stop_source: null, elapsed_minutes: 3000, running: true, state: 'breached' },
+    resolution: null,
+  },
+  computed_by: 'server',
+};
+
+const MITRE = {
+  techniques: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }],
+  total: 1,
+};
+
 function renderSummary(c: Case = CASE, extra: Partial<ComponentProps<typeof SummaryPanel>> = {}) {
-  return render(<SummaryPanel c={c} rationale={RATIONALE} onOpenTab={vi.fn()} onOpenSection={vi.fn()} {...extra} />);
+  return render(
+    <SummaryPanel
+      c={c}
+      rationale={RATIONALE}
+      onOpenTab={vi.fn()}
+      onOpenSection={vi.fn()}
+      policy={{ enabled: false, min_confidence: 0.95, max_risk_score: 10 }}
+      serverSla={SLA}
+      triageMitre={MITRE}
+      {...extra}
+    />,
+  );
 }
 
 const run = (state: InvestigationView['state']) =>
   ({ run_id: 'r1', case_id: 'c1', state, phase: 'investigating', trigger: 'manual' }) as unknown as InvestigationView;
 
-describe('SummaryPanel: the case Summary (Round 17)', () => {
-  it('reads its modules in one order, each with an h3 title, inside the first block', () => {
-    renderSummary(CASE, { runbookRun: RUN, onOpenRunbook: vi.fn(), onOpenDecisionRecord: vi.fn(), onOpenBuildStory: vi.fn() });
+describe('SummaryPanel: the visual case Summary (Round 18)', () => {
+  it('reads its modules in one order inside the first block: the Situation band first (D5)', () => {
+    renderSummary(CASE, {
+      runbookRun: RUN,
+      onOpenRunbook: vi.fn(),
+      triageRelated: [{ case_id: 'c2', case_number: 'CASE-2', title: 'Earlier sign-ins', verdict: 'TRUE_POSITIVE', status: 'closed', created_at: null, relationship: ['same_entity'] }],
+    });
     const first = screen.getByTestId('case-tab-first');
     const modules = Array.from(first.querySelectorAll('[data-summary-module]'));
-    expect(modules.map((m) => m.getAttribute('data-summary-module'))).toEqual(['ai-summary', 'next-step', 'decision', 'detection', 'timeline']);
-    expect(modules.map((m) => m.querySelector('h3')?.textContent)).toEqual(['AI summary', 'Next step', 'Decision', 'Detection', 'Timeline']);
-    // Each module is a region named by its own heading.
-    for (const m of modules) expect(m).toHaveAttribute('aria-labelledby', m.querySelector('h3')?.id);
+    expect(modules.map((m) => m.getAttribute('data-summary-module'))).toEqual([
+      'situation',
+      'ai-summary',
+      'response',
+      'attack-chain',
+      'activity',
+      'scope',
+      'related',
+    ]);
+    // The band is a region named "Situation"; every other module is named by its h3.
+    expect(modules[0]).toHaveAccessibleName('Situation');
+    expect(modules.slice(1).map((m) => m.querySelector('h3')?.textContent)).toEqual([
+      'AI summary',
+      'Response',
+      'Attack chain',
+      'Activity',
+      'Scope',
+      'Related cases',
+    ]);
+    for (const m of modules.slice(1)) expect(m).toHaveAttribute('aria-labelledby', m.querySelector('h3')?.id);
   });
 
-  it('tags each single-author module with who produced it', () => {
+  it('draws a graphic with a full-reading name in every module but the AI summary (A1)', () => {
+    renderSummary(CASE, {
+      runbookRun: RUN,
+      onOpenRunbook: vi.fn(),
+      triageRelated: [{ case_id: 'c2', case_number: 'CASE-2', title: 't', verdict: 'FALSE_POSITIVE', status: 'closed', created_at: null, relationship: ['same_entity'] }],
+    });
+    for (const m of document.querySelectorAll('[data-summary-module]')) {
+      const id = m.getAttribute('data-summary-module');
+      const graphics = Array.from(m.querySelectorAll('[role="img"]')).filter((g) => !g.hasAttribute('data-provenance'));
+      if (id === 'ai-summary') continue;
+      expect(graphics.length, `${id} has a graphic`).toBeGreaterThan(0);
+      for (const g of graphics) expect((g.getAttribute('aria-label') ?? '').length, `${id} names its graphic`).toBeGreaterThan(10);
+    }
+  });
+
+  it('draws the instruments behind the header chips: verdict and confidence against the bar, risk parts, SLA (D1)', () => {
     renderSummary();
-    expect(screen.getByTestId('summary-ai-summary').querySelector('[data-provenance="ai"]')).not.toBeNull();
-    expect(screen.getByTestId('summary-decision').querySelector('[data-provenance="code"]')).not.toBeNull();
-    expect(screen.getByTestId('summary-detection').querySelector('[data-provenance="source"]')).not.toBeNull();
-    // The Timeline's rows carry their own icon tags; the module carries none of its own.
-    expect(screen.getByTestId('summary-timeline-rows')).toBeInTheDocument();
-    expect(screen.getByTestId('summary-timeline-rows').closest('[data-summary-module]')).not.toHaveAttribute('data-provenance-module');
+    const band = screen.getByTestId('summary-situation');
+    expect(within(band).getByTestId('summary-verdict-word')).toHaveTextContent('True positive');
+    expect(within(band).getByTestId('summary-confidence')).toHaveTextContent('90%');
+    // True-positive auto-close is off today: the track is hatched and has no bar.
+    const meter = within(band).getByTestId('summary-gate-meter');
+    expect(meter).toHaveAttribute('role', 'img');
+    expect(meter).toHaveAttribute('data-gate', 'off');
+    expect(meter.style.backgroundImage).toContain('repeating-linear-gradient');
+    expect(within(band).queryByTestId('summary-gate-bar')).toBeNull();
+    expect(within(band).getByTestId('summary-gate-caption')).toHaveTextContent("True-positive auto-close is off in today's policy. A person decides.");
+    // The decision line is the code's record in words, never the AI's (#3).
+    expect(within(band).getByTestId('decision-line')).toHaveTextContent('Sent to an analyst by the case policy.');
+    // Risk: the stored score and five parts that add up to it.
+    expect(within(band).getByTestId('summary-risk-score')).toHaveTextContent('40');
+    const legend = within(band).getByTestId('summary-risk-legend');
+    expect(Array.from(legend.querySelectorAll('[data-legend-factor]')).map((li) => li.getAttribute('data-legend-factor'))).toEqual([
+      'volume',
+      'velocity',
+      'diversity',
+      'reputation',
+      'asset_criticality',
+    ]);
+    expect(within(band).getByTestId('summary-risk-bar')).toHaveAccessibleName(/^Risk 40 out of 100, medium: volume 8\.8, velocity 3, diversity 3, reputation 0, asset criticality 0\.$/);
+    // SLA: the header's phrase, and the clock's bar past its target, broken past four times.
+    expect(within(band).getByTestId('summary-sla-headline')).toHaveTextContent(/^Response overdue by/);
+    expect(within(band).getByTestId('summary-sla-response')).toHaveAttribute('data-sla-row-state', 'breached');
   });
 
-  it("shows none of the header's current values; what happened appears only as Timeline events (S6)", () => {
-    // An escalated case with an owner, an assignment and a decision row: the history the
-    // seeded Demo's cases carry.
+  it('marks the bar and the ceiling of today\'s policy, and states the combined result', () => {
+    renderSummary({ ...CASE, verdict: 'FALSE_POSITIVE', confidence: 0.6, risk_score: 22 } as unknown as Case, {
+      policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 },
+    });
+    expect(screen.getByTestId('summary-gate-bar')).toHaveTextContent('bar 85%');
+    expect(screen.getByTestId('summary-risk-ceiling')).toHaveTextContent('ceiling 30');
+    expect(screen.getByTestId('summary-gate-meter')).toHaveAttribute('data-gate-result', 'held');
+    expect(screen.getByTestId('summary-gate-caption')).toHaveTextContent(
+      "Held for a person by today's policy: confidence 60% is below the 85% bar; risk 22 is at or below the 30 ceiling.",
+    );
+    // The reading sits in the decision explainer, which reads the recorded gate.
+    expect(screen.getByTestId('summary-gate-caption').closest('[data-explain-trigger]')).not.toBeNull();
+  });
+
+  it("leads a person's close with the person, the code's routing muted under it, and the agreement", () => {
     const c = {
       ...CASE,
-      status: 'escalated',
-      decision_by: 'system',
+      status: 'resolved',
+      decision_by: 'analyst',
+      disposition: 'true_positive',
       history: [
-        { event: 'decision', status: 'needs_human', decision_by: 'system', escalate: true, ts: '2026-11-03T08:09:00Z' },
-        { event: 'assigned', assignee: 'lee', analyst: 'meera', ts: '2026-11-03T08:12:00Z' },
+        { event: 'decision', status: 'needs_human', decision_by: 'system', ts: '2026-11-03T08:09:00Z', rationale: 'No confident close decision; routing to human (fail-safe).' },
+        { event: 'analyst_action', action: 'set_disposition', analyst: 'asha.iyer', disposition: 'true_positive', ts: '2026-11-03T10:00:00Z' },
+        { event: 'analyst_action', action: 'resolve', analyst: 'asha.iyer', ts: '2026-11-03T10:00:00Z' },
       ],
+      status_history: [{ from_status: 'escalated', to_status: 'resolved', at: '2026-11-03T10:00:00Z', by: 'asha.iyer' }],
     } as unknown as Case;
-    renderSummary(c, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
-    const summary = screen.getByTestId('case-tab-first');
-    const rows = screen.getByTestId('summary-timeline-rows');
-    // Everything but the Timeline's event rows.
-    const outside = (summary.textContent ?? '').replace(rows.textContent ?? '', '');
-    expect(outside).not.toMatch(/90%/);
-    expect(outside).not.toMatch(/True[- ]positive/i);
-    expect(outside).not.toMatch(/Risk 40|40\/100/);
-    expect(outside).not.toMatch(/\b(Open|Escalated|Needs human|Investigating|Not classified)\b/);
-    expect(outside).not.toMatch(/\blee\b/);
-    expect(outside).not.toMatch(/severity/i);
-    // The Timeline names what happened: the assignment as an event, and the decision in
-    // the Decision module's words, never the status word "Escalated".
-    expect(rows).toHaveTextContent('Assigned to lee');
-    expect(rows).toHaveTextContent('Sent to an analyst by the case policy');
-    expect(summary).not.toHaveTextContent(/Escalated/);
+    renderSummary(c, { onOpenDecisionRecord: vi.fn() });
+    expect(screen.getByTestId('summary-decision')).toHaveAttribute('data-decided-by', 'analyst');
+    expect(screen.getByTestId('decision-line')).toHaveTextContent('Resolved by asha.iyer.');
+    expect(screen.getByTestId('decision-secondary')).toHaveTextContent(/^Before that: /);
   });
 
-  it('leads with the model reading in at most three sentences, never the code text (G17)', () => {
+  it('opens the Decision record from "View record", naming the automation applied', () => {
+    const onOpenDecisionRecord = vi.fn();
+    renderSummary({ ...CASE, automation_actions: [{ action: 'tag', detail: 'tag=vpn', rule_id: 'r1' }] } as unknown as Case, {
+      onOpenDecisionRecord,
+    });
+    const view = screen.getByTestId('summary-view-record');
+    expect(view).toHaveTextContent('View record · 1 automation');
+    expect(view).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(view);
+    expect(onOpenDecisionRecord).toHaveBeenCalledWith(view);
+  });
+
+  it('never says the AI closed a case: an automatic close is the case policy\'s (#3)', () => {
+    renderSummary(
+      {
+        ...CASE,
+        verdict: 'FALSE_POSITIVE',
+        status: 'closed',
+        decision_by: 'agent',
+        history: [{ event: 'decision', status: 'closed', decision_by: 'agent', ts: '2026-11-03T08:09:00Z' }],
+      } as unknown as Case,
+      {
+        policy: { enabled: true, min_confidence: 0.85, max_risk_score: 60 },
+        rationale: {
+          case_id: 'c1',
+          reasoning: 'A known scanner.',
+          decision_rationale: 'FALSE_POSITIVE auto-closed: confidence 0.90 >= 0.85 and risk 40.0 <= 60.0; objection window 1440m.',
+        } as unknown as CaseRationale,
+      },
+    );
+    const band = screen.getByTestId('summary-situation');
+    expect(within(band).getByTestId('decision-line')).toHaveTextContent('Closed automatically by the case policy.');
+    expect(band).not.toHaveTextContent(/closed by the AI|AI closed/i);
+  });
+
+  it('leads the AI summary with the model reading in at most three sentences, never the code text (G17)', () => {
     renderSummary();
     const ai = screen.getByTestId('summary-ai-summary');
     expect(screen.getByTestId('summary-ai-text')).toHaveTextContent(
@@ -138,12 +296,28 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
     );
     expect(ai).not.toHaveTextContent('Recommend a reset');
     expect(ai).not.toHaveTextContent('routing to human');
-    // Clamped, with the whole reading on AI investigation; a phone-width pane allows more
-    // lines, so three sentences still read whole there.
-    expect(screen.getByTestId('summary-ai-text')).toHaveClass('line-clamp-[8]', '@[30rem]/hero:line-clamp-5');
-    const recommended = screen.getByTestId('summary-recommended');
-    expect(recommended).toHaveTextContent(`${RECOMMENDED_ACTION_LABEL}${CASE.recommended_action}`);
-    expect(RECOMMENDED_ACTION_LABEL).toBe('Recommended action');
+    expect(screen.getByTestId('summary-ai-text')).toHaveClass('text-base', 'font-medium');
+    // The recommendation is one pill while the case is open.
+    expect(screen.getByTestId('summary-recommended')).toHaveTextContent(`${RECOMMENDED_ACTION_LABEL}:${CASE.recommended_action}`);
+    // The logs the AI queried, in a code fence, with the count it matched.
+    const logs = screen.getByTestId('summary-logs-queried');
+    expect(logs).toHaveTextContent('Logs queried');
+    expect(logs.querySelector('code')).toHaveTextContent('user : "pnair"');
+    expect(logs).toHaveTextContent('3 events matched');
+  });
+
+  it('lists the key findings with Found or Clear in words, and opens Evidence on a finding\'s events', () => {
+    const onShowEvents = vi.fn();
+    renderSummary(CASE, { onShowEvents });
+    const findings = screen.getByTestId('summary-findings');
+    const items = within(findings).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveAttribute('data-finding', 'found');
+    expect(items[0]).toHaveTextContent('FoundFive failed sign-ins from one address.');
+    expect(items[1]).toHaveAttribute('data-finding', 'clear');
+    expect(items[1]).toHaveTextContent('Clear');
+    fireEvent.click(within(items[0]).getByRole('button', { name: '2 cited events, show them on Evidence' }));
+    expect(onShowEvents).toHaveBeenCalledWith(['e1', 'e2']);
   });
 
   it('falls back to the summary the investigation wrote, and never to the decision text', () => {
@@ -159,42 +333,39 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
     expect(screen.queryByTestId('summary-recommended')).toBeNull();
   });
 
-  it('says a case the AI has not assessed so, untagged, with its system summary', () => {
-    const pending = { ...CASE, verdict: undefined, decision_by: undefined, summary: 'Candidate awaiting analysis: queued for the investigator.' } as unknown as Case;
+  it('says a case the AI has not assessed so: untagged, "Awaiting AI", no meter', () => {
+    const pending = { ...CASE, verdict: undefined, decision_by: undefined, history: [], summary: 'Candidate awaiting analysis: queued for the investigator.' } as unknown as Case;
     const { unmount } = renderSummary(pending, { rationale: null });
     const ai = screen.getByTestId('summary-ai-summary');
     expect(within(ai).getByRole('heading', { level: 3 })).toHaveTextContent(/^Summary$/);
     expect(ai.querySelector('[data-provenance]')).toBeNull();
     expect(ai).toHaveTextContent('The AI has not assessed this case yet.');
     expect(ai).toHaveTextContent('Candidate awaiting analysis');
-    expect(screen.queryByTestId('summary-recommended')).toBeNull();
-    // Nothing decided yet: the Decision says so.
-    expect(screen.getByTestId('decision-pending')).toHaveTextContent("No decision yet. The code decides after the AI's verdict.");
+    expect(screen.getByTestId('summary-verdict-word')).toHaveTextContent('Awaiting AI');
+    expect(screen.queryByTestId('summary-gate-meter')).toBeNull();
+    expect(screen.getByTestId('decision-line')).toHaveTextContent("No decision yet. The code decides after the AI's verdict.");
+    expect(screen.queryByTestId('summary-view-record')).toBeNull();
     unmount();
-
-    // On a case that ended without an assessment the words are past tense.
     renderSummary({ ...pending, status: 'closed' } as unknown as Case, { rationale: null });
     expect(screen.getByTestId('summary-ai-summary')).toHaveTextContent('The AI did not assess this case.');
   });
 
-  it('shows no recommendation and no Next step on a case that ended', () => {
+  it('shows no recommendation and no next step on a case that ended, and still the runbook strip', () => {
     renderSummary({ ...CASE, status: 'closed', decision_by: 'analyst' } as unknown as Case, { runbookRun: RUN, onOpenRunbook: vi.fn() });
     expect(screen.queryByTestId('summary-recommended')).toBeNull();
     expect(screen.queryByTestId('summary-next-step')).toBeNull();
+    expect(screen.getByTestId('summary-response-strip')).toBeInTheDocument();
   });
 
   it('says a queued or running AI run in the queue words, and that the reading is from the last run', () => {
     const { rerender } = renderSummary(CASE, { aiRun: run('running') });
-    expect(screen.getByTestId('summary-ai-run')).toHaveTextContent(
-      'AI investigation running. This summary is from the last completed run.',
-    );
+    expect(screen.getByTestId('summary-ai-run')).toHaveTextContent('AI investigation running. This summary is from the last completed run.');
     rerender(
       <TooltipProvider>
         <SummaryPanel c={CASE} rationale={RATIONALE} aiRun={run('queued')} />
       </TooltipProvider>,
     );
     expect(screen.getByTestId('summary-ai-run')).toHaveTextContent(/^AI investigation waiting\./);
-    // Never a live region: the header's chip announces the run.
     expect(screen.getByTestId('summary-ai-run')).not.toHaveAttribute('aria-live');
     expect(aiRunLine(run('running'), false)).toBe('AI investigation running. Its reading appears here when it completes.');
     expect(aiRunLine(run('finished'), true)).toBeNull();
@@ -217,93 +388,52 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
     expect(Boolean(alert.compareDocumentPosition(screen.getByTestId('summary-grid')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
-  it('makes the AI summary the one headline: the only large text on the Summary (D5)', () => {
-    renderSummary(CASE, { runbookRun: RUN, onOpenRunbook: vi.fn(), policy: { enabled: true, min_confidence: 0.85 } });
-    const hero = screen.getByTestId('summary-ai-text');
-    expect(hero).toHaveClass('text-lg', 'font-medium');
-    const LARGE = /(^|\s)text-(lg|xl|2xl|3xl|md)(\s|$)/;
-    const large = Array.from(screen.getByTestId('case-tab-first').querySelectorAll<HTMLElement>('[class]')).filter((el) =>
-      LARGE.test(el.className),
-    );
-    expect(large).toEqual([hero]);
-    expect(screen.getByTestId('decision-line')).not.toHaveClass('font-medium');
-  });
-
-  it('puts the recommendation beside the reading when the hero is wide, under it otherwise', () => {
-    renderSummary();
-    const recommended = screen.getByTestId('summary-recommended');
-    expect(recommended.parentElement?.className).toContain('@[52rem]/hero:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)]');
-    expect(recommended.className).toContain('@[52rem]/hero:border-l');
-    expect(recommended.closest('.\\@container\\/hero')).not.toBeNull();
-  });
-
-  it('names the Next step plainly: its link is a quiet title-row link, and no constant word rides on it', () => {
-    const onOpenRunbook = vi.fn();
-    renderSummary(CASE, { runbookRun: RUN, onOpenRunbook });
-    const next = screen.getByTestId('summary-next-step');
-    // Only required steps are ever next, so "Required" said nothing.
-    expect(next).not.toHaveTextContent(/Required|Optional/);
-    expect(next).toHaveTextContent('Investigate · Step 2 of 2');
-    const link = within(next).getByTestId('summary-open-step');
-    expect(link).toHaveTextContent(/^Open step$/);
-    // Alt+4 opens the Response tab, never this step: the link names no shortcut.
-    expect(link).not.toHaveAttribute('aria-keyshortcuts');
-    expect(link.querySelector('svg')).not.toBeNull();
-    expect(within(next).queryByRole('button', { name: 'Open step' })).toBe(link);
-    fireEvent.click(link);
-    expect(onOpenRunbook).toHaveBeenCalledWith('s2');
-  });
-
-  it('names the Context "+N more" by what it counts and where it goes', () => {
-    renderSummary(CASE, {
-      triageMitre: {
-        techniques: [
-          { id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] },
-          { id: 'T1078', name: 'Valid Accounts', tactics: ['Persistence'] },
-        ],
-        total: 7,
-      },
-    });
-    const more = screen.getByTestId('summary-mitre-more');
-    expect(more).toHaveTextContent(/^\+5 more$/);
-    expect(more).toHaveAccessibleName('+5 more techniques in Threat context');
-  });
-
-  it('keeps the titles of modules side by side on one line: an untagged module keeps the tag box', () => {
-    renderSummary(CASE, { triageMitre: { techniques: [{ id: 'T1110', name: 'Brute Force', tactics: [] }], total: 1 } });
-    const context = screen.getByTestId('summary-context');
-    expect(context.querySelector('[data-provenance]:not([role="img"])')).toBeNull();
-    const strut = context.querySelector('[data-summary-tag-strut]');
-    expect(strut).not.toBeNull();
-    expect(strut).toHaveAttribute('aria-hidden');
-    // The tagged modules carry the tag, not the strut.
-    expect(screen.getByTestId('summary-decision').querySelector('[data-summary-tag-strut]')).toBeNull();
-  });
-
   it('links each module to the tab or section that holds the whole of it', () => {
     const onOpenTab = vi.fn();
     const onOpenSection = vi.fn();
-    renderSummary(
-      { ...CASE, related_case_ids: ['c2', 'c3', 'c1'] } as unknown as Case,
-      { onOpenTab, onOpenSection, triageMitre: { techniques: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }], total: 1 } },
-    );
+    const onOpenRunbook = vi.fn();
+    renderSummary(CASE, {
+      onOpenTab,
+      onOpenSection,
+      runbookRun: RUN,
+      onOpenRunbook,
+      triageRelated: [{ case_id: 'c2', case_number: 'CASE-2', title: 't', verdict: 'TRUE_POSITIVE', status: 'closed', created_at: null, relationship: ['same_entity'] }],
+    });
     fireEvent.click(screen.getByTestId('summary-link-investigation'));
-    fireEvent.click(screen.getByTestId('summary-link-evidence'));
     fireEvent.click(screen.getByTestId('summary-link-activity'));
-    expect(onOpenTab.mock.calls.map(([tab]) => tab)).toEqual(['investigation', 'evidence', 'collab']);
-    fireEvent.click(screen.getByTestId('summary-entity-link'));
+    expect(onOpenTab.mock.calls.map(([tab]) => tab)).toEqual(['investigation', 'collab']);
     fireEvent.click(screen.getByTestId('summary-link-threat'));
-    fireEvent.click(within(screen.getByTestId('summary-related')).getByRole('button'));
+    fireEvent.click(screen.getByTestId('summary-link-entities'));
+    fireEvent.click(screen.getByTestId('summary-link-related'));
     expect(onOpenSection.mock.calls).toEqual([
-      ['evidence', 'entities'],
       ['evidence', 'threat-context'],
+      ['evidence', 'entities'],
       ['evidence', 'related-cases'],
     ]);
-    // The case itself is never its own related case.
-    expect(screen.getByTestId('summary-related')).toHaveTextContent('2 related cases');
+    fireEvent.click(screen.getByTestId('summary-link-response'));
+    fireEvent.click(screen.getByTestId('summary-open-step'));
+    expect(onOpenRunbook.mock.calls).toEqual([[null], ['s2']]);
     expect(screen.getByTestId('summary-link-investigation')).toHaveAttribute('aria-keyshortcuts', 'Alt+3');
-    expect(screen.getByTestId('summary-link-evidence')).toHaveAttribute('aria-keyshortcuts', 'Alt+2');
+    expect(screen.getByTestId('summary-link-response')).toHaveAttribute('aria-keyshortcuts', 'Alt+4');
     expect(screen.getByTestId('summary-link-activity')).toHaveAttribute('aria-keyshortcuts', 'Alt+5');
+  });
+
+  it('opens a related case and the campaign', () => {
+    const onOpenCase = vi.fn();
+    const onOpenCampaign = vi.fn();
+    renderSummary(CASE, {
+      onOpenCase,
+      onOpenCampaign,
+      triageRelated: [{ case_id: 'c2', case_number: 'CASE-000002', title: 'Earlier', verdict: 'TRUE_POSITIVE', status: 'closed', created_at: null, relationship: ['same_entity', 'same_rule'] }],
+      campaign: { id: 'cmp', name: 'Spray wave', status: 'open', case_ids: ['c1', 'c2'], case_count: 2, entities: [], mitre: [], severity_rollup: null, first_seen: null, last_seen: null, created_at: '' },
+    });
+    const related = screen.getByTestId('summary-related');
+    expect(within(related).getByTestId('summary-related-mix')).toHaveAccessibleName('1 related case: 1 true positive.');
+    expect(related).toHaveTextContent('Same user · same rule · Closed');
+    fireEvent.click(within(related).getByRole('button', { name: 'CASE-000002' }));
+    expect(onOpenCase).toHaveBeenCalledWith('c2');
+    fireEvent.click(within(screen.getByTestId('summary-campaign')).getByRole('button', { name: 'Spray wave' }));
+    expect(onOpenCampaign).toHaveBeenCalledTimes(1);
   });
 
   it('renders hostile values as text, never markup (#9)', () => {
@@ -319,13 +449,18 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
         error: hostile,
         history: [{ event: 'analyst_action', action: 'acknowledge', analyst: hostile, ts: '2026-11-03T08:10:00Z' }],
       } as unknown as Case,
-      { rationale: { case_id: 'c1', reasoning: `Reading ${hostile}` } as unknown as CaseRationale },
+      {
+        rationale: { case_id: 'c1', reasoning: `Reading ${hostile}`, evidence: [{ summary: `Finding ${hostile}` }], tools: [{ tool: 'es_query', query: hostile }] } as unknown as CaseRationale,
+        triageRelated: [{ case_id: 'c2', case_number: hostile, title: hostile, verdict: null, status: null, created_at: null, relationship: [] }],
+      },
     );
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByTestId('summary-ai-text')).toHaveTextContent(`Reading ${hostile}`);
-    expect(screen.getByTestId('summary-trigger')).toHaveTextContent(`Trigger ${hostile}`);
-    expect(screen.getByTestId('summary-entity')).toHaveTextContent(hostile);
-    expect(screen.getByTestId('summary-timeline-rows')).toHaveTextContent(hostile);
+    expect(screen.getByTestId('summary-findings')).toHaveTextContent(`Finding ${hostile}`);
+    expect(screen.getByTestId('summary-logs-queried')).toHaveTextContent(hostile);
+    expect(screen.getByTestId('summary-scope')).toHaveTextContent(hostile);
+    expect(screen.getByTestId('summary-clock-legend')).toHaveTextContent(hostile);
+    expect(screen.getByTestId('summary-related')).toHaveTextContent(hostile);
   });
 
   it('labels every module in sentence case, without tracked capitals or cards', () => {
@@ -337,18 +472,22 @@ describe('SummaryPanel: the case Summary (Round 17)', () => {
   it('has no automated accessibility violations, in the light and the dark theme', async () => {
     for (const theme of ['light', 'dark']) {
       document.documentElement.setAttribute('data-theme', theme);
-      const { container, unmount } = renderSummary(
-        { ...CASE, related_case_ids: ['c2'] } as unknown as Case,
-        {
-          runbookRun: RUN,
-          onOpenRunbook: vi.fn(),
-          reviewPending: true,
-          onOpenDecisionRecord: vi.fn(),
-          onOpenBuildStory: vi.fn(),
-          triageMitre: { techniques: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }], total: 3 },
-          aiRun: run('running'),
+      const { container, unmount } = renderSummary(CASE, {
+        runbookRun: RUN,
+        onOpenRunbook: vi.fn(),
+        reviewPending: true,
+        onOpenDecisionRecord: vi.fn(),
+        onOpenBuildStory: vi.fn(),
+        onShowEvents: vi.fn(),
+        triageMitre: {
+          techniques: [
+            { id: 'T1078', name: 'Valid Accounts', tactics: ['Stealth', 'Persistence', 'Privilege Escalation', 'Initial Access'] },
+          ],
+          total: 3,
         },
-      );
+        triageRelated: [{ case_id: 'c2', case_number: 'CASE-2', title: 't', verdict: 'TRUE_POSITIVE', status: 'closed', created_at: null, relationship: ['same_entity'] }],
+        aiRun: run('running'),
+      });
       expect(await axe(container)).toHaveNoViolations();
       unmount();
     }

@@ -1,9 +1,12 @@
 /**
- * CaseDetail: the Summary tab, mounted (Round 17, critiques 1, 4 and 16).
+ * CaseDetail: the Summary tab, mounted (Round 17, critiques 1, 4 and 16; Round 18).
  *
- *   - Opening a case on the Summary makes the same reads the Brief made before Round 17
- *     (the triage read carries the MITRE names), and asks for neither the stages nor the
- *     trace until their sheets open.
+ *   - Opening a case on the Summary makes the reads the Brief made before Round 17 (the
+ *     triage read carries the MITRE names and, since Round 18, the related cases) plus the
+ *     Summary's one read of its own, the case's events, for a viewer who may read sources
+ *     (D2); it asks for neither the stages nor the trace until their sheets open, and never
+ *     for the threat context (enrichment).
+ *   - Without `sources:read` the events are not read.
  *   - "View record" reads the trace once; "How this case was built" reads the stages once.
  *   - One right-edge sheet at a time: a tab change, the review sheet and a case switch close
  *     a Summary sheet.
@@ -78,6 +81,22 @@ vi.mock('@/lib/api', async (importOriginal) => {
     api: fake,
     request: vi.fn((method: string, path: string) => {
       calls.push(`request ${path}`);
+      if (path.endsWith('/events')) {
+        return Promise.resolve({
+          case_id: 'x',
+          available: true,
+          reason: null,
+          returned: 2,
+          expected: 2,
+          truncated: false,
+          limit: 50,
+          next_cursor: null,
+          rows: [
+            { id: 'e1', ts: '2026-11-03T08:05:00Z', source_ip: '203.0.113.9', user: 'svc_vpn', host: 'vpn01', severity: 70, _raw: { dst: '10.0.0.7' } },
+            { id: 'e2', ts: '2026-11-03T08:06:30Z', source_ip: '203.0.113.9', user: 'asha', host: 'vpn01', severity: 70, _raw: {} },
+          ],
+        });
+      }
       return Promise.resolve(
         path.endsWith('/files')
           ? { case_id: 'x', files: [], deleted: [], count: 0, bytes: 0, can_upload: false, limits: {} }
@@ -87,9 +106,12 @@ vi.mock('@/lib/api', async (importOriginal) => {
   };
 });
 
+/** Grants the viewer lacks (`resource:action`); empty means every grant. */
+const denied = vi.hoisted(() => new Set<string>());
+
 vi.mock('@/soc/auth', () => ({
-  useAuth: () => ({ username: 'probe', hasPermission: () => true, user: null }),
-  useOptionalAuth: () => ({ hasPermission: () => true }),
+  useAuth: () => ({ username: 'probe', hasPermission: (r: string, a: string) => !denied.has(`${r}:${a}`), user: null }),
+  useOptionalAuth: () => ({ hasPermission: (r: string, a: string) => !denied.has(`${r}:${a}`) }),
   useCan: () => () => true,
 }));
 
@@ -123,13 +145,15 @@ afterEach(() => {
 });
 
 describe('opening a case on the Summary', () => {
-  it('makes the reads the Brief made, and asks for neither the stages nor the trace', async () => {
+  it('makes the reads the Brief made plus the case events, and asks for neither the stages nor the trace', async () => {
     render(<Host />);
     await loaded();
     await settle();
     expect(tab(/^Summary/)).toHaveAttribute('data-state', 'active');
     // The pre-Round 17 set, recorded against the Brief's CaseDetail (2e5f1835) with this
-    // same harness: no read was added for the Summary (its MITRE names ride on triage).
+    // same harness, plus the Summary's one read of its own (Round 18, D2): the case's
+    // events. MITRE names and related cases ride on triage; the threat context is never
+    // read from the Summary (it can call enrichment providers).
     expect(openSet()).toEqual(
       [
         'caseRationale {id}',
@@ -138,20 +162,49 @@ describe('opening a case on the Summary', () => {
         'getCase',
         'getModels',
         'getSettings',
+        'request cases/{id}/events',
         'request cases/{id}/runbooks',
         'request investigations/active',
       ].sort(),
     );
     expect(reads('/stages')).toBe(0);
     expect(reads('/timeline')).toBe(0);
+    expect(reads('/threat-context')).toBe(0);
+    expect(reads('/events')).toBe(1);
   });
 
-  it('shows the techniques the triage read named, in the Context module', async () => {
+  it('draws the events it read: the Scope counts each value and the detection lane has a tick per event', async () => {
     render(<Host />);
     await loaded();
-    const context = await screen.findByTestId('summary-context');
-    expect(within(context).getByText('T1110')).toBeInTheDocument();
-    expect(within(context).getByText('Brute Force')).toBeInTheDocument();
+    await settle();
+    const scope = await screen.findByTestId('summary-scope');
+    await waitFor(() => expect(within(scope).getByText('2 events read')).toBeInTheDocument());
+    expect(within(scope).getByText('svc_vpn')).toBeInTheDocument();
+    expect(within(scope).getByText('10.0.0.7')).toBeInTheDocument();
+    const lane = screen.getByTestId('summary-detection-graphic');
+    expect(lane.querySelectorAll('[data-tick]')).toHaveLength(2);
+  });
+
+  it('never reads the events without sources:read, and says why on the Scope', async () => {
+    denied.add('sources:read');
+    try {
+      render(<Host />);
+      await loaded();
+      await settle();
+      expect(reads('/events')).toBe(0);
+      expect(await screen.findByTestId('summary-scope-note')).toHaveTextContent('The events need access to read sources.');
+    } finally {
+      denied.clear();
+    }
+  });
+
+  it('shows the techniques the triage read named, in the Attack chain', async () => {
+    render(<Host />);
+    await loaded();
+    const chain = await screen.findByTestId('summary-attack-chain');
+    expect(within(chain).getAllByText('T1110').length).toBeGreaterThan(0);
+    expect(within(chain).getByText('Brute Force')).toBeInTheDocument();
+    expect(within(chain).getByText('Credential Access')).toBeInTheDocument();
   });
 });
 
@@ -200,11 +253,11 @@ describe('a case switch', () => {
   it("never shows the previous case's techniques", async () => {
     const { rerender } = render(<Host />);
     await loaded();
-    expect(await screen.findByTestId('summary-context')).toHaveTextContent('T1110');
+    expect(await screen.findByTestId('summary-attack-chain')).toHaveTextContent('T1110');
     rerender(<Host caseId="c-sum-2" />);
     await waitFor(() => expect(calls.some((c) => c === 'get cases/c-sum-2/triage')).toBe(true));
     await settle();
-    expect(screen.queryByTestId('summary-context')).toBeNull();
+    expect(screen.queryByTestId('summary-attack-chain')).toBeNull();
     expect(document.body).not.toHaveTextContent('Brute Force');
   });
 
@@ -214,7 +267,7 @@ describe('a case switch', () => {
     const original = get.getMockImplementation();
     const { rerender } = render(<Host />);
     await loaded();
-    expect(await screen.findByTestId('summary-context')).toHaveTextContent('T1110');
+    expect(await screen.findByTestId('summary-attack-chain')).toHaveTextContent('T1110');
     get.mockImplementation((path: string) => {
       calls.push(`get ${path}`);
       if (String(path) === 'cases/c-sum-2/triage') {
@@ -228,7 +281,7 @@ describe('a case switch', () => {
     await waitFor(() => expect(document.querySelector('[data-case-title]')).toBeTruthy());
     await settle();
     // The read for the new case is still out: the old names are already gone.
-    expect(screen.queryByTestId('summary-context')).toBeNull();
+    expect(screen.queryByTestId('summary-attack-chain')).toBeNull();
     await act(async () => release());
     if (original) get.mockImplementation(original);
   });

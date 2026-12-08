@@ -1,0 +1,492 @@
+/**
+ * The Summary's Situation band (Round 18, D1 and D5): three instruments in one panel, before
+ * the AI summary, so the first glance is the verdict, the two numerals and the clock.
+ *
+ *   VERDICT   the AI's verdict and confidence, the confidence drawn against the auto-close
+ *             bar of today's policy, the combined result in words, and who settled the case
+ *             (the code or a person) with "View record";
+ *   RISK      the score and its five weighted factors as one stacked bar that adds up to it,
+ *             with the ceiling of today's policy when auto-close is on for the verdict;
+ *   SLA       the shown clock's phrase and one bar per clock (elapsed against the target).
+ *
+ * The header keeps the current values as chips; the band draws the instrument behind them
+ * (the amended one-home rule). Each graphic is `role="img"` with a full-reading name and a
+ * visually hidden list; colour is never alone (words, glyphs, hatching, ticks).
+ *
+ * SECURITY (#9): a person's name is a text node; every other word is ours. Read only: the
+ * band never decides (#3); an automatic close is the case policy's, never the AI's.
+ */
+import { Info } from 'lucide-react';
+
+import { Panel } from '@/design-system';
+import { explainSla } from '@/lib/explain/sla';
+import { cn } from '@/lib/cn';
+import type { Case, CaseRationale, InvestigationView, RiskBreakdown } from '@/lib/types';
+
+import { ExplainTrigger } from '@/design-system/explain';
+
+import { caseOutcome } from '@/soc/components/outcome';
+import { semanticIcon } from '@/soc/components/palette';
+import { ProvenanceTag } from '@/soc/components/ProvenanceTag';
+import type { TriageChips } from '@/soc/pages/CaseDetail.api';
+
+import { DecisionExplain } from '../explain/DecisionExplain';
+import { FactExplain } from '../explain/FactExplain';
+import { RiskExplain } from '../explain/RiskExplain';
+import type { FpPolicy } from '../shared';
+import { caseRiskFactors } from '../SignalProfile';
+import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
+import { aiRunLine } from './AiSummaryModule';
+import { decisionSummary } from './model';
+import { HATCH_CRITICAL, HATCH_MUTED, InstrumentLabel, SrList, TrackTick, useMinuteNow } from './parts';
+import {
+  contributionText,
+  factorExplanation,
+  gateReading,
+  RISK_FACTOR_TONE,
+  riskComposition,
+  slaInstrument,
+  type GateReading,
+  type SlaClockRow,
+  type SlaInstrument,
+} from './situation-model';
+import { QUIET_LINK } from './SummaryModule';
+
+/** The verdict word's ink and glyph colour (the verdict axis, `VERDICT_COLOR`). */
+const VERDICT_TONE: Record<string, string> = {
+  TRUE_POSITIVE: 'text-critical-text',
+  FALSE_POSITIVE: 'text-info-text',
+  NEEDS_HUMAN: 'text-warning-text',
+};
+
+/** The band word's ink for a score band. */
+const BAND_TONE: Record<string, string> = {
+  critical: 'text-critical-text',
+  high: 'text-high-text',
+  medium: 'text-medium-text',
+  low: 'text-low-text',
+};
+
+const BAND_WORD: Record<string, string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
+
+/** The SLA headline's ink by state. */
+const SLA_TONE: Record<string, string> = {
+  met: 'text-success-text',
+  running: 'text-foreground',
+  due_soon: 'text-warning-text',
+  breached: 'text-critical-text',
+};
+
+/** A clock bar's fill by its row state. */
+const CLOCK_FILL: Record<SlaClockRow['state'], string> = {
+  met: 'bg-success',
+  running: 'bg-primary',
+  due_soon: 'bg-warning',
+  breached: 'bg-critical',
+  late: 'bg-critical',
+  not_due: 'bg-muted-foreground/50',
+};
+
+const CLOCK_INK: Record<SlaClockRow['state'], string> = {
+  met: 'text-success-text',
+  running: 'text-foreground',
+  due_soon: 'text-warning-text',
+  breached: 'text-critical-text',
+  late: 'text-critical-text',
+  not_due: 'text-muted-foreground',
+};
+
+/* ------------------------------------------------------------------ verdict -- */
+
+function GateMeter({ gate }: { gate: GateReading }) {
+  const conf = gate.confidence;
+  const off = gate.kind === 'off';
+  return (
+    <div className={cn('relative mt-3 w-full', gate.bar !== null ? 'mb-6' : 'mb-2')}>
+      <div
+        role="img"
+        aria-label={gate.name}
+        data-testid="summary-gate-meter"
+        data-gate={gate.kind}
+        data-gate-result={gate.result}
+        className="relative h-2.5 w-full rounded-full bg-muted"
+        style={off ? { backgroundImage: HATCH_MUTED } : undefined}
+      >
+        {conf !== null ? (
+          <>
+            <span aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-primary/70" style={{ width: `${conf}%` }} />
+            {/* The confidence itself: a dot with the panel's ring, so it reads over the fill. */}
+            <span
+              aria-hidden
+              className="absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border-2 border-panel bg-primary"
+              style={{ left: `calc(${conf}% - 7px)` }}
+            />
+          </>
+        ) : null}
+        {gate.bar !== null ? <TrackTick at={gate.bar} label={`bar ${gate.barText}`} testId="summary-gate-bar" /> : null}
+      </div>
+    </div>
+  );
+}
+
+function VerdictInstrument({
+  c,
+  rationale,
+  policy,
+  aiRun,
+  onOpenRecord,
+}: {
+  c: Case;
+  rationale: CaseRationale | null;
+  policy: FpPolicy | undefined;
+  aiRun: InvestigationView | null;
+  onOpenRecord?: (opener: HTMLElement | null) => void;
+}) {
+  const gate = gateReading(c, policy);
+  const d = decisionSummary(c, rationale, policy);
+  const outcome = caseOutcome(c);
+  const Glyph = semanticIcon(gate.verdict ?? '');
+  const runLine = aiRunLine(aiRun, Boolean(gate.verdict));
+  const undecided = d.decidedBy === 'none';
+  const automationCount = Array.isArray(c.automation_actions) ? c.automation_actions.length : 0;
+  const agreement =
+    outcome.source === 'analyst' && outcome.agreement === 'agrees'
+      ? 'The person agrees with the AI.'
+      : outcome.source === 'analyst' && outcome.agreement === 'overrides'
+        ? 'The person classified it differently from the AI.'
+        : '';
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col" data-instrument="verdict" data-testid="summary-verdict">
+      <InstrumentLabel provenance={gate.verdict ? 'ai' : undefined}>AI verdict</InstrumentLabel>
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p
+          className={cn(
+            'flex min-w-0 items-center gap-2 text-xl font-semibold',
+            gate.verdict ? VERDICT_TONE[gate.verdict] ?? 'text-foreground' : 'text-muted-foreground',
+          )}
+          data-testid="summary-verdict-word"
+        >
+          {Glyph && gate.verdict ? <Glyph className="size-5 shrink-0" aria-hidden /> : null}
+          <span className="min-w-0">{gate.verdictWords}</span>
+        </p>
+        {gate.confidence !== null ? (
+          <DecisionExplain caseRecord={c}>
+            <span className="inline-flex items-baseline gap-1" data-testid="summary-confidence">
+              <span className="text-2xl font-semibold tabular-nums text-foreground">{gate.confidenceText}</span>
+              <span className="text-xs text-muted-foreground">confidence</span>
+            </span>
+          </DecisionExplain>
+        ) : null}
+      </div>
+      {gate.verdict ? (
+        <>
+          <GateMeter gate={gate} />
+          {/* The combined result sits in the decision explainer, which reads the gate
+              recorded at decision time beside today's policy. */}
+          <DecisionExplain caseRecord={c}>
+            <span className="block text-xs leading-relaxed text-muted-foreground" data-testid="summary-gate-caption">
+              {gate.caption}
+            </span>
+          </DecisionExplain>
+          <SrList
+            label="Auto-close comparison"
+            items={[
+              gate.confidence !== null ? `Confidence: ${gate.confidenceText}` : 'Confidence: not recorded',
+              gate.bar !== null ? `Auto-close bar, today's policy: ${gate.barText}` : 'Auto-close bar: none',
+              gate.ceiling !== null ? `Risk ceiling, today's policy: ${gate.ceiling}` : 'Risk ceiling: none',
+            ]}
+          />
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="summary-gate-caption">
+          {runLine ?? 'The AI has not assessed this case yet.'}
+        </p>
+      )}
+      <div className="mt-auto pt-3">
+        <div className="flex min-w-0 items-start gap-2 border-t border-border/60 pt-3" data-testid="summary-decision" data-decided-by={d.decidedBy}>
+          <ProvenanceTag kind={d.kind} variant="icon" className="mt-0.5" />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            {/* Our own words; a person's name in them is a text node (#9). */}
+            <p className="text-sm text-foreground" data-testid="decision-line">
+              {d.line}
+            </p>
+            {d.secondary ? (
+              <p className="text-xs text-muted-foreground" data-testid="decision-secondary">
+                {d.secondary}
+              </p>
+            ) : null}
+            {agreement ? (
+              <p className="text-xs text-muted-foreground" data-testid="decision-agreement">
+                {agreement}
+              </p>
+            ) : null}
+          </div>
+          {!undecided && onOpenRecord ? (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              data-testid="summary-view-record"
+              onClick={(event) => onOpenRecord(event.currentTarget)}
+              className={cn(QUIET_LINK, 'shrink-0 text-xs')}
+            >
+              <span data-summary-value={automationCount > 0 ? 'count' : undefined}>
+                {automationCount > 0
+                  ? `View record · ${automationCount.toLocaleString()} automation${automationCount === 1 ? '' : 's'}`
+                  : 'View record'}
+              </span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- risk -- */
+
+function RiskInstrument({
+  c,
+  triage,
+  policy,
+  assetRange,
+}: {
+  c: Case;
+  triage: TriageChips | null;
+  policy: FpPolicy | undefined;
+  assetRange: AssetRangeReading | null;
+}) {
+  const comp = riskComposition(c, (triage?.risk?.breakdown ?? null) as RiskBreakdown | null, policy);
+  const factors = new Map(caseRiskFactors(c, triage).map((f) => [f.key, f]));
+  return (
+    <div className="flex min-w-0 flex-1 flex-col" data-instrument="risk" data-testid="summary-risk">
+      <InstrumentLabel provenance="code">Risk score</InstrumentLabel>
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+        {comp.shown !== null ? (
+          <>
+            <RiskExplain caseId={c.case_id} score={c.risk_score} breakdown={c.risk_breakdown} assetRange={assetRange}>
+              <span className="inline-flex items-baseline gap-1">
+                <span className="text-2xl font-semibold tabular-nums text-foreground" data-testid="summary-risk-score">
+                  {comp.shown}
+                </span>
+                <span className="text-sm text-muted-foreground">/100</span>
+              </span>
+            </RiskExplain>
+            {comp.band ? <span className={cn('text-sm font-medium', BAND_TONE[comp.band])}>{BAND_WORD[comp.band]}</span> : null}
+          </>
+        ) : (
+          <span className="text-sm text-muted-foreground">No risk score recorded</span>
+        )}
+        {comp.lead ? (
+          <span className="ml-auto text-xs text-muted-foreground" data-testid="summary-risk-lead">
+            {comp.lead}
+          </span>
+        ) : null}
+      </div>
+      <div className={cn('relative mt-3 w-full', comp.ceiling !== null ? 'mb-6' : 'mb-2')}>
+        <div
+          role="img"
+          aria-label={comp.name}
+          data-testid="summary-risk-bar"
+          data-recorded={comp.recorded ? 'true' : 'false'}
+          className="relative flex h-2.5 w-full gap-0.5 rounded-full bg-muted"
+        >
+          {comp.recorded
+            ? comp.segments
+                .filter((s) => s.contribution > 0)
+                .map((s, i, all) => (
+                  <span
+                    key={s.key}
+                    aria-hidden
+                    data-factor={s.key}
+                    className={cn('h-full shrink-0', RISK_FACTOR_TONE[s.key].bg, i === 0 && 'rounded-l-full', i === all.length - 1 && comp.shown === 100 && 'rounded-r-full')}
+                    style={{ width: `${Math.min(100, s.contribution)}%` }}
+                  />
+                ))
+            : comp.shown !== null ? (
+                <span aria-hidden className="h-full rounded-full bg-muted-foreground/60" style={{ width: `${comp.shown}%` }} />
+              ) : null}
+          {comp.ceiling !== null ? <TrackTick at={comp.ceiling} label={`ceiling ${comp.ceiling}`} testId="summary-risk-ceiling" /> : null}
+        </div>
+      </div>
+      {comp.recorded ? (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1" data-testid="summary-risk-legend" aria-label="Risk factors, largest part first">
+          {comp.segments.map((s) => {
+            const factor = factors.get(s.key);
+            const zero = s.contribution <= 0;
+            return (
+              <li key={s.key} className="min-w-0" data-legend-factor={s.key}>
+                {/* Each part explains itself: factor x weight / sum of the weights. */}
+                <ExplainTrigger
+                  explanation={factorExplanation(s, comp.denominator, factor?.definition ?? '', factor?.caseReason ?? '')}
+                >
+                  <span className={cn('inline-flex min-h-6 items-center gap-1.5 text-xs', zero ? 'text-muted-foreground' : 'text-foreground')}>
+                    <span
+                      aria-hidden
+                      className={cn('size-2.5 shrink-0 rounded-sm', zero ? 'border border-muted-foreground/60 bg-transparent' : RISK_FACTOR_TONE[s.key].bg)}
+                    />
+                    {s.label}
+                    <span className="tabular-nums text-muted-foreground">{contributionText(s.contribution)}</span>
+                  </span>
+                </ExplainTrigger>
+              </li>
+            );
+          })}
+        </ul>
+      ) : comp.shown !== null ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="summary-risk-unrecorded">
+          <Info className="size-3.5 shrink-0" aria-hidden />
+          The factors were not recorded when this case was scored.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- SLA -- */
+
+/** Where the target sits on a clock bar, and whether the overrun is drawn broken. */
+export function clockLayout(fraction: number): { target: number; fill: number; broken: boolean } {
+  if (fraction <= 1) return { target: 100, fill: Math.max(0, fraction) * 100, broken: false };
+  if (fraction > 4) return { target: 25, fill: 100, broken: true };
+  return { target: 100 / fraction, fill: 100, broken: false };
+}
+
+function ClockBar({ row }: { row: SlaClockRow }) {
+  const layout = clockLayout(row.fraction);
+  const over = row.fraction > 1;
+  return (
+    <div className="min-w-0" data-testid={`summary-sla-${row.key}`} data-sla-row-state={row.state}>
+      <div className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{row.label}</span>
+        <FactExplain explanation={row.wire ? explainSla(row.wire) : null}>
+          <span className={cn('min-w-0 truncate text-right font-medium tabular-nums', CLOCK_INK[row.state])} title={row.words}>
+            {row.words}
+          </span>
+        </FactExplain>
+      </div>
+      <div className={cn('relative mt-1.5 w-full', over ? 'mb-5' : '')}>
+        <div
+          role="img"
+          aria-label={`${row.label} clock: ${row.words}.`}
+          className="relative h-2 w-full rounded-full bg-muted"
+        >
+          {over ? (
+            <>
+              <span aria-hidden className={cn('absolute inset-y-0 left-0 rounded-l-full', CLOCK_FILL[row.state])} style={{ width: `${layout.target}%` }} />
+              <span
+                aria-hidden
+                className="absolute inset-y-0 right-0 rounded-r-full"
+                style={{ left: `${layout.target}%`, backgroundImage: HATCH_CRITICAL }}
+              />
+              {layout.broken ? (
+                // A break in the overrun: the part past four times the target is not to scale.
+                <span aria-hidden className="absolute -inset-y-1 w-1.5 -skew-x-12 bg-panel" style={{ left: '62%' }} />
+              ) : null}
+              <TrackTick at={layout.target} label="target" />
+            </>
+          ) : (
+            <span aria-hidden className={cn('absolute inset-y-0 left-0 rounded-full', CLOCK_FILL[row.state])} style={{ width: `${layout.fill}%` }} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SlaInstrumentView({ sla, reading }: { sla: SlaInstrument; reading: SlaReadingWire | null }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col" data-instrument="sla" data-testid="summary-sla" data-sla-state={sla.state}>
+      <InstrumentLabel
+        provenance="code"
+        aside={
+          sla.priority ? (
+            <span className="text-xs font-medium text-muted-foreground" data-summary-value="id">
+              {sla.priority}
+            </span>
+          ) : null
+        }
+      >
+        SLA
+      </InstrumentLabel>
+      <div className="mt-1.5">
+        <FactExplain explanation={explainSla(reading)}>
+          <span className={cn('text-lg font-semibold', SLA_TONE[sla.state] ?? 'text-foreground')} data-testid="summary-sla-headline">
+            {sla.headline}
+          </span>
+        </FactExplain>
+      </div>
+      <div className="mt-2 space-y-2.5">
+        {sla.clocks.map((row) => (
+          <ClockBar key={row.key} row={row} />
+        ))}
+      </div>
+      <SrList label="SLA clocks" items={sla.clocks.map((r) => `${r.label}: ${r.words}`)} />
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- band -- */
+
+export interface SituationBandProps {
+  c: Case;
+  rationale: CaseRationale | null;
+  policy?: FpPolicy;
+  triage?: TriageChips | null;
+  serverSla?: SlaReadingWire | null;
+  assetRange?: AssetRangeReading | null;
+  aiRun?: InvestigationView | null;
+  onOpenDecisionRecord?: (opener: HTMLElement | null) => void;
+  className?: string;
+}
+
+export function SituationBand({
+  c,
+  rationale,
+  policy,
+  triage = null,
+  serverSla = null,
+  assetRange = null,
+  aiRun = null,
+  onOpenDecisionRecord,
+  className,
+}: SituationBandProps) {
+  const now = useMinuteNow();
+  const sla = slaInstrument(serverSla, now);
+  const cells = sla ? 3 : 2;
+  return (
+    <Panel
+      as="section"
+      aria-label="Situation"
+      data-summary-module="situation"
+      data-testid="summary-situation"
+      className={cn('min-w-0', className)}
+    >
+      <div className="@container/band">
+        <div
+          className={cn(
+            'grid gap-x-8 gap-y-5',
+            cells === 3
+              ? '@[34rem]/band:grid-cols-2 @[58rem]/band:grid-cols-3'
+              : '@[34rem]/band:grid-cols-2',
+          )}
+          data-band-cells={cells}
+        >
+          <div className={cn('flex min-w-0', cells === 3 && '@[34rem]/band:col-span-2 @[58rem]/band:col-span-1')}>
+            <VerdictInstrument c={c} rationale={rationale} policy={policy} aiRun={aiRun} onOpenRecord={onOpenDecisionRecord} />
+          </div>
+          <div className={cn('flex min-w-0 border-border/60', cells === 3 ? '@[58rem]/band:border-l @[58rem]/band:pl-8' : '@[34rem]/band:border-l @[34rem]/band:pl-8')}>
+            <RiskInstrument c={c} triage={triage} policy={policy} assetRange={assetRange} />
+          </div>
+          {sla ? (
+            <div className="flex min-w-0 border-border/60 @[34rem]/band:border-l @[34rem]/band:pl-8">
+              <SlaInstrumentView sla={sla} reading={serverSla} />
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+export default SituationBand;
