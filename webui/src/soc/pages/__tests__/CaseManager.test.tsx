@@ -2387,6 +2387,29 @@ describe('CaseManager', () => {
       }
     });
 
+    // Round 18 (UI/UX item 25): "Select all visible cases" was a 16x16 target, and the row
+    // checkboxes' 4px pseudo-element (measured from the 14px padding box) made 22px. Both
+    // now get 6px around the padding box, 26px (10px, 34px, the band's height, for the
+    // select-all on a touch screen), and the box keeps its look.
+    it('gives "Select all visible cases" and the row checkboxes a target of at least 24px', async () => {
+      const { unmount } = render(<CaseManager />);
+      await screen.findByTestId('embedded-case-detail');
+      const fine = screen.getByRole('checkbox', { name: 'Select all visible cases' });
+      expect(fine).toHaveClass('relative', 'before:absolute', 'before:-inset-1.5', 'h-4', 'w-4');
+      for (const row of screen.getAllByTestId('case-queue-row')) {
+        const box = within(row).getByRole('checkbox');
+        expect(box).toHaveClass('before:absolute', 'before:-inset-1.5');
+        expect(box).not.toHaveClass('before:-inset-1');
+      }
+      unmount();
+      mocks.media.coarse = true;
+      render(<CaseManager />);
+      await screen.findByTestId('embedded-case-detail');
+      const coarse = screen.getByRole('checkbox', { name: 'Select all visible cases' });
+      expect(coarse).toHaveClass('relative', 'before:absolute', 'before:-inset-2.5');
+      expect(coarse).not.toHaveClass('before:-inset-1.5');
+    });
+
     it('gives a role with no bulk action the severity glyph only, in the same 40px slot', async () => {
       mocks.permissions = new Set(['cases:read']);
       render(<CaseManager />);

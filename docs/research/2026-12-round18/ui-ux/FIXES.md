@@ -210,3 +210,27 @@ widths), light and dark.
   target, by the new name); all 14 sign-in suites pass. Screens: the sweep's
   `signin-1440-light.png` (before), `after20-signin-*` (the Demo renders the sign-in page in
   its organisation default, dark).
+
+## Item 25: row checkboxes were 16x16 targets
+
+- Problem: the selection checkboxes on Cases, Sources (both `DataTable`) and the Case
+  Manager's "Select all visible cases" were 16x16 targets; they passed WCAG 2.5.8 only
+  through the spacing exception. Measuring in the Demo also showed that the Case Manager row
+  checkboxes' own `before:-inset-1` target was 22px, not 24px: an absolutely positioned
+  pseudo-element is placed from the 14px padding box, inside the 1px border.
+- Fix: in `DataTable` the whole leading cell is the target: a click in the body cell
+  toggles its row and a click in the header cell selects every selectable row, the cell
+  shows a pointer only when it can act, the row's own click never fires, and a click on the
+  box itself still toggles once. The Case Manager's "Select all visible cases" gets a
+  `::before` 6px around its padding box (26px; 10px, 34px, the band's height, on a touch
+  screen), and the row checkboxes go from 4px to 6px (26px). The boxes keep their 16px look.
+  Measured in the Demo: the Cases leading cell is 44x36px and a click 10px left of the box
+  checks the row; "Select all visible cases" hit-tests 25x25px.
+- Files: `webui/src/soc/components/DataTable.tsx`, `webui/src/soc/pages/CaseManager.tsx`,
+  `docs/development/ui-standard.md` (Accessibility and verification).
+- Tests: `webui/src/soc/components/__tests__/DataTable.select-target.round18.test.tsx` (new:
+  the cell toggles its row without opening it, the box toggles once, the header cell selects
+  all, a row that cannot be selected neither toggles nor shows a pointer);
+  `webui/src/soc/pages/__tests__/CaseManager.test.tsx` (the select-all and row checkboxes'
+  target classes, fine and coarse pointer); the six existing DataTable suites pass. Screen:
+  `after25-cases-selected-light-1440.png`.

@@ -652,7 +652,9 @@ const QueueRow: React.FC<{
             'absolute left-3 z-10 bg-background',
             slotTop,
             revealCheckbox ? 'block' : 'hidden group-hover/row:block group-focus-within/row:block',
-            "before:absolute before:-inset-1 before:content-['']",
+            // The target: 6px around the box's 14px padding box, 26px in all (WCAG 2.5.8;
+            // the 4px of Round 15 measured 22px, Round 18 UI/UX item 25).
+            "before:absolute before:-inset-1.5 before:content-['']",
           )}
         />
       ) : null}
@@ -2832,7 +2834,14 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                 disabled={bulkBusy || visibleCases.length === 0}
                                 onCheckedChange={(next) => toggleVisibleSelection(next === true)}
                                 aria-label="Select all visible cases"
-                                className="bg-background"
+                                // A target of at least 24px around the 16px box, as the row
+                                // checkboxes have (WCAG 2.5.8, Round 18 UI/UX item 25): 6px
+                                // around its 14px padding box, 26px; on a touch screen 10px,
+                                // 34px, the band's height. The box keeps its look.
+                                className={cn(
+                                  "relative bg-background before:absolute before:content-['']",
+                                  coarsePointer ? 'before:-inset-2.5' : 'before:-inset-1.5',
+                                )}
                               />
                             </span>
                           </TooltipTrigger>

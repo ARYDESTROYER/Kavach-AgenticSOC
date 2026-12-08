@@ -805,7 +805,22 @@ export function DataTable<T>({
                 {selectable && (
                   <TableHead
                     density={density}
-                    className={cn(selectWidth, 'px-4', edgeStart(true), stickyFirstColumn && cn(STICKY_HEAD, 'left-0'))}
+                    className={cn(
+                      selectWidth,
+                      'px-4',
+                      edgeStart(true),
+                      stickyFirstColumn && cn(STICKY_HEAD, 'left-0'),
+                      !(initialLoading || selectableRowIds.length === 0) && 'cursor-pointer',
+                    )}
+                    // The whole leading cell is the checkbox's target (WCAG 2.5.8, Round 18
+                    // UI/UX item 25): the 16px box alone was a 16x16 target. The box keeps
+                    // its look; keyboard users still reach the checkbox itself.
+                    data-select-cell=""
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[role="checkbox"]')) return;
+                      if (initialLoading || selectableRowIds.length === 0) return;
+                      toggleAll();
+                    }}
                   >
                     <Checkbox
                       checked={
@@ -989,9 +1004,17 @@ export function DataTable<T>({
                             cellPad,
                             edgeStart(true),
                             stickyFirstColumn && cn(STICKY_CELL, 'left-0'),
+                            rowSelectable && 'cursor-pointer',
                           )}
                           style={stickyAccent}
-                          onClick={(e) => e.stopPropagation()}
+                          // The whole leading cell is the row checkbox's target (WCAG 2.5.8,
+                          // Round 18 UI/UX item 25), never the row's own click.
+                          data-select-cell=""
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if ((e.target as HTMLElement).closest('[role="checkbox"]')) return;
+                            if (rowSelectable) toggleRow(id, row, rowIndex);
+                          }}
                         >
                           <span className="inline-flex" title={selectionDisabledReason}>
                             <Checkbox

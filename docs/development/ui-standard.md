@@ -2634,6 +2634,12 @@ scroll inside that frame.
   `::before`, drawn only while the row is highlighted, so forced colours keep it and a
   resting row draws nothing. A hand-built list with its own highlight uses the recipe too.
 - Icon-only controls have an accessible name and a target of at least 24×24 CSS pixels.
+  So does a selection checkbox, whose box stays 16px (Round 18): in a `DataTable` the whole
+  leading cell toggles its row and the header cell selects every selectable row (never the
+  row's own click; keyboard users still reach the checkbox itself); a checkbox outside a
+  table gets an invisible `::before` 6px around its 14px padding box (`before:-inset-1.5`,
+  26px; a 4px inset measures only 22px), as the Case Manager row and "Select all visible
+  cases" checkboxes do.
 - Radix primitives provide menu, dialog, radio, tabs, tooltip, and focus behavior.
 - Render source/log/user text as plain text. Truncation has an accessible full-value
   path (hover/focus detail, title, or expanded view).
