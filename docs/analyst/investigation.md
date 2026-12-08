@@ -70,19 +70,27 @@ taken, comments and screenshots are kept. See
 
 In a case:
 
-1. **Summary** is the case at a glance, in modules tagged with where each comes from.
-   **AI summary** leads with the AI's reading in at most three sentences and its
-   recommended action; it is the model's own reasoning, tagged as AI, never the
-   deterministic decision's text, and a case the AI has not assessed says so. When a
-   runbook is attached to an open case, **Next step** names its next required step.
-   **Decision** gives what decided the case, the auto-close reading and the authority
-   sentence; **View record** opens the policy inputs and any automation applied beside
-   the case. **Detection** says how the detection fired, with the primary entity and the
-   events. **Context** lists the MITRE ATT&CK techniques and the related cases, when
-   there are any, and **Timeline** tells the case in at most five rows. Recorded risk factors are
-   in the case facts' **Signal** section, visualized without inventing factors that are
-   not stored.
-2. **How this case was built**, opened from the foot of the Summary's Timeline in a side
+1. **Summary** is the case at a glance, a visual incident overview with one small graphic
+   per module, each tagged with where it comes from. The **Situation** band comes first:
+   the AI verdict and its confidence on a meter against the auto-close bar of today's
+   policy, with one sentence saying whether the confidence and the risk together meet it;
+   the risk as a stacked bar of the factors recorded when the case was scored (a case
+   scored before they were recorded says so and invents none); and, under an SLA policy,
+   the SLA clock. Under the verdict, the decision line says who settled the case, and
+   **View record** opens the policy inputs and any automation applied beside the case.
+   **AI summary** follows with the AI's reading in at most three sentences, its
+   recommended action, the logs it queried and its key findings, whose event chips open
+   those events on Evidence; it is the model's own reasoning, tagged as AI, never the
+   deterministic decision's text, and a case the AI has not assessed says so.
+   **Response** draws an attached runbook's run as a phase strip with its next required
+   step. **Attack chain** places the MITRE ATT&CK techniques on the tactics in kill-chain
+   order. **Activity** draws two lanes with their own scales: the detection window (the
+   events as ticks) and the case clock (opened, decided, acknowledged, closed, with the
+   time between in words). **Scope** lists the values the case's events name, with an
+   event count for each (it reads the events only if you may read sources; otherwise it
+   shows the primary entity and the rule's values and says why), and **Related cases**
+   lists other cases with the same entity or linked by correlation, and the campaign.
+2. **How this case was built**, opened from the Summary's Activity module in a side
    sheet (the former Timeline tab), shows when the six pipeline stages occurred. The visible labels are Input,
    Correlate, Risk Assigned, Triage, Investigate, and Decision. Expanding **Risk
    Assigned** shows the arithmetic with the weights in force when the case was scored and

@@ -50,8 +50,8 @@ SHIFT_WIDGET_TSX = WEBUI / "soc" / "dashboard" / "widgets" / "shift.tsx"
 RUN_DEMO_SH = REPO_ROOT / "scripts" / "run-demo.sh"
 ACTIVITY_TEXT_TS = WEBUI / "soc" / "components" / "caseActivityText.ts"
 TRACE_TSX = WEBUI / "soc" / "components" / "TraceTimeline.tsx"
-# The sentence the Summary's Timeline adds to a replaced close (Round 17; the Brief's
-# People lane before it).
+# The sentence the Summary adds to a replaced close (Round 18: the case clock; Round 17:
+# the Timeline; the Brief's People lane before it).
 SUMMARY_MODEL_TS = WEBUI / "soc" / "pages" / "casedetail" / "summary" / "model.ts"
 DECISION_TS = WEBUI / "lib" / "explain" / "decision.ts"
 

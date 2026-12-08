@@ -71,10 +71,15 @@ between:
 - what the model assessed, if the candidate was admitted to investigation; and
 - what deterministic policy decided.
 
-In Case Manager, the Summary keeps them apart in modules: the AI summary (tagged AI),
-the deterministic Decision (tagged Code, with its policy inputs under **View record**),
-the Detection (tagged SIEM), the Context and the Timeline. The Timeline's **How this case
-was built** opens the stored story beside the case: **Risk Assigned** expands into the
+In Case Manager, the Summary keeps them apart, each tagged with where it comes from. The
+**Situation** band draws the AI verdict and confidence against the auto-close bar of
+today's policy, the risk as its recorded factors and the SLA clock, with the deterministic
+decision line (tagged Code, with its policy inputs under **View record**) under the
+verdict. Then come the AI summary (tagged AI) with its key findings, the runbook's
+**Response**, the **Attack chain**, the **Activity** (the detection window and the case
+clock), the **Scope** (tagged SIEM: the values the case's events name, with counts) and the
+**Related cases**. The Activity's **How this case was built** opens the stored story
+beside the case: **Risk Assigned** expands into the
 stored score factors, and it ends at **Decision**. The Evidence tab carries **What
 happened** and, in its **Threat context** section, the intelligence; the AI
 investigation tab carries the AI assessment and the trace.

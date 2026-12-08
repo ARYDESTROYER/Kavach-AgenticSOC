@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+/**
+ * Measure the visual case Summary (Round 18, package SUM; the case Summary SPEC's
+ * acceptance checks A1 to A4). Modelled on the Round 17 script beside it under
+ * docs/research/2026-12-round17/case-summary/, which stays as it was published.
+ *
+ * For each case and layout it opens the case's Summary and checks:
+ *
+ *   A1  every module other than the AI summary holds at least one data graphic, an
+ *       element with role="img" inside `[data-summary-module]` (the Situation band holds
+ *       three: the gate meter, the risk composition and, under an SLA policy, the clocks);
+ *   A2  the Situation band starts within the first 240 CSS pixels of the case pane (the
+ *       `@container/case` root, the 118px header included);
+ *   A3  no module is a half-empty pane at a wide pane: the blank space under a module's
+ *       content is at most 40% of the module's height (grid rows stretch, so a short
+ *       module beside a tall one shows its blank space inside its own panel);
+ *   A4  no horizontal overflow on a phone: the document's scrollWidth is at most 390.
+ *
+ * A5, the contrast of the tokens in both themes, is the design gate (`npm run gates`), not
+ * this script; the script runs both themes so the boxes of each are on record.
+ *
+ * Layouts (the navigation rail collapsed first, as the reference screenshots have it):
+ *
+ *   pane-700    1440x900, queue open, the case facts column shown (a pane of about 700px)
+ *   pane-1100   1540x900, queue folded with `[`, the case facts shown (about 1100px)
+ *   pane-1460   1600x900, queue folded, the case facts hidden (about 1460px; A3 applies)
+ *   phone-390   390x844 (A4 applies)
+ *
+ * It runs outside the build and the npm dependency graph, against a running Console (the
+ * seeded demo is the reference: `DEMO_MODE=seeded ./scripts/run-demo.sh`, sign-in
+ * Admin / Admin@123). It loads Playwright from the script's resolution path, else
+ * `PLAYWRIGHT_MODULE`, else `/opt/node-tools/node_modules/playwright`. The exit code is 1
+ * when a check fails.
+ *
+ * Usage:
+ *   node docs/research/2026-12-round18/case-summary/measure-case-summary.mjs \
+ *     --case <case_id>[,<case_id>...] [--url http://127.0.0.1:5173] \
+ *     [--api http://127.0.0.1:8088] [--user Admin] [--password Admin@123] \
+ *     [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--json]
+ */
+import { createRequire } from 'node:module';
+import process from 'node:process';
+
+const LAYOUTS = {
+  'pane-700': { width: 1440, height: 900, folded: false, inspector: true },
+  'pane-1100': { width: 1540, height: 900, folded: true, inspector: true },
+  'pane-1460': { width: 1600, height: 900, folded: true, inspector: false, a3: true },
+  'phone-390': { width: 390, height: 844, folded: false, inspector: false, a4: true },
+};
+
+/** A2: the band's top, from the case pane's top, in CSS pixels. */
+const BAND_TOP_MAX = 240;
+/** A3: the largest share of a module's height that may be blank under its content. */
+const BLANK_MAX = 0.4;
+/** A4: the phone's width. */
+const PHONE_WIDTH = 390;
+
+function parseArgs(argv) {
+  const out = {
+    url: 'http://127.0.0.1:5173',
+    api: 'http://127.0.0.1:8088',
+    user: 'Admin',
+    password: 'Admin@123',
+    cases: [],
+    themes: ['light', 'dark'],
+    layouts: Object.keys(LAYOUTS),
+    json: false,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const next = () => {
+      i += 1;
+      if (i >= argv.length) throw new Error(`${arg} needs a value`);
+      return argv[i];
+    };
+    const list = (value) => value.split(',').map((t) => t.trim()).filter(Boolean);
+    if (arg === '--url') out.url = next().replace(/\/+$/, '');
+    else if (arg === '--api') out.api = next().replace(/\/+$/, '');
+    else if (arg === '--user') out.user = next();
+    else if (arg === '--password') out.password = next();
+    else if (arg === '--case') out.cases.push(...list(next()));
+    else if (arg === '--themes') out.themes = list(next());
+    else if (arg === '--layouts') out.layouts = list(next());
+    else if (arg === '--json') out.json = true;
+    else if (arg === '--help' || arg === '-h') out.help = true;
+    else throw new Error(`Unknown argument: ${arg}`);
+  }
+  for (const name of out.layouts) if (!LAYOUTS[name]) throw new Error(`Unknown layout: ${name}`);
+  return out;
+}
+
+async function loadPlaywright() {
+  const require = createRequire(import.meta.url);
+  const candidates = ['playwright', process.env.PLAYWRIGHT_MODULE, '/opt/node-tools/node_modules/playwright'].filter(Boolean);
+  for (const candidate of candidates) {
+    try {
+      return require(candidate);
+    } catch {
+      /* try the next one */
+    }
+  }
+  throw new Error('Playwright not found: install it globally or set PLAYWRIGHT_MODULE to its package folder.');
+}
+
+/** Set the viewer's theme preference through the API (the Console reads it on load). */
+async function setTheme(args, theme) {
+  const login = await fetch(`${args.api}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: args.user, password: args.password }),
+  });
+  const cookies = (login.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]);
+  const csrf = cookies.find((c) => /csrf/i.test(c.split('=')[0]))?.split('=').slice(1).join('=');
+  const put = await fetch(`${args.api}/api/prefs/user`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookies.join('; '),
+      ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+    },
+    body: JSON.stringify({ theme_mode: theme }),
+  });
+  if (!put.ok) throw new Error(`Could not set the theme: ${put.status}`);
+}
+
+async function signIn(page, args) {
+  await page.goto(`${args.url}/#/case_manager`, { waitUntil: 'domcontentloaded' });
+  const ready = page.locator('[data-testid="case-manager"]');
+  const username = page.locator('input[autocomplete="username"]:visible').first();
+  await Promise.race([ready.waitFor({ timeout: 90_000 }), username.waitFor({ timeout: 90_000 })]);
+  if (!(await ready.isVisible().catch(() => false))) {
+    await username.fill(args.user);
+    const password = page.locator('input[autocomplete="current-password"]:visible').first();
+    if (!(await password.isVisible().catch(() => false))) {
+      await username.press('Enter');
+      await password.waitFor({ timeout: 15_000 });
+    }
+    await password.fill(args.password);
+    await password.press('Enter');
+    await ready.waitFor({ timeout: 90_000 });
+  }
+  const dialog = page.locator('[data-testid="whats-new-dialog"]');
+  try {
+    await dialog.waitFor({ state: 'visible', timeout: 3_000 });
+    await dialog.getByRole('button', { name: 'Got it', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
+  } catch {
+    /* no welcome */
+  }
+}
+
+async function openSummary(page, args, caseId, layout) {
+  await page.goto(`${args.url}/#/case_manager?caseId=${encodeURIComponent(caseId)}&tab=summary`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.locator('[data-case-title]').first().waitFor({ timeout: 60_000 });
+  await page.locator('[data-summary-module="situation"]').first().waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(1_500);
+  const collapse = page.getByRole('button', { name: 'Collapse navigation' });
+  if (await collapse.isVisible().catch(() => false)) {
+    await collapse.click();
+    await page.waitForTimeout(500);
+  }
+  if (layout.folded) {
+    await page.locator('[data-case-title]').first().click();
+    await page.keyboard.press('[');
+    await page.waitForTimeout(800);
+  }
+  const column = page.locator('[data-testid="case-facts-column"]');
+  const shown = await column.isVisible().catch(() => false);
+  const toggle = page.locator('[data-testid="case-inspector-toggle"]');
+  if (layout.width > 600 && (await toggle.isVisible().catch(() => false))) {
+    if (layout.inspector && !shown) await toggle.click();
+    if (!layout.inspector && shown) await toggle.click();
+  }
+  await page.mouse.move(1, 1);
+  // The Summary's own events read lands after first paint; give it time to draw.
+  await page.waitForTimeout(1_500);
+}
+
+async function measure(page) {
+  return page.evaluate(() => {
+    const band = document.querySelector('[data-summary-module="situation"]');
+    const pane = band?.closest('[class~="@container/case"]') ?? null;
+    const paneBox = pane?.getBoundingClientRect() ?? null;
+    const modules = [];
+    for (const el of document.querySelectorAll('[data-summary-module]')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const style = getComputedStyle(el);
+      const padBottom = parseFloat(style.paddingBottom) || 0;
+      let contentBottom = r.top + (parseFloat(style.paddingTop) || 0);
+      for (const child of el.querySelectorAll('*')) {
+        const c = child.getBoundingClientRect();
+        if (c.width === 0 || c.height === 0) continue;
+        if (getComputedStyle(child).position === 'absolute') continue;
+        contentBottom = Math.max(contentBottom, c.bottom);
+      }
+      const blank = Math.max(0, r.bottom - padBottom - contentBottom);
+      const graphics = [...el.querySelectorAll('[role="img"]')].filter((g) => {
+        const b = g.getBoundingClientRect();
+        return b.width > 0 && b.height > 0;
+      });
+      modules.push({
+        id: el.getAttribute('data-summary-module'),
+        top: Math.round(r.top),
+        left: Math.round(r.left),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+        blank: Math.round(blank),
+        blankShare: r.height ? Math.round((blank / r.height) * 100) / 100 : 0,
+        graphics: graphics.length,
+        graphicNames: graphics.map((g) => (g.getAttribute('aria-label') || '').slice(0, 80)),
+      });
+    }
+    return {
+      paneWidth: paneBox ? Math.round(paneBox.width) : null,
+      bandTop: band && paneBox ? Math.round(band.getBoundingClientRect().top - paneBox.top) : null,
+      modules,
+      scrollWidth: document.scrollingElement.scrollWidth,
+    };
+  });
+}
+
+/** The checks for one measured layout: a list of failures in words (empty when it passes). */
+function check(result, layout) {
+  const failures = [];
+  for (const m of result.modules) {
+    if (m.id !== 'ai-summary' && m.graphics < 1) failures.push(`A1: ${m.id} has no data graphic`);
+  }
+  if (result.bandTop === null) failures.push('A2: no Situation band');
+  else if (result.bandTop > BAND_TOP_MAX) failures.push(`A2: the Situation band starts ${result.bandTop}px into the pane`);
+  if (layout.a3) {
+    for (const m of result.modules) {
+      if (m.blankShare > BLANK_MAX) failures.push(`A3: ${m.id} is ${Math.round(m.blankShare * 100)}% blank`);
+    }
+  }
+  if (layout.a4 && result.scrollWidth > PHONE_WIDTH) failures.push(`A4: scrollWidth ${result.scrollWidth} on a phone`);
+  return failures;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help || !args.cases.length) {
+    console.log(
+      'Usage: measure-case-summary.mjs --case ID[,ID] [--url URL] [--api URL] [--user NAME] [--password PASSWORD] [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--json]',
+    );
+    return;
+  }
+  const { chromium } = await loadPlaywright();
+  const browser = await chromium.launch();
+  const results = [];
+  try {
+    for (const theme of args.themes) {
+      await setTheme(args, theme);
+      for (const caseId of args.cases) {
+        for (const name of args.layouts) {
+          const layout = LAYOUTS[name];
+          const context = await browser.newContext({
+            viewport: { width: layout.width, height: layout.height },
+            deviceScaleFactor: 1,
+            colorScheme: theme,
+            reducedMotion: 'reduce',
+          });
+          const page = await context.newPage();
+          await signIn(page, args);
+          await openSummary(page, args, caseId, layout);
+          const measured = await measure(page);
+          results.push({ theme, case: caseId, layout: name, ...measured, failures: check(measured, layout) });
+          await context.close();
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  const failed = results.filter((r) => r.failures.length);
+  if (args.json) {
+    console.log(JSON.stringify(results, null, 2));
+  } else {
+    for (const r of results) {
+      console.log(
+        `${r.failures.length ? 'FAIL' : 'pass'} ${r.theme} ${r.case} ${r.layout}: pane ${r.paneWidth}px, band at ${r.bandTop}px, scrollWidth ${r.scrollWidth}`,
+      );
+      for (const m of r.modules) {
+        console.log(
+          `  ${m.id.padEnd(12)} ${String(m.width).padStart(5)}x${String(m.height).padEnd(5)} graphics ${m.graphics}  blank ${Math.round(m.blankShare * 100)}%`,
+        );
+      }
+      for (const f of r.failures) console.log(`  ${f}`);
+    }
+    console.log(`${results.length - failed.length} of ${results.length} layouts pass.`);
+  }
+  if (failed.length) process.exitCode = 1;
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

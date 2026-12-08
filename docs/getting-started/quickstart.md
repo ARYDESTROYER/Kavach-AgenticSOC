@@ -245,10 +245,14 @@ its type, status, enabled switch, last event, and protocol.
 <figcaption>Sources in the demo: five connected sources, all ready.</figcaption>
 </figure>
 
-In **Case Manager**, a case's Summary tab shows the **AI summary**, labelled **AI**, and
-the **Decision**, labelled **Code**. The AI investigation tab holds the advisory
-**AI assessment** and the trace; the decision's policy inputs are one click away, under
-**View record** in the Decision. The close or escalate decision is made by deterministic code against the
+In **Case Manager**, a case's Summary tab opens with the **Situation** band: the AI
+verdict and its confidence against the auto-close bar, the risk drawn as the factors that
+make it up, and the SLA clock, with the decision line, labelled **Code**, under the
+verdict. The **AI summary**, labelled **AI**, follows, then the runbook's progress, the
+attack chain, the case's activity, its scope and related cases, each drawn as a small
+graphic. The AI investigation tab holds the advisory **AI assessment** and the trace; the
+decision's policy inputs are one click away, under **View record** beside the decision
+line. The close or escalate decision is made by deterministic code against the
 operator policy, never by the model. Point at the case's risk score to see its formula
 with the real numbers, and select it for the whole calculation (see
 [Explainable numbers](../analyst/explainable-numbers.md)). While the AI investigates a

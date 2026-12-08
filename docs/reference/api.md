@@ -989,6 +989,13 @@ written by 0.2 or later carry their rates and `price_basis` (see
   context or its MITRE mapping is switched off, and on the not-found shell. The read calls
   no enrichment provider and writes nothing; the case's Summary shows the techniques from
   it.
+- `related` (Round 18): at most five other cases from the case store, each `{case_id,
+  case_number, title, verdict, status, created_at, relationship}`: the cases correlation
+  linked to this one first, then the newest cases with the same primary entity (the same
+  type and value). `relationship` lists our own tokens, `correlated`, `same_entity` and
+  `same_rule`. The read is case store only: no enrichment provider, no log read, no model
+  call, and nothing stored; `[]` for a case with neither, on the not-found shell, and when
+  the store cannot answer. The case's Summary draws them as its Related cases.
 
 The risk calculation of a case says `weight_basis: "recorded_at_scoring"` when the case
 kept its inputs (`risk_breakdown.inputs`), else `current_preferences`. The decision span

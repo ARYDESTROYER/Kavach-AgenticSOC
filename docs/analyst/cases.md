@@ -129,14 +129,17 @@ every tab, the **case facts** list the outcome, signal, times, source and entity
 and campaign, and the record. From a wide enough pane they are a column, shown or hidden
 with **]**; a narrower pane opens them in a side sheet.
 
-- **Summary**: the case at a glance, in modules tagged with where each comes from: the
-  AI summary (the AI's reading in at most three sentences and its recommended action),
-  the runbook's **Next step** on an open case, the Decision (who settled the case, in
-  plain words; **View record** opens the policy inputs and automation applied), the
-  Detection (how it fired, the primary entity and the events), the Context (ATT&CK
-  techniques and related cases, when there are any) and a five-row Timeline. **How this
-  case was built** opens the input → correlate → risk assigned → triage → investigate →
-  decision story in a side sheet; Risk Assigned shows the scoring run's arithmetic (with
+- **Summary**: the case at a glance, a visual incident overview with one small graphic per
+  module, each tagged with where it comes from: the **Situation** band (the AI verdict and
+  confidence against the auto-close bar of today's policy, the risk's recorded factors as a
+  stacked bar and the SLA clock, with the decision line saying who settled the case;
+  **View record** opens the policy inputs and automation applied), the AI summary (the
+  AI's reading in at most three sentences, its recommended action and its key findings),
+  the runbook's **Response** as a phase strip with its next step, the **Attack chain**
+  (ATT&CK techniques on the tactics in order), the **Activity** (the detection window and
+  the case clock on their own scales), the **Scope** (the values the events name, with
+  counts) and the **Related cases**. **How this case was built** opens the input →
+  correlate → risk assigned → triage → investigate → decision story in a side sheet; Risk Assigned shows the scoring run's arithmetic (with
   today's weights, said so, for older cases).
 - **Evidence**: what the sources said. **What happened**, the entities, then **Threat
   context**: indicator reputation, ATT&CK context, and the persisted redacted Input
