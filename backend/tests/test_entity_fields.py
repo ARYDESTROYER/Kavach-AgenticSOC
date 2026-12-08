@@ -9,6 +9,7 @@ ip-typed fields, and a value that is not an address never reaches an ``ip`` fiel
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 import pytest
@@ -391,8 +392,10 @@ async def test_an_absent_kind_matches_nothing_and_says_why() -> None:
 
 async def test_wazuh_entity_search_reads_its_destination_field() -> None:
     es = _Recording()
-    now = now_utc().isoformat()
-    es.add_log("wazuh-alerts-1", {"timestamp": now, "data": {"srcip": "10.0.0.2", "dstip": "203.0.113.7"},
+    # A minute old: an event in the same millisecond as the window's end is a fake ES
+    # artefact (the fake compares microseconds a real date field does not keep).
+    ts = datetime.fromtimestamp((to_millis(now_utc()) - 60_000) / 1000, tz=timezone.utc).isoformat()
+    es.add_log("wazuh-alerts-1", {"timestamp": ts, "data": {"srcip": "10.0.0.2", "dstip": "203.0.113.7"},
                                   "rule": {"id": "5710", "level": 5}, "agent": {"name": "fw01"}}, doc_id="w1")
     conn = WazuhConnector(es, config={"data_view_pattern": "wazuh-alerts-*", "time_field": "timestamp",
                                       "source_ip_field": "data.srcip"})
