@@ -41,7 +41,7 @@ export const CASE_TAB_ALIASES: Readonly<Record<string, CaseTab>> = { summary: 'o
  * set, so a value from an address never reaches a selector. All live on Evidence since
  * Round 16; a link that still names the tab they were on (`tab=investigation` with
  * `section=threat-context`, or any tab with `section=related-cases`) opens Evidence. The
- * Summary's Detection module opens Entities (Round 17).
+ * Summary's Scope opens Entities (Round 18; the Detection module did in Round 17).
  */
 export const CASE_SECTION_TABS: Readonly<Record<string, CaseTab>> = {
   'what-happened': 'evidence',

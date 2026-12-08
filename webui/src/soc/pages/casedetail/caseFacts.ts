@@ -74,7 +74,7 @@ export type EntityScope = 'Internal' | 'External';
 
 /**
  * Where the primary entity sits, best-effort (Round 17: one rule for Evidence's Entities
- * and the Summary's Detection module): a host or a user is Internal, an IP is Internal in a
+ * and the Round 17 Summary's Detection module): a host or a user is Internal, an IP is Internal in a
  * private range and External otherwise; any other type, or no value, has no scope.
  */
 export function entityScope(type: string | null | undefined, value: string | null | undefined): EntityScope | null {

@@ -1,6 +1,6 @@
 /**
  * The case Summary's pure rules (Round 17, redrawn in Round 18): which modules render and
- * how wide, the AI summary's lead, the detection facts, the decision's words and the
+ * how wide, the AI summary's lead, the detection lead, the decision's words and the
  * case's history in order.
  *
  * Round 18 (the visual Summary, package SUM) keeps the words and puts the pictures in
@@ -19,10 +19,9 @@ import { isAutoClosedByAI } from '@/soc/components/badges';
 import { decisionWords, triggerSentenceText } from '@/soc/components/caseActivityText';
 import { caseOutcome, isHumanClosed } from '@/soc/components/outcome';
 
-import { aiAssessed, entityScope, entityTypeLabel, type EntityScope } from '../caseFacts';
+import { aiAssessed } from '../caseFacts';
 import { caseHistoryItems, type CaseHistoryItem } from '../CaseHistory';
 import { autoCloseClass, type FpPolicy } from '../shared';
-import { caseEventCount } from '../SignalProfile';
 
 /* ------------------------------------------------------------------ text -- */
 
@@ -70,33 +69,6 @@ export function epochField(value: unknown): number | null {
 
 /* ------------------------------------------------------------- detection -- */
 
-/** The Detection module's Entity row. Plain data (#9). */
-export interface DetectionEntity {
-  /** The entity-type token as stored (`ip`, `user`), for the Ask AI chip. */
-  type: string;
-  /** "User", "IP", or empty when the type is unknown. */
-  typeLabel: string;
-  value: string;
-  scope: EntityScope | null;
-}
-
-/** The Detection module's Events row: a raw count and two recorded times, nothing derived. */
-export interface DetectionEvents {
-  count: number;
-  /** "6 events", "1 event", or empty when the case holds none. */
-  countText: string;
-  /**
-   * "16:39 to 16:42 UTC" (dated when the days differ), "first seen 16:39 UTC" when only the
-   * first time is recorded, or empty when neither is.
-   */
-  span: string;
-}
-
-export interface DetectionFacts {
-  entity: DetectionEntity | null;
-  events: DetectionEvents | null;
-}
-
 /**
  * The last event's time as recorded at scoring: the first event plus the span the risk
  * score recorded (`risk_breakdown.inputs.span_seconds`), or null when either is missing.
@@ -123,9 +95,9 @@ export function windowWords(seconds: number): string {
 }
 
 /**
- * The Detection module's lead (Round 17 review): how the detection fired, from the
- * trigger's structured fields only, never the rule or the entity (the case title and the
- * Entity row already name them): "Every occurrence is investigated · severity 90", "At
+ * The detection lead (Round 17 review; the Activity's detection lane since Round 18): how
+ * the detection fired, from the trigger's structured fields only, never the rule or the
+ * entity (the case title and the Scope already name them): "Every occurrence is investigated · severity 90", "At
  * least 5 events in 2 minutes · severity 50 to 75". A trigger recorded before those
  * fields existed reads as its stored sentence; Evidence keeps the stored sentence in full.
  * Our own words from an enum and numbers (#9); empty when nothing was recorded.
@@ -158,39 +130,6 @@ export function detectionLead(c: Case): string {
   if (how) return [how, severity].filter(Boolean).join(' · ');
   // An older trigger carries only its sentence.
   return triggerSentenceText(typeof t.sentence === 'string' ? t.sentence : '');
-}
-
-/**
- * The Detection module's rows (Round 17, orchestrator D1): the primary entity and the
- * events. The rule and the source are the case title's and the inspector's, never repeated
- * here. A row with no value is null.
- */
-export function detectionFacts(c: Case): DetectionFacts {
-  const value = c.entity?.value ? String(c.entity.value).trim() : '';
-  const type = String(c.entity?.type || c.entity_type || '').trim();
-  const entity: DetectionEntity | null = value
-    ? { type, typeLabel: type ? entityTypeLabel(type) : '', value, scope: entityScope(type, value) }
-    : null;
-
-  // One rule for the count, the inspector's (`SignalProfile.caseEventCount`).
-  const count = caseEventCount(c);
-  const first = epochField(c.first_seen_millis) ?? epochField(c.detected_at);
-  // Round 18: the Case never carries `last_seen_millis` (only the cluster did), so the end
-  // of the span is the first event plus the span recorded at scoring, and says so.
-  const last = lastSeenAtScoring(c);
-  let span = '';
-  if (first !== null) {
-    const dated = last !== null && utcDay(first) !== utcDay(last);
-    span =
-      last !== null && last > first
-        ? `${utcTime(first, dated).replace(/ UTC$/, '')} to ${utcTime(last, dated)} (at scoring)`
-        : `first seen ${utcTime(first, false)}`;
-  }
-  const events: DetectionEvents | null =
-    count || span
-      ? { count, countText: count ? `${count.toLocaleString()} event${count === 1 ? '' : 's'}` : '', span }
-      : null;
-  return { entity, events };
 }
 
 /* -------------------------------------------------------------- decision -- */
@@ -226,8 +165,9 @@ export function autoCloseLine(policy: FpPolicy | undefined, c: Case): string | n
 }
 
 /**
- * The Decision module's title. Who settled the case is its provenance tag (Code, or
- * Analyst when a person did), so the title never repeats the tag and never names a status:
+ * The decision's title (the Round 17 Decision module's; Round 18 draws the decision line
+ * in the Situation band). Who settled the case is its provenance tag (Code, or Analyst
+ * when a person did), so the title never repeats the tag and never names a status:
  * "Decision", or "Analyst policy" for an operator's declared-benign close, which the Code
  * tag alone would not say.
  */
@@ -235,7 +175,7 @@ export function decisionTitle(c: Case): string {
   return caseOutcome(c).source === 'analyst_policy' ? 'Analyst policy' : 'Decision';
 }
 
-/** Who settled the case, as the Decision module reads it. */
+/** Who settled the case, as the Situation band's decision line reads it. */
 export type DecidedBy = 'none' | 'code' | 'analyst' | 'analyst_policy';
 
 export interface DecisionSummary {
@@ -275,7 +215,7 @@ export function closingAnalyst(c: Case): string {
 }
 
 /**
- * The Decision module's words. The code's record in words (`decisionWords`, shared with the
+ * The decision line's words (the Situation band). The code's record in words (`decisionWords`, shared with the
  * Timeline): an automatic close reads "Closed automatically by the case policy.", never as
  * the AI's (#3). On a case a person ended, the line is the person's decision ("Closed by
  * meera.pillai.") and what the code did before it is the muted secondary line. The
@@ -392,7 +332,7 @@ export function closeReplaced(c: Case): boolean {
 
 /* -------------------------------------------------------------- timeline -- */
 
-/** One row of the Summary's Timeline. Titles are Console words; `who` is UNTRUSTED. */
+/** One event of the case's history (the Activity's case clock). Titles are Console words; `who` is UNTRUSTED. */
 export interface TimelineRow {
   key: string;
   /** Epoch millis of the row, or null when it carries no readable time. */
@@ -447,7 +387,7 @@ function rowKind(event: string, item: CaseHistoryItem): TimelineRow['kind'] {
 }
 
 /**
- * A decision row in the Decision module's words (one phrasing per fact, Round 17 review):
+ * A decision row in the decision line's words (one phrasing per fact, Round 17 review):
  * the route `decide()`'s recorded rationale gives, else the same words from the entry's
  * status. Never "by the AI" (#3). The History keeps its own short titles.
  */
@@ -468,7 +408,7 @@ function decisionRowTitle(entry: Record<string, unknown> | undefined, fallback: 
  * The Summary's short Timeline (Round 17): the first event and the case opening lead,
  * then the case's history in append order (the History's own words and actors, never
  * re-sorted by time), oldest first. Consecutive `attach` entries fold into one row; a
- * decision row uses the Decision module's words. With more than {@link TIMELINE_MAX}
+ * decision row uses the decision line's words. With more than {@link TIMELINE_MAX}
  * rows it keeps the first two and the newest two, always keeps the newest person row
  * (with the replaced-close sentence when a run replaced it), shows a lone folded row
  * rather than a marker for it while there is room, and says where each run of folded

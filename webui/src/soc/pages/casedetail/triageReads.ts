@@ -97,7 +97,7 @@ export interface TriageTechnique {
   tactics: string[];
 }
 
-/** The Summary's Context module reads these techniques and how many there are in all. */
+/** The Summary's Attack chain reads these techniques and how many there are in all. */
 export interface TriageMitre {
   techniques: TriageTechnique[];
   /** How many the threat context lists; at least `techniques.length`. */

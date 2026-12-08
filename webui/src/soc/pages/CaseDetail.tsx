@@ -35,7 +35,7 @@
  *     (`ReinvestigateDialog`) and Notify.
  *
  * The case's runbook runs are read once here and shared by the Response tab, the Summary's
- * Next step module, and the close dialog (which asks why when required steps
+ * Response module, and the close dialog (which asks why when required steps
  * are open). The settings are read only for a holder of `settings:read`; without it, the
  * auto-close entry for the case's verdict and the SLA reading come from the triage read
  * (C60), so a person who may read cases never writes an Access denied row by opening one.

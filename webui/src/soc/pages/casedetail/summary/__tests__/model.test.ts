@@ -1,6 +1,6 @@
 /**
  * The case Summary's pure rules (Round 17, `summary/model.ts`; Round 18): the AI summary's
- * lead, the detection facts (the span ends at the span recorded at scoring, never a
+ * lead, the last event at scoring (the first event plus the span recorded then, never a
  * `last_seen_millis` the Case does not carry), the Decision's words, the replaced close,
  * the case's history in order, which modules render and how wide (no hole at any width).
  * Ported from the Round 16 Brief's tests where the rule moved unchanged.
@@ -17,7 +17,7 @@ import {
   decisionSummary,
   closingAnalyst,
   decisionTitle,
-  detectionFacts,
+  lastSeenAtScoring,
   detectionLead,
   epochField,
   leadSentences,
@@ -57,63 +57,43 @@ describe('time helpers', () => {
   });
 });
 
-describe('detectionFacts (orchestrator D1: entity and events, no rule or source rows)', () => {
-  it('names the entity with its type and scope words, as Evidence does', () => {
-    const facts = (type: string, value: string) => detectionFacts({ case_id: 'x', entity: { type, value } } as unknown as Case).entity;
-    expect(facts('user', 'pnair')).toEqual({ type: 'user', typeLabel: 'User', value: 'pnair', scope: 'Internal' });
-    expect(facts('ip', '10.0.0.5')?.scope).toBe('Internal');
-    expect(facts('ip', '192.168.1.4')?.scope).toBe('Internal');
-    expect(facts('ip', '203.0.113.9')?.scope).toBe('External');
-    expect(facts('host', 'web-01')?.scope).toBe('Internal');
-    expect(facts('domain', 'example.test')?.scope).toBeNull();
-    expect(detectionFacts({ case_id: 'x' } as Case).entity).toBeNull();
-    expect(detectionFacts({ case_id: 'x', entity: { type: 'ip', value: '   ' } } as unknown as Case).entity).toBeNull();
+describe('lastSeenAtScoring (Round 18: the Case carries no last-seen time)', () => {
+  const scored = (first: string, spanSeconds: unknown, extra: Record<string, unknown> = {}) =>
+    ({
+      case_id: 'x',
+      first_seen_millis: at(first),
+      // The cluster's last-seen time never reaches the Case; a stray one is ignored.
+      last_seen_millis: at('2030-01-01T00:00:00Z'),
+      risk_breakdown: {
+        volume: 1,
+        velocity: 0,
+        reputation: 0,
+        diversity: 0,
+        asset_criticality: 0,
+        inputs: {
+          event_count: 3,
+          span_seconds: spanSeconds,
+          effective_window_seconds: 120,
+          rule_type_count: 1,
+          reputation_input: 0,
+          asset_value: 0,
+          total_weight: 1,
+          weights: { volume: 1, velocity: 0, reputation: 0, diversity: 0, asset_criticality: 0 },
+        },
+      },
+      ...extra,
+    }) as unknown as Case;
+
+  it('is the first event plus the span recorded at scoring', () => {
+    expect(lastSeenAtScoring(scored('2026-11-03T04:21:00Z', 120))).toBe(at('2026-11-03T04:23:00Z'));
+    expect(lastSeenAtScoring(scored('2026-11-03T23:59:00Z', 120.4))).toBe(at('2026-11-04T00:01:00Z') + 400);
   });
 
-  it('counts the events as the inspector does and spans the first event to the span recorded at scoring', () => {
-    // Round 18: the Case never carries `last_seen_millis` (the cluster did), so a stored
-    // one is ignored and the end is the first event plus `risk_breakdown.inputs.span_seconds`.
-    const scored = (first: string, spanSeconds: number, extra: Record<string, unknown> = {}) =>
-      ({
-        case_id: 'x',
-        first_seen_millis: at(first),
-        last_seen_millis: at('2030-01-01T00:00:00Z'),
-        risk_breakdown: {
-          volume: 1,
-          velocity: 0,
-          reputation: 0,
-          diversity: 0,
-          asset_criticality: 0,
-          inputs: {
-            event_count: 3,
-            span_seconds: spanSeconds,
-            effective_window_seconds: spanSeconds,
-            rule_type_count: 1,
-            reputation_input: 0,
-            asset_value: 0,
-            total_weight: 1,
-            weights: { volume: 1, velocity: 0, reputation: 0, diversity: 0, asset_criticality: 0 },
-          },
-        },
-        ...extra,
-      }) as unknown as Case;
-    const facts = detectionFacts(scored('2026-11-03T04:21:00Z', 120, { member_event_keys: ['a', 'b', 'c'] }));
-    expect(facts.events).toEqual({ count: 3, countText: '3 events', span: '04:21 to 04:23 UTC (at scoring)' });
-    // Two days: each time carries its date.
-    expect(detectionFacts(scored('2026-11-03T23:59:00Z', 120, { member_event_ids: ['a'] })).events).toEqual({
-      count: 1,
-      countText: '1 event',
-      span: '2026-11-03 23:59 to 2026-11-04 00:01 UTC (at scoring)',
-    });
-    // One time recorded: "first seen".
-    expect(detectionFacts({ case_id: 'x', first_seen_millis: at('2026-11-03T04:21:00Z') } as unknown as Case).events).toEqual({
-      count: 0,
-      countText: '',
-      span: 'first seen 04:21 UTC',
-    });
-    // An empty key list falls back to the ids (the inspector's rule).
-    expect(detectionFacts({ case_id: 'x', member_event_keys: [], member_event_ids: ['a', 'b'] } as unknown as Case).events?.count).toBe(2);
-    expect(detectionFacts({ case_id: 'x' } as Case).events).toBeNull();
+  it('is null without a first event or a recorded span, never the stored last-seen field', () => {
+    expect(lastSeenAtScoring({ case_id: 'x', first_seen_millis: at('2026-11-03T04:21:00Z') } as unknown as Case)).toBeNull();
+    expect(lastSeenAtScoring(scored('2026-11-03T04:21:00Z', -5))).toBeNull();
+    expect(lastSeenAtScoring(scored('2026-11-03T04:21:00Z', 'soon'))).toBeNull();
+    expect(lastSeenAtScoring({ case_id: 'x' } as Case)).toBeNull();
   });
 });
 

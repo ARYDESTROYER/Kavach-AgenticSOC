@@ -330,7 +330,7 @@ export interface DecisionWords {
  * audit record (`verdict=… status=… decision_by=…`) or the rationale `decide()` wrote into
  * the case history ("True positive routed to human: tp auto-close disabled."). Null for
  * any other text, which the caller never shows as it is: the record stays word for word
- * in Policy inputs. The Summary's Decision module and the History share this one mapping.
+ * in Policy inputs. The Summary's decision line and the History share this one mapping.
  * Our own words from the engine's fixed templates and enum tokens only (#9). Nothing here
  * decides (#3).
  */
