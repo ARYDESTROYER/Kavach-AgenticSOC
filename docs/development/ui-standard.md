@@ -2338,7 +2338,7 @@ telemetry or repeated security claims.
   48px; the setup and forced-change submits are the ordinary primary `Button` at the same
   size. Credential fields keep password-manager `autocomplete` and paste. Every phone
   target is at least 44px tall: the text links (`min-h-11`, natural height from the small
-  breakpoint up), **Back** and the demo **Use** (44px, 32px from the small breakpoint up,
+  breakpoint up), **Back** and the demo **Use these** (44px, 32px from the small breakpoint up,
   with `-mr-2` so their text ends on the content edge), the appearance buttons (44px, 28px
   from the small breakpoint up) and the password reveal toggle. **Continue**, **Sign in**,
   "Verify and continue" and "Set password & continue" stay enabled while their field is
@@ -2424,7 +2424,7 @@ telemetry or repeated security claims.
   inside the Console, after the hand-off.
 - **Footer.** The support link (it says it opens a new tab), operator notes and
   `footer_text` as one muted 12px line under the form, all plain text. Seeded demo
-  credentials label the username and password under the form; their **Use** action fills
+  credentials label the username and password under the form; their **Use these** action fills
   the form and moves to the password step, and never submits it.
 
 Legacy `split`, `centered` and `full` branding values remain readable and round-trip for

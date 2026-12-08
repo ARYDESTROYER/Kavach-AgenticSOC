@@ -195,3 +195,18 @@ widths), light and dark.
   `scripts/check_docs.py` (91 pages); backend `test_app_knowledge.py`,
   `test_chat_tools_knowledge.py` and `test_chat_contracts.py` pass (371). Screens:
   `before-settings-detection-*`, `after13-settings-detection-*`.
+
+## Item 20: the sign-in demo hint button said only "Use"
+
+- Problem: the seeded Demo's credential hint ends in a ghost button whose visible label was
+  the bare word "Use" (its accessible name was "Use demo credentials").
+- Fix: the visible label is "Use these", and the accessible name "Use these demo
+  credentials" starts with the visible words (WCAG 2.5.3 label in name). The button still
+  fills the form and moves to the password step without submitting.
+- Files: `webui/src/soc/pages/Login.tsx`, `docs/development/ui-standard.md` (Identity
+  surfaces).
+- Tests: `webui/src/soc/__tests__/login.render.test.tsx` (visible "Use these", the name
+  starts with it, a click fills and does not submit), `login.fxc.test.tsx` (the 44px phone
+  target, by the new name); all 14 sign-in suites pass. Screens: the sweep's
+  `signin-1440-light.png` (before), `after20-signin-*` (the Demo renders the sign-in page in
+  its organisation default, dark).

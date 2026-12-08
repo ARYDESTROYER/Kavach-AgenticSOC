@@ -317,7 +317,7 @@ describe('Login: phone targets and edges (small-phone-targets, ghost-button-edge
     for (const name of ['Use system theme', 'Light theme', 'Dark theme']) {
       expect(screen.getByRole('button', { name })).toHaveClass('h-11', 'w-11', 'sm:h-7', 'sm:w-7');
     }
-    const use = screen.getByRole('button', { name: 'Use demo credentials' });
+    const use = screen.getByRole('button', { name: 'Use these demo credentials' });
     expect(use).toHaveClass('h-11', 'sm:h-8', '-mr-2');
     await toPasswordStep();
     const back = screen.getByRole('button', { name: 'Back' });
