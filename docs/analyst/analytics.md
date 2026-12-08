@@ -60,7 +60,9 @@ row of page tabs.
   feedback quality and the LLM spend of the selected range, then a module with the
   knowledge base and memory figures as they are now, beside the corpus by source and
   the memory by author. The case counts cover every case in the store, so their
-  captions read "all time"; only the LLM spend follows the time range.
+  captions read "all time"; only the LLM spend follows the time range, so on this tab
+  the range is on the **LLM spend** module, not in the page header. It is the same
+  range the header shows on the other tabs and on Cost.
   **Needs human** counts the open cases whose AI verdict is Needs human ("open now"),
   the same figure Standup and the dashboards show: a case an analyst has closed no
   longer waits for a person, so it is not counted.

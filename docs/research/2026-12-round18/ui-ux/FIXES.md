@@ -106,3 +106,23 @@ widths), light and dark.
   the whole number; `splitCaseNumber` cases; an unnumbered case keeps its whole id; the
   row anatomy tests read the number from `case-queue-id`. Screens: `before-cm-queue-*`,
   `after10-cm-queue-*-1440`, `after10-cm-queue-wide-*-1920`.
+
+## Item 7: Metrics, Operational: the "Last 7d" picker did not apply to the page
+
+- Problem: confirmed in the Demo: the header said "Last 7d" while the KPI strip and every
+  module but one read "all time"; by design only LLM spend follows the range. A page
+  control that silently does not control the page.
+- Fix: on the Operational tab the header carries the refresh only, and the range picker
+  sits on the LLM spend module (its title row, beside Open Cost), the one module it sets.
+  It is the same shared Analytics range, so a range picked there carries to Cost and to the
+  Performance and Posture tabs, where the picker is back in the header. The help tip says
+  so, and the MTTR explanation's window source no longer points at "the time range above".
+  A role without `cost:view` sees no range on Operational, because no figure there uses it.
+- Files: `webui/src/soc/pages/Metrics.tsx`, `docs/analyst/analytics.md`.
+- Tests: `webui/src/soc/__tests__/analytics-consolidation.test.tsx`: on Operational the
+  header has no range and the LLM spend region has the one range control; on Performance
+  and Posture the range is in the header (replaces the test that pinned the header pill on
+  Operational). The existing range tests (captions keep the range of the figures on
+  screen, the range is shared with Cost) pass through the module's picker. Screens:
+  `before-metrics-*`, `before-metrics-spend-*`, `after7-metrics-*`,
+  `after7-metrics-spend-*`, `after7-metrics-performance-*`.
