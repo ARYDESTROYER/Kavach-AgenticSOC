@@ -65,6 +65,6 @@ describe('PanelLink', () => {
     expect(entry?.module).toBe('@/design-system/panel-link');
     expect(entry?.exportName).toBe('PanelLink');
     const source = readFileSync(path.resolve(__dirname, '../panel-link.tsx'), 'utf8');
-    expect(source).not.toMatch(/[–—]/);
+    expect(source).not.toMatch(/[\u2013\u2014]/);
   });
 });

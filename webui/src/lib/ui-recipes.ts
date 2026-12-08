@@ -59,7 +59,7 @@ export const overlaySurface = `${floatingSurface} shadow-overlay`;
 export const menuSurface = `${floatingSurface} shadow-menu`;
 
 /**
- * menuHighlight — the indicator of the highlighted row in a menu, a select list or the
+ * menuHighlight: the indicator of the highlighted row in a menu, a select list or the
  * command palette (Round 18). The `bg-accent` wash alone measures 1.27:1 against the
  * popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11 focus indicator
  * contrast, so the highlighted row also carries a 2px leading rule in `--ring`: 3.72:1
