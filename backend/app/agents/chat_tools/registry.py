@@ -54,18 +54,22 @@ logger = logging.getLogger("tlsoc.agents.chat_tools")
 
 # Display / prompt order (SPEC §5.3 table order). Unknown names follow, sorted.
 TOOL_ORDER: tuple[str, ...] = (
-    "search_logs", "log_stats", "search_cases", "case_stats", "get_case", "soc_metrics",
+    "search_logs", "log_stats", "investigate_entity", "log_fields", "search_cases", "case_stats", "get_case", "soc_metrics",
     "shift_report", "list_campaigns", "lookup_indicator", "mitre_lookup",
     "search_knowledge", "cost_usage", "source_health", "automation_status",
     "explain_decision", "audit_search", "app_help", "app_status",
 )
 # Tools whose execution audit row is ``ES_QUERY`` (a read of the log surface).
-LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats"})
+LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields"})
+#: Round 18 (LOGQ SPEC §7): at most this many ``ES_QUERY`` rows per call, one per source
+#: read; the last names how many more sources the call read.
+MAX_READ_AUDIT_ROWS = 16
+_AUDIT_QUERY_CHARS = 4_000
 # Tools that consume the taint ledger's third-party lookup budget.
 BUDGETED_TOOLS: frozenset[str] = frozenset({"lookup_indicator"})
 # Modules holding the data tools (this package) and the optional app-knowledge tools
 # (WP-E). A missing optional module is not an error: the catalogue simply lacks it.
-DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "cases", "stats", "metrics", "intel", "ops")
+DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "log_entity", "cases", "stats", "metrics", "intel", "ops")
 OPTIONAL_TOOL_MODULES: tuple[str, ...] = ("app_help", "app_status")
 
 _TOKEN_RE = re.compile(r"[^A-Za-z0-9_.:\-]")
@@ -439,6 +443,12 @@ class ChatToolbox:
             params = tool.display_params(inp)
         except Exception:  # noqa: BLE001 — the row is still written without chips
             params = {}
+        reads = [r for r in (outcome.reads or []) if isinstance(r, dict)] if tool.name in LOG_TOOLS else []
+        if reads:
+            # Round 18 (LOGQ SPEC §7): one ES_QUERY row per source read, on every path
+            # (single source included), each naming its source and the query it ran.
+            await self._record_reads(tool, params, outcome, summary, reads)
+            return
         try:
             await audit.record(
                 action_type=ActionType.ES_QUERY if tool.name in LOG_TOOLS else ActionType.TOOL_CALL,
@@ -454,9 +464,44 @@ class ChatToolbox:
                 tool_input=params,
                 tool_output_summary=outcome.summary or None,
                 result_summary=summary[:_AUDIT_SUMMARY_CHARS],
+                **({"source_id": self.ctx.source_id} if tool.name in LOG_TOOLS and self.ctx.source_id else {}),
             )
         except Exception as exc:  # noqa: BLE001 — an audit hiccup never fails a turn
             logger.error("chat tool audit write failed (tool=%s): %s", tool.name, exc)
+
+    async def _record_reads(
+        self, tool: ChatTool, params: dict[str, Any], outcome: ToolOutcome, summary: str,
+        reads: list[dict[str, Any]],
+    ) -> None:
+        """One ``ES_QUERY`` row per source read (at most :data:`MAX_READ_AUDIT_ROWS`; the
+        last row of a longer call names how many more sources it read)."""
+        audit = self.ctx.audit
+        shown = reads[:MAX_READ_AUDIT_ROWS]
+        more = len(reads) - len(shown)
+        for index, read in enumerate(shown, start=1):
+            hits = read.get("hits")
+            detail = (f"source {index} of {len(reads)}"
+                      + (f": {hits} events" if isinstance(hits, int) else "")
+                      + ("" if read.get("exact", True) else " (at least)")
+                      + (f"; and {more} more sources" if more and index == len(shown) else ""))
+            query = read.get("query")
+            try:
+                await audit.record(
+                    action_type=ActionType.ES_QUERY,
+                    surface="chat",
+                    actor=_actor(self.ctx),
+                    case_id=self.ctx.case_id,
+                    outcome=tool_audit_outcome(outcome.status),
+                    actor_type="agent",
+                    query_text=str(query)[:_AUDIT_QUERY_CHARS] if query else None,
+                    tool_name=tool.name,
+                    tool_input=params,
+                    tool_output_summary=outcome.summary or None,
+                    result_summary=f"{summary} [{detail}]"[:_AUDIT_SUMMARY_CHARS],
+                    source_id=str(read["source_id"]) if read.get("source_id") else None,
+                )
+            except Exception as exc:  # noqa: BLE001 (an audit hiccup never fails a turn)
+                logger.error("chat tool audit write failed (tool=%s): %s", tool.name, exc)
 
 
 def _attach_logs_view(
@@ -472,9 +517,10 @@ def _attach_logs_view(
     already set ``open_in`` keeps its own. Best-effort: a failure here never touches
     the outcome."""
     try:
-        from . import logs  # lazy: the log tools import this module's siblings
+        from . import log_entity, logs  # lazy: the log tools import this module's siblings
 
-        model = {"search_logs": logs.SearchLogsInput, "log_stats": logs.LogStatsInput}.get(name)
+        model = {"search_logs": logs.SearchLogsInput, "log_stats": logs.LogStatsInput,
+                 "investigate_entity": log_entity.InvestigateEntityInput}.get(name)
         if model is None or not outcome.artifacts:
             return
         args, error = parse_input(model, inp)
@@ -485,7 +531,12 @@ def _attach_logs_view(
             return
         for artifact in outcome.artifacts:
             if isinstance(artifact.data, dict) and "open_in" not in artifact.data:
-                artifact.data["open_in"] = {"page": view["page"], "opts": dict(view["opts"])}
+                opts = dict(view["opts"])
+                source = artifact.data.get("source_id") if artifact.kind == "query" else None
+                if isinstance(source, str) and source and "sourceId" not in opts:
+                    # Round 18: one source's query block opens that source's Logs view.
+                    opts["sourceId"] = source
+                artifact.data["open_in"] = {"page": view["page"], "opts": opts}
     except Exception:  # noqa: BLE001 — a convenience link never fails a lookup
         logger.debug("logs view not attached for %s", name, exc_info=True)
 

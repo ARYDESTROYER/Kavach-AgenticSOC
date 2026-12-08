@@ -102,7 +102,7 @@ def log_row(ev) -> dict[str, Any]:
     ts_iso = ""
     if getattr(ev, "timestamp_millis", 0):
         ts_iso = _dt.datetime.fromtimestamp(ev.timestamp_millis / 1000, tz=_dt.timezone.utc).isoformat()
-    return {
+    row = {
         "id": ev.id,
         "ts": ts_iso,
         "source_ip": ev.ip,
@@ -113,6 +113,12 @@ def log_row(ev) -> dict[str, Any]:
         "message": log_message(ev.source or {}),
         "_raw": ev.source or {},
     }
+    index = getattr(ev, "index", "")
+    if index and getattr(ev, "source_id", None):
+        # Round 18 (additive): the index a pull source's event came from, so a row can
+        # be opened again by index and id together (``GET /api/logs/event``).
+        row["index"] = index
+    return row
 
 
 def browse_truncated(returned: int, limit: int, total: int | None) -> bool:

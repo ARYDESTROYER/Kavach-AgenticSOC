@@ -885,6 +885,19 @@ def logs_console_view(
         if not valid_rule_ref(rule):
             return None
         opts["rule"] = rule
+    entity = getattr(args, "entity", None)
+    if entity is not None:
+        # Round 18 (LOGQ SPEC §6): the Logs page's entity filter, validated exactly as
+        # the tool validated it, so the view shows the population the call counted.
+        from ...connectors.entity_fields import validate_entity
+
+        match = validate_entity(getattr(args, "entity_kind", None), entity,
+                                getattr(args, "entity_role", None) or "any")
+        if isinstance(match, str) or not is_safe_log_query(match.value):
+            return None
+        opts["logEntity"], opts["logEntityKind"] = match.value, match.kind
+        if match.role != "any":
+            opts["logEntityRole"] = match.role
     opts["from"], opts["to"] = start, end
     source = getattr(ctx, "source_id", None) or getattr(args, "source_id", None)
     if source:

@@ -84,8 +84,15 @@ async def test_every_data_tool_runs_on_the_demo_stack(demo_state) -> None:
         assert fenced.count(UNTRUSTED_OPEN) == 1 and fenced.count(UNTRUSTED_CLOSE) == 1, name
     # Rows landed on the DEMO execution audit, never on the real one.
     demo_rows = await state.audit.records(surface="chat", limit=200)
-    assert len([r for r in demo_rows if str(r.get("result_summary", "")).startswith("turn=turn-demo")]) == len(calls)
-    assert {r["action_type"] for r in demo_rows if r.get("tool_name") in ("search_logs", "log_stats")} == {"es_query"}
+    turn_rows = [r for r in demo_rows if str(r.get("result_summary", "")).startswith("turn=turn-demo")]
+    # Every call is audited; a log call writes one row per source it read (Round 18,
+    # LOGQ SPEC §7), so the rows name every step and the fan-outs name each source.
+    assert {str(r["result_summary"]).split(" ")[1] for r in turn_rows} == {f"step={n}" for n in range(1, len(calls) + 1)}
+    log_rows = [r for r in turn_rows if r.get("tool_name") in ("search_logs", "log_stats")]
+    assert {r["action_type"] for r in log_rows} == {"es_query"}
+    assert all(r.get("source_id") for r in log_rows)
+    fanned = [r for r in log_rows if str(r["result_summary"]).split(" ")[1] == "step=1"]
+    assert len(fanned) == len(state.demo_sources_overlay())
     assert await state._real_audit.records(surface="chat", limit=50) == real_audit_before
 
 
