@@ -1101,6 +1101,9 @@ class Ask:
     # Polish round PB6: a detection rule an "Investigate rule …" question names; its
     # case lookups filter on it (as "detection rule X" does, :func:`_case_rule`).
     rule: str | None = None
+    # Round 18 (LOGQ SPEC §9): the counterpart fields an entity follow-up asks for
+    # ("which hosts and users did it touch": host, user).
+    groups: tuple[str, ...] = ()
 
     def slot(self, name: str) -> Any:
         return next((value for key, value in self.starter_slots if key == name), None)
@@ -3426,6 +3429,199 @@ def _investigated(question: str, lowered: str) -> tuple[str, str] | None:
     return None
 
 
+# --------------------------------------------------------------------------- #
+# Round 18 (LOGQ SPEC §9): an entity's own log events, read by ``investigate_entity``.
+# --------------------------------------------------------------------------- #
+_ENTITY_ASK_LEAD = r"^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?"
+_ENTITY_PREP = (r"(?:from|for|about|of|on|involving|with|mentioning|touching|related to|that (?:mention|involve|"
+                r"contain))")
+_ENTITY_EVENTS = r"(?:logs?|log\s+events?|events?|records?|log\s+lines?)"
+#: "Investigate all logs from 198.51.100.77", "show every event involving pnair",
+#: "Investigate everything about appsrv02", "show the raw events for this IP", "all
+#: logs from 203.0.113.77": the value's own log events in every role, one lookup.
+_ENTITY_LOGS_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(_ENTITY_ASK_LEAD + r"(?:investigate|search|query|pull(?: up)?|show(?: me)?|get(?: me)?|give me|list|"
+               r"fetch|find|display)\s+(?:all|every)\s+(?:of\s+)?(?:the\s+)?(?:raw\s+)?" + _ENTITY_EVENTS + r"\s+"
+               + _ENTITY_PREP + r"\s+(?P<target>\S.*)$", re.IGNORECASE | re.DOTALL),
+    re.compile(_ENTITY_ASK_LEAD + r"(?:(?:investigate|show(?: me)?|tell me|find|pull(?: up)?|get(?: me)?)\s+)?"
+               r"everything\s+(?:about|on|for|from|involving|related to)\s+(?P<target>\S.*)$",
+               re.IGNORECASE | re.DOTALL),
+    re.compile(_ENTITY_ASK_LEAD + r"(?:(?:show|get|give|list|pull(?: up)?|fetch|find|display|open)\s+(?:me\s+)?)?"
+               r"(?:all\s+)?(?:of\s+)?(?:the\s+)?raw\s+" + _ENTITY_EVENTS + r"\s+" + _ENTITY_PREP
+               + r"\s+(?P<target>\S.*)$", re.IGNORECASE | re.DOTALL),
+    re.compile(_ENTITY_ASK_LEAD + r"all\s+(?:of\s+)?(?:the\s+)?" + _ENTITY_EVENTS + r"\s+" + _ENTITY_PREP
+               + r"\s+(?P<target>\S.*)$", re.IGNORECASE | re.DOTALL),
+)
+_ENTITY_NOUN_KINDS = {
+    "ip": "ip", "ip address": "ip", "address": "ip", "host": "host", "hostname": "host", "machine": "host",
+    "server": "host", "endpoint": "host", "workstation": "host", "user": "user", "username": "user",
+    "account": "user", "domain": "domain", "hash": "hash", "file hash": "hash", "url": "url",
+}
+_ENTITY_NOUNS_RE = (r"ip(?: address)?|address|host(?:name)?|machine|server|endpoint|workstation|user(?:name)?|"
+                    r"account|domain|file hash|hash|url")
+#: "this IP", "that host", "the same user", "it": an entity an earlier lookup named.
+_ENTITY_BACKREF_RE = re.compile(
+    r"^(?:(?:this|that|the same|the|same)\s+(?P<noun>" + _ENTITY_NOUNS_RE + r"|entity|value|indicator|one)"
+    r"|(?P<pron>it|them|this|that))$", re.IGNORECASE)
+#: "the host appsrv02", "IP 198.51.100.77", "user pnair".
+_ENTITY_NAMED_RE = re.compile(r"^(?:the\s+)?(?P<noun>" + _ENTITY_NOUNS_RE + r")\s+(?P<value>\S+)$", re.IGNORECASE)
+#: "Which hosts did it touch?", "what users and hosts did this IP reach", "who did it
+#: talk to": a follow-up about the counterparts of the entity an earlier lookup read.
+_ENTITY_TOUCH_RE = re.compile(
+    r"^\s*(?:and\s+|so\s+|ok(?:ay)?,?\s+|now\s+)?(?:which|what)\s+(?P<things>[a-z][a-z ,/&-]{0,60}?)\s+"
+    r"(?:did|does|has|have|had)\s+(?:it|they|this|that|this ip|that ip|this address|that address|this host|that host|"
+    r"this user|that user|the attacker|this attacker|the same ip)\s+(?:touch(?:ed)?|talk(?:ed)? to|reach(?:ed)?|"
+    r"contact(?:ed)?|connect(?:ed)? to|hit|access(?:ed)?|use[d]?|log(?:ged)? ?in(?:to| to)|sign(?:ed)? in(?:to| to)|"
+    r"go to|communicate with|send (?:data )?to)\b", re.IGNORECASE)
+_ENTITY_TOUCH_WHO_RE = re.compile(
+    r"^\s*(?:and\s+|so\s+)?(?:who|where|what)\s+(?:did|does|has)\s+(?:it|this ip|that ip|this address|this host|"
+    r"that host|this user|that user)\s+(?:talk(?:ed)? to|connect(?:ed)? to|reach|contact|communicate with|go)\b",
+    re.IGNORECASE)
+_ENTITY_TOUCH_WORDS: tuple[tuple[str, str], ...] = (
+    ("ip addresses", "dest_ip"), ("destinations", "dest_ip"), ("addresses", "dest_ip"), ("ips", "dest_ip"),
+    ("hosts", "host"), ("host", "host"), ("machines", "host"), ("servers", "host"), ("endpoints", "host"),
+    ("users", "user"), ("user", "user"), ("accounts", "user"), ("account", "user"),
+    ("ports", "dest_port"), ("port", "dest_port"), ("domains", "domain"), ("processes", "process"),
+    ("process", "process"), ("sources", "src_ip_any"),
+)
+#: The words a counterpart field is said with.
+_ENTITY_GROUP_WORDS = {
+    "dest_ip": ("destination IP", "destination IPs"), "src_ip_any": ("source IP", "source IPs"),
+    "dest_port": ("destination port", "destination ports"), "host": ("host", "hosts"), "user": ("user", "users"),
+    "domain": ("domain", "domains"), "url_path": ("URL path", "URL paths"), "process": ("process", "processes"),
+    "outcome": ("outcome", "outcomes"), "action": ("action", "actions"), "rule": ("rule", "rules"),
+}
+_ENTITY_KIND_WORDS = {"ip": "IP", "user": "user", "host": "host", "domain": "domain", "hash": "file hash",
+                      "url": "URL"}
+
+
+@functools.lru_cache(maxsize=1)
+def _demo_world_names() -> tuple[frozenset[str], frozenset[str]]:
+    """The Demo world's host and user names (the planner plays the model for Demo
+    Mode only, so a bare name such as ``appsrv02`` is read against that world)."""
+    from . import demo_generator as gen
+
+    org = gen.build_org(1337)
+    return (frozenset(h.name.lower() for h in org.hosts),
+            frozenset(e.user.lower() for e in org.employees))
+
+
+def _entity_kind_of(value: str) -> str | None:
+    """The entity kind of a bare value: an address, network, hash or URL by its shape,
+    an email address as a user, a Demo host or person by name, a dotted name as a
+    domain, else a name with a digit or a dash as a host. ``None`` when it names none."""
+    from ..connectors.entity_fields import validate_entity
+
+    inferred = validate_entity(None, value)
+    if not isinstance(inferred, str):
+        return inferred.kind
+    if _EMAIL_RE.fullmatch(value):
+        return "user"
+    hosts, users = _demo_world_names()
+    low = value.lower()
+    if low in hosts:
+        return "host"
+    if low in users:
+        return "user"
+    if _DOMAIN_RE.fullmatch(value) and low.rsplit(".", 1)[-1] not in _FILE_SUFFIXES:
+        return "domain"
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{1,62}", value) and re.search(r"[\d-]", value):
+        return "host"
+    return None
+
+
+def _valid_entity(kind: str | None, value: str | None) -> tuple[str, str] | None:
+    """``(kind, value)`` when ``investigate_entity`` accepts the pair, else None."""
+    if not kind or not value:
+        return None
+    from ..connectors.entity_fields import validate_entity
+
+    match = validate_entity(kind, value)
+    return None if isinstance(match, str) else (match.kind, value)
+
+
+def _prior_log_entity(view: PromptView, want: str | None = None) -> tuple[str, str] | None:
+    """The entity the newest earlier lookup read ("this IP", "it"): an entity
+    investigation, a log lookup's entity or single field, or an indicator lookup; of
+    the kind ``want`` when one is named ("this host")."""
+    for call in reversed(view.prior_calls):
+        value = kind = None
+        if call.tool == "investigate_entity":
+            value, kind = call.arg("value"), call.arg("kind")
+        elif call.tool in ("search_logs", "log_stats"):
+            if call.arg("entity"):
+                value, kind = call.arg("entity"), call.arg("entity_kind")
+            else:
+                for key in ("ip", "host", "user"):
+                    if call.arg(key):
+                        value, kind = call.arg(key), key
+                        break
+        elif call.tool == "lookup_indicator":
+            value = call.arg("indicator")
+        if not value or _UNREADABLE_ARG_RE.search(value):
+            continue
+        found = _valid_entity(kind or _entity_kind_of(value), value)
+        if found is not None and (want is None or found[0] == want):
+            return found
+    return None
+
+
+def _entity_target(target: str, view: PromptView) -> tuple[str, str] | None:
+    """The entity an entity log request names: a back reference resolved from the
+    conversation, a value after its kind word, or a bare value of a known shape."""
+    text, _group = _log_term_strip(target)
+    text = re.split(r"\s*(?:,|;|\band\b|\bthen\b)\s*", text.strip(), maxsplit=1)[0]
+    text = text.strip().strip("\"'`“”‘’").rstrip(".?!:").strip()
+    if not text:
+        return None
+    ref = _ENTITY_BACKREF_RE.match(text)
+    if ref:
+        return _prior_log_entity(view, _ENTITY_NOUN_KINDS.get((ref.group("noun") or "").lower()))
+    named = _ENTITY_NAMED_RE.match(text)
+    if named:
+        value = named.group("value").strip("\"'`“”‘’")
+        return _valid_entity(_ENTITY_NOUN_KINDS[named.group("noun").lower()], value)
+    if re.search(r"\s", text):
+        return None
+    return _valid_entity(_entity_kind_of(text), text)
+
+
+def _entity_logs_request(question: str, view: PromptView) -> tuple[tuple[str, str], bool] | None:
+    """``((kind, value), raw)`` for a request for an entity's own log events, else None.
+    "Everything about" a value named with its kind word or an IPv4 address keeps the
+    in-depth plan (cases, decisions and ATT&CK beside the logs); a bare name is read
+    here. ``raw`` is true when the analyst asked for the raw events."""
+    for index, pattern in enumerate(_ENTITY_LOGS_RES):
+        match = pattern.match(question.strip())
+        if match is None:
+            continue
+        if index == 1 and _deep_entity(question) is not None:
+            return None
+        entity = _entity_target(match.group("target"), view)
+        if entity is None:
+            return None
+        return entity, bool(re.search(r"\braw\b", question, re.IGNORECASE))
+    return None
+
+
+def _entity_touch_groups(question: str) -> tuple[str, ...] | None:
+    """The counterpart fields a follow-up asks for ("which hosts and users did it
+    touch": host, user), else None when it is not such a follow-up."""
+    match = _ENTITY_TOUCH_RE.match(question)
+    if match is None:
+        if _ENTITY_TOUCH_WHO_RE.match(question):
+            return ("dest_ip", "domain", "dest_port")
+        return None
+    things = f" {match.group('things').lower()} "
+    found: list[tuple[int, str]] = []
+    for word, fld in _ENTITY_TOUCH_WORDS:
+        hit = re.search(rf"\b{re.escape(word)}\b", things)
+        if hit is not None:
+            found.append((hit.start(), fld))
+    groups = list(dict.fromkeys(fld for _at, fld in sorted(found)))
+    return tuple(groups[:3]) or ("host", "user")
+
+
 #: "Investigate …" (or "look into …") at the start of a question, and what it asks to
 #: investigate.
 _INVESTIGATE_LEAD_RE = re.compile(r"^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:investigate|look into|dig "
@@ -3807,6 +4003,18 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
         return ask("out_of_scope", save=False)
     if _is_change(low) or _step_shaped_change(q):
         return ask("change", save=False)
+    if not view.case_scoped:
+        # Round 18 (LOGQ SPEC §9): an entity's own log events in every role, one lookup
+        # ("Investigate all logs from 198.51.100.77", "show the raw events for this IP"),
+        # and a follow-up about what that entity touched ("which hosts did it touch").
+        requested = _entity_logs_request(q, view)
+        if requested is not None:
+            entity, raw = requested
+            return ask("entity_logs", entity=entity, view="table" if raw else None)
+        touched = _entity_touch_groups(q)
+        prior = _prior_log_entity(view) if touched is not None else None
+        if touched is not None and prior is not None:
+            return ask("entity_touch", entity=prior, field=touched[0], groups=touched)
 
     # Follow-ups that reuse an earlier answer (SPEC §4.3 digest + stored block ids).
     requested_view = _requested_view(low)
@@ -6545,6 +6753,13 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     ],
     "hunt": lambda v, a: _indicator_calls(a.indicator[0], a.indicator[1], a, v, default=168)
     if a.indicator else [],
+    # Round 18 (LOGQ SPEC §9): an entity's own log events in one lookup (its 7-day
+    # default, widened once to 30 days by the tool), and a counterpart follow-up.
+    "entity_logs": lambda v, a: [Call("investigate_entity", {
+        "value": a.entity[1], "kind": a.entity[0], **_win_args("search_logs", a, v)})] if a.entity else [],
+    "entity_touch": lambda v, a: [Call("log_stats", {
+        "entity": a.entity[1], "entity_kind": a.entity[0], "group_by": list(a.groups or ("host", "user")),
+        "top_n": 10, **_win_args("log_stats", a, v)})] if a.entity else [],
     "sources": lambda v, a: [Call("source_health", {})],
     "campaigns": lambda v, a: [Call("list_campaigns", {"status": "open"} if "open" in a.lowered else {})],
     "audit": lambda v, a: [Call("audit_search", {**_windowed(a, v), **(
@@ -6659,6 +6874,8 @@ _INTENT_TOOLS: dict[str, tuple[str, ...]] = {
     "regroup_cases": ("case_stats",), "compare_cases": ("case_stats",),
     "verdict_cases": ("search_cases",), "top_group_cases": ("case_stats", "search_cases"),
     "source_events": ("source_health", "search_logs"), "source_cases": ("case_stats", "source_health"),
+    # Round 18 (LOGQ SPEC §9).
+    "entity_logs": ("investigate_entity",), "entity_touch": ("log_stats",),
 }
 _DATA_INTENTS = frozenset(_INTENT_TOOLS) - {"rerun"}
 #: Intents whose lookups take a window: only they date a period named without its
@@ -6672,6 +6889,7 @@ _TOOL_NAMES = {
     "lookup_indicator": "indicator reputation", "mitre_lookup": "the ATT&CK corpus", "source_health":
     "source health", "list_campaigns": "campaigns", "audit_search": "the audit trail", "automation_status":
     "automation status", "search_knowledge": "the knowledge base",
+    "investigate_entity": "the entity log investigation", "log_fields": "the log field list",
 }
 
 
@@ -13823,6 +14041,8 @@ _INTENT_TITLES: dict[str, str] = {
     "these_open": "Open cases", "top_entity": "Top entity", "entity_more": "Entity activity",
     "top_group_cases": "Cases in the top group", "compare_cases": "Case comparison",
     "source_events": "Log source events", "regroup": "Log breakdown", "regroup_cases": "Case breakdown",
+    # Round 18 (LOGQ SPEC §9).
+    "entity_logs": "Entity log investigation", "entity_touch": "What an entity touched",
 }
 #: The intents only an earlier answer leads to (a re-run, a view change, a step of an
 #: earlier answer) or no question at all: they never title a conversation.
@@ -13920,6 +14140,7 @@ _WINDOWED_INTENTS = frozenset({
     "posture", "noise", "cost", "brute", "tp", "logs", "log_count", "top", "metric", "rate", "trend",
     "breakdown", "regroup_cases", "cases", "summary", "deep", "hunt", "entity_cases", "audit", "verdict_cases",
     "source_cases", "new_since", "these_open", "top_group_cases", "source_events", "regroup",
+    "entity_logs", "entity_touch",
 })
 
 
@@ -14507,6 +14728,149 @@ def _final_source_cases(view: PromptView, ask: Ask) -> Final | None:
     return Final(body=body, blocks=_keep(_block(stats, "categories", view="hbar", title="Cases by source")))
 
 
+def _entity_subject(kind: str, value: str) -> str:
+    """"the IP `198.51.100.77`", "the host `appsrv02`": an entity in words."""
+    return f"the {_ENTITY_KIND_WORDS.get(kind, kind)} {_code(value)}"
+
+
+def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: str) -> list[str]:
+    """One phrase per counterpart field with values ("Hosts: `appsrv02` leads with 7
+    events, then `web-portal` (2)"); the entity itself is left out of its own list."""
+    parts: list[str] = []
+    for fld in fields:
+        rows = [t for t in top.get(fld) or [] if isinstance(t, Mapping)
+                and str(t.get("value") or "") and str(t.get("value")) != value]
+        if not rows:
+            continue
+        _one, many = _ENTITY_GROUP_WORDS.get(fld, (fld, fld))
+        parts.append(f"{many[:1].upper()}{many[1:]}: {_ranked(rows[:4])}")
+    return parts
+
+
+def _entity_when(o: Mapping[str, Any]) -> str:
+    """"First seen 7 Dec 18:02 UTC, last seen 8 Dec 09:14 UTC" from a lookup's bounds."""
+    first, last = _instant(o.get("first_seen")), _instant(o.get("last_seen"))
+    if first is None or last is None:
+        return ""
+    first, last = first.astimezone(timezone.utc), last.astimezone(timezone.utc)
+
+    def fmt(d: datetime) -> str:
+        return f"{d.day} {d:%b %H:%M} UTC"
+
+    if fmt(first) == fmt(last):
+        return f"Seen at {fmt(first)}"
+    return f"First seen {fmt(first)}, last seen {fmt(last)}"
+
+
+def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
+    """An entity's own log events (``investigate_entity``): how many, in which roles,
+    when, what it touched, the newest events, the query per source and its cases."""
+    result = view.ok("investigate_entity")
+    if result is None or ask.entity is None:
+        return None
+    kind, value = ask.entity
+    o = result.obs
+    subject = _entity_subject(kind, value)
+    window = _window(o)
+    total = _num(o.get("total")) or 0
+    widened = o.get("widened")
+    noun = _ENTITY_KIND_WORDS.get(kind, kind)
+    body: list[str] = []
+    if not total:
+        text = f"No log event holds {subject} {_in(window)}"
+        if isinstance(widened, str) and widened:
+            text += " (nothing matched in the last 7 days, so the search widened once to the last 30 days)"
+        body.append(text + ".")
+        empty = [src for src in o.get("sources") or [] if isinstance(src, Mapping)
+                 and isinstance(src.get("fields_searched"), list) and not src.get("fields_searched")]
+        if empty:
+            body.append("Some sources have none of the fields this kind of value is searched in, so they could "
+                        "not hold it.")
+        return Final(body=body, blocks=_keep(*(_block(result, "query", nth=n) for n in range(1, 4))))
+    count = f"at least {_plural(total, 'event')}" if o.get("total_is_lower_bound") else _plural(total, "event")
+    lead = f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(window)}"
+    if isinstance(widened, str) and widened:
+        lead += ": nothing matched in the last 7 days, so the search widened once to the last 30 days"
+    body.append(lead + ".")
+    roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
+    if roles:
+        said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
+        body.append(f"It appears as {_join(said)} (one event can hold it in more than one role, so these "
+                    "counts overlap).")
+    when = _entity_when(o)
+    if when:
+        body.append(f"{when}.")
+    top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
+    fields = (("dest_ip", "src_ip_any", "dest_port", "host", "user", "domain", "process") if kind == "ip" else
+              ("host", "user", "src_ip_any", "dest_ip", "dest_port", "process", "domain"))
+    touched = _entity_top_sentence(top, fields, value)
+    if touched:
+        body.append(". ".join(touched[:4]) + ".")
+    related = o.get("related_cases") if isinstance(o.get("related_cases"), Mapping) else {}
+    numbers = [n for n in related.get("case_numbers") or [] if isinstance(n, str)]
+    if numbers:
+        body.append(f"Cases with it as their entity: {_join([_code(n) for n in numbers[:5]])}.")
+    shown = _num(o.get("returned")) or 0
+    if shown and shown < total:
+        body.append(f"The table lists the newest {_count(shown)} events; the counts above cover every matching "
+                    "event, and Open in Logs shows the same population.")
+    # One query block per source that held the value (the sources that answered with
+    # nothing are said in words), in the order the sources answered.
+    answered = [src for src in o.get("sources") or [] if isinstance(src, Mapping) and src.get("status") == "ok"]
+    holding = [n for n, src in enumerate(answered, 1) if (_num(src.get("total")) or 0) > 0] or [1]
+    queries = [_block(result, "query", nth=n) for n in holding[:4]]
+    if len(answered) > len(holding):
+        body.append(f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, so the query "
+                    "below is the one that matched." if len(holding) == 1 else
+                    f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, and their "
+                    "queries are below.")
+    table = _block(result, "table", view="table", title="Matching events")
+    roles_block = _block(result, "categories", nth=1, view="hbar") if roles else None
+    start = 2 if roles else 1
+    counterparts = [_block(result, "categories", nth=n, view="hbar") for n in range(start, start + 3)]
+    entity = _block(result, "entity", view="entity")
+    series = _block(result, "series")
+    cases = _block(result, "case_list", view="case_list", title="Related cases")
+    if ask.view == "table":
+        ordered = [entity, table, roles_block, series, *queries, *counterparts, cases]
+    else:
+        ordered = [entity, roles_block, counterparts[0], counterparts[1], series, table, *queries,
+                   counterparts[2], cases]
+    blocks = _keep(*ordered)[:12]
+    follow_ups: list[str] = []
+    if view.can("log_stats"):
+        follow_ups.append(f"Which hosts and users did this {noun} touch?" if kind == "ip"
+                          else f"Which IP addresses and hosts did this {noun} touch?")
+    follow_ups.append(f"Show the raw events for this {noun}" if ask.view != "table"
+                      else f"Investigate all logs from this {noun} in the last 30 days")
+    return Final(body=body, blocks=blocks, follow_ups=follow_ups, lead=body[:2])
+
+
+def _final_entity_touch(view: PromptView, ask: Ask) -> Final | None:
+    """What an entity touched (``log_stats`` with the entity): its counterparts by field."""
+    stats = view.ok("log_stats")
+    if stats is None or ask.entity is None:
+        return None
+    kind, value = ask.entity
+    o = stats.obs
+    subject = _entity_subject(kind, value)
+    total = _num(o.get("total")) or 0
+    if not total:
+        return Final(body=[_no_log_events(o, f"holding {subject}")])
+    groups = [g for g in o.get("group_by") or [] if isinstance(g, str)]
+    top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
+    parts = _entity_top_sentence(top, groups, value)
+    lead = f"Across **{_plural(total, 'event')}** holding {subject} {_in(_window(o))}"
+    body = [lead + (": " + ". ".join(parts) + "." if parts else ", no other value was recorded in those fields.")]
+    unavailable = o.get("not_available") if isinstance(o.get("not_available"), Mapping) else {}
+    missing = [_ENTITY_GROUP_WORDS.get(g, (g, g))[1] for g in groups if g in unavailable]
+    if missing:
+        body.append(f"Not available in these sources: {_join(missing)}.")
+    blocks = _keep(*(_block(stats, "categories", nth=n, view="hbar") for n in range(1, len(groups) + 1)))
+    noun = _ENTITY_KIND_WORDS.get(kind, kind)
+    return Final(body=body, blocks=blocks, follow_ups=[f"Show the raw events for this {noun}"])
+
+
 _FINALS: dict[str, Callable[[PromptView, Ask], Final | None]] = {
     "posture": _final_posture, "noise": _final_noise, "metric": _final_metric, "shift": _final_shift,
     "cost": _final_cost, "top": _final_top, "brute": _final_brute, "tp": _final_tp, "case": _final_case,
@@ -14535,6 +14899,8 @@ _FINALS: dict[str, Callable[[PromptView, Ask], Final | None]] = {
     "technique_cases": _final_technique_cases, "verdict_cases": _final_verdict_cases,
     "top_group_cases": _final_top_group_cases, "source_events": _final_source_events,
     "source_cases": _final_source_cases,
+    # Round 18 (LOGQ SPEC §9).
+    "entity_logs": _final_entity_logs, "entity_touch": _final_entity_touch,
 }
 _FINALS["case"] = _final_starter_case
 #: The intents whose answer a rerun ("Show the same for all time") keeps: the same

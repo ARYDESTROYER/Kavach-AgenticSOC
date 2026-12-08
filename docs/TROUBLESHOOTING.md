@@ -284,6 +284,34 @@ rows, or returns `501` / `502`.
 **How to confirm.** A pull source shows rows that match a known document; a push
 source shows new events as you send them (turn on the 10s **live tail**).
 
+### D3. Chat finds nothing for an IP, user or host that is in your logs
+
+**Symptom.** "Investigate all logs from 203.0.113.7" answers "No log event holds the IP
+…", or finds fewer events than Kibana or Discover show for the same value.
+
+**Likely cause / fix.**
+- **The window.** An entity question reads the last 7 days unless asked, and widens once
+  to 30 days when nothing matched; ask for a longer window ("… in the last 90 days").
+- **The field is not one chat searches.** For an IP, chat searches `source.ip`,
+  `destination.ip`, `client.ip`, `server.ip`, `host.ip`, `related.ip` and the source's
+  mapped source IP field; similar lists hold for users, hosts, domains, hashes and URLs.
+  A value only in another field (`observer.ip`, a vendor field) is not found. Fill the ECS
+  `related.*` fields in your ingest pipeline (`related.ip`, `related.user`,
+  `related.hosts`, `related.hash`; Elastic's integrations fill them, a custom Logstash
+  pipeline may not), or name the field on the source with `config.entity_fields`.
+- **The mapping.** Run the read-only probe against the source's data view:
+  `ES_URL=… ES_API_KEY=<read-only key> python3 scripts/probe_entity_fields.py --index
+  'all-logs-*'`. It lists, per kind, each field's type and the exact clause sent. A field
+  shown as absent is left out of the query; a field mapped as `text` without a
+  `.keyword` sub-field is matched as an analysed phrase; a network (CIDR) matches only
+  `ip`-typed fields. A field mapped `ip` in some indices and `keyword` in others still
+  matches on both. The answer's **Query** block shows the fields each source searched.
+- **The source cannot compile it.** A push source matches the value on its newest
+  buffered events only (the answer says "matched in the newest events read").
+
+**How to confirm.** Open the answer's **Query DSL**, copy it into Kibana Dev Tools against
+the same data view and time range, and compare the hit count.
+
 ---
 
 ## E. Webhook / HEC push returns 401

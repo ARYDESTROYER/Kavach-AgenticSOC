@@ -61,6 +61,7 @@ export const CHAT_AGENT_DEFAULTS: Readonly<ChatAgentConfig> = Object.freeze({
   max_concurrent_turns_global: 48,
   max_indicator_lookups: 3,
   max_indicator_lookups_per_conversation: 10,
+  max_log_reads_per_turn: 40,
   default_stream_mode: 'steps',
   allow_text_streaming: true,
   internal_domains: [],
@@ -137,6 +138,7 @@ export const CHAT_AGENT_BOUNDS: Readonly<Record<ChatAgentNumericKey, readonly [n
   max_concurrent_turns_global: [1, 100],
   max_indicator_lookups: [0, 10],
   max_indicator_lookups_per_conversation: [0, 50],
+  max_log_reads_per_turn: [1, 400],
 };
 
 /** `ChatAgentConfig._MAX_INTERNAL_DOMAINS`. */
@@ -331,6 +333,15 @@ const CAPACITY_LIMITS: readonly LimitSpec[] = [
 const LOOKUP_LIMITS: readonly LimitSpec[] = [
   { key: 'max_indicator_lookups', label: 'Per question', description: '0 turns indicator lookups off for chat.' },
   { key: 'max_indicator_lookups_per_conversation', label: 'Per conversation', description: 'Counts every lookup sent.' },
+];
+
+/** Round 18 (LOGQ SPEC §5): the log source reads one question may make, in both modes. */
+const LOG_READ_LIMITS: readonly LimitSpec[] = [
+  {
+    key: 'max_log_reads_per_turn',
+    label: 'Source reads per question',
+    description: 'One lookup reading one source counts once. A question that reaches it says so.',
+  },
 ];
 
 export function ChatAgentSection({ prefs, update }: SecProps) {
@@ -535,6 +546,13 @@ export function ChatAgentSection({ prefs, update }: SecProps) {
         caption="These apply in both modes: lookups side by side, how long a lookup or a silent model call may take, and how many questions run at once."
       >
         {rowsFor(CAPACITY_LIMITS)}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Log reads"
+        caption="How many times one question may read your log sources, so a question in Unlimited mode cannot overload your SIEM. Entity questions read the last 7 days unless asked, and widen once to 30 days when nothing matched."
+      >
+        {rowsFor(LOG_READ_LIMITS)}
       </SettingsGroup>
 
       <SettingsGroup

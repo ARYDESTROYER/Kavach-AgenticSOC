@@ -33,6 +33,7 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { DASH, fmtNumber, formatTimestamp } from '@/lib/format';
 import { logRowKeys, pruneExpandedKeys } from '@/lib/log-row-keys';
+import type { LogEntityKind, LogEntityRole } from '@/soc/chat/blocks/schema';
 import {
   fetchUnifiedLogs,
   type LogSeverityLevel,
@@ -365,6 +366,11 @@ export interface UnifiedLogsBodyProps {
   severity?: LogSeverityLevel;
   /** This named level or above. */
   severityGte?: LogSeverityLevel;
+  /**
+   * Round 18 (LOGQ SPEC §2.2): one entity on every role field of its kind (`GET /api/logs`
+   * `entity`, `entity_kind`, `entity_role`), the population a chat entity answer counted.
+   */
+  entity?: { value: string; kind: LogEntityKind; role?: LogEntityRole };
   /** Leave the rule column out (a "Rule is" filter fixes it). */
   hideRuleColumn?: boolean;
   /**
@@ -453,6 +459,7 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
   rule,
   severity,
   severityGte,
+  entity,
   hideRuleColumn = false,
   onResult,
   autoFocusSearch = false,
@@ -483,7 +490,10 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
   onSourcesRef.current = onSources;
   const onResultRef = React.useRef(onResult);
   onResultRef.current = onResult;
-  const filtered = Boolean(rule || severity || severityGte);
+  const filtered = Boolean(rule || severity || severityGte || entity);
+  const entityValue = entity?.value;
+  const entityKind = entity?.kind;
+  const entityRole = entity?.role;
 
   const [rows, setRows] = React.useState<UnifiedLogRow[]>([]);
   const keys = React.useMemo(() => logRowKeys(rows), [rows]);
@@ -528,6 +538,7 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
           ...(rule ? { rule } : {}),
           ...(severity ? { severity } : {}),
           ...(severityGte ? { severity_gte: severityGte } : {}),
+          ...(entityValue ? { entity: entityValue, entity_kind: entityKind, ...(entityRole ? { entity_role: entityRole } : {}) } : {}),
         });
         const [res, nextCeilings] = await Promise.all([logsRead, ceilingsRead]);
         if (seq !== seqRef.current) return; // superseded by a newer request
@@ -545,7 +556,7 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
         setCount(typeof res.count === 'number' ? res.count : logs.length);
         setTruncated(Boolean(res.truncated));
         const echoed = res.filters;
-        setRingWindowed(Boolean(echoed && (echoed.rule || echoed.severity || echoed.severity_gte)));
+        setRingWindowed(Boolean(echoed && (echoed.rule || echoed.severity || echoed.severity_gte || echoed.entity)));
         // Prune expanded rows that scrolled out of the window (keys are source, id
         // and event time, so a refresh keeps the analyst's open row open).
         setExpanded((prev) => pruneExpandedKeys(prev, logs));
@@ -556,7 +567,7 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
         if (showSkeleton && seq === seqRef.current) setLoading(false);
       }
     },
-    [submittedQuery, start, linkedWindow, sourceId, rule, severity, severityGte],
+    [submittedQuery, start, linkedWindow, sourceId, rule, severity, severityGte, entityValue, entityKind, entityRole],
   );
 
   // Manual search: commit the live input. If the term is unchanged the load effect
@@ -787,7 +798,7 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
                         <TableHead density="compact" className="w-[7rem] whitespace-nowrap pl-4 xl:pl-5 3xl:w-[7.5rem] 3xl:pl-6">
                           Time (UTC)
                         </TableHead>
-                        <TableHead density="compact" className="w-[15rem]">Source</TableHead>
+                        <TableHead density="compact" className="w-[10rem]">Source</TableHead>
                         <TableHead density="compact" className="w-[9.5rem]">Source IP</TableHead>
                         {hideRuleColumn ? null : <TableHead density="compact" className="w-[11rem]">Rule</TableHead>}
                         <TableHead density="compact" className="w-[6.5rem]">Severity</TableHead>
@@ -865,7 +876,9 @@ const LogsBody: React.FC<UnifiedLogsBodyProps & { tailPaused: boolean }> = ({
                                 <RowSeverity severity={r.severity} scaleMax={ceilingOf(r)} />
                               </TableCell>
                               <TableCell density="compact" className="max-w-0">
-                                <span className="block truncate text-sm" title={r.message || undefined}>
+                                {/* The column analysts read: the widest, two lines before it
+                                    clamps (the whole message in its tooltip and the row detail). */}
+                                <span className="line-clamp-2 break-words text-sm" title={r.message || undefined} data-testid="ulog-message">
                                   {r.message || DASH}
                                 </span>
                               </TableCell>

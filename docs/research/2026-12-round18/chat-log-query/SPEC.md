@@ -195,6 +195,40 @@ beacons, `related.ip` filled), so the Demo shows Query DSL. `engine/demo_chat.py
 "investigate all logs from / everything about / show raw events for <value>" and back references
 ("this IP") to `investigate_entity`. Pinned Demo transcripts are re-pinned in the same change.
 
+### 9.1 As built (part 2)
+
+* `engine/demo_elastic.py`: `DemoElasticSource` (id `demo-elastic`, "Elasticsearch (ECS
+  logs)", data view `logs-demo-ecs-*`, daily indices) seeds about 200 ECS documents once per
+  Demo stack, relative to its start: the storylines in their roles (appsrv02's six beacons
+  to 198.51.100.77 as `destination.ip`, the same address as `source.ip` of three blocked
+  inbound connections and as `source.ip` and `client.ip` of two web requests, and only in
+  `related.ip` of the DNS answer for the C2 domain; the phishing, RDP, SQL injection,
+  impossible travel and insider events) and a week of routine traffic. `DemoStack.elastic`
+  holds it; `state.demo_sources_overlay()` lists it first, `demo_source_connector()` returns
+  its `ElasticConnector`, health reads it as a `pull` source (`static` outside live mode),
+  and `GET /api/logs/event` reads it by index and id. It is never polled into cases, and
+  `engine/demo_generator.py` output is unchanged.
+* `engine/demo_chat.py`: intents `entity_logs` ("investigate all/every logs or events
+  from/about <value>", "everything about <bare value>", "show the raw events for <value>",
+  "all logs from <value>", and back references "this IP", "that host", "it" resolved from the
+  transcript's newest entity of that kind) and `entity_touch` ("which hosts and users did it
+  touch", "who did it talk to") planned as `investigate_entity` and as `log_stats` with the
+  entity. "Everything about" a value named with its kind word ("host dc01") or an IPv4
+  address keeps the in-depth plan the golden set pins.
+* Console: the block validator keeps `dsl`, `source_id`, `event_refs` and the `logEntity*`
+  opts; the query block switches between the readable query and the indented Query DSL;
+  a table with `event_refs` pins a **View event** action (and the row's click) that opens
+  `soc/components/logs/LogEventSheet` (lazy) over `GET /api/logs/event`; the router keeps
+  `logEntity`, `logEntityKind` and `logEntityRole` in the Logs hash and the Logs page shows
+  the filter as a removable chip; the Logs Message column reads on two lines with Source at
+  10rem; Settings > General > Chat assistant > **Log reads** edits
+  `chat_agent.max_log_reads_per_turn`.
+* Fixes found in the live check: an entity answer's "Open in Logs" now opens the window the
+  call counted (7 days, or 30 when widened), not the 24 hour default; an aggregate whose
+  cardinality shows every value listed reports no "other" (a backend that omits
+  `sum_other_doc_count`, such as the offline fake, no longer counts events without the
+  field as "more exist").
+
 ## 10. Non-negotiables check
 
 | # | How it holds |

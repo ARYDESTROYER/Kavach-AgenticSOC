@@ -851,9 +851,16 @@ def logs_console_view(
         # Logs page itself (Round 14 SPEC §4.6.1), within the window, so a rule-only call
         # that read rings keeps its view.
         return None
+    default = None
+    if getattr(args, "entity", None) is not None:
+        # Round 18 (LOGQ SPEC §5): an entity call read the last 7 days unless asked, or
+        # the last 30 when it widened; the view opens the window the call counted.
+        from .logs import ENTITY_DEFAULT_WINDOW, ENTITY_WIDE_WINDOW
+
+        default = ENTITY_WIDE_WINDOW if observation.get("widened") else ENTITY_DEFAULT_WINDOW
     window = resolve_window(
         ctx, window=getattr(args, "window", None), time_from=getattr(args, "time_from", None),
-        time_to=getattr(args, "time_to", None), now=now,
+        time_to=getattr(args, "time_to", None), now=now, default=default,
     )
     if isinstance(window, str):
         return None

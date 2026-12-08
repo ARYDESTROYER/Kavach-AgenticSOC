@@ -2221,8 +2221,13 @@ class ElasticConnector(PullConnector):
                 AggregateBucket(key=str(b.get("key")), count=int(b.get("doc_count") or 0))
                 for b in buckets
             ]
+            card = (aggs.get(f"d_{logical}") or {}).get("value")
             if "sum_other_doc_count" in terms:
                 other[logical] = int(terms.get("sum_other_doc_count") or 0)
+            elif isinstance(card, (int, float)) and not isinstance(card, bool) and int(card) <= len(buckets):
+                # Every distinct value is listed: nothing else exists, whatever the
+                # events without the field add to the total (Round 18).
+                other[logical] = 0
             else:
                 # Backends (and the offline fake) that omit it: the remainder of the
                 # exact total. A multi-valued field can make this a lower bound only.
@@ -2234,7 +2239,6 @@ class ElasticConnector(PullConnector):
                 # A backend that reports neither figure (the offline fake) answers from
                 # one shard with exact counts: the assumption the remainder above makes.
                 error_bound[logical] = 0
-            card = (aggs.get(f"d_{logical}") or {}).get("value")
             if isinstance(card, (int, float)):
                 distinct[logical] = int(card)
             if index == 0:

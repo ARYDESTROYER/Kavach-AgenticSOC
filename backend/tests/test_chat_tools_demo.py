@@ -100,9 +100,10 @@ async def test_demo_specific_behaviour(demo_state) -> None:
     state = demo_state
     ctx = demo_context(state)
     box = build_toolbox(ctx)
-    # All five demo sources are read by default (no source selected, > 1 browsable).
+    # All six demo sources are read by default (no source selected, > 1 browsable): the
+    # five simulators and (Round 18) the Demo Elasticsearch store.
     logs = await box.execute("search_logs", {})
-    assert len(logs.observation["sources"]) == 5
+    assert len(logs.observation["sources"]) == 6
     # Costs are labelled simulated; the budget needs models:read.
     cost = await box.execute("cost_usage", {})
     assert cost.observation["simulated"] is True and "budget" in cost.observation
@@ -113,9 +114,9 @@ async def test_demo_specific_behaviour(demo_state) -> None:
     ledger = TaintLedger(["check 203.0.113.77"])
     lookup = await box.execute("lookup_indicator", {"indicator": "203.0.113.77"}, taint=ledger)
     assert lookup.observation["synthetic_demo_result"] is True
-    # Source health reports the five demo sources from the demo overlay.
+    # Source health reports the six demo sources from the demo overlay.
     health = await box.execute("source_health", {})
-    assert health.observation["coverage"]["sources_total"] == 5
+    assert health.observation["coverage"]["sources_total"] == 6
     assert all(s["demo"] for s in health.observation["sources"])
 
 

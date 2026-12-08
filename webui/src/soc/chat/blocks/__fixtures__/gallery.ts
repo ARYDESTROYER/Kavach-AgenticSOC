@@ -9,6 +9,7 @@
  */
 import { parseBlocks } from '../schema';
 import type { AnswerBlock } from '../schema';
+import { ENTITY_QUERY_RAW } from './round18';
 
 const HOUR = 3_600_000;
 const T0 = Date.UTC(2026, 9, 7, 0, 0, 0);
@@ -18,6 +19,7 @@ const hours = (n: number, step = 1) =>
 // Twelve HOURLY buckets: the spacing must match the declared `bucket: '1h'`, or tooltips
 // and table rows would read "00:00–01:00 UTC" with unexplained gaps between them.
 const H12 = hours(12);
+
 
 export const GALLERY_RAW: unknown[] = [
   {
@@ -323,6 +325,9 @@ export const GALLERY_RAW: unknown[] = [
     source_name: 'Primary',
     hits: 1240,
   },
+  // Round 18 (BLOCKS amendment 40): a query that ran as a native request, with its Query
+  // DSL and the source that ran it, and its entity "Open in Logs".
+  ENTITY_QUERY_RAW,
   {
     id: 'scan-bound',
     type: 'callout',

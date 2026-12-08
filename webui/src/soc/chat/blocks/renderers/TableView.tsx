@@ -37,15 +37,21 @@
  * the row does what its link does (the link itself is the keyboard and screen reader
  * target, so there is no second row button). A row's `trend` is a sparkline after the
  * label. Print shows the plain cells, with no links.
+ *
+ * Round 18 (LOGQ SPEC §8, BLOCKS amendment 40): a row of a log events table may carry its
+ * raw event (`event_refs`). It gets a "View event" icon at its end (the row's click does
+ * the same) that opens the event in a side sheet, read again from its source through
+ * `GET /api/logs/event`. The sheet loads on demand (its own chunk); print shows none.
  */
 import * as React from 'react';
-import { ListFilter } from 'lucide-react';
+import { FileJson, ListFilter } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { InlineCode } from '@/soc/components/CodeBlock';
 import { DataTable, type DataTableColumn, type SortState } from '@/soc/components/DataTable';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 import { RiskBadge, SeverityBadge, StatusBadge, VerdictBadge } from '@/soc/components/badges';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { navLabel } from '@/soc/nav';
@@ -54,13 +60,40 @@ import { softBreakLongTokens as keepShortTokens } from '../../starters/soft-brea
 import { CaseHoverArm, CaseLink, RefIconLink, shortCaseId, type CaseLinkFacts } from '../context';
 import { formatUtc, formatValue } from '../format';
 import { AnswerRuleLink, RuleDrillScope } from '../rule-drill';
-import type { Cell, TableBlock, TableColumn } from '../schema';
+import type { Cell, EventRef, TableBlock, TableColumn } from '../schema';
 import { isRuleRef } from '../schema';
 import { RowTrend } from './RowTrend';
 import { TABLE_SCROLL_FADE, useTableScrollEdges } from '../scroll-edges';
 import { CASE_STATUS_KEYS, PATTERN_SOURCES, SEVERITY_KEYS, VERDICT_KEYS } from '../schema';
 
 export const INLINE_ROWS = 10;
+
+/** The event sheet, on demand: the JSON tree and its reader never load before a click. */
+const LogEventSheet = React.lazy(() => import('@/soc/components/logs/LogEventSheet'));
+
+/** A row's "View event" control: a ghost icon named by its label, which is also its tooltip. */
+function ViewEventButton({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          onClick={(event) => {
+            // The row's own click opens the same sheet: never twice.
+            event.stopPropagation();
+            onOpen();
+          }}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-8 [&_svg]:size-4"
+          data-testid="view-event"
+        >
+          <FileJson aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 const TECHNIQUE_RE = new RegExp(PATTERN_SOURCES.technique);
 
 const has = (list: readonly string[], v: string) => list.includes(v.trim().toLowerCase());
@@ -278,6 +311,10 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
     return ref && !isRuleRef(ref) ? ref : null;
   };
   const hasRoutes = Boolean(drill?.some((r) => r !== null && !isRuleRef(r)));
+  // Round 18: each row's raw event (never in print), and the one sheet that shows it.
+  const events = staticMode ? undefined : block.event_refs;
+  const hasEvents = Boolean(events?.some((r) => r !== null));
+  const [openEvent, setOpenEvent] = React.useState<EventRef | null>(null);
   const labelColumn = cols[0];
   // The element a row's click hands over to: its rule link, else its "Open in" link.
   const rowTargets = React.useRef(new Map<number, HTMLElement>());
@@ -359,7 +396,32 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       },
     });
   }
-  const linked = Boolean(drill?.some((r) => r !== null));
+  if (hasEvents) {
+    columns.push({
+      id: 'event',
+      header: <span className="sr-only">Raw event</span>,
+      menuLabel: 'Raw event',
+      sortable: false,
+      align: 'right',
+      // Pinned to the right edge, so a wide log table never scrolls its one action away;
+      // the cell repaints the row's hover wash itself (as the Logs table's Raw event does).
+      headerClassName: 'sticky right-0 z-[1] bg-card',
+      className:
+        'sticky right-0 z-[1] w-14 bg-card align-top sm:w-12 [tr:hover>&]:shadow-[inset_0_0_0_100vmax_hsl(var(--muted)/0.4)]',
+      cell: (row: number) => {
+        const ref = events?.[row];
+        if (!ref) return <span className="sr-only">No raw event</span>;
+        const first = block.rows[row][labelColumn];
+        const label = `View event${first !== null && first !== '' ? `: ${String(first)}` : ''}`;
+        return (
+          <span ref={drill?.[row] ? undefined : targetRef(row)} className="contents" data-row-target="">
+            <ViewEventButton label={label} onOpen={() => setOpenEvent(ref)} />
+          </span>
+        );
+      },
+    });
+  }
+  const linked = Boolean(drill?.some((r) => r !== null)) || hasEvents;
   const onRowClick = linked
     ? (row: number) => {
         rowTargets.current.get(row)?.querySelector<HTMLElement>('button, a')?.click();
@@ -418,6 +480,11 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       data-static={staticMode || undefined}
     >
       {hasCase && !staticMode ? <CaseHoverArm>{table}</CaseHoverArm> : table}
+      {openEvent ? (
+        <React.Suspense fallback={null}>
+          <LogEventSheet eventRef={openEvent} onOpenChange={(open) => (open ? undefined : setOpenEvent(null))} />
+        </React.Suspense>
+      ) : null}
       {!paged && !staticMode && order.length > INLINE_ROWS ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>

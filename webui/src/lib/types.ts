@@ -3658,7 +3658,7 @@ export interface ChatAgentConfig {
    * reading one source counts once; default 40, 1 to 400, repaired on load). Reaching
    * it is a stated notice ("Not read: ..."), not an error.
    */
-  max_log_reads_per_turn?: number;
+  max_log_reads_per_turn: number;
   default_stream_mode: ChatStreamMode;
   allow_text_streaming: boolean;
   /** Domain suffixes never sent to third-party enrichment. */
