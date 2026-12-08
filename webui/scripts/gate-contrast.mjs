@@ -144,6 +144,12 @@ export const PANEL_SEPARATION = 1.08;
  * re-points (`--info-text` becomes `--panel-info-text` inside `.surface-panel`).
  */
 export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
+/**
+ * Round 18: the fills the case Summary's graphics use as the only cue on the panel: the
+ * confidence and a home tactic (`--primary`), a runbook step done (`--success`), a missed
+ * due time and the case clock's overdue stretch (`--critical`).
+ */
+export const SUMMARY_FILL_AXES = ['primary', 'success', 'critical'];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
@@ -312,6 +318,16 @@ export function checkContrast() {
     const structural = resolveTokenRgb('--panel-border-strong', map);
     push(results, theme, 'panel-border-strong (input) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
     push(results, theme, 'panel-border-strong (edge) on canvas', 'panel-nontext', AA_NONTEXT, structural, canvas);
+    // Round 18: the case Summary's graphics. Every track (the gate meter, the risk bar, the
+    // SLA clocks, the case clock, the Scope bars) is the muted fill with a 1px structural
+    // outline, and a runbook step not yet done is that outline alone, so the outline that
+    // bounds the object reads at 3:1 against the panel around it (WCAG 1.4.11; the muted
+    // fill inside is part of the object, never its only edge). The chain's unlit rail is
+    // the same structural step, filled.
+    push(results, theme, 'panel-border-strong (Summary track outline) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
+    for (const axis of SUMMARY_FILL_AXES) {
+      push(results, theme, `${axis} fill (Summary graphic) on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(`--${axis}`, map), panel);
+    }
     const separations = [
       ['panel vs canvas', PANEL_SEPARATION, panel, canvas],
       ['panel vs background (case pane)', PANEL_SEPARATION, panel, resolveTokenRgb('--background', map)],

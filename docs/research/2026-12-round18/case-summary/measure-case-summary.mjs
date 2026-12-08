@@ -6,14 +6,20 @@
  *
  * For each case and layout it opens the case's Summary and checks:
  *
- *   A1  every module other than the AI summary holds at least one data graphic, an
- *       element with role="img" inside `[data-summary-module]` (the Situation band holds
- *       three: the gate meter, the risk composition and, under an SLA policy, the clocks);
+ *   A1  every module other than the AI summary holds at least one data graphic: an element
+ *       marked `data-summary-graphic` with role="img" and a name inside
+ *       `[data-summary-module]` (the Situation band holds three: the gate meter, the risk
+ *       composition and, under an SLA policy, the clocks). A provenance tag's icon is
+ *       role="img" too and never counts (the design review found the first version of this
+ *       script passing a module on its AI, Code or SIEM tag alone);
  *   A2  the Situation band starts within the first 240 CSS pixels of the case pane (the
  *       `@container/case` root, the 118px header included);
- *   A3  no module is a half-empty pane at a wide pane: the blank space under a module's
- *       content is at most 40% of the module's height (grid rows stretch, so a short
- *       module beside a tall one shows its blank space inside its own panel);
+ *   A3  no module is a half-empty pane at a pane of about 1100 or 1460px, with the events
+ *       read and in its fallback (`--fallback`): the blank space under a module's content
+ *       is at most 40% of the module's height (grid rows stretch, so a short module beside
+ *       a tall one shows its blank space inside its own panel), and the largest blank band
+ *       INSIDE it (no content of any of its parts across it) is at most 25% of its height,
+ *       so a link pushed to a panel's foot cannot pass a gap off as content;
  *   A4  no horizontal overflow on a phone: the document's scrollWidth is at most 390.
  *
  * A5, the contrast of the tokens in both themes, is the design gate (`npm run gates`), not
@@ -22,7 +28,7 @@
  * Layouts (the navigation rail collapsed first, as the reference screenshots have it):
  *
  *   pane-700    1440x900, queue open, the case facts column shown (a pane of about 700px)
- *   pane-1100   1540x900, queue folded with `[`, the case facts shown (about 1100px)
+ *   pane-1100   1540x900, queue folded with `[`, the case facts shown (about 1100px; A3)
  *   pane-1460   1600x900, queue folded, the case facts hidden (about 1460px; A3 applies)
  *   phone-390   390x844 (A4 applies)
  *
@@ -32,18 +38,23 @@
  * `PLAYWRIGHT_MODULE`, else `/opt/node-tools/node_modules/playwright`. The exit code is 1
  * when a check fails.
  *
+ * `--fallback` runs every layout a second time with the case's events read answered as
+ * aged out (`available: false`, reason `aged_out`, through Playwright route interception,
+ * nothing changes on the server), so the Summary's fallback is measured too.
+ *
  * Usage:
  *   node docs/research/2026-12-round18/case-summary/measure-case-summary.mjs \
  *     --case <case_id>[,<case_id>...] [--url http://127.0.0.1:5173] \
  *     [--api http://127.0.0.1:8088] [--user Admin] [--password Admin@123] \
- *     [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--json]
+ *     [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] \
+ *     [--fallback] [--json]
  */
 import { createRequire } from 'node:module';
 import process from 'node:process';
 
 const LAYOUTS = {
   'pane-700': { width: 1440, height: 900, folded: false, inspector: true },
-  'pane-1100': { width: 1540, height: 900, folded: true, inspector: true },
+  'pane-1100': { width: 1540, height: 900, folded: true, inspector: true, a3: true },
   'pane-1460': { width: 1600, height: 900, folded: true, inspector: false, a3: true },
   'phone-390': { width: 390, height: 844, folded: false, inspector: false, a4: true },
 };
@@ -52,6 +63,8 @@ const LAYOUTS = {
 const BAND_TOP_MAX = 240;
 /** A3: the largest share of a module's height that may be blank under its content. */
 const BLANK_MAX = 0.4;
+/** A3: the largest share of a module's height a blank band inside it may take. */
+const GAP_MAX = 0.25;
 /** A4: the phone's width. */
 const PHONE_WIDTH = 390;
 
@@ -64,6 +77,7 @@ function parseArgs(argv) {
     cases: [],
     themes: ['light', 'dark'],
     layouts: Object.keys(LAYOUTS),
+    fallback: false,
     json: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -82,6 +96,7 @@ function parseArgs(argv) {
     else if (arg === '--themes') out.themes = list(next());
     else if (arg === '--layouts') out.layouts = list(next());
     else if (arg === '--json') out.json = true;
+    else if (arg === '--fallback') out.fallback = true;
     else if (arg === '--help' || arg === '-h') out.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -178,6 +193,28 @@ async function openSummary(page, args, caseId, layout) {
   await page.waitForTimeout(1_500);
 }
 
+/** Answer the case's events read as aged out (the Summary's fallback), in this page only. */
+async function interceptEvents(page) {
+  await page.route(/\/api\/cases\/[^/]+\/events/, async (route) => {
+    const match = /\/api\/cases\/([^/?]+)\/events/.exec(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        case_id: decodeURIComponent(match ? match[1] : ''),
+        available: false,
+        reason: 'aged_out',
+        returned: 0,
+        expected: 0,
+        truncated: false,
+        limit: 50,
+        next_cursor: null,
+        rows: [],
+      }),
+    });
+  });
+}
+
 async function measure(page) {
   return page.evaluate(() => {
     const band = document.querySelector('[data-summary-module="situation"]');
@@ -188,18 +225,34 @@ async function measure(page) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const style = getComputedStyle(el);
+      const padTop = parseFloat(style.paddingTop) || 0;
       const padBottom = parseFloat(style.paddingBottom) || 0;
-      let contentBottom = r.top + (parseFloat(style.paddingTop) || 0);
+      let contentBottom = r.top + padTop;
+      // The vertical extent of every visible leaf (an element without element children,
+      // or a graphic), so a box that only wraps others never hides a gap between them.
+      const spans = [];
       for (const child of el.querySelectorAll('*')) {
         const c = child.getBoundingClientRect();
         if (c.width === 0 || c.height === 0) continue;
-        if (getComputedStyle(child).position === 'absolute') continue;
-        contentBottom = Math.max(contentBottom, c.bottom);
+        const cs = getComputedStyle(child);
+        if (cs.visibility === 'hidden') continue;
+        if (child.closest('.sr-only')) continue;
+        if (cs.position !== 'absolute') contentBottom = Math.max(contentBottom, c.bottom);
+        if (child.children.length === 0 || child.hasAttribute('data-summary-graphic')) spans.push([c.top, c.bottom]);
       }
       const blank = Math.max(0, r.bottom - padBottom - contentBottom);
-      const graphics = [...el.querySelectorAll('[role="img"]')].filter((g) => {
+      // The largest band inside the module (under the title, above the last content) that
+      // no part of the module covers.
+      spans.sort((a, b) => a[0] - b[0]);
+      let gap = 0;
+      let reach = null;
+      for (const [top, bottom] of spans) {
+        if (reach !== null && top > reach) gap = Math.max(gap, top - reach);
+        reach = reach === null ? bottom : Math.max(reach, bottom);
+      }
+      const graphics = [...el.querySelectorAll('[data-summary-graphic]')].filter((g) => {
         const b = g.getBoundingClientRect();
-        return b.width > 0 && b.height > 0;
+        return b.width > 0 && b.height > 0 && g.getAttribute('role') === 'img' && !g.hasAttribute('data-provenance');
       });
       modules.push({
         id: el.getAttribute('data-summary-module'),
@@ -209,6 +262,8 @@ async function measure(page) {
         height: Math.round(r.height),
         blank: Math.round(blank),
         blankShare: r.height ? Math.round((blank / r.height) * 100) / 100 : 0,
+        gap: Math.round(gap),
+        gapShare: r.height ? Math.round((gap / r.height) * 100) / 100 : 0,
         graphics: graphics.length,
         graphicNames: graphics.map((g) => (g.getAttribute('aria-label') || '').slice(0, 80)),
       });
@@ -232,7 +287,8 @@ function check(result, layout) {
   else if (result.bandTop > BAND_TOP_MAX) failures.push(`A2: the Situation band starts ${result.bandTop}px into the pane`);
   if (layout.a3) {
     for (const m of result.modules) {
-      if (m.blankShare > BLANK_MAX) failures.push(`A3: ${m.id} is ${Math.round(m.blankShare * 100)}% blank`);
+      if (m.blankShare > BLANK_MAX) failures.push(`A3: ${m.id} is ${Math.round(m.blankShare * 100)}% blank under its content`);
+      if (m.gapShare > GAP_MAX) failures.push(`A3: ${m.id} has a blank band of ${m.gap}px inside it (${Math.round(m.gapShare * 100)}%)`);
     }
   }
   if (layout.a4 && result.scrollWidth > PHONE_WIDTH) failures.push(`A4: scrollWidth ${result.scrollWidth} on a phone`);
@@ -243,7 +299,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || !args.cases.length) {
     console.log(
-      'Usage: measure-case-summary.mjs --case ID[,ID] [--url URL] [--api URL] [--user NAME] [--password PASSWORD] [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--json]',
+      'Usage: measure-case-summary.mjs --case ID[,ID] [--url URL] [--api URL] [--user NAME] [--password PASSWORD] [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--fallback] [--json]',
     );
     return;
   }
@@ -254,20 +310,23 @@ async function main() {
     for (const theme of args.themes) {
       await setTheme(args, theme);
       for (const caseId of args.cases) {
-        for (const name of args.layouts) {
-          const layout = LAYOUTS[name];
-          const context = await browser.newContext({
-            viewport: { width: layout.width, height: layout.height },
-            deviceScaleFactor: 1,
-            colorScheme: theme,
-            reducedMotion: 'reduce',
-          });
-          const page = await context.newPage();
-          await signIn(page, args);
-          await openSummary(page, args, caseId, layout);
-          const measured = await measure(page);
-          results.push({ theme, case: caseId, layout: name, ...measured, failures: check(measured, layout) });
-          await context.close();
+        for (const variant of args.fallback ? ['events', 'fallback'] : ['events']) {
+          for (const name of args.layouts) {
+            const layout = LAYOUTS[name];
+            const context = await browser.newContext({
+              viewport: { width: layout.width, height: layout.height },
+              deviceScaleFactor: 1,
+              colorScheme: theme,
+              reducedMotion: 'reduce',
+            });
+            const page = await context.newPage();
+            if (variant === 'fallback') await interceptEvents(page);
+            await signIn(page, args);
+            await openSummary(page, args, caseId, layout);
+            const measured = await measure(page);
+            results.push({ theme, case: caseId, layout: name, variant, ...measured, failures: check(measured, layout) });
+            await context.close();
+          }
         }
       }
     }
@@ -280,11 +339,11 @@ async function main() {
   } else {
     for (const r of results) {
       console.log(
-        `${r.failures.length ? 'FAIL' : 'pass'} ${r.theme} ${r.case} ${r.layout}: pane ${r.paneWidth}px, band at ${r.bandTop}px, scrollWidth ${r.scrollWidth}`,
+        `${r.failures.length ? 'FAIL' : 'pass'} ${r.theme} ${r.case} ${r.layout}${r.variant === 'fallback' ? ' (fallback)' : ''}: pane ${r.paneWidth}px, band at ${r.bandTop}px, scrollWidth ${r.scrollWidth}`,
       );
       for (const m of r.modules) {
         console.log(
-          `  ${m.id.padEnd(12)} ${String(m.width).padStart(5)}x${String(m.height).padEnd(5)} graphics ${m.graphics}  blank ${Math.round(m.blankShare * 100)}%`,
+          `  ${m.id.padEnd(12)} ${String(m.width).padStart(5)}x${String(m.height).padEnd(5)} graphics ${m.graphics}  blank ${Math.round(m.blankShare * 100)}%  inner gap ${Math.round(m.gapShare * 100)}%`,
         );
       }
       for (const f of r.failures) console.log(`  ${f}`);

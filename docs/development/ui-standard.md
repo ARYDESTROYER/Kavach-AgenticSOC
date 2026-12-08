@@ -770,16 +770,20 @@ nothing to draw does not render. The order is fixed in the DOM: the review note 
 investigation error as notices above the grid, then:
 
 - **Situation** (a band, the row at every width, before the AI summary: D5): three
-  instruments side by side from a 58rem band, two from 34rem. *AI verdict*: the verdict
-  word with its icon, the confidence as the band's large figure inside the decision
-  explainer, a gate meter (the confidence as a dot on a 0 to 100 track, the auto-close bar
-  of today's policy as a labelled tick, the track hatched when that verdict's auto-close is
-  off) and one caption that states the
-  combined result against **today's policy** ("Meets today's auto-close policy: confidence
-  97% is at or above the 85% bar and risk 22 is at or below the 30 ceiling."), inside the
-  decision explainer, which reads the gate recorded at decision time beside it; then the
-  decision line under a hairline (who settled the case and how, below) with "View record",
-  which opens the Decision record. *Risk*: the score over 100 inside the risk explainer, a
+  instruments side by side from a 48rem band; from 34rem the verdict and the risk side by
+  side with the SLA under them. *AI verdict*: the verdict word with its icon, the
+  confidence as the band's large figure inside the decision explainer, a gate meter (the
+  confidence as a solid fill and a dot on a 0 to 100 track at most 28rem long, the
+  auto-close bar of today's policy as a labelled tick, the part past the confidence
+  hatched when that verdict's auto-close is off, never the confidence itself) and ONE
+  caption line against **today's policy** ("Meets bar 85% and ceiling 30 · today's
+  policy", "Auto-close off for true positives", "Never auto-closes") inside the decision
+  explainer, which holds the whole two-condition sentence and reads the gate recorded at
+  decision time beside it; then ONE decision row (who settled the case, below, with
+  "agrees with AI" as a small check mark on a person's classification that agrees) and
+  "View record", which opens the Decision record. The band is a picture, not a
+  paragraph: it never repeats the policy fact in a second sentence, and never says "a
+  person decides" once someone has. *Risk*: the score over 100 inside the risk explainer, a
   stacked bar of the recorded factors (each segment its contribution to the score, its
   value times its weight over the weights in force, coloured from the chart ramp and
   never told by colour alone: the legend names each factor with its points, each in its
@@ -789,50 +793,89 @@ investigation error as notices above the grid, then:
   score alone. *SLA* (only under an enabled SLA policy): the server's SLA reading as a
   headline and one row per clock (response, resolve), each a bar of the time used against
   its target, broken past four times the target so an overrun never flattens the rest,
-  with its words ("Met in 10m of 2h", "1h left of 2h", "Overdue by 42h") in an explainer.
+  with its words ("Met in 10m of 2h", "1h 53m left of 2h", "Overdue by 42h") in an
+  explainer. Every track (gate, risk, SLA, the case clock, the Scope bars) is the muted
+  fill with a 1px `--border-strong` outline, 3:1 against the panel in both themes (the
+  contrast gate's "Summary track outline" pair), so an empty track never disappears; a
+  threshold tick's 11px label keeps 4px clear of the next line.
 - **AI summary** (ai, two columns at three with the Response beside it, else the row: the
   model's own reading in at most three sentences at 16px medium, clamped to five lines;
-  the recommended action as one pill, "Recommended action: ...", while the case is open;
-  one muted line naming the logs the investigation queried; and **Key findings**, up to
-  four rows from the rationale's evidence, each marked Found or Clear, with an event-count
-  chip that opens those events on Evidence. A case the AI has not assessed is titled
+  the recommended action as one pill, "Recommended action: ...", while the case is open,
+  wrapping to two lines rather than cut; one muted line naming the logs the investigation
+  queried; and **Key findings**, up to four rows from the rationale's evidence, with an
+  event-count chip that opens those events on Evidence. One finding sits under the
+  reading; two or more sit beside it from a 48rem module. A finding's mark follows the
+  verdict, never an alarm on a benign case: "Found" in the high tone on a true positive,
+  "Found" in the foreground on needs-human, otherwise a neutral "Finding"; a ruled-out
+  check reads "Clear". A case the AI has not assessed is titled
   "Summary", untagged, with its system summary; a queued or running run adds one muted line
   in the queue's words).
-- **Response** (the runbook run as a phase strip: one cell per step in phase order, done,
-  skipped, waiting or current, grouped by phase with the phase's name under its group,
-  bars when the run has more than 30 steps; the runbook's name as one muted line; the next
-  required step on an open case with "Open step").
+- **Response** (the runbook run as a phase strip: one cell per step in phase order, every
+  cell the same width, done, skipped, waiting or current, the steps not yet done outlined
+  at 3:1, grouped by phase with the phase's name at 12px under its group, shortened
+  ("Invest.", "Rec.") with the whole name as its title when the group is narrow, bars when
+  the run has more than 30 steps; the runbook's name as one muted line; the next required
+  step on an open case with "Open step"; its link reads "Open runbook").
 - **Attack chain** (ai: the MITRE techniques from the triage read on the ATT&CK tactics in
-  kill-chain order, `lib/attack-tactics.ts`. One or two lit tactics draw as compact connected
-  chips over a small 15-tick position strip; three or more draw the full 15-cell strip (the
-  chips below a 40rem module, five cells to a row to 60rem); "+N more" opens Threat context).
+  kill-chain order, `lib/attack-tactics.ts`. The reading counts TECHNIQUES, never tactics:
+  ATT&CK files one technique under several tactics, so each technique is drawn once, at
+  its home tactic (the first of its tactics in kill-chain order) with "+3 tactics" in
+  muted words, and the caption says "1 technique, listed under 4 tactics". Under the chips
+  a 15-tick strip: a home tactic filled, a tactic a technique is only also listed under
+  outlined, the rest a thin rail at 3:1, and one bracket labelled with its id over a
+  multi-tactic technique's tactics. A module narrower than 48rem lines the chips up with an
+  arrow between different home tactics, never between the tactics of one technique; a
+  wider one stands each chip over its home tactic. "+N more" opens Threat context).
 - **Activity** (two lanes with their own scales, so a ten-minute burst beside a four-day
   hold reads correctly: the *detection window*, the case's events as ticks, or a 24-bucket
-  histogram past 60 events, coloured by the case's severity band, with its span and the
-  first and last time; and the *case clock* from detection to now or the close, with
-  markers for opened, decided, acknowledged and closed, braces in words ("8m to first
-  response", "3h to resolve") and a numbered legend; "Xm to detect" between them; "How this
-  case was built" opens the six-stage story; times in UTC).
-- **Scope** (source: the values the case's events name, the primary entity first with its
-  role words ("Primary · source IP"), then source IPs, users, hosts and destinations with an
-  event-count bar each, at most six, Copy and Ask AI on each; from the Summary's own events
-  read when the viewer holds `sources:read`, else the primary entity and the rule's values
-  with one muted line saying why ("The events need access to read sources. Showing what the
-  case recorded.")).
-- **Related cases** (code: the triage read's `related` cases, at most five, with a verdict
-  mix bar over them and one row each with its number (a hover card), title, short verdict
-  and the relationship in words ("Same IP · linked by correlation", "Same user"), and the
-  campaign the case belongs to).
+  histogram past 60 events, coloured by the case's severity band, with its span as a
+  bracket under the axis ("span 9m") and the first and last time, or without the events
+  read a muted span band with severity caps "at scoring"; fewer than two distinct times
+  draw one point and words ("1 event at 21:19 UTC"), never an empty axis; the trigger reads
+  "source severity 90" (the source's scale, not the case's band). A dashed connector runs
+  from the window's end to the case's opening with "16m to detect · 2m after the last
+  event". The *case clock* runs from the opening to now or the close, with every marker at
+  its REAL time (opened, decided, a person's acknowledgement, assignment and status moves,
+  closed), markers of one moment merged into one ("1-2") and never moved along the axis,
+  braces in words ("10m to first response" ending on the acknowledgement, "3h 52m to
+  resolve"), the SLA's due times inside the lane as ticks ("Response due") with the
+  overdue stretch of a running clock hatched, and a numbered legend. The close time is the
+  recorded one, never padded: a case closed within a minute of opening draws one combined
+  marker, "Opened and closed automatically at 01:34 UTC", headed "Closed at opening" or
+  "Closed in under 1m", and no lane. "How this case was built" sits under the legend and
+  opens the six-stage story; times in UTC).
+- **Scope** (source: who touched what. With the Summary's own events read (a viewer who
+  holds `sources:read`), a small flow from the events' sources (source IPs, else users; a
+  user case starts at the user) to their targets (destinations, else hosts), each node a
+  value with its role words, Internal or External, Copy and Ask AI, one connector with the
+  events between them; then the other values the events name. When every value is in
+  every event the caption says it once ("Each value in all 9 events read") and no bar is
+  drawn; bars show only when the counts differ, beside the value in a wide module and
+  under it in a narrow one, so a value is never cut to make room. The primary IP carries
+  its reputation as recorded at scoring, a small meter and its words ("Malicious, at
+  scoring"), never a fresh lookup. Without the read, the primary entity and the rule's
+  values with one muted line saying why ("The events need access to read sources. Showing
+  what the case recorded.")).
+- **Related cases** (code: the triage read's `related` cases, at most five, with one dot
+  per case up to three and a verdict mix bar from four, their counts in words, and one row
+  each with its number (a hover card), title, short verdict and the relationship in words
+  ("Same IP · linked by correlation", "Same user"), under the title in a narrow module.
+  The campaign the case belongs to is one chip above them, named by its name or, without
+  one, by what ties it together ("Campaign of 2 cases: user vpatel, T1566 and T1078"),
+  never an unnamed control; the link reads "All related").
 
-The packing is `summarySpans`: at two columns every module takes the row except Scope and
-Related cases, which sit side by side; at three the Situation band takes the row, the AI
-summary takes two columns with Response beside it, a full Attack chain takes the row,
-Activity takes two columns with Scope beside it, and Related cases take the row. With a
-compact Attack chain the Activity spans two rows and the chain and the Scope stack beside
-it, so the short chain never leaves a tall empty panel. A row is packed so no cell is left
-empty. Each graphic is hand-built SVG or CSS (no chart library in the case pane) with
-`role="img"`, a name that reads the whole graphic, and a visually hidden list of the same
-values; motion is limited to state-change cues and is static under reduced motion. The
+The packing is `summarySpans`: at two columns every module takes the row except a short
+Scope (no events read) and the Related cases, which sit side by side; at three the Situation band takes the row, the AI
+summary takes two columns with Response beside it, the Attack chain takes the row (its
+strip is the kill chain's rail across the pane), Activity takes two columns with Scope
+beside it, and Related cases take the row. A short Scope (no events read) sits beside the
+Related cases instead and the Activity takes the row, so a short panel never stands beside
+a tall one. A row is packed so no cell is left empty. Each graphic is hand-built SVG or CSS
+(no chart library in the case pane), marked `data-summary-graphic`, with `role="img"`, a
+name that reads the whole graphic, and a visually hidden list of the same values; content
+text, legends and captions are 12px or larger (11px only for axis times, threshold tick
+labels and marker numbers); motion is limited to state-change cues and is static under
+reduced motion. The
 Summary's own reads come after first paint: the case's events
 (`/api/cases/{id}/events?limit=50`, one coalesced audit row) only for a viewer who holds
 `sources:read`, never the threat context (which can call enrichment providers); the
@@ -841,11 +884,12 @@ only when their sheets open. The span the Summary names is the first event plus 
 recorded at scoring, labelled "at scoring", or the events read's last time once loaded
 (the case records no last-seen time). The decision line is a sentence about who settled
 the case and how, never the `key=value` record, which the Decision record keeps word for
-word: "Sent to an analyst by the case policy." for every routing to a person (an
-escalation included), "Closed automatically by the case policy." for every close the code
+word: "Sent to an analyst by the case policy" for every routing to a person (an
+escalation included), "Closed automatically by the case policy" for every close the code
 made (never "by the AI": the code closes against the operator's policy, #3), and on a
-person's close the person's own decision ("Closed by meera.pillai."), with what the policy
-recorded before them as the muted line under it ("Before that: ..."). The AI summary never
+person's close the person's own decision ("Resolved by asha.iyer"); what the policy
+recorded before them is the Decision record's (and the row's title), never a second
+paragraph on the band. The AI summary never
 falls back to the deterministic decision's text, which belongs to the code and is shown,
 attributed to the code, only in the Situation band's decision line (G17). Every number on
 the Summary is a raw count, a recorded time or span, an id, quoted data, a threshold of

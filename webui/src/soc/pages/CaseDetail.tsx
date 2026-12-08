@@ -6,8 +6,9 @@
  * Overview dashboard and Investigate open it that way). The same tree renders in both.
  * Round 16 (SPEC D8, §4.4 WP03): one question per region.
  *
- *   - a compact sticky header, 118px for every case: row 1 (44px) holds the title on one
- *     line, ONE primary contextual action (`actionPlanForStatus`), the Take action menu
+ *   - a compact sticky header, 118px for every case from a 40rem pane: row 1 (44px) holds
+ *     the title on one line (on a phone, two lines rather than a cut title), ONE primary
+ *     contextual action (`actionPlanForStatus`), the Take action menu
  *     holding every other verb, Ask AI, a "More options" menu (copy link, open in new
  *     tab), the inspector toggle (`]`) and, embedded, Back; row 2 is the 24px meta strip
  *     that never wraps (`CaseHeaderMeta`: case number, severity, status or outcome, the
@@ -2299,10 +2300,15 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                 className="absolute inset-x-0 top-0 rounded-none"
               />
               {/* Row 1 (44px): the title keeps every pixel the actions leave and never
-                  wraps (its full text on hover and in its accessible name). Below a 40rem
-                  pane the primary action is an icon with a tooltip and Ask AI folds into
-                  Take action ("Ask about this case"). */}
-              <header className="flex h-11 min-w-0 flex-nowrap items-center gap-2 @[40rem]/case:gap-3" data-testid="case-title-row">
+                  wraps from a 40rem pane (its full text on hover and in its accessible name);
+                  below it, on a phone, the title takes two lines rather than cut at about
+                  fifteen characters (Round 18). Below a 40rem pane the primary action is a
+                  short word with a tooltip and Ask AI folds into Take action ("Ask about
+                  this case"). */}
+              <header
+                className="flex min-h-11 min-w-0 flex-nowrap items-center gap-2 @[40rem]/case:h-11 @[40rem]/case:gap-3"
+                data-testid="case-title-row"
+              >
                 {presentation === 'embedded' ? (
                   /* Below the split (one screen at a time) Back is the first item. The
                      marker tells Case Manager the header has its own Back, so its separate
@@ -2330,7 +2336,8 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                     title={c ? c.title || c.case_id : undefined}
                     data-case-title
                     className={cn(
-                      'truncate text-lg font-semibold leading-8 text-foreground outline-none @[56rem]/case:text-xl',
+                      'line-clamp-2 break-words py-0.5 text-base font-semibold leading-snug text-foreground outline-none',
+                      '@[40rem]/case:block @[40rem]/case:truncate @[40rem]/case:py-0 @[40rem]/case:text-lg @[40rem]/case:leading-8 @[56rem]/case:text-xl',
                       !c && 'sr-only',
                       c && !shownIsCurrent && 'opacity-60',
                     )}

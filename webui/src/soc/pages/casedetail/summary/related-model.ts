@@ -8,6 +8,7 @@
  * render as text nodes (#9). Read only (#3).
  */
 import type { Case, TriageRelatedCase, TriageRelationship } from '@/lib/types';
+import type { Campaign } from '@/soc/pages/Campaigns.api';
 
 import { canonicalVerdict, verdictWords } from '@/soc/components/outcome';
 
@@ -110,4 +111,38 @@ export function relatedReading(c: Case, related: readonly TriageRelatedCase[] | 
     ? `${items.length} related case${items.length === 1 ? '' : 's'}: ${mix.map((m) => `${m.count} ${m.words}`).join(', ')}.`
     : 'No related case.';
   return { items, mix, name };
+}
+
+/** The verdict mix draws as a bar from this many related cases; fewer draw one dot per case. */
+export const MIX_BAR_AT = 4;
+
+/** "IP ", "user ": an entity type before its value (an acronym stays as it is). */
+function typeWord(type: string | null | undefined): string {
+  const raw = String(type || '').trim();
+  if (!raw) return '';
+  const label = entityTypeLabel(raw);
+  return `${label === label.toUpperCase() ? label : label.toLowerCase()} `;
+}
+
+/** A value of a campaign's label is cut past this many characters. */
+const LABEL_VALUE_MAX = 40;
+
+/**
+ * A campaign's label: its name, else a label made from what ties it together ("Campaign of
+ * 2 cases: user vpatel, T1566 and T1078"), else its id. Never empty, so the campaign is
+ * never an unnamed control. The entity value is UNTRUSTED text the caller renders as a
+ * text node (#9); technique ids are checked against the id grammar.
+ */
+export function campaignLabel(campaign: Pick<Campaign, 'id' | 'name' | 'case_count' | 'entities' | 'mitre'>): string {
+  const name = (campaign.name || '').trim();
+  if (name) return name;
+  const count = typeof campaign.case_count === 'number' && campaign.case_count > 0 ? campaign.case_count : 0;
+  const entity = (campaign.entities ?? []).find((e) => e && typeof e.value === 'string' && e.value.trim());
+  const entityWords = entity
+    ? `${typeWord(entity.entity_type)}${entity.value.trim().slice(0, LABEL_VALUE_MAX)}`
+    : '';
+  const techniques = (campaign.mitre ?? []).filter((t) => typeof t === 'string' && /^T\d{4}(\.\d{3})?$/.test(t)).slice(0, 2);
+  const ties = [entityWords, techniques.join(' and ')].filter(Boolean).join(', ');
+  if (count || ties) return `Campaign${count ? ` of ${count.toLocaleString('en-US')} case${count === 1 ? '' : 's'}` : ''}${ties ? `: ${ties}` : ''}`;
+  return (campaign.id || '').trim() || 'Campaign';
 }

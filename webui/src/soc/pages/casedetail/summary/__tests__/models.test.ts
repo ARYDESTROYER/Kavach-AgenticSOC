@@ -13,12 +13,12 @@ import type { Case, CaseEventRow, RiskInputs } from '@/lib/types';
 import type { SlaReadingWire } from '@/lib/explain/sla';
 
 import { readTriageRelated } from '../../triageReads';
-import { caseClockLane, detectionLane, eventsNote, spanWords, TICK_MAX, terminalAt } from '../activity-model';
-import { spreadMarkers } from '../ActivityModule';
-import { chainReading, FULL_STRIP_AT } from '../chain-model';
+import { caseClockLane, clockRows, clusterMarkers, detectionLane, eventsNote, spanWords, TICK_MAX, terminalAt } from '../activity-model';
+import { chainCaption, chainReading, FULL_STRIP_AT } from '../chain-model';
 import { lastSeenAtScoring } from '../model';
-import { relatedReading, relationshipWords } from '../related-model';
-import { destinationOf, SCOPE_MAX, scopeReading } from '../scope-model';
+import { campaignLabel, MIX_BAR_AT, relatedReading, relationshipWords } from '../related-model';
+import { phaseLabelFor } from '../ResponseModule';
+import { destinationOf, SCOPE_MAX, scopeReading, scopeReputation } from '../scope-model';
 import {
   contributionText,
   durationWords,
@@ -88,6 +88,7 @@ describe('gateReading: the confidence against the auto-close bar of today\'s pol
     expect(g.caption).toBe(
       "Meets today's auto-close policy: confidence 97% is at or above the 85% bar and risk 22 is at or below the 30 ceiling.",
     );
+    expect(g.short).toBe('Meets bar 85% and ceiling 30');
     expect(g.name).toContain('Confidence 97 percent');
     expect(g.name).toContain("Today's auto-close bar for false-positive verdicts is 85%");
   });
@@ -104,6 +105,12 @@ describe('gateReading: the confidence against the auto-close bar of today\'s pol
     );
     const none = gateReading(fp, { enabled: true, min_confidence: 0.85 });
     expect(none.caption).toContain('the policy sets no risk ceiling');
+    // The band's one caption line.
+    expect(low.short).toBe('Below bar 85%');
+    expect(risky.short).toBe('Risk 22 above ceiling 30'.replace('22', '50'));
+    expect(none.short).toBe('Meets bar 85%');
+    const both = gateReading({ ...fp, confidence: 0.6, risk_score: 50 } as Case, { enabled: true, min_confidence: 0.85, max_risk_score: 30 });
+    expect(both.short).toBe('Below bar 85%, risk above ceiling 30');
   });
 
   it('never prints "85% is below the 85% bar": rounding that would hide the comparison keeps a decimal', () => {
@@ -116,13 +123,18 @@ describe('gateReading: the confidence against the auto-close bar of today\'s pol
     const off = gateReading(SCORED, { enabled: false, min_confidence: 0.95, max_risk_score: 10 });
     expect(off.kind).toBe('off');
     expect(off.bar).toBeNull();
-    expect(off.caption).toBe("True-positive auto-close is off in today's policy. A person decides.");
+    // A person has settled the case: "a person decides" would be the wrong tense.
+    expect(off.caption).toBe("True-positive auto-close is off in today's policy.");
+    expect(off.short).toBe('Auto-close off for true positives');
+    const open = gateReading({ ...SCORED, status: 'escalated' } as Case, { enabled: false });
+    expect(open.caption).toBe("True-positive auto-close is off in today's policy. A person decides.");
     // Beside a recorded automatic close, today's switch is a fact about today only.
     expect(gateReading(fp, { enabled: false }).caption).toBe("False-positive auto-close is off in today's policy.");
     const nh = gateReading({ ...SCORED, verdict: 'NEEDS_HUMAN' } as Case, { enabled: true, min_confidence: 0.5 });
     expect(nh.kind).toBe('needs_human');
     expect(nh.bar).toBeNull();
-    expect(nh.caption).toBe('Needs-human verdicts never close automatically. A person decides.');
+    expect(nh.caption).toBe('Needs-human verdicts never close automatically.');
+    expect(nh.short).toBe('Never auto-closes');
     expect(gateReading(SCORED, undefined).caption).toBe("Today's auto-close policy is not known.");
     const unassessed = gateReading({ ...SCORED, verdict: null } as unknown as Case, undefined);
     expect(unassessed.kind).toBe('unassessed');
@@ -230,6 +242,8 @@ describe('the SLA clocks', () => {
     expect(durationWords(232)).toBe('3h 52m');
     expect(durationWords(4320)).toBe('3d');
     expect(durationWords(6353)).toBe('4d 10h');
+    // Rounded hours never read "2d 24h": they carry into a day.
+    expect(durationWords(4320 - 13)).toBe('3d');
   });
 });
 
@@ -269,10 +283,24 @@ describe('the Activity lanes: two scales, never one axis', () => {
     expect(lane.ticks).toBeNull();
     expect(lane.note).toBe('The events need access to read sources.');
     expect(lane.name).toBe('Detection window: 9 events from 07:27 to 07:37 UTC at scoring, over 9m 17s.'.replace('9m 17s', spanWords(557_333)));
-    // No recorded span: only the first time, never a made-up end.
+    expect(lane.form).toBe('axis');
+    // No recorded span: one point and words, never an empty axis or a made-up end.
     const bare = detectionLane({ ...SCORED, risk_breakdown: null } as unknown as Case, null);
+    expect(bare.form).toBe('single');
     expect(bare.end).toBeNull();
-    expect(bare.name).toBe('Detection window: 9 events, first seen at 07:27 UTC.');
+    expect(bare.pointWords).toBe('9 events, the first at 07:27 UTC');
+    expect(bare.name).toBe('Detection window: 9 events, the first at 07:27 UTC; the span was not recorded.');
+  });
+
+  it('draws a one-event case as one point with its time, never an empty axis', () => {
+    const one = { ...SCORED, member_event_keys: ['k0'], risk_breakdown: { ...SCORED.risk_breakdown, inputs: { ...INPUTS, event_count: 1, span_seconds: 0 } } } as unknown as Case;
+    const lane = detectionLane(one, { status: 'ready', rows: rows(1), expected: 1, truncated: false });
+    expect(lane.form).toBe('single');
+    expect(lane.ticks).toBeNull();
+    expect(lane.pointWords).toBe('1 event at 07:27 UTC');
+    const scored = detectionLane(one, null);
+    expect(scored.form).toBe('single');
+    expect(scored.pointWords).toBe('1 event at 07:27 UTC');
   });
 
   it('says why the events are not drawn', () => {
@@ -290,13 +318,68 @@ describe('the Activity lanes: two scales, never one axis', () => {
     expect(lane.endLabel).toBe('Resolved');
     expect(lane.detect).toBe('10m to detect');
     expect(lane.braces.map((b) => b.label)).toEqual(['10m to first response', '3h 52m to resolve']);
-    expect(lane.markers.map((m) => [m.n, m.title])).toEqual([
-      [1, 'Case opened'],
-      [2, 'Sent to an analyst by the case policy'],
-      [3, expect.stringMatching(/^Resolved/)],
+    expect(lane.headline).toBe('Resolved after 3h 52m');
+    expect(lane.endedAt).toBe(at('2026-12-06T11:30:12Z'));
+    // Every row at its real time; the person's acknowledgement is a marker of its own.
+    expect(lane.markers.map((m) => [m.n, m.title, m.who])).toEqual([
+      [1, 'Case opened', ''],
+      [2, 'Sent to an analyst by the case policy', ''],
+      [3, 'Acknowledged', 'asha.iyer'],
+      [4, expect.stringMatching(/^Resolved/), 'asha.iyer'],
     ]);
-    expect(lane.markers[2].at).toBe(1);
+    const span = at('2026-12-06T11:30:12Z') - at('2026-12-06T07:38:12Z');
+    expect(lane.markers[1].at).toBe(0);
+    expect(lane.markers[2].at).toBeCloseTo(600_000 / span);
+    expect(lane.markers[3].at).toBe(1);
+    // The first-response brace ends on the acknowledgement marker.
+    expect(lane.braces[0].to).toBeCloseTo(lane.markers[2].at);
+    expect(lane.instant).toBe(false);
+    expect(lane.afterLast).toBe(`${spanWords(at('2026-12-06T07:38:12Z') - (at('2026-12-06T07:27:45Z') + 557_333))} after the last event`);
     expect(lane.name).toContain('10m to detect.');
+  });
+
+  it('never pads a close: a case closed at its opening reads so, with one combined marker and no lane', () => {
+    const instant = {
+      ...SCORED,
+      verdict: 'FALSE_POSITIVE',
+      status: 'closed',
+      decision_by: 'agent',
+      acknowledged_at: null,
+      status_history: [{ from_status: 'new', to_status: 'closed', at: '2026-12-06T07:38:12Z', by: 'agent' }],
+      history: [{ event: 'decision', status: 'closed', decision_by: 'agent', ts: '2026-12-06T07:38:12Z' }],
+    } as unknown as Case;
+    const lane = caseClockLane(instant, now)!;
+    expect(lane.instant).toBe(true);
+    expect(lane.endedAt).toBe(at('2026-12-06T07:38:12Z'));
+    expect(lane.headline).toBe('Closed at opening');
+    // The drawn end keeps a minute so a lane has length, but nothing prints it.
+    expect(lane.end - lane.start).toBe(60_000);
+    expect(lane.braces).toEqual([]);
+    expect(lane.name).toContain('closed at the same moment');
+    expect(lane.name).not.toContain('07:39');
+    const later = caseClockLane({ ...instant, status_history: [{ to_status: 'closed', at: '2026-12-06T07:38:40Z', by: 'agent' }] } as unknown as Case, now)!;
+    expect(later.headline).toBe('Closed in under 1m');
+  });
+
+  it('marks the SLA due times inside the lane and hatches the overdue stretch of a running clock', () => {
+    const held = { ...SCORED, status: 'escalated', status_history: [], acknowledged_at: null, history: [{ event: 'decision', status: 'needs_human', ts: '2026-12-06T07:38:12Z' }] } as unknown as Case;
+    const sla = {
+      clock: 'response',
+      state: 'breached',
+      clocks: {
+        response: { target_minutes: 120, start_at: '2026-12-06T07:38:12Z', due_at: '2026-12-06T09:38:12Z', stopped_at: null, stop_source: null, elapsed_minutes: null, running: true, state: 'breached' },
+        resolution: { target_minutes: 1440, start_at: '2026-12-06T07:38:12Z', due_at: '2026-12-07T07:38:12Z', stopped_at: null, stop_source: null, elapsed_minutes: null, running: true, state: 'breached' },
+      },
+    } as unknown as SlaReadingWire;
+    const lane = caseClockLane(held, now, sla)!;
+    expect(lane.dues.map((d) => [d.key, d.label, d.missed])).toEqual([
+      ['response', 'Response due', true],
+      ['resolution', 'Resolution due', true],
+    ]);
+    expect(lane.overdueFrom).toBeCloseTo(lane.dues[0].at);
+    expect(lane.name).toContain('Response due at');
+    // A due time past the lane's end is not drawn.
+    expect(caseClockLane(held, at('2026-12-06T08:00:00Z'), sla)!.dues).toEqual([]);
   });
 
   it('runs an open case to now, so a four-day hold reads on its own scale', () => {
@@ -310,12 +393,35 @@ describe('the Activity lanes: two scales, never one axis', () => {
     expect(caseClockLane({ case_id: 'x' } as Case, now)).toBeNull();
   });
 
-  it('spreads markers that would overlap and keeps them inside the lane', () => {
-    expect(spreadMarkers([0, 0, 1])).toEqual([0, 0.06, 1]);
-    const crowded = spreadMarkers([0.99, 1, 1]);
-    expect(crowded[2]).toBe(1);
-    expect(crowded[1]).toBeCloseTo(0.94);
-    expect(crowded[0]).toBeCloseTo(0.88);
+  it('merges markers of one moment into one ("1-2") at the first one\'s real time, never moving them', () => {
+    const m = (n: number, at: number, kind: 'code' | 'analyst' | 'source' = 'code') => ({ key: `k${n}`, n, at, ms: 0, title: '', who: '', kind, note: '' });
+    const clusters = clusterMarkers([m(1, 0), m(2, 0), m(3, 0.004, 'analyst'), m(4, 0.5), m(5, 1, 'analyst')], 0.03);
+    expect(clusters.map((c) => [c.label, c.at, c.kind])).toEqual([
+      ['1-3', 0, 'analyst'],
+      ['4', 0.5, 'code'],
+      ['5', 1, 'analyst'],
+    ]);
+    // A wide lane keeps them apart.
+    expect(clusterMarkers([m(1, 0), m(2, 0.004)], 0.001).map((c) => c.label)).toEqual(['1', '2']);
+  });
+
+  it('adds a person\'s status moves and the recorded acknowledgement once, never the code\'s moves', () => {
+    const rows = clockRows({
+      ...SCORED,
+      status: 'on_hold',
+      acknowledged_at: '2026-12-06T07:50:00Z',
+      status_history: [
+        { from_status: 'new', to_status: 'escalated', at: '2026-12-06T07:38:12Z', by: 'system' },
+        { from_status: 'escalated', to_status: 'on_hold', at: '2026-12-06T08:10:00Z', by: 'meera.pillai' },
+      ],
+      history: [{ event: 'decision', status: 'needs_human', decision_by: 'system', ts: '2026-12-06T07:38:12Z' }],
+    } as unknown as Case);
+    expect(rows.map((r) => [r.title, r.who, r.kind])).toEqual([
+      ['Case opened', '', 'code'],
+      ['Sent to an analyst by the case policy', '', 'code'],
+      ['Acknowledged', '', 'analyst'],
+      ['Put on hold', 'meera.pillai', 'analyst'],
+    ]);
   });
 });
 
@@ -332,18 +438,48 @@ describe('scopeReading: the values the case touches, with counts', () => {
     ] as CaseEventRow[],
   };
 
-  it('counts each value by role, the primary entity first, then by count', () => {
+  it('draws who touched what: sources to targets, counted per pair, the primary entity in the flow', () => {
     const scope = scopeReading(SCORED, read);
     expect(scope.counted).toBe(true);
     expect(scope.total).toBe(4);
-    expect(scope.rows[0]).toMatchObject({ role: 'source', value: '192.0.2.176', primary: true, count: 3, scope: 'External', roleWords: 'Primary · source IP' });
-    expect(scope.rows[1]).toMatchObject({ role: 'host', value: 'web-api', count: 4 });
-    expect(scope.max).toBe(4);
-    const values = scope.rows.map((r) => r.value);
-    expect(values).toContain('10.80.0.12');
-    // Seven distinct values: six rows and one more on Entities.
-    expect(scope.rows).toHaveLength(SCOPE_MAX);
-    expect(scope.more).toBe(1);
+    expect(scope.uniform).toBe(false);
+    const flow = scope.flow!;
+    expect(flow.from.map((n) => [n.value, n.primary, n.count])).toEqual([
+      ['192.0.2.176', true, 3],
+      ['198.51.100.7', false, 1],
+    ]);
+    expect(flow.to.map((n) => [n.role, n.value])).toEqual([
+      ['host', 'web-api'],
+      ['destination', '10.80.0.12'],
+      ['destination', '10.80.0.13'],
+    ]);
+    expect(flow.edges.map((e) => e.count).reduce((t, n) => t + n, 0)).toBe(4);
+    expect(flow.name).toContain('192.0.2.176 to 10.80.0.12, 1 event');
+    // The other values: never a value the flow already draws.
+    expect(scope.rows.map((r) => [r.role, r.value, r.count])).toEqual([
+      ['user', 'anonymous', 2],
+      ['user', 'svc', 2],
+    ]);
+    expect(SCOPE_MAX).toBe(6);
+    expect(scope.more).toBe(0);
+  });
+
+  it('says it once when every value is in every event, and starts a user case at the user', () => {
+    const same = { ...read, expected: 3, rows: read.rows.slice(0, 1).concat(read.rows.slice(0, 1), read.rows.slice(0, 1)).map((r, i) => ({ ...r, id: String(i) })) };
+    const scope = scopeReading(SCORED, same);
+    expect(scope.uniform).toBe(true);
+    const user = scopeReading({ ...SCORED, entity: { type: 'user', value: 'anonymous' } } as unknown as Case, same);
+    expect(user.flow!.from.map((n) => [n.role, n.value, n.primary])).toEqual([['user', 'anonymous', true]]);
+    expect(user.rows.map((r) => r.value)).toContain('192.0.2.176');
+  });
+
+  it('carries the primary IP\'s reputation as recorded at scoring, never a fresh lookup', () => {
+    expect(scopeReputation(SCORED)).toMatchObject({ value: 100, tier: 'malicious', words: 'Malicious, at scoring' });
+    const off = { ...SCORED, risk_breakdown: { ...SCORED.risk_breakdown, inputs: { ...INPUTS, reputation_source: 'enrichment_off' } } } as unknown as Case;
+    expect(scopeReputation(off)).toBeNull();
+    expect(scopeReputation({ ...SCORED, entity: { type: 'user', value: 'x' } } as unknown as Case)).toBeNull();
+    const low = { ...SCORED, risk_breakdown: { ...SCORED.risk_breakdown, inputs: { ...INPUTS, reputation_input: 17 } } } as unknown as Case;
+    expect(scopeReputation(low)?.words).toBe('Low risk, at scoring');
   });
 
   it('reads a destination by the ECS path first, then the common short names', () => {
@@ -366,23 +502,54 @@ describe('scopeReading: the values the case touches, with counts', () => {
   });
 });
 
-describe('chainReading: compact chips for one or two tactics, the full strip from three', () => {
-  it('places techniques on their tactics in kill-chain order', () => {
-    const chain = chainReading({
-      techniques: [
-        { id: 'T1078', name: 'Valid Accounts', tactics: ['Stealth', 'Persistence', 'Privilege Escalation', 'Initial Access'] },
-        { id: 'T1566', name: 'Phishing', tactics: ['Initial Access'] },
-      ],
-      total: 3,
-    });
-    expect(FULL_STRIP_AT).toBe(3);
-    expect(chain.form).toBe('full');
-    expect(chain.lit.map((l) => l.tactic)).toEqual(['Initial Access', 'Persistence', 'Privilege Escalation', 'Stealth']);
-    expect(chain.lit[0].techniques.map((t) => t.id)).toEqual(['T1078', 'T1566']);
+describe('chainReading: techniques, never tactics, each drawn once at its home tactic', () => {
+  const T1078 = { id: 'T1078', name: 'Valid Accounts', tactics: ['Stealth', 'Persistence', 'Privilege Escalation', 'Initial Access'] };
+  const T1566 = { id: 'T1566', name: 'Phishing', tactics: ['Initial Access'] };
+
+  it('reads T1078 alone as one technique listed under four tactics, not a four-step chain', () => {
+    const chain = chainReading({ techniques: [T1078], total: 1 });
+    expect(chain.form).toBe('compact');
+    expect(chain.caption).toBe('1 technique, listed under 4 tactics');
+    expect(chain.techniques).toHaveLength(1);
+    expect(chain.techniques[0]).toMatchObject({ id: 'T1078', home: 'Initial Access', tactics: ['Initial Access', 'Persistence', 'Privilege Escalation', 'Stealth'] });
+    // One chip (no arrow can join the tactics of one technique), one home tick, three also-listed ticks, one bracket.
+    expect(chain.groups.map((g) => [g.tactic, g.techniques.map((t) => t.id)])).toEqual([['Initial Access', ['T1078']]]);
+    expect(chain.cells.filter((c) => c.state === 'home').map((c) => c.tactic)).toEqual(['Initial Access']);
+    expect(chain.cells.filter((c) => c.state === 'also').map((c) => c.tactic)).toEqual(['Persistence', 'Privilege Escalation', 'Stealth']);
+    expect(chain.spans).toEqual([{ id: 'T1078', from: 2, to: 6 }]);
+    expect(chain.name).toBe(
+      'Attack chain: 1 technique, listed under 4 tactics. T1078 Valid Accounts, under Initial Access, also listed under Persistence, Privilege Escalation and Stealth.',
+    );
+    expect(chain.name).not.toContain('of 15');
+  });
+
+  it('reads T1566 with T1078 as two techniques at one home tactic, compact, with the rest in Threat context', () => {
+    const chain = chainReading({ techniques: [T1078, T1566], total: 3 });
+    expect(FULL_STRIP_AT).toBe(4);
+    expect(chain.form).toBe('compact');
+    expect(chain.caption).toBe('2 techniques, listed under 4 tactics');
+    expect(chain.groups).toHaveLength(1);
+    expect(chain.groups[0].techniques.map((t) => t.id)).toEqual(['T1078', 'T1566']);
     expect(chain.cells).toHaveLength(15);
     expect(chain.more).toBe(1);
-    expect(chain.name).toContain('4 of 15 ATT&CK tactics');
     expect(chain.name).toContain('1 more technique in Threat context');
+    expect(chainCaption(2, 2)).toBe('2 techniques');
+    expect(chainCaption(1, 1)).toBe('1 technique');
+  });
+
+  it('picks the full strip by the number of techniques, never by lit tactics', () => {
+    const four = chainReading({
+      techniques: [
+        T1566,
+        { id: 'T1059', name: 'Command and Scripting Interpreter', tactics: ['Execution'] },
+        { id: 'T1003', name: 'OS Credential Dumping', tactics: ['Credential Access'] },
+        { id: 'T1041', name: 'Exfiltration Over C2 Channel', tactics: ['Exfiltration'] },
+      ],
+      total: 4,
+    });
+    expect(four.form).toBe('full');
+    expect(four.groups.map((g) => g.tactic)).toEqual(['Initial Access', 'Execution', 'Credential Access', 'Exfiltration']);
+    expect(chainReading({ techniques: [T1078, T1566, { id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }], total: 3 }).form).toBe('compact');
   });
 
   it('draws one or two lit tactics compact, adds a retired tactic in its place, and nothing for no technique', () => {
@@ -393,6 +560,26 @@ describe('chainReading: compact chips for one or two tactics, the full strip fro
     expect(legacy.cells.findIndex((c) => c.tactic === 'Defense Evasion')).toBe(6);
     expect(chainReading(null).form).toBe('none');
     expect(chainReading({ techniques: [], total: 0 }).name).toBe('Attack chain: no technique mapped.');
+  });
+});
+
+describe('the campaign label and the Response phase labels', () => {
+  it('never leaves a campaign unnamed', () => {
+    const base = { id: 'campaign-fe2d225d', name: '', case_count: 2, entities: [{ entity_type: 'user', value: 'vpatel' }], mitre: ['T1566', 'T1078', 'bad'] };
+    expect(campaignLabel(base)).toBe('Campaign of 2 cases: user vpatel, T1566 and T1078');
+    expect(campaignLabel({ ...base, entities: [{ entity_type: 'ip', value: '192.0.2.9' }], mitre: [] })).toBe('Campaign of 2 cases: IP 192.0.2.9');
+    expect(campaignLabel({ ...base, name: 'Payout fraud wave' })).toBe('Payout fraud wave');
+    expect(campaignLabel({ ...base, case_count: 0, entities: [], mitre: [] })).toBe('campaign-fe2d225d');
+    expect(MIX_BAR_AT).toBe(4);
+  });
+
+  it('fits a phase name to its group: the name, a short form, three letters, then the initial', () => {
+    expect(phaseLabelFor('recover', null)).toBe('Recover');
+    expect(phaseLabelFor('recover', 120)).toBe('Recover');
+    expect(phaseLabelFor('recover', 42)).toBe('Recov.');
+    expect(phaseLabelFor('recover', 28)).toBe('Rec.');
+    expect(phaseLabelFor('recover', 12)).toBe('R');
+    expect(phaseLabelFor('close', 60)).toBe('Close');
   });
 });
 

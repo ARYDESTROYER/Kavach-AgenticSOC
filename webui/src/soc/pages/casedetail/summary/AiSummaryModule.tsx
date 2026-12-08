@@ -6,10 +6,13 @@
  * query the AI ran and how many events it matched.
  *
  * **Key findings** (critique 6.3) are the investigation's `evidence[]`: each finding's first
- * sentence with a Found or Clear mark (a glyph and the word, never colour alone) and, when it
- * cites events, an event-count chip that opens Evidence narrowed to them. Beside the reading
- * when the module is 48rem wide, under it otherwise. They are the AI's, so the module's one
- * AI tag covers them.
+ * sentence with a mark (a glyph and the word, never colour alone) and, when it cites events,
+ * an event-count chip that opens Evidence narrowed to them. The mark follows the verdict, so
+ * a benign case never wears an alarm: on a true positive "Found" in the high tone, on a
+ * needs-human case "Found" in the foreground, otherwise a neutral "Finding"; a ruled-out
+ * check reads "Clear" on any verdict. One finding sits under the reading; two or more sit
+ * beside it when the module is 48rem wide. They are the AI's, so the module's one AI tag
+ * covers them.
  *
  * A case the AI did not assess says so, untagged, with its system summary in muted text. A
  * queued or running AI investigation adds one muted line in the words the queue and the
@@ -19,14 +22,14 @@
  * summary are UNTRUSTED model or case text, rendered as plain text nodes or inside an
  * InlineCode fence. Read only (#3).
  */
-import { ArrowRight, CheckCircle2, Search, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Circle, Search, TriangleAlert } from 'lucide-react';
 
 import type { Case, CaseRationale, Evidence, InvestigationView } from '@/lib/types';
 
 import { cn } from '@/lib/cn';
 
 import { InlineCode } from '@/soc/components/CodeBlock';
-import { isTerminalStatus } from '@/soc/components/outcome';
+import { canonicalVerdict, isTerminalStatus } from '@/soc/components/outcome';
 import { aiRunAccessibleText } from '@/soc/investigations/aiRunText';
 
 import { aiAssessed, aiAssessmentText } from '../caseFacts';
@@ -49,6 +52,25 @@ export function aiRunLine(run: InvestigationView | null | undefined, assessed: b
 /** A finding the agent recorded as clean (a ruled-out check), the AI investigation's rule. */
 const RULED_OUT_RE =
   /\b(no\s+(match|evidence|sign|indicat|hit|result)|not\s+(malicious|found|present|observed)|ruled\s+out|clean|benign|negative|nothing\s+(found|suspicious)|false\s+positive|cleared)\b/i;
+
+/** How a finding is marked: found on a true positive, found on needs-human, a neutral finding, or clear. */
+export type FindingTone = 'found_tp' | 'found' | 'finding' | 'clear';
+
+/** The mark a finding takes on a case with this verdict (never an alarm on a benign case). */
+export function findingTone(row: FindingRow, verdict: unknown): FindingTone {
+  if (row.clear) return 'clear';
+  const v = canonicalVerdict(verdict);
+  if (v === 'TRUE_POSITIVE') return 'found_tp';
+  if (v === 'NEEDS_HUMAN') return 'found';
+  return 'finding';
+}
+
+const FINDING_MARK: Record<FindingTone, { word: string; ink: string; Icon: typeof Circle }> = {
+  found_tp: { word: 'Found', ink: 'text-high-text', Icon: TriangleAlert },
+  found: { word: 'Found', ink: 'text-foreground', Icon: TriangleAlert },
+  finding: { word: 'Finding', ink: 'text-muted-foreground', Icon: Circle },
+  clear: { word: 'Clear', ink: 'text-success-text', Icon: CheckCircle2 },
+};
 
 export interface FindingRow {
   key: string;
@@ -127,8 +149,9 @@ export function AiSummaryModule({ c, rationale, aiRun = null, onOpenInvestigatio
       <div className="@container/hero">
         <div
           className={cn(
-            'grid gap-5',
-            shownFindings.length && '@[48rem]/hero:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @[48rem]/hero:gap-8',
+            'grid gap-4',
+            // One finding sits under the reading; a column of its own needs two or more.
+            shownFindings.length > 1 && '@[48rem]/hero:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @[48rem]/hero:gap-8',
           )}
         >
           <div className="min-w-0">
@@ -167,16 +190,17 @@ export function AiSummaryModule({ c, rationale, aiRun = null, onOpenInvestigatio
             )}
 
             {showRecommended ? (
+              // The most actionable line on the page wraps (two lines at most), never cut to one.
               <p
-                className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-1 pl-2.5 pr-3 text-sm"
+                className="mt-3 inline-flex max-w-full items-start gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-sm"
                 data-testid="summary-recommended"
                 title={recommended}
               >
-                <ArrowRight className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span className="shrink-0 font-medium text-foreground">{RECOMMENDED_ACTION_LABEL}:</span>
-                {/* UNTRUSTED recommendation: plain text. */}
-                <span className="min-w-0 truncate text-foreground" data-summary-value="quoted">
-                  {recommended}
+                <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+                <span className="line-clamp-2 min-w-0 whitespace-normal text-foreground">
+                  <span className="font-medium">{RECOMMENDED_ACTION_LABEL}: </span>
+                  {/* UNTRUSTED recommendation: plain text. */}
+                  <span data-summary-value="quoted">{recommended}</span>
                 </span>
               </p>
             ) : null}
@@ -204,17 +228,25 @@ export function AiSummaryModule({ c, rationale, aiRun = null, onOpenInvestigatio
           </div>
 
           {shownFindings.length ? (
-            <div className="min-w-0 @[48rem]/hero:border-l @[48rem]/hero:border-border/60 @[48rem]/hero:pl-8" data-testid="summary-findings">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Key findings</p>
+            <div
+              className={cn(
+                'min-w-0',
+                shownFindings.length > 1 && '@[48rem]/hero:border-l @[48rem]/hero:border-border/60 @[48rem]/hero:pl-8',
+              )}
+              data-testid="summary-findings"
+              data-findings-layout={shownFindings.length > 1 ? 'column' : 'inline'}
+            >
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{shownFindings.length > 1 ? 'Key findings' : 'Key finding'}</p>
               <ul className="space-y-2">
                 {shownFindings.map((f) => {
-                  const Mark = f.clear ? CheckCircle2 : TriangleAlert;
+                  const tone = findingTone(f, c.verdict);
+                  const { word, ink, Icon: Mark } = FINDING_MARK[tone];
                   const n = f.eventIds.length;
                   return (
-                    <li key={f.key} className="flex min-w-0 items-start gap-2" data-finding={f.clear ? 'clear' : 'found'}>
-                      <span className={cn('mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs font-medium', f.clear ? 'text-success-text' : 'text-high-text')}>
-                        <Mark className="size-3.5" aria-hidden />
-                        {f.clear ? 'Clear' : 'Found'}
+                    <li key={f.key} className="flex min-w-0 items-start gap-2" data-finding={tone === 'clear' ? 'clear' : tone === 'finding' ? 'finding' : 'found'} data-finding-tone={tone}>
+                      <span className={cn('mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs font-medium', ink)}>
+                        <Mark className={cn(tone === 'finding' ? 'size-2.5 fill-current' : 'size-3.5')} aria-hidden />
+                        {word}
                       </span>
                       {/* UNTRUSTED model text: plain text. */}
                       <span className="min-w-0 flex-1 text-sm text-foreground" data-summary-value="quoted">

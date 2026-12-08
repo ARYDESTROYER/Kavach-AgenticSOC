@@ -22,7 +22,8 @@
  *
  * The grid follows the case pane, never the viewport (`@container/summary`): one column
  * below 36rem, two from 36rem, three from 64rem; rows are packed so none has a hole
- * (`summarySpans`). A module with nothing to draw does not render.
+ * (`summarySpans`): the AI summary beside the Response, the Attack chain across the row,
+ * the Activity beside the Scope. A module with nothing to draw does not render.
  *
  * One home per fact, amended (D1): the header keeps the current values as chips; the
  * Summary draws the instrument behind them. Its one read of its own is the case's events,
@@ -152,7 +153,11 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
     scope: scope.rows.length > 0,
     related: related.items.length > 0 || Boolean(campaign),
   });
-  const spans = summarySpans(modules, chain.form);
+  // A Scope without a flow (no events read) is short: it pairs with the Related cases.
+  // While the read is under way the layout assumes it will draw (the common case), so the
+  // grid does not move when the events arrive.
+  const scopeShort = events.status !== 'loading' && !scope.flow && scope.rows.length <= 3;
+  const spans = summarySpans(modules, { scopeShort });
   const open = (tab: CaseTab) => (onOpenTab ? () => onOpenTab(tab) : undefined);
   const section = (tab: CaseTab, name: string) => (onOpenSection ? () => onOpenSection(tab, name) : undefined);
 
@@ -232,6 +237,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                     c={c}
                     events={events}
                     now={now}
+                    sla={serverSla}
                     onOpenActivity={open('collab')}
                     onOpenBuildStory={onOpenBuildStory}
                     className={spans[id]}

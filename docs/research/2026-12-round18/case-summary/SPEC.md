@@ -201,3 +201,64 @@ automatically, a needs-human case open with a runbook, and a case with several A
   shows the Round 17 Summary, with alt text to match, until a records package recaptures it; the
   Related module draws a campaign with no related case as one row without a mix bar; the
   scope counts come from at most the first 50 events the source returns.
+
+## 11. Design review fixes (as built)
+
+An independent design critic reviewed the first build from Demo screenshots (22 findings: 1
+blocker, 10 majors, 11 minors). Where this section differs from sections 3, 4 and 10, this
+section is what shipped. The fixes, each tested:
+
+- **The Attack chain counts techniques, never tactics** (the blocker). ATT&CK files T1078 Valid
+  Accounts under four tactics; the first build lit four cells, said "4 of 15 tactics" and drew
+  four chips joined by arrows, a progression the case never showed. Each technique is now drawn
+  once, at its home tactic (the first of its tactics in kill-chain order), with "+3 tactics" in
+  muted words; the caption reads "1 technique, listed under 4 tactics"; on the 15-tick strip the
+  home tactic is filled, the tactics it is only also listed under are outlined, and one bracket
+  labelled with its id spans them. Arrows join only different home tactics. The full strip is
+  picked by the number of techniques (four or more), never by lit tactics. The chain takes the
+  row at two and three columns; a module 48rem wide stands each chip over its home tactic.
+- **The case clock never invents time.** The close time is the recorded one; the drawn end alone
+  keeps a minute so a lane has length. A case closed within a minute of opening reads "Closed at
+  opening" or "Closed in under 1m" and draws one combined marker ("Opened and closed
+  automatically at 01:34 UTC") and no lane.
+- **Markers at their real times.** Co-timed markers merge into one ("1-2") instead of being
+  pushed along the axis; a person's acknowledgement, assignment and status moves (from the
+  status timeline and `acknowledged_at`) are markers; the first-response brace ends on the
+  acknowledgement; the SLA's due times inside the lane are ticks, with the overdue stretch of a
+  running clock hatched; a dashed connector joins the detection window's end to the opening
+  ("16m to detect · 2m after the last event").
+- **The verdict cell is a picture, not a paragraph**: one caption line ("Auto-close off for true
+  positives · today's policy", "Meets bar 85% and ceiling 30"), one decision row ("Resolved by
+  asha.iyer" with "agrees with AI" as a check mark) and View record; the whole two-condition
+  sentence is the decision explainer's and the row's title. The gate fill is solid and only the
+  part past the confidence is hatched. The band is three up from a 48rem band (verdict and risk
+  side by side with the SLA under them from 34rem), the gate track at most 28rem.
+- **Scope tells values apart**: a who-to-what flow from the events read (sources to targets,
+  counted per pair; a user case starts at the user), the primary IP's reputation as recorded at
+  scoring ("Malicious, at scoring" with a small meter), the counts said once when every value is
+  in every event ("Each value in all 9 events read", no bars), bars only when counts differ and
+  never at the cost of cutting a value. A short Scope (no events read) sits beside the Related
+  cases and the Activity takes the row; a Scope that draws its flow takes the row at two
+  columns.
+- **Contrast**: every track (gate, risk, SLA, case clock, Scope bars) and every runbook step not
+  yet done carries a 1px `--border-strong` outline, 3:1 against the panel in both themes; the
+  contrast gate now measures that outline and the `primary`, `success` and `critical` fills the
+  graphics use as their only cue, against the panel (226 axes).
+- **Smaller fixes**: the campaign is one named chip (its name, else "Campaign of 2 cases: user
+  vpatel, T1566 and T1078", never an empty control); the related cases draw one dot each up to
+  three and a mix bar from four; the recommended action wraps to two lines rather than cut; a
+  finding's mark follows the verdict ("Finding" on a benign case, "Found" in the high tone only
+  on a true positive) and one finding sits under the reading; a one-event case reads "1 event at
+  21:19 UTC" with no axis; the detection span is a bracket ("span 9m") and the trigger says
+  "source severity 90"; Response cells are one width and phase names shorten to fit; content
+  text is 12px; module links use action words ("Open runbook", "All related"); the phone header
+  lets the title take two lines and shows the outcome as a short word ("TP", "Auto-closed")
+  while the whole badge stays for assistive technology.
+- **Measurement**: A1 counts only elements marked `data-summary-graphic` (a provenance tag's
+  icon is `role="img"` and no longer passes a module); A3 runs at the 1100 and 1460px panes and,
+  with `--fallback`, with the events read answered as aged out, and also fails a module whose
+  largest blank band inside it passes 25% of its height. The build-story link sits under the
+  legend, not at the panel's foot.
+- **Screenshots** for the review were taken with the real fonts: the Vite dev server now allows
+  the real folder a worktree's linked `node_modules` points to (`server.fs.allow`), where it had
+  answered 403 for the Inter and JetBrains Mono files.

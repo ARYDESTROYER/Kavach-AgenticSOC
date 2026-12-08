@@ -249,8 +249,8 @@ In **Case Manager**, a case's Summary tab opens with the **Situation** band: the
 verdict and its confidence against the auto-close bar, the risk drawn as the factors that
 make it up, and the SLA clock, with the decision line, labelled **Code**, under the
 verdict. The **AI summary**, labelled **AI**, follows, then the runbook's progress, the
-attack chain, the case's activity, its scope and related cases, each drawn as a small
-graphic. The AI investigation tab holds the advisory **AI assessment** and the trace; the
+attack chain (counted in techniques), the case's activity, its scope (who touched what)
+and related cases, each drawn as a small graphic. The AI investigation tab holds the advisory **AI assessment** and the trace; the
 decision's policy inputs are one click away, under **View record** beside the decision
 line. The close or escalate decision is made by deterministic code against the
 operator policy, never by the model. Point at the case's risk score to see its formula

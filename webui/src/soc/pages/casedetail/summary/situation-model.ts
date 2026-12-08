@@ -10,12 +10,12 @@
  */
 import { recordedRiskInputs, RISK_FACTOR_LABELS, type RiskFactorKey } from '@/lib/explain/risk';
 import { displayBand, displayScore } from '@/lib/explain/rounding';
-import { dueInWords, overdueWords, type SlaClockWire, type SlaReadingWire } from '@/lib/explain/sla';
+import { overdueWords, type SlaClockWire, type SlaReadingWire } from '@/lib/explain/sla';
 import type { Explanation } from '@/lib/explain/types';
 import type { Case, RiskBreakdown } from '@/lib/types';
 
 import { isAutoClosedByAI } from '@/soc/components/badges';
-import { canonicalVerdict, verdictWords } from '@/soc/components/outcome';
+import { canonicalVerdict, isTerminalStatus, verdictWords } from '@/soc/components/outcome';
 import type { ScoreBand } from '@/soc/components/palette';
 
 import { serverSlaReading, type SlaState } from '../caseFacts';
@@ -50,6 +50,12 @@ export interface GateReading {
   riskOk: boolean | null;
   /** The combined result in words (states both conditions where the policy has both). */
   caption: string;
+  /**
+   * The band's one caption line under the meter: "Auto-close off for true positives",
+   * "Meets bar 85% and ceiling 30", "Below bar 85%", "Never auto-closes". The whole
+   * sentence ({@link caption}) is the decision explainer's.
+   */
+  short: string;
   /** The meter's accessible name: the whole reading. */
   name: string;
 }
@@ -95,6 +101,7 @@ export function gateReading(c: Case, policy: FpPolicy | undefined): GateReading 
     confOk: null,
     riskOk: null,
     caption: '',
+    short: '',
     name: '',
   };
   if (!verdict) {
@@ -102,30 +109,32 @@ export function gateReading(c: Case, policy: FpPolicy | undefined): GateReading 
   }
   const confWords = pct !== null ? `Confidence ${Math.round(pct)} percent` : 'Confidence not recorded';
   if (verdict === 'NEEDS_HUMAN') {
-    const caption = 'Needs-human verdicts never close automatically. A person decides.';
-    return { ...base, kind: 'needs_human', result: 'never', caption, name: `${confWords}. ${caption}` };
+    const caption = 'Needs-human verdicts never close automatically.';
+    return { ...base, kind: 'needs_human', result: 'never', caption, short: 'Never auto-closes', name: `${confWords}. ${caption}` };
   }
   if (verdict !== 'TRUE_POSITIVE' && verdict !== 'FALSE_POSITIVE') {
     const caption = 'This verdict never closes automatically.';
-    return { ...base, kind: 'needs_human', result: 'never', caption, name: `${confWords}. ${caption}` };
+    return { ...base, kind: 'needs_human', result: 'never', caption, short: 'Never auto-closes', name: `${confWords}. ${caption}` };
   }
   if (!policy) {
     const caption = "Today's auto-close policy is not known.";
-    return { ...base, kind: 'unknown', result: 'unknown', caption, name: `${confWords}. ${caption}` };
+    return { ...base, kind: 'unknown', result: 'unknown', caption, short: 'Auto-close policy not known', name: `${confWords}. ${caption}` };
   }
   const what = classWord(verdict);
   if (!policy.enabled) {
-    // Beside a recorded automatic close, today's switch is a fact about today only.
-    const tail = isAutoClosedByAI(c.status, c.decision_by) ? '' : ' A person decides.';
+    // Beside a recorded automatic close, today's switch is a fact about today only; once a
+    // person has settled the case, "a person decides" is the wrong tense, so it never shows.
+    const tail = isAutoClosedByAI(c.status, c.decision_by) || isTerminalStatus(c.status) ? '' : ' A person decides.';
     const caption = `${what} auto-close is off in today's policy.${tail}`;
-    return { ...base, kind: 'off', result: 'off', caption, name: `${confWords}. ${caption}` };
+    const short = `Auto-close off for ${verdict === 'TRUE_POSITIVE' ? 'true' : 'false'} positives`;
+    return { ...base, kind: 'off', result: 'off', caption, short, name: `${confWords}. ${caption}` };
   }
   const minConfidence = typeof policy.min_confidence === 'number' ? policy.min_confidence : null;
   const barPct = minConfidence !== null ? Math.max(0, Math.min(100, minConfidence <= 1 ? minConfidence * 100 : minConfidence)) : null;
   const ceiling = typeof policy.max_risk_score === 'number' ? policy.max_risk_score : null;
   if (barPct === null) {
     const caption = "Today's auto-close bar is not known.";
-    return { ...base, kind: 'unknown', result: 'unknown', ceiling, caption, name: `${confWords}. ${caption}` };
+    return { ...base, kind: 'unknown', result: 'unknown', ceiling, caption, short: 'Auto-close bar not known', name: `${confWords}. ${caption}` };
   }
   const confOk = pct !== null && pct >= barPct - 1e-9;
   const rawRisk = typeof c.risk_score === 'number' && Number.isFinite(c.risk_score) ? c.risk_score : null;
@@ -140,6 +149,16 @@ export function gateReading(c: Case, policy: FpPolicy | undefined): GateReading 
         ? `risk ${riskText} is at or below the ${trim(ceiling)} ceiling`
         : `risk ${riskText} is above the ${trim(ceiling)} ceiling`;
   const eligible = confOk && riskOk;
+  const ceilingText = ceiling !== null ? trim(ceiling) : '';
+  const short = eligible
+    ? ceiling !== null
+      ? `Meets bar ${barText} and ceiling ${ceilingText}`
+      : `Meets bar ${barText}`
+    : !confOk && !riskOk
+      ? `Below bar ${barText}, risk above ceiling ${ceilingText}`
+      : !confOk
+        ? `Below bar ${barText}`
+        : `Risk ${riskText} above ceiling ${ceilingText}`;
   const caption = eligible
     ? `Meets today's auto-close policy: ${confPart} and ${riskPart}.`
     : `Held for a person by today's policy: ${confOk ? riskPart : confPart}${confOk ? `, though ${confPart}` : `; ${riskPart}`}.`;
@@ -154,6 +173,7 @@ export function gateReading(c: Case, policy: FpPolicy | undefined): GateReading 
     confOk,
     riskOk,
     caption,
+    short,
     name: `${confWords}. Today's auto-close bar for ${what.toLowerCase()} verdicts is ${barText}. ${caption}`,
   };
 }
@@ -324,7 +344,7 @@ export interface SlaClockRow {
   elapsed: number;
   running: boolean;
   state: 'met' | 'running' | 'due_soon' | 'breached' | 'late' | 'not_due';
-  /** "Met in 10m of 2h", "1h left of 2h", "Overdue by 44h", "Late by 3h". */
+  /** "Met in 10m of 2h", "1h 53m left of 2h", "Overdue by 44h", "Late by 3h". */
   words: string;
   /** Elapsed over target (1 is the target; above 1 is the overrun). */
   fraction: number;
@@ -351,8 +371,13 @@ export function durationWords(minutes: number): string {
     const rest = m % 60;
     return rest ? `${h}h ${rest}m` : `${h}h`;
   }
-  const d = Math.floor(m / 1440);
-  const h = Math.round((m % 1440) / 60);
+  // Hours round to the nearest; 24 of them carry into a day ("3d", never "2d 24h").
+  let d = Math.floor(m / 1440);
+  let h = Math.round((m % 1440) / 60);
+  if (h === 24) {
+    d += 1;
+    h = 0;
+  }
   return h ? `${d}d ${h}h` : `${d}d`;
 }
 
@@ -385,7 +410,7 @@ export function slaClockRow(key: 'response' | 'resolution', clock: SlaClockWire 
       words = `Overdue by ${overdueWords(elapsed - target)}`;
     } else {
       state = elapsed >= target * 0.8 ? 'due_soon' : 'running';
-      words = `${dueInWords(target - elapsed)} left of ${durationWords(target)}`;
+      words = `${durationWords(target - elapsed)} left of ${durationWords(target)}`;
     }
   } else if (elapsed > target) {
     state = 'late';

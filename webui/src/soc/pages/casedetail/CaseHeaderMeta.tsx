@@ -46,7 +46,7 @@
  * verdict or disposition.
  */
 import * as React from 'react';
-import { Check, ClipboardCheck, Copy, UserRound } from 'lucide-react';
+import { Bot, Check, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -208,7 +208,28 @@ export const META_OUTCOME = {
   tag: 'hidden shrink-0 @[36rem]/case:inline-flex group-has-[[data-meta-item=ai-run]]/meta:hidden @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline-flex',
   tagWord:
     'sr-only @[36rem]/case:hidden @[36rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:hidden',
+  /** Below a 30rem pane the badge is read, not seen (its short word shows instead). */
+  phoneRead: 'sr-only min-w-0 max-w-full @[30rem]/case:not-sr-only @[30rem]/case:flex @[30rem]/case:overflow-hidden',
+  /** The short word a phone-width strip shows in the badge's place. */
+  phoneWord:
+    'inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 font-medium text-foreground @[30rem]/case:hidden',
 } as const;
+
+/**
+ * The outcome's short word on a phone-width strip (Round 18): a classification's initials
+ * ("TP", "FP") or its one word, "Auto-closed", "Reviewed". Never cut; the whole outcome is
+ * the badge's, which assistive technology reads.
+ */
+export function outcomePhoneWord(outcome: CaseOutcome): string {
+  if (outcome.source === 'agent_auto') return 'Auto-closed';
+  if (outcome.source === 'review') return 'Reviewed';
+  if (outcome.source === 'analyst_policy') return 'Benign';
+  if (outcome.source === 'analyst_unrecorded') return 'Not recorded';
+  const d = String(outcome.disposition ?? '').toLowerCase();
+  if (d === 'true_positive') return 'TP';
+  if (d === 'false_positive') return 'FP';
+  return outcome.shortLabel;
+}
 
 /**
  * Who makes room for the run chip while it is on the strip (a run under way, or the few
@@ -545,7 +566,16 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
           data-meta-item="outcome"
           title={outcomeCellText(outcome)?.full}
         >
-          <OutcomeBadge outcome={outcome} showProvenance={false} className={outcomeFit} />
+          {/* Round 18 (phone header): below a 30rem pane the badge's words would be cut
+              ("True posit..."), so a glyph and a short word show instead ("TP",
+              "Auto-closed"), and the whole badge stays for assistive technology. */}
+          <span aria-hidden className={META_OUTCOME.phoneWord} data-testid="case-outcome-short">
+            {outcome.source === 'agent_auto' ? <Bot className="size-3 shrink-0" /> : <UserCheck className="size-3 shrink-0" />}
+            {outcomePhoneWord(outcome)}
+          </span>
+          <span className={META_OUTCOME.phoneRead}>
+            <OutcomeBadge outcome={outcome} showProvenance={false} className={outcomeFit} />
+          </span>
           {classified ? (
             <>
               <ProvenanceTag kind="analyst" className={META_OUTCOME.tag} />

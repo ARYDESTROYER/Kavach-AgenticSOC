@@ -76,9 +76,11 @@ In Case Manager, the Summary keeps them apart, each tagged with where it comes f
 today's policy, the risk as its recorded factors and the SLA clock, with the deterministic
 decision line (tagged Code, with its policy inputs under **View record**) under the
 verdict. Then come the AI summary (tagged AI) with its key findings, the runbook's
-**Response**, the **Attack chain**, the **Activity** (the detection window and the case
-clock), the **Scope** (tagged SIEM: the values the case's events name, with counts) and the
-**Related cases**. The Activity's **How this case was built** opens the stored story
+**Response**, the **Attack chain** (each MITRE technique once, at the first of its tactics,
+so one technique filed under four tactics reads as one technique), the **Activity** (the
+detection window and the case clock, every marker at its recorded time), the **Scope**
+(tagged SIEM: who touched what in the case's events, with counts) and the **Related
+cases**. The Activity's **How this case was built** opens the stored story
 beside the case: **Risk Assigned** expands into the
 stored score factors, and it ends at **Decision**. The Evidence tab carries **What
 happened** and, in its **Threat context** section, the intelligence; the AI

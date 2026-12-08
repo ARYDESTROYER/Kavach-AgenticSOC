@@ -113,12 +113,13 @@ describe('detectionLead (Round 17 review: how the detection fired, never the rul
       severity_max: 50,
       sentence: "'LP-ES-RISK-0099' event from ip 192.0.2.62 (rule configured to investigate every occurrence); severity 50\u201350",
     };
-    expect(lead(every)).toBe('Every occurrence is investigated · severity 50');
+    // The source's own scale, said so, so it never reads as the case's severity band.
+    expect(lead(every)).toBe('Every occurrence is investigated · source severity 50');
     expect(lead({ ...every, mode: 'threshold', n: 5, window_seconds: 300, severity_min: 50, severity_max: 75 })).toBe(
-      'At least 5 events in 5 minutes · severity 50 to 75',
+      'At least 5 events in 5 minutes · source severity 50 to 75',
     );
     expect(lead({ ...every, mode: 'never', severity_min: 0, severity_max: 0 })).toBe('Investigated on request');
-    expect(lead({ ...every, mode: 'other', observed_count: 1 })).toBe('1 matching event · severity 50');
+    expect(lead({ ...every, mode: 'other', observed_count: 1 })).toBe('1 matching event · source severity 50');
     // Never the rule, the entity or the internal phrase.
     for (const mode of ['every', 'threshold', 'never']) {
       const text = lead({ ...every, mode, n: 5, window_seconds: 300 });
@@ -489,23 +490,39 @@ describe('summaryModules and summarySpans (Round 18)', () => {
     }
   });
 
-  it('puts the Response beside the AI summary, and stacks a compact chain over the Scope beside a tall Activity', () => {
-    const spans = summarySpans(summaryModules(all), 'compact');
+  it('puts the Response beside the AI summary, the Attack chain across the row, and the Activity beside the Scope', () => {
+    const spans = summarySpans(summaryModules(all));
     expect(spans.situation).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
     expect(spans['ai-summary']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2');
     expect(spans.response).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
-    expect(spans['attack-chain']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
-    expect(spans.activity).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2 @[64rem]/summary:row-span-2');
-    expect(spans.scope).toBe('@[64rem]/summary:col-span-1');
-    // Two columns: the Scope beside the Related cases; three: the Related cases take the row.
-    expect(spans.related).toBe('@[64rem]/summary:col-span-3');
+    // The chain's strip is the kill chain's rail across the pane, in both forms.
+    expect(spans['attack-chain']).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
+    expect(spans.activity).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2');
+    // A Scope that draws its flow takes the row at two columns, and sits beside the
+    // Activity at three; the Related cases take the row.
+    expect(spans.scope).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
+    expect(spans.related).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
+    expect(Object.values(spans).join(' ')).not.toContain('row-span');
   });
 
-  it('gives a full Attack chain the row, the Activity two columns beside the Scope, and the hero the row without a runbook', () => {
-    const spans = summarySpans(summaryModules({ ...all, response: false, attackChain: 'full' }), 'full');
+  it('gives the hero the row without a runbook, and a lone Scope the row', () => {
+    const spans = summarySpans(summaryModules({ ...all, response: false, attackChain: 'full' }));
     expect(spans['ai-summary']).toContain('@[64rem]/summary:col-span-3');
     expect(spans['attack-chain']).toContain('@[64rem]/summary:col-span-3');
     expect(spans.activity).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-2');
+    expect(spans.scope).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-1');
+    const noActivity = summarySpans(summaryModules({ ...all, activity: false, related: false }));
+    expect(noActivity.scope).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
+  });
+
+  it('pairs a short Scope (no events read) with the Related cases and gives the Activity the row', () => {
+    const spans = summarySpans(summaryModules(all), { scopeShort: true });
+    expect(spans.activity).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
+    // At two columns too, the short Scope sits beside the Related cases.
     expect(spans.scope).toBe('@[64rem]/summary:col-span-1');
+    expect(spans.related).toBe('@[64rem]/summary:col-span-2');
+    // Without the Related cases, the short Scope takes the row on its own.
+    const alone = summarySpans(summaryModules({ ...all, related: false }), { scopeShort: true });
+    expect(alone.scope).toBe('@[36rem]/summary:col-span-2 @[64rem]/summary:col-span-3');
   });
 });

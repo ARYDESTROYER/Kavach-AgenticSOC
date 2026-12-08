@@ -183,10 +183,18 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     });
     for (const m of document.querySelectorAll('[data-summary-module]')) {
       const id = m.getAttribute('data-summary-module');
-      const graphics = Array.from(m.querySelectorAll('[role="img"]')).filter((g) => !g.hasAttribute('data-provenance'));
-      if (id === 'ai-summary') continue;
+      // A data graphic is marked as one; a provenance tag's icon never counts.
+      const graphics = Array.from(m.querySelectorAll('[data-summary-graphic]'));
+      if (id === 'ai-summary') {
+        expect(graphics).toHaveLength(0);
+        continue;
+      }
       expect(graphics.length, `${id} has a graphic`).toBeGreaterThan(0);
-      for (const g of graphics) expect((g.getAttribute('aria-label') ?? '').length, `${id} names its graphic`).toBeGreaterThan(10);
+      for (const g of graphics) {
+        expect(g).toHaveAttribute('role', 'img');
+        expect(g.hasAttribute('data-provenance')).toBe(false);
+        expect((g.getAttribute('aria-label') ?? '').length, `${id} names its graphic`).toBeGreaterThan(10);
+      }
     }
   });
 
@@ -199,11 +207,18 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     const meter = within(band).getByTestId('summary-gate-meter');
     expect(meter).toHaveAttribute('role', 'img');
     expect(meter).toHaveAttribute('data-gate', 'off');
-    expect(meter.style.backgroundImage).toContain('repeating-linear-gradient');
+    // Only the part past the confidence is hatched; the confidence itself is solid.
+    const hatch = within(band).getByTestId('summary-gate-hatch');
+    expect(hatch.style.backgroundImage).toContain('repeating-linear-gradient');
+    expect(hatch.style.left).toBe('90%');
+    expect(meter.style.backgroundImage).toBe('');
     expect(within(band).queryByTestId('summary-gate-bar')).toBeNull();
-    expect(within(band).getByTestId('summary-gate-caption')).toHaveTextContent("True-positive auto-close is off in today's policy. A person decides.");
+    // One caption line; the whole sentence is its title and the decision explainer's.
+    const caption = within(band).getByTestId('summary-gate-caption');
+    expect(caption).toHaveTextContent("Auto-close off for true positives · today's policy");
+    expect(caption).toHaveAttribute('title', "True-positive auto-close is off in today's policy. A person decides.");
     // The decision line is the code's record in words, never the AI's (#3).
-    expect(within(band).getByTestId('decision-line')).toHaveTextContent('Sent to an analyst by the case policy.');
+    expect(within(band).getByTestId('decision-line')).toHaveTextContent(/^Sent to an analyst by the case policy$/);
     // Risk: the stored score and five parts that add up to it.
     expect(within(band).getByTestId('summary-risk-score')).toHaveTextContent('40');
     const legend = within(band).getByTestId('summary-risk-legend');
@@ -217,7 +232,12 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(within(band).getByTestId('summary-risk-bar')).toHaveAccessibleName(/^Risk 40 out of 100, medium: volume 8\.8, velocity 3, diversity 3, reputation 0, asset criticality 0\.$/);
     // SLA: the header's phrase, and the clock's bar past its target, broken past four times.
     expect(within(band).getByTestId('summary-sla-headline')).toHaveTextContent(/^Response overdue by/);
-    expect(within(band).getByTestId('summary-sla-response')).toHaveAttribute('data-sla-row-state', 'breached');
+    const response = within(band).getByTestId('summary-sla-response');
+    expect(response).toHaveAttribute('data-sla-row-state', 'breached');
+    // Past its target the row's label names the target; the tick carries no label that
+    // could hang into the next row.
+    expect(response).toHaveTextContent(/^Response · 2h target/);
+    expect(within(band).getByTestId('summary-sla-response-target')).toBeEmptyDOMElement();
   });
 
   it('marks the bar and the ceiling of today\'s policy, and states the combined result', () => {
@@ -227,7 +247,9 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(screen.getByTestId('summary-gate-bar')).toHaveTextContent('bar 85%');
     expect(screen.getByTestId('summary-risk-ceiling')).toHaveTextContent('ceiling 30');
     expect(screen.getByTestId('summary-gate-meter')).toHaveAttribute('data-gate-result', 'held');
-    expect(screen.getByTestId('summary-gate-caption')).toHaveTextContent(
+    expect(screen.getByTestId('summary-gate-caption')).toHaveTextContent("Below bar 85% · today's policy");
+    expect(screen.getByTestId('summary-gate-caption')).toHaveAttribute(
+      'title',
       "Held for a person by today's policy: confidence 60% is below the 85% bar; risk 22 is at or below the 30 ceiling.",
     );
     // The reading sits in the decision explainer, which reads the recorded gate.
@@ -249,8 +271,14 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     } as unknown as Case;
     renderSummary(c, { onOpenDecisionRecord: vi.fn() });
     expect(screen.getByTestId('summary-decision')).toHaveAttribute('data-decided-by', 'analyst');
-    expect(screen.getByTestId('decision-line')).toHaveTextContent('Resolved by asha.iyer.');
-    expect(screen.getByTestId('decision-secondary')).toHaveTextContent(/^Before that: /);
+    // One row: the person, then the agreement as a mark; what the code did before is the
+    // record's (and the line's title), never a second paragraph.
+    expect(screen.getByTestId('decision-line')).toHaveTextContent(/^Resolved by asha\.iyer$/);
+    expect(screen.getByTestId('decision-line').getAttribute('title')).toMatch(/Before that: /);
+    expect(screen.queryByTestId('decision-secondary')).toBeNull();
+    expect(screen.getByTestId('decision-agreement')).toHaveTextContent('agrees with AI');
+    // Once a person has decided, "a person decides" is never said.
+    expect(screen.getByTestId('summary-situation')).not.toHaveTextContent('A person decides');
   });
 
   it('opens the Decision record from "View record", naming the automation applied', () => {
@@ -284,8 +312,31 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
       },
     );
     const band = screen.getByTestId('summary-situation');
-    expect(within(band).getByTestId('decision-line')).toHaveTextContent('Closed automatically by the case policy.');
+    expect(within(band).getByTestId('decision-line')).toHaveTextContent(/^Closed automatically by the case policy$/);
     expect(band).not.toHaveTextContent(/closed by the AI|AI closed/i);
+  });
+
+  it('says a close at the opening in one line, with the recorded time, never a padded minute', () => {
+    renderSummary(
+      {
+        ...CASE,
+        verdict: 'FALSE_POSITIVE',
+        status: 'closed',
+        decision_by: 'agent',
+        created_at: '2026-11-03T08:08:00Z',
+        status_history: [{ from_status: 'new', to_status: 'closed', at: '2026-11-03T08:08:00Z', by: 'agent' }],
+        history: [{ event: 'decision', status: 'closed', decision_by: 'agent', ts: '2026-11-03T08:08:00Z' }],
+      } as unknown as Case,
+      { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 60 } },
+    );
+    const clock = screen.getByTestId('summary-case-clock');
+    expect(clock).toHaveAttribute('data-clock-form', 'instant');
+    expect(screen.getByTestId('summary-clock-headline')).toHaveTextContent('Closed at opening');
+    expect(clock).toHaveTextContent('Opened and closed automatically by the case policy at 08:08 UTC');
+    expect(clock).not.toHaveTextContent('08:09');
+    // The combined marker says both rows; they are not listed again under it.
+    expect(screen.queryByTestId('summary-clock-legend')).toBeNull();
+    expect(within(clock).getByTestId('summary-clock-graphic')).toHaveAccessibleName(/Case opened; Closed automatically by the case policy\.$/);
   });
 
   it('leads the AI summary with the model reading in at most three sentences, never the code text (G17)', () => {
@@ -298,7 +349,11 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(ai).not.toHaveTextContent('routing to human');
     expect(screen.getByTestId('summary-ai-text')).toHaveClass('text-base', 'font-medium');
     // The recommendation is one pill while the case is open.
-    expect(screen.getByTestId('summary-recommended')).toHaveTextContent(`${RECOMMENDED_ACTION_LABEL}:${CASE.recommended_action}`);
+    // It wraps (two lines at most), never cut to one.
+    const recommended = screen.getByTestId('summary-recommended');
+    expect(recommended).toHaveTextContent(`${RECOMMENDED_ACTION_LABEL}: ${CASE.recommended_action}`);
+    expect(recommended.querySelector('.truncate')).toBeNull();
+    expect(recommended.querySelector('.line-clamp-2')).not.toBeNull();
     // The logs the AI queried, in a code fence, with the count it matched.
     const logs = screen.getByTestId('summary-logs-queried');
     expect(logs).toHaveTextContent('Logs queried');
@@ -343,7 +398,7 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(ai).toHaveTextContent('Candidate awaiting analysis');
     expect(screen.getByTestId('summary-verdict-word')).toHaveTextContent('Awaiting AI');
     expect(screen.queryByTestId('summary-gate-meter')).toBeNull();
-    expect(screen.getByTestId('decision-line')).toHaveTextContent("No decision yet. The code decides after the AI's verdict.");
+    expect(screen.getByTestId('decision-line')).toHaveTextContent(/^No decision yet$/);
     expect(screen.queryByTestId('summary-view-record')).toBeNull();
     unmount();
     renderSummary({ ...pending, status: 'closed' } as unknown as Case, { rationale: null });
@@ -432,8 +487,13 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(related).toHaveTextContent('Same user · same rule · Closed');
     fireEvent.click(within(related).getByRole('button', { name: 'CASE-000002' }));
     expect(onOpenCase).toHaveBeenCalledWith('c2');
-    fireEvent.click(within(screen.getByTestId('summary-campaign')).getByRole('button', { name: 'Spray wave' }));
+    // The campaign is one named chip (never an empty control).
+    const chip = screen.getByTestId('summary-campaign');
+    expect(chip).toHaveAccessibleName('Part of campaign: Spray wave, 2 cases. Open campaigns.');
+    fireEvent.click(chip);
     expect(onOpenCampaign).toHaveBeenCalledTimes(1);
+    // A handful of related cases draws one dot each, never a long bar.
+    expect(within(related).getByTestId('summary-related-mix')).toHaveAttribute('data-mix', 'dots');
   });
 
   it('renders hostile values as text, never markup (#9)', () => {
@@ -461,6 +521,29 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(screen.getByTestId('summary-scope')).toHaveTextContent(hostile);
     expect(screen.getByTestId('summary-clock-legend')).toHaveTextContent(hostile);
     expect(screen.getByTestId('summary-related')).toHaveTextContent(hostile);
+  });
+
+  it('names a campaign without a name from what ties it together', () => {
+    renderSummary(CASE, {
+      onOpenCampaign: vi.fn(),
+      campaign: { id: 'campaign-fe2d', name: '', status: 'open', case_ids: ['c1', 'c2'], case_count: 2, entities: [{ entity_type: 'user', value: 'vpatel' }], mitre: ['T1566', 'T1078'], severity_rollup: null, first_seen: null, last_seen: null, created_at: '' },
+    });
+    const chip = screen.getByTestId('summary-campaign');
+    expect(chip).toHaveTextContent('Campaign of 2 cases: user vpatel, T1566 and T1078');
+    expect(chip).toHaveAccessibleName(/^Part of campaign: Campaign of 2 cases: user vpatel, T1566 and T1078/);
+  });
+
+  it('marks findings by the verdict: never an alarm on a benign case, one finding under the reading', () => {
+    const fp = { ...CASE, verdict: 'FALSE_POSITIVE' } as unknown as Case;
+    renderSummary(fp, {
+      rationale: { ...RATIONALE, evidence: [{ summary: 'Scanner activity on 203.0.113.72.', event_ids: [] }] } as unknown as CaseRationale,
+    });
+    const findings = screen.getByTestId('summary-findings');
+    expect(findings).toHaveAttribute('data-findings-layout', 'inline');
+    const item = within(findings).getByRole('listitem');
+    expect(item).toHaveAttribute('data-finding-tone', 'finding');
+    expect(item).toHaveTextContent(/^FindingScanner activity/);
+    expect(item.querySelector('.text-high-text')).toBeNull();
   });
 
   it('labels every module in sentence case, without tracked capitals or cards', () => {

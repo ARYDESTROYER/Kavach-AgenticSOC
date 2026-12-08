@@ -56,7 +56,19 @@ export function InstrumentLabel({
   );
 }
 
-/** A labelled tick over a track (a threshold), at `at` percent; its label sits under it. */
+/**
+ * A track of the Summary's graphics (the gate meter, the risk bar, the SLA clocks): the
+ * muted fill with a 1px structural outline, so the track's extent reads at 3:1 against the
+ * panel in both themes even where nothing fills it (`--panel-border-strong`, in the
+ * contrast gate). Fills are drawn over it.
+ */
+export const TRACK = 'rounded-full bg-muted ring-1 ring-inset ring-border-strong';
+
+/**
+ * A labelled tick over a track (a threshold), at `at` percent; its label sits under it,
+ * 11px on one line: a track that carries one keeps 24px under it (`mb-6`), so the label
+ * clears the next line by at least 4px.
+ */
 export function TrackTick({
   at,
   label,
@@ -81,7 +93,7 @@ export function TrackTick({
       {label ? (
         // A threshold of today's policy, as configured (`policy`, the Summary's number rule).
         <span
-          className={cn('absolute top-full mt-1 whitespace-nowrap text-2xs font-medium text-foreground', align)}
+          className={cn('absolute top-full mt-0.5 whitespace-nowrap text-2xs font-medium leading-none text-foreground', align)}
           data-summary-value="policy"
         >
           {label}

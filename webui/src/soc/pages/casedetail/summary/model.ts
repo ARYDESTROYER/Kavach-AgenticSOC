@@ -97,8 +97,9 @@ export function windowWords(seconds: number): string {
 /**
  * The detection lead (Round 17 review; the Activity's detection lane since Round 18): how
  * the detection fired, from the trigger's structured fields only, never the rule or the
- * entity (the case title and the Scope already name them): "Every occurrence is investigated · severity 90", "At
- * least 5 events in 2 minutes · severity 50 to 75". A trigger recorded before those
+ * entity (the case title and the Scope already name them): "Every occurrence is investigated · source
+ * severity 90", "At least 5 events in 2 minutes · source severity 50 to 75" (the source's own scale,
+ * never the case's severity band). A trigger recorded before those
  * fields existed reads as its stored sentence; Evidence keeps the stored sentence in full.
  * Our own words from an enum and numbers (#9); empty when nothing was recorded.
  */
@@ -124,8 +125,8 @@ export function detectionLead(c: Case): string {
   const severity =
     low !== null && high !== null && (low || high)
       ? low === high
-        ? `severity ${String(low)}`
-        : `severity ${String(low)} to ${String(high)}`
+        ? `source severity ${String(low)}`
+        : `source severity ${String(low)} to ${String(high)}`
       : '';
   if (how) return [how, severity].filter(Boolean).join(' · ');
   // An older trigger carries only its sentence.
@@ -191,6 +192,12 @@ export interface DecisionSummary {
   line: string;
   /** A muted line under it: what the code did before a person settled the case, or empty. */
   secondary: string;
+  /**
+   * The Situation band's one decision row, without a full stop: "Resolved by asha.iyer",
+   * "Sent to an analyst by the case policy", "Closed automatically by the case policy".
+   * What the code did before a person settled the case is the Decision record's.
+   */
+  short: string;
   /** The auto-close reading, or null. */
   autoClose: string | null;
   /** Who holds the authority, said once on the case. */
@@ -238,6 +245,7 @@ export function decisionSummary(c: Case, rationale: CaseRationale | null | undef
       title,
       line: "No decision yet. The code decides after the AI's verdict.",
       secondary: '',
+      short: 'No decision yet',
       autoClose: null,
       authority: '',
     };
@@ -257,6 +265,7 @@ export function decisionSummary(c: Case, rationale: CaseRationale | null | undef
       title,
       line: `${resolved ? 'Resolved' : 'Closed'} by ${who || 'an analyst'}.`,
       secondary: codeLine ? `Before that: ${codeLine}` : '',
+      short: `${resolved ? 'Resolved' : 'Closed'} by ${who || 'an analyst'}`,
       autoClose,
       authority: `A person ${resolved ? 'resolved' : 'closed'} this case, not the case policy.`,
     };
@@ -269,6 +278,9 @@ export function decisionSummary(c: Case, rationale: CaseRationale | null | undef
       ? `${outcome.headline}${outcome.by ? ` by ${outcome.by}` : ''}.`
       : codeLine || 'The server-side case policy recorded the outcome shown for this case.',
     secondary: '',
+    short: policyClosed
+      ? `${outcome.headline}${outcome.by ? ` by ${outcome.by}` : ''}`
+      : (words?.route || 'The case policy recorded the outcome').replace(/\.$/, ''),
     autoClose,
     authority: policyClosed
       ? 'Closed by an operator rule that declared this detection benign. No model was asked.'
@@ -545,24 +557,39 @@ const SPAN_THREE: Record<1 | 2 | 3, string> = {
 };
 
 /** A module's preferred span at three columns and at two. */
+/** What the spans need to know about the modules' content beyond which ones render. */
+export interface SummarySpanOptions {
+  /**
+   * The Scope is short: no events read (or no pair to draw), so only the primary entity
+   * and a few recorded values. It then sits beside the Related cases, and the Activity
+   * takes the row, so a short Scope never leaves a half-empty panel beside a tall one.
+   */
+  scopeShort?: boolean;
+}
+
 function preferred(
   id: SummaryModuleId,
   modules: readonly SummaryModuleId[],
-  chain: AttackChainForm,
+  options: SummarySpanOptions,
 ): { three: 1 | 2 | 3; two: 1 | 2 } {
+  const shortScope = Boolean(options.scopeShort) && modules.includes('scope');
   switch (id) {
     case 'ai-summary':
       return { three: modules.includes('response') ? 2 : 3, two: 2 };
     case 'response':
       return { three: 1, two: 2 };
     case 'attack-chain':
-      return chain === 'full' ? { three: 3, two: 2 } : { three: 1, two: 2 };
+      // The chain takes the row in both forms: its 15-tick strip reads as the kill chain's
+      // rail across the pane, and a one-column chain beside a tall module left a blank panel.
+      return { three: 3, two: 2 };
     case 'activity':
-      return { three: 2, two: 2 };
+      return { three: shortScope ? 3 : 2, two: 2 };
+    // A Scope that draws its flow is about as tall as the Activity, so at two columns it
+    // takes the row rather than stand beside the short Related cases.
     case 'scope':
-      return { three: 1, two: 1 };
+      return { three: 1, two: shortScope ? 1 : 2 };
     case 'related':
-      return { three: 3, two: 1 };
+      return { three: shortScope ? 2 : 3, two: shortScope ? 1 : 2 };
     case 'situation':
     default:
       return { three: 3, two: 2 };
@@ -602,43 +629,27 @@ function pack(ids: readonly SummaryModuleId[], want: (id: SummaryModuleId) => nu
  * module order; the grid follows the case pane (`@container/summary`).
  *
  *   - One column below a 36rem pane: every module takes the row.
- *   - Two columns (from 36rem): every module takes the row, except the Scope and the
- *     Related cases, which sit side by side when both are there.
+ *   - Two columns (from 36rem): every module takes the row, except a short Scope (no
+ *     events read) and the Related cases, which sit side by side when both are there.
  *   - Three columns (from 64rem): the Situation band takes the row; the AI summary takes
- *     two columns with the Response beside it (the row when there is none); a full Attack
- *     chain takes the row; the Activity takes two columns with the Scope beside it; the
- *     Related cases take the row. With a compact Attack chain, the Activity spans two rows
- *     and the chain and the Scope stack in the column beside it (`ACTIVITY_BLOCK`), so the
- *     short chain never leaves a tall empty panel. Rows are packed so none has a hole.
+ *     two columns with the Response beside it (the row when there is none); the Attack
+ *     chain takes the row (its strip is the kill chain's rail across the pane); the
+ *     Activity takes two columns with the Scope beside it, two modules of about one
+ *     height; the Related cases take the row. A short Scope (no events read) sits beside
+ *     the Related cases instead, and the Activity takes the row. Rows are packed so none
+ *     has a hole.
  */
 export function summarySpans(
   modules: readonly SummaryModuleId[],
-  chain: AttackChainForm = 'compact',
+  options: SummarySpanOptions = {},
 ): Partial<Record<SummaryModuleId, string>> {
-  const block = chain === 'compact' && ACTIVITY_BLOCK.every((id) => modules.includes(id));
-  const three = pack(
-    block ? modules.filter((id) => !ACTIVITY_BLOCK.includes(id)) : modules,
-    (id) => preferred(id, modules, chain).three,
-    3,
-  );
-  const two = pack(modules, (id) => preferred(id, modules, chain).two, 2);
+  const three = pack(modules, (id) => preferred(id, modules, options).three, 3);
+  const two = pack(modules, (id) => preferred(id, modules, options).two, 2);
   const out: Partial<Record<SummaryModuleId, string>> = {};
   for (const id of modules) {
     const w = (two.get(id) ?? 2) as 1 | 2;
-    if (block && ACTIVITY_BLOCK.includes(id)) {
-      out[id] = [SPAN_TWO[w], id === 'activity' ? ACTIVITY_BLOCK_SPAN : SPAN_THREE[1]].filter(Boolean).join(' ');
-      continue;
-    }
     const t = (three.get(id) ?? 3) as 1 | 2 | 3;
     out[id] = [SPAN_TWO[w], SPAN_THREE[t]].filter(Boolean).join(' ');
   }
   return out;
 }
-
-/**
- * The three modules that form one block at three columns when the Attack chain is compact:
- * the chain on top of the Scope in one column, the Activity two columns wide and two rows
- * tall beside them (grid auto-placement puts the Scope under the chain).
- */
-const ACTIVITY_BLOCK: readonly SummaryModuleId[] = ['attack-chain', 'activity', 'scope'];
-const ACTIVITY_BLOCK_SPAN = '@[64rem]/summary:col-span-2 @[64rem]/summary:row-span-2';

@@ -33,23 +33,27 @@ export const ATTACK_TACTIC_ORDER: readonly string[] = [
 /** The fifteen current tactics (the order above without the retired "Defense Evasion"). */
 export const ATTACK_TACTICS: readonly string[] = ATTACK_TACTIC_ORDER.filter((t) => t !== 'Defense Evasion');
 
-/** A short label for a narrow cell ("Priv Esc", "C2"); the full name stays the cell's name. */
+/**
+ * A short label for a narrow cell of the Summary's full strip ("Priv. Esc.", "C2"), at most
+ * about twelve characters so a 12px label fits a fifteenth of a 72rem module; the full
+ * name stays the cell's title and accessible name.
+ */
 export const ATTACK_TACTIC_SHORT: Readonly<Record<string, string>> = {
   Reconnaissance: 'Recon',
-  'Resource Development': 'Resource Dev',
-  'Initial Access': 'Initial Access',
+  'Resource Development': 'Res. Dev.',
+  'Initial Access': 'Init. Access',
   Execution: 'Execution',
-  Persistence: 'Persistence',
-  'Privilege Escalation': 'Priv Esc',
-  'Defense Evasion': 'Def Evasion',
+  Persistence: 'Persist.',
+  'Privilege Escalation': 'Priv. Esc.',
+  'Defense Evasion': 'Def. Evasion',
   Stealth: 'Stealth',
-  'Defense Impairment': 'Def Impairment',
-  'Credential Access': 'Cred Access',
+  'Defense Impairment': 'Def. Impair.',
+  'Credential Access': 'Cred. Access',
   Discovery: 'Discovery',
-  'Lateral Movement': 'Lateral Move',
+  'Lateral Movement': 'Lat. Move',
   Collection: 'Collection',
   'Command and Control': 'C2',
-  Exfiltration: 'Exfiltration',
+  Exfiltration: 'Exfil.',
   Impact: 'Impact',
 };
 

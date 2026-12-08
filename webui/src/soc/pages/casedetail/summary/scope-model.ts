@@ -2,10 +2,16 @@
  * The Scope module's pure reading (Round 18, the visual case Summary): who and what the
  * case touches, with how many of its events name each value.
  *
- * With the lazy events read (a viewer who may read sources), the distinct source IPs,
- * users, hosts and destinations of the case's events, counted, the primary entity first.
- * Without it, the primary entity and the rule values recorded at scoring, and one muted
- * line saying why (critique 6.2: never one lonely row without a reason).
+ * With the lazy events read (a viewer who may read sources), who touched what: a small
+ * flow from the events' sources (source IPs, else users) to their targets (destinations,
+ * else hosts), counted per pair (the XSIAM and Falcon pattern), then the other values the
+ * events name, counted, the primary entity first. When every value is in every event the
+ * counts say it once ("in all 9 events") and no bar is drawn; bars show only when counts
+ * differ. Without the read, the primary entity and the rule values recorded at scoring,
+ * and one muted line saying why (critique 6.2: never one lonely row without a reason).
+ *
+ * The primary IP carries its reputation as recorded at scoring (`reputation_input` from
+ * enrichment), never a fresh lookup.
  *
  * Every value is UNTRUSTED source data, returned as plain strings for the caller to render
  * as text nodes or inside an InlineCode fence (#9). Read only (#3).
@@ -35,7 +41,55 @@ export interface ScopeRow {
   roleWords: string;
 }
 
+/** A node of the who-to-what flow (a value the events name, counted). */
+export interface ScopeFlowNode {
+  key: string;
+  role: ScopeRole;
+  /** The entity-type token for Ask AI (`ip`, `user`, `host`). */
+  type: string;
+  value: string;
+  primary: boolean;
+  count: number;
+  scope: EntityScope | null;
+  /** "Source IP", "Destination", "User", "Host" (with "Primary · " for the primary). */
+  roleWords: string;
+}
+
+/** One pair of the flow: how many events go from a source to a target. */
+export interface ScopeFlowEdge {
+  from: string;
+  to: string;
+  count: number;
+}
+
+/** Who touched what: sources on one side, targets on the other, the pairs between them. */
+export interface ScopeFlow {
+  from: ScopeFlowNode[];
+  to: ScopeFlowNode[];
+  edges: ScopeFlowEdge[];
+  /** Pairs past {@link FLOW_MAX} nodes a side (on Evidence's Entities). */
+  more: number;
+  /** The flow's accessible name: the whole reading. */
+  name: string;
+}
+
+/** The primary IP's reputation as recorded at scoring. */
+export interface ScopeReputation {
+  value: number;
+  tier: 'malicious' | 'suspicious' | 'low' | 'clean';
+  /** "Malicious, at scoring". */
+  words: string;
+  name: string;
+}
+
 export interface ScopeReading {
+  /** Who touched what, from the events read; null without it or without a pair. */
+  flow: ScopeFlow | null;
+  /** The primary IP's recorded reputation, or null. */
+  reputation: ScopeReputation | null;
+  /** Every counted value is in every event: the counts are said once, no bars. */
+  uniform: boolean;
+  /** The values not drawn in the flow. */
   rows: ScopeRow[];
   /** Rows not shown (past {@link SCOPE_MAX}). */
   more: number;
@@ -51,6 +105,8 @@ export interface ScopeReading {
 
 /** At most this many rows show; the rest are on Evidence's Entities. */
 export const SCOPE_MAX = 6;
+/** At most this many nodes a side in the flow. */
+export const FLOW_MAX = 3;
 /** A value longer than this is cut (the whole value stays in its title). */
 const VALUE_MAX = 256;
 
@@ -130,6 +186,100 @@ function roleWords(role: ScopeRole, primary: boolean): string {
   return primary ? `Primary · ${inSentence(ROLE_WORDS[role])}` : ROLE_WORDS[role];
 }
 
+/** The tier of a recorded 0 to 100 reputation (100 is the worst). */
+function reputationTier(value: number): ScopeReputation['tier'] {
+  if (value >= 75) return 'malicious';
+  if (value >= 40) return 'suspicious';
+  if (value > 0) return 'low';
+  return 'clean';
+}
+
+const TIER_WORDS: Readonly<Record<ScopeReputation['tier'], string>> = {
+  malicious: 'Malicious',
+  suspicious: 'Suspicious',
+  low: 'Low risk',
+  clean: 'No bad reputation',
+};
+
+/**
+ * The primary IP's reputation as recorded at scoring: only when the entity is an IP and
+ * the score looked it up (`reputation_source` `enrichment`). Never a fresh lookup.
+ */
+export function scopeReputation(c: Case): ScopeReputation | null {
+  const primary = primaryOf(c);
+  if (!primary || primary.type !== 'ip') return null;
+  const inputs = recordedRiskInputs(c.risk_breakdown);
+  if (!inputs || inputs.reputation_source !== 'enrichment') return null;
+  const value = Math.max(0, Math.min(100, Math.round(inputs.reputation_input)));
+  const tier = reputationTier(value);
+  const words = `${TIER_WORDS[tier]}, at scoring`;
+  return { value, tier, words, name: `Reputation of ${primary.value}: ${value} out of 100, ${TIER_WORDS[tier].toLowerCase()}, recorded at scoring.` };
+}
+
+/**
+ * The flow's source and target of one event: a source IP else a user, a destination else a
+ * host. A case about a user starts its flow at the user, and a case about a host ends it at
+ * the host, so the primary entity is a node of the flow.
+ */
+function flowEnds(
+  row: CaseEventRow,
+  primaryType: string,
+): { from: { role: ScopeRole; value: string } | null; to: { role: ScopeRole; value: string } | null } {
+  const text = (v: unknown) => clip(typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+  const ip = text(row.source_ip);
+  const user = text(row.user);
+  const dest = destinationOf(row);
+  const host = text(row.host);
+  const fromUser = primaryType === 'user' ? Boolean(user) : !ip;
+  const toHost = primaryType === 'host' ? Boolean(host) : !dest;
+  return {
+    from: fromUser ? (user ? { role: 'user', value: user } : null) : ip ? { role: 'source', value: ip } : null,
+    to: toHost ? (host ? { role: 'host', value: host } : null) : dest ? { role: 'destination', value: dest } : null,
+  };
+}
+
+/** Who touched what over the events read, or null when no event names both ends. */
+function scopeFlow(rows: readonly CaseEventRow[], primary: { type: string; value: string } | null): ScopeFlow | null {
+  const nodes = new Map<string, ScopeFlowNode>();
+  const edges = new Map<string, ScopeFlowEdge>();
+  const node = (role: ScopeRole, value: string): ScopeFlowNode => {
+    const key = `${role}:${value}`;
+    let n = nodes.get(key);
+    if (!n) {
+      const main = isPrimary(primary, role, value);
+      const type = ROLE_TYPE[role];
+      n = { key, role, type, value, primary: main, count: 0, scope: entityScope(type, value), roleWords: roleWords(role, main) };
+      nodes.set(key, n);
+    }
+    n.count += 1;
+    return n;
+  };
+  for (const row of rows) {
+    const { from, to } = flowEnds(row, primary?.type ?? '');
+    if (!from || !to || from.value === to.value) continue;
+    const a = node(from.role, from.value);
+    const b = node(to.role, to.value);
+    const key = `${a.key}\u0000${b.key}`;
+    const edge = edges.get(key);
+    if (edge) edge.count += 1;
+    else edges.set(key, { from: a.key, to: b.key, count: 1 });
+  }
+  if (!edges.size) return null;
+  const order = (x: ScopeFlowNode, y: ScopeFlowNode) => Number(y.primary) - Number(x.primary) || y.count - x.count || x.value.localeCompare(y.value);
+  const allFrom = [...nodes.values()].filter((n) => n.role === 'source' || n.role === 'user').filter((n) => [...edges.values()].some((e) => e.from === n.key)).sort(order);
+  const allTo = [...nodes.values()].filter((n) => [...edges.values()].some((e) => e.to === n.key)).sort(order);
+  const from = allFrom.slice(0, FLOW_MAX);
+  const to = allTo.slice(0, FLOW_MAX);
+  const shown = new Set([...from, ...to].map((n) => n.key));
+  const kept = [...edges.values()].filter((e) => shown.has(e.from) && shown.has(e.to)).sort((x, y) => y.count - x.count);
+  const more = edges.size - kept.length;
+  const label = (key: string) => nodes.get(key)?.value ?? '';
+  const name = `Who touched what, over the events read: ${kept
+    .map((e) => `${label(e.from)} to ${label(e.to)}, ${e.count.toLocaleString('en-US')} event${e.count === 1 ? '' : 's'}`)
+    .join('; ')}${more ? `; ${more.toLocaleString('en-US')} more pair${more === 1 ? '' : 's'} on Entities` : ''}.`;
+  return { from, to, edges: kept, more, name };
+}
+
 /**
  * The Scope reading. From the events read when it is ready (counts per value and role),
  * else from the case's own record (the primary entity, the rule values recorded at
@@ -188,12 +338,20 @@ export function scopeReading(c: Case, read: EventsReadState | null | undefined):
         roleWords: `Primary · ${primary.type ? inSentence(entityTypeLabel(primary.type)) : 'entity'}`,
       });
     }
-    const rows = all.slice(0, SCOPE_MAX);
+    const flow = scopeFlow(read.rows, primary);
+    const inFlow = new Set(flow ? [...flow.from, ...flow.to].map((n) => n.key) : []);
+    const rest = all.filter((r) => !inFlow.has(r.key));
+    const rows = rest.slice(0, SCOPE_MAX);
+    const total = read.rows.length;
+    const counted = [...all.filter((r) => r.count !== null).map((r) => r.count as number), ...(flow ? [...flow.from, ...flow.to].map((n) => n.count) : [])];
     return {
+      flow,
+      reputation: scopeReputation(c),
+      uniform: counted.length > 0 && counted.every((n) => n === total),
       rows,
-      more: Math.max(0, all.length - rows.length),
+      more: Math.max(0, rest.length - rows.length),
       max: Math.max(0, ...rows.map((r) => r.count ?? 0)),
-      total: read.rows.length,
+      total,
       counted: true,
       note: '',
     };
@@ -219,6 +377,9 @@ export function scopeReading(c: Case, read: EventsReadState | null | undefined):
     rows.push({ key: `rule:${value}`, role: 'rule', type: '', value, primary: false, count: null, scope: null, roleWords: 'Rule' });
   }
   return {
+    flow: null,
+    reputation: scopeReputation(c),
+    uniform: false,
     rows,
     more: 0,
     max: count ?? 0,

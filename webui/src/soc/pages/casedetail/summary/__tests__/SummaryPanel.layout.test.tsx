@@ -119,19 +119,21 @@ describe('the Summary grid', () => {
     expect(classOf('situation')).toContain('@[64rem]/summary:col-span-3');
     expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-2');
     expect(classOf('response')).toContain('@[64rem]/summary:col-span-1');
-    // Three tactics lit: the full strip takes the row.
+    // The chain takes the row in both forms.
     expect(classOf('attack-chain')).toContain('@[64rem]/summary:col-span-3');
-    expect(classOf('activity')).toContain('@[64rem]/summary:col-span-2');
+    // Without the events read the Scope is short: it sits beside the Related cases, and
+    // the Activity takes the row, so no short panel stands beside a tall one.
+    expect(classOf('activity')).toContain('@[64rem]/summary:col-span-3');
     expect(classOf('activity')).not.toContain('row-span-2');
     expect(classOf('scope')).toContain('@[64rem]/summary:col-span-1');
-    expect(classOf('related')).toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('related')).toContain('@[64rem]/summary:col-span-2');
   });
 
-  it('stacks a compact Attack chain over the Scope beside a two-row Activity', () => {
+  it('gives a compact Attack chain the row too, and the Activity the Scope beside it', () => {
     renderSummary(FULL, { triageMitre: { techniques: [MITRE.techniques[0]], total: 1 } });
     expect(screen.getByTestId('summary-chain-strip')).toHaveAttribute('data-form', 'compact');
-    expect(classOf('attack-chain')).toContain('@[64rem]/summary:col-span-1');
-    expect(classOf('activity')).toContain('@[64rem]/summary:row-span-2');
+    expect(classOf('attack-chain')).toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('activity')).not.toContain('row-span');
     expect(classOf('scope')).toContain('@[64rem]/summary:col-span-1');
   });
 
@@ -139,8 +141,8 @@ describe('the Summary grid', () => {
     renderSummary(FULL, { runbookRun: null, triageMitre: null, c: { ...FULL, related_case_ids: [] } as unknown as Case });
     expect(moduleIds()).toEqual(['situation', 'ai-summary', 'activity', 'scope']);
     expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-3');
-    expect(classOf('activity')).toContain('@[64rem]/summary:col-span-2');
-    expect(classOf('scope')).toContain('@[64rem]/summary:col-span-1');
+    expect(classOf('activity')).toContain('@[64rem]/summary:col-span-3');
+    expect(classOf('scope')).toContain('@[64rem]/summary:col-span-3');
   });
 
   it('keeps the band and the AI summary for a case with nothing else to draw', () => {
@@ -217,7 +219,10 @@ describe('numbers on the Summary', () => {
   it('puts the combined auto-close reading, with its policy bar, inside the decision explainer', () => {
     renderSummary(FULL, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
     const reading = screen.getByTestId('summary-gate-caption');
-    expect(reading).toHaveTextContent(
+    // One line on the band; the whole two-condition sentence is the explainer's and the title.
+    expect(reading).toHaveTextContent("Below bar 85% · today's policy");
+    expect(reading).toHaveAttribute(
+      'title',
       "Held for a person by today's policy: confidence 60% is below the 85% bar; risk 23 is at or below the 30 ceiling.",
     );
     expect(reading.closest('[data-explain-trigger]')).not.toBeNull();
