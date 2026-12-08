@@ -20,6 +20,7 @@ import { describe, it, expect } from 'vitest';
 import { checkTokenExistence } from '../../../scripts/gate-tokens.mjs';
 import {
   checkContrast,
+  MENU_HIGHLIGHT_AXES,
   SELECTED_FILLS,
   SELECTED_TEXT_AXES,
   SEMANTIC_FILL_AXES,
@@ -179,6 +180,26 @@ describe('design gate: text on a selected fill', () => {
         expect(hit!.bar).toBe(4.5);
       }
     }
+  });
+});
+
+describe('design gate: the highlighted menu row (Round 18)', () => {
+  // The wash alone (`--accent` on `--popover`) is 1.27:1 in light and 1.09:1 in dark, so the
+  // highlighted row of a menu, a select list and the palette carries a 2px leading rule in
+  // `--ring`, measured at 3:1 against both colours it touches.
+  it('measures the rule on the row wash and on the popover, 3:1, in both themes', () => {
+    const { results } = checkContrast();
+    const rows = results.filter((r) => r.kind === 'menu-highlight');
+    expect(rows.length).toBe(MENU_HIGHLIGHT_AXES.length * 2);
+    for (const theme of ['light', 'dark']) {
+      for (const { name } of MENU_HIGHLIGHT_AXES) {
+        const hit = rows.find((r) => r.name === name && r.theme === theme);
+        expect(hit, `${theme} ${name}`).toBeDefined();
+        expect(hit!.bar).toBe(3);
+        expect(hit!.pass, `${theme} ${name} ${hit!.ratio}`).toBe(true);
+      }
+    }
+    expect(MENU_HIGHLIGHT_AXES.map((a) => `${a.fg} on ${a.bg}`)).toEqual(['--ring on --accent', '--ring on --popover']);
   });
 });
 

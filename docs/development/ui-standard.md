@@ -2592,6 +2592,17 @@ scroll inside that frame.
 ## Accessibility and verification
 
 - Keyboard focus is always visible; use the shared focus ring.
+- The highlighted row of a menu, a select list and the command palette (keyboard or
+  pointer, Radix `data-highlighted` or cmdk `data-selected="true"`) keeps the `bg-accent`
+  wash and adds a 2px leading rule in `--ring` (Round 18: the `.menu-highlight` class in
+  `theme.css`, applied through `menuHighlight` in `lib/ui-recipes.ts` by the `DropdownMenu`,
+  `Select` and `Command` items and the `menuItem` recipe). The wash alone
+  is 1.27:1 against the popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11
+  focus indicator contrast; the rule measures at least 3:1 against both colours it touches
+  (`--ring` on `--accent` and on `--popover`, bar 7 of `gate-contrast.mjs`: 3.72:1 and
+  4.74:1 in light, 6.52:1 and 7.14:1 in dark). The rule is a border on the row's
+  `::before`, drawn only while the row is highlighted, so forced colours keep it and a
+  resting row draws nothing. A hand-built list with its own highlight uses the recipe too.
 - Icon-only controls have an accessible name and a target of at least 24×24 CSS pixels.
 - Radix primitives provide menu, dialog, radio, tabs, tooltip, and focus behavior.
 - Render source/log/user text as plain text. Truncation has an accessible full-value

@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { focusRing, menuSurface } from '@/lib/ui-recipes';
+import { focusRing, menuHighlight, menuSurface } from '@/lib/ui-recipes';
 
 const Select = SelectPrimitive.Root;
 const SelectGroup = SelectPrimitive.Group;
@@ -121,6 +121,8 @@ const SelectItem = React.forwardRef<
     className={cn(
       'relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm text-foreground outline-none transition-colors',
       'focus:bg-accent focus:text-accent-foreground data-[state=checked]:font-medium',
+      // The 3:1 leading rule beside the wash (the wash alone is 1.27:1 light, 1.09:1 dark).
+      menuHighlight,
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}

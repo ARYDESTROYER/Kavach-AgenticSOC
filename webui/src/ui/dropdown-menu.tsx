@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { menuSurface } from '@/lib/ui-recipes';
+import { menuHighlight, menuSurface } from '@/lib/ui-recipes';
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
@@ -20,8 +20,10 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm outline-none',
+      'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm outline-none',
       'focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground',
+      // The 3:1 leading rule beside the wash (the wash alone is 1.27:1 light, 1.09:1 dark).
+      menuHighlight,
       inset && 'pl-8',
       className,
     )}
@@ -88,6 +90,7 @@ const DropdownMenuItem = React.forwardRef<
     className={cn(
       'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm outline-none transition-colors',
       'focus:bg-accent focus:text-accent-foreground',
+      menuHighlight,
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       '[&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground',
       inset && 'pl-8',
@@ -107,6 +110,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     className={cn(
       'relative flex cursor-default select-none items-center rounded-sm py-2 pl-8 pr-2.5 text-sm outline-none transition-colors',
       'focus:bg-accent focus:text-accent-foreground',
+      menuHighlight,
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
@@ -132,6 +136,7 @@ const DropdownMenuRadioItem = React.forwardRef<
     className={cn(
       'relative flex cursor-default select-none items-center rounded-sm py-2 pl-8 pr-2.5 text-sm outline-none transition-colors',
       'focus:bg-accent focus:text-accent-foreground',
+      menuHighlight,
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}

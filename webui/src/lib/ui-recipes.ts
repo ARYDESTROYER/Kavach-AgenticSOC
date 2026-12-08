@@ -59,16 +59,34 @@ export const overlaySurface = `${floatingSurface} shadow-overlay`;
 export const menuSurface = `${floatingSurface} shadow-menu`;
 
 /**
+ * menuHighlight — the indicator of the highlighted row in a menu, a select list or the
+ * command palette (Round 18). The `bg-accent` wash alone measures 1.27:1 against the
+ * popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11 focus indicator
+ * contrast, so the highlighted row also carries a 2px leading rule in `--ring`: 3.72:1
+ * on the wash and 4.74:1 on the popover in light, 6.52:1 and 7.14:1 in dark
+ * (`gate-contrast.mjs` measures both pairs).
+ *
+ * The rule is the `.menu-highlight` class in `theme.css`: a border on a zero-width
+ * `::before` that exists only while Radix marks the row `data-highlighted` or cmdk marks
+ * it `data-selected="true"`, so forced colours (which drop the wash) keep it and a
+ * resting row draws nothing. One class, not utilities: this module rides the entry
+ * chunk. The host row must be `relative`.
+ */
+export const menuHighlight = 'menu-highlight';
+
+/**
  * menuItem — the single selectable row inside a menu/command surface. Bridges
  * Radix's `focus:` highlight and cmdk's `data-[selected=true]` so keyboard and
  * mouse selection look identical; `data-[disabled]` dims + blocks pointer events.
  * 6px (`rounded-sm`): concentric inside a 10px surface with a 4px (`p-1`) inset.
+ * The highlighted row carries `menuHighlight`'s 3:1 leading rule beside the wash.
  */
 export const menuItem =
   'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none ' +
   'focus:bg-accent focus:text-accent-foreground data-[selected=true]:bg-accent ' +
   'data-[selected=true]:text-accent-foreground ' +
-  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
+  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50 ' +
+  menuHighlight;
 
 /**
  * materialBar / materialThick — the ONE translucent material (floating chrome only).
