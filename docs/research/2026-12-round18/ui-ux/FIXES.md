@@ -126,3 +126,24 @@ widths), light and dark.
   screen, the range is shared with Cost) pass through the module's picker. Screens:
   `before-metrics-*`, `before-metrics-spend-*`, `after7-metrics-*`,
   `after7-metrics-spend-*`, `after7-metrics-performance-*`.
+
+## Item 8: disposition donut: four categories in two near-identical greys
+
+- Problem: confirmed in the Demo, both themes: False positive and Benign map to `info` and
+  Duplicate and Undetermined to the muted grey, so four of six slices were two greys and the
+  donut could not be read without the legend.
+- Fix: the donut takes its colours from `DISPOSITION_DONUT_TOKEN`: True positive `critical`
+  (red) and Suspicious `high` (orange) keep their semantic hues; False positive `chart-1`
+  (blue), Benign `chart-5` (sky blue), Duplicate `chart-4` (reddish purple) and Undetermined
+  `chart-8` (the ramp's grey "Other"), all from the existing colour-blind-safe chart ramp, no
+  new token. The map lives in the lazy Metrics page (the palette module rides the entry
+  chunk). The CVD gate gained `CATEGORICAL_SETS.disposition`: the six stay at least ΔE 5.09
+  apart under normal vision and the three dichromacies in both themes (the JND floor is
+  2.3). Green was left out on purpose: it is the status axis's "done" colour.
+- Files: `webui/src/soc/pages/Metrics.tsx`, `webui/scripts/gate-cvd.mjs` (and `.d.mts`),
+  `docs/development/ui-standard.md` (Evidence-led analytics).
+- Tests: `webui/src/soc/__tests__/analytics-consolidation.test.tsx` (new: six outcomes, six
+  distinct legend colours, the expected tokens, labels with count and share),
+  `webui/src/soc/__tests__/design-gates.test.ts` (the CVD count includes the new group; a
+  lockstep test keeps the gate's set equal to the donut's map). Screens:
+  `before-metrics-disposition-*`, `after8-metrics-disposition-*`.

@@ -919,6 +919,25 @@ function verdictSegments(data: Metrics): DonutSegment[] {
     }));
 }
 
+/**
+ * The disposition donut's colour per outcome (Round 18, UI/UX item 8). The verdict palette
+ * gives False positive and Benign the same blue-grey (`info`) and Duplicate and Undetermined
+ * the muted grey, so four of six slices were two near-identical greys and the donut could not
+ * be read without its legend. True positive and Suspicious keep their semantic red and
+ * orange; the four non-threat outcomes take distinct steps of the colour-blind-safe chart
+ * ramp, the grey "Other" step for Undetermined. `gate-cvd.mjs` (`CATEGORICAL_SETS`) proves the
+ * six stay apart under normal vision and the three dichromacies, in both themes; the legend
+ * still names every slice with its count and share.
+ */
+export const DISPOSITION_DONUT_TOKEN: Readonly<Record<string, string>> = Object.freeze({
+  true_positive: 'critical',
+  suspicious: 'high',
+  false_positive: 'chart-1',
+  benign: 'chart-5',
+  duplicate: 'chart-4',
+  undetermined: 'chart-8',
+});
+
 /** Disposition mix as donut segments, largest first. */
 function dispositionSegments(data: Metrics): DonutSegment[] {
   const bd = data.by_disposition;
@@ -926,11 +945,14 @@ function dispositionSegments(data: Metrics): DonutSegment[] {
   return Object.entries(bd)
     .filter(([, v]) => typeof v === 'number' && v > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => ({
-      label: humanizeToken(k),
-      value: v,
-      color: k === 'undetermined' || k === 'duplicate' ? token('muted-foreground') : semanticColor(k),
-    }));
+    .map(([k, v]) => {
+      const name = DISPOSITION_DONUT_TOKEN[k.trim().toLowerCase()];
+      return {
+        label: humanizeToken(k),
+        value: v,
+        color: name ? token(name) : semanticColor(k),
+      };
+    });
 }
 
 /** A donut with its legend: each row a colour mark, the label, the count and its share. */

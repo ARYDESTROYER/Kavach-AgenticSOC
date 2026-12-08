@@ -597,6 +597,42 @@ describe('openNeedsHuman', () => {
   });
 });
 
+describe('the disposition donut (Round 18, UI/UX item 8)', () => {
+  it('gives each of the six outcomes its own colour, named in the legend', async () => {
+    apiMock.getMetrics.mockResolvedValue({
+      ...METRICS,
+      by_disposition: { false_positive: 35, true_positive: 18, suspicious: 8, benign: 6, duplicate: 5, undetermined: 5 },
+    });
+    render(<Metrics />);
+    const panel = await screen.findByRole('region', { name: 'Disposition mix' });
+    const rows = within(panel).getAllByRole('listitem');
+    const colour = (label: string) => {
+      const row = rows.find((li) => li.textContent?.startsWith(label)) as HTMLElement;
+      return (row.querySelector('span[aria-hidden]') as HTMLElement).style.background;
+    };
+    const colours = {
+      'False positive': colour('False positive'),
+      'True positive': colour('True positive'),
+      Suspicious: colour('Suspicious'),
+      Benign: colour('Benign'),
+      Duplicate: colour('Duplicate'),
+      Undetermined: colour('Undetermined'),
+    };
+    expect(colours).toEqual({
+      'False positive': 'hsl(var(--chart-1))',
+      'True positive': 'hsl(var(--critical))',
+      Suspicious: 'hsl(var(--high))',
+      Benign: 'hsl(var(--chart-5))',
+      Duplicate: 'hsl(var(--chart-4))',
+      Undetermined: 'hsl(var(--chart-8))',
+    });
+    // Four of the six were two near-identical greys; now no two slices share a colour.
+    expect(new Set(Object.values(colours)).size).toBe(6);
+    // Every slice is still named, with its count and share.
+    expect(rows[0]).toHaveTextContent(/False positive\s*35\s*45%/);
+  });
+});
+
 describe('captions name the range of the figures on screen', () => {
   it('keeps the previous range under its own captions when a new range cannot be read', async () => {
     render(<Metrics />);

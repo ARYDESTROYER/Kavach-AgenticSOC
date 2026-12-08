@@ -53,6 +53,17 @@ export const SEMANTIC_AXES = {
   verdict: ['--critical', '--info', '--warning', '--high', '--muted'],
 };
 
+/**
+ * Categorical sets that mix semantic and chart-ramp tokens in ONE chart, each its own
+ * no-collapse group (Round 18). `disposition` is the Metrics disposition donut
+ * (`DISPOSITION_DONUT_TOKEN` in src/soc/pages/Metrics.tsx, in this order: true positive,
+ * suspicious, false positive, benign, duplicate, undetermined); design-gates.test.ts keeps
+ * the two in lockstep.
+ */
+export const CATEGORICAL_SETS = {
+  disposition: ['--critical', '--high', '--chart-1', '--chart-5', '--chart-4', '--chart-8'],
+};
+
 /** CIE just-noticeable-difference floor — no two series may collapse below this ΔE*ab. */
 const JND = 2.3;
 
@@ -166,6 +177,10 @@ export function checkCvd() {
     for (const [group, tokens] of Object.entries(SEMANTIC_AXES)) {
       checkGroup({ theme, group, map, tokens, includeGray: false }, out);
     }
+    // Mixed categorical sets (Round 18): dichromacies HARD; every slice is also labelled.
+    for (const [group, tokens] of Object.entries(CATEGORICAL_SETS)) {
+      checkGroup({ theme, group, map, tokens, includeGray: false }, out);
+    }
   }
   return { ok: out.problems.length === 0, problems: out.problems, advisories: out.advisories, resolved: out.resolved };
 }
@@ -173,7 +188,7 @@ export function checkCvd() {
 function main() {
   const { ok, problems, advisories, resolved } = checkCvd();
   if (ok) {
-    console.log(`✓ CVD: all ${resolved} palette colors (chart ramp + severity/status/verdict axes)`);
+    console.log(`✓ CVD: all ${resolved} palette colors (chart ramp + severity/status/verdict axes + categorical sets)`);
     console.log(`        resolve + stay ≥ JND (ΔE ${JND}) apart WITHIN each group under`);
     console.log('        normal / protanopia / deuteranopia / tritanopia (both themes).');
     if (advisories.length) {

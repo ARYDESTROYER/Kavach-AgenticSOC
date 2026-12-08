@@ -29,7 +29,8 @@ import {
   SIGN_IN_TEXT_AXES,
   TEXT_WASH_AXES,
 } from '../../../scripts/gate-contrast.mjs';
-import { checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { CATEGORICAL_SETS, checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { DISPOSITION_DONUT_TOKEN } from '../pages/Metrics';
 import { checkLoginAccents, NON_TEXT_BAR, TEXT_BAR } from '../../../scripts/gate-login-accents.mjs';
 import { checkGrepGuards, loadBaseline, PATTERNS } from '../../../scripts/lib/grep-guard.mjs';
 
@@ -95,10 +96,26 @@ describe('design gate: CVD safety of the chart ramp + semantic axes', () => {
     // derived from the SAME constants the checker uses, so adding an axis token forces a
     // deliberate re-review rather than silently shrinking coverage.
     const semanticTokens = Object.values(SEMANTIC_AXES).reduce((n, toks) => n + toks.length, 0);
-    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens) * 2); // × 2 themes
+    const categoricalTokens = Object.values(CATEGORICAL_SETS).reduce((n, toks) => n + toks.length, 0);
+    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens + categoricalTokens) * 2); // × 2 themes
     expect(resolved).toBeGreaterThan(16); // strictly more than the pre-Round-7 chart-only gate
     expect(problems, JSON.stringify(problems, null, 2)).toEqual([]);
     expect(ok).toBe(true);
+  });
+});
+
+describe('design gate: the disposition donut stays in lockstep with its CVD group (Round 18)', () => {
+  // The Metrics disposition donut gave four of six slices two near-identical greys. Its
+  // colours now come from DISPOSITION_DONUT_TOKEN, and the gate measures the same six.
+  it('measures exactly the tokens the donut paints, in its order', () => {
+    const order = ['true_positive', 'suspicious', 'false_positive', 'benign', 'duplicate', 'undetermined'];
+    expect(Object.keys(DISPOSITION_DONUT_TOKEN).sort()).toEqual([...order].sort());
+    expect(order.map((k) => `--${DISPOSITION_DONUT_TOKEN[k]}`)).toEqual(CATEGORICAL_SETS.disposition);
+    // Six distinct colours: no two outcomes share a token any more.
+    expect(new Set(Object.values(DISPOSITION_DONUT_TOKEN)).size).toBe(6);
+    // True positive and Suspicious keep their semantic hues.
+    expect(DISPOSITION_DONUT_TOKEN.true_positive).toBe('critical');
+    expect(DISPOSITION_DONUT_TOKEN.suspicious).toBe('high');
   });
 });
 

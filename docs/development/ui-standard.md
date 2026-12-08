@@ -2120,6 +2120,16 @@ an **Insufficient** state, but missing evidence renders as an em dash—never ze
 Loading, unavailable, collecting, insufficient, and not-applicable are different
 operator states and must not be collapsed into one neutral card.
 
+A chart's slices are told apart by colour as well as by their legend (Round 18). Where a
+semantic palette maps two categories to one token, a categorical chart gives them distinct
+steps of the colour-blind-safe chart ramp instead: the Metrics disposition donut keeps True
+positive red and Suspicious orange and draws False positive, Benign, Duplicate and
+Undetermined as `chart-1`, `chart-5`, `chart-4` and the grey `chart-8`
+(`DISPOSITION_DONUT_TOKEN`), where the verdict palette had given them two near-identical
+greys. Each such mixed set is its own group in `gate-cvd.mjs` (`CATEGORICAL_SETS`), measured
+apart under normal vision and the three dichromacies in both themes, and the legend still
+names every slice with its count and share.
+
 Agent Effectiveness is aggregate-only and deliberately has no composite score.
 Analyst agreement and correction share one graded-case quality domain; human review
 turnaround is the independent second domain. A favorable headline requires both
