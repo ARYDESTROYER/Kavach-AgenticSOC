@@ -932,6 +932,32 @@ export interface SourceLogRow {
   severity: number;
   message: string;
   _raw: Record<string, unknown>;
+  /**
+   * Round 18 (LOGQ, additive): the index a pull source's event came from, so the row
+   * can be opened again by index and id together (`GET /api/logs/event`).
+   */
+  index?: string;
+}
+
+/**
+ * Round 18 (LOGQ SPEC §8): `GET /api/logs/event?source_id=&id=&index=` (`sources:read`),
+ * one raw log event read again from its source on the read-only log client for the
+ * analyst's "View event". `available` is false with a `reason` when it cannot be shown.
+ * `row` is the {@link SourceLogRow} projection without `_raw`; `raw` is the document.
+ * Every value is UNTRUSTED source data: render as text, never as markup. Never sent to a
+ * model. Opening one writes one coalesced `logs.event_viewed` audit row per viewer and
+ * source per ten minutes.
+ */
+export interface LogEventView {
+  source_id: string;
+  source_name: string;
+  id: string;
+  index: string | null;
+  available: boolean;
+  reason: 'not_found' | 'aged_out' | 'source_unavailable' | null;
+  ts: string | null;
+  row: Partial<Omit<SourceLogRow, '_raw'>> & { source_id?: string; source_name?: string };
+  raw: Record<string, unknown>;
 }
 
 /**
@@ -3627,6 +3653,12 @@ export interface ChatAgentConfig {
   max_concurrent_turns_global: number;
   max_indicator_lookups: number;
   max_indicator_lookups_per_conversation: number;
+  /**
+   * Round 18 (LOGQ SPEC §5): log source reads one chat question may make (one lookup
+   * reading one source counts once; default 40, 1 to 400, repaired on load). Reaching
+   * it is a stated notice ("Not read: ..."), not an error.
+   */
+  max_log_reads_per_turn?: number;
   default_stream_mode: ChatStreamMode;
   allow_text_streaming: boolean;
   /** Domain suffixes never sent to third-party enrichment. */

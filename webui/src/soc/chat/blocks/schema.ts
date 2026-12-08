@@ -436,7 +436,27 @@ export interface InternalRef {
      * byte for byte. On Logs `severity` is a named level ("Severity is High").
      */
     rule?: string;
+    /**
+     * Logs (Round 18, LOGQ SPEC §6): the entity filter of a chat entity answer, the exact
+     * population it counted (`GET /api/logs?entity=&entity_kind=&entity_role=`). Named
+     * like `logQuery`: the Console's in-memory `entity` nav opt is an Ask AI subject.
+     */
+    logEntity?: string;
+    logEntityKind?: LogEntityKind;
+    logEntityRole?: LogEntityRole;
   };
+}
+/** Round 18 (LOGQ SPEC §2): the kinds and roles of a log entity filter. */
+export type LogEntityKind = 'ip' | 'user' | 'host' | 'domain' | 'hash' | 'url';
+export type LogEntityRole = 'any' | 'source' | 'destination';
+/**
+ * Round 18 (LOGQ SPEC §6, BLOCKS amendment 40): one table row's raw event, opened by the
+ * analyst's "View event" through `GET /api/logs/event`. Never sent to a model.
+ */
+export interface EventRef {
+  source_id: string;
+  id: string;
+  index?: string | null;
 }
 /**
  * Round 14 (SPEC §4.6.3): a rule drill. `page: "rule"` is not a route: the client opens
@@ -590,6 +610,8 @@ export interface TableBlock extends BlockBase {
    * this payload when it is present.
    */
   severity?: SeverityBreakdown;
+  /** Round 18 (LOGQ SPEC §6): each row's raw event (`null`: none), aligned with `rows`. */
+  event_refs?: Array<EventRef | null>;
 }
 
 /** One raw source value a level holds, on its source's own scale (73 of 100, 8 of 10). */
@@ -729,6 +751,10 @@ export interface QueryBlock extends BlockBase {
   query: string;
   source_name?: string;
   hits?: number | null;
+  /** Round 18 (LOGQ SPEC §6): the native request body that ran (Query DSL as JSON text). */
+  dsl?: string | null;
+  /** Round 18: the source that ran it (a fan-out answer has one query block per source). */
+  source_id?: string | null;
 }
 
 export interface CalloutBlock extends BlockBase {
