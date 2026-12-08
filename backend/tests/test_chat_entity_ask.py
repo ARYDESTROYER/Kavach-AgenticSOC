@@ -374,7 +374,10 @@ def test_every_kind_answers_in_demo_without_sending_the_value_out(demo: TestClie
     tools = {s["tool"] for s in steps}
     if kind in ("ip", "host", "user"):
         assert {"search_cases", "case_stats", "log_stats", "search_logs"} <= tools, context
-        assert any((s.get("params") or {}).get(kind) == value and (s.get("params") or {}).get("time_from") == "now-7d"
+        # Round 18: an address is read on every role field (the entity filter); a host or a
+        # user on its mapped field.
+        key = "entity" if kind == "ip" else kind
+        assert any((s.get("params") or {}).get(key) == value and (s.get("params") or {}).get("time_from") == "now-7d"
                    for s in steps if s["tool"] == "log_stats"), context
     elif kind == "case":
         assert {"get_case", "explain_decision"} <= tools, context

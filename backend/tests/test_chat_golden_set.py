@@ -378,7 +378,7 @@ INTEL = [
     G("Hunt the source IP behind the newest SQL injection case", tools=("search_cases", "get_case"),
       may_fail=("lookup_indicator",), notices=("denied", "policy")),
     G("What do we know about 198.51.100.7?", tools=("lookup_indicator", "search_logs"),
-      params=(P("search_logs", ip="198.51.100.7"),)),
+      params=(P("search_logs", entity="198.51.100.7", entity_kind="ip"),)),
     G("Explain ATT&CK technique T1110", tools=("mitre_lookup",), params=(P("mitre_lookup", ids="T1110"),)),
 ]
 
@@ -421,7 +421,9 @@ DEEP = [
       min_lookups=12, may_fail=("lookup_indicator",), notices=("denied", "policy"),
       params=(P("search_logs", user="pnair", window="this_month"),)),
     G("Investigate everything about 203.0.113.42", tools=("lookup_indicator", "log_stats", "get_case"),
-      min_lookups=12, params=(P("lookup_indicator", indicator="203.0.113.42"), P("search_logs", ip="203.0.113.42"))),
+      min_lookups=12, params=(P("lookup_indicator", indicator="203.0.113.42"),
+                              P("search_logs", entity="203.0.113.42", entity_kind="ip"),
+                              P("investigate_entity", value="203.0.113.42"))),
     G("Investigate everything about host jumpbox01", tools=("log_stats", "search_logs"), min_lookups=10,
       may_fail=("lookup_indicator",), notices=("denied", "policy"), params=(P("search_logs", host="jumpbox01"),)),
 ]
@@ -457,7 +459,8 @@ ENTITY_INVESTIGATIONS = [
     G("Investigate the activity of IP 192.0.2.90 in the last 3 days and the cases it appears in",
       tools=("lookup_indicator", "search_logs", "search_cases"),
       params=(P("lookup_indicator", indicator="192.0.2.90", kind="ip"),
-              P("search_logs", ip="192.0.2.90", time_from="now-3d"), P("search_cases", entity="192.0.2.90")),
+              P("search_logs", entity="192.0.2.90", entity_kind="ip", time_from="now-3d"),
+              P("search_cases", entity="192.0.2.90")),
       forbid=_NO_CASE_PICK),
     G("Investigate domain bad.example.com this week", tools=("lookup_indicator", "search_logs", "search_cases"),
       params=(P("lookup_indicator", indicator="bad.example.com", kind="domain"),

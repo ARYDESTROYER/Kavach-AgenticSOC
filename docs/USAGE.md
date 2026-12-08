@@ -845,7 +845,10 @@ model call goes through the single gateway and cost ledger (#6).
   days unless asked, widens once to 30 days when nothing matched, and says so; the model
   sees aggregates and at most 5 sample rows of 9 identity fields, never the table, the
   messages, the DSL or a raw event. Each source read writes its own `ES_QUERY` audit row
-  with `source_id` and `query_text`. Example:
+  with `source_id`, `query_text` and the window read, including a source that timed out
+  or failed and both windows of a widened question. First seen is given only from a read
+  that counted every matching event; a network (CIDR) on a source whose address fields
+  are not `ip`-typed is reported as not searched, never as zero events. Example:
 
   ```text
   You:   Investigate all logs from 198.51.100.77

@@ -38,7 +38,7 @@ import inspect
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
@@ -61,9 +61,11 @@ TOOL_ORDER: tuple[str, ...] = (
 )
 # Tools whose execution audit row is ``ES_QUERY`` (a read of the log surface).
 LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields"})
-#: Round 18 (LOGQ SPEC §7): at most this many ``ES_QUERY`` rows per call, one per source
-#: read; the last names how many more sources the call read.
-MAX_READ_AUDIT_ROWS = 16
+#: Round 18 (LOGQ SPEC §7): one ``ES_QUERY`` row per source read. A chat question can
+#: make at most ``chat_agent.max_log_reads_per_turn`` reads (400 at most), so this bound
+#: never cuts a turn's reads; a call outside a turn that reads more names every further
+#: source in the last row's ``tool_input`` (``more_source_ids``).
+MAX_READ_AUDIT_ROWS = 400
 _AUDIT_QUERY_CHARS = 4_000
 # Tools that consume the taint ledger's third-party lookup budget.
 BUDGETED_TOOLS: frozenset[str] = frozenset({"lookup_indicator"})
@@ -379,6 +381,9 @@ class ChatToolbox:
         # The instant the call started: its "Open in Logs" link names the window the
         # tool resolved now, as absolute instants (common.logs_console_view).
         called_at = datetime.now(timezone.utc)
+        # Round 18: a step inside the lookup (an exact recount) bounds itself by the
+        # time this call has left.
+        call = replace(call, deadline=started + limit)
         try:
             with call_scope(call):
                 outcome = await asyncio.wait_for(tool.run(self.ctx, **clean), timeout=limit)
@@ -444,6 +449,10 @@ class ChatToolbox:
         except Exception:  # noqa: BLE001 — the row is still written without chips
             params = {}
         reads = [r for r in (outcome.reads or []) if isinstance(r, dict)] if tool.name in LOG_TOOLS else []
+        if not reads and tool.name in LOG_TOOLS:
+            # A lookup that ended without saying what it read (its time ran out, an
+            # internal error): the reads it SENT, recorded before each send.
+            reads = [r for r in call.sent_reads if isinstance(r, dict)]
         if reads:
             # Round 18 (LOGQ SPEC §7): one ES_QUERY row per source read, on every path
             # (single source included), each naming its source and the query it ran.
@@ -473,35 +482,83 @@ class ChatToolbox:
         self, tool: ChatTool, params: dict[str, Any], outcome: ToolOutcome, summary: str,
         reads: list[dict[str, Any]],
     ) -> None:
-        """One ``ES_QUERY`` row per source read (at most :data:`MAX_READ_AUDIT_ROWS`; the
-        last row of a longer call names how many more sources it read)."""
+        """One ``ES_QUERY`` row per source read, answered or not (Round 18, LOGQ SPEC
+        §7): each names its source, the query it sent (when the connector produced
+        one), the window it read and how that read ended."""
         audit = self.ctx.audit
         shown = reads[:MAX_READ_AUDIT_ROWS]
-        more = len(reads) - len(shown)
+        more = [str(r.get("source_id")) for r in reads[MAX_READ_AUDIT_ROWS:] if r.get("source_id")]
         for index, read in enumerate(shown, start=1):
-            hits = read.get("hits")
-            detail = (f"source {index} of {len(reads)}"
-                      + (f": {hits} events" if isinstance(hits, int) else "")
-                      + ("" if read.get("exact", True) else " (at least)")
-                      + (f"; and {more} more sources" if more and index == len(shown) else ""))
+            detail = f"read {index} of {len(reads)}: {read_detail(read, outcome.status)}"
+            if index == len(shown) and len(reads) > len(shown):
+                detail += f"; and {len(reads) - len(shown)} more reads"
             query = read.get("query")
+            row_input = dict(params) if isinstance(params, dict) else {}
+            if read.get("window"):
+                row_input["read_window"] = str(read["window"])[:80]
+            for key, name in (("time_from", "read_from"), ("time_to", "read_to")):
+                if read.get(key):
+                    row_input[name] = str(read[key])[:40]
+            if index == len(shown) and more:
+                row_input["more_source_ids"] = more[:MAX_READ_AUDIT_ROWS]
             try:
                 await audit.record(
                     action_type=ActionType.ES_QUERY,
                     surface="chat",
                     actor=_actor(self.ctx),
                     case_id=self.ctx.case_id,
-                    outcome=tool_audit_outcome(outcome.status),
+                    outcome=tool_audit_outcome(read_status(read, outcome.status)),
                     actor_type="agent",
                     query_text=str(query)[:_AUDIT_QUERY_CHARS] if query else None,
                     tool_name=tool.name,
-                    tool_input=params,
+                    tool_input=row_input,
                     tool_output_summary=outcome.summary or None,
                     result_summary=f"{summary} [{detail}]"[:_AUDIT_SUMMARY_CHARS],
                     source_id=str(read["source_id"]) if read.get("source_id") else None,
                 )
             except Exception as exc:  # noqa: BLE001 (an audit hiccup never fails a turn)
                 logger.error("chat tool audit write failed (tool=%s): %s", tool.name, exc)
+
+
+#: How one source read ended, in the audit row's words.
+_READ_ENDINGS: dict[str, str] = {
+    "timeout": "timed out", "error": "failed", "skipped": "not run", "cancelled": "stopped",
+    "not_searchable": "not searchable for this value",
+}
+
+
+def read_status(read: dict[str, Any], call_status: Any) -> str:
+    """The run-log status of one source read: its own, or, for a read that was sent
+    but never finished (``sent``), how the call itself ended."""
+    status = str(read.get("status") or "ok")
+    if status == "sent":
+        ended = str(call_status or "error")
+        return "error" if ended == "ok" else ended
+    if status == "not_searchable":
+        return "ok"  # the source answered; it holds no field this value can be in
+    return status
+
+
+def read_detail(read: dict[str, Any], call_status: Any) -> str:
+    """``<source>, <window>[, widened]: <how it ended>`` for one read's audit row, so
+    two reads of one source (a widened window) are told apart."""
+    name = str(read.get("source_name") or read.get("source_id") or "a source")[:120]
+    where = name
+    if read.get("window"):
+        where += f", {str(read['window'])[:80]}"
+    if read.get("widened"):
+        where += " (widened)"
+    status = str(read.get("status") or "ok")
+    if status == "sent":
+        ended = _READ_ENDINGS.get(read_status(read, call_status), "failed")
+        return f"{where}: sent, {ended} before it answered"
+    if status != "ok":
+        return f"{where}: {_READ_ENDINGS.get(status, status)}"
+    hits = read.get("hits")
+    if isinstance(hits, int) and not isinstance(hits, bool):
+        bound = "" if read.get("exact", True) else "at least "
+        return f"{where}: {bound}{hits:,} event{'' if hits == 1 else 's'}"
+    return f"{where}: read"
 
 
 def _attach_logs_view(

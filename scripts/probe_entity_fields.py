@@ -40,6 +40,10 @@ SAMPLES = {
     "ip": "203.0.113.7", "user": "alice", "host": "web-01", "domain": "evil.example",
     "hash": "d41d8cd98f00b204e9800998ecf8427e", "url": "https://evil.example/a",
 }
+#: A network (CIDR) as a separate sample: it matches ``ip``-typed fields only, so a source
+#: whose address fields are ``keyword`` or ``text`` searches nothing for it (chat then
+#: answers "Not searched" for that source instead of reporting zero events).
+NETWORK_SAMPLE = ("ip network", "ip", "203.0.113.0/24")
 
 
 def _field_caps(url: str, key: str, index: str, fields: list[str], context: ssl.SSLContext | None) -> dict:
@@ -91,10 +95,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"The _field_caps read failed: {exc}", file=sys.stderr)
         return 1
     report = {}
-    for kind, fields in fields_by_kind.items():
-        match = validate_entity(kind, SAMPLES[kind])
+    samples = [(kind, kind, SAMPLES[kind]) for kind in fields_by_kind] + [NETWORK_SAMPLE]
+    for label, kind, sample in samples:
+        fields = fields_by_kind[kind]
+        match = validate_entity(kind, sample)
         built = entity_clause(fields, match, caps)
-        report[kind] = {
+        report[label] = {
             "fields": {f.path: sorted(caps[f.path].types) if f.path in caps else None for f in fields},
             "searched": built.fields_searched,
             "skipped": {path: reason for path, reason in built.skipped},
@@ -113,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  KQL: {row['kql']}")
     print("\nNo field searched for a kind means a chat entity query on it reads nothing here; "
           "map the field or add it under the source's entity_fields overlay.")
+    if not report[NETWORK_SAMPLE[0]]["searched"]:
+        print("No ip-typed address field: a network (CIDR) question is answered 'Not searched' for this "
+              "source; ask about single addresses, or map the address fields as ip.")
     return 0
 
 

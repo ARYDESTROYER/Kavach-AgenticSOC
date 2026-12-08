@@ -28,7 +28,7 @@ from collections import deque
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from ..config import Preferences
 from ..connectors.base import ConnectionTest, QueryRendering, SearchResult, StructuredQuery
@@ -1168,7 +1168,18 @@ class NativeDemoSource:
         return list(self._recent)
 
     async def search(self, prefs: Preferences, query: StructuredQuery) -> SearchResult:
+        return self._search(query)
+
+    async def search_matching(
+        self, prefs: Preferences, query: StructuredQuery, keep: Callable[[RawEvent], bool],
+    ) -> SearchResult:
+        """Round 18: :meth:`search` over the window's events that ``keep`` accepts (an
+        entity matched in Python over the whole in-memory ring, before the 200-row cap),
+        so the total is the exact number of matching events, as a native match gives."""
         del prefs
+        return self._search(query, keep=keep)
+
+    def _search(self, query: StructuredQuery, keep: Callable[[RawEvent], bool] | None = None) -> SearchResult:
         events = [*self._history, *self._recent]
         bound_now = now_utc()
         if query.time_from:
@@ -1200,6 +1211,8 @@ class NativeDemoSource:
                 event for event in events
                 if needle in json.dumps(event.source, sort_keys=True, default=str).lower()
             ]
+        if keep is not None:
+            events = [event for event in events if keep(event)]
         events.sort(key=lambda event: event.timestamp_millis, reverse=bool(query.sort_desc))
         total = len(events)
         size = max(1, min(int(query.size or 50), 200))

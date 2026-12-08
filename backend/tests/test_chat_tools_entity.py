@@ -122,7 +122,8 @@ async def test_search_logs_entity_finds_every_role_with_columns_and_refs() -> No
     assert "related.ip" in query.data["query"]
     assert IP not in out.summary and out.untrusted_params["entity"] == IP
     assert out.reads == [{"source_id": "es-main", "source_name": "es-main", "query": query.data["query"],
-                          "language": "kql", "hits": 4, "exact": True}]
+                          "language": "kql", "hits": 4, "exact": True, "status": "ok",
+                          "window": "last 7 days", "time_from": "now-7d", "time_to": "now"}]
     assert_artifacts_render(out)
 
 
@@ -358,7 +359,10 @@ async def test_a_fan_out_emits_one_query_artifact_and_audit_row_per_source() -> 
     beta = next(r for r in rows if r["source_id"] == "beta")
     assert "destination.ip" in beta["query_text"]  # alpha has no such field: never searched there
     assert all(r["result_summary"].startswith("turn=turn1 step=1 t1 search_logs ok") for r in rows)
-    assert {"source 1 of 2", "source 2 of 2"} <= {r["result_summary"].split("[")[-1].split(":")[0] for r in rows}
+    details = {r["result_summary"].split("[")[-1] for r in rows}
+    assert details == {"read 1 of 2: Alpha, last 7 days: 1 event]", "read 2 of 2: Beta, last 7 days: 1 event]"}
+    assert all(r["tool_input"]["read_window"] == "last 7 days" and r["tool_input"]["read_from"] == "now-7d"
+               for r in rows)
 
 
 async def test_a_single_source_call_audits_its_source_and_query() -> None:

@@ -171,10 +171,18 @@ the entity card, the role timeline. Query blocks gain `dsl` and `source_id`; tab
 
 `registry._record_execution` writes one `ES_QUERY` row per source read on every path (single
 source included), from `ToolOutcome.reads`: `source_id`, `query_text` (the KQL, bounded 4,000),
-`tool_input` (the display parameters), `result_summary` `turn=<id> step=<n> tK tool status ms:
-source i of n: hits` (bounded). At most 16 rows per call; the 16th names how many more sources
-were read. A call that read nothing (refused input, the cap) writes one row as before, with the
-request's source when there is one.
+`tool_input` (the display parameters plus `read_window`, `read_from` and `read_to`, the window
+that read covered), `outcome` (that read's own: a timed-out source is a failure in an answered
+call), and `result_summary` `turn=<id> step=<n> tK tool status ms: ... [read i of n: <source>,
+<window>[ (widened)]: <hits, or how it ended>]` (bounded). A read is recorded **before it is
+sent** (`logs.source_read`, a `sent` record on `ToolCall.sent_reads`), and the Elastic connector
+notes the query it is about to send into it (`connectors.base.note_sent_query`), so a source
+that times out or fails is still one row with its query, and a lookup whose own time runs out
+(or that fails inside) writes a row for every read it sent ("sent, timed out before it
+answered"). A widened call writes a row for each window. Up to 400 rows per call (the most
+`chat_agent.max_log_reads_per_turn` allows in one question); past that, the last row names
+the further source ids in `tool_input.more_source_ids`. A call that read nothing (refused
+input, the cap) writes one row as before, with the request's source when there is one.
 
 ## 8. `GET /api/logs/event` (the analyst's event view)
 
@@ -244,6 +252,34 @@ beacons, `related.ip` filled), so the Demo shows Query DSL. `engine/demo_chat.py
 | 10 | 7-day entity default with one widen, a per-turn read cap, caps cache on. |
 | 12 | No new index, table, KV namespace or dependency. |
 
+### 9.2 Review fixes (part 3)
+
+* Audit: as section 7 (every sent read is a row; window, widened and outcome per row; no
+  16-row cut; `log_fields` records `GET <data view>/_field_caps` and, with `exists`, the
+  counted fields and window).
+* A source whose native clause searched no field for the value (every field absent, a type
+  that cannot hold it, or a network on `keyword`/`text` address fields) has status
+  `not_searchable` with the reason, is left out of the counts (never an exact zero) and is
+  not widened; when no source could search the value the lookup answers `Not searched:
+  <reason>`. `entity_sources` lists each skipped field with its reason. The operator probe
+  prints a network sample.
+* `search_logs` recounts a capped total (10,000 or more) inside the time its own lookup has
+  left (`ToolCall.deadline`, less 3 s), with a matching server `timeout`; when the count does
+  not finish the total stays "at least" and a note points to `investigate_entity` or
+  `log_stats`.
+* First seen is reported only when every answering source counted every matching event;
+  otherwise it is `null` with `first_seen_note`, and the entity card says "not known".
+* A group field reads "not available in this source" or "no value in the matching events,
+  although the field exists", as the connector reported.
+* A domain or a hash is matched with `case_insensitive: true` on keyword fields (the Python
+  match already folds case).
+* The aggregate's server deadline is the per-source aggregate wait less the per-source search
+  timeout and a second, so a partial answer arrives before the source is abandoned.
+* Demo: the in-depth plan and the hunt read an IP with the entity filter, and the in-depth
+  plan starts with `investigate_entity`, so "Investigate everything about 198.51.100.77"
+  counts appsrv02's beacons; the Demo adapters match an entity over their whole in-memory
+  window (`search_matching`), so their counts stay exact.
+
 ## 11. Known limitation
 
 CI has no Elasticsearch service and the in-memory fake treats every `.ip` field as an IP field, so
@@ -260,7 +296,8 @@ in DEPLOY.md and TROUBLESHOOTING.md.
 * `log_stats group_by=[dest_ip, matched_as]` with an entity: exact counts; a missing field reads
   "not available in this source"; a user agent top value carrying an instruction stays inside the
   one fence.
-* One audit row per source read with `source_id` and `query_text`, single source and fan-out.
+* One audit row per source read with `source_id`, `query_text` and the window, single source and
+  fan-out, answered or not, both windows of a widened call.
 * The 41st source read of a turn is a `skipped` notice; a zero-hit 7-day entity call widens to 30
   days once.
 * `GET /api/logs/event`: permission, Demo isolation, coalesced audit, `not_found`.

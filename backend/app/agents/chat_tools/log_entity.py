@@ -30,7 +30,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import Field, field_validator
 
-from ...connectors.base import MATCHED_AS_FIELD, StructuredQuery
+from ...connectors.base import MATCHED_AS_FIELD, QueryRendering, StructuredQuery
 from ...connectors.entity_fields import LABEL_WORDS, EntityMatch, validate_entity
 from ...engine.log_rows import BrowseTarget, capture_renderings
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
@@ -50,6 +50,7 @@ from .common import (
 )
 from .logs import (
     ENTITY_WIDE_WINDOW,
+    QUERY_TEXT_CHARS,
     ENTITY_WORDS,
     GROUP_TITLES,
     SearchLogsInput,
@@ -74,15 +75,20 @@ from .logs import (
     compiles_rule_identity,
     entity_observation,
     entity_source_entry,
+    entity_unsearchable,
     entity_window,
     event_columns,
     event_row,
+    mark_widened,
     may_widen,
     plan_sources,
     query_artifact,
     read_record,
     resolve_source,
     search_timeout_ms,
+    seen_bounds,
+    source_read,
+    unavailable_text,
     widened_note,
 )
 from .stats import AGGREGATE_TOOL_TIMEOUT_S
@@ -175,6 +181,10 @@ class _Profile:
     by_role: dict[str, Counter] = field(default_factory=dict)
     rows: list[dict[str, Any]] = field(default_factory=list)
     rendering: Any = None
+    #: The read record begun before the send (the query the connector sent), and why a
+    #: source that could not search the entity at all was left out (Round 18).
+    sent: dict[str, Any] | None = None
+    reason: str | None = None
 
 
 def _profile_from_aggregate(name: str, agg: Any) -> _Profile:
@@ -250,6 +260,7 @@ class InvestigateEntityTool(ChatTool):
                 return refused
             profiles = await self._profiles(ctx, args, match, window, plan)
             widened: str | None = None
+            earlier: list[dict[str, Any]] = []
             answered = [p for p in profiles if p.status == "ok"]
             if (may_widen(window, match) and answered and len(answered) == len(profiles)
                     and sum(int(p.total or 0) + len(p.rows) for p in answered) == 0
@@ -257,12 +268,14 @@ class InvestigateEntityTool(ChatTool):
                 if claim_log_reads(reads) is None:
                     wide = resolve_window(ctx, window=ENTITY_WIDE_WINDOW)
                     if not isinstance(wide, str):
+                        # The narrow reads stay audited beside the wide ones (#2).
+                        earlier = _profile_reads(profiles, window)
                         widened, window = widened_note(window, wide), wide
                         profiles = await self._profiles(ctx, args, match, window, plan)
                 else:
                     plan.notes.append("not widened to the last 30 days: the per-question read limit is reached")
             related = await self._related(ctx, match)
-            return self._outcome(ctx, args, match, window, plan, profiles, related, widened)
+            return self._outcome(ctx, args, match, window, plan, profiles, related, widened, earlier=earlier)
         finally:
             await _close(plan)
 
@@ -270,10 +283,19 @@ class InvestigateEntityTool(ChatTool):
     async def _profiles(self, ctx: ChatToolContext, args: InvestigateEntityInput, match: EntityMatch,
                         window: Window, plan: _Plan) -> list[_Profile]:
         if plan.mode == "single":
-            profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match, window)
-            profile.source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
+            source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
+            with source_read(source_id, plan.name, window) as sent:
+                try:
+                    profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match, window)
+                except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
+                    logger.warning("investigate_entity read failed on %s: %s", plan.name, exc)
+                    profile = _Profile(name=plan.name, status="error")
+            profile.source_id = source_id
+            profile.sent = sent
+            _mark_unsearchable(profile, match)
             return [profile]
         timeout = _aggregate_source_timeout(ctx)
+        sent_reads: dict[str, dict[str, Any]] = {}
 
         async def one(target: BrowseTarget) -> _Profile:
             if target.mode == "search" and ctx.source_resolver is not None:
@@ -294,9 +316,15 @@ class InvestigateEntityTool(ChatTool):
                                 pass
             return await self._target_profile(ctx, target, args, match, window)
 
+        async def started(target: BrowseTarget) -> _Profile:
+            # Begun before the send, so a source that never answers is audited too.
+            with source_read(target.source_id, target.source_name, window) as record:
+                sent_reads[str(target.source_id)] = record
+                return await one(target)
+
         async def guarded(target: BrowseTarget) -> _Profile:
             try:
-                return await asyncio.wait_for(one(target), timeout=timeout)
+                return await asyncio.wait_for(started(target), timeout=timeout)
             except asyncio.TimeoutError:
                 return _Profile(name=target.source_name, source_id=target.source_id, status="timeout",
                                 mode=target.mode)
@@ -311,6 +339,8 @@ class InvestigateEntityTool(ChatTool):
             held = captured.get(str(profile.source_id or ""))
             if profile.rendering is None and held is not None:
                 profile.rendering = held.get("rendering")
+            profile.sent = sent_reads.get(str(profile.source_id or ""))
+            _mark_unsearchable(profile, match)
         return profiles
 
     async def _connector_profile(self, ctx: ChatToolContext, conn: Any, name: str, args: InvestigateEntityInput,
@@ -386,25 +416,40 @@ class InvestigateEntityTool(ChatTool):
 
     # -- the answer ---------------------------------------------------------- #
     def _outcome(self, ctx: ChatToolContext, args: InvestigateEntityInput, match: EntityMatch, window: Window,
-                 plan: _Plan, profiles: list[_Profile], related: dict[str, Any], widened: str | None) -> ToolOutcome:
+                 plan: _Plan, profiles: list[_Profile], related: dict[str, Any], widened: str | None, *,
+                 earlier: list[dict[str, Any]] | None = None) -> ToolOutcome:
         answered = [p for p in profiles if p.status == "ok"]
+        # One audited read per source per window read (#2): the narrow reads of a
+        # widened call first, then this window's, answered or not.
+        reads = list(earlier or []) + (mark_widened(_profile_reads(profiles, window)) if widened
+                                       else _profile_reads(profiles, window))
         if not answered:
-            return ToolOutcome.failure("No log source answered the investigation")
+            reasons = sorted({p.reason for p in profiles if p.reason})
+            failed = ToolOutcome.failure(
+                f"Not searched: {reasons[0]}"
+                if len(reasons) == 1 and all(p.status == "not_searchable" for p in profiles)
+                else "No log source answered the investigation")
+            failed.reads = reads
+            return failed
         rows = sorted((r for p in answered for r in p.rows), key=lambda r: r.get("ts") or "", reverse=True)
         rows = rows[: args.size]
         total_known = all(p.total is not None and p.total_exact for p in answered)
         total = sum(max(int(p.total), len(p.rows)) if p.total is not None else len(p.rows) for p in answered)
         all_exact = all(p.exact for p in answered)
         basis = "exact" if all_exact else "newest_n"
-        firsts = sorted(p.first_seen for p in answered if p.first_seen)
-        lasts = sorted(p.last_seen for p in answered if p.last_seen)
-        first_seen = firsts[0] if firsts else None
-        last_seen = lasts[-1] if lasts else None
+        # Round 18: first seen only from a read that counted every matching event (an
+        # aggregate's min, or a read that held the whole window); never from a sample.
+        seen = seen_bounds([(p.first_seen, p.last_seen, p.exact) for p in answered], window)
+        first_seen, last_seen = seen.get("first_seen"), seen.get("last_seen")
         groups: dict[str, Counter] = {g: Counter() for g in _PROFILE_GROUPS}
         for p in answered:
             for g in _PROFILE_GROUPS:
                 groups[g].update(p.groups.get(g, Counter()))
-        unavailable = {g: "not available in any source that answered" for g in _PROFILE_GROUPS
+        # A counterpart no answering source has values for, with the sources' own reason
+        # (not in the source, or a field it records that no matching event holds).
+        unavailable = {g: unavailable_text([p.unavailable.get(g) or (_NO_VALUE if p.exact else _NO_VALUE_READ)
+                                            for p in answered])
+                       for g in _PROFILE_GROUPS
                        if all(g in p.unavailable or not p.groups.get(g) for p in answered)}
         roles = groups[MATCHED_AS_FIELD]
         interval = auto_interval(window)
@@ -434,6 +479,7 @@ class InvestigateEntityTool(ChatTool):
             "first_seen": first_seen,
             "last_seen": last_seen,
             "first_last_seen_within": window.label,
+            **({"first_seen_note": seen["first_seen_note"]} if seen.get("first_seen_note") else {}),
             "matched_as": {LABEL_WORDS.get(k, k): v for k, v in roles.most_common()},
             "matched_as_note": ("one event can hold the value in more than one role, so these counts overlap "
                                 "and do not add up to the total"),
@@ -441,10 +487,12 @@ class InvestigateEntityTool(ChatTool):
             "returned": len(rows),
             "sample_rows": sample,
             "sources": [
-                {**entity_source_entry(p.name, p.rendering, native=p.native),
+                {**entity_source_entry(p.name, p.rendering, native=p.native, match=match),
                  "status": p.status, "mode": p.mode,
                  "basis": "exact" if p.exact else ("newest_n" if p.status == "ok" else None),
-                 "total": p.total, "total_is_lower_bound": p.total is not None and not p.total_exact}
+                 "total": p.total if p.status == "ok" else None,
+                 "total_is_lower_bound": p.status == "ok" and p.total is not None and not p.total_exact,
+                 **({"reason": p.reason} if p.reason else {})}
                 for p in profiles
             ],
         }
@@ -471,6 +519,8 @@ class InvestigateEntityTool(ChatTool):
         artifacts: list[Artifact] = []
         count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         facts = [{"label": "Window", "value": window.label}]
+        if seen.get("first_seen_note") and last_seen:
+            facts.append({"label": "First seen", "value": "not known (sources read from their newest events)"})
         if roles:
             facts.append({"label": "Matched as",
                           "value": ", ".join(f"{LABEL_WORDS.get(k, k)} {fmt_int(v)}" for k, v in roles.most_common())})
@@ -526,11 +576,9 @@ class InvestigateEntityTool(ChatTool):
             provenance="source", untrusted_labels=True, basis="exact" if complete else "newest_n",
             total=total if total_known else None, truncated=not complete, window=window.label,
         ))
-        reads: list[dict[str, Any]] = []
-        for p in answered:
-            read = read_record(p.source_id, p.name, p.rendering, p.total, p.exact and p.total_exact)
-            reads.append(read)
-            if p.rendering is not None:
+        current = reads[len(earlier or []):]
+        for p, read in zip(profiles, current):
+            if p.status == "ok" and p.rendering is not None:
                 artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, p.rendering, window))
         if related.get("available") and related.get("cases"):
             artifacts.append(Artifact(
@@ -552,10 +600,33 @@ class InvestigateEntityTool(ChatTool):
         return ToolOutcome(
             ok=True, summary=summary, untrusted_params={"value": match.value},
             observation=observation, artifacts=artifacts,
-            query=reads[0]["query"] if len(reads) == 1 else None,
+            query=current[0]["query"] if len(current) == 1 else None,
             rows=len(rows), basis=basis, coverage="; ".join(coverage_parts) or None,
             sources=[p.name for p in profiles], reads=reads,
         )
+
+
+def _profile_reads(profiles: list[_Profile], window: Window) -> list[dict[str, Any]]:
+    """One audited read per source of one window, answered or not (#2)."""
+    return [read_record(p.source_id, p.name, p.rendering, p.total, p.exact and p.total_exact,
+                        window=window, status=p.status, sent=p.sent)
+            for p in profiles]
+
+
+def _mark_unsearchable(profile: _Profile, match: EntityMatch) -> None:
+    """A source whose native clause could search no field for the entity is left out of
+    the profile with its reason: its zero is "no data", not "no hits"."""
+    if profile.status != "ok" or not profile.native:
+        return
+    reason = entity_unsearchable(profile.rendering, match)
+    if reason:
+        profile.status, profile.reason = "not_searchable", reason
+
+
+#: A counterpart with no value: in every matching event (an exact read), or in the
+#: events a sampled source read (the reasons ``logs.unavailable_text`` words).
+_NO_VALUE = "no value in any matching event"
+_NO_VALUE_READ = "no value in the sampled events"
 
 
 _DIMENSIONS: dict[str, str] = {
@@ -620,6 +691,10 @@ class _Fields:
     total_fields: int = 0
     events: int | None = None
     presence_complete: bool = True
+    #: What this source read, for the audit (Round 18): its field capabilities request
+    #: and, with ``exists``, the counted fields and window; or the sampled search.
+    rendering: Any = None
+    sent: dict[str, Any] | None = None
 
 
 class LogFieldsTool(ChatTool):
@@ -655,8 +730,15 @@ class LogFieldsTool(ChatTool):
             if refused is not None:
                 return refused
             if plan.mode == "single":
-                listed = [await self._connector_fields(ctx, plan.connector, plan.name, args, window)]
-                listed[0].source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
+                source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
+                with source_read(source_id, plan.name, window) as sent:
+                    try:
+                        one = await self._connector_fields(ctx, plan.connector, plan.name, args, window)
+                    except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
+                        logger.warning("log_fields read failed on %s: %s", plan.name, exc)
+                        one = _Fields(name=plan.name, status="error")
+                one.source_id, one.sent = source_id, sent
+                listed = [one]
             else:
                 listed = await self._fanout(ctx, plan, args, window)
         finally:
@@ -676,10 +758,14 @@ class LogFieldsTool(ChatTool):
             except Exception as exc:  # noqa: BLE001
                 logger.info("log_fields sample on %s failed: %s", name, exc)
                 return _Fields(name=name, status="error")
-            return self._sampled(name, rows, args)
+            sampled = self._sampled(name, rows, args)
+            sampled.rendering = getattr(result, "rendering", None)
+            return sampled
+        data_view = getattr(_effective(conn, ctx.prefs), "data_view_pattern", None) or "*"
+        caps_request = QueryRendering(query=f"GET {data_view}/_field_caps?fields=*", language="dsl")
         caps = await reader(ctx.prefs, None)
         if caps is None:
-            return _Fields(name=name, status="error")
+            return _Fields(name=name, status="error", rendering=caps_request)
         entries = []
         for path, cap in sorted(caps.items()):
             parent = path.rsplit(".", 1)[0] if path.endswith(".keyword") else None
@@ -692,11 +778,17 @@ class LogFieldsTool(ChatTool):
                 continue
             entries.append({"field": path, "type": family, "searchable": cap.searchable,
                             "aggregatable": cap.aggregatable or f"{path}.keyword" in caps})
-        out = _Fields(name=name, listed=entries[: args.limit], total_fields=len(entries))
+        out = _Fields(name=name, listed=entries[: args.limit], total_fields=len(entries), rendering=caps_request)
         if args.exists and out.listed:
             presence = getattr(conn, "field_presence", None)
             if callable(presence):
                 names = [e["field"] for e in out.listed[:_MAX_EXISTS]]
+                # The audited read names the counted fields and the window too (one
+                # ``size: 0`` search with one ``exists`` bucket per field).
+                out.rendering = QueryRendering(
+                    query=text(f"{caps_request.query}\nGET {data_view}/_search size 0, {window.label}: events "
+                               f"with a value in {', '.join(names)}", QUERY_TEXT_CHARS),
+                    language="dsl")
                 held = await presence(ctx.prefs, StructuredQuery(time_from=window.time_from, time_to=window.time_to,
                                                                  size=0, timeout_ms=aggregate_timeout_ms(ctx)), names)
                 if held is not None:
@@ -758,21 +850,37 @@ class LogFieldsTool(ChatTool):
             out.source_id = target.source_id
             return out
 
+        sent: dict[str, dict[str, Any]] = {}
+
+        async def started(target: BrowseTarget) -> _Fields:
+            # Begun before the send, so a source that never answers is audited too.
+            with source_read(target.source_id, target.source_name, window) as record:
+                sent[str(target.source_id)] = record
+                return await one(target)
+
         async def guarded(target: BrowseTarget) -> _Fields:
             try:
-                return await asyncio.wait_for(one(target), timeout=_aggregate_source_timeout(ctx))
+                return await asyncio.wait_for(started(target), timeout=_aggregate_source_timeout(ctx))
             except asyncio.TimeoutError:
                 return _Fields(name=target.source_name, source_id=target.source_id, status="timeout")
             except Exception as exc:  # noqa: BLE001
                 logger.warning("log_fields read failed for %s: %s", target.source_id, exc)
                 return _Fields(name=target.source_name, source_id=target.source_id, status="error")
 
-        return list(await asyncio.gather(*(guarded(t) for t in plan.targets)))
+        listed = list(await asyncio.gather(*(guarded(t) for t in plan.targets)))
+        for item in listed:
+            item.sent = sent.get(str(item.source_id or ""))
+        return listed
 
     def _outcome(self, args: LogFieldsInput, window: Window, plan: _Plan, listed: list[_Fields]) -> ToolOutcome:
         answered = [f for f in listed if f.status == "ok"]
+        # One audited read per source, answered or not, naming what it read (#2).
+        reads = [read_record(f.source_id, f.name, f.rendering, None, f.basis == "mapping", window=window,
+                             status=f.status, sent=f.sent) for f in listed]
         if not answered:
-            return ToolOutcome.failure("No log source answered the field read")
+            failed = ToolOutcome.failure("No log source answered the field read")
+            failed.reads = reads
+            return failed
         multi = len(listed) > 1
         columns = []
         if multi:
@@ -816,7 +924,6 @@ class LogFieldsTool(ChatTool):
         summary = f"{fmt_int(total_fields)} fields {where}"
         if args.exists:
             summary += f" with event counts ({window.label})"
-        reads = [read_record(f.source_id, f.name, None, None, f.basis == "mapping") for f in answered]
         return ToolOutcome(ok=True, summary=summary, observation=observation, artifacts=[artifact],
                            untrusted_params={k: str(v) for k, v in (("contains", args.contains),) if v},
                            rows=len(rows), basis=artifact.basis, sources=[f.name for f in listed], reads=reads)

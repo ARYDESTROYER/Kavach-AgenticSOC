@@ -43,22 +43,26 @@ Round 14 (SPEC §4.6, §4.7):
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import json
 import logging
 import math
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Iterator, Literal
 
 from pydantic import Field, field_validator
 
 from ...config import ChatAgentConfig
-from ...connectors.base import EXTENDED_GROUP_FIELDS, MATCHED_AS_FIELD, StructuredQuery
+from ...connectors.base import EXTENDED_GROUP_FIELDS, MATCHED_AS_FIELD, StructuredQuery, watch_sent_query
 from ...connectors.entity_fields import (
     LABEL_WORDS,
+    SKIP_ABSENT,
+    SKIP_CIDR,
     EntityMatch,
     entity_fields_for,
     event_entity_roles,
@@ -932,8 +936,12 @@ def search_timeout_ms(ctx: ChatToolContext) -> int:
 
 
 def aggregate_timeout_ms(ctx: ChatToolContext) -> int:
-    """The server-side deadline of one source's aggregate: the aggregate budget."""
-    return max(1_000, int(_aggregate_source_timeout(ctx) * 1000))
+    """The server-side deadline of one source's aggregate (Round 18): the per-source
+    aggregate wait less the time the table search after it may take and a second, so a
+    slow shard answers what it read, and the caller can still read its newest events,
+    before the source's own wait runs out (equal deadlines would make the partial
+    answer arrive exactly when the read is abandoned)."""
+    return max(1_000, int((_aggregate_source_timeout(ctx) - _per_source_timeout(ctx) - 1.0) * 1000))
 
 
 def reported_total(result: Any) -> tuple[int, bool]:
@@ -959,16 +967,18 @@ def reported_total(result: Any) -> tuple[int, bool]:
 
 
 async def exact_total(ctx: ChatToolContext, conn: Any, args: _LogFilters, window: Window,
-                      match: EntityMatch | None = None) -> int | None:
+                      match: EntityMatch | None = None, *, timeout_ms: int | None = None) -> int | None:
     """One ``size: 0`` count with ``track_total_hits`` through ``aggregate()`` (same
     filters as ``search``, the entity included), or ``None`` when the connector cannot
-    count."""
+    count (or answered from part of its data). ``timeout_ms`` is the server deadline
+    (default: the aggregate one)."""
     aggregate = getattr(conn, "aggregate", None)
     if not callable(aggregate):
         return None
+    deadline_ms = timeout_ms if timeout_ms is not None else aggregate_timeout_ms(ctx)
     try:
         agg = await aggregate(ctx.prefs, _structured_query(args, window, size=0, conn=conn, match=match,
-                                                           timeout_ms=aggregate_timeout_ms(ctx)), (), None, 1)
+                                                           timeout_ms=deadline_ms), (), None, 1)
     except Exception as exc:  # noqa: BLE001 — the lower bound stands
         logger.info("exact count failed: %s", exc)
         return None
@@ -976,23 +986,61 @@ async def exact_total(ctx: ChatToolContext, conn: Any, args: _LogFilters, window
     return int(total) if isinstance(total, int) and not isinstance(total, bool) else None
 
 
+#: What a lookup leaves itself after an exact recount: the answer must still be built
+#: (and a widened read may follow) inside the lookup's own time.
+_RECOUNT_MARGIN_S = 3.0
+#: The note a capped total carries when its exact recount did not finish in time.
+RECOUNT_UNFINISHED = ("the exact count did not finish within this lookup's time, so the total is a lower "
+                      "bound; log_stats or investigate_entity count it exactly with a longer time")
+
+
+def recount_budget(ctx: ChatToolContext) -> float | None:
+    """How long an exact recount inside ``search_logs`` may take (Round 18): the time the
+    lookup has left (``ToolCall.deadline``, else the configured lookup time as if it had
+    just started) less :data:`_RECOUNT_MARGIN_S`, never more than the aggregate wait.
+    ``None`` when too little is left to try: the lower bound then stands."""
+    call = current_call()
+    deadline = getattr(call, "deadline", None) if call is not None else None
+    if isinstance(deadline, (int, float)) and not isinstance(deadline, bool):
+        left = float(deadline) - time.monotonic()
+    else:
+        configured = getattr(getattr(ctx.prefs, "chat_agent", None), "tool_timeout_s", None)
+        left = float(configured or _DEFAULT_TOOL_TIMEOUT_S)
+    budget = min(left - _RECOUNT_MARGIN_S, _aggregate_source_timeout(ctx))
+    return budget if budget >= 1.0 else None
+
+
+async def bounded_exact_total(ctx: ChatToolContext, conn: Any, args: _LogFilters, window: Window,
+                              match: EntityMatch | None = None) -> int | None:
+    """:func:`exact_total` inside :func:`recount_budget`: a count the cluster cannot
+    finish in time answers part of its data (the body ``timeout``) or is abandoned,
+    and either way the lower bound stands (``None``), never the whole lookup timing
+    out on it."""
+    budget = recount_budget(ctx)
+    if budget is None:
+        return None
+    try:
+        return await asyncio.wait_for(
+            exact_total(ctx, conn, args, window, match, timeout_ms=max(500, int((budget - 1.0) * 1000))),
+            timeout=budget,
+        )
+    except asyncio.TimeoutError:
+        return None
+
+
 async def _exact_source_total(
     ctx: ChatToolContext, source_id: str, args: _LogFilters, window: Window,
     match: EntityMatch | None = None,
 ) -> int | None:
-    """:func:`exact_total` for one fan-out source, resolved through the context. An
-    entity count takes the aggregate budget (a busy address over days is a long count)."""
+    """:func:`bounded_exact_total` for one fan-out source, resolved through the context."""
     if ctx.source_resolver is None:
         return None
     resolved = await resolve_source(ctx, source_id)
     if resolved is None:
         return None
     conn, _name, closer = resolved
-    timeout = _aggregate_source_timeout(ctx) if match is not None else _per_source_timeout(ctx)
     try:
-        return await asyncio.wait_for(exact_total(ctx, conn, args, window, match), timeout=timeout)
-    except asyncio.TimeoutError:
-        return None
+        return await bounded_exact_total(ctx, conn, args, window, match)
     finally:
         if closer is not None:
             try:
@@ -1206,16 +1254,60 @@ def _dsl_text(rendering: Any) -> str | None:
 QUERY_TEXT_CHARS = 4_000
 
 
-def read_record(source_id: Any, source_name: Any, rendering: Any, hits: Any, exact: bool) -> dict[str, Any]:
-    """One source read for the audit (``ToolOutcome.reads``)."""
+def read_record(
+    source_id: Any, source_name: Any, rendering: Any, hits: Any, exact: bool, *,
+    window: Window | None = None, status: str = "ok", sent: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One source read for the audit (``ToolOutcome.reads``, one ``ES_QUERY`` row each):
+    the source, the query it ran (its rendering, else the query the connector noted
+    before the send in ``sent``, :func:`source_read`), the window read, how it ended
+    (``ok``, ``timeout``, ``error``, ``not_searchable``) and, when it answered, its
+    hits."""
+    query = text(getattr(rendering, "query", None) or "", QUERY_TEXT_CHARS) or None
+    language = _query_language(getattr(rendering, "language", None)) if rendering is not None else None
+    if query is None and isinstance(sent, dict) and sent.get("query"):
+        query = text(sent.get("query"), QUERY_TEXT_CHARS) or None
+        language = _query_language(sent.get("language")) if query else None
+    answered = status in ("ok", "not_searchable")
     return {
         "source_id": str(source_id) if source_id else None,
         "source_name": text(source_name or source_id or "", 120),
-        "query": text(getattr(rendering, "query", None) or "", QUERY_TEXT_CHARS) or None,
-        "language": _query_language(getattr(rendering, "language", None)) if rendering is not None else None,
-        "hits": int(hits) if isinstance(hits, int) and not isinstance(hits, bool) else None,
-        "exact": bool(exact),
+        "query": query,
+        "language": language,
+        "hits": int(hits) if answered and isinstance(hits, int) and not isinstance(hits, bool) else None,
+        "exact": bool(exact) and answered,
+        "status": status,
+        "window": window.label if window is not None else None,
+        "time_from": text(window.time_from, 40) or None if window is not None else None,
+        "time_to": text(window.time_to, 40) or None if window is not None else None,
     }
+
+
+@contextlib.contextmanager
+def source_read(source_id: Any, source_name: Any, window: Window | None) -> Iterator[dict[str, Any]]:
+    """Begin one source read (Round 18, LOGQ SPEC §7): a ``sent`` record on the running
+    call (``ToolCall.sent_reads``) that the connector fills with the query it sends
+    (``connectors.base.note_sent_query``) before any answer. A read that never answers
+    (a timeout, an error) is then still audited with its source, window and query; one
+    that answers is completed with :func:`read_record` (``sent=`` the record)."""
+    record = read_record(source_id, source_name, None, None, False, window=window, status="sent")
+    call = current_call()
+    journal = getattr(call, "sent_reads", None) if call is not None else None
+    if isinstance(journal, list):
+        journal.append(record)
+    with watch_sent_query(record):
+        yield record
+    # The block ended without an error: the source answered (a read that raised, or that
+    # the lookup's own time cancelled, stays ``sent``).
+    record["status"] = "ok"
+
+
+def mark_widened(reads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The reads of a widened window, marked so their audit rows say so."""
+    for read in reads:
+        if isinstance(read, dict):
+            read["widened"] = True
+    return reads
 
 
 def query_artifact(aid: str, read: dict[str, Any], rendering: Any, window: Window) -> Artifact:
@@ -1270,18 +1362,52 @@ def entity_observation(match: EntityMatch) -> dict[str, Any]:
     return {"kind": match.kind, "value": match.value, "role_asked": match.role}
 
 
-def entity_source_entry(name: Any, rendering: Any, *, native: bool) -> dict[str, Any]:
+def entity_source_entry(name: Any, rendering: Any, *, native: bool,
+                        match: EntityMatch | None = None) -> dict[str, Any]:
     """What one source searched the entity on (the observation's per-source line): the
-    fields of its native clause, or "newest events, matched here" for a source that
-    cannot compile it."""
+    fields of its native clause and each field it could not search with the reason
+    (absent, a type that cannot hold the value, a network on a text field), or "newest
+    events, matched here" for a source that cannot compile it. A source that could
+    search no field at all says so (``searchable: false`` and why), so "no data" never
+    reads as "no hits"."""
     if native and rendering is not None:
-        skipped = list(getattr(rendering, "entity_skipped", None) or [])
-        return {
+        skipped = [s for s in (getattr(rendering, "entity_skipped", None) or []) if isinstance(s, dict)]
+        entry: dict[str, Any] = {
             "name": text(name or "", 120),
             "fields_searched": [text(f, 120) for f in (getattr(rendering, "entity_fields", None) or [])][:16],
-            "fields_not_in_source": len([s for s in skipped if s.get("reason") == "not in this data view"]),
+            "fields_not_in_source": len([s for s in skipped if s.get("reason") == SKIP_ABSENT]),
         }
+        others = [{"field": text(s.get("field"), 120), "reason": text(s.get("reason"), 80)}
+                  for s in skipped if s.get("reason") != SKIP_ABSENT][:16]
+        if others:
+            entry["fields_not_searched"] = others
+        reason = entity_unsearchable(rendering, match)
+        if reason:
+            entry["searchable"] = False
+            entry["reason"] = reason
+        return entry
     return {"name": text(name or "", 120), "fields_searched": "matched in the newest events read"}
+
+
+def entity_unsearchable(rendering: Any, match: EntityMatch | None) -> str | None:
+    """Why a source could not be searched for this value at all (Round 18, LOGQ SPEC
+    §2.1), or ``None``: its native clause searched no field and skipped at least one.
+    Such a source has no count for the value (never an exact zero, and no widening)."""
+    if match is None or rendering is None:
+        return None
+    if getattr(rendering, "entity_fields", None):
+        return None
+    skipped = [s for s in (getattr(rendering, "entity_skipped", None) or []) if isinstance(s, dict)]
+    if not skipped:
+        return None
+    reasons = {str(s.get("reason")) for s in skipped}
+    if SKIP_CIDR in reasons:
+        return ("a network (CIDR) matches ip-typed fields only, and this source maps its address fields as "
+                "text or keyword; search a single address instead")
+    if reasons <= {SKIP_ABSENT}:
+        return f"this source has none of the fields {ENTITY_WORDS.get(match.kind, 'the value')} is searched in"
+    return (f"none of this source's fields for {ENTITY_WORDS.get(match.kind, 'the value')} can hold this value "
+            "(their type, or they are not searchable)")
 
 
 def _matched_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
@@ -1365,34 +1491,43 @@ class SearchLogsTool(ChatTool):
             return outcome
         widened = await self._read(ctx, args, wide, plan, match)
         if not widened.ok:
+            # The wider read failed: the narrow answer stands, and both reads are audited.
+            outcome.reads = list(outcome.reads) + mark_widened(list(widened.reads))
             return outcome
         widened.observation["widened"] = widened_note(window, wide)
         widened.summary += "; widened from the last 7 days"
-        widened.reads = list(outcome.reads) + list(widened.reads)
+        widened.reads = list(outcome.reads) + mark_widened(list(widened.reads))
         return widened
 
     async def _single(self, ctx: ChatToolContext, args: SearchLogsInput, window: Window, plan: _Plan,
                       match: EntityMatch | None = None) -> ToolOutcome:
         conn = plan.connector
-        try:
-            searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
-                                          name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
-        except Exception as exc:  # noqa: BLE001 -- engine template only (§5.2)
-            logger.warning("search_logs failed on %s: %s", plan.name, exc)
-            return ToolOutcome.failure("The log source did not answer the search")
+        source_id = plan.source_id or getattr(conn, "connector_id", None)
+        recount_note: str | None = None
+        with source_read(source_id, plan.name, window) as sent:
+            try:
+                searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
+                                              name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
+            except Exception as exc:  # noqa: BLE001 -- engine template only (§5.2)
+                logger.warning("search_logs failed on %s: %s", plan.name, exc)
+                failed = ToolOutcome.failure("The log source did not answer the search")
+                failed.reads = [read_record(source_id, plan.name, None, None, False, window=window,
+                                            status="error", sent=sent)]
+                return failed
+            total, total_exact = searched.total, searched.total_exact
+            if not total_exact and not args.ids and searched.recountable:
+                counted = await bounded_exact_total(ctx, conn, args, window, match)
+                if counted is not None:
+                    total, total_exact = counted, True
+                elif callable(getattr(conn, "aggregate", None)):
+                    recount_note = RECOUNT_UNFINISHED
         result = searched.result
         prefs = _effective(conn, ctx.prefs)
         fields = _entity_fields_of(conn, prefs, match) if match is not None else None
         overlay_of = getattr(conn, "aggregate_overlay", None)
         overlay = overlay_of() if callable(overlay_of) else None
-        source_id = plan.source_id or getattr(conn, "connector_id", None)
         rows = [event_row(ev, plan.name, match=match, fields=fields, source_id=source_id, overlay=overlay,
                           message_field=getattr(prefs, "message_field", None)) for ev in searched.events]
-        total, total_exact = searched.total, searched.total_exact
-        if not total_exact and not args.ids and searched.recountable:
-            counted = await exact_total(ctx, conn, args, window, match)
-            if counted is not None:
-                total, total_exact = counted, True
         rendering = result.rendering
         status = [{
             "name": plan.name, "status": "ok", "mode": "search", "returned": len(rows),
@@ -1407,7 +1542,17 @@ class SearchLogsTool(ChatTool):
                 "matching": "analysed term match (not a substring scan)" if not args.ids else "not applied",
             }
         native = match is not None and compiles_rule_identity(conn) and not args.ids
-        read = read_record(source_id, plan.name, rendering, total, total_exact)
+        unsearchable = entity_unsearchable(rendering, match) if native else None
+        read = read_record(source_id, plan.name, rendering, total, total_exact, window=window, sent=sent,
+                           status="not_searchable" if unsearchable else "ok")
+        if unsearchable:
+            # Round 18: no field of this source can hold the value (a network on text
+            # IP fields, a type that cannot hold it): no count at all, never a zero.
+            failed = ToolOutcome.failure(f"Not searched: {unsearchable}")
+            failed.reads = [read]
+            return failed
+        if recount_note:
+            plan.notes.append(recount_note)
         return self._outcome(
             args, window, plan, rows, status, total=total, total_known=total_exact,
             query=rendering.query if rendering else None,
@@ -1415,7 +1560,8 @@ class SearchLogsTool(ChatTool):
             free_text=free_text, match=match if not args.ids else None,
             renderings=[(read, rendering)] if rendering is not None else [],
             reads=[read],
-            entity_sources=[entity_source_entry(plan.name, rendering, native=native)] if match is not None else [],
+            entity_sources=([entity_source_entry(plan.name, rendering, native=native, match=match)]
+                            if match is not None else []),
         )
 
     async def _fanout(self, ctx: ChatToolContext, args: SearchLogsInput, window: Window, plan: _Plan,
@@ -1424,9 +1570,16 @@ class SearchLogsTool(ChatTool):
         lower: set[str] = set()
         entity = match if not args.ids else None
         timeout_ms = search_timeout_ms(ctx)
+        sent: dict[str, dict[str, Any]] = {}
 
         def wrap(target: BrowseTarget) -> BrowseTarget:
             async def read(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
+                # Begun before the send, so a source that never answers is audited too.
+                with source_read(target.source_id, target.source_name, window) as record:
+                    sent[str(target.source_id)] = record
+                    return await read_target(sq)
+
+            async def read_target(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
                 if args.ids:
                     rows, total = await target.read(sq)
                     exact = True
@@ -1459,8 +1612,12 @@ class SearchLogsTool(ChatTool):
         except Exception as exc:  # noqa: BLE001
             logger.warning("search_logs fan-out failed: %s", exc)
             return ToolOutcome.failure("The log sources did not answer the search")
-        rows = [browse_row(raw_row, match=entity) for raw_row in env.get("logs", [])]
         sources = list(env.get("sources", []))
+        dropped = {str(src.get("source_id")) for src in sources if src.get("ok") and entity is not None
+                   and entity_unsearchable((captured.get(str(src.get("source_id"))) or {}).get("rendering"),
+                                           entity)}
+        rows = [browse_row(raw_row, match=entity) for raw_row in env.get("logs", [])
+                if str(raw_row.get("source_id")) not in dropped]
         # A reader passes on only the number: a total at the 10,000 cap is a lower
         # bound unless one exact count can replace it (concurrently, each bounded by
         # the per-source timeout, so several capped sources cannot add up).
@@ -1471,6 +1628,8 @@ class SearchLogsTool(ChatTool):
         recounts = dict(zip(capped, await asyncio.gather(
             *(_exact_source_total(ctx, sid, args, window, entity) for sid in capped)
         ))) if capped else {}
+        if ctx.source_resolver is not None and any(recounts.get(sid) is None for sid in capped):
+            plan.notes.append(RECOUNT_UNFINISHED)
         status: list[dict[str, Any]] = []
         total_known = True
         total = 0
@@ -1478,6 +1637,15 @@ class SearchLogsTool(ChatTool):
         reads: list[dict[str, Any]] = []
         entity_sources: list[dict[str, Any]] = []
         for s in sources:
+            held = captured.get(str(s.get("source_id")))
+            rendering = held.get("rendering") if held else None
+            native = entity is not None and rendering is not None and bool(
+                getattr(rendering, "entity_fields", None) or getattr(rendering, "entity_skipped", None))
+            unsearchable = entity_unsearchable(rendering, entity) if (native and s.get("ok")) else None
+            if unsearchable:
+                # Round 18: this source holds no field the value can be in: it is not
+                # counted (never an exact zero) and says why.
+                s = {**s, "ok": False, "unsearchable": unsearchable, "count": 0}
             src_total = totals.get(s["source_id"]) if s.get("ok") else None
             returned = int(s.get("count") or 0)
             src_exact = False
@@ -1491,27 +1659,34 @@ class SearchLogsTool(ChatTool):
                 total += returned  # a live-tail ring has no total: its rows are a floor
             if s.get("ok") and not src_exact:
                 total_known = False
-            status.append({
+            if s.get("unsearchable"):
+                state = "not_searchable"
+            elif s.get("ok"):
+                state = "ok"
+            else:
+                state = "timeout" if s.get("error") == "timeout" else "error"
+            entry = {
                 "name": s.get("source_name"),
-                "status": "ok" if s.get("ok") else ("timeout" if s.get("error") == "timeout" else "error"),
+                "status": state,
                 "mode": s.get("mode"),
                 "returned": returned,
                 "total": src_total if s.get("mode") == "search" else None,
                 "total_is_lower_bound": bool(s.get("ok")) and not src_exact,
                 "truncated": bool(s.get("truncated")),
-            })
-            held = captured.get(str(s.get("source_id")))
-            rendering = held.get("rendering") if held else None
+            }
+            if s.get("unsearchable"):
+                entry["reason"] = s["unsearchable"]
+            status.append(entry)
+            # Every source the call sent a read to is audited, answered or not (#2).
             read = read_record(s.get("source_id"), s.get("source_name"), rendering,
-                               src_total if s.get("mode") == "search" else returned, src_exact)
-            if s.get("ok"):
-                reads.append(read)
-                if rendering is not None:
-                    renderings.append((read, rendering))
+                               src_total if s.get("mode") == "search" else returned, src_exact,
+                               window=window, status=state, sent=sent.get(str(s.get("source_id"))))
+            reads.append(read)
+            if s.get("ok") and rendering is not None:
+                renderings.append((read, rendering))
             if entity is not None:
-                native = rendering is not None and bool(getattr(rendering, "entity_fields", None)
-                                                        or getattr(rendering, "entity_skipped", None))
-                entity_sources.append(entity_source_entry(s.get("source_name"), rendering, native=native))
+                entity_sources.append(entity_source_entry(s.get("source_name"), rendering, native=native,
+                                                          match=entity))
         notes = list(plan.notes)
         if any(s["mode"] == "buffer" for s in status):
             notes.append("live-tail sources hold only recent events; their rows were filtered here")
@@ -1542,7 +1717,13 @@ class SearchLogsTool(ChatTool):
         _strip_private(rows)
         answered = [s for s in status if s["status"] == "ok"]
         if status and not answered:
-            return ToolOutcome.failure("No log source answered the search")
+            reasons = sorted({str(s["reason"]) for s in status if s.get("reason")})
+            failed = ToolOutcome.failure(
+                f"Not searched: {reasons[0]}" if reasons and len(reasons) == 1
+                and all(s["status"] == "not_searchable" for s in status)
+                else "No log source answered the search")
+            failed.reads = list(reads or [])
+            return failed
         returned = len(rows)
         # ``total`` is the exact match count when ``total_known``, else a lower bound
         # (the 10,000 cap, or the rows a ring returned); never below what was returned.
@@ -1588,7 +1769,7 @@ class SearchLogsTool(ChatTool):
         if multi or plan.mode == "fanout":
             observation["sources"] = [
                 {k: s.get(k) for k in ("name", "status", "mode", "returned", "total", "total_is_lower_bound",
-                                       "truncated")}
+                                       "truncated", "reason") if k != "reason" or s.get("reason")}
                 for s in status
             ]
         else:
@@ -1726,6 +1907,10 @@ class _SourceStats:
     last_seen: str | None = None
     #: How this source matched an entity: natively (its fields) or over the newest events.
     entity_native: bool = False
+    #: The read record begun before the send (``source_read``: the query the connector
+    #: sent), and why a source that could not search the entity at all was left out.
+    sent: dict[str, Any] | None = None
+    reason: str | None = None
 
 
 def trend_width(window: Window) -> tuple[str, int] | None:
@@ -2006,8 +2191,11 @@ class LogStatsTool(ChatTool):
                         if widened.ok:
                             widened.observation["widened"] = widened_note(window, wide)
                             widened.summary += "; widened from the last 7 days"
-                            widened.reads = list(outcome.reads) + list(widened.reads)
+                            widened.reads = list(outcome.reads) + mark_widened(list(widened.reads))
                             outcome = widened
+                        else:
+                            # The wider read failed: the narrow count stands; both are audited.
+                            outcome.reads = list(outcome.reads) + mark_widened(list(widened.reads))
             return outcome
         finally:
             await _close(plan)
@@ -2038,9 +2226,9 @@ class LogStatsTool(ChatTool):
         outcome = self._outcome(ctx, args, window, plan, per_source, group_by, interval, match=match)
         if outcome.ok and compared:
             _add_log_comparison(outcome, window, periods, compared, group_by)
-        if outcome.ok and others:
-            for per in reads[1:]:
-                outcome.reads.extend(_stats_reads(per))
+        if others:
+            for other_window, per in zip(others, reads[1:]):
+                outcome.reads.extend(_stats_reads(per, other_window))
         return outcome
 
     async def _read(
@@ -2056,10 +2244,17 @@ class LogStatsTool(ChatTool):
         group_by: list[str], interval: str, *, severity: bool = False, match: EntityMatch | None = None,
     ) -> _SourceStats:
         source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-        stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by, interval,
-                                           scale_max=source_scale_max(ctx.prefs, source_id), severity=severity,
-                                           match=match)
+        with source_read(source_id, plan.name, window) as sent:
+            try:
+                stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by,
+                                                   interval, scale_max=source_scale_max(ctx.prefs, source_id),
+                                                   severity=severity, match=match)
+            except Exception as exc:  # noqa: BLE001 (stated as a failed source, and audited)
+                logger.warning("log_stats read failed on %s: %s", plan.name, exc)
+                stats = _SourceStats(name=plan.name, status="error")
         stats.source_id = plan.source_id or (str(source_id) if source_id else None)
+        stats.sent = sent
+        _mark_unsearchable(stats, match)
         return stats
 
     async def _read_connector(
@@ -2188,9 +2383,17 @@ class LogStatsTool(ChatTool):
                 stats.severity = _fold_rows(rows, scale, target.source_name, width, exact=stats.exact)
             return stats
 
+        sent: dict[str, dict[str, Any]] = {}
+
+        async def started(target: BrowseTarget) -> _SourceStats:
+            # Begun before the send, so a source that never answers is audited too.
+            with source_read(target.source_id, target.source_name, window) as record:
+                sent[str(target.source_id)] = record
+                return await one(target)
+
         async def guarded(target: BrowseTarget) -> _SourceStats:
             try:
-                return await asyncio.wait_for(one(target), timeout=timeout)
+                return await asyncio.wait_for(started(target), timeout=timeout)
             except asyncio.TimeoutError:
                 return _SourceStats(name=target.source_name, status="timeout", mode=target.mode,
                                     source_id=target.source_id)
@@ -2206,6 +2409,8 @@ class LogStatsTool(ChatTool):
             if stats.rendering is None and held is not None:
                 stats.rendering = held.get("rendering")
                 stats.query = stats.query or getattr(stats.rendering, "query", None)
+            stats.sent = sent.get(str(stats.source_id or ""))
+            _mark_unsearchable(stats, match)
         return per_source
 
     def _outcome(
@@ -2215,7 +2420,13 @@ class LogStatsTool(ChatTool):
     ) -> ToolOutcome:
         answered = [s for s in per_source if s.status == "ok"]
         if not answered:
-            return ToolOutcome.failure("No log source answered the count")
+            reasons = sorted({s.reason for s in per_source if s.reason})
+            failed = ToolOutcome.failure(
+                f"Not searched: {reasons[0]}"
+                if len(reasons) == 1 and all(s.status == "not_searchable" for s in per_source)
+                else "No log source answered the count")
+            failed.reads = _stats_reads(per_source, window)
+            return failed
         # Round 18 (LOGQ SPEC §4): a group field no answering source has reads "not
         # available in this source", never an empty exact list; one some sources lack
         # is counted from the others and the observation names who lacks it.
@@ -2315,8 +2526,9 @@ class LogStatsTool(ChatTool):
         for f in group_by:
             lacking = [s for s in answered if f in s.unavailable]
             if f in missing_everywhere:
-                not_available[f] = "not available in this source" if len(answered) == 1 else \
-                    "not available in any source that answered"
+                # Round 18: the source's own reason, so a field it records but no
+                # matching event holds is never read as a field it does not have.
+                not_available[f] = unavailable_text([s.unavailable[f] for s in answered])
             elif lacking:
                 not_available[f] = f"not available in {len(lacking)} of {len(answered)} sources"
         if not_available:
@@ -2326,13 +2538,11 @@ class LogStatsTool(ChatTool):
                                               "matched-as counts overlap and do not add up to the total")
         if match is not None:
             observation["entity"] = entity_observation(match)
-            seen_first = sorted(s.first_seen for s in answered if s.first_seen)
-            seen_last = sorted(s.last_seen for s in answered if s.last_seen)
-            if seen_first or seen_last:
-                observation["first_seen"] = seen_first[0] if seen_first else None
-                observation["last_seen"] = seen_last[-1] if seen_last else None
-            observation["entity_sources"] = [entity_source_entry(s.name, s.rendering, native=s.entity_native)
-                                             for s in answered]
+            observation.update(seen_bounds([(s.first_seen, s.last_seen, s.exact) for s in answered], window))
+            observation["entity_sources"] = [
+                entity_source_entry(s.name, s.rendering, native=s.entity_native, match=match)
+                for s in per_source if s.status in ("ok", "not_searchable")
+            ]
         if total == 0:
             observation["suggestions"] = zero_log_suggestions("log_stats", args, window, plan)
         if distinct:
@@ -2341,8 +2551,10 @@ class LogStatsTool(ChatTool):
             observation["sources"] = [
                 {"name": s.name, "status": s.status, "mode": s.mode,
                  "basis": "exact" if s.exact else ("newest_n" if s.status == "ok" else None),
-                 "total": s.total, "total_is_lower_bound": s.total is not None and not s.total_exact,
-                 "sampled": s.sampled if not s.exact else None}
+                 "total": s.total if s.status == "ok" else None,
+                 "total_is_lower_bound": s.status == "ok" and s.total is not None and not s.total_exact,
+                 "sampled": s.sampled if not s.exact else None,
+                 **({"reason": s.reason} if s.reason else {})}
                 for s in per_source
             ]
         else:
@@ -2460,9 +2672,9 @@ class LogStatsTool(ChatTool):
         queries = [s.query for s in answered if s.query]
         # Round 18 (LOGQ SPEC §6, §7): one query block per source that answered (its KQL
         # rendering and Query DSL body), and one audited read per source.
-        reads = _stats_reads(per_source)
-        for s, read in zip([s for s in per_source if s.status == "ok"], reads):
-            if s.rendering is not None:
+        reads = _stats_reads(per_source, window)
+        for s, read in zip(per_source, reads):
+            if s.status == "ok" and s.rendering is not None:
                 artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, s.rendering, window))
         return ToolOutcome(
             ok=True,
@@ -2479,10 +2691,61 @@ class LogStatsTool(ChatTool):
         )
 
 
-def _stats_reads(per_source: list[_SourceStats]) -> list[dict[str, Any]]:
-    """The audited reads of one counted window: one per source that answered."""
-    return [read_record(s.source_id, s.name, s.rendering, s.total, s.exact and s.total_exact)
-            for s in per_source if s.status == "ok"]
+def _stats_reads(per_source: list[_SourceStats], window: Window | None = None) -> list[dict[str, Any]]:
+    """The audited reads of one counted window: one per source the call read, answered
+    or not (#2)."""
+    return [read_record(s.source_id, s.name, s.rendering, s.total, s.exact and s.total_exact,
+                        window=window, status=s.status, sent=s.sent)
+            for s in per_source]
+
+
+def _mark_unsearchable(stats: _SourceStats, match: EntityMatch | None) -> None:
+    """A source whose native clause could search no field for the entity is left out of
+    the counts with its reason (Round 18): its zero is "no data", not "no hits"."""
+    if stats.status != "ok" or not stats.entity_native:
+        return
+    reason = entity_unsearchable(stats.rendering, match)
+    if reason:
+        stats.status, stats.reason = "not_searchable", reason
+
+
+#: A group field the connector reports it lacks, in the chat's words (Round 18).
+_UNAVAILABLE_WORDS: dict[str, str] = {
+    "not in this source": "not available in this source",
+    "no value in the matching events": "no value in the matching events, although the field exists",
+    _NO_SAMPLED_VALUE: "no value in the events read",
+}
+
+
+def unavailable_text(reasons: list[str]) -> str:
+    """Why a group field has no values in any answering source: the sources' own reason
+    when they agree ("not available in this source", "no value in the matching
+    events"), else both kinds named."""
+    words = sorted({_UNAVAILABLE_WORDS.get(str(r), str(r)) for r in reasons if r})
+    if not words:
+        return "not available in this source"
+    if len(words) == 1:
+        return words[0] if len(reasons) == 1 else words[0].replace("this source", "any source that answered")
+    return "; ".join(words)
+
+
+def seen_bounds(spans: list[tuple[str | None, str | None, bool]], window: Window) -> dict[str, Any]:
+    """First and last seen of an entity over the answering sources (Round 18): exact only
+    when every source counted every matching event (an aggregate's min and max, or a read
+    that held the whole window). Otherwise the newest events read cannot say when the
+    value was FIRST seen, so first seen is left out and says why; last seen stays (the
+    reads are newest first)."""
+    firsts = sorted(f for f, _l, _e in spans if f)
+    lasts = sorted(lv for _f, lv, _e in spans if lv)
+    if not firsts and not lasts:
+        return {}
+    if all(exact for _f, _l, exact in spans):
+        return {"first_seen": firsts[0] if firsts else None, "last_seen": lasts[-1] if lasts else None,
+                "first_last_seen_within": window.label}
+    return {"first_seen": None, "last_seen": lasts[-1] if lasts else None,
+            "first_last_seen_within": window.label,
+            "first_seen_note": ("not known: a source was read from its newest events only, which may not reach "
+                                f"back to the start of the {window.label}")}
 
 
 def _severity_breakdown(

@@ -4568,7 +4568,9 @@ def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, defau
     lookup_kind = _LOOKUP_KIND.get(kind)
     if lookup_kind and not ask.no_lookup:
         calls.append(Call("lookup_indicator", {"indicator": value, "kind": lookup_kind}))
-    log_filter = {"ip": {"ip": value}, "host": {"host": value}, "user": {"user": value}}.get(
+    # Round 18: an address on every role field (it is the destination of a beacon as
+    # often as the source of a scan); a host or a user on its mapped field.
+    log_filter = {"ip": _deep_log_filter("ip", value), "host": {"host": value}, "user": {"user": value}}.get(
         kind, {"contains": value})
     calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default)}))
     calls.append(Call("search_cases", {"entity": value, "limit": 10}))
@@ -5434,6 +5436,14 @@ def _public_ip(result: Result | None) -> str | None:
 _DEEP_PIVOT = {"host": ("user", "ip"), "user": ("host", "ip"), "ip": ("host", "user")}
 
 
+def _deep_log_filter(kind: str, value: str) -> dict[str, str]:
+    """The log filter of an in-depth look or a hunt: an address on every role field
+    (the entity filter, Round 18), a host or a user on its mapped field."""
+    if kind == "ip":
+        return {"entity": value, "entity_kind": "ip"}
+    return {_DEEP_FIELD.get(kind, "host"): value}
+
+
 def _plan_deep(view: PromptView, ask: Ask, done: int) -> list[Call]:
     """An in-depth investigation of one host, user or IP (10+ lookups over 4 rounds,
     so the unlimited loop and its progress are visible): who and what touched it,
@@ -5443,26 +5453,31 @@ def _plan_deep(view: PromptView, ask: Ask, done: int) -> list[Call]:
     if ask.entity is None:
         return []
     kind, value = ask.entity
-    fld = _DEEP_FIELD.get(kind, "host")
     first, second = _DEEP_PIVOT.get(kind, ("user", "ip"))
+    flt = _deep_log_filter(kind, value)
     default = _relative(30, "d")
     span = ask.win if ask.win is not None and ask.win.spec is not None else default
     window = _windowed(ask, view, default)
     logs = _log_window(ask, view, default)
     if done == 0:
-        calls = [Call("log_stats", {fld: value, "group_by": [first], "top_n": 10, **logs}),
-                 Call("log_stats", {fld: value, "group_by": ["rule"], "top_n": 10, **logs}),
+        # Round 18 (LOGQ decision 14): an address is investigated on every role field
+        # (source, destination, client, server, host, related), so "everything about
+        # 198.51.100.77" counts appsrv02's beacons to it, not only its own traffic.
+        lead = (Call("investigate_entity", {"value": value, "kind": "ip", **logs}) if kind == "ip"
+                else Call("log_stats", {**flt, "group_by": [first], "top_n": 10, **logs}))
+        calls = [lead,
+                 Call("log_stats", {**flt, "group_by": ["rule"], "top_n": 10, **logs}),
                  Call("search_cases", {"entity": value, "sort_field": "risk_score", "limit": 10, **window}),
                  Call("case_stats", {"entity": value, "group_by": ["verdict"], **window})]
         if kind == "ip" and not ask.no_lookup:
             calls.insert(0, Call("lookup_indicator", {"indicator": value, "kind": "ip"}))
         return calls
     if done == 1:
-        return [Call("search_logs", {fld: value, **logs}),
-                Call("log_stats", {fld: value, "group_by": [second], "top_n": 10, **logs}),
-                Call("log_stats", {fld: value, "group_by": ["severity"],
+        return [Call("search_logs", {**flt, **logs}),
+                Call("log_stats", {**flt, "group_by": [second], "top_n": 10, **logs}),
+                Call("log_stats", {**flt, "group_by": ["severity"],
                                    "interval": _INTERVALS.get(_natural_bucket(span), "auto"), **logs}),
-                Call("log_stats", {fld: value, "group_by": ["action"], "top_n": 10, **logs})]
+                Call("log_stats", {**flt, "group_by": ["action"], "top_n": 10, **logs})]
     if done == 2:
         case = _newest_case(view.ok("search_cases", where=lambda r: bool(_dig(r.obs, "filters", "entity"))))
         # Only the campaigns that involve the entity (Round 13 close: the table listed
@@ -12587,6 +12602,13 @@ def _final_deep(view: PromptView, ask: Ask) -> Final | None:
     if lookup is not None:
         body.append(_say_lookup(lookup))
     said_total = False
+    profile = view.ok("investigate_entity")
+    if profile is not None:
+        # Round 18: how many events hold the address, in which roles and what it
+        # touched; the rankings below then add their own breakdown only.
+        lines = _entity_profile_lines(profile.obs, kind, value)
+        body.extend(f"- {line}" for line in lines)
+        said_total = bool(lines)
     for r in log_results:
         group = (r.obs.get("group_by") or [""])[0]
         if group not in ("user", "host", "ip", "rule") or not _num(r.obs.get("total")):
@@ -12655,6 +12677,9 @@ def _final_deep(view: PromptView, ask: Ask) -> Final | None:
         body.append(_default_window_sentence(ask, "the last 30 days", what="the logs and cases cover"))
     blocks = _keep(
         _block(lookup, "entity", view="entity", title="Indicator reputation"),
+        _block(profile, "entity", view="entity") if profile is not None else None,
+        _block(profile, "categories", nth=1, view="hbar")
+        if profile is not None and profile.obs.get("matched_as") else None,
         *[_block(r, "categories", view="hbar") for r in log_results[:3]],
         _block_titled(next((r for r in log_results if (r.obs.get("group_by") or [""])[0] == "severity"), None),
                       "series", view="stacked_bar"),
@@ -14760,6 +14785,28 @@ def _entity_when(o: Mapping[str, Any]) -> str:
     if fmt(first) == fmt(last):
         return f"Seen at {fmt(first)}"
     return f"First seen {fmt(first)}, last seen {fmt(last)}"
+
+
+def _entity_profile_lines(o: Mapping[str, Any], kind: str, value: str) -> list[str]:
+    """An entity profile's (``investigate_entity``) count, roles and counterparts in a
+    few sentences, for an answer that reads it beside other lookups."""
+    total = _num(o.get("total")) or 0
+    subject = _entity_subject(kind, value)
+    if not total:
+        return [f"No log event holds {subject} {_in(_window(o))}."]
+    count = f"at least {_plural(total, 'event')}" if o.get("total_is_lower_bound") else _plural(total, "event")
+    lines = [f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(_window(o))}."]
+    roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
+    if roles:
+        said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
+        lines.append(f"It appears as {_join(said)} (one event can hold it in more than one role, so these "
+                     "counts overlap).")
+    top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
+    fields = ("host", "dest_ip", "src_ip_any", "dest_port", "user", "domain", "process")
+    touched = _entity_top_sentence(top, fields, value)
+    if touched:
+        lines.append(". ".join(touched[:3]) + ".")
+    return lines
 
 
 def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:

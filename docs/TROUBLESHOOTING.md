@@ -306,6 +306,11 @@ source shows new events as you send them (turn on the 10s **live tail**).
   `.keyword` sub-field is matched as an analysed phrase; a network (CIDR) matches only
   `ip`-typed fields. A field mapped `ip` in some indices and `keyword` in others still
   matches on both. The answer's **Query** block shows the fields each source searched.
+  The probe's last line shows a network: when every address field is `keyword` or
+  `text` (a Logstash or dynamic mapping without an `ip` template, Wazuh's `data.srcip`),
+  chat answers "Not searched: a network (CIDR) matches ip-typed fields only" for that
+  source. Ask about single addresses, or add an index template that maps the address
+  fields as `ip` (new indices pick it up).
 - **The source cannot compile it.** A push source matches the value on its newest
   buffered events only (the answer says "matched in the newest events read").
 

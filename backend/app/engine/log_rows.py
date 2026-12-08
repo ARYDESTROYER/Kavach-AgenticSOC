@@ -797,6 +797,15 @@ def demo_filtered_reader(
             "rule": log_filter.rule if log_filter.rule is not None else sq.rule,
             "severity_gte": _combined_floor(sq.severity_gte, bounds.gte),
         })
+        matching = getattr(conn, "search_matching", None)
+        if log_filter.entity is not None and callable(matching):
+            # Round 18: an adapter that holds its events in memory matches the entity
+            # over the whole window before its row cap, so the count is exact.
+            result = await matching(prefs, native, lambda ev: log_filter.matches_event(ev, scale_max=scale_max))
+            note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id,
+                           result)
+            rows = [log_row(ev) for ev in result.events]
+            return FilteredRead(rows, result.total, True)
         result = await conn.search(prefs, native)
         note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id, result)
         kept = [ev for ev in result.events if log_filter.matches_event(ev, scale_max=scale_max)]

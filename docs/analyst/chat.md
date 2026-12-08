@@ -769,14 +769,17 @@ read their newest events and keep the matching ones, which the answer says.
 One lookup (**Investigated an entity**) answers with:
 
 - **Entity**: how many events hold the value, which sources answered, and the first and
-  last time it was seen within the window.
+  last time it was seen within the window. First seen is given only when every source
+  counted every matching event; when a source could only read its newest events, the card
+  reads "First seen: not known" instead of a date that is only the oldest event read.
 - **Matched as**: how many events hold it as Source, Destination, Client, Server, Host,
   User or only in the related fields. One event can hold a value in two roles (a web
   request records the client both as Source and as Client), so these counts overlap and
   are not added up.
 - What it touched: the top destination and source addresses, destination ports, hosts,
   users, domains, URL paths, processes and outcomes. A field the source does not record
-  reads "not available in this source", never an empty list.
+  reads "not available in this source", and a field it records that no matching event
+  holds reads "no value in the matching events", never an empty list.
 - **Events over time by role**, a line per role.
 - **Matching events**: the newest events, with Matched as, Source IP, Dest IP, Port, User,
   Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or
@@ -795,11 +798,30 @@ One lookup (**Investigated an entity**) answers with:
 "in the last 7 days". When nothing matched in 7 days, chat widens the search once to the
 last 30 days and says so.
 
-**What is exact.** The counts, Matched as, the top values and first and last seen cover
-every matching event in the window. The **Matching events** table lists the newest 200 at
-most, so "all logs" means all of them counted and the newest shown; **Open in Logs** shows
-the same filter. When a source could only answer in part (it timed out, or capped its
-count), the figure reads "at least".
+**What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top
+values and first and last seen cover every matching event in the window. A source that
+matches the value on its newest events reads "at least" and gives no first seen. The
+**Matching events** table lists the newest 200 at most, so "all logs" means all of them
+counted and the newest shown; **Open in Logs** shows the same filter. When a source could
+only answer in part (it timed out, or capped its count), the figure reads "at least". A
+`search_logs` lookup over a very busy value counts at most 10,000 events quickly and then
+tries the exact count within the lookup's own time; when that does not finish, the answer
+says "at least 10,000" and that Investigated an entity counts it exactly.
+
+**A network on text fields.** A network (CIDR, such as `203.0.113.0/24`) can only match
+fields the source maps as `ip`. When a source maps its address fields as `keyword` or
+`text`, chat does not report zero events for it: it says the source was not searched and
+why ("a network (CIDR) matches ip-typed fields only..."), and does not widen the window.
+Ask about a single address instead, or map the fields as `ip`
+(see [Troubleshooting](../TROUBLESHOOTING.md)).
+
+**Case of domains and hashes.** A domain or a file hash matches whatever its case in the
+logs (`EVIL.example` and `evil.example`, an upper case SHA-256), on every source.
+
+**Audit.** Every read of a log source writes its own `ES_QUERY` row in the audit log, also
+when the source timed out or failed: the source, the query it was sent (KQL), the window
+read (`read_window`, `read_from`, `read_to`) and how the read ended ("read 2 of 2: Main
+SIEM, last 30 days (widened): 4 events"). A widened question writes a row for each window.
 
 The model never reads the table, the messages, the Query DSL or the raw events: it gets
 the counts, the top values and at most five sample rows of nine identity fields, all

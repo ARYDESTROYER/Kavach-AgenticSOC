@@ -53,7 +53,17 @@ _DOMAIN_CHARS = 253
 KEYWORD_SUBFIELD = "keyword"
 
 
-def exact_value_clause(field_name: str, value: str, *, kind: str = "term") -> dict[str, Any]:
+def _exact(kind: str, field_name: str, value: str, case_insensitive: bool) -> dict[str, Any]:
+    """One ``term``/``prefix`` clause; ``case_insensitive`` uses the option keyword
+    fields have had since Elasticsearch 7.10 (OpenSearch alike)."""
+    if case_insensitive:
+        return {kind: {field_name: {"value": value, "case_insensitive": True}}}
+    return {kind: {field_name: value}}
+
+
+def exact_value_clause(
+    field_name: str, value: str, *, kind: str = "term", case_insensitive: bool = False,
+) -> dict[str, Any]:
     """An EXACT ``term`` (or ``prefix``) match of ``value`` on ``field_name``, whatever
     the field's mapping (Round 14 SPEC §4.6.1; moved here in Round 18 so the entity
     clause and the rule clause share it, re-exported by ``connectors.elastic``).
@@ -67,16 +77,18 @@ def exact_value_clause(field_name: str, value: str, *, kind: str = "term") -> di
     ``(field.keyword = value) or (field = value and field.keyword does not exist)``
 
     A field that already names its ``.keyword`` sub-field is matched as it is. The value
-    is bound as a query value, never parsed as query syntax (#9)."""
+    is bound as a query value, never parsed as query syntax (#9). ``case_insensitive``
+    (Round 18: a domain or a hash, which the Python match compares without case) asks
+    the keyword comparison to ignore ASCII case."""
     if kind not in ("term", "prefix"):
         raise ValueError(f"unsupported exact clause kind {kind!r}")
     if field_name.endswith(f".{KEYWORD_SUBFIELD}"):
-        return {kind: {field_name: value}}
+        return _exact(kind, field_name, value, case_insensitive)
     sub = f"{field_name}.{KEYWORD_SUBFIELD}"
     return {"bool": {
         "should": [
-            {kind: {sub: value}},
-            {"bool": {"filter": [{kind: {field_name: value}}],
+            _exact(kind, sub, value, case_insensitive),
+            {"bool": {"filter": [_exact(kind, field_name, value, case_insensitive)],
                       "must_not": [{"exists": {"field": sub}}]}},
         ],
         "minimum_should_match": 1,
@@ -468,6 +480,8 @@ class EntityClause:
 
 
 MATCH_NOTHING: dict[str, Any] = {"bool": {"must_not": [{"match_all": {}}]}}
+#: The kinds compared without case, natively and in Python (Round 18).
+CASELESS_KINDS: frozenset[str] = frozenset({"domain", "hash"})
 SKIP_ABSENT = "not in this data view"
 SKIP_TYPE = "type cannot hold this value"
 SKIP_CIDR = "a network matches ip fields only"
@@ -484,12 +498,16 @@ def _field_clause(
     """One field's ``(clause, path queried, kql)``, or the reason it is skipped."""
     path, value = item.path, match.value
     is_ip = match.kind == "ip"
+    # A domain or a hash is compared without case, as the Python match compares it
+    # (``value_matches``): a SHA-256 or a DNS name stored in upper case still matches.
+    folded = match.kind in CASELESS_KINDS
     if caps is None:
         if not is_ip and (_is_ip_path(path) or path == "related.ip"):
             return SKIP_TYPE
         # The Round 14 keyword-aware exact form: safe on ip, keyword and text fields for
         # an address or a network, and on keyword and text fields for any other value.
-        return exact_value_clause(path, value), path, f'{path} : "{kql_text(value)}"'
+        return (exact_value_clause(path, value, case_insensitive=folded), path,
+                f'{path} : "{kql_text(value)}"')
     cap = caps.get(path)
     if cap is None:
         return SKIP_ABSENT
@@ -508,16 +526,17 @@ def _field_clause(
     if match.is_network:
         return SKIP_CIDR
     if types <= _KEYWORD_TYPES:
-        return {"term": {path: value}}, path, f'{path} : "{kql_text(value)}"'
+        return _exact("term", path, value, folded), path, f'{path} : "{kql_text(value)}"'
     keyword = f"{path}.{KEYWORD_SUBFIELD}"
     keyword_cap = caps.get(keyword)
     if types <= _TEXT_TYPES:
         if keyword_cap is not None and keyword_cap.types <= _KEYWORD_TYPES:
-            return {"term": {keyword: value}}, keyword, f'{keyword} : "{kql_text(value)}"'
+            return _exact("term", keyword, value, folded), keyword, f'{keyword} : "{kql_text(value)}"'
         return {"match_phrase": {path: value}}, path, f'{path} : "{kql_text(value)}"'
     if types <= (_KEYWORD_TYPES | _TEXT_TYPES):
         # keyword in some indices, text in others: the keyword-aware exact form.
-        return exact_value_clause(path, value), path, f'{path} : "{kql_text(value)}"'
+        return (exact_value_clause(path, value, case_insensitive=folded), path,
+                f'{path} : "{kql_text(value)}"')
     return SKIP_TYPE
 
 
@@ -676,6 +695,7 @@ __all__ = [
     "DIRECTED_KINDS",
     "ENTITY_KINDS",
     "ENTITY_ROLES",
+    "CASELESS_KINDS",
     "ENTITY_ROLE_FIELDS",
     "EntityClause",
     "EntityField",

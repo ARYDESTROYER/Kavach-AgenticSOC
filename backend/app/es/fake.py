@@ -737,6 +737,13 @@ def _matches(
         return _matches_bool(query["bool"], doc_id, src, index)
     if "term" in query:
         (field, value), = query["term"].items()
+        insensitive = False
+        if isinstance(value, dict):
+            # The long form: ``{"value": ..., "case_insensitive": true}``.
+            insensitive = bool(value.get("case_insensitive", False))
+            value = value.get("value")
+        if insensitive:
+            return _term_match(src, field, value, index=index, insensitive=True)
         return _term_match(src, field, value, index=index)
     if "terms" in query:
         (field, values), = query["terms"].items()
@@ -840,13 +847,16 @@ def _matches_bool(
 
 
 def _term_match(
-    src: dict[str, Any], field: str, value: Any, *, index: str = ""
+    src: dict[str, Any], field: str, value: Any, *, index: str = "", insensitive: bool = False,
 ) -> bool:
     actual = index if field == "_index" else dotted_get(src, field)
     if actual is None:
         return False
     if _is_ip_field(field):
         return _ip_match(actual, value)
+    if insensitive:
+        wanted = str(value).lower()
+        return any(str(a).lower() == wanted for a in (actual if isinstance(actual, list) else [actual]))
     if isinstance(actual, list):
         return str(value) in {str(a) for a in actual}
     return str(actual) == str(value)

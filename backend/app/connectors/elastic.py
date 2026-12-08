@@ -49,6 +49,7 @@ from .base import (
     StructuredQuery,
     aggregate_field,
     is_extended_group_field,
+    note_sent_query,
 )
 from .entity_fields import (
     KEYWORD_SUBFIELD,
@@ -1556,8 +1557,10 @@ class ElasticConnector(PullConnector):
             track = query.track_total_hits
             body["track_total_hits"] = True if track is None else track
         _apply_timeout(body, query)
-        resp = await self._es.search_logs(prefs.data_view_pattern, body)
         kql = " and ".join(kql_parts) if kql_parts else "*"
+        # Round 18 (LOGQ SPEC §7): a read that never answers is still audited with it.
+        note_sent_query(kql)
+        resp = await self._es.search_logs(prefs.data_view_pattern, body)
         return self._to_result(resp, prefs, kql, time_from, time_to, fields_searched=searched,
                                body=body if (entity is not None or query.timeout_ms) else None,
                                entity=entity)
@@ -1573,6 +1576,7 @@ class ElasticConnector(PullConnector):
         prefs = self._effective_prefs(prefs)
         body = ids_query(list(ids), size=size)
         kql = "_id in (%s)" % ", ".join(f'"{i}"' for i in ids)
+        note_sent_query(kql)
         resp = await self._es.search_logs(prefs.data_view_pattern, body)
         return self._to_result(resp, prefs, kql, None, None)
 
@@ -1840,6 +1844,7 @@ class ElasticConnector(PullConnector):
             )
             _apply_timeout(body, query)
             retried: list[str] = []
+            note_sent_query(kql)
             try:
                 resp = await self._es.search_logs(prefs.data_view_pattern, body)
             except Exception as exc:  # noqa: BLE001 — classified below

@@ -36,7 +36,7 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Iterator, Literal
 
@@ -68,6 +68,14 @@ class ToolCall:
     step: int | None = None
     ordinal: int | None = None
     taint: "TaintLedger | None" = None
+    #: Round 18 (LOGQ SPEC §7): the log source reads this call SENT, each recorded
+    #: before its send (``logs.source_read``), so a read the lookup never finished (its
+    #: time ran out, an internal error) is still one audited row. The list is mutable
+    #: on purpose (the dataclass is frozen, its contents are not).
+    sent_reads: list[dict[str, Any]] = field(default_factory=list, compare=False, repr=False)
+    #: The ``time.monotonic()`` instant this call's own time budget ends (set by the
+    #: toolbox), so a step inside the lookup can bound itself by the time left.
+    deadline: float | None = field(default=None, compare=False)
 
 
 _CURRENT_CALL: ContextVar[ToolCall | None] = ContextVar("chat_tool_call", default=None)

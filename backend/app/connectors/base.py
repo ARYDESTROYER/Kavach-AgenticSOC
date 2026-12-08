@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Awaitable, Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Awaitable, Callable, Iterator
 
 from pydantic import BaseModel, Field
 
@@ -160,6 +162,42 @@ class SearchResult(BaseModel):
     total: int = 0
     rendering: QueryRendering | None = None
     raw: dict[str, Any] | None = None  # native response, for debugging only
+
+
+# --------------------------------------------------------------------------- #
+# Round 18 (LOGQ SPEC §7): the query a read SENT, recorded before the send
+# --------------------------------------------------------------------------- #
+# A chat log tool audits one row per source read with the query it ran. A source that
+# times out or fails never returns its ``QueryRendering``, so a connector notes the
+# query it is about to send into the read record the caller is watching (a no-op when
+# nobody watches). Reads run in their own tasks, which copy this context, so each read
+# fills its own record.
+_SENT_QUERY: ContextVar[dict[str, Any] | None] = ContextVar("connector_sent_query", default=None)
+_SENT_QUERY_CHARS = 4_000
+
+
+@contextmanager
+def watch_sent_query(record: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Let the connector calls inside the block note the query they send into
+    ``record`` (its ``query`` and ``language`` keys; the first query noted stays)."""
+    token = _SENT_QUERY.set(record)
+    try:
+        yield record
+    finally:
+        _SENT_QUERY.reset(token)
+
+
+def note_sent_query(query: Any, language: str = "kuery") -> None:
+    """Record the query a connector is about to send (bounded) in the watched read
+    record, unless the record already holds one. Never raises."""
+    record = _SENT_QUERY.get()
+    if record is None or record.get("query") or not query:
+        return
+    try:
+        record["query"] = str(query)[:_SENT_QUERY_CHARS]
+        record["language"] = "kql" if str(language).lower() in ("kuery", "kql") else str(language)[:16]
+    except Exception:  # noqa: BLE001 (an audit convenience never fails a read)
+        return
 
 
 # --------------------------------------------------------------------------- #
