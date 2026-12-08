@@ -25,6 +25,19 @@ class WazuhConnector(ElasticConnector):
 
     source_type = SourceType.WAZUH
 
+    # Round 18 (LOGQ SPEC §2, §4): Wazuh's own role fields beside ECS. An entity is also
+    # searched on these, and the fixed group fields read them, so "all logs from this
+    # IP" finds a Wazuh alert where the address is the destination (``data.dstip``).
+    ENTITY_FIELD_DEFAULTS = {
+        "ip": [{"field": "data.srcip", "role": "source"}, {"field": "data.dstip", "role": "destination"},
+               {"field": "agent.ip", "role": "host"}],
+        "user": [{"field": "data.srcuser", "role": "user"}, {"field": "data.dstuser", "role": "destination"}],
+        "host": [{"field": "agent.name", "role": "host"}],
+    }
+    AGGREGATE_FIELD_DEFAULTS = {
+        "dest_ip": "data.dstip", "dest_port": "data.dstport", "src_ip_any": "data.srcip",
+    }
+
     @classmethod
     def manifest(cls) -> ConnectorManifest:
         """Wazuh self-description. Connection fields target the Wazuh indexer; the
