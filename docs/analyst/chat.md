@@ -1503,9 +1503,10 @@ Some bounds always apply:
 - **Indicator lookups:** a question can send up to 3 indicators to enrichment providers,
   and a conversation up to 10.
 - **Log source reads:** one question reads your log sources at most 40 times (one lookup
-  reading one source counts once), so an unlimited question cannot overload your SIEM. A
-  lookup past it is not run, and the run log and the answer say "Not read: this question
-  reached its limit of 40 log source reads".
+  reading one source counts once), so an unlimited question cannot overload your SIEM.
+  Explaining why a case's alert was forwarded re-reads the case's events, and counts every
+  read that re-read may make. A lookup past the limit is not run, and the run log and the
+  answer say "Not read: this question reached its limit of 40 log source reads".
 - **Spending:** the optional daily chat spending limit described under
   [Tokens and cost](#tokens-and-cost).
 

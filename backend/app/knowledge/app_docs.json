@@ -3218,11 +3218,19 @@
    "page": "analyst/chat.md",
    "anchor": "limits",
    "heading": "Limits",
-   "text": "By default chat has **no per-question limits**: a question runs until the assistant has\nanswered or you press **Stop**, however many lookups and model calls that takes, and\nanswers are never cut short. Guards still stop a question that is going nowhere: the\nsame lookup never runs twice in one question, a question that stops making progress is\nasked to answer from what it has, a model call that goes silent for fifteen minutes is\nretried once, and an exceptionally long investigation wraps up with what it found.\n\nSome bounds always apply:\n\n- **Answers at once:** each user can run 12 questions at once, and the backend 48 in\n  total. Over that, a new question waits (\"Waiting for another answer to finish\") and\n  starts by itself as soon as it can; after five minutes of waiting it stops and offers\n  **Retry**.\n- **Indicator lookups:** a question can send up to 3 indicators to enrichment providers,\n  and a conversation up to 10.\n- **Log source reads:** one question reads your log sources at most 40 times (one lookup\n  reading one source counts once), so an unlimited question cannot overload your SIEM. A\n  lookup past it is not run, and the run log and the answer say \"Not read: this question\n  reached its limit of 40 log source reads\".\n- **Spending:** the optional daily chat spending limit described under\n  Tokens and cost.",
+   "text": "By default chat has **no per-question limits**: a question runs until the assistant has\nanswered or you press **Stop**, however many lookups and model calls that takes, and\nanswers are never cut short. Guards still stop a question that is going nowhere: the\nsame lookup never runs twice in one question, a question that stops making progress is\nasked to answer from what it has, a model call that goes silent for fifteen minutes is\nretried once, and an exceptionally long investigation wraps up with what it found.\n\nSome bounds always apply:",
    "console": []
   },
   {
    "id": "analyst/chat#limits:1",
+   "page": "analyst/chat.md",
+   "anchor": "limits",
+   "heading": "Limits",
+   "text": "- **Answers at once:** each user can run 12 questions at once, and the backend 48 in\n  total. Over that, a new question waits (\"Waiting for another answer to finish\") and\n  starts by itself as soon as it can; after five minutes of waiting it stops and offers\n  **Retry**.\n- **Indicator lookups:** a question can send up to 3 indicators to enrichment providers,\n  and a conversation up to 10.\n- **Log source reads:** one question reads your log sources at most 40 times (one lookup\n  reading one source counts once), so an unlimited question cannot overload your SIEM.\n  Explaining why a case's alert was forwarded re-reads the case's events, and counts every\n  read that re-read may make. A lookup past the limit is not run, and the run log and the\n  answer say \"Not read: this question reached its limit of 40 log source reads\".\n- **Spending:** the optional daily chat spending limit described under\n  Tokens and cost.",
+   "console": []
+  },
+  {
+   "id": "analyst/chat#limits:2",
    "page": "analyst/chat.md",
    "anchor": "limits",
    "heading": "Limits",
