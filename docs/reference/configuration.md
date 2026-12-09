@@ -305,6 +305,7 @@ widen what chat may do; the assistant is read-only by construction.
 | `max_concurrent_turns_global` | 48 | 1–100 | Both | Questions one backend process runs at once |
 | `max_indicator_lookups` | 3 | 0–10 | Both | Third-party indicator lookups per question; 0 turns the lookup off |
 | `max_indicator_lookups_per_conversation` | 10 | 0–50 | Both | Third-party indicator lookups per conversation |
+| `max_log_reads_per_turn` | 40 | 1 to 400 | Both | Log source reads one question may make (one lookup reading one source counts once); a lookup past it is not run, and the answer says "Not read: this question reached its limit of N log source reads". Repaired and clamped on load |
 | `chat_daily_cap_usd` | `null` | ≥ 0 | Both | Optional daily chat spending limit in US dollars (UTC day); `null` or 0 is off |
 | `default_stream_mode` | `steps` | `steps`, `text` | Both | Live mode for viewers who have not chosen one |
 | `allow_text_streaming` | `true` | `true`, `false` | Both | Allow answers to be typed out word by word |

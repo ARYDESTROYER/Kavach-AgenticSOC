@@ -618,8 +618,9 @@ investigation inputs, the full agent trace and earlier gradings, see §11), **Re
 (`runbook`: the runbook runs on the case with their progress as the tab count, §12, for
 a viewer with `runbooks:read`, and the case's tasks for everyone), **Activity** (`collab`:
 §18's threads, the case's screenshots under **Files**, and the **History**), and **Chat**
-(`chat`: a case-scoped chat follow-up, §5). Risk factors, severity and the SLA are in the case
-facts' Signal section, and the owner is in the header. A link to the retired `timeline`
+(`chat`: a case-scoped chat follow-up, §5). The risk score, severity and the SLA are in
+the case facts' Signal section, the recorded risk factors are drawn in the Summary's
+Situation band, and the owner is in the header. A link to the retired `timeline`
 or `threat` tab opens Evidence on its **What happened** or **Threat context** section.
 Alt+1 to Alt+6 move between the tabs; Alt+2, Alt+4 and Alt+5 changed meaning in version
 0.2 and Chat moved to Alt+6.
@@ -2388,7 +2389,7 @@ router, and the Cmd-K "jump to a setting" search all derive from):
 | Group | Sections |
 |---|---|
 | **Account** | Profile · Security & two-factor · Sessions & activity · Appearance |
-| **General** | Data scope · Models · Discounted inference (§22) · Chat assistant (§5) · Detection · Detection & rules (§14) · Cases (case-ID format, below) · SLA, priority & suppression · Automation (master switch, §14) · Standup |
+| **General** | Data scope · Models · Discounted inference (§22) · Chat assistant (§5) · Correlation, risk, auto-close · Detection & rules (§14) · Cases (case-ID format, below) · SLA, priority & suppression · Automation (master switch, §14) · Standup |
 | **Integrations** | Alerting & notifications (§23) · Enrichment (§19) · Knowledge & threat context (§9, §12) · Runbooks (§12: runbooks on cases, publishing and review) |
 | **Security & access** | Users · Roles & permissions (§24's custom roles) · Single sign-on & policy (§24) · Active sessions (§27) · Secret keys |
 | **Organization** | Branding · Updates & releases (read-only Stable/Testing observations plus supervised one-click Stable updates for a bootstrapped, supported Compose/PostgreSQL deployment) · Advanced (caps, kill switch, background-scan/auto-forward allowlist, the autopilot dial + risk floor + budget backstop, §33, read-only lock) · All settings (a schema-generated long tail) · Experimental & Demo (§28) · Storage & retention · Data export · Danger zone (§28's tiered reset) |

@@ -2417,6 +2417,9 @@ analyst-only. New fixed group fields (`dest_ip`, `src_ip_any`, `dest_port`, `dom
 `url_path`, `process`, `parent_process`, `hash`, `outcome`, `category`, `country`,
 `user_agent`, `matched_as`) read "not available in this source" when the source lacks them.
 `chat_agent.max_log_reads_per_turn` (default 40) bounds the source reads of one question; a call
-past it is a `skipped` notice. Every source read writes its own `ES_QUERY` row with `source_id`
-and `query_text`, on every path, at most 16 per call. Log values stay `source` provenance, so the
+past it is a `skipped` notice. Every source read writes its own `ES_QUERY` row with `source_id`,
+`query_text` and the window read (`read_window`, `read_from`, `read_to`), on every path, up to 400
+per call: a question makes at most `max_log_reads_per_turn` reads (400 at most), so none goes
+unaudited, and a call outside a question that reads more names the rest in its last row's
+`more_source_ids`. Log values stay `source` provenance, so the
 taint ledger never lets a value seen only in logs leave the deployment.

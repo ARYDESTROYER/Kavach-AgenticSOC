@@ -695,8 +695,9 @@ treated as an analyst's call.
 
 **Case header.** The header stays put above every tab and is the same height for every
 case: a 44px title row, a 24px meta strip and 36px underline tabs, 118px in all, with the
-same padding at the top of every tab body. The title row holds the title (one line at
-every width, truncating first, its full text on hover and in its accessible name), one
+same padding at the top of every tab body. The title row holds the title (from a 40rem
+pane one line, truncating first; below it, up to two lines clamped inside the 44px row;
+its full text on hover and in its accessible name at every width), one
 primary contextual action, the Take action menu (every other verb), Ask AI, a "More
 options" menu (copy link, open in new tab), the inspector toggle (`]`) and Back. Below a
 40rem pane (a phone) the primary action keeps a short visible word ("Close", "Acknowledge",
@@ -777,8 +778,9 @@ overview in the manner of Microsoft Sentinel, Defender XDR, Cortex XSIAM and Cro
 Falcon) is the one case tab drawn as modules, and every module but the AI summary carries
 one data graphic drawn from recorded data. Each module is the design system's `Panel` (the
 tinted borderless `.surface-panel`, a 14px semibold `h3` title, at most one provenance tag,
-and one quiet link, an arrow after muted words, to the tab or section that holds the whole
-of it), on a grid that follows the case pane through `@container/summary`: one column, two
+and one title-row link to the tab or section that holds the whole of it, a `PanelLink` like
+every panel's (a module's in-body links, "+N more" and the sheet links at its foot, stay
+quiet muted words)), on a grid that follows the case pane through `@container/summary`: one column, two
 from a 36rem pane, three from 64rem, with a 16px gap (20px from 64rem). A module without a
 tag keeps the tag's 18px box, so titles side by side share one baseline, and a module with
 nothing to draw does not render. The order is fixed in the DOM: the review note and an

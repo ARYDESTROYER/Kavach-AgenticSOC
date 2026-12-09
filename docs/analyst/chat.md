@@ -816,7 +816,7 @@ fields the source maps as `ip`. When a source maps its address fields as `keywor
 `text`, chat does not report zero events for it: it says the source was not searched and
 why ("a network (CIDR) matches ip-typed fields only..."), and does not widen the window.
 Ask about a single address instead, or map the fields as `ip`
-(see [Troubleshooting](../TROUBLESHOOTING.md)).
+(see [Chat finds nothing for an IP, user or host](../operations/troubleshooting.md#chat-finds-nothing-for-an-ip-user-or-host-that-is-in-your-logs)).
 
 **Case of domains and hashes.** A domain or a file hash matches whatever its case in the
 logs (`EVIL.example` and `evil.example`, an upper case SHA-256), on every source.

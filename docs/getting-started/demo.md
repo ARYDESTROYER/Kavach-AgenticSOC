@@ -40,6 +40,12 @@ The Entra stream uses Microsoft Graph `auditLogs/signIns` and Identity
 Protection-shaped vocabulary. All five pass through the real parser, OCSF
 normalization, correlation, investigation, and deterministic decision pipeline.
 
+A sixth source, **Elasticsearch (ECS logs)**, listed first under **Sources**, holds a week
+of synthetic ECS events from the same storylines and is read through the same
+Elasticsearch connector a real deployment uses. It is read only, never polled into cases:
+chat's entity questions ("Investigate all logs from 198.51.100.77"), **Logs** and **View
+event** read it, so their answers show the real Query DSL.
+
 Demo-generated cases, events, usage, retrieval data, and polling cursors are kept in
 an isolated demo store. Demo spend is simulated: the mock model is never billed, and
 each Demo call is priced at a fixed simulated rate so the cost figures add up. A
@@ -60,8 +66,9 @@ case's own events, never from a precedent, a memory or a runbook that names anot
 one.
 
 Known limitation: in Demo Mode, a change to the auto-close policy in **Settings** changes
-the gate meter and the decision sentence on a case's Summary, but the Demo keeps deciding
-with its own policy, so the two disagree until you undo the change.
+the gate meter and its caption on a case's Summary (the decision row keeps what was
+recorded), but the Demo keeps deciding with its own policy, so the two disagree until you
+undo the change.
 
 ## Suggested tour
 
@@ -74,7 +81,8 @@ with its own policy, so the two disagree until you undo the change.
    your last visit and suggests questions about it, such as your shift brief or a case
    that needs a person. Pick one and watch each lookup run; add a chart to a report and
    generate its summary. Demo answers and summaries are deterministic and cost nothing.
-4. Open **Sources** and inspect the five simulated source types and recent activity.
+4. Open **Sources** and inspect the six sources (the five simulated source types and the
+   read-only Elasticsearch source) and their recent activity.
 5. Open **Detection & Rules**, Campaigns, Baseline, and Tuning to see the advisory
    automation loop.
 6. Open **Cost**. Every Demo figure there is simulated spend, and nothing is billed.

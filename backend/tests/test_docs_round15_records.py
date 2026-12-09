@@ -486,8 +486,9 @@ def test_the_case_docs_match_the_summary_and_the_case_facts_code():
     }
     manager = _prose(CASE_MANAGER_MD)
     assert "linking to its tab" not in manager
-    # Round 18: every module links; the Situation band's "View record" opens a sheet.
-    assert "one quiet link to the tab or section that holds all of it" in manager
+    # Round 18: every module links (the panel link grammar since the integration review);
+    # the Situation band's "View record" opens a sheet.
+    assert "and one link to the tab or section that holds all of it" in manager
     assert "View record, which opens the Decision record beside the case" in manager
 
     case_detail = _text(PAGES / "CaseDetail.tsx")

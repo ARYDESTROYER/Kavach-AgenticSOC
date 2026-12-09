@@ -279,6 +279,11 @@ point-in-time rollback in version 0.2.
   changed to anything else stays as you set it. A value you chose that happens to equal
   an earlier default cannot be told apart from it, so it moves too; set it again after
   the upgrade.
+- **Log reads:** **Source reads per question** (40 by default, 1 to 400), how many times
+  one question may read your log sources, so a question in Unlimited mode cannot overload
+  your SIEM. One lookup reading one source counts once, and a question that reaches the
+  limit says so. Entity questions ("investigate all logs from 203.0.113.7") read the last
+  7 days unless asked, and widen once to the last 30 days when nothing matched.
 - **Indicator lookups:** how many indicators chat may send to enrichment providers per
   question and per conversation (0 turns the lookup off, and chat's access list then
   says it is turned off on this deployment), internal domain suffixes that are never

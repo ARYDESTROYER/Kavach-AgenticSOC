@@ -146,8 +146,8 @@ Then:
 
 When every weight is 0, the sum is divided by 1 and the score is 0. Change the weights
 under **Settings → General → Correlation, risk, auto-close → Risk weights** and the
-asset entries under **Settings → General → Correlation, risk, auto-close → Asset
-criticality**.
+asset entries under
+**Settings → General → Correlation, risk, auto-close → Asset criticality**.
 
 ### Worked example
 

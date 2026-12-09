@@ -1218,12 +1218,15 @@ and `log_fields(source_id?, all_sources?, contains?, type?, exists?, window?)` (
 fields and types, optionally with how many events hold each). An entity call reads the
 last 7 days unless asked and widens once to 30 days when nothing matched. One question
 makes at most `chat_agent.max_log_reads_per_turn` source reads (default 40, 1 to 400); a
-lookup past it ends with status `skipped`. Every source read writes one `es_query` audit
-row with `source_id` and a bounded `query_text` (at most 16 per lookup). An entity
-answer's `query` blocks carry `dsl` (the request body that ran, JSON text) and
-`source_id`, its table carries `event_refs` (`{source_id, id, index?}` per row, for
-`GET /api/logs/event`), and its "Open in Logs" ref carries `logEntity`, `logEntityKind`
-and `logEntityRole`.
+lookup past it ends with status `skipped`. Every source read writes its own `es_query`
+audit row with `source_id`, a bounded `query_text` and the window it read (`read_window`,
+`read_from`, `read_to`). A lookup writes up to 400 rows, as many as a question may read at
+most, so no read of a question goes unaudited; a lookup outside a question that reads more
+sources names the rest in its last row's `more_source_ids`. An entity answer has one
+`query` block per source whose native clause searched the value, carrying `dsl` (the
+request body that ran, JSON text) and `source_id`; its table carries `event_refs`
+(`{source_id, id, index?}` per row, for `GET /api/logs/event`), and its "Open in Logs" ref
+carries `logEntity`, `logEntityKind` and `logEntityRole`.
 
 ## Workspace Chat persistence and retry
 
