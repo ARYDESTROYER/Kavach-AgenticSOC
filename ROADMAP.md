@@ -11,12 +11,15 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
-**Current candidate (Version `0.2.1`, documentation line 0.2; Round 17):** runbook trials
-("In trial", then "Published"), the case Summary in place of the Brief, the restored
+**Current candidate (Version `0.2.1`, documentation line 0.2; Rounds 17 and 18):** runbook
+trials ("In trial", then "Published"), the case Summary in place of the Brief, the restored
 sign-in page with an Enter your code step, and most runbook text fields and lists ten times
-longer (the titles, identifiers, phases, lookups and the library's size keep their limits);
-see the Round 17 entries in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a
-Testing candidate on top of 0.2.0.
+longer (the titles, identifiers, phases, lookups and the library's size keep their limits)
+from Round 17; chat log investigations on Elasticsearch (`investigate_entity`, View event,
+per-source Query DSL and audit rows), the visual case Summary and a round of interface fixes
+from Round 18, which folds into the same untagged candidate. See the Round 17 and Round 18
+entries in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a Testing candidate on top
+of 0.2.0.
 
 **Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
@@ -638,6 +641,73 @@ free agentic SOC, and §8.3 for the known limitations):**
   autonomous response by default; browser recording of analysts; vendor-style headline accuracy
   figures; per-alert pricing logic.
 
+**L. Round-18 backlog: threat hunting through chat and the round's follow-ups** (see
+`docs/research/2026-12-round18/hunting/PLAN.md`; sizes S up to a day, M two to four days, L
+five to eight):
+
+December MVP (about 22 person-days, two engineers):
+
+- ☐ **HUNT-01. Use-case catalog** (S): a TOML schema, a validator and all 18 use cases as
+  drafts; the validator rejects bad ATT&CK ids and fields; an offline test.
+- ☐ **HUNT-02. Evaluation corpus builder** (M, after HUNT-01): a baseline, injected
+  storylines, decoys, a ground-truth manifest and data-gap variants; the same seed gives the
+  same hash, at most 60,000 documents, loaded behind the real Elastic connector, Demo output
+  unchanged.
+- ☐ **HUNT-03. The hunt protocol in the chat system prompt** (M): ABLE, a data check, four
+  outcomes, pivots, richer Hunt report sections, six hunt promptbooks and starters, Demo
+  answers at $0; pinned transcripts updated in the same change.
+- ☐ **HUNT-04. One shared field filter grammar** (S, after the Round 18 log querying):
+  `where` on a fixed ECS allowlist checked against field capabilities, values bound and never
+  concatenated, compiled on Elastic, OpenSearch and Wazuh.
+- ☐ **HUNT-05. `hunt_analyze`** (M, after HUNT-02 and HUNT-04): `distinct`, `sequence`,
+  `first_seen` and `rare` on `composite`; finds the expected entities of the December use
+  cases and ignores their decoys; "at least" when capped; one audit row per call with the
+  native query.
+- ☐ **HUNT-06. Hunt library v1** (M, after HUNT-05): the format, a validator, six built-in
+  hunts, `hunt_library` and `run_hunt`, ES|QL text rendered for copy; readiness per source;
+  no third-party hunt text vendored.
+- ☐ **HUNT-07. The hunt outcome in the answer header** (S, after HUNT-06): state, findings as
+  artifact refs and data gaps, validated by the engine; unknown refs dropped; four states.
+- ☐ **HUNT-08. A CI tool gate and a scripted planner over the corpus** (M, after HUNT-02,
+  HUNT-06 and HUNT-07): passes on the December use cases and HUC-18; a failure blocks merge.
+- ☐ **HUNT-09. Help Center** (M, after HUNT-06 to HUNT-08): threat hunting in chat, a
+  generated use-case page (`--check`), the hunt library, the evaluation harness, the chat docs,
+  the knowledge corpus and a What's new entry with screenshots.
+
+January backlog:
+
+- ☐ The `beacon`, `stack` and `outlier` primitives with HUC-05, 06, 12, 13 and 17 (M).
+- ☐ The live benchmark job and the first baseline run (L).
+- ☐ A hunt answer block with Open investigation and Draft detection rule (M).
+- ☐ ES|QL execution with a real Elasticsearch 8.19 CI lane (L).
+- ☐ Saved hunts: a `hunts` key-value namespace, bookmarks, a Hunts page and `hunts:*`
+  permissions (L).
+- ☐ Scheduled hunts as background jobs inside the budget (M).
+- ☐ Sigma hunting import (M).
+- ☐ A lab run with Atomic Red Team or Caldera for five to eight techniques per quarter (M).
+
+Round 18 follow-ups:
+
+- ☐ **A real Elasticsearch 8.19 CI lane** for the entity clauses (today golden bodies and the
+  in-memory client prove them; a digest-pinned image could not be pulled from the build
+  sandbox) (M).
+- ☐ **Row-level scope on related-case lists**: the triage `related` read, chat's related
+  cases, `GET /api/cases` and a case's `related_case_ids`, scoped together when row-level
+  data scope is finished (M).
+- ☐ **Wrapped Help Center breadcrumbs from before Round 18** in
+  `docs/administration/authentication.md`, `docs/administration/customization.md`,
+  `docs/automation/auto-close-review.md` and `docs/automation/tuning-baselines.md`, which lose
+  their Console link in the knowledge corpus, and **a warning in
+  `scripts/build_app_knowledge.py`** for a bold breadcrumb that never matches (S).
+- ☐ **The palette Recent row for a case** opens the Cases list, not the case (`pushRecent`
+  stores the page without the case id) (S).
+- ☐ Smaller UI items from the sweep: the palette's stale case hits during its debounce,
+  forced-colours outlines on every menu row, the panel-link arrow on the Analytics router
+  links, Undetermined and Needs human in dark (S each).
+- ☐ Demo cases investigated live cite their events, like the seeded ones (S).
+- ☐ The deferred Summary event digest on the case (`event_digest`, an additive mapping) so a
+  case whose events aged out still draws its window and scope (M).
+
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
 where possible, and docs + Journal updated. Commit or publish only after intentional,
@@ -649,6 +719,18 @@ explicit authorization.
 - ☑ AGENTS.md (with CLAUDE.md forwarder), Journal.md, docs/ENVIRONMENT.md, this ROADMAP.
 
 ## Progress (this cycle, newest first)
+- ◐ **Round 18: chat log querying on Elasticsearch, a visual case Summary and interface
+  fixes** (branch `claude/round18`, folding into the untagged 0.2.1 candidate). Entity
+  questions from chat (`investigate_entity`, `log_fields`, the entity filter and new group
+  fields on `search_logs` and `log_stats`) over every role field, typed from `_field_caps` on
+  the read-only key; per-source KQL and Query DSL blocks with Open in Logs; one `ES_QUERY`
+  audit row per source read; View event and `GET /api/logs/event`; the per-question read cap
+  `chat_agent.max_log_reads_per_turn`; a Demo Elasticsearch source and an operator probe. The
+  Summary as an incident overview (Situation band, AI summary with key findings, Response,
+  Attack chain, Activity on two lanes, Scope, Related cases from the triage read's
+  `related`). Eleven interface fixes from a heuristic sweep. The threat hunting plan is
+  backlog L. `decide()`, `engine/risk.py` and `engine/signatures.py` untouched; no new KV
+  namespace, index, table or dependency. See `docs/research/2026-12-round18/`.
 - ◐ **Round 16: visible AI work, a segregated Case Manager, a quiet sign-in, explainable
   numbers, reachable records, What's new and release 0.2.0** (branch `claude/round16`, PR to
   `Testing`). The AI run registry, `GET /api/investigations/active` and the header chip, queue
