@@ -122,22 +122,42 @@ describe('the highlights the dialog offers', () => {
 });
 
 describe('the bundled notes', () => {
-  it('name the newest update the build injects, and the welcome announces the trials and the Summary', () => {
+  it('name the newest update the build injects, and the welcome announces the log investigations, the Summary and the trials', () => {
     expect(RELEASE_NOTES.latest).toBe(WHATS_NEW_LATEST);
     expect(RELEASE_NOTES.releases[0].updates[0].id).toBe(WHATS_NEW_LATEST);
     const plan = decideWhatsNew(RELEASE_NOTES, undefined, { has: all });
     expect(plan?.kind).toBe('welcome');
     expect(plan?.release.version).toBe('0.2.1');
-    expect(plan?.highlights.map((h) => h.id).slice(0, 2)).toEqual(['runbook-trials', 'case-summary']);
+    expect(plan?.highlights.map((h) => h.id).slice(0, 3)).toEqual(['investigate-logs', 'visual-summary', 'runbook-trials']);
     expect(plan?.highlights.length).toBeLessThanOrEqual(MAX_DIALOG_HIGHLIGHTS);
+  });
+
+  it('retire the Round 17 Summary highlight: its layout was redrawn before 0.2.1 shipped', () => {
+    const release = RELEASE_NOTES.releases.find((r) => r.version === '0.2.1');
+    const ids = release?.updates.flatMap((u) => u.highlights).map((h) => h.id) ?? [];
+    expect(ids).not.toContain('case-summary');
+    expect(ids).toContain('visual-summary');
   });
 
   it('show an account that saw 0.2.0 only what 0.2.1 adds', () => {
     const plan = decideWhatsNew(RELEASE_NOTES, '0.2.0.2026-12', { has: all });
     expect(plan?.kind).toBe('updates');
-    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST]);
+    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST, '0.2.1.2026-12']);
     expect(plan?.highlights.some((h) => h.id === 'runbook-trials')).toBe(true);
     expect(plan?.highlights.some((h) => h.id === 'case-tabs')).toBe(false);
+  });
+
+  it('show an account that saw the first 0.2.1 update only the newer one', () => {
+    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.1.2026-12', { has: all });
+    expect(plan?.kind).toBe('updates');
+    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST]);
+    expect(plan?.highlights.map((h) => h.id)).toEqual(['investigate-logs', 'visual-summary']);
+  });
+
+  it('leave the log investigation out of the dialog for a viewer who cannot read sources', () => {
+    const has = (resource: string, action: string) => !(resource === 'sources' && action === 'read');
+    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.1.2026-12', { has });
+    expect(plan?.highlights.map((h) => h.id)).toEqual(['visual-summary']);
   });
 
   it('keep the 0.2.0 notes as they shipped: the case tabs with the Brief', () => {
