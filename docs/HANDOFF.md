@@ -32,7 +32,10 @@
   disposition colours, trend chart scales, the Settings section "Correlation, risk,
   auto-close", 24px checkbox targets and one panel link grammar. The threat hunting plan for
   the team is `docs/research/2026-12-round18/hunting/PLAN.md` (ROADMAP section L). See
-  [Agentic SOC 0.2.1](releases/0.2.1.md) and the Round 18 bullet in `AGENTS.md`.
+  [Agentic SOC 0.2.1](releases/0.2.1.md) and the Round 18 bullet in `AGENTS.md`. At the
+  Round 18 closing gates the backend passes 14,631 tests (29 skipped) and the Console 10,340
+  (21 skipped, the first-paint cases that need a built `dist/`; 822 files), and the entry
+  chunk is 318,690 B built stamped as CI builds it, against its 318,986 B budget.
 - **Round 17 (2026-12):** four packages on `claude/round17` (from `2e5f1835` on
   `Testing`), each independently reviewed, then merged and gated together; it merged into
   `Testing` as `d1533adc` (PR #155), opening the **0.2.1** Testing candidate (documentation
@@ -511,7 +514,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 14,493 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 14,631 passed, 29 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -520,7 +523,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 10,247 passed, 1 skipped / 813 files; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 10,340 passed, 21 skipped / 822 files; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION
