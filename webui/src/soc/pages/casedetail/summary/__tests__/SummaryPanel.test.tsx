@@ -652,6 +652,25 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(within(flow).getByRole('button', { name: 'Copy source IP 10.0.0.5' })).toBeInTheDocument();
   });
 
+  it('keeps the Scope when the flow holds every value the events name (no other rows)', async () => {
+    // Only a source address and a destination: both go into the flow, so no row is left.
+    getCaseEventsMock.mockResolvedValue({
+      ...EVENTS,
+      returned: 2,
+      expected: 2,
+      rows: [
+        { id: 'e1', ts: '2026-11-03T08:05:00Z', source_ip: '10.0.0.5', severity: 70, _raw: { destination: { ip: '203.0.113.9' } } },
+        { id: 'e2', ts: '2026-11-03T08:06:00Z', source_ip: '10.0.0.5', severity: 70, _raw: { destination: { ip: '203.0.113.9' } } },
+      ],
+    } as never);
+    renderSummary({ ...CASE, entity: { type: 'ip', value: '10.0.0.5' } } as unknown as Case, { canReadEvents: true });
+    const flow = await screen.findByTestId('summary-scope-flow');
+    expect(screen.getByTestId('summary-scope')).toContainElement(flow);
+    expect(screen.queryByTestId('summary-scope-rows')).toBeNull();
+    expect(within(flow).getByRole('button', { name: 'Copy source IP 10.0.0.5' })).toBeInTheDocument();
+    expect(within(flow).getByRole('button', { name: 'Copy destination 203.0.113.9' })).toBeInTheDocument();
+  });
+
   it('ends the risk fill exactly at the score: each part at the sum of the parts before it (SUM-R1)', () => {
     const fp = {
       ...CASE,

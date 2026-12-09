@@ -150,7 +150,9 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
     response: Boolean(run),
     attackChain: chain.form,
     activity: hasActivity(c),
-    scope: scope.rows.length > 0,
+    // A flow alone is a Scope: events that name only a source and a destination put every
+    // value in the flow and leave no rows.
+    scope: scope.rows.length > 0 || Boolean(scope.flow),
     related: related.items.length > 0 || Boolean(campaign),
   });
   // A Scope without a flow (no events read) is short: it pairs with the Related cases.
