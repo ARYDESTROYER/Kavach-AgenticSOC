@@ -11,6 +11,19 @@ const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
+/*
+ * The states every selectable row shares: the highlight wash, its 3:1 leading rule (the
+ * wash alone is 1.27:1 light, 1.09:1 dark) and the disabled state. Then the checkbox and
+ * radio rows' layout. One string each, so the entry chunk carries each once (Round 18
+ * entry budget); the class lists are unchanged and in the same order.
+ */
+const ITEM_STATES =
+  'focus:bg-accent focus:text-accent-foreground ' +
+  menuHighlight +
+  ' data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
+const CHECK_ROW =
+  'relative flex cursor-default select-none items-center rounded-sm py-2 pl-8 pr-2.5 text-sm outline-none transition-colors';
+
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
@@ -89,9 +102,7 @@ const DropdownMenuItem = React.forwardRef<
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm outline-none transition-colors',
-      'focus:bg-accent focus:text-accent-foreground',
-      menuHighlight,
-      'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      ITEM_STATES,
       '[&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground',
       inset && 'pl-8',
       className,
@@ -108,10 +119,8 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center rounded-sm py-2 pl-8 pr-2.5 text-sm outline-none transition-colors',
-      'focus:bg-accent focus:text-accent-foreground',
-      menuHighlight,
-      'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      CHECK_ROW,
+      ITEM_STATES,
       className,
     )}
     checked={checked}
@@ -134,10 +143,8 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center rounded-sm py-2 pl-8 pr-2.5 text-sm outline-none transition-colors',
-      'focus:bg-accent focus:text-accent-foreground',
-      menuHighlight,
-      'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      CHECK_ROW,
+      ITEM_STATES,
       className,
     )}
     {...props}
