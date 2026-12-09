@@ -253,7 +253,9 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                     campaign={campaign}
                     onOpenCase={onOpenCase}
                     onOpenCampaign={onOpenCampaign}
-                    onOpenRelated={section('evidence', 'related-cases')}
+                    // Evidence's Related cases lists every case this module counts; with
+                    // only a campaign there is none to open (the campaign has its link).
+                    onOpenRelated={related.total ? section('evidence', 'related-cases') : undefined}
                     className={spans[id]}
                   />
                 );

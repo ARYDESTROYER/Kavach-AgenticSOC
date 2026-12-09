@@ -549,6 +549,18 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     expect(screen.getByTestId('summary-related')).toHaveTextContent(hostile);
   });
 
+  it('offers "All related" only when Evidence has related cases to list (LIVE-1)', () => {
+    // With only a campaign there is no related case on Evidence to open: the campaign has
+    // its own link, and "All related" would land on nothing.
+    renderSummary(CASE, {
+      onOpenSection: vi.fn(),
+      onOpenCampaign: vi.fn(),
+      campaign: { id: 'cmp', name: 'Spray wave', status: 'open', case_ids: ['c1', 'c2'], case_count: 2, entities: [], mitre: [], severity_rollup: null, first_seen: null, last_seen: null, created_at: '' },
+    });
+    expect(screen.getByTestId('summary-related')).toBeInTheDocument();
+    expect(screen.queryByTestId('summary-link-related')).toBeNull();
+  });
+
   it('names a campaign without a name from what ties it together', () => {
     renderSummary(CASE, {
       onOpenCampaign: vi.fn(),

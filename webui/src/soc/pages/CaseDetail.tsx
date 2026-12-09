@@ -841,6 +841,12 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     };
     const frame = window.requestAnimationFrame(() => {
       place();
+      // An in-page request whose section is not on the tab (yet) still moves focus off
+      // the control that asked, which the tab switch removed: to the tab's panel, so it
+      // never drops to the page body. The section takes it if it appears while held.
+      if (focus && !placed) {
+        lane.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')?.focus({ preventScroll: true });
+      }
       // Content above (or the section itself, still loading) changing size re-places it.
       if (typeof ResizeObserver === 'function') {
         observer = new ResizeObserver(() => place());
@@ -2856,6 +2862,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                         <EvidencePanel
                           c={c}
                           onNavigate={onNavigate}
+                          related={triageRelated}
                           filterEventIds={eventFilter}
                           onClearEventFilter={() => setEventFilter(null)}
                           sourceStory={

@@ -86,11 +86,12 @@ export function mixKey(item: Pick<RelatedItem, 'verdict' | 'read'>): MixKey {
 }
 
 /**
- * The Related reading: the triage read's related cases (correlation linked first, then the
- * same entity), then any correlation-linked id the read did not resolve, never the case
- * itself and never one twice.
+ * Every related case: the triage read's (correlation linked first, then the same entity),
+ * then any correlation-linked id the read did not resolve, never the case itself and never
+ * one twice. The Summary shows the first {@link RELATED_ROWS_MAX}; Evidence's Related cases
+ * lists them all.
  */
-export function relatedReading(c: Case, related: readonly TriageRelatedCase[] | null | undefined): RelatedReading {
+export function relatedItems(c: Case, related: readonly TriageRelatedCase[] | null | undefined): RelatedItem[] {
   const entityType = String(c.entity?.type || c.entity_type || '');
   const seen = new Set<string>([c.case_id]);
   const items: RelatedItem[] = [];
@@ -125,6 +126,12 @@ export function relatedReading(c: Case, related: readonly TriageRelatedCase[] | 
       read: false,
     });
   }
+  return items;
+}
+
+/** The Related reading: {@link relatedItems}, the first five as rows and the verdict mix. */
+export function relatedReading(c: Case, related: readonly TriageRelatedCase[] | null | undefined): RelatedReading {
+  const items = relatedItems(c, related);
   const counts = new Map<MixKey, number>();
   for (const item of items) counts.set(mixKey(item), (counts.get(mixKey(item)) ?? 0) + 1);
   const mix = MIX_ORDER.filter((k) => counts.get(k)).map((key) => ({ key, words: MIX_WORDS[key], count: counts.get(key) ?? 0 }));

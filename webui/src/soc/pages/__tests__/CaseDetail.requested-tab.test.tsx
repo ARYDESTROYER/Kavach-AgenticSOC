@@ -452,6 +452,34 @@ describe('CaseDetail: a section of a tab, from a rewritten link (Round 16, D8)',
     );
   });
 
+  it('opens Evidence on the cases the Summary lists from "All related", with no correlation link', async () => {
+    // Integration review (LIVE-1): the Summary's Related cases come from the triage read
+    // (the same entity or rule). Evidence lists the same cases, so "All related" lands on
+    // a section that holds them, and focus moves to its heading, never to the page body.
+    apiGet().mockImplementation((path: string) =>
+      Promise.resolve(
+        String(path).endsWith('/triage')
+          ? {
+              related: [
+                { case_id: 'c-same-1', case_number: 'CASE-2026-0411', title: 'Same user, earlier', verdict: 'TRUE_POSITIVE',
+                  status: 'closed', relationship: ['same_entity'] },
+              ],
+            }
+          : {},
+      ),
+    );
+    render(<Host />);
+    await loaded();
+    fireEvent.click(await screen.findByTestId('summary-link-related'));
+    await waitFor(() => expect(selectedTab()).toHaveTextContent(/^Evidence/));
+    const section = document.querySelector('[data-section="related-cases"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    expect(within(section).getByRole('button', { name: 'Same user, earlier' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(section).getByRole('heading', { name: 'Related cases' })),
+    );
+  });
+
   it('keeps focus on the Related cases heading when the link closes the inspector sheet', async () => {
     // A narrow pane: the inspector is a side sheet. The link closes the sheet, and the
     // sheet's close must not take focus back to the "Case facts" toggle after the section
