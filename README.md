@@ -175,16 +175,16 @@ dark theme by default. Select a thumbnail to open it full size.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab: the AI summary, labelled AI, with the model's reading and its recommended action, the runbook's next step, then the Decision, labelled Code, which records that the case policy sent it to an analyst, beside the Detection, the Context and the Timeline."></a><br>
-      <sub><b>Case Manager.</b> On the Summary tab, the AI's advisory reading (AI) leads and the code's decision (Code) follows.</sub>
+      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab beside the queue: the Situation band shows the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, then the risk score 20 drawn as its factors and the SLA clocks; below it the AI summary, labelled AI, with the model's reading, its recommended action and a key finding citing 3 events, and the case facts on the right."></a><br>
+      <sub><b>Case Manager.</b> The Summary tab draws the situation and the code's decision (Code) above the AI's advisory reading (AI).</sub>
     </td>
     <td width="33%" valign="top">
       <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat at the end of an answer about new cases, showing a new-cases-by-severity table with top rules, the answer's lookups, time and simulated cost, and three suggested follow-up questions."></a><br>
       <sub><b>Workspace Chat.</b> A read-only answer with a severity breakdown, its cost and suggested follow-ups.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing five connected demo sources, all ready and enabled, with source counts and alert totals above."></a><br>
-      <sub><b>Sources.</b> The demo's five synthetic sources, which arrive over push transports.</sub>
+      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled: Splunk, QRadar, Wazuh, syslog and Entra ID over push, and Elasticsearch (ECS logs) read by pull with a read-only key, with source counts and alert totals above."></a><br>
+      <sub><b>Sources.</b> The demo's six synthetic sources: five arrive over push transports, and an Elasticsearch source is read with a read-only key.</sub>
     </td>
   </tr>
   <tr>

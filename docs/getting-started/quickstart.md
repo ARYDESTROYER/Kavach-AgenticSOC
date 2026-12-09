@@ -241,8 +241,8 @@ The screenshots below come from the demo. On **Sources**, each connected source 
 its type, status, enabled switch, last event, and protocol.
 
 <figure markdown="span">
-[![Sources page listing five connected demo sources, all ready and enabled, with source counts and alert totals above.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
-<figcaption>Sources in the demo: five connected sources, all ready.</figcaption>
+[![Sources page listing six connected demo sources, all ready and enabled: Splunk, QRadar, Wazuh, syslog and Entra ID over push, and Elasticsearch (ECS logs) read by pull with a read-only key, with source counts and alert totals above.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
+<figcaption>Sources in the demo: six connected sources, all ready.</figcaption>
 </figure>
 
 In **Case Manager**, a case's Summary tab opens with the **Situation** band: the AI
@@ -259,8 +259,8 @@ with the real numbers, and select it for the whole calculation (see
 case, its header shows **AI working**.
 
 <figure markdown="span">
-[![Case Manager with an escalated case open on its Summary tab: the AI summary, labelled AI, with the model's reading and its recommended action, the runbook's next step, then the Decision, labelled Code, which records that the case policy sent it to an analyst, beside the Detection, the Context and the Timeline.](../assets/screenshots/case-manager.webp) ](../assets/screenshots/case-manager.webp)
-<figcaption>Case Manager, Summary tab: the AI's advisory reading first, then the code's decision.</figcaption>
+[![Case Manager with an escalated case open on its Summary tab beside the queue: the Situation band shows the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, then the risk score 20 drawn as its factors and the SLA clocks; below it the AI summary, labelled AI, with the model's reading, its recommended action and a key finding citing 3 events, and the case facts on the right.](../assets/screenshots/case-manager.webp) ](../assets/screenshots/case-manager.webp)
+<figcaption>Case Manager, Summary tab: the situation and the code's decision at a glance, then the AI's advisory reading.</figcaption>
 </figure>
 
 ## Stop

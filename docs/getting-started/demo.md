@@ -40,7 +40,7 @@ The Entra stream uses Microsoft Graph `auditLogs/signIns` and Identity
 Protection-shaped vocabulary. All five pass through the real parser, OCSF
 normalization, correlation, investigation, and deterministic decision pipeline.
 
-A sixth source, **Elasticsearch (ECS logs)**, listed first under **Sources**, holds a week
+A sixth source, **Elasticsearch (ECS logs)**, listed under **Sources** with the others, holds a week
 of synthetic ECS events from the same storylines and is read through the same
 Elasticsearch connector a real deployment uses. It is read only, never polled into cases:
 chat's entity questions ("Investigate all logs from 198.51.100.77"), **Logs** and **View
