@@ -157,7 +157,7 @@ export function RelatedModule({ related, campaign = null, onOpenCase, onOpenCamp
                       data-mix-key={m.key}
                       data-summary-fill={marks.fill}
                       data-summary-hatch={marks.hatch}
-                      className={cn('h-full rounded-[2px]', MIX_FILL[m.key])}
+                      className={cn('h-full', MIX_FILL[m.key])}
                       style={{ flex: `${m.count} 1 0%`, ...marks.style }}
                     />
                   );

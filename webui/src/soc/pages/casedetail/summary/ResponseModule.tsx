@@ -259,7 +259,7 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
           {keyStates.map((state) => (
             <li key={state} className="inline-flex items-center gap-1.5" data-key-state={state}>
               <span
-                className={cn('relative size-3 shrink-0 overflow-hidden rounded-[3px]', state === 'next' ? 'border border-border-strong ring-2 ring-primary ring-offset-1 ring-offset-panel' : stateClass(state))}
+                className={cn('relative size-3 shrink-0 overflow-hidden rounded', state === 'next' ? 'border border-border-strong ring-2 ring-primary ring-offset-1 ring-offset-panel' : stateClass(state))}
                 style={state === 'not_applicable' ? { backgroundImage: HATCH_MUTED } : undefined}
                 data-summary-fill={state === 'done' ? '' : undefined}
                 data-summary-hatch={state === 'not_applicable' ? '' : undefined}
