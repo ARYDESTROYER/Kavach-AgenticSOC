@@ -114,6 +114,49 @@ async def test_investigate_entity_reads_the_demo_store_natively(demo_state) -> N
                         for r in refs)
 
 
+async def test_a_demo_fan_out_names_every_row_and_shows_only_queries_that_searched(demo_state) -> None:
+    # Integration review (LIVE-2, LIVE-3, LIVE-5): across every Demo source, each row
+    # names its source and can be opened with View event; only a source whose native
+    # clause searched the value shows a query block (the Demo adapters match it here in
+    # their newest events); the counterparts leave the searched addresses out.
+    import ipaddress
+
+    from app.api.routes_log_event import _demo_event
+
+    net = "198.51.100.0/24"
+    box = build_toolbox(demo_context(demo_state))
+    out = await box.execute("investigate_entity", {"value": net})
+    assert out.ok, out.error
+    table = next(a for a in out.artifacts if a.kind == "table")
+    keys = [c["key"] for c in table.data["columns"]]
+    sources = {row[keys.index("source")] for row in table.data["rows"]}
+    assert "" not in sources and {"Elasticsearch (ECS logs)", "Splunk Enterprise Security (HEC)"} <= sources
+    refs = table.data["event_refs"]
+    assert len(refs) == len(table.data["rows"]) and all(refs)
+    adapter = next(r for r in refs if r["source_id"] != DEMO_ELASTIC_SOURCE_ID)
+    view = await _demo_event(demo_state, adapter["source_id"], adapter["id"], adapter.get("index"))
+    assert view.available is True and view.id == adapter["id"]
+    queries = [a for a in out.artifacts if a.kind == "query"]
+    assert [q.data["source_id"] for q in queries] == [DEMO_ELASTIC_SOURCE_ID]
+    inside = ipaddress.ip_network(net)
+
+    def _inside(value: str) -> bool:
+        try:
+            return ipaddress.ip_address(value) in inside
+        except ValueError:
+            return False
+
+    for group in ("dest_ip", "src_ip_any"):
+        assert not any(_inside(d["value"]) for d in out.observation["top"].get(group, []))
+    for chart in (a for a in out.artifacts if a.kind == "categories"):
+        if chart.title in ("Top destination IPs", "Top source IPs (ECS)"):
+            assert not any(_inside(label) for label in chart.data["labels"])
+
+    searched = await box.execute("search_logs", {"entity": net})
+    assert searched.ok, searched.error
+    assert [a.data["source_id"] for a in searched.artifacts if a.kind == "query"] == [DEMO_ELASTIC_SOURCE_ID]
+
+
 async def test_view_event_reads_a_demo_document_by_index_and_id(demo_state) -> None:
     from app.api.routes_log_event import _demo_event
 

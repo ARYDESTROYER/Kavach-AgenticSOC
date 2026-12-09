@@ -1332,6 +1332,15 @@ def query_artifact(aid: str, read: dict[str, Any], rendering: Any, window: Windo
 _SOURCE_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 
 
+def shows_query(rendering: Any, match: EntityMatch | None) -> bool:
+    """Whether a source's query block expresses the search it answers (Round 18): any
+    rendering of a call without an entity, and of an entity call only a native clause
+    that searched the value (its ``entity_fields``). A source that matched the value here
+    in its newest events ran no query holding it, so it gets no Copy query block; its
+    observation line says "matched in the newest events read"."""
+    return match is None or bool(getattr(rendering, "entity_fields", None))
+
+
 def event_columns(*, multi: bool, entity: bool) -> list[dict[str, Any]]:
     """The matching-events table (Round 18, LOGQ SPEC §5): at most 12 columns, so a
     fan-out entity table leaves Severity out (``log_stats`` breaks severity down)."""
@@ -1793,8 +1802,9 @@ class SearchLogsTool(ChatTool):
             total=total if total_known else None, truncated=not complete, window=window.label,
         )]
         for read, rendering in renderings or []:
-            artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, rendering, window))
-        if not renderings and query:
+            if shows_query(rendering, match):
+                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, rendering, window))
+        if not renderings and query and match is None:
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="query", title="Query", title_trusted=True,
                 data={"language": _query_language(language), "query": text(query, 4000) or "*",
@@ -2674,7 +2684,7 @@ class LogStatsTool(ChatTool):
         # rendering and Query DSL body), and one audited read per source.
         reads = _stats_reads(per_source, window)
         for s, read in zip(per_source, reads):
-            if s.status == "ok" and s.rendering is not None:
+            if s.status == "ok" and s.rendering is not None and shows_query(s.rendering, match):
                 artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, s.rendering, window))
         return ToolOutcome(
             ok=True,

@@ -777,9 +777,10 @@ One lookup (**Investigated an entity**) answers with:
   request records the client both as Source and as Client), so these counts overlap and
   are not added up.
 - What it touched: the top destination and source addresses, destination ports, hosts,
-  users, domains, URL paths, processes and outcomes. A field the source does not record
-  reads "not available in this source", and a field it records that no matching event
-  holds reads "no value in the matching events", never an empty list.
+  users, domains, URL paths, processes and outcomes, without the value itself (Matched
+  as counts it; a network leaves out every address inside it). A field the source does
+  not record reads "not available in this source", and a field it records that no
+  matching event holds reads "no value in the matching events", never an empty list.
 - **Events over time by role**, a line per role.
 - **Matching events**: the newest events, with Matched as, Source IP, Dest IP, Port, User,
   Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or
@@ -787,10 +788,12 @@ One lookup (**Investigated an entity**) answers with:
   every field as a searchable tree, with **Copy JSON** and **Download**. When a source no
   longer holds the event (a live-tail buffer keeps only its newest events, or the
   retention removed it), the sheet says so.
-- One **Query** block per source that held the value: the readable query (KQL), and
-  **Query DSL**, the request body the source actually ran, to copy into Kibana Dev Tools
-  or your own scripts. **Open in Logs** opens the Logs page on exactly that population,
-  with an "IP is 198.51.100.77, any role" chip you can remove.
+- One **Query** block per source that searched for the value: the readable query (KQL),
+  and **Query DSL**, the request body the source actually ran, to copy into Kibana Dev
+  Tools or your own scripts. **Open in Logs** opens the Logs page on exactly that
+  population, with an "IP is 198.51.100.77, any role" chip you can remove. A source that
+  can only match the value in its newest events ran no query that holds it, so it has no
+  Query block; its rows still name it in the Source column.
 - **Related cases**: the cases whose entity is that value (with `cases:read`).
 
 **Time window.** An entity question reads the **last 7 days** unless you name a window

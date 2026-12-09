@@ -261,7 +261,10 @@ async def test_investigate_entity_is_one_call_profile() -> None:
     obs = out.observation
     assert obs["window"] == "last 7 days" and obs["first_last_seen_within"] == "last 7 days"
     assert obs["matched_as"] == {"Source": 2, "Destination": 1, "Client": 1}
-    assert {d["value"] for d in obs["top"]["dest_ip"]} == {"10.0.0.5", "10.0.0.6", IP}
+    # Counterparts are the other values: the address itself is counted in "Matched as",
+    # never as its own top destination or source.
+    assert {d["value"] for d in obs["top"]["dest_ip"]} == {"10.0.0.5", "10.0.0.6"}
+    assert IP not in {d["value"] for d in obs["top"].get("src_ip_any", [])}
     assert {d["value"] for d in obs["top"]["dest_port"]} == {"443", "22", "3389"}
     assert obs["related_cases"] == {"count": 1, "case_numbers": ["CASE-000036"]}
     assert len(obs["sample_rows"]) <= 5 and all(len(r) <= 9 for r in obs["sample_rows"])
@@ -273,6 +276,8 @@ async def test_investigate_entity_is_one_call_profile() -> None:
     assert entity.data["first_seen"] and entity.data["last_seen"]
     titles = [a.title for a in out.artifacts]
     assert "Events over time by role" in titles and "Top destination IPs" in titles
+    assert all(IP not in a.data["labels"] for a in out.artifacts
+               if a.kind == "categories" and a.title in ("Top destination IPs", "Top source IPs (ECS)"))
     assert all(a.provenance == "source" for a in out.artifacts if a.kind != "case_list")
     assert out.reads[0]["source_id"] == "es-main" and out.reads[0]["exact"]
     assert IP not in out.summary
@@ -310,6 +315,8 @@ async def test_investigate_entity_on_a_source_that_cannot_compile_it() -> None:
     assert out.ok and out.observation["total"] == 1
     assert out.observation["matched_as"] == {"Destination": 1}
     assert out.observation["sources"][0]["fields_searched"] == "matched in the newest events read"
+    # Its read held no clause for the value: no Copy query block claims one.
+    assert "query" not in [a.kind for a in out.artifacts]
 
 
 # --------------------------------------------------------------------------- #
@@ -363,6 +370,22 @@ async def test_a_fan_out_emits_one_query_artifact_and_audit_row_per_source() -> 
     assert details == {"read 1 of 2: Alpha, last 7 days: 1 event]", "read 2 of 2: Beta, last 7 days: 1 event]"}
     assert all(r["tool_input"]["read_window"] == "last 7 days" and r["tool_input"]["read_from"] == "now-7d"
                for r in rows)
+
+
+async def test_a_browse_read_fan_out_names_each_row_source_and_event() -> None:
+    # A source read through its browse reader (no resolver: a push ring, a Demo
+    # adapter) still gives every row its Source cell and its View event reference.
+    audit = RecordingAudit()
+    ctx = _fanout_ctx(audit)
+    ctx = make_ctx(browse_sources=ctx.browse_sources, audit=audit)
+    out = await InvestigateEntityTool().run(ctx, value=IP)
+    assert out.ok and out.observation["total"] == 2
+    table = next(a for a in out.artifacts if a.kind == "table")
+    keys = [c["key"] for c in table.data["columns"]]
+    assert "source" in keys
+    assert sorted(row[keys.index("source")] for row in table.data["rows"]) == ["Alpha", "Beta"]
+    refs = table.data["event_refs"]
+    assert sorted((r["source_id"], r["id"]) for r in refs) == [("alpha", "a1"), ("beta", "b1")]
 
 
 async def test_a_single_source_call_audits_its_source_and_query() -> None:

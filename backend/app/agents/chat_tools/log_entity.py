@@ -31,7 +31,7 @@ from typing import Any, ClassVar, Literal
 from pydantic import Field, field_validator
 
 from ...connectors.base import MATCHED_AS_FIELD, QueryRendering, StructuredQuery
-from ...connectors.entity_fields import LABEL_WORDS, EntityMatch, validate_entity
+from ...connectors.entity_fields import LABEL_WORDS, EntityMatch, validate_entity, value_matches
 from ...engine.log_rows import BrowseTarget, capture_renderings
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
@@ -87,6 +87,7 @@ from .logs import (
     resolve_source,
     search_timeout_ms,
     seen_bounds,
+    shows_query,
     source_read,
     unavailable_text,
     widened_note,
@@ -101,6 +102,11 @@ COUNTERPARTS: tuple[str, ...] = (
     "action", "rule",
 )
 _PROFILE_GROUPS: tuple[str, ...] = (MATCHED_AS_FIELD, *COUNTERPARTS)
+#: The counterpart groups that hold values of an entity's own kind (the entity is left
+#: out of them: it is not its own counterpart).
+_OWN_KIND_GROUPS: dict[str, tuple[str, ...]] = {
+    "ip": ("dest_ip", "src_ip_any"), "user": ("user",), "host": ("host",), "domain": ("domain",),
+}
 _SAMPLE_SCAN = 200
 _SAMPLE_ROWS = 5
 _RELATED_CASES = 5
@@ -390,6 +396,11 @@ class InvestigateEntityTool(ChatTool):
         sargs = args.as_search()
         raw_rows, total, exact = await _target_read(target, sargs, window, size=_SAMPLE_SCAN, match=match,
                                                     timeout_ms=search_timeout_ms(ctx))
+        for raw in raw_rows:
+            # The provenance the fan-out wrapper stamps on every row (``log_rows.fan_out``):
+            # this read bypasses it, and the row's Source cell and its View event
+            # reference come from it.
+            raw["source_id"], raw["source_name"] = target.source_id, target.source_name
         rows = [browse_row(r, match=match) for r in raw_rows]
         if target.mode == "buffer":
             rows = [r for r in rows if _matches_buffer(r, sargs, window, match=None if target.filtered else match)]
@@ -445,6 +456,12 @@ class InvestigateEntityTool(ChatTool):
         for p in answered:
             for g in _PROFILE_GROUPS:
                 groups[g].update(p.groups.get(g, Counter()))
+        # Counterparts are the OTHER values in the matching events: the entity itself
+        # (or an address its network covers) is left out of the groups of its own kind,
+        # which "Matched as" already counts.
+        for g in _OWN_KIND_GROUPS.get(match.kind, ()):
+            for key in [k for k in groups[g] if value_matches(match, k)]:
+                del groups[g][key]
         # A counterpart no answering source has values for, with the sources' own reason
         # (not in the source, or a field it records that no matching event holds).
         unavailable = {g: unavailable_text([p.unavailable.get(g) or (_NO_VALUE if p.exact else _NO_VALUE_READ)
@@ -578,7 +595,9 @@ class InvestigateEntityTool(ChatTool):
         ))
         current = reads[len(earlier or []):]
         for p, read in zip(profiles, current):
-            if p.status == "ok" and p.rendering is not None:
+            # A source that matched the value in its newest events ran no query holding
+            # it: no Copy query block (its source line says so).
+            if p.status == "ok" and p.rendering is not None and shows_query(p.rendering, match):
                 artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, p.rendering, window))
         if related.get("available") and related.get("cases"):
             artifacts.append(Artifact(
