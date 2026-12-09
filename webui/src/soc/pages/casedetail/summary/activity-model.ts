@@ -85,8 +85,11 @@ export interface EventBucket {
   weight: number;
 }
 
-/** Past this many events the lane draws a histogram instead of ticks. */
-export const TICK_MAX = 60;
+/**
+ * Past this many events the lane draws a histogram instead of ticks. Below the events
+ * read's page (`CASE_EVENTS_PAGE`, 50), so a case whose read fills the page draws one.
+ */
+export const TICK_MAX = 40;
 /** How many buckets the histogram has. */
 export const BUCKETS = 24;
 
@@ -103,6 +106,13 @@ export interface DetectionLane {
   endSource: 'events' | 'scoring' | 'none';
   /** How many events the case holds (its member count, or the count recorded at scoring). */
   count: number;
+  /**
+   * How many of them the lane draws when it draws only the first page read (the case holds
+   * more than the read returned), else null: the ticks are a sample and the lane says so.
+   */
+  sample: number | null;
+  /** The sample in words for the lane's header ("first 50 shown", "7 shown"), or empty. */
+  sampleWords: string;
   ticks: EventTick[] | null;
   buckets: EventBucket[] | null;
   /** "1 event at 21:19 UTC", "9 events, the first at 08:52 UTC" for a single point, else empty. */
@@ -160,17 +170,31 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
       .sort((a, b) => a.ms - b.ms);
     if (times.length) {
       const start = Math.min(times[0].ms, first ?? times[0].ms);
-      const end = times[times.length - 1].ms;
+      const lastRead = times[times.length - 1].ms;
       const count = Math.max(read.expected || 0, times.length, recordedCount);
-      const shownWords = read.truncated ? ` (the first ${times.length.toLocaleString('en-US')} read)` : '';
+      // The read returns the first page of the case's members: when the case holds more,
+      // the ticks are a sample, and the window runs to the later of the last event read and
+      // the last event at scoring, so the span is never understated.
+      const sampled = read.truncated || count > times.length;
+      const scoringEnd = sampled ? lastSeenAtScoring(c) : null;
+      const end = scoringEnd !== null && scoringEnd > lastRead ? scoringEnd : lastRead;
+      const endSource: DetectionLane['endSource'] = end > lastRead ? 'scoring' : 'events';
+      const sample = sampled ? times.length : null;
+      const n = times.length.toLocaleString('en-US');
+      // A truncated read is the first page; otherwise some members did not come back.
+      const sampleWords = sampled ? (read.truncated ? `first ${n} shown` : `${n} shown`) : '';
+      const shownWords = sampled ? (read.truncated ? ` (the first ${n} read)` : ` (${n} read)`) : '';
       if (end - start < 1000) {
-        const words = pointWords(count, start, false);
+        // Only the first time is known for the events past the read.
+        const words = pointWords(count, start, sampled);
         return {
           form: 'single',
           start,
           end: null,
           endSource: 'events',
           count,
+          sample,
+          sampleWords,
           ticks: null,
           buckets: null,
           pointWords: words,
@@ -214,13 +238,17 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
         form: 'axis',
         start,
         end,
-        endSource: 'events',
+        endSource,
         count,
+        sample,
+        sampleWords,
         ticks,
         buckets,
         pointWords: '',
         note: '',
-        name: `Detection window: ${eventWords(count)}${shownWords} from ${clockUtc(start)} to ${laneLabel(end, start)} UTC, over ${spanWords(end - start)}.`,
+        name: `Detection window: ${eventWords(count)}${shownWords} from ${clockUtc(start)} to ${laneLabel(end, start)} UTC${
+          endSource === 'scoring' ? ' at scoring' : ''
+        }, over ${spanWords(end - start)}.`,
       };
     }
   }
@@ -234,6 +262,8 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
       end: null,
       endSource: 'none',
       count: inputsCount,
+      sample: null,
+      sampleWords: '',
       ticks: null,
       buckets: null,
       pointWords: '',
@@ -250,6 +280,8 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
       end: null,
       endSource: 'none',
       count: inputsCount,
+      sample: null,
+      sampleWords: '',
       ticks: null,
       buckets: null,
       pointWords: words,
@@ -264,6 +296,8 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
     end,
     endSource: 'scoring',
     count: inputsCount,
+    sample: null,
+    sampleWords: '',
     ticks: null,
     buckets: null,
     pointWords: '',

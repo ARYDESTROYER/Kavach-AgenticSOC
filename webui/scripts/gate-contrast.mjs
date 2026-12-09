@@ -145,11 +145,31 @@ export const PANEL_SEPARATION = 1.08;
  */
 export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
 /**
- * Round 18: the fills the case Summary's graphics use as the only cue on the panel: the
- * confidence and a home tactic (`--primary`), a runbook step done (`--success`), a missed
- * due time and the case clock's overdue stretch (`--critical`).
+ * Round 18: every fill the case Summary's graphics use as a cue on the panel, each at 3:1
+ * (WCAG 1.4.11): the confidence and a home tactic (`--primary`), a runbook step done and a
+ * met clock (`--success`), a missed due time, the overdue stretch and critical event ticks
+ * (`--critical`), high, low and info event ticks, a suspicious reputation and the
+ * false-positive share of the related mix (`--high`, `--low`, `--info`), the five risk
+ * factors (`--chart-1` to `--chart-4`, `--chart-7`), and the panel text steps the Summary
+ * draws where the light theme's own fill is under 3:1: medium event ticks and a low
+ * reputation (`--panel-medium-text`), a clock due soon and the needs-human share of the
+ * related mix (`--panel-warning-text`).
  */
-export const SUMMARY_FILL_AXES = ['primary', 'success', 'critical'];
+export const SUMMARY_FILL_AXES = [
+  'primary',
+  'success',
+  'critical',
+  'high',
+  'low',
+  'info',
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-7',
+  'panel-medium-text',
+  'panel-warning-text',
+];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */

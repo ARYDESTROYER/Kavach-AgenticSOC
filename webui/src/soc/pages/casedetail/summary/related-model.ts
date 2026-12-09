@@ -2,7 +2,8 @@
  * The Related module's pure reading (Round 18, the visual case Summary): the cases that
  * relate to this one (the triage read's `related`, from the case store only) and the ids
  * correlation linked that the read did not resolve, with how each relates, in our own
- * words, and the mix of their AI verdicts.
+ * words, and the mix of their AI verdicts. An id the read did not resolve is "not read",
+ * its own class, never "not assessed"; at most five rows show, the rest are counted.
  *
  * Titles and numbers are case data (UNTRUSTED), returned as plain strings for the caller to
  * render as text nodes (#9). Read only (#3).
@@ -27,14 +28,25 @@ export interface RelatedItem {
   status: string | null;
   /** "Same user · same rule", "Linked by correlation". */
   relationWords: string;
+  /** The triage read resolved this case (its verdict, title and status are known). */
+  read: boolean;
 }
 
-/** The verdict classes the mix bar draws, in its order. */
-export const MIX_ORDER = ['TRUE_POSITIVE', 'NEEDS_HUMAN', 'FALSE_POSITIVE', 'NONE'] as const;
+/**
+ * The verdict classes the mix bar draws, in its order. `NOT_READ` is a case correlation
+ * linked whose verdict the Summary did not read (the triage read had not answered, failed,
+ * or it was past the five the read resolves): never counted as "not assessed".
+ */
+export const MIX_ORDER = ['TRUE_POSITIVE', 'NEEDS_HUMAN', 'FALSE_POSITIVE', 'NONE', 'NOT_READ'] as const;
 export type MixKey = (typeof MIX_ORDER)[number];
 
 export interface RelatedReading {
+  /** The rows shown: at most {@link RELATED_ROWS_MAX}, the cases read first. */
   items: RelatedItem[];
+  /** Related cases not shown as rows (on Evidence's Related cases). */
+  more: number;
+  /** Every related case the mix counts (the rows and the rest). */
+  total: number;
   mix: Array<{ key: MixKey; words: string; count: number }>;
   /** The mix bar's accessible name: the whole reading. */
   name: string;
@@ -45,7 +57,11 @@ const MIX_WORDS: Readonly<Record<MixKey, string>> = {
   NEEDS_HUMAN: 'needs human review',
   FALSE_POSITIVE: 'false positive',
   NONE: 'not assessed',
+  NOT_READ: 'not read',
 };
+
+/** At most this many related cases show as rows (the triage read resolves at most five). */
+export const RELATED_ROWS_MAX = 5;
 
 /** How a related case relates, in words: "Same user · same rule", "Linked by correlation". */
 export function relationshipWords(tokens: readonly TriageRelationship[], entityType: string | null | undefined): string {
@@ -61,7 +77,10 @@ export function relationshipWords(tokens: readonly TriageRelationship[], entityT
   return parts.join(' · ');
 }
 
-function mixKey(verdict: string | null): MixKey {
+/** The mix class of a row: its verdict, "not assessed", or "not read" for an id the read never resolved. */
+export function mixKey(item: Pick<RelatedItem, 'verdict' | 'read'>): MixKey {
+  if (!item.read) return 'NOT_READ';
+  const verdict = item.verdict;
   if (verdict === 'TRUE_POSITIVE' || verdict === 'FALSE_POSITIVE' || verdict === 'NEEDS_HUMAN') return verdict;
   return 'NONE';
 }
@@ -88,6 +107,7 @@ export function relatedReading(c: Case, related: readonly TriageRelatedCase[] | 
       verdictShort: verdict === 'NEEDS_HUMAN' ? 'Needs human' : verdict ? verdictWords(verdict) : 'Not assessed',
       status: r.status,
       relationWords: relationshipWords(r.relationship ?? [], entityType),
+      read: true,
     });
   }
   for (const rid of Array.isArray(c.related_case_ids) ? c.related_case_ids : []) {
@@ -102,15 +122,21 @@ export function relatedReading(c: Case, related: readonly TriageRelatedCase[] | 
       verdictShort: 'Not read',
       status: null,
       relationWords: 'Linked by correlation',
+      read: false,
     });
   }
   const counts = new Map<MixKey, number>();
-  for (const item of items) counts.set(mixKey(item.verdict), (counts.get(mixKey(item.verdict)) ?? 0) + 1);
+  for (const item of items) counts.set(mixKey(item), (counts.get(mixKey(item)) ?? 0) + 1);
   const mix = MIX_ORDER.filter((k) => counts.get(k)).map((key) => ({ key, words: MIX_WORDS[key], count: counts.get(key) ?? 0 }));
-  const name = items.length
-    ? `${items.length} related case${items.length === 1 ? '' : 's'}: ${mix.map((m) => `${m.count} ${m.words}`).join(', ')}.`
+  const total = items.length;
+  const shown = items.slice(0, RELATED_ROWS_MAX);
+  const more = total - shown.length;
+  const name = total
+    ? `${total} related case${total === 1 ? '' : 's'}: ${mix.map((m) => `${m.count} ${m.words}`).join(', ')}.${
+        more ? ` ${shown.length} listed; ${more} more on Evidence.` : ''
+      }`
     : 'No related case.';
-  return { items, mix, name };
+  return { items: shown, more, total, mix, name };
 }
 
 /** The verdict mix draws as a bar from this many related cases; fewer draw one dot per case. */

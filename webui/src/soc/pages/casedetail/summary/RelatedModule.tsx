@@ -9,11 +9,15 @@
  * (a hover card; it opens the case), the title and how it relates ("Same user · same
  * rule", "Linked by correlation"); a narrow module puts the relationship and status under
  * the title. The campaign is one chip in the module's caption, named by `campaignLabel`
- * (never an empty control). Never colour alone: every dot, segment and row has its words.
+ * (never an empty control). Never colour alone: every dot, segment and row has its words;
+ * a linked case whose verdict was not read is its own outlined class ("not read"), never
+ * counted as not assessed. At most five rows show; "+N more in Related cases" opens the
+ * rest on Evidence.
  *
  * SECURITY (#9): titles, numbers and the campaign's name are case data, rendered as text
  * nodes. Read only (#3).
  */
+import type * as React from 'react';
 import { Network } from 'lucide-react';
 
 import type { Case } from '@/lib/types';
@@ -24,15 +28,29 @@ import { semanticIcon } from '@/soc/components/palette';
 import type { Campaign } from '@/soc/pages/Campaigns.api';
 
 import { statusWords } from '../caseFacts';
-import { campaignLabel, MIX_BAR_AT, type MixKey, type RelatedItem, type RelatedReading } from './related-model';
-import { SummaryLink, SummaryModule } from './SummaryModule';
+import { HATCH_MUTED } from './parts';
+import { campaignLabel, MIX_BAR_AT, mixKey, type MixKey, type RelatedItem, type RelatedReading } from './related-model';
+import { QUIET_LINK, SummaryLink, SummaryModule } from './SummaryModule';
 
+/**
+ * Each class's mark, never colour alone (the counts are in words beside it): the three
+ * verdicts filled (each at 3:1 or more on the panel; the light warning fill is not, so
+ * needs-human takes its panel text step), "not assessed" hatched and "not read" an outline.
+ */
 const MIX_FILL: Record<MixKey, string> = {
   TRUE_POSITIVE: 'bg-critical',
-  NEEDS_HUMAN: 'bg-warning',
+  NEEDS_HUMAN: 'bg-warning-text',
   FALSE_POSITIVE: 'bg-info',
-  NONE: 'bg-muted-foreground/50',
+  NONE: 'border border-muted-foreground bg-transparent',
+  NOT_READ: 'border border-dashed border-muted-foreground bg-transparent',
 };
+
+/** The forced-colours marker of a class's mark (`parts.tsx`): a fill, a hatch, or none (an outline). */
+function mixMarks(key: MixKey): { fill?: string; hatch?: string; style?: React.CSSProperties } {
+  if (key === 'NONE') return { hatch: '', style: { backgroundImage: HATCH_MUTED } };
+  if (key === 'NOT_READ') return {};
+  return { fill: '' };
+}
 
 const VERDICT_INK: Record<string, string> = {
   TRUE_POSITIVE: 'text-critical-text',
@@ -51,9 +69,6 @@ function hoverCase(item: RelatedItem): Case {
   } as unknown as Case;
 }
 
-function mixKeyOf(verdict: string | null): MixKey {
-  return verdict === 'TRUE_POSITIVE' || verdict === 'FALSE_POSITIVE' || verdict === 'NEEDS_HUMAN' ? verdict : 'NONE';
-}
 
 /** The campaign as one chip: its label (never empty), its size, and it opens the campaigns page. */
 function CampaignChip({ campaign, onOpen }: { campaign: Campaign; onOpen?: () => void }) {
@@ -102,7 +117,7 @@ export interface RelatedModuleProps {
 }
 
 export function RelatedModule({ related, campaign = null, onOpenCase, onOpenCampaign, onOpenRelated, className }: RelatedModuleProps) {
-  const total = related.items.length;
+  const total = related.total;
   const bar = total >= MIX_BAR_AT;
   return (
     <SummaryModule
@@ -133,16 +148,39 @@ export function RelatedModule({ related, campaign = null, onOpenCase, onOpenCamp
                 data-testid="summary-related-mix"
                 data-mix="bar"
               >
-                {related.mix.map((m) => (
-                  <span key={m.key} aria-hidden className={cn('h-full', MIX_FILL[m.key])} style={{ flex: `${m.count} 1 0%` }} />
-                ))}
+                {related.mix.map((m) => {
+                  const marks = mixMarks(m.key);
+                  return (
+                    <span
+                      key={m.key}
+                      aria-hidden
+                      data-mix-key={m.key}
+                      data-summary-fill={marks.fill}
+                      data-summary-hatch={marks.hatch}
+                      className={cn('h-full rounded-[2px]', MIX_FILL[m.key])}
+                      style={{ flex: `${m.count} 1 0%`, ...marks.style }}
+                    />
+                  );
+                })}
               </div>
             ) : (
               // One dot per case: a unit chart for a handful, never a long bar of one colour.
               <div role="img" aria-label={related.name} data-summary-graphic="" className="flex items-center gap-1" data-testid="summary-related-mix" data-mix="dots">
-                {related.items.map((item) => (
-                  <span key={item.case_id} aria-hidden className={cn('size-2.5 rounded-full ring-1 ring-inset ring-border-strong', MIX_FILL[mixKeyOf(item.verdict)])} />
-                ))}
+                {related.items.map((item) => {
+                  const key = mixKey(item);
+                  const marks = mixMarks(key);
+                  return (
+                    <span
+                      key={item.case_id}
+                      aria-hidden
+                      data-mix-key={key}
+                      data-summary-fill={marks.fill}
+                      data-summary-hatch={marks.hatch}
+                      className={cn('size-2.5 rounded-full', MIX_FILL[key])}
+                      style={marks.style}
+                    />
+                  );
+                })}
               </div>
             )}
             <p className="text-xs tabular-nums text-muted-foreground" data-summary-value="count">
@@ -201,6 +239,17 @@ export function RelatedModule({ related, campaign = null, onOpenCase, onOpenCamp
               );
             })}
           </ul>
+        ) : null}
+        {related.more > 0 ? (
+          onOpenRelated ? (
+            <button type="button" onClick={onOpenRelated} className={cn(QUIET_LINK, 'mt-1 text-xs')} data-testid="summary-related-more">
+              <span data-summary-value="count">+{related.more.toLocaleString('en-US')} more in Related cases</span>
+            </button>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground" data-testid="summary-related-more">
+              <span data-summary-value="count">+{related.more.toLocaleString('en-US')} more in Related cases</span>
+            </p>
+          )
         ) : null}
       </div>
     </SummaryModule>

@@ -74,11 +74,12 @@ full reading and a visually hidden list):
    line while a run is queued or running), with no meter.
 2. *Risk composition.* The score as a large numeral in `RiskExplain`, its band word, and a 0 to 100
    track filled by five stacked segments, one per factor, each `value x weight / total_weight`
-   (the score is a weighted mean, so the segments add up to it), in five fixed chart colours with
-   a 2px gap between them. A ceiling tick at `max_risk_score` when auto-close is on for the
+   (the score is a weighted mean, so the segments add up to it), in five fixed chart colours, each
+   placed at the sum of the parts before it with a 2px separator inside it (section 12). A ceiling tick at `max_risk_score` when auto-close is on for the
    verdict. A legend lists every factor with its contribution, largest first; each label opens the
    factor's definition and this case's reason. "Mostly reputation" names the largest part. A case
-   scored before 0.2.0 (no recorded weights) shows one segment and "factors not recorded".
+   scored before 0.2.0 (no recorded weights) shows one segment, says the weights in force were
+   not recorded, and lists the stored factor values (section 12).
 3. *SLA clock.* The shown clock's phrase (the header's formatter) as the headline, then one bar per
    clock (response, resolution): elapsed against the target with a target tick; an overrun extends
    past the tick, hatched in the critical colour, and an overrun beyond four times the target is
@@ -104,7 +105,7 @@ technique ids and names) over a 15-tick position strip. Three or more: the full 
 cells, lit cells carrying their technique ids. "+N more" opens Threat context.
 
 **Activity** (source and code). Two lanes with their own scales, never one axis: the *detection
-window* (event ticks from the `/events` read, height and colour by severity, or a histogram past 60
+window* (event ticks from the `/events` read, height and colour by severity, or a histogram past 40
 events; without the read, a span bar from the first event to the first event plus the recorded
 span, labelled "at scoring") and the *case clock* (opened, decided, people's actions, attachments
 and the close or "now", from the case history). Between them "Xm to detect"; on the case clock
@@ -262,3 +263,55 @@ section is what shipped. The fixes, each tested:
 - **Screenshots** for the review were taken with the real fonts: the Vite dev server now allows
   the real folder a worktree's linked `node_modules` points to (`server.fs.allow`), where it had
   answered 403 for the Inter and JetBrains Mono files.
+
+## 12. Code and accessibility review fixes (as built)
+
+Two independent reviewers (code and accessibility) checked the integrated build against the seeded
+Demo and the code: 11 findings (4 majors, 7 minors), all confirmed and fixed. Where this section
+differs from the sections above, this section is what shipped.
+
+- **The risk fill ends at the score (SUM-R1).** The parts were laid out by flow with a 2px gap
+  between them, so each gap added 2px past the percentages: CASE-000045 (risk 29.1, ceiling 30)
+  drew its fill to 30.7% and crossed the ceiling tick. Each part now sits at the sum of the parts
+  before it (`RiskSegment.offset`), its width its contribution, and the separator is painted inside
+  the part (an inset shadow), so the fill ends at exactly the score.
+- **The detection window is honest about a sampled read (SUM-R2).** The events read returns the
+  first 50 members. When the case holds more, the lane's header says so ("500 events · first 50
+  shown"), the window runs to the later of the last event read and the last event at scoring, and
+  a read collapsed to one moment reads "500 events, the first at 06:33 UTC", never "500 events at
+  06:33". The histogram starts past 40 events (`TICK_MAX`), below the 50-row page, so it is
+  reachable.
+- **No stale events after a case switch (SUM-R3).** The events read is held with its case id; on
+  the render after a switch the new case reads "loading" until its own read answers.
+- **Related cases (SUM-R4).** A linked case the read did not resolve is "not read", its own outlined
+  class in the mix, never counted as "not assessed". At most five rows show; "+N more in Related
+  cases" opens the rest on Evidence.
+- **A case scored before 0.2.0 (SUM-R5)** says "The weights in force were not recorded, so the
+  parts cannot be drawn." and lists the five stored factor values (0 to 100), each in its own
+  explainer: the factors are on the case, only the weights are not.
+- **The Scope flow is a group, not an image (A11Y-1).** Its nodes hold Copy and Ask AI buttons, the
+  role and scope words and the reputation meter, which an image's presentational children hid
+  from Safari and Firefox screen readers (axe `nested-interactive`). The connector alone is the
+  image, named with the whole reading, each node's role, internal or external, and the primary IP's
+  reputation included. The accessibility spec now renders the flow.
+- **Forced colours (A11Y-2).** Windows High Contrast painted every fill as Canvas and dropped
+  gradients and ring outlines, so the meters, bars, ticks, done steps and the tactic strip
+  vanished, and done runbook cells read as empty ones. Each drawn part carries a marker
+  (`data-summary-fill`, `data-summary-hatch`, `data-summary-sep`) that the theme's forced-colours
+  block maps to system colours (CanvasText, Highlight, GrayText, Canvas), and a track draws a real
+  outline. The measurement script checks it (`--forced-colors`, A7).
+- **Contrast of the cues (A11Y-3).** Event ticks keep their full ink and show the source severity
+  by height only; a medium tick, a low reputation, a clock due soon and the needs-human share of
+  the related mix take the panel text step of a fill that is under 3:1 on a light panel. The
+  contrast gate now measures every fill the Summary uses as a cue (246 axes).
+- **Response labels (A11Y-4).** A phase name shows whole or as its short form ("Invest.",
+  "Recov."), never a lone letter or a cut word; when even the short form does not fit, the strip
+  draws one row per phase with the whole name first. A one-line key names the cell states the run
+  shows, and the not-applicable hatch is the full muted ink (3:1 or more).
+- **Headings (A11Y-5).** The Situation band has a visually hidden h3, and its instruments ("AI
+  verdict", "Risk score", "SLA") are h4s, so heading navigation reaches the band.
+- **Copy names (A11Y-6).** A Copy button names the role and the value it copies ("Copy host
+  vpn01"), so two hosts never share a name and no separator glyph is read aloud.
+- **Measurement**: A6 checks the risk fill ends at the shown score and never crosses the ceiling
+  tick at or below it; A7 (`--forced-colors`) checks every fill, hatch and track keeps a system
+  colour under forced colours.

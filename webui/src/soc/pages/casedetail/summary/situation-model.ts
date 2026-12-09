@@ -213,6 +213,19 @@ export interface RiskSegment {
   weight: number;
   /** Its part of the score: value x weight / total weight. */
   contribution: number;
+  /**
+   * Where the segment starts on the 0 to 100 track: the sum of the parts drawn before it.
+   * The bar is laid out by these offsets, never by flow with gaps, so the fill ends
+   * exactly at the score and a score under the ceiling never looks over it.
+   */
+  offset: number;
+}
+
+/** A factor's stored 0 to 100 value, for a case whose weights were not recorded. */
+export interface StoredFactor {
+  key: RiskFactorKey;
+  label: string;
+  value: number;
 }
 
 export interface RiskComposition {
@@ -225,6 +238,16 @@ export interface RiskComposition {
   segments: RiskSegment[];
   /** The weights were recorded at scoring, so the parts add up to the score. */
   recorded: boolean;
+  /**
+   * The five stored factor values (0 to 100) when the weights in force were NOT recorded:
+   * the factors are on the case, only how much each counted is unknown. Empty otherwise.
+   */
+  stored: StoredFactor[];
+  /**
+   * Why the parts are not drawn, as one sentence ("The weights in force were not recorded,
+   * so the parts cannot be drawn."), or empty when they are.
+   */
+  unrecorded: string;
   /** The risk ceiling of today's policy when auto-close is on for the verdict, else null. */
   ceiling: number | null;
   /** "Mostly reputation", "Led by volume and velocity", or empty. */
@@ -266,6 +289,27 @@ export function factorExplanation(
   };
 }
 
+/**
+ * A stored factor's explanation for a case whose weights were not recorded: the factor
+ * is on the case (0 to 100), how much it counted toward the score is not.
+ */
+export function storedFactorExplanation(f: StoredFactor, definition: string, reason: string): Explanation {
+  const display = contributionText(f.value);
+  return {
+    metric: 'risk_factor_stored',
+    title: `${f.label}, stored factor`,
+    value: f.value,
+    display,
+    summary: `${f.label}: stored factor ${display} of 100. The weight in force was not recorded, so its part of the score cannot be shown.`,
+    formula: 'stored factor (0 to 100)',
+    inputs: [{ key: 'factor', label: f.label, value: display, source: 'stored on the case' }],
+    steps: [],
+    provenance: 'not_recorded',
+    provenanceNote: 'This case was scored before the weights in force were recorded.',
+    caveats: [definition, reason].filter(Boolean),
+  };
+}
+
 function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -280,7 +324,8 @@ export function contributionText(n: number): string {
  * The risk score's composition. The score is a weighted mean of five 0 to 100 factors
  * (`engine/risk.py`), so each factor's part is `value x weight / total weight` and the parts
  * add up to the score. Only recorded weights are used: a case scored before the inputs were
- * recorded draws the total as one part, "factors not recorded", never today's weights.
+ * recorded draws the total as one part, never today's weights, and lists the five stored
+ * factor values (0 to 100) as plain values: the weights are what was not recorded.
  */
 export function riskComposition(
   c: Case,
@@ -308,12 +353,26 @@ export function riskComposition(
         complete = false;
         break;
       }
-      segments.push({ key, label: RISK_FACTOR_LABELS[key], value, weight, contribution: (value * weight) / denominator });
+      segments.push({ key, label: RISK_FACTOR_LABELS[key], value, weight, contribution: (value * weight) / denominator, offset: 0 });
     }
     if (!complete) segments.length = 0;
   }
   segments.sort((a, b) => b.contribution - a.contribution || FACTOR_ORDER.indexOf(a.key) - FACTOR_ORDER.indexOf(b.key));
+  let cumulative = 0;
+  for (const s of segments) {
+    s.offset = cumulative;
+    cumulative += s.contribution;
+  }
   const recorded = segments.length === FACTOR_ORDER.length;
+  // Without the weights the parts cannot be drawn, but the factor values are still on the
+  // case: they stay readable as plain values (the inspector no longer lists them, D3).
+  const storedFactors: StoredFactor[] = [];
+  if (!recorded && stored) {
+    for (const key of FACTOR_ORDER) {
+      const value = finite(stored[key]);
+      if (value !== null) storedFactors.push({ key, label: RISK_FACTOR_LABELS[key], value: Math.max(0, Math.min(100, value)) });
+    }
+  }
   const sum = segments.reduce((t, s) => t + s.contribution, 0);
   let lead = '';
   if (recorded && sum > 0) {
@@ -324,15 +383,27 @@ export function riskComposition(
   } else if (recorded) {
     lead = 'No factor added to the score';
   }
+  // What is missing: the weights (a case scored before 0.2.0), or a factor itself.
+  const unrecorded = recorded
+    ? ''
+    : inputs
+      ? 'A factor was not recorded, so the parts cannot be drawn.'
+      : storedFactors.length
+        ? 'The weights in force were not recorded, so the parts cannot be drawn.'
+        : 'The factors were not recorded.';
   const parts = recorded
     ? segments.map((s) => `${s.label.toLowerCase()} ${contributionText(s.contribution)}`).join(', ')
-    : 'factors not recorded';
+    : `${unrecorded.slice(0, 1).toLowerCase()}${unrecorded.slice(1, -1)}${
+        storedFactors.length
+          ? `; stored factors, 0 to 100: ${storedFactors.map((f) => `${f.label.toLowerCase()} ${contributionText(f.value)}`).join(', ')}`
+          : ''
+      }`;
   const ceilingWords = ceiling !== null ? ` Today's auto-close ceiling is ${trim(ceiling)}.` : '';
   const name =
     shown !== null
       ? `Risk ${shown} out of 100${band ? `, ${band}` : ''}: ${parts}.${ceilingWords}`
       : 'No risk score recorded.';
-  return { score, shown, band, segments: recorded ? segments : [], recorded, ceiling, lead, denominator, name };
+  return { score, shown, band, segments: recorded ? segments : [], recorded, stored: storedFactors, unrecorded, ceiling, lead, denominator, name };
 }
 
 /* ---------------------------------------------------------------- the SLA -- */

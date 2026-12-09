@@ -771,7 +771,9 @@ investigation error as notices above the grid, then:
 
 - **Situation** (a band, the row at every width, before the AI summary: D5): three
   instruments side by side from a 48rem band; from 34rem the verdict and the risk side by
-  side with the SLA under them. *AI verdict*: the verdict word with its icon, the
+  side with the SLA under them. The band has no visible title: a visually hidden `h3`
+  "Situation" names it, and each instrument's label is an `h4`, so heading navigation
+  reaches it like every other module. *AI verdict*: the verdict word with its icon, the
   confidence as the band's large figure inside the decision explainer, a gate meter (the
   confidence as a solid fill and a dot on a 0 to 100 track at most 28rem long, the
   auto-close bar of today's policy as a labelled tick, the part past the confidence
@@ -787,17 +789,26 @@ investigation error as notices above the grid, then:
   stacked bar of the recorded factors (each segment its contribution to the score, its
   value times its weight over the weights in force, coloured from the chart ramp and
   never told by colour alone: the legend names each factor with its points, each in its
-  own explainer), the auto-close ceiling as a tick, and one lead line ("Mostly
-  reputation", "Led by volume and velocity"); a case scored before the inputs were
-  recorded says "The factors were not recorded when this case was scored." and draws the
-  score alone. *SLA* (only under an enabled SLA policy): the server's SLA reading as a
+  own explainer), each part placed at the sum of the parts before it with its separator
+  painted inside it, so the fill ends exactly at the score and a score under the ceiling
+  never crosses its tick, the auto-close ceiling as a tick, and one lead line ("Mostly
+  reputation", "Led by volume and velocity"); a case scored before the weights were
+  recorded says "The weights in force were not recorded, so the parts cannot be drawn.",
+  draws the score alone and lists the five stored factor values (0 to 100), each in its
+  own explainer. *SLA* (only under an enabled SLA policy): the server's SLA reading as a
   headline and one row per clock (response, resolve), each a bar of the time used against
   its target, broken past four times the target so an overrun never flattens the rest,
   with its words ("Met in 10m of 2h", "1h 53m left of 2h", "Overdue by 42h") in an
   explainer. Every track (gate, risk, SLA, the case clock, the Scope bars) is the muted
   fill with a 1px `--border-strong` outline, 3:1 against the panel in both themes (the
   contrast gate's "Summary track outline" pair), so an empty track never disappears; a
-  threshold tick's 11px label keeps 4px clear of the next line.
+  threshold tick's 11px label keeps 4px clear of the next line. Every fill the graphics use
+  as a cue is 3:1 against the panel in both themes (the contrast gate's "Summary graphic"
+  fills): where the light theme's own fill is under it (medium, warning) the graphic takes
+  that colour's panel text step. Under forced colours every drawn part keeps a system
+  colour (a fill CanvasText, Highlight or GrayText, a hatch its stripes, a separator
+  Canvas) through its `data-summary-fill`, `data-summary-hatch` or `data-summary-sep`
+  marker, and a track draws a real outline in place of its ring.
 - **AI summary** (ai, two columns at three with the Response beside it, else the row: the
   model's own reading in at most three sentences at 16px medium, clamped to five lines;
   the recommended action as one pill, "Recommended action: ...", while the case is open,
@@ -811,11 +822,14 @@ investigation error as notices above the grid, then:
   "Summary", untagged, with its system summary; a queued or running run adds one muted line
   in the queue's words).
 - **Response** (the runbook run as a phase strip: one cell per step in phase order, every
-  cell the same width, done, skipped, waiting or current, the steps not yet done outlined
-  at 3:1, grouped by phase with the phase's name at 12px under its group, shortened
-  ("Invest.", "Rec.") with the whole name as its title when the group is narrow, bars when
-  the run has more than 30 steps; the runbook's name as one muted line; the next required
-  step on an open case with "Open step"; its link reads "Open runbook").
+  cell the same width, done, skipped (hatched in the full muted ink, 3:1), waiting or
+  current, the steps not yet done outlined at 3:1, grouped by phase with the phase's name
+  at 12px under its group, or its short form ("Invest.", "Recov.") with the whole name as
+  its title when the group is narrow, never a lone letter or a cut word; when even the
+  short form does not fit (a one-step phase on a phone), one row per phase with the whole
+  name first; a one-line key of the cell states the run shows; bars when the run has more
+  than 30 steps; the runbook's name as one muted line; the next required step on an open
+  case with "Open step"; its link reads "Open runbook").
 - **Attack chain** (ai: the MITRE techniques from the triage read on the ATT&CK tactics in
   kill-chain order, `lib/attack-tactics.ts`. The reading counts TECHNIQUES, never tactics:
   ATT&CK files one technique under several tactics, so each technique is drawn once, at
@@ -828,8 +842,11 @@ investigation error as notices above the grid, then:
   wider one stands each chip over its home tactic. "+N more" opens Threat context).
 - **Activity** (two lanes with their own scales, so a ten-minute burst beside a four-day
   hold reads correctly: the *detection window*, the case's events as ticks, or a 24-bucket
-  histogram past 60 events, coloured by the case's severity band, with its span as a
-  bracket under the axis ("span 9m") and the first and last time, or without the events
+  histogram past 40 events, coloured by the case's severity band at full ink (a higher
+  source severity is a taller tick, never a fainter one), with its span as a
+  bracket under the axis ("span 9m") and the first and last time; when the case holds more
+  events than the read returned, the header says so ("500 events · first 50 shown") and
+  the window runs to the last event at scoring when that is later; or without the events
   read a muted span band with severity caps "at scoring"; fewer than two distinct times
   draw one point and words ("1 event at 21:19 UTC"), never an empty axis; the trigger reads
   "source severity 90" (the source's scale, not the case's band). A dashed connector runs
@@ -848,7 +865,9 @@ investigation error as notices above the grid, then:
   holds `sources:read`), a small flow from the events' sources (source IPs, else users; a
   user case starts at the user) to their targets (destinations, else hosts), each node a
   value with its role words, Internal or External, Copy and Ask AI, one connector with the
-  events between them; then the other values the events name. When every value is in
+  events between them; then the other values the events name. The flow is a group, never
+  an image (its nodes hold buttons); the connector is its graphic, named with the whole
+  reading. Each Copy button names the role and the value it copies ("Copy host vpn01"). When every value is in
   every event the caption says it once ("Each value in all 9 events read") and no bar is
   drawn; bars show only when the counts differ, beside the value in a wide module and
   under it in a narrow one, so a value is never cut to make room. The primary IP carries
@@ -856,10 +875,12 @@ investigation error as notices above the grid, then:
   scoring"), never a fresh lookup. Without the read, the primary entity and the rule's
   values with one muted line saying why ("The events need access to read sources. Showing
   what the case recorded.")).
-- **Related cases** (code: the triage read's `related` cases, at most five, with one dot
-  per case up to three and a verdict mix bar from four, their counts in words, and one row
-  each with its number (a hover card), title, short verdict and the relationship in words
-  ("Same IP · linked by correlation", "Same user"), under the title in a narrow module.
+- **Related cases** (code: the triage read's `related` cases, with one dot per case up to
+  three and a verdict mix bar from four, their counts in words, and one row each, at most
+  five, with its number (a hover card), title, short verdict and the relationship in words
+  ("Same IP · linked by correlation", "Same user"), under the title in a narrow module; a
+  linked case the read did not resolve is "not read", its own outlined class, never "not
+  assessed"; "+N more in Related cases" opens the rest on Evidence.
   The campaign the case belongs to is one chip above them, named by its name or, without
   one, by what ties it together ("Campaign of 2 cases: user vpatel, T1566 and T1078"),
   never an unnamed control; the link reads "All related").

@@ -25,26 +25,41 @@ function validPage(value: unknown): CaseEventsPage | null {
   return page as CaseEventsPage;
 }
 
-/** The events read for `caseId` (`enabled`: the viewer holds `sources:read`). */
+/** A read held with the case it belongs to, so it is never shown beside another case. */
+interface HeldRead {
+  caseId: string;
+  read: EventsReadState;
+}
+
+const OFF: EventsReadState = { status: 'off', reason: 'no_access' };
+const LOADING: EventsReadState = { status: 'loading' };
+
+/**
+ * The events read for `caseId` (`enabled`: the viewer holds `sources:read`).
+ *
+ * The read is held with its case id: on the first render after a case switch (before the
+ * effect runs) the previous case's rows are never returned; the new case reads "loading"
+ * until its own read answers, so the Summary never draws one case's events beside another
+ * case's times.
+ */
 export function useSummaryEvents(caseId: string, enabled: boolean, memberCount: number): EventsReadState {
-  const [state, setState] = React.useState<EventsReadState>(() =>
-    enabled ? { status: 'loading' } : { status: 'off', reason: 'no_access' },
-  );
+  const [held, setHeld] = React.useState<HeldRead>(() => ({ caseId, read: enabled ? LOADING : OFF }));
 
   React.useEffect(() => {
+    const hold = (read: EventsReadState) => setHeld({ caseId, read });
     if (!enabled || !caseId) {
-      setState({ status: 'off', reason: 'no_access' });
+      hold(OFF);
       return undefined;
     }
     const controller = new AbortController();
     let live = true;
-    setState({ status: 'loading' });
+    hold(LOADING);
     let pending: Promise<CaseEventsPage>;
     try {
-      pending = getCaseEvents(caseId, { limit: CASE_EVENTS_PAGE, signal: controller.signal });
+      pending = Promise.resolve(getCaseEvents(caseId, { limit: CASE_EVENTS_PAGE, signal: controller.signal }));
     } catch {
       // A client that cannot even start the read: the Summary draws without the events.
-      setState({ status: 'failed' });
+      hold({ status: 'failed' });
       return () => controller.abort();
     }
     pending
@@ -52,17 +67,17 @@ export function useSummaryEvents(caseId: string, enabled: boolean, memberCount: 
         if (!live) return;
         const page = validPage(response);
         if (!page) {
-          setState({ status: 'failed' });
+          hold({ status: 'failed' });
           return;
         }
         if (!page.available || !page.rows.length) {
-          setState({ status: 'unavailable', reason: page.reason || 'source_unavailable' });
+          hold({ status: 'unavailable', reason: page.reason || 'source_unavailable' });
           return;
         }
-        setState({ status: 'ready', rows: page.rows, expected: page.expected || page.rows.length, truncated: Boolean(page.truncated) });
+        hold({ status: 'ready', rows: page.rows, expected: page.expected || page.rows.length, truncated: Boolean(page.truncated) });
       })
       .catch(() => {
-        if (live) setState({ status: 'failed' });
+        if (live) hold({ status: 'failed' });
       });
     return () => {
       live = false;
@@ -70,5 +85,8 @@ export function useSummaryEvents(caseId: string, enabled: boolean, memberCount: 
     };
   }, [caseId, enabled, memberCount]);
 
-  return state;
+  if (!enabled) return OFF;
+  // A read held for another case (the render before this case's effect) is never shown.
+  if (held.caseId !== caseId) return LOADING;
+  return held.read;
 }

@@ -62,6 +62,8 @@ function Tick({ cell }: { cell: ChainCell }) {
     <span
       title={cell.tactic}
       data-cell-state={cell.state}
+      // Forced colours: a home tactic keeps the system highlight, the rail grey (`parts.tsx`).
+      data-summary-fill={cell.state === 'home' ? 'accent' : cell.state === 'also' ? undefined : 'muted'}
       className={cn(
         'self-center rounded-full',
         cell.state === 'home'

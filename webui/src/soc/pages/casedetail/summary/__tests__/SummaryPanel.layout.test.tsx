@@ -6,7 +6,7 @@
  *   - DOM order is the fixed module order; the Situation band takes the row; at three
  *     columns the Response sits beside the AI summary, a compact Attack chain stacks over
  *     the Scope beside a two-row Activity, and no absence leaves a hole.
- *   - Module titles are `h3` (the band is a region named "Situation"); the modules are the
+ *   - Module titles are `h3` (the band's is visually hidden, over h4 instruments); the modules are the
  *     design system's Panel, never a Card; no chart library.
  *   - Every number on the Summary is a raw count, a recorded time, the time between two
  *     recorded times, an id, quoted data, a threshold of today's policy or a hidden list
@@ -151,17 +151,23 @@ describe('the Summary grid', () => {
     expect(classOf('ai-summary')).toContain('@[64rem]/summary:col-span-3');
   });
 
-  it('titles every module but the band with an h3 on the panel surface', () => {
+  it('titles every module with an h3 on the panel surface; the band\'s is visually hidden, its instruments h4', () => {
     renderSummary();
     for (const module of document.querySelectorAll('[data-summary-module]')) {
       expect(module.tagName).toBe('SECTION');
       expect(module).toHaveClass('surface-panel');
-      expect(module.querySelector('h2, h4')).toBeNull();
+      expect(module.querySelector('h2')).toBeNull();
+      const h3 = module.querySelector('h3');
+      expect(h3).not.toBeNull();
+      expect(module).toHaveAttribute('aria-labelledby', h3?.id);
       if (module.getAttribute('data-summary-module') === 'situation') {
-        expect(module).toHaveAttribute('aria-label', 'Situation');
-        expect(module.querySelector('h3')).toBeNull();
+        // Heading navigation reaches the band (A11Y-5): a hidden h3, then one h4 per instrument.
+        expect(h3).toHaveTextContent('Situation');
+        expect(h3).toHaveClass('sr-only');
+        // (No SLA policy in this fixture, so no SLA instrument.)
+        expect(Array.from(module.querySelectorAll('h4')).map((h) => h.textContent)).toEqual(['AI verdict', 'Risk score']);
       } else {
-        expect(module.querySelector('h3')).not.toBeNull();
+        expect(module.querySelector('h4')).toBeNull();
       }
     }
   });
@@ -185,6 +191,30 @@ describe('the Summary source', () => {
     const text = files.map((name) => readFileSync(path.join(DIR, name), 'utf8')).join('\n');
     expect(text).not.toMatch(/threatContext\(|\/threat-context/);
     expect(text).toMatch(/getCaseEvents\(/);
+  });
+
+  it('keeps every graphic under forced colours: fills, hatches and separators map to system colours (A11Y-2)', () => {
+    const css = readFileSync(path.resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
+    const start = css.indexOf("the case Summary's graphics under forced colours");
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(css.indexOf('@media (forced-colors: active)', start));
+    expect(block).toMatch(/\[data-summary-fill\] \{\s*forced-color-adjust: none;\s*background-color: CanvasText !important;/);
+    expect(block).toMatch(/\[data-summary-fill='accent'\] \{\s*background-color: Highlight !important;/);
+    expect(block).toMatch(/\[data-summary-fill='muted'\] \{\s*background-color: GrayText !important;/);
+    // Text inside a marked part (a threshold label) goes back to the system's colours.
+    expect(block).toMatch(/\[data-summary-fill\] > :not\(\[data-summary-fill\]\) \{\s*forced-color-adjust: auto;/);
+    expect(block).toMatch(/\[data-summary-hatch\] \{[^}]*repeating-linear-gradient\(135deg, GrayText/);
+    expect(block).toMatch(/\[data-summary-sep\] \{\s*box-shadow: inset 2px 0 0 Canvas !important;/);
+    // A track's ring is a box shadow: forced colours draw a real outline instead.
+    const parts = readFileSync(path.join(DIR, 'parts.tsx'), 'utf8');
+    expect(parts).toMatch(/export const TRACK =\s*'[^']*forced-colors:outline forced-colors:outline-1/);
+    // Every file that draws a fill by token marks it: no Summary graphic is left to Canvas.
+    for (const name of files.filter((n) => n.endsWith('.tsx'))) {
+      const text = readFileSync(path.join(DIR, name), 'utf8');
+      if (/role="img"/.test(text) && /\bbg-(primary|success|critical|high|chart-\d)\b/.test(text)) {
+        expect(text, name).toMatch(/data-summary-fill/);
+      }
+    }
   });
 });
 

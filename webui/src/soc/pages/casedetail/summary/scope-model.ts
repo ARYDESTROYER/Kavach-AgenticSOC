@@ -186,6 +186,22 @@ function roleWords(role: ScopeRole, primary: boolean): string {
   return primary ? `Primary · ${inSentence(ROLE_WORDS[role])}` : ROLE_WORDS[role];
 }
 
+/** A value longer than this is cut in a Copy button's name (the button copies all of it). */
+const COPY_NAME_MAX = 80;
+
+/**
+ * A Copy button's accessible name: the role (a row's role words) and the value it copies ("Copy source IP
+ * 10.20.30.136", "Copy host vpn01"), so two values of one role never share a name (WCAG
+ * 2.4.6) and no separator glyph is read aloud. The value is UNTRUSTED data the caller puts
+ * in an attribute, which React escapes (#9).
+ */
+export function copyLabel(roleWordsText: string, value: string): string {
+  const shown = value.length > COPY_NAME_MAX ? `${value.slice(0, COPY_NAME_MAX)}...` : value;
+  // "Primary · source IP" names the role "source IP"; the primary mark is on the row.
+  const role = inSentence(roleWordsText.replace(/^Primary · /, '').trim() || 'value');
+  return `Copy ${role} ${shown}`;
+}
+
 /** The tier of a recorded 0 to 100 reputation (100 is the worst). */
 function reputationTier(value: number): ScopeReputation['tier'] {
   if (value >= 75) return 'malicious';
@@ -238,8 +254,25 @@ function flowEnds(
   };
 }
 
+/**
+ * A flow node in words: its value, then its role, where it sits and the primary IP's
+ * recorded reputation ("vpn01 (host, internal)", "192.0.2.176 (primary source IP,
+ * external, reputation malicious at scoring)").
+ */
+function nodeWords(n: ScopeFlowNode | undefined, reputation: ScopeReputation | null): string {
+  if (!n) return '';
+  const role = n.roleWords.replace(/^Primary · /, 'primary ');
+  const facts = [inSentence(role), n.scope ? n.scope.toLowerCase() : ''];
+  if (n.primary && reputation) facts.push(`reputation ${reputation.words.toLowerCase().replace(',', '')}`);
+  return `${n.value} (${facts.filter(Boolean).join(', ')})`;
+}
+
 /** Who touched what over the events read, or null when no event names both ends. */
-function scopeFlow(rows: readonly CaseEventRow[], primary: { type: string; value: string } | null): ScopeFlow | null {
+function scopeFlow(
+  rows: readonly CaseEventRow[],
+  primary: { type: string; value: string } | null,
+  reputation: ScopeReputation | null = null,
+): ScopeFlow | null {
   const nodes = new Map<string, ScopeFlowNode>();
   const edges = new Map<string, ScopeFlowEdge>();
   const node = (role: ScopeRole, value: string): ScopeFlowNode => {
@@ -273,7 +306,9 @@ function scopeFlow(rows: readonly CaseEventRow[], primary: { type: string; value
   const shown = new Set([...from, ...to].map((n) => n.key));
   const kept = [...edges.values()].filter((e) => shown.has(e.from) && shown.has(e.to)).sort((x, y) => y.count - x.count);
   const more = edges.size - kept.length;
-  const label = (key: string) => nodes.get(key)?.value ?? '';
+  // The whole reading, the role, the scope (internal or external) and the primary IP's
+  // recorded reputation included, so nothing the nodes show is lost to a screen reader.
+  const label = (key: string) => nodeWords(nodes.get(key), reputation);
   const name = `Who touched what, over the events read: ${kept
     .map((e) => `${label(e.from)} to ${label(e.to)}, ${e.count.toLocaleString('en-US')} event${e.count === 1 ? '' : 's'}`)
     .join('; ')}${more ? `; ${more.toLocaleString('en-US')} more pair${more === 1 ? '' : 's'} on Entities` : ''}.`;
@@ -338,7 +373,8 @@ export function scopeReading(c: Case, read: EventsReadState | null | undefined):
         roleWords: `Primary · ${primary.type ? inSentence(entityTypeLabel(primary.type)) : 'entity'}`,
       });
     }
-    const flow = scopeFlow(read.rows, primary);
+    const reputation = scopeReputation(c);
+    const flow = scopeFlow(read.rows, primary, reputation);
     const inFlow = new Set(flow ? [...flow.from, ...flow.to].map((n) => n.key) : []);
     const rest = all.filter((r) => !inFlow.has(r.key));
     const rows = rest.slice(0, SCOPE_MAX);
@@ -346,7 +382,7 @@ export function scopeReading(c: Case, read: EventsReadState | null | undefined):
     const counted = [...all.filter((r) => r.count !== null).map((r) => r.count as number), ...(flow ? [...flow.from, ...flow.to].map((n) => n.count) : [])];
     return {
       flow,
-      reputation: scopeReputation(c),
+      reputation,
       uniform: counted.length > 0 && counted.every((n) => n === total),
       rows,
       more: Math.max(0, rest.length - rows.length),

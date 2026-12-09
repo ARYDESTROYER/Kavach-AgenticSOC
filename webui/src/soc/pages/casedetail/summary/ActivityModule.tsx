@@ -4,11 +4,14 @@
  * events and a four-day hold both read correctly, joined by a connector.
  *
  *   DETECTION WINDOW  the events behind the case on their own time axis: one tick per event
- *                     from the lazy events read (taller and darker for a higher source
- *                     severity among the case's own events), a histogram past 60 events, or
+ *                     from the lazy events read (taller for a higher source severity among
+ *                     the case's own events), a histogram past 40 events, or
  *                     without the read a muted span bar with severity caps from the first
  *                     event to the first event plus the span recorded at scoring ("at
- *                     scoring"); a bracket under the axis carries the span. Fewer than two
+ *                     scoring"); a bracket under the axis carries the span. When the case
+ *                     holds more events than the read returned, the ticks are the first
+ *                     page and the header says so ("500 events · first 50 shown"), and the
+ *                     window runs to the last event at scoring when that is later. Fewer than two
  *                     distinct times draw one point and words ("1 event at 21:19 UTC"),
  *                     never an empty axis;
  *   CONNECTOR         from the window's end to the case's opening: "16m to detect";
@@ -54,11 +57,15 @@ import { detectionLead } from './model';
 import { HATCH_CRITICAL, SrList, TRACK } from './parts';
 import { QUIET_LINK, SummaryLink, SummaryModule } from './SummaryModule';
 
-/** The tick ink for the case's severity band (the severity axis, `SEVERITY_COLOR`). */
+/**
+ * The tick ink for the case's severity band (the severity axis, `SEVERITY_COLOR`), each at
+ * 3:1 or more on the panel in both themes (the contrast gate's Summary fills): the light
+ * theme's medium fill is under it, so medium ticks take its panel text step.
+ */
 const SEVERITY_FILL: Record<string, string> = {
   critical: 'bg-critical',
   high: 'bg-high',
-  medium: 'bg-medium',
+  medium: 'bg-medium-text',
   low: 'bg-low',
   info: 'bg-info',
 };
@@ -95,6 +102,12 @@ function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: st
         </p>
         <p className="min-w-0 text-xs text-foreground tabular-nums" data-summary-value="count">
           {lane.form === 'axis' && lane.count ? `${lane.count.toLocaleString('en-US')} event${lane.count === 1 ? '' : 's'}` : ''}
+          {lane.form === 'axis' && lane.sampleWords ? (
+            // The ticks are the first page read, never the whole window: said where it shows.
+            <span className="text-muted-foreground" data-testid="summary-detection-sample">
+              {` · ${lane.sampleWords}`}
+            </span>
+          ) : null}
           {lead ? (
             <span className="text-muted-foreground" data-summary-value="quoted">
               {lane.form === 'axis' && lane.count ? ' · ' : ''}
@@ -111,7 +124,7 @@ function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: st
           data-testid="summary-detection-graphic"
           className="mt-2 flex min-w-0 items-center gap-2"
         >
-          <span aria-hidden className={cn('ml-1.5 size-3 shrink-0 rounded-full ring-2 ring-panel', fill)} data-tick="" />
+          <span aria-hidden className={cn('ml-1.5 size-3 shrink-0 rounded-full ring-2 ring-panel', fill)} data-tick="" data-summary-fill="" />
           <span className="min-w-0 text-sm text-foreground tabular-nums" data-summary-value="count">
             {lane.pointWords}
           </span>
@@ -126,15 +139,18 @@ function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: st
             // Ticks and bars need their height; the span recorded at scoring is one band.
             className={cn('relative mt-2 w-full', lane.ticks || lane.buckets ? 'h-12' : 'h-5')}
           >
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-strong" />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-strong" data-summary-fill="muted" />
             {lane.ticks
               ? lane.ticks.map((t) => (
+                  // A higher source severity is a taller tick, never a fainter one: every
+                  // tick keeps its full ink (3:1 or more on the panel, WCAG 1.4.11).
                   <span
                     key={t.key}
                     aria-hidden
                     data-tick=""
+                    data-summary-fill=""
                     className={cn('absolute bottom-0 w-0.5 rounded-t-sm', fill)}
-                    style={{ left: `calc(${t.at * 100}% - 1px)`, height: `${Math.round(14 + 32 * t.weight)}px`, opacity: 0.45 + 0.55 * t.weight }}
+                    style={{ left: `calc(${t.at * 100}% - 1px)`, height: `${Math.round(14 + 32 * t.weight)}px` }}
                   />
                 ))
               : lane.buckets
@@ -143,21 +159,21 @@ function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: st
                       key={b.key}
                       aria-hidden
                       data-bucket=""
+                      data-summary-fill=""
                       className={cn('absolute bottom-0 rounded-t-sm', fill)}
                       style={{
                         left: `${(i / lane.buckets!.length) * 100}%`,
                         width: `calc(${100 / lane.buckets!.length}% - 2px)`,
                         height: `${b.count ? Math.max(3, Math.round(46 * b.height)) : 0}px`,
-                        opacity: 0.45 + 0.55 * b.weight,
                       }}
                     />
                   ))
                 : start !== null ? (
                     // At scoring: a muted span with the severity as its caps, not an alarm bar.
                     <span aria-hidden data-span={lane.endSource} className="absolute inset-x-0 bottom-1 flex h-2.5 items-stretch">
-                      <span className={cn('w-1.5 shrink-0 rounded-l-full', fill)} />
-                      <span className="flex-1 bg-border-strong/70" />
-                      <span className={cn('w-1.5 shrink-0 rounded-r-full', fill)} />
+                      <span className={cn('w-1.5 shrink-0 rounded-l-full', fill)} data-summary-fill="" />
+                      <span className="flex-1 bg-border-strong" data-summary-fill="muted" />
+                      <span className={cn('w-1.5 shrink-0 rounded-r-full', fill)} data-summary-fill="" />
                     </span>
                   ) : null}
           </div>
@@ -307,6 +323,7 @@ function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
               <span
                 aria-hidden
                 data-testid="summary-clock-overdue"
+                data-summary-hatch="critical"
                 className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-r-full"
                 style={{ left: onLane(lane.overdueFrom), right: 0, backgroundImage: HATCH_CRITICAL }}
               />
@@ -316,12 +333,13 @@ function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
                 key={d.key}
                 aria-hidden
                 data-due={d.key}
+                data-summary-fill=""
                 className={cn('absolute top-1 bottom-1 w-0.5 -translate-x-1/2 rounded-full', d.missed ? 'bg-critical' : 'bg-foreground/70')}
                 style={{ left: onLane(d.at) }}
               />
             ))}
             {lane.open ? (
-              <span aria-hidden className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: onLane(1) }} title="now" />
+              <span aria-hidden data-summary-fill="" className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: onLane(1) }} title="now" />
             ) : null}
             {clusters.map((cluster) => (
               <span

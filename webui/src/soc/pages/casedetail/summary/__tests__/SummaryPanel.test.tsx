@@ -20,11 +20,37 @@ import type { SlaReadingWire } from '@/lib/explain/sla';
 import type { Case, CaseRationale, InvestigationView } from '@/lib/types';
 import type { RunbookRun } from '@/lib/types-runbooks';
 
+import { getCaseEvents } from '@/lib/api-case-records';
+
 import { REVIEW_BAND_TEXT } from '../../review/review-plan';
 import { RECOMMENDED_ACTION_LABEL, aiRunLine } from '../AiSummaryModule';
 import { SummaryPanel } from '../SummaryPanel';
 
 expect.extend(toHaveNoViolations);
+
+// The Summary's own events read (D2): answered per test; never called without `canReadEvents`.
+vi.mock('@/lib/api-case-records', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-case-records')>()),
+  getCaseEvents: vi.fn(),
+}));
+const getCaseEventsMock = vi.mocked(getCaseEvents);
+
+/** An events page for case c1: pnair's sign-ins on two VPN hosts from two addresses. */
+const EVENTS = {
+  case_id: 'c1',
+  available: true,
+  reason: null,
+  returned: 3,
+  expected: 3,
+  truncated: false,
+  limit: 50,
+  next_cursor: null,
+  rows: [
+    { id: 'e1', ts: '2026-11-03T08:05:00Z', source_ip: '10.0.0.5', user: 'pnair', host: 'vpn01', severity: 70 },
+    { id: 'e2', ts: '2026-11-03T08:06:00Z', source_ip: '10.0.0.5', user: 'pnair', host: 'vpn02', severity: 70 },
+    { id: 'e3', ts: '2026-11-03T08:07:00Z', source_ip: '10.0.0.6', user: 'pnair', host: 'vpn01', severity: 40 },
+  ],
+};
 
 function render(ui: ReactElement) {
   return testingRender(<TooltipProvider>{ui}</TooltipProvider>);
@@ -553,6 +579,7 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
   });
 
   it('has no automated accessibility violations, in the light and the dark theme', async () => {
+    getCaseEventsMock.mockResolvedValue(EVENTS as never);
     for (const theme of ['light', 'dark']) {
       document.documentElement.setAttribute('data-theme', theme);
       const { container, unmount } = renderSummary(CASE, {
@@ -570,10 +597,156 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
         },
         triageRelated: [{ case_id: 'c2', case_number: 'CASE-2', title: 't', verdict: 'TRUE_POSITIVE', status: 'closed', created_at: null, relationship: ['same_entity'] }],
         aiRun: run('running'),
+        // The events read, so the Scope's flow (with its Copy and Ask AI buttons) and the
+        // detection ticks are measured too (A11Y-1: the flow was an image around buttons).
+        canReadEvents: true,
       });
+      await screen.findByTestId('summary-scope-flow');
+      // The detection lane's ticks are drawn from the read as well.
+      expect(screen.getByTestId('summary-detection-lane')).toHaveAttribute('data-lane-source', 'events');
       expect(await axe(container)).toHaveNoViolations();
       unmount();
     }
     document.documentElement.removeAttribute('data-theme');
+  });
+
+  it('draws the Scope flow as a group whose buttons a screen reader reaches, the connector the image (A11Y-1)', async () => {
+    getCaseEventsMock.mockResolvedValue(EVENTS as never);
+    renderSummary({ ...CASE, entity: { type: 'ip', value: '10.0.0.5' } } as unknown as Case, { canReadEvents: true });
+    const flow = await screen.findByTestId('summary-scope-flow');
+    expect(flow).toHaveAttribute('role', 'group');
+    expect(flow).toHaveAccessibleName('Who touched what');
+    expect(flow).not.toHaveAttribute('data-summary-graphic');
+    // No image holds a button: every button in the flow is outside any role="img".
+    for (const button of within(flow).getAllByRole('button')) expect(button.closest('[role="img"]')).toBeNull();
+    const connector = within(flow).getByTestId('summary-scope-connector');
+    expect(connector).toHaveAttribute('role', 'img');
+    expect(connector).toHaveAttribute('data-summary-graphic');
+    // The connector's name is the whole reading, with each node's role and scope.
+    expect(connector).toHaveAccessibleName(
+      'Who touched what, over the events read: 10.0.0.5 (primary source IP, internal) to vpn01 (host, internal), 1 event; 10.0.0.5 (primary source IP, internal) to vpn02 (host, internal), 1 event; 10.0.0.6 (source IP, internal) to vpn01 (host, internal), 1 event.',
+    );
+    // Each Copy button names its value (A11Y-6): two hosts never share a name.
+    expect(within(flow).getByRole('button', { name: 'Copy host vpn01' })).toBeInTheDocument();
+    expect(within(flow).getByRole('button', { name: 'Copy host vpn02' })).toBeInTheDocument();
+    expect(within(flow).getByRole('button', { name: 'Copy source IP 10.0.0.5' })).toBeInTheDocument();
+  });
+
+  it('ends the risk fill exactly at the score: each part at the sum of the parts before it (SUM-R1)', () => {
+    const fp = {
+      ...CASE,
+      verdict: 'FALSE_POSITIVE',
+      risk_score: 29.1,
+      risk_breakdown: { volume: 45.6, velocity: 73.5, reputation: 0, diversity: 20, asset_criticality: 0, inputs: INPUTS },
+    } as unknown as Case;
+    renderSummary(fp, { policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 } });
+    const bar = screen.getByTestId('summary-risk-bar');
+    // Laid out by offsets, never by flow with gaps that push the fill past the score.
+    expect(bar.className).not.toMatch(/\bgap-/);
+    const parts = Array.from(bar.querySelectorAll<HTMLElement>('[data-factor]'));
+    expect(parts.map((p) => p.getAttribute('data-factor'))).toEqual(['velocity', 'volume', 'diversity']);
+    let edge = 0;
+    for (const part of parts) {
+      expect(parseFloat(part.style.left)).toBeCloseTo(edge, 6);
+      edge = parseFloat(part.style.left) + parseFloat(part.style.width);
+    }
+    expect(edge).toBeCloseTo(29.1, 6);
+    expect(edge).toBeLessThan(30);
+    expect(screen.getByTestId('summary-risk-ceiling').style.left).toBe('calc(30% - 1px)');
+    // The separator is painted inside a part, never beside it.
+    expect(parts[1]).toHaveAttribute('data-summary-sep');
+    expect(parts[0]).not.toHaveAttribute('data-summary-sep');
+  });
+
+  it('lists the stored factors of a case scored before the weights were recorded (SUM-R5)', () => {
+    const legacy = { ...CASE, risk_breakdown: { volume: 58, velocity: 9, reputation: 100, diversity: 20, asset_criticality: 0 } } as unknown as Case;
+    renderSummary(legacy);
+    const unrecorded = screen.getByTestId('summary-risk-unrecorded');
+    expect(unrecorded).toHaveTextContent('The weights in force were not recorded, so the parts cannot be drawn.');
+    expect(unrecorded).not.toHaveTextContent('factors were not recorded');
+    const stored = within(unrecorded).getByTestId('summary-risk-stored');
+    expect(stored).toHaveAccessibleName('Stored risk factors, 0 to 100');
+    expect(Array.from(stored.querySelectorAll('[data-stored-factor]')).map((li) => li.getAttribute('data-stored-factor'))).toEqual([
+      'volume',
+      'velocity',
+      'reputation',
+      'diversity',
+      'asset_criticality',
+    ]);
+    expect(stored.querySelector('[data-stored-factor="volume"]')).toHaveTextContent(/^Volume58/);
+    expect(stored.querySelector('[data-stored-factor="reputation"]')).toHaveTextContent(/^Reputation100/);
+    // Each stored value explains itself (the number rule).
+    for (const li of stored.querySelectorAll('[data-stored-factor]')) expect(li.querySelector('[data-explain-trigger]')).not.toBeNull();
+    expect(screen.getByTestId('summary-risk-bar')).toHaveAccessibleName(/weights in force were not recorded.*stored factors, 0 to 100: volume 58/);
+  });
+
+  it('counts a linked case it did not read as "not read" and lists at most five (SUM-R4)', () => {
+    const onOpenSection = vi.fn();
+    const linked = Array.from({ length: 8 }, (_, i) => `l${i}`);
+    renderSummary({ ...CASE, related_case_ids: linked } as unknown as Case, {
+      onOpenSection,
+      triageRelated: linked.slice(0, 2).map((id) => ({ case_id: id, case_number: id.toUpperCase(), title: 't', verdict: 'TRUE_POSITIVE', status: 'closed', created_at: null, relationship: ['correlated' as const] })),
+    });
+    const related = screen.getByTestId('summary-related');
+    expect(within(related).getByTestId('summary-related-mix')).toHaveAccessibleName(
+      '8 related cases: 2 true positive, 6 not read. 5 listed; 3 more on Evidence.',
+    );
+    expect(related).not.toHaveTextContent('not assessed');
+    expect(within(related).getByTestId('summary-related-rows').children).toHaveLength(5);
+    const more = within(related).getByTestId('summary-related-more');
+    expect(more).toHaveTextContent('+3 more in Related cases');
+    fireEvent.click(more);
+    expect(onOpenSection).toHaveBeenCalledWith('evidence', 'related-cases');
+    // "Not read" draws as an outline, never as the hatched "not assessed".
+    const notRead = related.querySelector('[data-mix-key="NOT_READ"]') as HTMLElement;
+    expect(notRead.className).toContain('border-dashed');
+    expect(notRead.style.backgroundImage).toBe('');
+  });
+
+  it('draws each event tick in full ink, says when it shows only the first page read (SUM-R2, A11Y-3)', async () => {
+    getCaseEventsMock.mockResolvedValue({ ...EVENTS, expected: 12, truncated: true, next_cursor: '3' } as never);
+    renderSummary({ ...CASE, severity_band: 'medium', member_event_keys: Array.from({ length: 12 }, (_, i) => `k${i}`) } as unknown as Case, {
+      canReadEvents: true,
+    });
+    const lane = await screen.findByTestId('summary-detection-lane');
+    await within(lane).findAllByText((_, el) => el?.getAttribute('data-tick') === '' && el.tagName === 'SPAN');
+    expect(within(lane).getByTestId('summary-detection-sample')).toHaveTextContent('· first 3 shown');
+    expect(lane).toHaveTextContent(/^Detection window12 events · first 3 shown/);
+    const ticks = Array.from(lane.querySelectorAll<HTMLElement>('[data-tick]'));
+    expect(ticks).toHaveLength(3);
+    for (const tick of ticks) {
+      // Height carries the source severity; the ink is never faded (3:1 on the panel).
+      expect(tick.style.opacity).toBe('');
+      // The light medium fill is under 3:1 on the panel: medium ticks take its text step.
+      expect(tick).toHaveClass('bg-medium-text');
+      expect(tick).toHaveAttribute('data-summary-fill', '');
+    }
+    expect(ticks.map((t) => t.style.height)).toEqual(['46px', '46px', '32px']);
+  });
+
+  it('marks every drawn part so forced colours keep it (A11Y-2)', () => {
+    const fp = { ...CASE, verdict: 'FALSE_POSITIVE', confidence: 0.6 } as unknown as Case;
+    renderSummary(fp, {
+      policy: { enabled: true, min_confidence: 0.85, max_risk_score: 30 },
+      runbookRun: { ...RUN, steps: { s1: { status: 'done' }, s2: { status: 'not_applicable' } } } as unknown as RunbookRun,
+    });
+    const meter = screen.getByTestId('summary-gate-meter');
+    expect(meter.querySelectorAll('[data-summary-fill="accent"]')).toHaveLength(2);
+    expect(meter.className).toContain('forced-colors:outline');
+    expect(screen.getByTestId('summary-gate-bar')).toHaveAttribute('data-summary-fill', '');
+    for (const part of screen.getByTestId('summary-risk-bar').querySelectorAll('[data-factor]')) expect(part).toHaveAttribute('data-summary-fill');
+    // The legend's swatch of each part that counted is kept too; a zero part is an outline.
+    for (const li of screen.getByTestId('summary-risk-legend').querySelectorAll('[data-legend-factor]')) {
+      const swatch = li.querySelector('[aria-hidden]') as HTMLElement;
+      const zero = swatch.className.includes('bg-transparent');
+      expect(swatch.hasAttribute('data-summary-fill'), li.getAttribute('data-legend-factor') ?? '').toBe(!zero);
+    }
+    const strip = screen.getByTestId('summary-response-strip');
+    expect(strip.querySelector('[data-step-state="done"]')).toHaveAttribute('data-summary-fill', '');
+    expect(strip.querySelector('[data-step-state="not_applicable"]')).toHaveAttribute('data-summary-hatch', '');
+    // The SLA clock's fill and its overrun hatch.
+    const sla = screen.getByTestId('summary-sla-response');
+    expect(sla.querySelector('[data-summary-fill]')).not.toBeNull();
+    expect(sla.querySelector('[data-summary-hatch="critical"]')).not.toBeNull();
   });
 });

@@ -7,11 +7,13 @@
  * never drawn wider than a step), phases spaced apart, filled by its state: done is filled,
  * not applicable is hatched, blocked is outlined in the critical colour, waiting for
  * approval is dashed, in progress is half filled and to do is an outline at 3:1 against the
- * panel; the next step is ringed. Each phase group carries its name at 12px, shortened with
- * the full name in its title when the group is too narrow for it. Past {@link CELLS_MAX}
- * steps each phase is one progress bar. The
- * strip is one `role="img"` with the whole reading, and a visually hidden list says each
- * phase in words (never colour alone).
+ * panel; the next step is ringed. Each phase group carries its name at 12px, or its short
+ * form ("Invest.", "Recov.") when the group is too narrow for it; never fewer letters. When
+ * even a short form does not fit (a one-step phase on a phone), the strip turns into one
+ * row per phase with the whole name before its cells. Past {@link CELLS_MAX} steps each
+ * phase is one progress bar. A one-line key under the strip names the cell states the run
+ * shows. The strip is one `role="img"` with the whole reading, and a visually hidden list
+ * says each phase in words (never colour alone).
  *
  * The rules are the Response tab's (`soc/runbooks/run/model.ts`: `numberedSteps`,
  * `phaseCounts`, `nextStep`), so the strip, the card and chat agree. Runbook text is
@@ -35,7 +37,12 @@ export const CELLS_MAX = 30;
 
 /** A cell's look by the step's display status. */
 function cellClass(item: NumberedStep): string {
-  switch (item.display) {
+  return stateClass(item.display);
+}
+
+/** A cell's look by a display status (the strip's cells and the key's swatches). */
+function stateClass(display: string): string {
+  switch (display) {
     case 'done':
       return 'bg-success';
     case 'not_applicable':
@@ -64,16 +71,34 @@ const PHASE_SHORT: Readonly<Record<string, string>> = {
 /** About how wide a 12px label is, in pixels per character (Inter, medium). */
 const CHAR_PX = 6.6;
 
-/** The words a phase group shows at `width` pixels: its name, a short form ("Invest."), three letters ("Rec."), or its initial. */
-export function phaseLabelFor(phase: string, width: number | null): string {
+/**
+ * The words a phase group shows at `width` pixels: its name, else its short form
+ * ("Invest.", "Recov."), else null: the group is too narrow for a readable name, and the
+ * strip draws one row per phase instead. Never a lone letter or a cut word ("R", "Con.").
+ */
+export function phaseLabelFor(phase: string, width: number | null): string | null {
   const full = PHASE_LABEL[phase as keyof typeof PHASE_LABEL] ?? phase;
   if (width === null || full.length * CHAR_PX <= width) return full;
   const short = PHASE_SHORT[phase] ?? full;
   if (short.length * CHAR_PX <= width) return short;
-  const three = `${full.slice(0, 3)}.`;
-  if (three.length * CHAR_PX <= width) return three;
-  return full.slice(0, 1);
+  return null;
 }
+
+/** The cell states the key names, in its order, with their words. */
+const KEY_ORDER = ['done', 'in_progress', 'waiting', 'blocked', 'not_applicable', 'todo'] as const;
+
+type KeyState = (typeof KEY_ORDER)[number] | 'next';
+
+/** The key's words for each cell state. */
+const KEY_WORDS: Readonly<Record<KeyState, string>> = {
+  done: 'Done',
+  in_progress: 'In progress',
+  waiting: 'Waiting',
+  blocked: 'Blocked',
+  not_applicable: 'Not applicable',
+  todo: 'To do',
+  next: 'Next',
+};
 
 const STATUS_WORDS: Record<string, string> = {
   done: 'done',
@@ -111,6 +136,19 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
     stripWidth !== null && total > 0
       ? (stripWidth - PHASE_GAP * Math.max(0, phases.length - 1) - CELL_GAP * Math.max(0, total - phases.length)) / total
       : null;
+  // Every phase's name, or its short form; when even that does not fit one group, rows.
+  const labels = new Map<string, string>();
+  let fits = true;
+  for (const phase of phases) {
+    const groupWidth = stepWidth !== null ? stepWidth * Math.max(1, phase.total) + CELL_GAP * Math.max(0, phase.total - 1) : null;
+    const label = phaseLabelFor(phase.phase, groupWidth);
+    if (label === null) fits = false;
+    else labels.set(phase.phase, label);
+  }
+  const layout: 'strip' | 'rows' = fits ? 'strip' : 'rows';
+  // The key names only the states this run shows, and "Next" when there is a next step.
+  const shown = new Set(steps.map((item) => item.display as string));
+  const keyStates: KeyState[] = [...KEY_ORDER.filter((state) => shown.has(state)), ...(next ? (['next'] as const) : [])];
   const name = `Runbook progress: ${progress.done.toLocaleString()} of ${total.toLocaleString()} steps done${
     progress.not_applicable ? `, ${progress.not_applicable.toLocaleString()} not applicable` : ''
   }. ${phases.map((p) => phaseTabName(p)).join('. ')}.${next ? ` Next: step ${next.number} in ${PHASE_LABEL[next.step.phase]}.` : ''}`;
@@ -150,44 +188,63 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
         data-summary-graphic=""
         data-testid="summary-response-strip"
         data-strip={cells ? 'cells' : 'bars'}
-        className="mt-3 flex min-w-0 gap-2"
+        data-strip-layout={layout}
+        className={cn('mt-3 flex min-w-0', layout === 'rows' ? 'flex-col gap-1.5' : 'gap-2')}
       >
         {phases.map((phase) => {
           const inPhase = steps.filter((s) => s.step.phase === phase.phase);
-          const groupWidth =
-            stepWidth !== null ? stepWidth * Math.max(1, phase.total) + CELL_GAP * Math.max(0, phase.total - 1) : null;
-          const label = phaseLabelFor(phase.phase, groupWidth);
-          return (
+          const label = labels.get(phase.phase) ?? PHASE_LABEL[phase.phase];
+          const body = cells ? (
+            <div className={cn('flex gap-0.5', layout === 'rows' && 'flex-wrap')}>
+              {inPhase.map((item) => {
+                const isNext = next?.step.id === item.step.id;
+                return (
+                  <span
+                    key={item.step.id}
+                    aria-hidden
+                    data-step-state={item.display}
+                    data-next={isNext ? '' : undefined}
+                    data-summary-fill={item.display === 'done' ? '' : undefined}
+                    data-summary-hatch={item.display === 'not_applicable' ? '' : undefined}
+                    className={cn(
+                      'relative h-5 overflow-hidden rounded-sm',
+                      // On the strip every cell shares the group's width; in rows each is a square.
+                      layout === 'rows' ? 'w-5 shrink-0' : 'min-w-1.5 flex-1',
+                      cellClass(item),
+                      isNext &&
+                        'ring-2 ring-primary ring-offset-1 ring-offset-panel forced-colors:outline forced-colors:outline-2 forced-colors:outline-offset-1',
+                    )}
+                    style={item.display === 'not_applicable' ? { backgroundImage: HATCH_MUTED } : undefined}
+                  >
+                    {item.display === 'in_progress' ? (
+                      <span data-summary-fill="accent" className="absolute inset-y-0 left-0 w-1/2 bg-primary" />
+                    ) : null}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={cn('relative h-5 overflow-hidden rounded-sm', TRACK, 'rounded-sm', layout === 'rows' && 'min-w-0 flex-1')}>
+              <span
+                aria-hidden
+                data-summary-fill=""
+                className="absolute inset-y-0 left-0 bg-success"
+                style={{ width: `${phase.total ? ((phase.done + phase.na) / phase.total) * 100 : 0}%` }}
+              />
+            </div>
+          );
+          return layout === 'rows' ? (
+            // Too narrow for even the short names: one row per phase, the whole name first.
+            <div key={phase.phase} className="flex min-w-0 items-start gap-3" data-phase={phase.phase}>
+              <p className="w-24 shrink-0 pt-0.5 text-xs leading-4 text-muted-foreground" data-phase-label={PHASE_LABEL[phase.phase]}>
+                {PHASE_LABEL[phase.phase]}
+              </p>
+              <div className="min-w-0 flex-1">{body}</div>
+            </div>
+          ) : (
             // A group's width is its steps' (the flex weight), so every step cell is equal.
             <div key={phase.phase} className="min-w-0" style={{ flex: `${Math.max(1, phase.total)} 1 0%` }} data-phase={phase.phase}>
-              {cells ? (
-                <div className="flex gap-0.5">
-                  {inPhase.map((item) => (
-                    <span
-                      key={item.step.id}
-                      aria-hidden
-                      data-step-state={item.display}
-                      data-next={next?.step.id === item.step.id ? '' : undefined}
-                      className={cn(
-                        'relative h-5 min-w-1.5 flex-1 overflow-hidden rounded-sm',
-                        cellClass(item),
-                        next?.step.id === item.step.id && 'ring-2 ring-primary ring-offset-1 ring-offset-panel',
-                      )}
-                      style={item.display === 'not_applicable' ? { backgroundImage: HATCH_MUTED } : undefined}
-                    >
-                      {item.display === 'in_progress' ? <span className="absolute inset-y-0 left-0 w-1/2 bg-primary" /> : null}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <div className={cn('relative h-5 overflow-hidden rounded-sm', TRACK, 'rounded-sm')}>
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-0 left-0 bg-success"
-                    style={{ width: `${phase.total ? ((phase.done + phase.na) / phase.total) * 100 : 0}%` }}
-                  />
-                </div>
-              )}
+              {body}
               <p className="mt-1 truncate text-xs text-muted-foreground" title={PHASE_LABEL[phase.phase]} data-phase-label={label}>
                 {label}
               </p>
@@ -195,6 +252,25 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
           );
         })}
       </div>
+      {cells && keyStates.length ? (
+        // The cell states this run shows, in words (the strip's key; the hidden list below
+        // says each step's state for assistive technology).
+        <ul aria-hidden className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="summary-response-key">
+          {keyStates.map((state) => (
+            <li key={state} className="inline-flex items-center gap-1.5" data-key-state={state}>
+              <span
+                className={cn('relative size-3 shrink-0 overflow-hidden rounded-[3px]', state === 'next' ? 'border border-border-strong ring-2 ring-primary ring-offset-1 ring-offset-panel' : stateClass(state))}
+                style={state === 'not_applicable' ? { backgroundImage: HATCH_MUTED } : undefined}
+                data-summary-fill={state === 'done' ? '' : undefined}
+                data-summary-hatch={state === 'not_applicable' ? '' : undefined}
+              >
+                {state === 'in_progress' ? <span data-summary-fill="accent" className="absolute inset-y-0 left-0 w-1/2 bg-primary" /> : null}
+              </span>
+              {KEY_WORDS[state]}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <SrList
         label="Runbook steps by phase"
         items={phases.map((p) => {

@@ -20,7 +20,16 @@
  *       a tall one shows its blank space inside its own panel), and the largest blank band
  *       INSIDE it (no content of any of its parts across it) is at most 25% of its height,
  *       so a link pushed to a panel's foot cannot pass a gap off as content;
- *   A4  no horizontal overflow on a phone: the document's scrollWidth is at most 390.
+ *   A4  no horizontal overflow on a phone: the document's scrollWidth is at most 390;
+ *   A6  the risk bar's fill ends at the score (review SUM-R1: parts laid out by flow with
+ *       gaps ended past it, so a score under the ceiling crossed the ceiling's tick): the
+ *       last part's right edge sits within 0.6 points of the shown score, and never past
+ *       the ceiling tick when the shown score is at or below the ceiling;
+ *   A7  with `--forced-colors`, every layout runs a third time under forced colours
+ *       (Windows High Contrast, Playwright's `forcedColors: 'active'`): every drawn part of
+ *       a graphic (`data-summary-fill`) keeps an opaque system colour that differs from its
+ *       module's Canvas, every hatch (`data-summary-hatch`) keeps its stripes, and every
+ *       track (a ring-outlined `rounded-full` track) draws a solid outline (review A11Y-2).
  *
  * A5, the contrast of the tokens in both themes, is the design gate (`npm run gates`), not
  * this script; the script runs both themes so the boxes of each are on record.
@@ -38,6 +47,8 @@
  * `PLAYWRIGHT_MODULE`, else `/opt/node-tools/node_modules/playwright`. The exit code is 1
  * when a check fails.
  *
+ * `--forced-colors` adds the forced-colours run (A7) after the others.
+ *
  * `--fallback` runs every layout a second time with the case's events read answered as
  * aged out (`available: false`, reason `aged_out`, through Playwright route interception,
  * nothing changes on the server), so the Summary's fallback is measured too.
@@ -47,7 +58,7 @@
  *     --case <case_id>[,<case_id>...] [--url http://127.0.0.1:5173] \
  *     [--api http://127.0.0.1:8088] [--user Admin] [--password Admin@123] \
  *     [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] \
- *     [--fallback] [--json]
+ *     [--fallback] [--forced-colors] [--json]
  */
 import { createRequire } from 'node:module';
 import process from 'node:process';
@@ -78,6 +89,7 @@ function parseArgs(argv) {
     themes: ['light', 'dark'],
     layouts: Object.keys(LAYOUTS),
     fallback: false,
+    forced: false,
     json: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -97,6 +109,7 @@ function parseArgs(argv) {
     else if (arg === '--layouts') out.layouts = list(next());
     else if (arg === '--json') out.json = true;
     else if (arg === '--fallback') out.fallback = true;
+    else if (arg === '--forced-colors') out.forced = true;
     else if (arg === '--help' || arg === '-h') out.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -268,11 +281,53 @@ async function measure(page) {
         graphicNames: graphics.map((g) => (g.getAttribute('aria-label') || '').slice(0, 80)),
       });
     }
+    // A6: where the risk fill ends against the shown score and the ceiling tick.
+    let risk = null;
+    const bar = document.querySelector('[data-testid="summary-risk-bar"]');
+    const parts = bar ? [...bar.querySelectorAll('[data-factor]')] : [];
+    if (bar && parts.length) {
+      const box = bar.getBoundingClientRect();
+      const end = Math.max(...parts.map((p) => p.getBoundingClientRect().right)) - box.left;
+      const tick = document.querySelector('[data-testid="summary-risk-ceiling"]');
+      const t = tick ? tick.getBoundingClientRect() : null;
+      risk = {
+        endPct: box.width ? (100 * end) / box.width : 0,
+        score: Number(document.querySelector('[data-testid="summary-risk-score"]')?.textContent ?? NaN),
+        ceilingPct: t && box.width ? (100 * (t.left + t.width / 2 - box.left)) / box.width : null,
+        ceiling: t ? Number((t.textContent || '').replace(/[^0-9.]/g, '')) : null,
+      };
+    }
+    // A7: under forced colours, every drawn part keeps a visible system colour.
+    const forced = matchMedia('(forced-colors: active)').matches;
+    const lost = [];
+    if (forced) {
+      const opaque = (c) => c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
+      for (const el of document.querySelectorAll('[data-summary-module] [data-summary-fill]')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const bg = getComputedStyle(el).backgroundColor;
+        const canvas = getComputedStyle(el.closest('[data-summary-module]')).backgroundColor;
+        if (!opaque(bg) || bg === canvas) lost.push(`fill ${el.closest('[data-summary-module]').getAttribute('data-summary-module')} ${bg}`);
+      }
+      for (const el of document.querySelectorAll('[data-summary-module] [data-summary-hatch]')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (getComputedStyle(el).backgroundImage === 'none') lost.push(`hatch ${el.closest('[data-summary-module]').getAttribute('data-summary-module')}`);
+      }
+      for (const el of document.querySelectorAll('[data-summary-module] .ring-inset.rounded-full')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (getComputedStyle(el).outlineStyle !== 'solid') lost.push(`track ${el.closest('[data-summary-module]').getAttribute('data-summary-module')}`);
+      }
+    }
     return {
       paneWidth: paneBox ? Math.round(paneBox.width) : null,
       bandTop: band && paneBox ? Math.round(band.getBoundingClientRect().top - paneBox.top) : null,
       modules,
       scrollWidth: document.scrollingElement.scrollWidth,
+      risk,
+      forced,
+      lost,
     };
   });
 }
@@ -292,6 +347,14 @@ function check(result, layout) {
     }
   }
   if (layout.a4 && result.scrollWidth > PHONE_WIDTH) failures.push(`A4: scrollWidth ${result.scrollWidth} on a phone`);
+  if (result.risk) {
+    const { endPct, score, ceilingPct, ceiling } = result.risk;
+    if (Number.isFinite(score) && Math.abs(endPct - score) > 0.6) failures.push(`A6: the risk fill ends at ${endPct.toFixed(2)}% for a score of ${score}`);
+    if (ceilingPct !== null && Number.isFinite(score) && ceiling !== null && score <= ceiling && endPct > ceilingPct + 0.05) {
+      failures.push(`A6: the risk fill (${endPct.toFixed(2)}%) crosses the ceiling tick (${ceilingPct.toFixed(2)}%) for ${score} at or below ${ceiling}`);
+    }
+  }
+  for (const what of result.lost ?? []) failures.push(`A7: under forced colours the ${what} is not drawn`);
   return failures;
 }
 
@@ -299,7 +362,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || !args.cases.length) {
     console.log(
-      'Usage: measure-case-summary.mjs --case ID[,ID] [--url URL] [--api URL] [--user NAME] [--password PASSWORD] [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--fallback] [--json]',
+      'Usage: measure-case-summary.mjs --case ID[,ID] [--url URL] [--api URL] [--user NAME] [--password PASSWORD] [--themes light,dark] [--layouts pane-700,pane-1100,pane-1460,phone-390] [--fallback] [--forced-colors] [--json]',
     );
     return;
   }
@@ -310,7 +373,7 @@ async function main() {
     for (const theme of args.themes) {
       await setTheme(args, theme);
       for (const caseId of args.cases) {
-        for (const variant of args.fallback ? ['events', 'fallback'] : ['events']) {
+        for (const variant of ['events', ...(args.fallback ? ['fallback'] : []), ...(args.forced ? ['forced'] : [])]) {
           for (const name of args.layouts) {
             const layout = LAYOUTS[name];
             const context = await browser.newContext({
@@ -318,6 +381,7 @@ async function main() {
               deviceScaleFactor: 1,
               colorScheme: theme,
               reducedMotion: 'reduce',
+              ...(variant === 'forced' ? { forcedColors: 'active' } : {}),
             });
             const page = await context.newPage();
             if (variant === 'fallback') await interceptEvents(page);
@@ -339,7 +403,9 @@ async function main() {
   } else {
     for (const r of results) {
       console.log(
-        `${r.failures.length ? 'FAIL' : 'pass'} ${r.theme} ${r.case} ${r.layout}${r.variant === 'fallback' ? ' (fallback)' : ''}: pane ${r.paneWidth}px, band at ${r.bandTop}px, scrollWidth ${r.scrollWidth}`,
+        `${r.failures.length ? 'FAIL' : 'pass'} ${r.theme} ${r.case} ${r.layout}${r.variant !== 'events' ? ` (${r.variant})` : ''}: pane ${r.paneWidth}px, band at ${r.bandTop}px, scrollWidth ${r.scrollWidth}${
+          r.risk ? `, risk fill ${r.risk.endPct.toFixed(2)}% for ${r.risk.score}` : ''
+        }`,
       );
       for (const m of r.modules) {
         console.log(

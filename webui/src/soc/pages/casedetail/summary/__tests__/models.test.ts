@@ -15,10 +15,12 @@ import type { SlaReadingWire } from '@/lib/explain/sla';
 import { readTriageRelated } from '../../triageReads';
 import { caseClockLane, clockRows, clusterMarkers, detectionLane, eventsNote, spanWords, TICK_MAX, terminalAt } from '../activity-model';
 import { chainCaption, chainReading, FULL_STRIP_AT } from '../chain-model';
+import { CASE_EVENTS_PAGE } from '@/lib/api-case-records';
+
 import { lastSeenAtScoring } from '../model';
-import { campaignLabel, MIX_BAR_AT, relatedReading, relationshipWords } from '../related-model';
+import { campaignLabel, MIX_BAR_AT, mixKey, RELATED_ROWS_MAX, relatedReading, relationshipWords } from '../related-model';
 import { phaseLabelFor } from '../ResponseModule';
-import { destinationOf, SCOPE_MAX, scopeReading, scopeReputation } from '../scope-model';
+import { copyLabel, destinationOf, SCOPE_MAX, scopeReading, scopeReputation } from '../scope-model';
 import {
   contributionText,
   durationWords,
@@ -28,6 +30,7 @@ import {
   riskComposition,
   slaClockRow,
   slaInstrument,
+  storedFactorExplanation,
 } from '../situation-model';
 
 const at = (iso: string) => Date.parse(iso);
@@ -169,13 +172,51 @@ describe('riskComposition: five weighted parts that add up to the score', () => 
     expect(riskComposition({ ...SCORED, verdict: 'NEEDS_HUMAN' } as Case, null, { enabled: true, max_risk_score: 30 }).ceiling).toBeNull();
   });
 
-  it('never uses today\'s weights: a score without recorded inputs draws one part, "factors not recorded"', () => {
+  it('never uses today\'s weights: without recorded weights it draws one part and lists the stored factors', () => {
     const legacy = { ...SCORED, risk_breakdown: { volume: 58, velocity: 9, reputation: 100, diversity: 20, asset_criticality: 0 } } as unknown as Case;
     const comp = riskComposition(legacy, null, undefined);
     expect(comp.recorded).toBe(false);
     expect(comp.segments).toEqual([]);
-    expect(comp.name).toContain('factors not recorded');
+    // The factors ARE on the case; only the weights in force were not recorded (SUM-R5).
+    expect(comp.unrecorded).toBe('The weights in force were not recorded, so the parts cannot be drawn.');
+    expect(comp.stored.map((f) => [f.key, f.value])).toEqual([
+      ['volume', 58],
+      ['velocity', 9],
+      ['reputation', 100],
+      ['diversity', 20],
+      ['asset_criticality', 0],
+    ]);
+    expect(comp.name).toBe(
+      'Risk 50 out of 100, high: the weights in force were not recorded, so the parts cannot be drawn; stored factors, 0 to 100: volume 58, velocity 9, reputation 100, diversity 20, asset criticality 0.',
+    );
+    expect(comp.name).not.toContain('factors not recorded');
+    // No factor at all: then the factors are what is missing.
+    const bare = riskComposition({ ...SCORED, risk_breakdown: null } as unknown as Case, null, undefined);
+    expect(bare.stored).toEqual([]);
+    expect(bare.unrecorded).toBe('The factors were not recorded.');
     expect(riskComposition({ case_id: 'x' } as Case, null, undefined).name).toBe('No risk score recorded.');
+    const e = storedFactorExplanation(comp.stored[0], 'What it measures.', '');
+    expect(e.summary).toBe('Volume: stored factor 58 of 100. The weight in force was not recorded, so its part of the score cannot be shown.');
+    expect(e.provenance).toBe('not_recorded');
+  });
+
+  it('lays each part at the sum of the parts before it, so the fill ends exactly at the score (SUM-R1)', () => {
+    // CASE-000045 of the seeded demo: risk 29.1 against a ceiling of 30. Drawn by flow with
+    // 2px gaps the fill crossed the ceiling tick; laid out by offsets it ends at 29.1.
+    const fp = {
+      ...SCORED,
+      verdict: 'FALSE_POSITIVE',
+      risk_score: 29.1,
+      risk_breakdown: { volume: 45.6, velocity: 73.5, reputation: 0, diversity: 20, asset_criticality: 0, inputs: INPUTS },
+    } as unknown as Case;
+    const comp = riskComposition(fp, null, { enabled: true, min_confidence: 0.85, max_risk_score: 30 });
+    let edge = 0;
+    for (const seg of comp.segments) {
+      expect(seg.offset).toBeCloseTo(edge, 9);
+      edge = seg.offset + seg.contribution;
+    }
+    expect(edge).toBeCloseTo(29.1, 9);
+    expect(edge).toBeLessThan(comp.ceiling as number);
   });
 
   it('explains each part as factor x weight over the weights', () => {
@@ -267,13 +308,48 @@ describe('the Activity lanes: two scales, never one axis', () => {
     expect(lane.name).toBe('Detection window: 9 events from 07:27 to 07:35 UTC, over 8m.');
   });
 
-  it(`draws a histogram past ${TICK_MAX} events`, () => {
-    const lane = detectionLane(SCORED, { status: 'ready', rows: rows(TICK_MAX + 1), expected: 80, truncated: true });
+  it(`draws a histogram past ${TICK_MAX} events, which a full page of the events read reaches`, () => {
+    // The read asks for one page; the histogram must be reachable inside it (SUM-R2).
+    expect(TICK_MAX).toBeLessThan(CASE_EVENTS_PAGE);
+    const lane = detectionLane(SCORED, { status: 'ready', rows: rows(TICK_MAX + 1), expected: TICK_MAX + 1, truncated: false });
     expect(lane.ticks).toBeNull();
     expect(lane.buckets).toHaveLength(24);
     expect(lane.buckets?.reduce((t, b) => t + b.count, 0)).toBe(TICK_MAX + 1);
-    expect(lane.count).toBe(80);
-    expect(lane.name).toContain(`(the first ${TICK_MAX + 1} read)`);
+    expect(lane.count).toBe(TICK_MAX + 1);
+    expect(lane.sample).toBeNull();
+    expect(lane.sampleWords).toBe('');
+  });
+
+  it('says when the ticks are only the first page read, and never understates the window (SUM-R2)', () => {
+    // 500 member events; the read returns the first 50, all inside the first minute.
+    const big = {
+      ...SCORED,
+      member_event_keys: Array.from({ length: 500 }, (_, i) => `k${i}`),
+      risk_breakdown: { ...SCORED.risk_breakdown, inputs: { ...INPUTS, event_count: 500, span_seconds: 4 * 3600 } },
+    } as unknown as Case;
+    const first50 = rows(CASE_EVENTS_PAGE, '2026-12-06T07:27:45Z', 1);
+    const lane = detectionLane(big, { status: 'ready', rows: first50, expected: 500, truncated: true });
+    expect(lane.count).toBe(500);
+    expect(lane.sample).toBe(CASE_EVENTS_PAGE);
+    expect(lane.sampleWords).toBe('first 50 shown');
+    // The window runs to the last event at scoring (4 hours), not the 50th event's time.
+    expect(lane.end).toBe(at('2026-12-06T07:27:45Z') + 4 * 3600_000);
+    expect(lane.endSource).toBe('scoring');
+    expect(lane.form).toBe('axis');
+    expect(lane.buckets?.reduce((t, b) => t + b.count, 0)).toBe(CASE_EVENTS_PAGE);
+    expect(lane.name).toBe('Detection window: 500 events (the first 50 read) from 07:27 to 11:27 UTC at scoring, over 4h.');
+    // Without a span at scoring the 50 read collapse to one moment: only the first time is
+    // known, said so; never "500 events at 07:27".
+    const noSpan = { ...big, risk_breakdown: null } as unknown as Case;
+    const burst = rows(CASE_EVENTS_PAGE, '2026-12-06T07:27:45Z', 0);
+    const point = detectionLane(noSpan, { status: 'ready', rows: burst, expected: 500, truncated: true });
+    expect(point.form).toBe('single');
+    expect(point.pointWords).toBe('500 events, the first at 07:27 UTC');
+    expect(point.name).toBe('Detection window: 500 events, the first at 07:27 UTC (the first 50 read).');
+    // A whole read is never called a sample.
+    const whole = detectionLane(SCORED, { status: 'ready', rows: rows(9), expected: 9, truncated: false });
+    expect(whole.sample).toBeNull();
+    expect(whole.endSource).toBe('events');
   });
 
   it('without the read, spans the first event to the first event plus the span recorded at scoring, said so', () => {
@@ -454,7 +530,10 @@ describe('scopeReading: the values the case touches, with counts', () => {
       ['destination', '10.80.0.13'],
     ]);
     expect(flow.edges.map((e) => e.count).reduce((t, n) => t + n, 0)).toBe(4);
-    expect(flow.name).toContain('192.0.2.176 to 10.80.0.12, 1 event');
+    // The reading names each node's role and scope, and the primary IP's reputation.
+    expect(flow.name).toContain(
+      '192.0.2.176 (primary source IP, external, reputation malicious at scoring) to 10.80.0.12 (destination, internal), 1 event',
+    );
     // The other values: never a value the flow already draws.
     expect(scope.rows.map((r) => [r.role, r.value, r.count])).toEqual([
       ['user', 'anonymous', 2],
@@ -480,6 +559,18 @@ describe('scopeReading: the values the case touches, with counts', () => {
     expect(scopeReputation({ ...SCORED, entity: { type: 'user', value: 'x' } } as unknown as Case)).toBeNull();
     const low = { ...SCORED, risk_breakdown: { ...SCORED.risk_breakdown, inputs: { ...INPUTS, reputation_input: 17 } } } as unknown as Case;
     expect(scopeReputation(low)?.words).toBe('Low risk, at scoring');
+  });
+
+  it('names each Copy button by the role and the value it copies, without a middle dot (A11Y-6)', () => {
+    expect(copyLabel('Primary · source IP', '192.0.2.176')).toBe('Copy source IP 192.0.2.176');
+    expect(copyLabel('Host', 'vpn01')).toBe('Copy host vpn01');
+    expect(copyLabel('Primary · user', 'vpatel')).toBe('Copy user vpatel');
+    expect(copyLabel('Destination', '10.0.0.1')).toBe('Copy destination 10.0.0.1');
+    expect(copyLabel('Host', 'h'.repeat(200))).toBe(`Copy host ${'h'.repeat(80)}...`);
+    const scope = scopeReading(SCORED, read);
+    const labels = [...scope.flow!.from, ...scope.flow!.to].map((n) => copyLabel(n.roleWords, n.value));
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels.join(' ')).not.toContain('·');
   });
 
   it('reads a destination by the ECS path first, then the common short names', () => {
@@ -573,12 +664,14 @@ describe('the campaign label and the Response phase labels', () => {
     expect(MIX_BAR_AT).toBe(4);
   });
 
-  it('fits a phase name to its group: the name, a short form, three letters, then the initial', () => {
+  it('fits a phase name to its group: the name, else its short form, never fewer letters (A11Y-4)', () => {
     expect(phaseLabelFor('recover', null)).toBe('Recover');
     expect(phaseLabelFor('recover', 120)).toBe('Recover');
     expect(phaseLabelFor('recover', 42)).toBe('Recov.');
-    expect(phaseLabelFor('recover', 28)).toBe('Rec.');
-    expect(phaseLabelFor('recover', 12)).toBe('R');
+    // Too narrow for the short form: null, and the strip draws one row per phase.
+    expect(phaseLabelFor('recover', 28)).toBeNull();
+    expect(phaseLabelFor('recover', 12)).toBeNull();
+    expect(phaseLabelFor('contain', 40)).toBeNull();
     expect(phaseLabelFor('close', 60)).toBe('Close');
   });
 });
@@ -618,11 +711,47 @@ describe('related cases', () => {
       ['CASE-000034', 'False positive', 'Same user'],
       ['linked-only', 'Not read', 'Linked by correlation'],
     ]);
+    // A linked case the read never resolved is "not read", never "not assessed" (SUM-R4).
     expect(reading.mix.map((m) => [m.key, m.count])).toEqual([
       ['NEEDS_HUMAN', 1],
       ['FALSE_POSITIVE', 1],
-      ['NONE', 1],
+      ['NOT_READ', 1],
     ]);
-    expect(reading.name).toBe('3 related cases: 1 needs human review, 1 false positive, 1 not assessed.');
+    expect(reading.name).toBe('3 related cases: 1 needs human review, 1 false positive, 1 not read.');
+    expect(reading.more).toBe(0);
+    // A case the read resolved without a verdict is the one "not assessed".
+    const unassessed = relatedReading({ case_id: 'me' } as unknown as Case, [
+      { case_id: 'c9', case_number: 'CASE-9', title: '', verdict: null, status: 'new', created_at: null, relationship: ['correlated'] },
+    ]);
+    expect(unassessed.mix).toEqual([{ key: 'NONE', words: 'not assessed', count: 1 }]);
+  });
+
+  it('shows at most five rows and counts the rest, the read cases first (SUM-R4)', () => {
+    const linked = Array.from({ length: 12 }, (_, i) => `l${i}`);
+    const resolved = linked.slice(0, 5).map((id) => ({
+      case_id: id,
+      case_number: id.toUpperCase(),
+      title: '',
+      verdict: 'TRUE_POSITIVE',
+      status: 'closed',
+      created_at: null,
+      relationship: ['correlated' as const],
+    }));
+    const reading = relatedReading({ case_id: 'me', related_case_ids: linked } as unknown as Case, resolved);
+    expect(RELATED_ROWS_MAX).toBe(5);
+    expect(reading.items.map((i) => i.case_id)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4']);
+    expect(reading.items.every((i) => i.read)).toBe(true);
+    expect(reading.total).toBe(12);
+    expect(reading.more).toBe(7);
+    expect(reading.mix.map((m) => [m.key, m.count])).toEqual([
+      ['TRUE_POSITIVE', 5],
+      ['NOT_READ', 7],
+    ]);
+    expect(reading.name).toBe('12 related cases: 5 true positive, 7 not read. 5 listed; 7 more on Evidence.');
+    // Before the triage read answers, every linked id is "not read", still at most five rows.
+    const before = relatedReading({ case_id: 'me', related_case_ids: linked } as unknown as Case, null);
+    expect(before.items).toHaveLength(5);
+    expect(before.mix).toEqual([{ key: 'NOT_READ', words: 'not read', count: 12 }]);
+    expect(before.items.map((i) => mixKey(i))).toEqual(Array(5).fill('NOT_READ'));
   });
 });

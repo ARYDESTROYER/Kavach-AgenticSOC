@@ -31,7 +31,7 @@ import { InlineCode } from '@/soc/components/CodeBlock';
 import { AskAi } from '../AskAi';
 import { CopyChip } from '../shared';
 import { SrList, TRACK } from './parts';
-import type { ScopeFlow, ScopeFlowNode, ScopeReading, ScopeReputation, ScopeRole, ScopeRow } from './scope-model';
+import { copyLabel, type ScopeFlow, type ScopeFlowNode, type ScopeReading, type ScopeReputation, type ScopeRole, type ScopeRow } from './scope-model';
 import { QUIET_LINK, SummaryLink, SummaryModule } from './SummaryModule';
 
 const ROLE_ICON: Record<ScopeRole, typeof Globe> = {
@@ -42,10 +42,11 @@ const ROLE_ICON: Record<ScopeRole, typeof Globe> = {
   rule: ScrollText,
 };
 
+/** Each at 3:1 or more on the panel (the light medium fill is not: its panel text step is). */
 const REPUTATION_FILL: Record<ScopeReputation['tier'], string> = {
   malicious: 'bg-critical',
   suspicious: 'bg-high',
-  low: 'bg-medium',
+  low: 'bg-medium-text',
   clean: 'bg-success',
 };
 
@@ -65,7 +66,12 @@ function ReputationMark({ reputation }: { reputation: ScopeReputation }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5" data-testid="summary-scope-reputation" data-tier={reputation.tier}>
       <span role="img" aria-label={reputation.name} data-summary-graphic="" className={cn('relative h-1.5 w-12 shrink-0', TRACK)}>
-        <span aria-hidden className={cn('absolute inset-y-0 left-0 rounded-full', REPUTATION_FILL[reputation.tier])} style={{ width: `${Math.max(4, reputation.value)}%` }} />
+        <span
+          aria-hidden
+          data-summary-fill=""
+          className={cn('absolute inset-y-0 left-0 rounded-full', REPUTATION_FILL[reputation.tier])}
+          style={{ width: `${Math.max(4, reputation.value)}%` }}
+        />
       </span>
       <span className={cn('min-w-0 text-xs font-medium', REPUTATION_INK[reputation.tier])}>{reputation.words}</span>
     </span>
@@ -82,7 +88,9 @@ function ValueLine({ role, value, type, primary, label }: { role: ScopeRole; val
       <InlineCode className="min-w-0 truncate break-normal text-xs" title={value} data-summary-value="quoted">
         {value}
       </InlineCode>
-      <CopyChip value={value} label={`Copy ${label.toLowerCase()}`} compact />
+      {/* Named by the value (UNTRUSTED, an attribute React escapes), so a screen reader
+          tells two Copy buttons apart (WCAG 2.4.6). */}
+      <CopyChip value={value} label={copyLabel(label, value)} compact />
       {type ? <AskAi type={type} value={value} /> : null}
     </span>
   );
@@ -106,7 +114,11 @@ function FlowView({ flow, reputation }: { flow: ScopeFlow; reputation: ScopeRepu
   const events = flow.edges.reduce((t, e) => t + e.count, 0);
   const words = pair ? eventWords(events) : `${eventWords(events)}, ${flow.edges.length.toLocaleString('en-US')} pairs`;
   return (
-    <div role="img" aria-label={flow.name} data-summary-graphic="" data-testid="summary-scope-flow" data-flow={pair ? 'pair' : 'groups'}>
+    // A group, never an image: its nodes hold Copy and Ask AI buttons, the role and scope
+    // words and the reputation meter, which an image's presentational children would hide
+    // (axe nested-interactive). The connector alone is the graphic, named with the whole
+    // reading.
+    <div role="group" aria-label="Who touched what" data-testid="summary-scope-flow" data-flow={pair ? 'pair' : 'groups'}>
       <div className={cn('grid min-w-0 gap-y-0', pair && '@[36rem]/scope:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)] @[36rem]/scope:items-center')}>
         <div className="min-w-0 space-y-2">
           {flow.from.map((n) => (
@@ -114,13 +126,19 @@ function FlowView({ flow, reputation }: { flow: ScopeFlow; reputation: ScopeRepu
           ))}
         </div>
         {/* The connector: down between stacked groups, across between a wide pair. */}
-        <div className={cn('flex items-center gap-2 py-1.5 pl-[19px]', pair && '@[36rem]/scope:flex-col @[36rem]/scope:gap-0.5 @[36rem]/scope:py-0 @[36rem]/scope:pl-0')} aria-hidden>
-          <span className={cn('flex flex-col items-center text-muted-foreground', pair && '@[36rem]/scope:hidden')}>
-            <span className="h-3 w-0.5 bg-border-strong" />
+        <div
+          role="img"
+          aria-label={flow.name}
+          data-summary-graphic=""
+          data-testid="summary-scope-connector"
+          className={cn('flex w-fit items-center gap-2 py-1.5 pl-[19px]', pair && '@[36rem]/scope:w-auto @[36rem]/scope:flex-col @[36rem]/scope:gap-0.5 @[36rem]/scope:py-0 @[36rem]/scope:pl-0')}
+        >
+          <span aria-hidden className={cn('flex flex-col items-center text-muted-foreground', pair && '@[36rem]/scope:hidden')}>
+            <span className="h-3 w-0.5 bg-border-strong" data-summary-fill="muted" />
             <ArrowDown className="-mt-1 size-3.5" />
           </span>
-          <span className={cn('hidden items-center text-muted-foreground', pair && '@[36rem]/scope:flex')}>
-            <span className="h-0.5 w-14 bg-border-strong" />
+          <span aria-hidden className={cn('hidden items-center text-muted-foreground', pair && '@[36rem]/scope:flex')}>
+            <span className="h-0.5 w-14 bg-border-strong" data-summary-fill="muted" />
             <ArrowRight className="-ml-1 size-3.5" />
           </span>
           <span className="text-xs font-medium tabular-nums text-foreground" data-summary-value="count">
@@ -145,6 +163,7 @@ function CountBar({ row, max }: { row: ScopeRow; max: number }) {
       <div role="img" aria-label={`${words} name ${row.value}`} data-summary-graphic="" className={cn('relative h-1.5 w-full overflow-hidden', TRACK)} data-testid="summary-scope-bar">
         <span
           aria-hidden
+          data-summary-fill={row.primary ? 'accent' : ''}
           className={cn('absolute inset-y-0 left-0 rounded-full', row.primary ? 'bg-primary' : 'bg-info')}
           style={{ width: `${max > 0 ? Math.max(4, (row.count / max) * 100) : 0}%` }}
         />
