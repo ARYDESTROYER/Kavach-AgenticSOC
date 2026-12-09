@@ -168,16 +168,19 @@ describe('the six tabs', () => {
     expect(activePanel().querySelector('[data-provenance="code"]')).toBeNull();
 
     // The Summary holds the modules in one order, each single-author module tagged with
-    // who produced it: the AI summary the model's, the Decision the code's, the Detection
-    // the source's (Round 17).
+    // who produced it: the AI summary the model's, the Scope the source's; the Situation
+    // band and the Activity carry one tag per instrument or lane (Round 18).
     await user.click(tab(/^Summary/));
     await waitFor(() => expect(tab(/^Summary/)).toHaveAttribute('data-state', 'active'));
     const modules = Array.from(activePanel().querySelectorAll('[data-summary-module]'));
-    expect(modules.map((m) => m.getAttribute('data-summary-module'))).toEqual(['ai-summary', 'decision', 'detection', 'timeline']);
-    expect(modules.map((m) => m.getAttribute('data-provenance-module'))).toEqual(['ai', 'code', 'source', null]);
-    for (const m of modules.slice(0, 3)) {
+    expect(modules.map((m) => m.getAttribute('data-summary-module'))).toEqual(['situation', 'ai-summary', 'activity', 'scope']);
+    expect(modules.map((m) => m.getAttribute('data-provenance-module'))).toEqual([null, 'ai', null, 'source']);
+    for (const m of [modules[1], modules[3]]) {
       expect(m.querySelector(`[data-provenance="${m.getAttribute('data-provenance-module')}"]`)).not.toBeNull();
     }
+    // The band: the AI's verdict and the code's decision, risk and SLA, each tagged.
+    expect(modules[0].querySelector('[data-provenance="ai"]')).not.toBeNull();
+    expect(modules[0].querySelector('[data-provenance="code"]')).not.toBeNull();
   });
 });
 

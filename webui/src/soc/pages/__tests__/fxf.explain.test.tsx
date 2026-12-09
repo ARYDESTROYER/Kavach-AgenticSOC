@@ -1,8 +1,9 @@
 /**
  * Round 16 package FXF: the fix-package leftovers on the case page and the explanations.
  *
- *  - The Summary's Timeline says when an AI run replaced a person's close, never a close
- *    under an open status (Round 17; the Brief's People row before it).
+ *  - The Summary's case clock (its Timeline in Round 17) says when an AI run replaced a
+ *    person's close, never a close under an open status (Round 17; the Brief's People
+ *    row before it).
  *  - A waiting case's routing score is stored and shown with two decimals.
  *  - A rank line over a listed run prints operands that give its result.
  *  - A panel that shows a whole percent ends on that figure ("68%", not "67.9%").
@@ -34,7 +35,7 @@ function caseWith(status: string, history: unknown[]): Case {
   return { case_id: 'case-1', status, history } as unknown as Case;
 }
 
-/** The newest person row of the Summary's Timeline, as "{title} by {who}" plus its note. */
+/** The newest person row of the case's short history (the Summary's case clock). */
 function personRow(c: Case): string {
   const rows = summaryTimeline(c).rows.filter((row) => row.kind === 'analyst');
   const row = rows[rows.length - 1];

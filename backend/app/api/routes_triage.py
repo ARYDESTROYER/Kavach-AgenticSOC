@@ -190,13 +190,22 @@ async def case_triage(
     threat context lists in all. Both follow the threat-context switches, so the Summary
     never names a technique that the Evidence tab's Threat context leaves out. Bundled
     corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
-    the not-found shell."""
+    the not-found shell.
+
+    Round 18 (the visual case Summary) adds ``related``: at most five other cases from the
+    case store (``_related_cases``), the cases correlation linked to this one first, then
+    cases with the same entity, each ``{case_id, case_number, title, verdict, status,
+    created_at, relationship}``. ``relationship`` is a list of our own tokens
+    (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
+    enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
+    and when the store cannot answer."""
     prefs = state.execution_prefs
     case = await state.cases.get(case_id)
     if case is None:
         return {
             "case_id": case_id, "found": False, "chips": _empty_chips(),
             "auto_close_policy": None, "sla": None, "mitre": [], "mitre_total": 0,
+            "related": [],
         }
     chips = derive_triage(case, prefs)
     techniques = _mitre_techniques(case, prefs)
@@ -208,6 +217,7 @@ async def case_triage(
         "sla": case_sla_reading(case, prefs),
         "mitre": techniques[:TRIAGE_MITRE_MAX],
         "mitre_total": len(techniques),
+        "related": await _related_cases(state.cases, case),
     }
     # The matched range is configuration, shown only to a person who may read the
     # settings (SPEC Appendix C, C5); everyone else, and a call without a request,
@@ -219,6 +229,92 @@ async def case_triage(
 
 #: At most this many techniques ride on the triage read (the Summary shows four).
 TRIAGE_MITRE_MAX = 8
+
+#: At most this many related cases ride on the triage read (the Summary's Related module).
+TRIAGE_RELATED_MAX = 5
+#: How many same-entity cases one triage read looks at, newest first, to find them.
+TRIAGE_RELATED_SCAN = 50
+
+
+def _related_row(other: Any, relationship: list[str]) -> dict[str, Any]:
+    """One related case as the Summary draws it: identity, the AI verdict and the status
+    as stored tokens, and how it relates (our own tokens). The title is case data and the
+    Console renders it as a text node (#9)."""
+    verdict = getattr(other, "verdict", None)
+    status = getattr(other, "status", None)
+    return {
+        "case_id": str(other.case_id),
+        "case_number": str(getattr(other, "case_number", "") or ""),
+        "title": str(getattr(other, "title", "") or ""),
+        "verdict": verdict.value if verdict is not None else None,
+        "status": status.value if status is not None else None,
+        "created_at": str(getattr(other, "created_at", "") or "") or None,
+        "relationship": relationship,
+    }
+
+
+def _same_entity(case: Any, other: Any) -> bool:
+    entity, theirs = getattr(case, "entity", None), getattr(other, "entity", None)
+    if entity is None or theirs is None or not str(entity.value or ""):
+        return False
+    return theirs.type == entity.type and str(theirs.value) == str(entity.value)
+
+
+def _shares_rule(case: Any, other: Any) -> bool:
+    mine = {str(r) for r in (getattr(case, "rule_ids", None) or []) if r}
+    return bool(mine & {str(r) for r in (getattr(other, "rule_ids", None) or []) if r})
+
+
+async def _related_cases(cases: Any, case: Any) -> list[dict[str, Any]]:
+    """The Summary's related cases, from the case store only (Round 18): the cases
+    correlation linked to this one (``related_case_ids``, read by id), then other cases
+    with the same entity type and value, newest first; never the case itself, never one
+    twice, at most :data:`TRIAGE_RELATED_MAX`. Each names how it relates: ``correlated``,
+    ``same_entity`` and ``same_rule`` (it shares a detection rule). No enrichment, no
+    RAG, no log read, no model call: the threat context's recall stays on Evidence.
+    Never raises: a store that cannot answer reads as no related cases."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = {str(case.case_id)}
+    try:
+        linked = [
+            rid for rid in dict.fromkeys(getattr(case, "related_case_ids", None) or [])
+            if isinstance(rid, str) and rid and rid not in seen
+        ][:TRIAGE_RELATED_MAX]
+        if linked:
+            get_many = getattr(cases, "get_many", None)
+            if callable(get_many):
+                found = dict(await get_many(linked) or {})
+            else:
+                found = {rid: await cases.get(rid) for rid in linked}
+            for rid in linked:
+                other = found.get(rid)
+                if other is None:
+                    continue
+                seen.add(rid)
+                relationship = ["correlated"]
+                if _same_entity(case, other):
+                    relationship.append("same_entity")
+                if _shares_rule(case, other):
+                    relationship.append("same_rule")
+                out.append(_related_row(other, relationship))
+        value = str(getattr(getattr(case, "entity", None), "value", "") or "")
+        if value and len(out) < TRIAGE_RELATED_MAX:
+            rows, _total = await cases.list(
+                entity_value=value, limit=TRIAGE_RELATED_SCAN, sort_field="created_at", sort_order="desc",
+            )
+            for other in rows:
+                if len(out) >= TRIAGE_RELATED_MAX:
+                    break
+                if str(other.case_id) in seen or not _same_entity(case, other):
+                    continue
+                seen.add(str(other.case_id))
+                relationship = ["same_entity"]
+                if _shares_rule(case, other):
+                    relationship.append("same_rule")
+                out.append(_related_row(other, relationship))
+    except Exception:  # noqa: BLE001 - the Summary's related cases are advisory, never fatal
+        return out[:TRIAGE_RELATED_MAX]
+    return out[:TRIAGE_RELATED_MAX]
 
 
 def _mitre_techniques(case: Any, prefs: Any) -> list[dict[str, Any]]:

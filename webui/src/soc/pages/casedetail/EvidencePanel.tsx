@@ -10,8 +10,8 @@
  *                narrows). A link to the retired Timeline tab lands here
  *                (`data-section="what-happened"`).
  *   2. ENTITIES  the primary entity with its scope, type and enrichment, to copy or ask
- *                about. The Summary's Detection module links here
- *                (`data-section="entities"`, Round 17).
+ *                about. The Summary's Scope links here (Round 18; the Detection module did)
+ *                (`data-section="entities"`).
  *   3. THREAT CONTEXT  MITRE, indicator reputation, clustering and asset context (the
  *                caller passes it in, loaded when this tab opens); a link to the retired
  *                Threat context tab lands here (`data-section="threat-context"`).
@@ -63,7 +63,7 @@ const KeyEntities: React.FC<{ c: Case }> = ({ c }) => {
   const entityType = c.entity?.type || c.entity_type || null;
   const entityValue = c.entity?.value || '';
   // Primary-entity scope (Internal / External), best-effort, omitted when unknown; the same
-  // rule as the Summary's Detection module (`caseFacts.entityScope`).
+  // rule the Round 17 Summary's Detection module read (`caseFacts.entityScope`).
   const scope = entityScope(entityType, entityValue);
   // Enrichment rows for the primary entity (known scalar keys only).
   const caseEnrichment =

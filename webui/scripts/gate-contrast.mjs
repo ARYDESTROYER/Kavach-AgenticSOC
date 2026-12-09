@@ -150,6 +150,32 @@ export const PANEL_SEPARATION = 1.08;
  * re-points (`--info-text` becomes `--panel-info-text` inside `.surface-panel`).
  */
 export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
+/**
+ * Round 18: every fill the case Summary's graphics use as a cue on the panel, each at 3:1
+ * (WCAG 1.4.11): the confidence and a home tactic (`--primary`), a runbook step done and a
+ * met clock (`--success`), a missed due time, the overdue stretch and critical event ticks
+ * (`--critical`), high, low and info event ticks, a suspicious reputation and the
+ * false-positive share of the related mix (`--high`, `--low`, `--info`), the five risk
+ * factors (`--chart-1` to `--chart-4`, `--chart-7`), and the panel text steps the Summary
+ * draws where the light theme's own fill is under 3:1: medium event ticks and a low
+ * reputation (`--panel-medium-text`), a clock due soon and the needs-human share of the
+ * related mix (`--panel-warning-text`).
+ */
+export const SUMMARY_FILL_AXES = [
+  'primary',
+  'success',
+  'critical',
+  'high',
+  'low',
+  'info',
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-7',
+  'panel-medium-text',
+  'panel-warning-text',
+];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
@@ -327,6 +353,16 @@ export function checkContrast() {
     const structural = resolveTokenRgb('--panel-border-strong', map);
     push(results, theme, 'panel-border-strong (input) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
     push(results, theme, 'panel-border-strong (edge) on canvas', 'panel-nontext', AA_NONTEXT, structural, canvas);
+    // Round 18: the case Summary's graphics. Every track (the gate meter, the risk bar, the
+    // SLA clocks, the case clock, the Scope bars) is the muted fill with a 1px structural
+    // outline, and a runbook step not yet done is that outline alone, so the outline that
+    // bounds the object reads at 3:1 against the panel around it (WCAG 1.4.11; the muted
+    // fill inside is part of the object, never its only edge). The chain's unlit rail is
+    // the same structural step, filled.
+    push(results, theme, 'panel-border-strong (Summary track outline) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
+    for (const axis of SUMMARY_FILL_AXES) {
+      push(results, theme, `${axis} fill (Summary graphic) on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(`--${axis}`, map), panel);
+    }
     const separations = [
       ['panel vs canvas', PANEL_SEPARATION, panel, canvas],
       ['panel vs background (case pane)', PANEL_SEPARATION, panel, resolveTokenRgb('--background', map)],

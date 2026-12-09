@@ -1938,3 +1938,42 @@ select:-webkit-autofill:focus {
     break-inside: avoid;
   }
 }
+
+/* ---- Round 18: the case Summary's graphics under forced colours ----------------------
+   Forced colours (Windows High Contrast) paint every background colour as Canvas and drop
+   gradients and box shadows, so the Summary's fills (the gate meter, the risk parts, the
+   SLA clocks, the event ticks, the runbook cells done, the tactic strip) and its hatches
+   would vanish, and a done runbook cell would read as an empty one. Each drawn part carries
+   a marker (`summary/parts.tsx`): a fill keeps a system colour (CanvasText, Highlight for
+   the accent, GrayText for a rail), a hatch keeps its stripes in a system colour, and a
+   part's inset separator is Canvas. Text inside a marked part (a threshold tick's label)
+   goes back to the system's own colours. A track draws a real outline there (`TRACK`). */
+@media (forced-colors: active) {
+  [data-summary-fill] {
+    forced-color-adjust: none;
+    background-color: CanvasText !important;
+    background-image: none !important;
+    border-color: Canvas !important;
+  }
+  [data-summary-fill='accent'] {
+    background-color: Highlight !important;
+  }
+  [data-summary-fill='muted'] {
+    background-color: GrayText !important;
+  }
+  [data-summary-fill] > :not([data-summary-fill]) {
+    forced-color-adjust: auto;
+  }
+  [data-summary-sep] {
+    box-shadow: inset 2px 0 0 Canvas !important;
+  }
+  [data-summary-hatch] {
+    forced-color-adjust: none;
+    background-color: Canvas !important;
+    border-color: CanvasText !important;
+    background-image: repeating-linear-gradient(135deg, GrayText 0 1.5px, transparent 1.5px 5px) !important;
+  }
+  [data-summary-hatch='critical'] {
+    background-image: repeating-linear-gradient(135deg, CanvasText 0 3px, transparent 3px 6px) !important;
+  }
+}

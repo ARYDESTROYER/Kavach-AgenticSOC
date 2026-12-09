@@ -8,9 +8,9 @@ the repository docs keep saying what the Console does:
 - the Help Center pages name the Summary and no longer send a reader to the Brief (the
   published release history is left as it shipped);
 - the module order the Summary renders is the order the Case Manager page's tab table
-  gives;
-- the UI standard states the narrowed one-home rule and that only the Summary draws
-  panels;
+  gives (Round 18 redrew the modules; the order check follows them);
+- the UI standard states the one-home rule (as Round 18 amended it) and that only the
+  Summary draws panels;
 - the triage read's MITRE field is in the API reference.
 """
 from __future__ import annotations
@@ -50,13 +50,16 @@ SUMMARY_PAGES = [
 # the Brief, and the Brief's lanes, which the Summary's modules replaced (Round 17 review).
 RETIRED = ("Brief tab", "the Brief's", "Brief, Evidence", "Decision lane", "People lane", "Assessment lane", "four lanes")
 
+# Round 18 (the visual Summary) replaced Next step, Decision, Detection, Context and
+# Timeline with these; the Situation band opens the grid.
 MODULE_TITLES = {
+    "situation": "Situation",
     "ai-summary": "AI summary",
-    "next-step": "Next step",
-    "decision": "Decision",
-    "detection": "Detection",
-    "context": "Context",
-    "timeline": "Timeline",
+    "response": "Response",
+    "attack-chain": "Attack chain",
+    "activity": "Activity",
+    "scope": "Scope",
+    "related": "Related cases",
 }
 
 
@@ -101,21 +104,24 @@ def test_the_case_manager_table_gives_the_module_order_the_summary_renders():
     row = next(line for line in _read(CASE_MANAGER_MD).splitlines() if line.startswith("| Summary | Alt+1 |"))
     positions = [row.index(f"**{MODULE_TITLES[mid]}**") for mid in order]
     assert positions == sorted(positions), positions
-    # Each module renders the title the table names.
+    # Each module renders the title the table names (the band names itself "Situation").
+    sources = "".join(_read(f) for f in SUMMARY.glob("*.tsx"))
     for mid, title in MODULE_TITLES.items():
-        assert title in "".join(_read(f) for f in SUMMARY.glob("*Module.tsx")), mid
+        assert f'"{title}"' in sources or f"'{title}'" in sources, mid
 
 
 def test_the_ui_standard_states_the_narrowed_one_home_rule():
     text = _flat(UI_STANDARD)
     assert "Every tab body except the Summary is flat" in text
-    # The rule that holds (Round 17 review): no current header value, and what happened
-    # as an event on the Timeline.
+    # The rule that holds (Round 17 review, amended in Round 18): no current header value
+    # repeated as a value, the Summary drawing the instrument behind it, and what happened
+    # as an event on the Activity's case clock.
     assert (
-        "no tab shows the header meta strip's current values (severity, risk, the AI verdict and "
-        "confidence, owner, SLA, and the current status or outcome)" in text
+        "no tab repeats the header meta strip's current values (severity, risk, the AI verdict "
+        "and confidence, owner, SLA, and the current status or outcome) as values" in text
     )
-    assert "the Summary's Timeline rows say a decision, a classification or an assignment" in text
+    assert "the Summary's Situation band draws the instrument behind them (Round 18)" in text
+    assert "Summary's Activity clock marks a decision, an acknowledgement or a close" in text
     for page in (CASE_MANAGER_MD, DOCS / "USAGE.md", REPO_ROOT / "CHANGELOG.md"):
         flat = _flat(page)
         assert "never repeats the header's verdict" not in flat, page.name

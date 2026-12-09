@@ -239,12 +239,16 @@ describe('CaseDetail keyboard model', () => {
     }
   });
 
-  it('keeps the title row one 44px line: the title truncates before the actions wrap', async () => {
+  it('keeps the title row one 44px line from a 40rem pane: the title truncates before the actions wrap', async () => {
     await renderLoaded();
     const row = screen.getByTestId('case-title-row');
-    expect(row).toHaveClass('flex-nowrap', 'h-11');
+    expect(row).toHaveClass('flex-nowrap', 'min-h-11', '@[40rem]/case:h-11');
     expect(row).not.toHaveClass('flex-wrap');
     // The title cell takes the room left and may shrink to nothing; the title truncates.
     expect(screen.getByTestId('case-title-cell')).toHaveClass('min-w-0', 'flex-1');
+    // On a phone (below a 40rem pane) the title takes two lines rather than cut at about
+    // fifteen characters (Round 18); from 40rem it is one truncated line.
+    const title = document.querySelector('[data-case-title]');
+    expect(title).toHaveClass('line-clamp-2', 'break-words', '@[40rem]/case:truncate', '@[40rem]/case:block');
   });
 });

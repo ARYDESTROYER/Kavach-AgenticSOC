@@ -1,7 +1,8 @@
 /**
  * "How this case was built" (Round 17): the six-stage story of the case, every stage, in a
- * NON-blocking side sheet beside the case, opened from the Summary's Timeline (the Brief's
- * folded disclosure before it). The caller loads the stages while it is open.
+ * NON-blocking side sheet beside the case, opened from the Summary's Activity (from its
+ * Timeline in Round 17, the Brief's folded disclosure before it). The caller loads the
+ * stages while it is open.
  *
  * The case stays readable beside it; a click on the case does not close it (Close and
  * Escape do). Focus lands on its title and, when the sheet itself is dismissed, returns to

@@ -504,7 +504,7 @@ export type ScoreTone = 'critical' | 'high' | 'medium' | 'low' | 'info';
 
 /**
  * A dependency-free "copy this value" chip (#9-safe: copies a plain string). Evidence's
- * Entities and the Summary's Detection module share it (Round 17); `compact` is the
+ * Entities and the Summary's Scope share it (Round 17, Round 18); `compact` is the
  * Summary's quiet icon button (24px, named by `label`, "Copied" once it worked).
  */
 export const CopyChip: React.FC<{ value: string; label: string; compact?: boolean }> = ({ value, label, compact = false }) => {

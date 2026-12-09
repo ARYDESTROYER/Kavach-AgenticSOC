@@ -1,23 +1,27 @@
 /**
- * The case Summary's pure rules (Round 17): which modules render and how wide, the AI
- * summary's lead, the Detection rows, the Decision's words and the short Timeline.
+ * The case Summary's pure rules (Round 17, redrawn in Round 18): which modules render and
+ * how wide, the AI summary's lead, the detection lead, the decision's words and the
+ * case's history in order.
  *
- * Moved here from the Round 16 Brief (`OverviewPanel` and `DecisionLane`) and narrowed to
- * what the Summary shows; one rule per fact, so the tests, the Summary and the docs agree.
+ * Round 18 (the visual Summary, package SUM) keeps the words and puts the pictures in
+ * their own pure models beside this one: `situation-model.ts` (the gate meter, the risk
+ * composition, the SLA clocks), `activity-model.ts` (the two lanes), `scope-model.ts`,
+ * `chain-model.ts` and `related-model.ts`. One rule per fact, so the tests, the Summary
+ * and the docs agree.
  *
  * Nothing here fetches, decides or mutates a case (#3). Every case-derived value is
  * returned as PLAIN DATA for the caller to render as a text node (#9).
  */
+import { recordedRiskInputs } from '@/lib/explain/risk';
 import type { Case, CaseRationale, Provenance } from '@/lib/types';
 
 import { isAutoClosedByAI } from '@/soc/components/badges';
 import { decisionWords, triggerSentenceText } from '@/soc/components/caseActivityText';
 import { caseOutcome, isHumanClosed } from '@/soc/components/outcome';
 
-import { aiAssessed, entityScope, entityTypeLabel, type EntityScope } from '../caseFacts';
+import { aiAssessed } from '../caseFacts';
 import { caseHistoryItems, type CaseHistoryItem } from '../CaseHistory';
 import { autoCloseClass, type FpPolicy } from '../shared';
-import { caseEventCount } from '../SignalProfile';
 
 /* ------------------------------------------------------------------ text -- */
 
@@ -65,31 +69,16 @@ export function epochField(value: unknown): number | null {
 
 /* ------------------------------------------------------------- detection -- */
 
-/** The Detection module's Entity row. Plain data (#9). */
-export interface DetectionEntity {
-  /** The entity-type token as stored (`ip`, `user`), for the Ask AI chip. */
-  type: string;
-  /** "User", "IP", or empty when the type is unknown. */
-  typeLabel: string;
-  value: string;
-  scope: EntityScope | null;
-}
-
-/** The Detection module's Events row: a raw count and two recorded times, nothing derived. */
-export interface DetectionEvents {
-  count: number;
-  /** "6 events", "1 event", or empty when the case holds none. */
-  countText: string;
-  /**
-   * "16:39 to 16:42 UTC" (dated when the days differ), "first seen 16:39 UTC" when only the
-   * first time is recorded, or empty when neither is.
-   */
-  span: string;
-}
-
-export interface DetectionFacts {
-  entity: DetectionEntity | null;
-  events: DetectionEvents | null;
+/**
+ * The last event's time as recorded at scoring: the first event plus the span the risk
+ * score recorded (`risk_breakdown.inputs.span_seconds`), or null when either is missing.
+ * The Case has no `last_seen_millis` of its own, so a caller labels this "at scoring".
+ */
+export function lastSeenAtScoring(c: Case): number | null {
+  const first = epochField(c.first_seen_millis);
+  const span = recordedRiskInputs(c.risk_breakdown)?.span_seconds;
+  if (first === null || typeof span !== 'number' || !Number.isFinite(span) || span < 0) return null;
+  return first + Math.round(span * 1000);
 }
 
 /** A recorded number of the trigger, or null. */
@@ -106,10 +95,11 @@ export function windowWords(seconds: number): string {
 }
 
 /**
- * The Detection module's lead (Round 17 review): how the detection fired, from the
- * trigger's structured fields only, never the rule or the entity (the case title and the
- * Entity row already name them): "Every occurrence is investigated · severity 90", "At
- * least 5 events in 2 minutes · severity 50 to 75". A trigger recorded before those
+ * The detection lead (Round 17 review; the Activity's detection lane since Round 18): how
+ * the detection fired, from the trigger's structured fields only, never the rule or the
+ * entity (the case title and the Scope already name them): "Every occurrence is investigated · source
+ * severity 90", "At least 5 events in 2 minutes · source severity 50 to 75" (the source's own scale,
+ * never the case's severity band). A trigger recorded before those
  * fields existed reads as its stored sentence; Evidence keeps the stored sentence in full.
  * Our own words from an enum and numbers (#9); empty when nothing was recorded.
  */
@@ -135,43 +125,12 @@ export function detectionLead(c: Case): string {
   const severity =
     low !== null && high !== null && (low || high)
       ? low === high
-        ? `severity ${String(low)}`
-        : `severity ${String(low)} to ${String(high)}`
+        ? `source severity ${String(low)}`
+        : `source severity ${String(low)} to ${String(high)}`
       : '';
   if (how) return [how, severity].filter(Boolean).join(' · ');
   // An older trigger carries only its sentence.
   return triggerSentenceText(typeof t.sentence === 'string' ? t.sentence : '');
-}
-
-/**
- * The Detection module's rows (Round 17, orchestrator D1): the primary entity and the
- * events. The rule and the source are the case title's and the inspector's, never repeated
- * here. A row with no value is null.
- */
-export function detectionFacts(c: Case): DetectionFacts {
-  const value = c.entity?.value ? String(c.entity.value).trim() : '';
-  const type = String(c.entity?.type || c.entity_type || '').trim();
-  const entity: DetectionEntity | null = value
-    ? { type, typeLabel: type ? entityTypeLabel(type) : '', value, scope: entityScope(type, value) }
-    : null;
-
-  // One rule for the count, the inspector's (`SignalProfile.caseEventCount`).
-  const count = caseEventCount(c);
-  const first = epochField(c.first_seen_millis) ?? epochField(c.detected_at);
-  const last = epochField(c.last_seen_millis);
-  let span = '';
-  if (first !== null) {
-    const dated = last !== null && utcDay(first) !== utcDay(last);
-    span =
-      last !== null && last !== first
-        ? `${utcTime(first, dated).replace(/ UTC$/, '')} to ${utcTime(last, dated)}`
-        : `first seen ${utcTime(first, false)}`;
-  }
-  const events: DetectionEvents | null =
-    count || span
-      ? { count, countText: count ? `${count.toLocaleString()} event${count === 1 ? '' : 's'}` : '', span }
-      : null;
-  return { entity, events };
 }
 
 /* -------------------------------------------------------------- decision -- */
@@ -207,8 +166,9 @@ export function autoCloseLine(policy: FpPolicy | undefined, c: Case): string | n
 }
 
 /**
- * The Decision module's title. Who settled the case is its provenance tag (Code, or
- * Analyst when a person did), so the title never repeats the tag and never names a status:
+ * The decision's title (the Round 17 Decision module's; Round 18 draws the decision line
+ * in the Situation band). Who settled the case is its provenance tag (Code, or Analyst
+ * when a person did), so the title never repeats the tag and never names a status:
  * "Decision", or "Analyst policy" for an operator's declared-benign close, which the Code
  * tag alone would not say.
  */
@@ -216,7 +176,7 @@ export function decisionTitle(c: Case): string {
   return caseOutcome(c).source === 'analyst_policy' ? 'Analyst policy' : 'Decision';
 }
 
-/** Who settled the case, as the Decision module reads it. */
+/** Who settled the case, as the Situation band's decision line reads it. */
 export type DecidedBy = 'none' | 'code' | 'analyst' | 'analyst_policy';
 
 export interface DecisionSummary {
@@ -232,6 +192,12 @@ export interface DecisionSummary {
   line: string;
   /** A muted line under it: what the code did before a person settled the case, or empty. */
   secondary: string;
+  /**
+   * The Situation band's one decision row, without a full stop: "Resolved by asha.iyer",
+   * "Sent to an analyst by the case policy", "Closed automatically by the case policy".
+   * What the code did before a person settled the case is the Decision record's.
+   */
+  short: string;
   /** The auto-close reading, or null. */
   autoClose: string | null;
   /** Who holds the authority, said once on the case. */
@@ -256,7 +222,7 @@ export function closingAnalyst(c: Case): string {
 }
 
 /**
- * The Decision module's words. The code's record in words (`decisionWords`, shared with the
+ * The decision line's words (the Situation band). The code's record in words (`decisionWords`, shared with the
  * Timeline): an automatic close reads "Closed automatically by the case policy.", never as
  * the AI's (#3). On a case a person ended, the line is the person's decision ("Closed by
  * meera.pillai.") and what the code did before it is the muted secondary line. The
@@ -279,6 +245,7 @@ export function decisionSummary(c: Case, rationale: CaseRationale | null | undef
       title,
       line: "No decision yet. The code decides after the AI's verdict.",
       secondary: '',
+      short: 'No decision yet',
       autoClose: null,
       authority: '',
     };
@@ -298,6 +265,7 @@ export function decisionSummary(c: Case, rationale: CaseRationale | null | undef
       title,
       line: `${resolved ? 'Resolved' : 'Closed'} by ${who || 'an analyst'}.`,
       secondary: codeLine ? `Before that: ${codeLine}` : '',
+      short: `${resolved ? 'Resolved' : 'Closed'} by ${who || 'an analyst'}`,
       autoClose,
       authority: `A person ${resolved ? 'resolved' : 'closed'} this case, not the case policy.`,
     };
@@ -310,6 +278,9 @@ export function decisionSummary(c: Case, rationale: CaseRationale | null | undef
       ? `${outcome.headline}${outcome.by ? ` by ${outcome.by}` : ''}.`
       : codeLine || 'The server-side case policy recorded the outcome shown for this case.',
     secondary: '',
+    short: policyClosed
+      ? `${outcome.headline}${outcome.by ? ` by ${outcome.by}` : ''}`
+      : (words?.route || 'The case policy recorded the outcome').replace(/\.$/, ''),
     autoClose,
     authority: policyClosed
       ? 'Closed by an operator rule that declared this detection benign. No model was asked.'
@@ -373,7 +344,7 @@ export function closeReplaced(c: Case): boolean {
 
 /* -------------------------------------------------------------- timeline -- */
 
-/** One row of the Summary's Timeline. Titles are Console words; `who` is UNTRUSTED. */
+/** One event of the case's history (the Activity's case clock). Titles are Console words; `who` is UNTRUSTED. */
 export interface TimelineRow {
   key: string;
   /** Epoch millis of the row, or null when it carries no readable time. */
@@ -428,7 +399,7 @@ function rowKind(event: string, item: CaseHistoryItem): TimelineRow['kind'] {
 }
 
 /**
- * A decision row in the Decision module's words (one phrasing per fact, Round 17 review):
+ * A decision row in the decision line's words (one phrasing per fact, Round 17 review):
  * the route `decide()`'s recorded rationale gives, else the same words from the entry's
  * status. Never "by the AI" (#3). The History keeps its own short titles.
  */
@@ -449,7 +420,7 @@ function decisionRowTitle(entry: Record<string, unknown> | undefined, fallback: 
  * The Summary's short Timeline (Round 17): the first event and the case opening lead,
  * then the case's history in append order (the History's own words and actors, never
  * re-sorted by time), oldest first. Consecutive `attach` entries fold into one row; a
- * decision row uses the Decision module's words. With more than {@link TIMELINE_MAX}
+ * decision row uses the decision line's words. With more than {@link TIMELINE_MAX}
  * rows it keeps the first two and the newest two, always keeps the newest person row
  * (with the replaced-close sentence when a run replaced it), shows a lone folded row
  * rather than a marker for it while there is room, and says where each run of folded
@@ -541,65 +512,144 @@ function pairs(list: number[]): Array<[number, number]> {
 
 /* --------------------------------------------------------------- modules -- */
 
-/** The Summary's modules, in their one DOM order. */
-export const SUMMARY_MODULE_ORDER = ['ai-summary', 'next-step', 'decision', 'detection', 'context', 'timeline'] as const;
+/** The Summary's modules, in their one DOM order (Round 18). */
+export const SUMMARY_MODULE_ORDER = [
+  'situation',
+  'ai-summary',
+  'response',
+  'attack-chain',
+  'activity',
+  'scope',
+  'related',
+] as const;
 export type SummaryModuleId = (typeof SUMMARY_MODULE_ORDER)[number];
 
-/** Which modules have something to say (a module with no data does not render). */
+/** How the Attack chain draws: none, compact chips (one or two tactics) or the full strip. */
+export type AttackChainForm = 'none' | 'compact' | 'full';
+
+/** Which modules have something to draw (a module with nothing to draw does not render). */
 export interface SummaryModuleInputs {
-  nextStep: boolean;
-  detection: boolean;
-  context: boolean;
-  timeline: boolean;
+  response: boolean;
+  attackChain: AttackChainForm;
+  activity: boolean;
+  scope: boolean;
+  related: boolean;
 }
 
-/** The modules that render, in order. The AI summary and the Decision always render. */
+/** The modules that render, in order. The Situation band and the AI summary always render. */
 export function summaryModules(input: SummaryModuleInputs): SummaryModuleId[] {
   return SUMMARY_MODULE_ORDER.filter((id) => {
-    if (id === 'next-step') return input.nextStep;
-    if (id === 'detection') return input.detection;
-    if (id === 'context') return input.context;
-    if (id === 'timeline') return input.timeline;
+    if (id === 'response') return input.response;
+    if (id === 'attack-chain') return input.attackChain !== 'none';
+    if (id === 'activity') return input.activity;
+    if (id === 'scope') return input.scope;
+    if (id === 'related') return input.related;
     return true;
   });
 }
 
-const TWO = '@[36rem]/summary:col-span-2';
-const THREE_ONE = '@[64rem]/summary:col-span-1';
-const THREE_TWO = '@[64rem]/summary:col-span-2';
-const THREE_ALL = '@[64rem]/summary:col-span-3';
+/** The span classes, each written out whole so Tailwind generates them. */
+const SPAN_TWO: Record<1 | 2, string> = { 1: '', 2: '@[36rem]/summary:col-span-2' };
+const SPAN_THREE: Record<1 | 2 | 3, string> = {
+  1: '@[64rem]/summary:col-span-1',
+  2: '@[64rem]/summary:col-span-2',
+  3: '@[64rem]/summary:col-span-3',
+};
+
+/** A module's preferred span at three columns and at two. */
+/** What the spans need to know about the modules' content beyond which ones render. */
+export interface SummarySpanOptions {
+  /**
+   * The Scope is short: no events read (or no pair to draw), so only the primary entity
+   * and a few recorded values. It then sits beside the Related cases, and the Activity
+   * takes the row, so a short Scope never leaves a half-empty panel beside a tall one.
+   */
+  scopeShort?: boolean;
+}
+
+function preferred(
+  id: SummaryModuleId,
+  modules: readonly SummaryModuleId[],
+  options: SummarySpanOptions,
+): { three: 1 | 2 | 3; two: 1 | 2 } {
+  const shortScope = Boolean(options.scopeShort) && modules.includes('scope');
+  switch (id) {
+    case 'ai-summary':
+      return { three: modules.includes('response') ? 2 : 3, two: 2 };
+    case 'response':
+      return { three: 1, two: 2 };
+    case 'attack-chain':
+      // The chain takes the row in both forms: its 15-tick strip reads as the kill chain's
+      // rail across the pane, and a one-column chain beside a tall module left a blank panel.
+      return { three: 3, two: 2 };
+    case 'activity':
+      return { three: shortScope ? 3 : 2, two: 2 };
+    // A Scope that draws its flow is about as tall as the Activity, so at two columns it
+    // takes the row rather than stand beside the short Related cases.
+    case 'scope':
+      return { three: 1, two: shortScope ? 1 : 2 };
+    case 'related':
+      return { three: shortScope ? 2 : 3, two: shortScope ? 1 : 2 };
+    case 'situation':
+    default:
+      return { three: 3, two: 2 };
+  }
+}
 
 /**
- * The column span of each rendered module (Round 17 review: no wide, sparse bands; no hole
- * in any absence). Reading order and DOM order stay the module order.
+ * Pack spans row by row over `columns`: a module that does not fit closes the row by
+ * widening the module before it, and the last module fills its row, so no cell is empty.
+ */
+function pack(ids: readonly SummaryModuleId[], want: (id: SummaryModuleId) => number, columns: number): Map<SummaryModuleId, number> {
+  const out = new Map<SummaryModuleId, number>();
+  let row: SummaryModuleId[] = [];
+  let used = 0;
+  const close = () => {
+    if (row.length && used < columns) {
+      const last = row[row.length - 1];
+      out.set(last, (out.get(last) ?? 1) + (columns - used));
+    }
+    row = [];
+    used = 0;
+  };
+  for (const id of ids) {
+    const span = Math.min(columns, Math.max(1, want(id)));
+    if (used + span > columns) close();
+    out.set(id, span);
+    row.push(id);
+    used += span;
+    if (used === columns) close();
+  }
+  close();
+  return out;
+}
+
+/**
+ * The column span of each rendered module (Round 18). Reading order and DOM order stay the
+ * module order; the grid follows the case pane (`@container/summary`).
  *
  *   - One column below a 36rem pane: every module takes the row.
- *   - Two columns (from 36rem): the AI summary and the Next step each take the row; the
- *     other modules pair up, and the last of an odd count takes the row.
- *   - Three columns (from 64rem): the AI summary takes two columns with the Next step
- *     beside it (the whole row when there is no next step). The other modules fill rows of
- *     three: one alone takes the row; two read narrow then wide; three sit side by side;
- *     four read narrow and wide, then wide and narrow (Decision beside a wide Detection,
- *     a wide Context beside the Timeline).
+ *   - Two columns (from 36rem): every module takes the row, except a short Scope (no
+ *     events read) and the Related cases, which sit side by side when both are there.
+ *   - Three columns (from 64rem): the Situation band takes the row; the AI summary takes
+ *     two columns with the Response beside it (the row when there is none); the Attack
+ *     chain takes the row (its strip is the kill chain's rail across the pane); the
+ *     Activity takes two columns with the Scope beside it, two modules of about one
+ *     height; the Related cases take the row. A short Scope (no events read) sits beside
+ *     the Related cases instead, and the Activity takes the row. Rows are packed so none
+ *     has a hole.
  */
-export function summarySpans(modules: readonly SummaryModuleId[]): Partial<Record<SummaryModuleId, string>> {
+export function summarySpans(
+  modules: readonly SummaryModuleId[],
+  options: SummarySpanOptions = {},
+): Partial<Record<SummaryModuleId, string>> {
+  const three = pack(modules, (id) => preferred(id, modules, options).three, 3);
+  const two = pack(modules, (id) => preferred(id, modules, options).two, 2);
   const out: Partial<Record<SummaryModuleId, string>> = {};
-  const next = modules.includes('next-step');
-  if (modules.includes('ai-summary')) out['ai-summary'] = next ? TWO : `${TWO} ${THREE_ALL}`;
-  if (next) out['next-step'] = `${TWO} ${THREE_ONE}`;
-  const cards = modules.filter((id) => id !== 'ai-summary' && id !== 'next-step');
-  const n = cards.length;
-  // Three columns: the span of each card by its place and the count.
-  const three: Record<number, readonly number[]> = { 1: [3], 2: [1, 2], 3: [1, 1, 1], 4: [1, 2, 2, 1] };
-  cards.forEach((id, i) => {
-    const classes: string[] = [];
-    const twoFill = n % 2 === 1 && i === n - 1;
-    if (twoFill) classes.push(TWO);
-    const span = three[n]?.[i] ?? 1;
-    if (span === 3) classes.push(THREE_ALL);
-    else if (span === 2) classes.push(THREE_TWO);
-    else if (twoFill) classes.push(THREE_ONE);
-    out[id] = classes.join(' ');
-  });
+  for (const id of modules) {
+    const w = (two.get(id) ?? 2) as 1 | 2;
+    const t = (three.get(id) ?? 3) as 1 | 2 | 3;
+    out[id] = [SPAN_TWO[w], SPAN_THREE[t]].filter(Boolean).join(' ');
+  }
   return out;
 }

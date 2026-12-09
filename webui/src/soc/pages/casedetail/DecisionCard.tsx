@@ -22,7 +22,7 @@
  * card, chips or accent border, so every value reads at full contrast and wraps rather
  * than being cut. What the decision did is labelled "At decision time", never shown as a
  * live status (the header has the case's current status). Who settled the case is the
- * Summary Decision module's tag, so it is not repeated here.
+ * Summary decision line's tag, so it is not repeated here.
  *
  * SECURITY (#9): the deterministic rationale and any status or verdict tokens are our own
  * or backend-derived controlled strings, rendered as PLAIN text nodes only, never

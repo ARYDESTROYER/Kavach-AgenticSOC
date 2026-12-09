@@ -6532,6 +6532,27 @@ export interface CaseEventsPage {
   rows: CaseEventRow[];
 }
 
+/** How a related case relates to the open one (Round 18; our own tokens, never case data). */
+export type TriageRelationship = 'correlated' | 'same_entity' | 'same_rule';
+
+/**
+ * Round 18 (the visual case Summary): one entry of the triage read's `related`
+ * (`GET /api/cases/{id}/triage`, `routes_triage._related_cases`). At most five, from the
+ * case store only: the cases correlation linked to this one first, then cases with the
+ * same entity, newest first. `title` is case data: render it as a text node (#9).
+ */
+export interface TriageRelatedCase {
+  case_id: string;
+  case_number: string;
+  title: string;
+  /** The AI verdict token (`TRUE_POSITIVE`, ...) or null. */
+  verdict: string | null;
+  /** The status token (`escalated`, `closed`, ...) or null. */
+  status: string | null;
+  created_at: string | null;
+  relationship: TriageRelationship[];
+}
+
 /**
  * The What's new keys of `UserPrefs.misc` (normalised on load by the backend):
  * `whats_new_seen` is the newest release-notes update id seen, `whats_new_auto` the

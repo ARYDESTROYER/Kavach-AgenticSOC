@@ -70,7 +70,7 @@ const TASK: CaseTask = {
   logs: [],
 } as unknown as CaseTask;
 
-describe('the Summary Next step module', () => {
+describe('the Summary Response module and its next step', () => {
   it('follows the AI summary when the case has a run, and Open step opens that step', () => {
     const onOpenRunbook = vi.fn();
     const run = makeRun();
@@ -82,9 +82,12 @@ describe('the Summary Next step module', () => {
     const panel = container.querySelector('[data-case-panel="summary"]') as HTMLElement;
     expect(panel.firstElementChild).toHaveAttribute('data-testid', 'case-tab-first');
     const modules = Array.from(panel.querySelectorAll('[data-summary-module]')).map((m) => m.getAttribute('data-summary-module'));
-    expect(modules.slice(0, 2)).toEqual(['ai-summary', 'next-step']);
+    expect(modules.slice(0, 3)).toEqual(['situation', 'ai-summary', 'response']);
+    const response = screen.getByTestId('summary-response');
+    expect(within(response).getByRole('heading', { level: 3, name: 'Response' })).toBeInTheDocument();
+    // The phase strip is one graphic with the whole reading.
+    expect(within(response).getByTestId('summary-response-strip')).toHaveAttribute('role', 'img');
     const module = screen.getByTestId('summary-next-step');
-    expect(within(module).getByRole('heading', { level: 3, name: 'Next step' })).toBeInTheDocument();
     fireEvent.click(within(module).getByRole('button', { name: 'Open step' }));
     expect(onOpenRunbook).toHaveBeenCalledTimes(1);
     const stepId = onOpenRunbook.mock.calls[0][0];

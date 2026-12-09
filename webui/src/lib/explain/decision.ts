@@ -464,7 +464,7 @@ export function explainDecision(caseRecord: Case, decision?: DecisionPayload | n
 /**
  * Today's auto-close policy read against a case's verdict, confidence and risk (D8): the
  * inspector's policy line, both conditions with their numbers. It is TODAY's policy, not
- * the decision record (the AI verdict chip and the Summary's Decision hold that), and it
+ * the decision record (the AI verdict chip and the Summary's decision line hold that), and it
  * says so. Null for a needs-human verdict (code fixes it, there is no bar) and when the
  * policy entry does not name both bars.
  */

@@ -43,6 +43,7 @@ import {
   KPI_HOVER_WASH_ALPHA,
   PANEL_HOVER_SEPARATION,
   PANEL_ICON_AXES,
+  SUMMARY_FILL_AXES,
   PANEL_MUTED_SEPARATION,
   PANEL_MUTED_TEXT_AXES,
   PANEL_SEPARATION,
@@ -313,9 +314,14 @@ describe('the contrast gate measures the panel', () => {
     expect(of('panel-text')).toHaveLength((PANEL_TEXT_AXES.length * 2 + PANEL_MUTED_TEXT_AXES.length + 1) * 2);
     // Every semantic text step on its wash over the resting panel AND the hovered row.
     expect(of('panel-text-wash')).toHaveLength(TEXT_WASH_AXES.length * 2 * 2);
-    // The structural line twice, and (Round 17) each provenance icon tag on the panel and
-    // on its hovered row.
-    expect(of('panel-nontext')).toHaveLength((2 + PANEL_ICON_AXES.length * 2) * 2);
+    // The structural line twice, (Round 17) each provenance icon tag on the panel and on
+    // its hovered row, and (Round 18) the case Summary's track outline and the fills its
+    // graphics use as their only cue, on the panel.
+    expect(of('panel-nontext')).toHaveLength((2 + PANEL_ICON_AXES.length * 2 + 1 + SUMMARY_FILL_AXES.length) * 2);
+    for (const theme of ['light', 'dark']) {
+      expect(pick(theme, 'panel-border-strong (Summary track outline) on panel')?.pass, theme).toBe(true);
+      for (const axis of SUMMARY_FILL_AXES) expect(pick(theme, `${axis} fill (Summary graphic) on panel`)?.pass, `${theme} ${axis}`).toBe(true);
+    }
     expect(of('separation')).toHaveLength(8 * 2);
     // Round 17 review: the case side sheets' flat text on the sheet surface.
     expect(of('sheet-text')).toHaveLength(SHEET_TEXT_AXES.length * 2);

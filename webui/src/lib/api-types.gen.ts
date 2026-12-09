@@ -2224,6 +2224,14 @@ export interface paths {
          *     never names a technique that the Evidence tab's Threat context leaves out. Bundled
          *     corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
          *     the not-found shell.
+         *
+         *     Round 18 (the visual case Summary) adds ``related``: at most five other cases from the
+         *     case store (``_related_cases``), the cases correlation linked to this one first, then
+         *     cases with the same entity, each ``{case_id, case_number, title, verdict, status,
+         *     created_at, relationship}``. ``relationship`` is a list of our own tokens
+         *     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
+         *     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
+         *     and when the store cannot answer.
          */
         get: operations["case_triage_api_cases__case_id__triage_get"];
         put?: never;
