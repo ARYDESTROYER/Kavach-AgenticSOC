@@ -2217,6 +2217,13 @@ class ChatAgentConfig(BaseModel):
     max_indicator_lookups_per_conversation: int = Field(
         default=10, ge=0, le=50, description="Third-party indicator lookups per conversation.",
     )
+    # --- Round 18 (LOGQ SPEC §5). ---------------------------------------------------- #
+    max_log_reads_per_turn: int = Field(
+        default=40, ge=1, le=400,
+        description=("Log source reads one chat question may make (one lookup reading one source "
+                     "counts once), so a question in unlimited mode cannot overload your SIEM. "
+                     "Reaching it is stated in the answer."),
+    )
     default_stream_mode: Literal["steps", "text"] = Field(
         default="steps",
         description="Default live mode for viewers without a personal choice: steps only, or also type out answers.",

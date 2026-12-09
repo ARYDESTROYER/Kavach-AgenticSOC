@@ -22,6 +22,10 @@ SOURCE_CONTRACT = {
         "sentinel", "push_http", "Microsoft Graph / HTTPS", "Entra ID auditLogs/signIns",
     ),
 }
+#: Round 18 (LOGQ SPEC §9): the Demo Elasticsearch store beside the five simulators, a
+#: static ECS store read through the real connector (listed first, never polled).
+DEMO_ELASTIC = "demo-elastic"
+ALL_DEMO_SOURCES = {DEMO_ELASTIC, *SOURCE_CONTRACT}
 
 
 def test_demo_mutations_use_the_dedicated_manage_permission() -> None:
@@ -143,13 +147,16 @@ def test_demo_source_api_is_absent_off_demo(client) -> None:
 
 def test_demo_sources_health_and_coverage_are_truthful(client) -> None:
     status = _enable_seeded(client)
-    assert status["sources"] == list(SOURCE_CONTRACT)
-    assert {row["source_id"] for row in status["source_activity"]} == set(SOURCE_CONTRACT)
+    assert status["sources"] == [DEMO_ELASTIC, *SOURCE_CONTRACT]
+    assert {row["source_id"] for row in status["source_activity"]} == ALL_DEMO_SOURCES
 
     listed = client.get("/api/sources")
     assert listed.status_code == 200, listed.text
     rows = {row["id"]: row for row in listed.json()["sources"] if row.get("demo")}
-    assert set(rows) == set(SOURCE_CONTRACT)
+    assert set(rows) == ALL_DEMO_SOURCES
+    elastic = rows[DEMO_ELASTIC]
+    assert (elastic["source_type"], elastic["ingest_mode"]) == ("elasticsearch", "pull")
+    assert elastic["can_browse"] is True and elastic["configured_secrets"] == []
     for source_id, (source_type, mode, protocol, format_fragment) in SOURCE_CONTRACT.items():
         row = rows[source_id]
         assert row["source_type"] == source_type
@@ -167,7 +174,9 @@ def test_demo_sources_health_and_coverage_are_truthful(client) -> None:
         for row in health_response.json()["sources"]
         if row.get("demo")
     }
-    assert set(health) == set(SOURCE_CONTRACT)
+    assert set(health) == ALL_DEMO_SOURCES
+    assert health[DEMO_ELASTIC]["kind"] == "pull" and health[DEMO_ELASTIC]["healthy"] is True
+    assert health[DEMO_ELASTIC]["state"] == "static" and health[DEMO_ELASTIC]["buffer_depth"] > 100
     for source_id, (source_type, mode, protocol, format_fragment) in SOURCE_CONTRACT.items():
         row = health[source_id]
         assert row["source_type"] == source_type
@@ -187,7 +196,7 @@ def test_demo_sources_health_and_coverage_are_truthful(client) -> None:
     assert coverage.status_code == 200, coverage.text
     data = coverage.json()
     assert data["demo"] is True
-    assert data["sources_total"] == data["sources_enabled"] == 5
+    assert data["sources_total"] == data["sources_enabled"] == 6
     assert data["sources_silent"] == 0
     assert data["events_per_min"] == 0
     assert data["alerts_triaged_24h"] > 0
@@ -232,8 +241,10 @@ def test_demo_per_source_and_unified_logs_are_bounded_and_provenanced(client) ->
     data = unified.json()
     assert data["partial"] is False
     assert 0 < data["count"] <= 100
-    assert {row["source_id"] for row in data["sources"]} == set(SOURCE_CONTRACT)
-    assert {row["source_id"] for row in data["logs"]} == set(SOURCE_CONTRACT)
+    assert {row["source_id"] for row in data["sources"]} == ALL_DEMO_SOURCES
+    # The Demo Elasticsearch store holds a week of events, so its rows may all be older
+    # than the newest 100 merged ones; every simulator has rows from the last minutes.
+    assert set(SOURCE_CONTRACT) <= {row["source_id"] for row in data["logs"]} <= ALL_DEMO_SOURCES
     assert all(row["source_name"] for row in data["logs"])
     timestamps = [row["ts"] for row in data["logs"]]
     assert timestamps == sorted(timestamps, reverse=True)
@@ -303,12 +314,12 @@ def test_demo_overlay_never_queries_persists_or_discloses_tenant_data(
 
     _enable_seeded(client)
     during = client.get("/api/sources").json()["sources"]
-    assert {row["id"] for row in during} == set(SOURCE_CONTRACT)
+    assert {row["id"] for row in during} == ALL_DEMO_SOURCES
     assert all(row.get("demo") for row in during)
     assert secret_value not in json.dumps(during)
     # Every default source read is deliberately demo-scoped while active; the real
     # connector/config is neither shown nor invoked.
-    assert client.get("/api/sources/coverage").json()["sources_total"] == 5
+    assert client.get("/api/sources/coverage").json()["sources_total"] == 6
 
     def _real_read_would_be_a_bug(*_args, **_kwargs):
         raise AssertionError("a real source was queried while Demo Mode was active")
@@ -322,7 +333,7 @@ def test_demo_overlay_never_queries_persists_or_discloses_tenant_data(
     assert hidden.status_code == 404
     unified = client.get("/api/logs?limit=100")
     assert unified.status_code == 200, unified.text
-    assert {row["source_id"] for row in unified.json()["sources"]} == set(SOURCE_CONTRACT)
+    assert {row["source_id"] for row in unified.json()["sources"]} == ALL_DEMO_SOURCES
     # The optional `source_id` scope obeys the SAME isolation: a demo adapter is
     # readable, and a real tenant id is indistinguishable from an unknown one (404) so
     # the demo session never confirms that a live source exists behind it.

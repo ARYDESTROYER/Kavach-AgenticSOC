@@ -488,7 +488,7 @@ def test_zero_result_chip_labels_name_fields_in_display_words() -> None:
     assert ZERO_LOG_FILTER_LABELS["contains"] == "Without the text filter"
     assert ZERO_LOG_FILTER_LABELS["severity_gte"] == "Any severity"
     assert ZERO_CASE_FILTER_LABELS["status_group"] == "Open and closed cases"
-    assert set(ZERO_LOG_FILTER_LABELS) == {"contains", "rule", "user", "host", "ip", "severity_gte"}
+    assert set(ZERO_LOG_FILTER_LABELS) == {"contains", "rule", "user", "host", "ip", "severity_gte", "entity"}
     assert set(ZERO_CASE_FILTER_LABELS) == {"text", "rule", "assignee", "entity", "verdict", "severity",
                                             "priority", "status", "status_group"}
     for label in (*ZERO_LOG_FILTER_LABELS.values(), *ZERO_CASE_FILTER_LABELS.values()):
@@ -678,7 +678,8 @@ def test_prompt_routes_counts_windows_and_reports() -> None:
     # Every signature fits its budget and the prompt stays compact.
     for line in render_tool_signatures(catalogue()).splitlines():
         assert len(line) <= 620, line[:80]
-    assert len(system) < 16_500
+    # Round 18 (LOGQ): two entity lookups and their guidance added about 1,800 characters.
+    assert len(system) < 18_500
     chip = _full_prompt("last 7 days")
     assert "Time window selected by the analyst: last 7 days." in chip
     assert "No time window was selected" not in chip

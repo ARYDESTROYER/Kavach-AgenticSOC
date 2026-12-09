@@ -44,8 +44,9 @@ table reads newest first:
 - **Severity** shows the named level only (Info, Low, Medium, High or Critical); the
   tooltip gives the raw score and the scale it was read on ("Score 12 on a 0 to 16
   scale"), because each source declares its own severity scale.
-- The message, and a row's expansion into its source and destination IP, user, host
-  and the raw payload, kept for provenance.
+- **Message** is the widest column and reads on two lines before it is cut; the whole
+  message is its tooltip. A row's expansion shows its source and destination IP, user,
+  host and the raw payload, kept for provenance.
 
 On a phone the events are a list rather than a table.
 
@@ -76,6 +77,16 @@ count exactly), never a sum of the rows shown. The filters apply to a live-tail 
 too, and while one is set the buffer is also kept to the time range, so its rows match
 the window the header names. A linked window longer than 90 days keeps every filter and
 reads the last 90 days of that window, and the header says so.
+
+### An entity from chat
+
+**Open in Logs** under a chat answer about one value ("Investigate all logs from
+198.51.100.77") opens **Triage → Logs** with an entity chip, for example "IP is
+198.51.100.77, any role": every event that holds the value in any role field of its kind
+(source, destination, client, server, host or the related fields), or in one direction
+("as destination") when the answer asked for one. The count above the table is the
+server's, over the answer's window, so Logs shows the population the answer counted.
+Remove the chip to browse the window without it.
 
 !!! warning "Recent push logs are not an archive"
 

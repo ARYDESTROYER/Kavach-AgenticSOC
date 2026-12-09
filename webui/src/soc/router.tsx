@@ -143,6 +143,7 @@ const navId = re(NAV_ID);
 // closed (pageHash writes `+` as `%2B`, which round-trips).
 const navTime = re(/^(now(-\d{1,5}[mhdw])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
 const severity = re(/^(info|low|medium|high|critical)$/);
+const logText = text(512);
 /** "Rule is": the exact rule value, 256 characters, spaces and any letters allowed. */
 const ruleValue = text(256);
 /** An IPv4 dotted quad, or an IPv6 address the URL parser accepts. */
@@ -161,7 +162,12 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
   chat: { conversationId: navId, messageId: navId },
   reports: { reportId: navId },
   logs: {
-    logQuery: text(512),
+    logQuery: logText,
+    // Round 18: a chat entity answer's filter (LOGQ SPEC §6). Its kind and role are
+    // plain ids here; the page reads only the ones it knows (parseLogsDeepLink).
+    logEntity: logText,
+    logEntityKind: navId,
+    logEntityRole: navId,
     from: navTime,
     to: navTime,
     sourceId: navId,

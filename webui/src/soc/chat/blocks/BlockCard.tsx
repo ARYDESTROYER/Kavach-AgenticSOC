@@ -359,7 +359,7 @@ export function BlockBody({
     case 'mitre':
       return <MitreView block={block} title={title} />;
     case 'query':
-      return <QueryView block={block} />;
+      return <QueryView block={block} staticMode={staticMode} />;
     case 'callout':
       return <CalloutView block={block} />;
     case 'citations': {

@@ -278,7 +278,7 @@ async def test_execution_audit_row_shape(probe_catalogue) -> None:
 def test_audit_prefix_and_log_tools() -> None:
     assert audit_prefix(ToolCall(turn_id="abc def", step=2)) == "turn=abc?def step=2"
     assert audit_prefix(None) == ""
-    assert LOG_TOOLS == {"search_logs", "log_stats"}
+    assert LOG_TOOLS == {"search_logs", "log_stats", "investigate_entity", "log_fields"}
 
 
 async def test_lookup_budget_is_reserved_and_released_by_execute() -> None:

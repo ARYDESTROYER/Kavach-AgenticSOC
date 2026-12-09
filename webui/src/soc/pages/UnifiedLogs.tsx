@@ -18,6 +18,11 @@
  * shown, with which sources applied the filter exactly. Opened from an answer (a chat
  * drill, a rule sheet opened from an answer), the header offers the way back to it.
  *
+ * Round 18 (LOGQ SPEC §6): the link may carry an entity filter (`logEntity`,
+ * `logEntityKind`, `logEntityRole`), the exact population a chat entity answer counted:
+ * every event that holds the value in any role field of its kind (or in one direction).
+ * It is a removable chip like the others ("IP is 198.51.100.77, any role").
+ *
  * The router already validated the link; this page validates it AGAIN (it is reachable
  * through a typed-in hash) and ignores the whole link when any part is malformed. A
  * well-formed link whose window is longer than the 90 days Logs reads keeps every filter
@@ -39,6 +44,7 @@ import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { UnifiedLogsBody } from '@/soc/components/UnifiedLogsSheet';
 import { useNavigateOptional, useRoute } from '@/soc/router';
+import type { LogEntityKind, LogEntityRole } from '@/soc/chat/blocks/schema';
 import type {
   LogSeverityLevel,
   UnifiedLogSourceStatus,
@@ -58,6 +64,8 @@ const QUERY_RE = /^[^\p{C}\u2028\u2029]{1,512}$/u;
 /** "Rule is": the exact rule value (the `logQuery` rule at 256 characters, SPEC §4.6.6). */
 const RULE_RE = /^[^\p{C}\u2028\u2029]{1,256}$/u;
 const LEVEL_RE = /^(info|low|medium|high|critical)$/;
+const ENTITY_KIND_RE = /^(ip|user|host|domain|hash|url)$/;
+const ENTITY_ROLE_RE = /^(any|source|destination)$/;
 /** The longest window a linked query may span (the chat's own bound, SPEC §3.1). */
 export const MAX_WINDOW_DAYS = 90;
 const MAX_WINDOW_MS = MAX_WINDOW_DAYS * 86_400_000;
@@ -74,11 +82,24 @@ export interface LogsDeepLink {
   /** Round 14: "Severity High or above" (present only when set). */
   severityGte?: LogSeverityLevel;
   /**
+   * Round 18: the entity filter (the value byte for byte, its kind, and a role other than
+   * any). Present only when set.
+   */
+  entity?: LogEntityFilter;
+  /**
    * The link asked for a window longer than Logs reads: `from` is the start of its last
    * 90 days and `requestedFrom` the start it asked for (kept in the hash when a chip is
    * removed, so the view and its notice stay the same). Present only when narrowed.
    */
   requestedFrom?: string;
+}
+
+/** Round 18 (LOGQ SPEC §2): one entity on every role field of its kind. */
+export interface LogEntityFilter {
+  value: string;
+  kind: LogEntityKind;
+  /** Absent: any role. */
+  role?: Exclude<LogEntityRole, 'any'>;
 }
 
 const UNIT_MS: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
@@ -103,9 +124,20 @@ const isLevel = (value: unknown): value is LogSeverityLevel => typeof value === 
 export function parseLogsDeepLink(opts: NavOpts | null | undefined, now: number = Date.now()): LogsDeepLink | null {
   if (!opts) return null;
   const { logQuery, from, to, sourceId, rule, severity, severity_gte: severityGte } = opts;
+  const { logEntity, logEntityKind, logEntityRole } = opts;
   if (
-    [logQuery, from, to, sourceId, rule, severity, severityGte].every((value) => value === undefined)
+    [logQuery, from, to, sourceId, rule, severity, severityGte, logEntity, logEntityKind, logEntityRole].every(
+      (value) => value === undefined,
+    )
   ) {
+    return null;
+  }
+  // The entity filter: a value (never trimmed: it is matched exactly) with its kind; a
+  // kind or a role without a value names nothing, so the whole link is ignored.
+  if (logEntity !== undefined && (typeof logEntity !== 'string' || !QUERY_RE.test(logEntity) || !logEntity.trim())) return null;
+  if (logEntityKind !== undefined && (typeof logEntityKind !== 'string' || !ENTITY_KIND_RE.test(logEntityKind))) return null;
+  if (logEntityRole !== undefined && (typeof logEntityRole !== 'string' || !ENTITY_ROLE_RE.test(logEntityRole))) return null;
+  if (logEntity === undefined ? logEntityKind !== undefined || logEntityRole !== undefined : logEntityKind === undefined) {
     return null;
   }
   if (logQuery !== undefined && (typeof logQuery !== 'string' || !QUERY_RE.test(logQuery) || !logQuery.trim())) return null;
@@ -137,6 +169,15 @@ export function parseLogsDeepLink(opts: NavOpts | null | undefined, now: number 
     ...(rule !== undefined ? { rule } : {}),
     ...(isLevel(severity) ? { severity } : {}),
     ...(isLevel(severityGte) ? { severityGte } : {}),
+    ...(logEntity !== undefined && logEntityKind !== undefined
+      ? {
+          entity: {
+            value: logEntity,
+            kind: logEntityKind as LogEntityKind,
+            ...(logEntityRole && logEntityRole !== 'any' ? { role: logEntityRole as Exclude<LogEntityRole, 'any'> } : {}),
+          },
+        }
+      : {}),
     ...(windowFrom !== from && from !== undefined ? { requestedFrom: from } : {}),
   };
 }
@@ -155,6 +196,13 @@ export function logsLinkOpts(link: LogsDeepLink): NavOpts {
     ...(link.rule !== undefined ? { rule: link.rule } : {}),
     ...(link.severity ? { severity: link.severity } : {}),
     ...(link.severityGte ? { severity_gte: link.severityGte } : {}),
+    ...(link.entity
+      ? {
+          logEntity: link.entity.value,
+          logEntityKind: link.entity.kind,
+          ...(link.entity.role ? { logEntityRole: link.entity.role } : {}),
+        }
+      : {}),
   };
 }
 
@@ -305,7 +353,23 @@ export interface LogsReadSummary {
 /* The linked query's summary.                                                 */
 /* -------------------------------------------------------------------------- */
 
-type FilterId = 'rule' | 'severity' | 'severityGte';
+type FilterId = 'rule' | 'severity' | 'severityGte' | 'entity';
+
+/** How an entity kind reads on its chip ("IP is …", "Host is …"). */
+const ENTITY_KIND_WORDS: Readonly<Record<LogEntityKind, string>> = {
+  ip: 'IP',
+  user: 'User',
+  host: 'Host',
+  domain: 'Domain',
+  hash: 'File hash',
+  url: 'URL',
+};
+
+/** "IP is 198.51.100.77, any role", "User is pnair, as destination": the chip's words. */
+export function entityChipLabel(entity: LogEntityFilter): string {
+  const role = entity.role ? `as ${entity.role}` : 'any role';
+  return `${ENTITY_KIND_WORDS[entity.kind]} is ${entity.value}, ${role}`;
+}
 
 interface LinkFilterChip {
   id: FilterId;
@@ -318,6 +382,21 @@ interface LinkFilterChip {
 
 function linkChips(link: LogsDeepLink): LinkFilterChip[] {
   const chips: LinkFilterChip[] = [];
+  if (link.entity) {
+    const entity = link.entity;
+    chips.push({
+      id: 'entity',
+      label: entityChipLabel(entity),
+      // Untrusted: a text node in mono, never interpreted.
+      content: (
+        <>
+          {ENTITY_KIND_WORDS[entity.kind]} is <span className="font-mono">{entity.value}</span>
+          <span className="text-muted-foreground">, {entity.role ? `as ${entity.role}` : 'any role'}</span>
+        </>
+      ),
+      title: entity.value,
+    });
+  }
   if (link.rule !== undefined) {
     chips.push({
       id: 'rule',
@@ -540,9 +619,24 @@ function UnifiedLogsView({ opts: explicit }: UnifiedLogsPageProps = {}) {
   const rule = opts?.rule;
   const severity = opts?.severity;
   const severityGte = opts?.severity_gte;
+  const logEntity = opts?.logEntity;
+  const logEntityKind = opts?.logEntityKind;
+  const logEntityRole = opts?.logEntityRole;
   const link = React.useMemo(
-    () => parseLogsDeepLink({ logQuery, from, to, sourceId, rule, severity, severity_gte: severityGte }),
-    [logQuery, from, to, sourceId, rule, severity, severityGte],
+    () =>
+      parseLogsDeepLink({
+        logQuery,
+        from,
+        to,
+        sourceId,
+        rule,
+        severity,
+        severity_gte: severityGte,
+        logEntity,
+        logEntityKind,
+        logEntityRole,
+      }),
+    [logQuery, from, to, sourceId, rule, severity, severityGte, logEntity, logEntityKind, logEntityRole],
   );
   const [dismissed, setDismissed] = React.useState(false);
   // A chip removed here, until the route catches up with it (an embed's opts never do).
@@ -585,7 +679,12 @@ function UnifiedLogsView({ opts: explicit }: UnifiedLogsPageProps = {}) {
   // The latest filtered read's count; cleared when the filters change, so a figure is
   // never shown beside filters it was not counted for.
   const [summary, setSummary] = React.useState<LogsReadSummary | null>(null);
-  const filterKey = `${active?.rule ?? ''}\u0000${active?.severity ?? ''}\u0000${active?.severityGte ?? ''}`;
+  const filterKey = [
+    active?.rule ?? '',
+    active?.severity ?? '',
+    active?.severityGte ?? '',
+    active?.entity ? entityChipLabel(active.entity) : '',
+  ].join('\u0000');
   React.useEffect(() => setSummary(null), [filterKey]);
   const onResult = React.useCallback((res: UnifiedLogsResponse, read: { windowLabel: string }) => {
     setSummary({ matched: res.matched ?? null, sources: res.sources ?? [], windowLabel: read.windowLabel });
@@ -612,11 +711,13 @@ function UnifiedLogsView({ opts: explicit }: UnifiedLogsPageProps = {}) {
     },
     [active, navigate],
   );
-  const filtered = Boolean(active && (active.rule !== undefined || active.severity || active.severityGte));
+  const filtered = Boolean(active && (active.rule !== undefined || active.severity || active.severityGte || active.entity));
 
   // The page header, with the browser's time range and Refresh in its controls slot
   // (Round 14, C8 1): the explanation is its help tip, never a line under the title.
-  const help = filtered
+  const help = active?.entity
+    ? 'Every event that holds the value in any role field of its kind, read again from each source with the same bounds.'
+    : filtered
     ? 'Events matching exact filters, read again from each source with the same bounds.'
     : active?.query
       ? 'The exact query behind an answer, read again from the source with the same bounds.'
@@ -642,6 +743,7 @@ function UnifiedLogsView({ opts: explicit }: UnifiedLogsPageProps = {}) {
           rule={active.rule}
           severity={active.severity}
           severityGte={active.severityGte}
+          entity={active.entity}
           // "Rule is" fixes every row's rule, so the column would repeat it.
           hideRuleColumn={active.rule !== undefined}
           onSources={onSources}

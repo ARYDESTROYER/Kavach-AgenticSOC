@@ -36,7 +36,7 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Iterator, Literal
 
@@ -68,6 +68,14 @@ class ToolCall:
     step: int | None = None
     ordinal: int | None = None
     taint: "TaintLedger | None" = None
+    #: Round 18 (LOGQ SPEC §7): the log source reads this call SENT, each recorded
+    #: before its send (``logs.source_read``), so a read the lookup never finished (its
+    #: time ran out, an internal error) is still one audited row. The list is mutable
+    #: on purpose (the dataclass is frozen, its contents are not).
+    sent_reads: list[dict[str, Any]] = field(default_factory=list, compare=False, repr=False)
+    #: The ``time.monotonic()`` instant this call's own time budget ends (set by the
+    #: toolbox), so a step inside the lookup can bound itself by the time left.
+    deadline: float | None = field(default=None, compare=False)
 
 
 _CURRENT_CALL: ContextVar[ToolCall | None] = ContextVar("chat_tool_call", default=None)
@@ -851,9 +859,16 @@ def logs_console_view(
         # Logs page itself (Round 14 SPEC §4.6.1), within the window, so a rule-only call
         # that read rings keeps its view.
         return None
+    default = None
+    if getattr(args, "entity", None) is not None:
+        # Round 18 (LOGQ SPEC §5): an entity call read the last 7 days unless asked, or
+        # the last 30 when it widened; the view opens the window the call counted.
+        from .logs import ENTITY_DEFAULT_WINDOW, ENTITY_WIDE_WINDOW
+
+        default = ENTITY_WIDE_WINDOW if observation.get("widened") else ENTITY_DEFAULT_WINDOW
     window = resolve_window(
         ctx, window=getattr(args, "window", None), time_from=getattr(args, "time_from", None),
-        time_to=getattr(args, "time_to", None), now=now,
+        time_to=getattr(args, "time_to", None), now=now, default=default,
     )
     if isinstance(window, str):
         return None
@@ -885,6 +900,19 @@ def logs_console_view(
         if not valid_rule_ref(rule):
             return None
         opts["rule"] = rule
+    entity = getattr(args, "entity", None)
+    if entity is not None:
+        # Round 18 (LOGQ SPEC §6): the Logs page's entity filter, validated exactly as
+        # the tool validated it, so the view shows the population the call counted.
+        from ...connectors.entity_fields import validate_entity
+
+        match = validate_entity(getattr(args, "entity_kind", None), entity,
+                                getattr(args, "entity_role", None) or "any")
+        if isinstance(match, str) or not is_safe_log_query(match.value):
+            return None
+        opts["logEntity"], opts["logEntityKind"] = match.value, match.kind
+        if match.role != "any":
+            opts["logEntityRole"] = match.role
     opts["from"], opts["to"] = start, end
     source = getattr(ctx, "source_id", None) or getattr(args, "source_id", None)
     if source:

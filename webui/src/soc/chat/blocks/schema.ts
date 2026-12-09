@@ -436,7 +436,27 @@ export interface InternalRef {
      * byte for byte. On Logs `severity` is a named level ("Severity is High").
      */
     rule?: string;
+    /**
+     * Logs (Round 18, LOGQ SPEC §6): the entity filter of a chat entity answer, the exact
+     * population it counted (`GET /api/logs?entity=&entity_kind=&entity_role=`). Named
+     * like `logQuery`: the Console's in-memory `entity` nav opt is an Ask AI subject.
+     */
+    logEntity?: string;
+    logEntityKind?: LogEntityKind;
+    logEntityRole?: LogEntityRole;
   };
+}
+/** Round 18 (LOGQ SPEC §2): the kinds and roles of a log entity filter. */
+export type LogEntityKind = 'ip' | 'user' | 'host' | 'domain' | 'hash' | 'url';
+export type LogEntityRole = 'any' | 'source' | 'destination';
+/**
+ * Round 18 (LOGQ SPEC §6, BLOCKS amendment 40): one table row's raw event, opened by the
+ * analyst's "View event" through `GET /api/logs/event`. Never sent to a model.
+ */
+export interface EventRef {
+  source_id: string;
+  id: string;
+  index?: string | null;
 }
 /**
  * Round 14 (SPEC §4.6.3): a rule drill. `page: "rule"` is not a route: the client opens
@@ -590,6 +610,8 @@ export interface TableBlock extends BlockBase {
    * this payload when it is present.
    */
   severity?: SeverityBreakdown;
+  /** Round 18 (LOGQ SPEC §6): each row's raw event (`null`: none), aligned with `rows`. */
+  event_refs?: Array<EventRef | null>;
 }
 
 /** One raw source value a level holds, on its source's own scale (73 of 100, 8 of 10). */
@@ -729,6 +751,10 @@ export interface QueryBlock extends BlockBase {
   query: string;
   source_name?: string;
   hits?: number | null;
+  /** Round 18 (LOGQ SPEC §6): the native request body that ran (Query DSL as JSON text). */
+  dsl?: string | null;
+  /** Round 18: the source that ran it (a fan-out answer has one query block per source). */
+  source_id?: string | null;
 }
 
 export interface CalloutBlock extends BlockBase {
@@ -988,6 +1014,9 @@ const NAV_OPT_KEYS = [
   'to',
   'sourceId',
   'rule',
+  'logEntity',
+  'logEntityKind',
+  'logEntityRole',
 ] as const;
 /*
  * The Logs deep-link grammar, EXACTLY the router's `DEEP_LINK_KEYS.logs` (soc/router.tsx;
@@ -1012,6 +1041,14 @@ const LOG_OPT_RE: Readonly<Record<'logQuery' | 'from' | 'to' | 'sourceId' | 'rul
   sourceId: NAV_ID_RE,
   rule: RULE_VALUE_RE,
 };
+
+/** Round 18 (LOGQ SPEC §2): the entity kinds and roles a Logs entity filter names. */
+export const LOG_ENTITY_KINDS = ['ip', 'user', 'host', 'domain', 'hash', 'url'] as const satisfies readonly LogEntityKind[];
+export const LOG_ENTITY_ROLES = ['any', 'source', 'destination'] as const satisfies readonly LogEntityRole[];
+export const isLogEntityKind = (value: unknown): value is LogEntityKind =>
+  typeof value === 'string' && (LOG_ENTITY_KINDS as readonly string[]).includes(value);
+export const isLogEntityRole = (value: unknown): value is LogEntityRole =>
+  typeof value === 'string' && (LOG_ENTITY_ROLES as readonly string[]).includes(value);
 
 /** Whether `value` is a rule value a ref may carry (see {@link RULE_VALUE_RE}). */
 export function isDrillRuleValue(value: unknown): value is string {
@@ -1043,6 +1080,16 @@ export function parseInternalRef(raw: unknown): InternalRef | null {
     } else if (key === 'logQuery' || key === 'from' || key === 'to' || key === 'sourceId' || key === 'rule') {
       if (typeof value !== 'string' || !LOG_OPT_RE[key].test(value)) return null;
       opts[key] = value;
+    } else if (key === 'logEntity') {
+      // Round 18: the entity filter's value, the `logQuery` grammar (one line, bounded).
+      if (typeof value !== 'string' || !LOG_QUERY_RE.test(value)) return null;
+      opts.logEntity = value;
+    } else if (key === 'logEntityKind') {
+      if (!isLogEntityKind(value)) return null;
+      opts.logEntityKind = value;
+    } else if (key === 'logEntityRole') {
+      if (!isLogEntityRole(value)) return null;
+      opts.logEntityRole = value;
     } else {
       if (typeof value !== 'string' || !isSafeRouteToken(value)) return null;
       opts[key as 'tab' | 'section' | 'anchor'] = value;
@@ -1353,7 +1400,29 @@ function parseTable(raw: Obj, base: Base): TableBlock {
   }
   const severity = lenient(parseSeverityBreakdown)(raw.severity);
   if (severity) block.severity = base.provenance === 'ai' ? withoutSeverityDrills(severity) : severity;
+  // Round 18 (BLOCKS amendment 40): each row's raw event, aligned with the rows kept
+  // (cut, padded with null, dropped when none is valid). Built by code; never on a
+  // model-made block (G5).
+  if (Array.isArray(raw.event_refs) && base.provenance !== 'ai') {
+    const refs = raw.event_refs.slice(0, rows.length).map(parseEventRef);
+    while (refs.length < rows.length) refs.push(null);
+    if (refs.some((r) => r !== null)) block.event_refs = refs;
+  }
   return block;
+}
+
+const EVENT_INDEX_RE = /^[A-Za-z0-9_.+:@-]{1,255}$/;
+const EVENT_ID_RE = /^[^\p{C}\u2028\u2029]{1,512}$/u;
+
+/** One row's raw event ref (`{source_id, id, index?}`), else null. */
+export function parseEventRef(raw: unknown): EventRef | null {
+  if (!isObj(raw)) return null;
+  if (Object.keys(raw).some((k) => k !== 'source_id' && k !== 'id' && k !== 'index')) return null;
+  const { source_id: sourceId, id, index } = raw;
+  if (typeof sourceId !== 'string' || !NAV_ID_RE.test(sourceId)) return null;
+  if (typeof id !== 'string' || !EVENT_ID_RE.test(id)) return null;
+  if (index !== undefined && index !== null && (typeof index !== 'string' || !EVENT_INDEX_RE.test(index))) return null;
+  return typeof index === 'string' ? { source_id: sourceId, id, index } : { source_id: sourceId, id };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1680,6 +1749,10 @@ function parseQuery(raw: Obj, base: Base): QueryBlock {
   if (source) block.source_name = source;
   const hits = finiteOrNull(raw.hits);
   if (hits !== null) block.hits = hits;
+  // Round 18 (BLOCKS amendment 40): the native body that ran and the source that ran it.
+  const dsl = typeof raw.dsl === 'string' && raw.dsl.trim() ? displayText(raw.dsl, LIMITS.query_chars, { multiline: true }) : '';
+  if (dsl) block.dsl = dsl;
+  if (typeof raw.source_id === 'string' && NAV_ID_RE.test(raw.source_id)) block.source_id = raw.source_id;
   return block;
 }
 

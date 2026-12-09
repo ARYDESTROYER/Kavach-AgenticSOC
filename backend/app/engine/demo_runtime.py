@@ -353,6 +353,13 @@ class DemoStack:
         self.sources = build_native_demo_sources(
             seed, get_prefs(), now_millis=to_millis(now_utc()), prime_count=12,
         )
+        # Round 18 (LOGQ SPEC §9): one Elasticsearch source beside the five native
+        # simulators, the real ElasticConnector over an in-memory client seeded with the
+        # storylines in their ECS roles, so chat entity questions, Logs and "View event"
+        # run the production Query DSL path. Read only: never polled into cases.
+        from .demo_elastic import DemoElasticSource
+
+        self.elastic = DemoElasticSource(seed, now_millis=to_millis(now_utc()))
         # Round 16 (SPEC §3.2, §4.5 WP08): the Demo stack's OWN investigation registry,
         # bound to the Demo bus (so ``GET /api/investigations/active`` and the
         # ``case.investigation`` frames show Demo runs only while Demo Mode is on), and
@@ -969,6 +976,9 @@ class DemoStack:
                     "last_error": str(exc),
                     "demo": True,
                 })
+        elastic = getattr(self, "elastic", None)
+        if elastic is not None:
+            rows.append(elastic.activity_snapshot(mode=mode))
         return {"sources": rows}
 
     async def purge(self) -> None:

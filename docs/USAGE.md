@@ -829,6 +829,37 @@ model call goes through the single gateway and cost ledger (#6).
   Excel, Markdown, HTML, CSV and JSON exports with indicators defanged by default
   (`/api/reports*`). An answer that asks for a report ("Create a monthly SOC report for
   September", `/report monthly`) is saved to the Reports library by the server.
+- **Entity log investigations** (Round 18). "Investigate all logs from 198.51.100.77"
+  runs one `investigate_entity` lookup: every event that holds the value in any role field
+  of its kind (`source.ip`, `destination.ip`, `client.ip`, `server.ip`, `host.ip`,
+  `related.ip` and each source's mapped fields for an IP; the user, host, domain, hash and
+  URL fields for the other kinds), matched natively on Elasticsearch, OpenSearch and
+  Wazuh with clauses typed by `_field_caps` on the read-only client (#1). The answer gives
+  the exact total, first and last seen, **Matched as** (overlapping role counts), what it
+  touched (destination and source addresses, ports, hosts, users, domains, URL paths,
+  processes, outcomes), a role timeline, the newest events (at most 200; **View event**
+  opens one through `GET /api/logs/event`), one query block per source with its KQL and
+  native **Query DSL**, **Open in Logs** on the same entity filter, and related cases.
+  `search_logs` and `log_stats` take the same `entity`, `entity_kind` and `entity_role`;
+  `log_fields` lists a source's fields and types. An entity question reads the last 7
+  days unless asked, widens once to 30 days when nothing matched, and says so; the model
+  sees aggregates and at most 5 sample rows of 9 identity fields, never the table, the
+  messages, the DSL or a raw event. Each source read writes its own `ES_QUERY` audit row
+  with `source_id`, `query_text` and the window read, including a source that timed out
+  or failed and both windows of a widened question. First seen is given only from a read
+  that counted every matching event; a network (CIDR) on a source whose address fields
+  are not `ip`-typed is reported as not searched, never as zero events. Example:
+
+  ```text
+  You:   Investigate all logs from 198.51.100.77
+  Chat:  12 events hold the IP 198.51.100.77 in the last 7 days. It appears as
+         Destination in 6, Source in 5, Client in 2 and Related only in 1 ...
+         [Entity] [Matched as] [Top destination IPs] [Events over time by role]
+         [Matching events: View event] [Query: KQL | Query DSL, Open in Logs]
+  You:   Which hosts did it touch?
+  Chat:  Across 12 events holding the IP 198.51.100.77 in the last 7 days:
+         Hosts: appsrv02 leads with 7 events, then web-portal (2).
+  ```
 - **Product questions** are answered from the bundled Help Center with `D*` citations,
   and at $0 from the Help Center alone when no model can run.
 - **Suggestions** (Round 13). `GET /api/chat/starters?surface=home|thread|case` serves the
@@ -851,7 +882,9 @@ model call goes through the single gateway and cost ledger (#6).
   step, 45 s per lookup and 900 s per model step (Round 14 tripled these from 4, 16, 4, 15
   and 300 through `chat_limits_version: 2`; a value an administrator chose stays); 3
   indicator lookups per
-  question and 10 per conversation. Chat is outside the daily and monthly AI budget (still
+  question and 10 per conversation; 40 log source reads per question
+  (`max_log_reads_per_turn`, 1 to 400, Round 18), past which a lookup is a stated
+  "Not read" notice. Chat is outside the daily and monthly AI budget (still
   metered); an optional daily chat spending limit is its only spending bound. Indicators reach enrichment providers
   only when they came from the analyst's own words or this question's results, never
   private or internal values.

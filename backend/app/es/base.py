@@ -59,6 +59,19 @@ class BaseESClient(ABC):
         """
         return None
 
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None) -> dict[str, Any] | None:
+        """The ``_field_caps`` response for ``fields`` (every field when ``None``) over the
+        log ``index`` pattern, on the READ-ONLY log key only (Round 18, LOGQ SPEC §3).
+        Optional: a client without it answers ``None`` and callers compile the untyped
+        exact form instead. Needs only ``read`` or ``view_index_metadata``."""
+        return None
+
+    def log_identity(self) -> str:
+        """An opaque key that tells two log clients apart (a cache key, never logged or
+        shown). The default is the object itself; a real client names its cluster and
+        credential by a digest."""
+        return f"{type(self).__name__}:{id(self)}"
+
     async def close_log_pit(self, pit_id: str) -> None:
         """Close a PIT opened by :meth:`open_log_pit` (optional no-op)."""
         return None

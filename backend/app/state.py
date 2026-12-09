@@ -4467,7 +4467,7 @@ class AppState:
         }
 
     def demo_sources_overlay(self) -> list[dict]:
-        """The four native demo sources shaped like a ``SourceInstance.model_dump`` for the
+        """The Demo sources (the native simulators and, since Round 18, the Demo Elasticsearch store) shaped like a ``SourceInstance.model_dump`` for the
         read-time-only active source view on GET /api/sources + /sources/health. Built from
         the live ``DemoStack`` — NEVER written into ``Preferences.sources`` (so the real
         PollerManager / PUT /api/settings / the wizard never see them). Returns ``[]``
@@ -4478,6 +4478,11 @@ class AppState:
         from .engine.demo_sources import DEMO_SOURCE_SPECS
 
         rows: list[dict] = []
+        elastic = getattr(self._demo, "elastic", None)
+        if elastic is not None:
+            # Round 18 (LOGQ SPEC §9): the Demo Elasticsearch source, listed first (the
+            # store a deployment queries most), read through the real connector.
+            rows.append(elastic.overlay_row())
         for spec in DEMO_SOURCE_SPECS.values():
             source_type = (
                 spec.source_type.value
@@ -4516,6 +4521,10 @@ class AppState:
         """
         if self._demo is None:
             return None
+        elastic = getattr(self._demo, "elastic", None)
+        if elastic is not None and source_id == elastic.source_id:
+            # Round 18: the real ElasticConnector over the Demo's in-memory store.
+            return elastic.connector
         try:
             from .engine.demo_sources import DEMO_SOURCE_SPECS
 
@@ -4575,7 +4584,7 @@ class AppState:
                 "enabled": True,
                 "is_primary": False,
                 "ingest_mode": source.get("ingest_mode"),
-                "kind": "push",
+                "kind": activity.get("kind") or "push",
                 "protocol": source.get("protocol"),
                 "format": source.get("format"),
                 "can_browse": True,
