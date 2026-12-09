@@ -91,7 +91,7 @@ History is reconstructed from `git log`.
   log source reads". Each ad hoc read also carries a server `timeout`, and an answer cut
   short reads "at least".
 
-- **A Demo Elasticsearch source** (Round 18, LOGQ). Demo Mode lists six sources, the first
+- **A Demo Elasticsearch source** (Round 18, LOGQ). Demo Mode lists six sources, among them
   **Elasticsearch (ECS logs)** (`engine/demo_elastic.py`): about 200 synthetic ECS events
   read through the real Elasticsearch connector over the in-memory client, the storylines in
   their ECS roles (the address 198.51.100.77 is the destination of appsrv02's beacons, the

@@ -79,7 +79,7 @@
             "In the command palette, pages that match your words lead, and Enter opens the first row on screen.",
             "On a phone or a narrow window, Case Manager opens on the queue, and queue rows show the status in full.",
             "On the Metrics page's Operational tab, the time range sits on LLM spend, the one figure it changes.",
-            "The disposition chart gives each classification its own colour, and the spend chart on Cost has a scale and a point per day.",
+            "The disposition chart gives each classification its own colour, and the spend chart on Cost has a scale, with a point on each day when it charts 14 days or fewer.",
             "The Settings section **Detection** is now **Correlation, risk, auto-close**, so it is not mistaken for **Detection & rules**.",
             "Checkboxes in tables and the case queue are easier to hit, and links in panel headers share one style.",
             "The demo sign-in hint says **Use these**."
