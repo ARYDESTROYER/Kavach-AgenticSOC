@@ -260,6 +260,12 @@ def _kql_text(value: Any) -> str:
     return kql_text(value)
 
 
+def _kql_ids(ids: Any) -> str:
+    """The KQL rendering of an id read, ``_id in ("a", "b")``, each id escaped: an id
+    can come from a model call, and the rendering is the audited ``query_text`` (#2)."""
+    return "_id in (%s)" % ", ".join(f'"{_kql_text(i)}"' for i in ids)
+
+
 # ``KEYWORD_SUBFIELD`` and ``exact_value_clause`` live in ``connectors.entity_fields``
 # since Round 18 (the entity clause shares them) and are re-exported here unchanged.
 
@@ -1571,11 +1577,13 @@ class ElasticConnector(PullConnector):
         """Fetch specific events by document id (Surface-2 row click).
 
         Mirrors ``es_query``'s ids branch: an ``ids_query`` body and the KQL
-        rendering ``_id in ("a", "b")`` with no time bounds.
+        rendering ``_id in ("a", "b")`` with no time bounds. Each id is escaped
+        (:func:`_kql_text`): it can come from a model call, and the rendering is the
+        audited ``query_text`` (#2), so it must read as the read that ran.
         """
         prefs = self._effective_prefs(prefs)
         body = ids_query(list(ids), size=size)
-        kql = "_id in (%s)" % ", ".join(f'"{i}"' for i in ids)
+        kql = _kql_ids(ids)
         note_sent_query(kql)
         resp = await self._es.search_logs(prefs.data_view_pattern, body)
         return self._to_result(resp, prefs, kql, None, None)
@@ -1613,18 +1621,17 @@ class ElasticConnector(PullConnector):
             else:
                 bare.append(event_id)
 
-        def _ids(values: list[str]) -> str:
-            return "_id in (%s)" % ", ".join(f'"{i}"' for i in values)
-
         should: list[dict[str, Any]] = [
             {"bool": {"filter": [{"term": {"_index": index}}, {"ids": {"values": event_ids}}]}}
             for index, event_ids in by_index.items()
         ]
-        rendered = [f'(_index : "{index}" and {_ids(event_ids)})' for index, event_ids in by_index.items()]
+        rendered = [
+            f'(_index : "{_kql_text(index)}" and {_kql_ids(event_ids)})' for index, event_ids in by_index.items()
+        ]
         if bare:
             should.append({"ids": {"values": bare}})
-            rendered.append(_ids(bare))
-        kql = " or ".join(rendered) or _ids([])
+            rendered.append(_kql_ids(bare))
+        kql = " or ".join(rendered) or _kql_ids([])
         if not should:
             return self._to_result({"hits": {"hits": [], "total": {"value": 0}}}, prefs, kql, None, None)
         count = sum(len(v) for v in by_index.values()) + len(bare)
