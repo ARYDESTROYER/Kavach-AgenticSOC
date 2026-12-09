@@ -937,6 +937,33 @@ descriptors are documented in `.env.example`:
     "indices": [ { "names": ["all-logs-*"], "privileges": ["read","view_index_metadata"] } ] } }
 ```
 
+**Check the entity fields once (read-only).** Chat's "investigate all logs from <IP>"
+searches every role field of a value's kind (`source.ip`, `destination.ip`, `client.ip`,
+`server.ip`, `host.ip`, `related.ip`, and the user, host, domain, hash and URL fields) and
+types each clause by the field's mapping. The project CI has no Elasticsearch, so confirm
+your own data view with the read-only key (one `_field_caps` request; it reads no document
+and writes nothing):
+
+```bash
+ES_URL=https://elasticsearch:9200 ES_API_KEY=<read-only key> \
+  python3 scripts/probe_entity_fields.py --index 'all-logs-*'   # add --ca <pem> for a private CA
+```
+
+or by hand:
+
+```bash
+curl -sS -H "Authorization: ApiKey $ES_API_KEY" \
+  "$ES_URL/all-logs-*/_field_caps?fields=source.ip,destination.ip,client.ip,server.ip,host.ip,related.ip&ignore_unavailable=true"
+```
+
+Each field the answer lists is searched; a field missing from it is left out of the
+query. An `ip` type is matched with `term`, a `keyword` field (or a `text` field's
+`.keyword` twin) by exact value. When `related.ip` is absent, an address that appears only
+in a field outside the list is not found: fill `related.ip` in your ingest pipeline (the
+ECS `related` fields), or name the extra field on the source (`config.entity_fields`, for
+example `{"ip": [{"field": "observer.ip", "role": "host"}]}`). See
+`docs/TROUBLESHOOTING.md` §D3.
+
 **Management key** → `TLSOC_ES_MGMT_API_KEY` (`ES_MGMT_API_KEY`): scoped to the
 suite's own indices only. The cluster privileges are required only for the explicit
 own-state lifecycle capability probe/apply; they do not grant access to upstream log

@@ -6,8 +6,9 @@
  * Overview dashboard and Investigate open it that way). The same tree renders in both.
  * Round 16 (SPEC D8, §4.4 WP03): one question per region.
  *
- *   - a compact sticky header, 118px for every case: row 1 (44px) holds the title on one
- *     line, ONE primary contextual action (`actionPlanForStatus`), the Take action menu
+ *   - a compact sticky header, 118px for every case from a 40rem pane: row 1 (44px) holds
+ *     the title on one line (on a phone, two lines rather than a cut title), ONE primary
+ *     contextual action (`actionPlanForStatus`), the Take action menu
  *     holding every other verb, Ask AI, a "More options" menu (copy link, open in new
  *     tab), the inspector toggle (`]`) and, embedded, Back; row 2 is the 24px meta strip
  *     that never wraps (`CaseHeaderMeta`: case number, severity, status or outcome, the
@@ -35,7 +36,7 @@
  *     (`ReinvestigateDialog`) and Notify.
  *
  * The case's runbook runs are read once here and shared by the Response tab, the Summary's
- * Next step module, and the close dialog (which asks why when required steps
+ * Response module, and the close dialog (which asks why when required steps
  * are open). The settings are read only for a holder of `settings:read`; without it, the
  * auto-close entry for the case's verdict and the SLA reading come from the triage read
  * (C60), so a person who may read cases never writes an Access denied row by opening one.
@@ -69,7 +70,6 @@ import {
   ExternalLink,
   FileText,
   Link2,
-  ListChecks,
   LoaderCircle,
   MessageSquare,
   MoreHorizontal,
@@ -95,6 +95,7 @@ import type {
   ModelsResponse,
   SlaPolicy,
   ThreatContextPanel as ThreatContextPanelData,
+  TriageRelatedCase,
 } from '@/lib/types';
 import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
 import { downloadText } from '@/lib/download';
@@ -201,6 +202,7 @@ import { InvestigationPanel } from './casedetail/InvestigationPanel';
 import { ThreatContextPanel } from './casedetail/ThreatContextPanel';
 import {
   readTriageMitre,
+  readTriageRelated,
   triageAssetCidr,
   triageAutoClosePolicy,
   triageSla,
@@ -301,6 +303,24 @@ export { reinvestigateErrorText };
 
 /** Why Take action's Reinvestigate is unavailable while a run is queued or running. */
 export const REINVESTIGATE_RUNNING_HINT = 'An AI investigation is already running.';
+
+/**
+ * The primary action's visible word below a 40rem pane (Round 18, UI/UX item 11): a short
+ * word that is part of the full label, which stays the button's accessible name (WCAG
+ * 2.5.3), so a phone never shows an icon-only primary action.
+ */
+export const PRIMARY_SHORT_LABEL: Readonly<Record<string, string>> = {
+  close_disposition: 'Close',
+  acknowledge: 'Acknowledge',
+  resolve: 'Resolve',
+  reopen: 'Reopen',
+  resume: 'Resume',
+  escalate: 'Escalate',
+  deescalate: 'De-escalate',
+  hold: 'Hold',
+  set_disposition: 'Disposition',
+  review: 'Review',
+};
 
 /** Where the inspector's shown or hidden state is kept (a per-viewer convenience). */
 export const INSPECTOR_KEY = 'soc.caseManager.inspector';
@@ -625,9 +645,12 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
 
   // Round 3: triage chips (#12), eager so the header is honest on open.
   const [triage, setTriage] = React.useState<TriageChips | null>(null);
-  // Round 17: the case's MITRE techniques from the same triage read (the Summary's Context
-  // module), reset with the case so a switched case never shows the previous one's.
+  // Round 17: the case's MITRE techniques from the same triage read (the Summary's Attack
+  // chain), reset with the case so a switched case never shows the previous one's.
   const [triageMitre, setTriageMitre] = React.useState<TriageMitre | null>(null);
+  // Round 18: the related cases the same triage read carries (the Summary's Related module),
+  // reset with the case.
+  const [triageRelated, setTriageRelated] = React.useState<TriageRelatedCase[] | null>(null);
 
   // Round 3: typed ReAct timeline (#12), lazy on the Investigation tab (powers the
   // DecisionCard's policy clause and the collapsible full trace).
@@ -818,6 +841,12 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     };
     const frame = window.requestAnimationFrame(() => {
       place();
+      // An in-page request whose section is not on the tab (yet) still moves focus off
+      // the control that asked, which the tab switch removed: to the tab's panel, so it
+      // never drops to the page body. The section takes it if it appears while held.
+      if (focus && !placed) {
+        lane.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')?.focus({ preventScroll: true });
+      }
       // Content above (or the section itself, still loading) changing size re-places it.
       if (typeof ResizeObserver === 'function') {
         observer = new ResizeObserver(() => place());
@@ -872,6 +901,10 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   // The header's Take action menu (every verb but the primary, the investigation tools,
   // export and notify), the same in both hosts.
   const [takeActionOpen, setTakeActionOpen] = React.useState(false);
+  // Round 18 (UI/UX item 11): below a 40rem pane the header keeps one overflow menu, so
+  // Take action also holds the case link there. Read from a probe when the menu opens.
+  const compactProbeRef = React.useRef<HTMLSpanElement | null>(null);
+  const [compactHeader, setCompactHeader] = React.useState(false);
 
   // Pending lifecycle action (confirm dialog) + optional structured fields.
   const [pending, setPending] = React.useState<ActionDef | null>(null);
@@ -1044,6 +1077,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     setThreatLoading(false);
     setTriagePolicy(null);
     setTriageMitre(null);
+    setTriageRelated(null);
     setServerSla(null);
     setAssetRange(null);
     setEventFilter(null);
@@ -1060,8 +1094,9 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   // Triage chips (#12), eager so the inspector's Signal section reflects the four honest
   // signals as soon as the case opens. Best-effort: a failure leaves the chips null and
   // the inspector falls back to the case's own fields. The same read carries the
-  // auto-close entry for the verdict and the SLA reading (C60, WP10), and the case's MITRE
-  // techniques for the Summary (Round 17), each read defensively.
+  // auto-close entry for the verdict and the SLA reading (C60, WP10), the case's MITRE
+  // techniques (Round 17) and its related cases (Round 18) for the Summary, each read
+  // defensively.
   const loadTriage = React.useCallback(async () => {
     if (!id || activeIdRef.current !== id) return;
     try {
@@ -1072,6 +1107,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       setServerSla(triageSla(res));
       setAssetRange(triageAssetCidr(res));
       setTriageMitre(readTriageMitre(res));
+      setTriageRelated(readTriageRelated(res, id));
     } catch {
       if (activeIdRef.current === id) setTriage(null);
     }
@@ -2270,10 +2306,15 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                 className="absolute inset-x-0 top-0 rounded-none"
               />
               {/* Row 1 (44px): the title keeps every pixel the actions leave and never
-                  wraps (its full text on hover and in its accessible name). Below a 40rem
-                  pane the primary action is an icon with a tooltip and Ask AI folds into
-                  Take action ("Ask about this case"). */}
-              <header className="flex h-11 min-w-0 flex-nowrap items-center gap-2 @[40rem]/case:gap-3" data-testid="case-title-row">
+                  wraps from a 40rem pane (its full text on hover and in its accessible name);
+                  below it, on a phone, the title takes two lines rather than cut at about
+                  fifteen characters (Round 18). Below a 40rem pane the primary action is a
+                  short word with a tooltip and Ask AI folds into Take action ("Ask about
+                  this case"). */}
+              <header
+                className="flex min-h-11 min-w-0 flex-nowrap items-center gap-2 @[40rem]/case:h-11 @[40rem]/case:gap-3"
+                data-testid="case-title-row"
+              >
                 {presentation === 'embedded' ? (
                   /* Below the split (one screen at a time) Back is the first item. The
                      marker tells Case Manager the header has its own Back, so its separate
@@ -2301,7 +2342,8 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                     title={c ? c.title || c.case_id : undefined}
                     data-case-title
                     className={cn(
-                      'truncate text-lg font-semibold leading-8 text-foreground outline-none @[56rem]/case:text-xl',
+                      'line-clamp-2 break-words py-0.5 text-base font-semibold leading-snug text-foreground outline-none',
+                      '@[40rem]/case:block @[40rem]/case:truncate @[40rem]/case:py-0 @[40rem]/case:text-lg @[40rem]/case:leading-8 @[56rem]/case:text-xl',
                       !c && 'sr-only',
                       c && !shownIsCurrent && 'opacity-60',
                     )}
@@ -2325,7 +2367,9 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           disabled={busy}
                           onClick={(event) => openReview(event.currentTarget)}
                         >
-                          <ClipboardCheck className="h-4 w-4" aria-hidden />
+                          <ClipboardCheck className="hidden h-4 w-4 @[40rem]/case:block" aria-hidden />
+                          {/* Below a 40rem pane a short word keeps the action recognisable (H6). */}
+                          <span className="@[40rem]/case:hidden">{PRIMARY_SHORT_LABEL.review}</span>
                           <span className="hidden @[40rem]/case:inline">{START_REVIEW_LABEL}</span>
                         </Button>
                       </TooltipTrigger>
@@ -2343,7 +2387,12 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           aria-keyshortcuts={shortcutFor(lifecyclePrimary.key) ?? undefined}
                           onClick={(event) => openFromControl(lifecyclePrimary, event.currentTarget)}
                         >
-                          {React.createElement(lifecyclePrimary.icon, { className: 'h-4 w-4' })}
+                          {React.createElement(lifecyclePrimary.icon, { className: 'hidden h-4 w-4 @[40rem]/case:block' })}
+                          {/* Below a 40rem pane a short word keeps the action recognisable (H6);
+                              the full label stays its accessible name. */}
+                          <span className="@[40rem]/case:hidden">
+                            {PRIMARY_SHORT_LABEL[lifecyclePrimary.key] ?? lifecyclePrimary.label}
+                          </span>
                           <span className="hidden @[40rem]/case:inline">{lifecyclePrimary.label}</span>
                         </Button>
                       </TooltipTrigger>
@@ -2351,8 +2400,17 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                     </Tooltip>
                   ) : null}
 
-                  {/* Take action: every other verb, the investigation tools, export and notify. */}
-                  <DropdownMenu open={takeActionOpen} onOpenChange={setTakeActionOpen}>
+                  {/* Take action: every other verb, the investigation tools, export and notify
+                      (and, below a 40rem pane, the case link: one overflow menu on a phone). */}
+                  <span ref={compactProbeRef} aria-hidden className="hidden size-0 @[40rem]/case:block" data-case-compact-probe="" />
+                  <DropdownMenu
+                    open={takeActionOpen}
+                    onOpenChange={(next) => {
+                      // The probe is shown from a 40rem pane: hidden means a compact header.
+                      if (next) setCompactHeader(Boolean(compactProbeRef.current && !elementShown(compactProbeRef.current)));
+                      setTakeActionOpen(next);
+                    }}
+                  >
                     <DropdownMenuTrigger asChild>
                       <Button
                         ref={takeActionTriggerRef}
@@ -2362,9 +2420,10 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                         disabled={!c}
                         aria-label="Take action"
                       >
-                        {/* Below a 40rem pane (a phone) the menu is an icon, so the title keeps
-                            the row; its name stays "Take action". */}
-                        <ListChecks className="h-4 w-4 @[40rem]/case:hidden" aria-hidden />
+                        {/* Below a 40rem pane (a phone) the menu is the one overflow icon, so the
+                            title keeps the row; its name stays "Take action", and it also
+                            holds the case link (More options hides there). */}
+                        <MoreHorizontal className="h-4 w-4 @[40rem]/case:hidden" aria-hidden />
                         <span className="hidden @[40rem]/case:inline">Take action</span>
                         <ChevronDown className="hidden h-3.5 w-3.5 @[40rem]/case:inline" aria-hidden />
                       </Button>
@@ -2563,6 +2622,21 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           Open campaign
                         </DropdownMenuItem>
                       ) : null}
+                      {/* A compact header has one overflow menu: More options' items are here. */}
+                      {compactHeader ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuLabel>Share</DropdownMenuLabel>
+                          <DropdownMenuItem data-testid="case-action-copy-link" onSelect={() => void shareCase()}>
+                            <Link2 className="h-4 w-4" />
+                            Copy link
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => openInNewTab()}>
+                            <ExternalLink className="h-4 w-4" />
+                            Open in new tab
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
 
@@ -2586,12 +2660,19 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                     <TooltipContent side="bottom">Ask AI about this case</TooltipContent>
                   </Tooltip>
 
-                  {/* More options: the case's link (copy it, or open it in a new tab). */}
+                  {/* More options: the case's link (copy it, or open it in a new tab). Below a
+                      40rem pane its items are in Take action, so the header has one menu. */}
                   <DropdownMenu>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="More options" disabled={!c}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="hidden h-8 w-8 @[40rem]/case:inline-flex"
+                            aria-label="More options"
+                            disabled={!c}
+                          >
                             <MoreHorizontal className="h-4 w-4" aria-hidden />
                           </Button>
                         </DropdownMenuTrigger>
@@ -2745,9 +2826,10 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                   >
                     <TabsContent value="overview" className="mt-0">
                       <TabPanelMotion>
-                        {/* The Summary (Round 17): the AI summary, the next step, the decision,
-                            the detection, the context and a short timeline, as modules. The
-                            decision record and the build story open in sheets beside it. */}
+                        {/* The Summary (Round 18): the Situation band, the AI summary, the
+                            runbook's phase strip, the attack chain, the activity lanes, the
+                            scope and the related cases, as modules. The decision record and
+                            the build story open in sheets beside it. */}
                         <SummaryPanel
                           c={c}
                           rationale={rationale}
@@ -2758,7 +2840,16 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           onOpenRunbook={(stepId) => requestRunbook(stepId ? { kind: 'step', stepId } : { kind: 'card' })}
                           policy={verdictPolicy}
                           triageMitre={triageMitre}
+                          triageRelated={triageRelated}
+                          triage={triage}
+                          serverSla={serverSla}
+                          assetRange={assetRange}
+                          campaign={campaign}
                           aiRun={aiRun}
+                          canReadEvents={hasPermission('sources', 'read') && hasPermission('cases', 'read')}
+                          onShowEvents={showFindingEvents}
+                          onOpenCase={onNavigate ? (caseId) => onNavigate('case_manager', { caseId }) : undefined}
+                          onOpenCampaign={onNavigate ? () => onNavigate('campaigns') : undefined}
                           onOpenDecisionRecord={(opener) => openSummarySheet('decision', opener)}
                           onOpenBuildStory={(opener) => openSummarySheet('story', opener)}
                         />
@@ -2771,6 +2862,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                         <EvidencePanel
                           c={c}
                           onNavigate={onNavigate}
+                          related={triageRelated}
                           filterEventIds={eventFilter}
                           onClearEventFilter={() => setEventFilter(null)}
                           sourceStory={

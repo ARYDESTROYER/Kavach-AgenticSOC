@@ -223,3 +223,49 @@ describe('CaseDetail header: one primary action, Take action and More options', 
     expect(src).not.toMatch(/toolbar\/footer|a footer with ONE/i);
   });
 });
+
+describe('the compact case header (Round 18, UI/UX item 11)', () => {
+  beforeEach(() => {
+    caseActionExec.mockReset();
+  });
+
+  it('keeps a visible word on the primary action below a 40rem pane, the full label its name', async () => {
+    renderWithProviders(<CaseDetail caseId="case-77" onClose={vi.fn()} />);
+    await screen.findByText('Beacon to known C2');
+    const primary = screen.getByTestId('case-primary-action');
+    // The short word shows below 40rem; the full label stays the accessible name, and the
+    // visible word is part of it (WCAG 2.5.3).
+    const short = Array.from(primary.querySelectorAll('span')).find((s) =>
+      s.className.includes('@[40rem]/case:hidden'),
+    );
+    expect(short).toHaveTextContent(/^Close$/);
+    expect(primary).toHaveAccessibleName('Close case');
+    // The icon shows only beside the full label, never alone.
+    expect(primary.querySelector('svg')).toHaveClass('hidden', '@[40rem]/case:block');
+  });
+
+  it('has one overflow menu on a phone: More options hides and Take action holds the case link', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CaseDetail caseId="case-77" onClose={vi.fn()} />);
+    await screen.findByText('Beacon to known C2');
+    expect(screen.getByRole('button', { name: 'More options' })).toHaveClass('hidden', '@[40rem]/case:inline-flex');
+
+    // A wide pane: the probe is shown, so Take action has no Share group.
+    await user.click(screen.getByRole('button', { name: /^Take action/i }));
+    let menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: 'Copy link' })).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    // A phone-width pane: the probe is not laid out (`checkVisibility` answers false).
+    const probe = document.querySelector('[data-case-compact-probe]') as
+      | (HTMLElement & { checkVisibility?: () => boolean })
+      | null;
+    expect(probe).not.toBeNull();
+    probe!.checkVisibility = () => false;
+    await user.click(screen.getByRole('button', { name: /^Take action/i }));
+    menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Copy link' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Open in new tab' })).toBeInTheDocument();
+  });
+});

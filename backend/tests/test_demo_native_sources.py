@@ -334,7 +334,9 @@ async def test_manual_incident_is_five_source_zero_network_and_cooldown_aware(
     again = await simulator.trigger_incident("ransomware_beacon")
     assert again["triggered"] is False and again["cooldown_seconds"] > 0
     snapshot = simulator.runtime_snapshot()
-    assert len(snapshot["sources"]) == 5
+    # The five simulators, and (Round 18) the Demo Elasticsearch store beside them.
+    assert len(snapshot["sources"]) == 6
+    assert {row["key"] for row in snapshot["sources"]} == {"splunk", "qradar", "wazuh", "syslog", "entra", "elastic"}
     assert all(row["buffer_depth"] > 0 for row in snapshot["sources"])
     assert all(row["last_event_millis"] > 0 for row in snapshot["sources"])
     syslog = next(row for row in snapshot["sources"] if row["key"] == "syslog")

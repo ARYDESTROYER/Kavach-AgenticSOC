@@ -174,6 +174,30 @@ async def test_fetch_by_ids_returns_right_docs_and_kql():
     assert res.rendering.time_to is None
 
 
+async def test_id_read_renderings_escape_quotes_and_backslashes():
+    """An id can come from a model call (``search_logs(ids=[...])``). Its KQL rendering
+    is the Query block and the audited ``query_text`` (#2), so a quote or a backslash in
+    it is escaped and the rendering reads as the one literal id the ``ids`` query ran,
+    never as an extra clause. The same holds for the index of a qualified key."""
+    from app.connectors.base import watch_sent_query
+
+    es = InMemoryESClient()
+    _seed(es)
+    conn = ElasticConnector(es)
+    hostile = 'abc") or (user.name : "admin'
+    escaped = 'abc\\") or (user.name : \\"admin'
+    record: dict = {}
+    with watch_sent_query(record):
+        res = await conn.fetch_by_ids(_prefs(), [hostile, "a\\b"], size=10)
+    expected = '_id in ("' + escaped + '", "a\\\\b")'
+    assert res.rendering.query == expected
+    assert record["query"] == expected
+    assert res.events == []
+
+    keys = await conn.fetch_by_keys(_prefs(), ['idx"q\x1f' + hostile], size=10)
+    assert keys.rendering.query == '(_index : "idx\\"q" and _id in ("' + escaped + '"))'
+
+
 async def test_search_ids_short_circuits_to_fetch_by_ids():
     es = InMemoryESClient()
     _seed(es)

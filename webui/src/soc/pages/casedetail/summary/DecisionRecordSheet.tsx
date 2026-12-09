@@ -1,5 +1,5 @@
 /**
- * The Decision record (Round 17): the Summary's Decision module's "View record", in a
+ * The Decision record (Round 17): the Summary decision line's "View record", in a
  * NON-blocking side sheet beside the case (the Brief's "Policy inputs" and "Automation
  * applied (N)" disclosures before it). It holds the `DecisionCard`, which keeps the decision
  * record word for word with the policy inputs it compared, and `AutomationApplied`, what

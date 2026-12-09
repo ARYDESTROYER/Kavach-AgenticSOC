@@ -44,8 +44,9 @@ table reads newest first:
 - **Severity** shows the named level only (Info, Low, Medium, High or Critical); the
   tooltip gives the raw score and the scale it was read on ("Score 12 on a 0 to 16
   scale"), because each source declares its own severity scale.
-- The message, and a row's expansion into its source and destination IP, user, host
-  and the raw payload, kept for provenance.
+- **Message** is the widest column and reads on two lines before it is cut; the whole
+  message is its tooltip. A row's expansion shows its source and destination IP, user,
+  host and the raw payload, kept for provenance.
 
 On a phone the events are a list rather than a table.
 
@@ -77,6 +78,16 @@ too, and while one is set the buffer is also kept to the time range, so its rows
 the window the header names. A linked window longer than 90 days keeps every filter and
 reads the last 90 days of that window, and the header says so.
 
+### An entity from chat
+
+**Open in Logs** under a chat answer about one value ("Investigate all logs from
+198.51.100.77") opens **Triage → Logs** with an entity chip, for example "IP is
+198.51.100.77, any role": every event that holds the value in any role field of its kind
+(source, destination, client, server, host or the related fields), or in one direction
+("as destination") when the answer asked for one. The count above the table is the
+server's, over the answer's window, so Logs shows the population the answer counted.
+Remove the chip to browse the window without it.
+
 !!! warning "Recent push logs are not an archive"
 
     The push browse buffer is volatile. Restarting the backend clears it. Cases keep
@@ -104,6 +115,12 @@ The palette also offers **New chat**, **Open Reports**, and **Ask AI**, which op
 Workspace Chat with what you typed in the composer, ready to review and send. Chat
 entries are listed after pages and settings, so pressing Enter on a page name still
 opens that page.
+
+Pages come first under **Go to page** when their name is what you typed, starts with it,
+or has a word that starts with it: "appro" finds **Approvals** and "audit" finds **Audit
+log**. Enter always opens the first row on screen: when matching cases and sources arrive
+a moment after you type, they are listed above the other rows and the selection moves back
+to the top, unless you already moved it with the arrow keys or the pointer.
 
 Global search is bounded and requires `cases:read`. It is a navigation aid, not an
 unbounded raw-event search engine.

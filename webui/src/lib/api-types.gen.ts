@@ -2224,6 +2224,14 @@ export interface paths {
          *     never names a technique that the Evidence tab's Threat context leaves out. Bundled
          *     corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
          *     the not-found shell.
+         *
+         *     Round 18 (the visual case Summary) adds ``related``: at most five other cases from the
+         *     case store (``_related_cases``), the cases correlation linked to this one first, then
+         *     cases with the same entity, each ``{case_id, case_number, title, verdict, status,
+         *     created_at, relationship}``. ``relationship`` is a list of our own tokens
+         *     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
+         *     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
+         *     and when the store cannot answer.
          */
         get: operations["case_triage_api_cases__case_id__triage_get"];
         put?: never;
@@ -3666,8 +3674,38 @@ export interface paths {
          *     source could only be filtered after a bounded read, so its rows are "at least"
          *     these. A request with none of them is answered exactly as before, key for key. An
          *     invalid value is a 400.
+         *
+         *     Round 18 (LOGQ SPEC §2.2) adds ``entity`` with an optional ``entity_kind`` (``ip``,
+         *     ``user``, ``host``, ``domain``, ``hash``, ``url``; inferred for an IP, CIDR, hash or
+         *     URL) and ``entity_role`` (``any``, ``source``, ``destination``): the events where the
+         *     value appears in any role field of its kind (ECS ``source.ip``, ``destination.ip``,
+         *     ``related.ip`` and the like, the source's mapped field, its overlay), the exact
+         *     population the chat's "Open in Logs" names. Pull sources compile it with their field
+         *     capabilities; every other source matches it here. The echo then adds ``entity``,
+         *     ``entity_kind`` and ``entity_role``.
          */
         get: operations["unified_logs_api_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Log Event
+         * @description One raw event for the analyst's "View event" (see the module docstring). 400 for
+         *     a malformed id or index, 404 for a source not visible in the active view.
+         */
+        get: operations["log_event_api_logs_event_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11578,6 +11616,44 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /**
+         * LogEventView
+         * @description ``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again
+         *     from its source on the read-only log client (#1) for the analyst's "View event".
+         *
+         *     ``available`` is false with a ``reason`` when the event cannot be shown:
+         *     ``not_found`` (the source answered without it), ``aged_out`` (a push source's
+         *     live-tail ring no longer holds it) or ``source_unavailable`` (the source failed or
+         *     timed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)
+         *     without ``_raw``; ``raw`` is the event document. Every value is source-controlled
+         *     UNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7).
+         */
+        LogEventView: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Id */
+            id: string;
+            /** Index */
+            index?: string | null;
+            /** Raw */
+            raw?: Record<string, never>;
+            /** Reason */
+            reason?: ("not_found" | "aged_out" | "source_unavailable") | null;
+            /** Row */
+            row?: Record<string, never>;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /** Ts */
+            ts?: string | null;
         };
         /** LoginBody */
         LoginBody: {
@@ -23022,6 +23098,9 @@ export interface operations {
                 rule?: string | null;
                 severity?: string | null;
                 severity_gte?: string | null;
+                entity?: string | null;
+                entity_kind?: string | null;
+                entity_role?: string | null;
             };
             header?: never;
             path?: never;
@@ -23036,6 +23115,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_event_api_logs_event_get: {
+        parameters: {
+            query: {
+                /** @description The source that holds the event. */
+                source_id: string;
+                /** @description The event's native id. */
+                id: string;
+                /** @description The index it came from, if any. */
+                index?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEventView"];
                 };
             };
             /** @description Validation Error */

@@ -388,7 +388,12 @@ describe('Login — four-mode render', () => {
     expect(hint).not.toHaveAttribute('role', 'alert');
     expect(screen.getByText('Admin')).toHaveClass('font-mono');
     expect(screen.getByText('Admin@123')).toHaveClass('font-mono');
-    fireEvent.click(screen.getByRole('button', { name: 'Use demo credentials' }));
+    // Round 18 (UI/UX item 20): the button says what it uses, "Use these", never a bare
+    // "Use", and its accessible name starts with those words (WCAG 2.5.3 label in name).
+    const use = screen.getByRole('button', { name: 'Use these demo credentials' });
+    expect(use).toHaveTextContent(/^Use these$/);
+    expect(use.getAttribute('aria-label')?.startsWith(use.textContent ?? '')).toBe(true);
+    fireEvent.click(use);
     expect(loginMock).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Username')).not.toBeInTheDocument();
     expect(await screen.findByLabelText('Password')).toHaveValue('Admin@123');

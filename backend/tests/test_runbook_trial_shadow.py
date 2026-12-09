@@ -574,8 +574,19 @@ async def test_a_cap_of_one_on_the_investigation_gate_never_deadlocks(app_state)
 # --------------------------------------------------------------------------- #
 # The blind review request (critiques 6, 7)
 # --------------------------------------------------------------------------- #
-@pytest.mark.asyncio
-async def test_a_close_the_trial_would_not_make_gets_a_blind_review_request(app_state, mock_provider):
+def _random_sample(monkeypatch, *, picks: bool) -> None:
+    """Pin whether the random auto-close sample picks the live case. Its score is a hash
+    of the case id, which is random here, so about one id in twenty falls under the
+    default rate and the sampler queues the case before the trial asks; the test then
+    depended on chance."""
+    from app.engine import auto_close_review as acr
+
+    monkeypatch.setattr(acr, "review_score", lambda case_id: 0.0 if picks else 0.999)
+
+
+async def _a_close_the_trial_would_not_make(app_state, mock_provider) -> tuple[Any, Any, Any]:
+    """A trial whose separate investigation asks a person on a case the live path closed:
+    the live case, its stored form and the trial's meta."""
     await _settled(app_state)
     meta = await _trial(app_state)
     await _prefs(app_state, auto_close=app_state.prefs.auto_close.model_copy(update={
@@ -591,6 +602,29 @@ async def test_a_close_the_trial_would_not_make_gets_a_blind_review_request(app_
     assert live.status.value == "closed"
     stored = (await app_state._real_cases.get(live.case_id)).model_dump(mode="json")
     await _drain(app_state)
+    return live, stored, meta
+
+
+@pytest.mark.asyncio
+async def test_a_close_the_random_sample_already_picked_gets_no_second_review(app_state, mock_provider, monkeypatch):
+    """The trial's requests are counted apart from the random sample: when the sample has
+    already queued the case, the trial asks for nothing more, and the one review the case
+    gets stays a random pick."""
+    _random_sample(monkeypatch, picks=True)
+    live, _stored, meta = await _a_close_the_trial_would_not_make(app_state, mock_provider)
+    (record,) = await _records(app_state, meta)
+    assert record.live.action == "close" and record.shadow.action == "person"
+    assert record.review_id is None
+    ledger = await app_state.real_auto_close_review.load()
+    entry = ledger.entry_for_case(live.case_id)
+    assert entry is not None and entry.reason != REVIEW_REASON_RUNBOOK_TRIAL
+    assert [e.case_id for e in ledger.entries].count(live.case_id) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_close_the_trial_would_not_make_gets_a_blind_review_request(app_state, mock_provider, monkeypatch):
+    _random_sample(monkeypatch, picks=False)
+    live, stored, meta = await _a_close_the_trial_would_not_make(app_state, mock_provider)
     (record,) = await _records(app_state, meta)
     assert record.live.action == "close" and record.shadow.action == "person"
     assert record.review_id

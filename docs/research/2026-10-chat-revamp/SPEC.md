@@ -2397,3 +2397,29 @@ reason or explanation, which quote log-derived values (#9). `search_knowledge` `
 reads the library's Published catalog; `list_playbooks`, `playbooks` and `runbooks` are accepted
 aliases that return the same rows with an alias sentence. Case Manager chat reads the same section
 for the open case, so it follows the same next-step rule as the Runbook tab.
+
+### Round 18 amendments (A74+)
+
+**A74: Entity log queries (amends §5.3 `search_logs`/`log_stats`, the §4.3 sample-row rule and
+§5.2 audit; Round 18 LOGQ SPEC §5 to §7).** `search_logs` and `log_stats` take `entity`,
+`entity_kind` and `entity_role`, matched on every role field of the kind (ECS source,
+destination, client, server, host and `related.*` fields, the source's mapped field and its
+overlay), natively on the Elasticsearch family and in Python elsewhere; `ip`, `user` and `host`
+keep meaning one mapped field. Two lookups join the catalogue in scope `logs` under
+`sources:read`: `investigate_entity` (the whole entity profile in one call: total, first and last
+seen, matched as, counterparts, a role timeline, the newest events and related cases) and
+`log_fields` (a source's fields and types, optionally with the events holding each). An entity
+call reads the last 7 days unless asked and widens once to 30 days when nothing matched, saying
+so. For an entity call the at most 5 sample rows of at most 9 identity keys carry `matched_as`
+and `counterpart` instead of `source` and `rule_name`; the table (with Matched as, Dest IP,
+Port, Outcome and Message columns and `event_refs`), the Query DSL and the raw event stay
+analyst-only. New fixed group fields (`dest_ip`, `src_ip_any`, `dest_port`, `domain`, `dns`,
+`url_path`, `process`, `parent_process`, `hash`, `outcome`, `category`, `country`,
+`user_agent`, `matched_as`) read "not available in this source" when the source lacks them.
+`chat_agent.max_log_reads_per_turn` (default 40) bounds the source reads of one question; a call
+past it is a `skipped` notice. Every source read writes its own `ES_QUERY` row with `source_id`,
+`query_text` and the window read (`read_window`, `read_from`, `read_to`), on every path, up to 400
+per call: a question makes at most `max_log_reads_per_turn` reads (400 at most), so none goes
+unaudited, and a call outside a question that reads more names the rest in its last row's
+`more_source_ids`. Log values stay `source` provenance, so the
+taint ledger never lets a value seen only in logs leave the deployment.

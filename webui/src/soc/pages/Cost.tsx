@@ -1184,6 +1184,7 @@ function CostPage(_props: CostProps = {}) {
                   data={timeline.buckets}
                   height={200}
                   colorToken="primary"
+                  seriesName="Spend"
                   format={(n) => fmtMoney(n, currency)}
                   ariaLabel={`Spend ${timeline.unit === 'hour' ? 'per hour' : 'per day'} over the ${caption}`}
                 />

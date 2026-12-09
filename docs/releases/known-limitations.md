@@ -309,7 +309,7 @@ the address. A copied address, a reload or Back opens the tab the case was opene
 
 ### The build story says "Escalated by policy"
 
-When the case policy sends a case to a person, the Summary's Decision says "Sent to an
+When the case policy sends a case to a person, the Summary's decision row says "Sent to an
 analyst by the case policy." while the decision stage of **How this case was built** reads
 "Escalated by policy". Both describe the same decision.
 
@@ -326,6 +326,128 @@ text.
 
 **Required change:** a later release can map these fields as stored and never indexed,
 as the screenshot content field already is.
+
+### Entity searches are not tested against a real Elasticsearch cluster
+
+Chat's entity questions (`investigate_entity`, and `search_logs` and `log_stats` with an
+entity) type each clause by the field's mapping, read from `_field_caps`: a `term` on `ip`
+and `keyword` fields, the `.keyword` twin of a `text` field, a network (CIDR) only on `ip`
+fields, and never a non-IP value on an `ip` field. CI has no Elasticsearch service and the
+in-memory test client treats every `.ip` field as an IP field, so these rules are proven by
+golden query bodies and that client, not by a real cluster. A mapping the tests do not
+cover (a field mapped differently across indices, a custom analyser) can match fewer
+events than expected.
+
+**Required change:** none. Before relying on entity questions, run the read-only probe
+against your data view (`ES_URL=... ES_API_KEY=<read-only key> python3
+scripts/probe_entity_fields.py --index 'all-logs-*'`, see DEPLOY.md): it prints, per kind,
+which fields exist, their type and the clause chat sends. A later release adds a real
+Elasticsearch lane to CI.
+
+### An entity answer lists the newest events, while its counts cover them all
+
+The **Matching events** table of an entity answer lists the newest matching events, at
+most 200, and the answer says so. The counts, **Matched as**, the top values and first and
+last seen cover every matching event in the window on Elasticsearch, OpenSearch and Wazuh.
+**Open in Logs** opens the same population on the Logs page, which pages through it.
+
+**Required change:** none.
+
+### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+
+Push receivers, the Demo's simulated sources and other connectors have no native entity
+query: chat reads their newest events and keeps the ones that hold the value, so their
+counts read "at least", they give no first seen, and they have no Query block. A network
+(CIDR) on a source that maps its address fields as `keyword` or `text` is "not searched"
+with the reason, never an exact zero.
+
+**Required change:** none.
+
+### Field capabilities are cached in each backend process for ten minutes
+
+Entity searches read each source's field capabilities once and keep them for ten minutes,
+per source and data view, in the backend process. A mapping change (a new field, a field
+retyped as `ip`) is used within ten minutes, and each backend process keeps its own copy.
+A failed read is not cached: the search falls back to the exact form that is safe on every
+field type.
+
+**Required change:** none.
+
+### A chat question stops reading logs at its read limit
+
+A question makes at most `chat_agent.max_log_reads_per_turn` log source reads (40 by
+default, 1 to 400); one lookup reading one source for one window counts once, and a widened
+entity question counts each window. A lookup past the limit is not run, and the answer says
+"Not read: this question reached its limit of N log source reads". A question over many
+sources and windows can reach it.
+
+**Required change:** none; raise it in **Settings → General → Chat assistant → Log reads**.
+
+### The Demo Elasticsearch source does not change
+
+The Demo's **Elasticsearch (ECS logs)** source is seeded once when Demo Mode starts, with
+about 200 synthetic events dated relative to that start. It is never polled into cases and
+does not tick with live Demo Mode, so its **Last event** ages until Demo Mode restarts and
+the Demo's cases are not built from it.
+
+**Required change:** none.
+
+### The Summary reads the first 50 events of a case
+
+The case Summary's **Activity** and **Scope** read the case's events once
+(`GET /api/cases/{case_id}/events?limit=50`), so a case with more events draws the detection
+window and the who-to-what flow from the first 50 the source returns, and says "first 50
+shown". The window runs to the later of the last event read and the last event at scoring.
+A viewer without `sources:read`, an event that aged out of the source, or a push source
+shows the primary entity and the rule's values with the reason, not the events. The
+Summary keeps no digest of the events on the case.
+
+**Required change:** none; the case's own events are on its **Evidence** tab.
+
+### Related case lists are not limited by row-level data scope
+
+The case triage read's `related` list (the Summary's **Related cases** and the related cases
+on Evidence) and the related cases of a chat entity answer list other cases' numbers,
+titles, verdicts and statuses by the same rule as `GET /api/cases`: a reader with
+`cases:read` sees them. With row-level data scope on (`can_object()`, shipped off), these
+lists are not narrowed to the viewer's scope, as the case list and a case's related case
+ids are not.
+
+**Required change:** none while row-level data scope is off; a later release scopes every
+case list together.
+
+### Demo cases investigated live cite no events
+
+Every finding of a seeded Demo case cites its first three member events, so the Summary's
+**Key findings** show their event chips. A case Demo Mode investigates live, with its mock
+model, records findings without event ids, so its findings show no chip.
+
+**Required change:** none.
+
+### The command palette can open a previous search's case
+
+The command palette searches cases about 180 milliseconds after typing stops. Until the new
+results arrive, the previous query's case results stay on screen, and Enter in that moment
+opens one of them. A case opened from the palette is also remembered as a **Recent** row
+that opens the Cases list, not that case.
+
+**Required change:** none; wait for the results, or use the arrow keys.
+
+### Under forced colours every menu row draws an outline
+
+With a forced-colours mode (Windows High Contrast), every row of a menu, select and the
+command palette shows an outline, because the rows' hidden focus outline is painted in that
+mode; the highlighted row's rule shows on top of it.
+
+**Required change:** none.
+
+### Undetermined and Needs human look alike in the dark theme
+
+In the dark theme the disposition donut's Undetermined slice (sand) and the Verdict mix
+donut's Needs human slice (amber) beside it are both warm yellows. They are different
+labels in different charts, each named in its legend.
+
+**Required change:** none.
 
 ## Version 0.2 constraints
 

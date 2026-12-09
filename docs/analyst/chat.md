@@ -749,6 +749,87 @@ such as **Assignee**: when none of the rule's cases match them, the list reads "
 match your filters", and the cases you filtered for come back with **All rules**. A saved
 view keeps the rule.
 
+### Investigate an IP, user or host in your logs
+
+Ask for everything your logs hold about one value, for example:
+
+- "Investigate all logs from 198.51.100.77"
+- "Show the raw events for this IP" (after an answer about it)
+- "Investigate everything about appsrv02"
+- "Which hosts and users did it touch?"
+
+The value can be an IP address or network (CIDR), a user, a host, a domain, a file hash
+or a URL. Chat looks it up in **every field where that kind of value appears**, not only
+in the source IP field: for an IP that is `source.ip`, `destination.ip`, `client.ip`,
+`server.ip`, `host.ip` and `related.ip` (plus each source's own mapped fields), so an
+address is found whether it sent the traffic, received it, or is only recorded beside it.
+On Elasticsearch, OpenSearch and Wazuh the search runs in the source itself; other sources
+read their newest events and keep the matching ones, which the answer says.
+
+One lookup (**Investigated an entity**) answers with:
+
+- **Entity**: how many events hold the value, which sources answered, and the first and
+  last time it was seen within the window. First seen is given only when every source
+  counted every matching event; when a source could only read its newest events, the card
+  reads "First seen: not known" instead of a date that is only the oldest event read.
+- **Matched as**: how many events hold it as Source, Destination, Client, Server, Host,
+  User or only in the related fields. One event can hold a value in two roles (a web
+  request records the client both as Source and as Client), so these counts overlap and
+  are not added up.
+- What it touched: the top destination and source addresses, destination ports, hosts,
+  users, domains, URL paths, processes and outcomes, without the value itself (Matched
+  as counts it; a network leaves out every address inside it). A field the source does
+  not record reads "not available in this source", and a field it records that no
+  matching event holds reads "no value in the matching events", never an empty list.
+- **Events over time by role**, a line per role.
+- **Matching events**: the newest events, with Matched as, Source IP, Dest IP, Port, User,
+  Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or
+  the row itself) to open the whole event in a side sheet, read again from its source:
+  every field as a searchable tree, with **Copy JSON** and **Download**. When a source no
+  longer holds the event (a live-tail buffer keeps only its newest events, or the
+  retention removed it), the sheet says so.
+- One **Query** block per source that searched for the value: the readable query (KQL),
+  and **Query DSL**, the request body the source actually ran, to copy into Kibana Dev
+  Tools or your own scripts. **Open in Logs** opens the Logs page on exactly that
+  population, with an "IP is 198.51.100.77, any role" chip you can remove. A source that
+  can only match the value in its newest events ran no query that holds it, so it has no
+  Query block; its rows still name it in the Source column.
+- **Related cases**: the cases whose entity is that value (with `cases:read`).
+
+**Time window.** An entity question reads the **last 7 days** unless you name a window
+("in the last 30 days", "in September") or pick one in the composer, and the answer says
+"in the last 7 days". When nothing matched in 7 days, chat widens the search once to the
+last 30 days and says so.
+
+**What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top
+values and first and last seen cover every matching event in the window. A source that
+matches the value on its newest events reads "at least" and gives no first seen. The
+**Matching events** table lists the newest 200 at most, so "all logs" means all of them
+counted and the newest shown; **Open in Logs** shows the same filter. When a source could
+only answer in part (it timed out, or capped its count), the figure reads "at least". A
+`search_logs` lookup over a very busy value counts at most 10,000 events quickly and then
+tries the exact count within the lookup's own time; when that does not finish, the answer
+says "at least 10,000" and that Investigated an entity counts it exactly.
+
+**A network on text fields.** A network (CIDR, such as `203.0.113.0/24`) can only match
+fields the source maps as `ip`. When a source maps its address fields as `keyword` or
+`text`, chat does not report zero events for it: it says the source was not searched and
+why ("a network (CIDR) matches ip-typed fields only..."), and does not widen the window.
+Ask about a single address instead, or map the fields as `ip`
+(see [Chat finds nothing for an IP, user or host](../operations/troubleshooting.md#chat-finds-nothing-for-an-ip-user-or-host-that-is-in-your-logs)).
+
+**Case of domains and hashes.** A domain or a file hash matches whatever its case in the
+logs (`EVIL.example` and `evil.example`, an upper case SHA-256), on every source.
+
+**Audit.** Every read of a log source writes its own `ES_QUERY` row in the audit log, also
+when the source timed out or failed: the source, the query it was sent (KQL), the window
+read (`read_window`, `read_from`, `read_to`) and how the read ended ("read 2 of 2: Main
+SIEM, last 30 days (widened): 4 events"). A widened question writes a row for each window.
+
+The model never reads the table, the messages, the Query DSL or the raw events: it gets
+the counts, the top values and at most five sample rows of nine identity fields, all
+treated as untrusted data. Case Manager chat offers the same lookup.
+
 ### Severity breakdowns
 
 In **Triage → Workspace → Chat**, a question such as "Show alerts by severity for the
@@ -1210,7 +1291,7 @@ Each lookup needs the same permission as the console page that shows the same da
 
 | Scope | Lookups |
 |---|---|
-| `logs` | Search logs (one source or every browsable source) and log statistics such as top values and counts over time, by any interval up to a year |
+| `logs` | Search logs (one source or every browsable source), log statistics such as top values and counts over time by any interval up to a year, an entity's events in every role field ([Investigate an IP, user or host](#investigate-an-ip-user-or-host-in-your-logs)), and the fields a source holds |
 | `cases` | Search cases, exact case counts and breakdowns (by month, week, severity, status, verdict, rule, assignee, source, ATT&CK, and more, with comparisons between periods), read a case, explain a case decision, the shift report, and campaigns |
 | `metrics` | Posture, trends, the noise funnel, case mix, timing, ATT&CK coverage, auto-close health, agent improvement, analyst feedback, and your own chat answer ratings. Alert stages the counters do not cover read "not measured" (see the [KPI glossary](kpi-glossary.md#noise-reduction-funnel)) |
 | `intel` | Indicator reputation from your enrichment providers, ATT&CK techniques, and the knowledge corpus |
@@ -1358,7 +1439,18 @@ them. A technique id, cost, sources, tuning and other console words keep their o
 answers ("Investigate T1059.001" describes the technique). A case is picked when the
 question picks one ("Investigate the newest escalated case", "Investigate it"); a
 question that names nothing else Demo can look up also starts from the newest escalated
-case, and the answer says that is how it was chosen. When cases, rules or periods tie
+case, and the answer says that is how it was chosen. "Investigate all logs from 198.51.100.77",
+"Investigate everything about appsrv02" and "Show the raw events for this IP" read the
+value's events in every role field (see
+[Investigate an IP, user or host](#investigate-an-ip-user-or-host-in-your-logs)), and a
+follow-up such as "Which hosts did it touch?" counts what it touched. Demo Mode includes
+an **Elasticsearch (ECS logs)** source beside its five simulators: a week of synthetic ECS
+events read through the same Elasticsearch connector a real deployment uses, so these
+answers show the real Query DSL. In it, 198.51.100.77 is the address appsrv02's beacons
+went to (Destination), the source of an inbound scan and two web requests (Source,
+Client), and an answer in a DNS lookup (Related only). "Everything about" a value named
+with its kind ("everything about host dc01") or an IP address keeps the in-depth look
+described above. When cases, rules or periods tie
 for the highest risk, the most or the oldest, as the answer writes the figure, the
 answer says so and names each of them rather than presenting one as the only one. A
 demo conversation's name carries one
@@ -1413,6 +1505,11 @@ Some bounds always apply:
   **Retry**.
 - **Indicator lookups:** a question can send up to 3 indicators to enrichment providers,
   and a conversation up to 10.
+- **Log source reads:** one question reads your log sources at most 40 times (one lookup
+  reading one source counts once), so an unlimited question cannot overload your SIEM.
+  Explaining why a case's alert was forwarded re-reads the case's events, and counts every
+  read that re-read may make. A lookup past the limit is not run, and the run log and the
+  answer say "Not read: this question reached its limit of 40 log source reads".
 - **Spending:** the optional daily chat spending limit described under
   [Tokens and cost](#tokens-and-cost).
 
@@ -1420,8 +1517,9 @@ Administrators can switch chat to **Bounded** under **Settings → General → C
 assistant**. Each question then stops looking things up at its limits (model calls,
 lookups, tokens, and time; by default 5 model calls, 10 lookups, about 60,000 tokens,
 and 90 seconds), answers from what it found, and says so. The same section sets the
-answers-at-once bounds, **Typed-out answers** (off, or allowed and off or on by
-default), **Suggest questions from live data**, the daily chat spending limit, whether
+answers-at-once bounds, **Source reads per question** under **Log reads** (1 to 400),
+**Typed-out answers** (off, or allowed and off or on by default), **Suggest questions
+from live data**, the daily chat spending limit, whether
 the logo animates while chat works, internal domains, and whether e-mail addresses may
 be looked up.
 

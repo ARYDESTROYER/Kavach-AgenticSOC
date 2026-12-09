@@ -21,6 +21,7 @@ from __future__ import annotations
 import copy
 import logging
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -36,6 +37,7 @@ from ..ocsf import OCSFEvent, ecs_to_ocsf, score_to_severity_id
 from ..utils import dotted_get, parse_es_timestamp, relative_to_millis, to_millis
 from .base import (
     AGGREGATE_INTERVALS,
+    MATCHED_AS_FIELD,
     AggregateBucket,
     AggregateResult,
     AuthField,
@@ -46,6 +48,21 @@ from .base import (
     SearchResult,
     StructuredQuery,
     aggregate_field,
+    is_extended_group_field,
+    note_sent_query,
+)
+from .entity_fields import (
+    KEYWORD_SUBFIELD,
+    EntityClause,
+    EntityMatch,
+    FieldCap,
+    candidate_paths,
+    entity_clause,
+    entity_fields_for,
+    exact_value_clause,
+    kql_text,
+    parse_field_caps,
+    role_clauses,
 )
 
 # Parity constants with ``app/tools/es_query.py`` (keep these in lock-step).
@@ -184,6 +201,10 @@ class LogFilterQuery(StructuredQuery):
     live feed (:meth:`ElasticConnector.carve_out_clauses`), so a filtered total counts
     only events the rows can show.
 
+    * ``entity_any`` (Round 18): an entity (an IP or network, a user, a host, a domain, a
+      hash, a URL) matched on every role field of its kind that the source has, each
+      clause typed by the field's capabilities (:func:`app.connectors.entity_fields.entity_clause`).
+
     The rule value is untrusted log-derived text (#9): it is bound as a ``term`` value,
     never parsed as query syntax. Every rule clause is an exact-value match whatever the
     field's mapping (:func:`exact_value_clause`), never an analysed one."""
@@ -191,6 +212,13 @@ class LogFilterQuery(StructuredQuery):
     rule_any: str | None = None
     severity_lt: float | None = None
     severity_missing: bool = False
+    # Round 18 (LOGQ SPEC §2.2): one entity searched on every role field of its kind,
+    # typed by the source's field capabilities (:mod:`app.connectors.entity_fields`).
+    entity_any: EntityMatch | None = None
+    # ``True`` (the Round 14 default, an exact total) or a bound: the chat entity table
+    # search tracks hits to 10,000 and takes its exact total from an aggregate, so a
+    # busy address never has to be counted inside the browse timeout.
+    track_total_hits: bool | int | None = None
 
 
 def _num(value: float) -> str:
@@ -201,46 +229,45 @@ def _num(value: float) -> str:
     return repr(float(value))
 
 
+#: The longest server-side deadline a read asks for (Round 18): ten minutes.
+_MAX_TIMEOUT_MS = 600_000
+
+
+def _apply_timeout(body: dict[str, Any], query: StructuredQuery) -> None:
+    """Write ``query.timeout_ms`` as the body's ``timeout`` (Round 18, LOGQ SPEC §5): a
+    shard that cannot answer in time then answers HTTP 200 with what it read, which
+    :func:`response_is_complete` reports, so the figures become a lower bound instead
+    of the whole read timing out. No deadline asked: the body is unchanged."""
+    timeout = getattr(query, "timeout_ms", None)
+    if isinstance(timeout, int) and not isinstance(timeout, bool) and timeout > 0:
+        body["timeout"] = f"{min(timeout, _MAX_TIMEOUT_MS)}ms"
+
+
+def _entity_rendering(body: dict[str, Any] | None, entity: EntityClause | None) -> dict[str, Any]:
+    """The Round 18 ``QueryRendering`` extras: the request body (a deep copy, the Query
+    DSL an analyst copies) and the entity's searched and skipped fields."""
+    out: dict[str, Any] = {}
+    if body is not None:
+        out["dsl"] = copy.deepcopy(body)
+    if entity is not None:
+        out["entity_fields"] = list(entity.fields_searched)
+        out["entity_skipped"] = [{"field": path, "reason": reason} for path, reason in entity.skipped]
+    return out
+
+
 def _kql_text(value: Any) -> str:
     """A value inside a KQL double-quoted string (quotes and backslashes escaped)."""
-    return str(value).replace("\\", "\\\\").replace('"', '\\"')
+    return kql_text(value)
 
 
-#: The exact-value sub-field Elasticsearch's default dynamic mapping adds beside every
-#: string field (``text`` plus ``<field>.keyword``, OpenSearch alike).
-KEYWORD_SUBFIELD = "keyword"
+def _kql_ids(ids: Any) -> str:
+    """The KQL rendering of an id read, ``_id in ("a", "b")``, each id escaped: an id
+    can come from a model call, and the rendering is the audited ``query_text`` (#2)."""
+    return "_id in (%s)" % ", ".join(f'"{_kql_text(i)}"' for i in ids)
 
 
-def exact_value_clause(field_name: str, value: str, *, kind: str = "term") -> dict[str, Any]:
-    """An EXACT ``term`` (or ``prefix``) match of ``value`` on ``field_name``, whatever
-    the field's mapping.
-
-    A ``term`` query is not analysed while a ``text`` field is indexed as lower-cased
-    tokens, and the default dynamic mapping makes every string field ``text`` with a
-    ``.keyword`` sub-field (the reason :meth:`ElasticConnector.aggregate` retries on
-    ``.keyword``). A bare ``term`` on such a field never matches a multi-word value and
-    does match a single token inside other values (``ssh`` would match "SSH brute
-    force"). So the clause matches the exact-value sub-field whenever a document has
-    one, and the field itself only on a document without it (a ``keyword``-mapped index,
-    where the field already holds exact values):
-
-    ``(field.keyword = value) or (field = value and field.keyword does not exist)``
-
-    A field that already names its ``.keyword`` sub-field is matched as it is. The value
-    is bound as a query value, never parsed as query syntax (#9)."""
-    if kind not in ("term", "prefix"):
-        raise ValueError(f"unsupported exact clause kind {kind!r}")
-    if field_name.endswith(f".{KEYWORD_SUBFIELD}"):
-        return {kind: {field_name: value}}
-    sub = f"{field_name}.{KEYWORD_SUBFIELD}"
-    return {"bool": {
-        "should": [
-            {kind: {sub: value}},
-            {"bool": {"filter": [{kind: {field_name: value}}],
-                      "must_not": [{"exists": {"field": sub}}]}},
-        ],
-        "minimum_should_match": 1,
-    }}
+# ``KEYWORD_SUBFIELD`` and ``exact_value_clause`` live in ``connectors.entity_fields``
+# since Round 18 (the entity clause shares them) and are re-exported here unchanged.
 
 
 def _catalog_match_clause(match: Any) -> tuple[dict[str, Any], str] | None:
@@ -336,11 +363,25 @@ def _index_wildcard(pattern: str) -> tuple[dict[str, Any], str]:
     return {"wildcard": {"_index": {"value": pattern}}}, f"_index : {escaped}"
 
 
-def _log_filter_clauses(prefs: Preferences, query: StructuredQuery) -> tuple[list[dict[str, Any]], list[str]]:
+def _log_filter_clauses(
+    prefs: Preferences, query: StructuredQuery, *, entity: EntityClause | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
     """The native clauses (and KQL) of :class:`LogFilterQuery`'s extra filters; an
-    ordinary ``StructuredQuery`` yields none, so every existing body is unchanged."""
+    ordinary ``StructuredQuery`` yields none, so every existing body is unchanged.
+
+    ``entity`` is the entity clause the connector compiled with the source's field
+    capabilities (:meth:`ElasticConnector.compile_entity`); without it an ``entity_any``
+    is compiled here over the ECS role fields and the mapped field, untyped (the
+    keyword-aware exact form, LOGQ SPEC §2.1)."""
     clauses: list[dict[str, Any]] = []
     kql: list[str] = []
+    match = getattr(query, "entity_any", None)
+    if isinstance(match, EntityMatch):
+        compiled = entity if entity is not None else entity_clause(
+            entity_fields_for(match.kind, prefs=prefs, role=match.role), match,
+        )
+        clauses.append(compiled.clause)
+        kql.append(compiled.kql)
     rule_any = getattr(query, "rule_any", None)
     if isinstance(rule_any, str) and rule_any != "":
         clause, text = rule_identity_clause(prefs, rule_any)
@@ -356,6 +397,57 @@ def _log_filter_clauses(prefs: Preferences, query: StructuredQuery) -> tuple[lis
         clauses.append(clause)
         kql.append(text)
     return clauses, kql
+
+
+# Round 18 (LOGQ SPEC §3): the field capability cache. Process local, bounded, 10
+# minutes per (source, data view, client, field list); a failed read is never cached.
+FIELD_CAPS_TTL_S = 600.0
+_FIELD_CAPS_MAX = 256
+_FIELD_CAPS: "dict[tuple[Any, ...], tuple[float, dict[str, FieldCap]]]" = {}
+
+
+def _caps_cached(key: tuple[Any, ...]) -> dict[str, FieldCap] | None:
+    held = _FIELD_CAPS.get(key)
+    if held is None:
+        return None
+    stamp, caps = held
+    if time.monotonic() - stamp > FIELD_CAPS_TTL_S:
+        _FIELD_CAPS.pop(key, None)
+        return None
+    return caps
+
+
+def _caps_store(key: tuple[Any, ...], caps: dict[str, FieldCap]) -> None:
+    if len(_FIELD_CAPS) >= _FIELD_CAPS_MAX:
+        oldest = min(_FIELD_CAPS, key=lambda k: _FIELD_CAPS[k][0])
+        _FIELD_CAPS.pop(oldest, None)
+    _FIELD_CAPS[key] = (time.monotonic(), caps)
+
+
+#: Why a Round 18 group field has no buckets (``AggregateResult.unavailable``).
+_NOT_IN_SOURCE = "not in this source"
+_NO_VALUE = "no value in the matching events"
+
+
+def clear_field_caps_cache() -> None:
+    """Forget every cached field capability (tests; an operator remap)."""
+    _FIELD_CAPS.clear()
+
+
+def _aggregatable_path(caps: dict[str, FieldCap], path: str) -> str | None:
+    """The path a ``terms`` aggregation can count for ``path`` under ``caps``: the
+    field itself when it is aggregatable and not analysed text, else its ``.keyword``
+    sub-field when that is, else ``None`` (not in this source)."""
+    cap = caps.get(path)
+    if cap is None:
+        return None
+    text_only = cap.types <= {"text", "match_only_text"}
+    if cap.aggregatable and not text_only:
+        return path
+    keyword = caps.get(f"{path}.{KEYWORD_SUBFIELD}")
+    if keyword is not None and keyword.aggregatable:
+        return f"{path}.{KEYWORD_SUBFIELD}"
+    return None
 
 
 class RankedAggregateResult(AggregateResult):
@@ -703,17 +795,136 @@ class ElasticConnector(PullConnector):
         return self.carve_out_clauses()[2]
 
     def _log_filter_extra(
-        self, prefs: Preferences, query: StructuredQuery,
+        self, prefs: Preferences, query: StructuredQuery, *, entity: EntityClause | None = None,
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        """A :class:`LogFilterQuery`'s native clauses: its rule and level filters and the
-        carve-out mute. An ordinary ``StructuredQuery`` yields none, so every existing
-        body is unchanged."""
-        clauses, kql = _log_filter_clauses(prefs, query)
+        """A :class:`LogFilterQuery`'s native clauses: its rule, level and entity filters
+        and the carve-out mute. An ordinary ``StructuredQuery`` yields none, so every
+        existing body is unchanged."""
+        clauses, kql = _log_filter_clauses(prefs, query, entity=entity)
         if isinstance(query, LogFilterQuery):
             mute, mute_kql, _native = self.carve_out_clauses()
             clauses.extend(mute)
             kql.extend(mute_kql)
         return clauses, kql
+
+    # --------------------------------------------------------------------- #
+    # Round 18 (LOGQ SPEC §2, §3, §4): entities and field capabilities
+    # --------------------------------------------------------------------- #
+    #: Connector defaults for the entity role fields beside ECS (Wazuh names its own).
+    ENTITY_FIELD_DEFAULTS: dict[str, list[Any]] = {}
+    #: Connector defaults for the Round 18 group fields (Wazuh: ``data.dstip``, ...).
+    AGGREGATE_FIELD_DEFAULTS: dict[str, str] = {}
+
+    def aggregate_overlay(self) -> dict[str, str]:
+        """``{logical group field: path}`` for this source: the connector defaults, then
+        the operator's ``config.aggregate_fields`` (invalid entries ignored at use)."""
+        overlay = dict(self.AGGREGATE_FIELD_DEFAULTS)
+        configured = self.config.get("aggregate_fields")
+        if isinstance(configured, dict):
+            overlay.update({str(k): v for k, v in configured.items() if isinstance(v, str)})
+        return overlay
+
+    def entity_fields(self, prefs: Preferences, kind: str, role: str = "any", *, python: bool = False):
+        """The role fields ``kind`` is searched on in this source (``prefs`` already the
+        source's effective preferences): ECS, the mapped field, the connector defaults
+        and the operator's ``config.entity_fields`` overlay."""
+        return entity_fields_for(kind, prefs=prefs, source_config=self.config,
+                                 defaults=self.ENTITY_FIELD_DEFAULTS, role=role, python=python)
+
+    def capability_paths(self, prefs: Preferences) -> list[str]:
+        """Every path one capability read covers for this source: each entity kind's
+        role fields and each Round 18 group field, with their ``.keyword`` sub-fields.
+        One fixed list per source, so one cached read serves every entity and group."""
+        from .base import group_field_paths
+        from .entity_fields import ENTITY_KINDS, EntityField
+
+        fields = []
+        for kind in ENTITY_KINDS:
+            fields.extend(self.entity_fields(prefs, kind))
+        fields.extend(EntityField("other", p) for p in group_field_paths(prefs, self.aggregate_overlay()))
+        return candidate_paths(fields)
+
+    def _client_identity(self) -> str:
+        identity = getattr(self._es, "log_identity", None)
+        if callable(identity):
+            try:
+                return str(identity())
+            except Exception:  # noqa: BLE001 (an identity is only a cache key)
+                pass
+        return f"{type(self._es).__name__}:{id(self._es)}"
+
+    async def field_capabilities(
+        self, prefs: Preferences, fields: list[str] | tuple[str, ...] | None = None,
+    ) -> dict[str, FieldCap] | None:
+        """This source's field capabilities over its data view (``_field_caps`` on the
+        read-only log client, #1): ``{path: FieldCap}`` for ``fields`` (every field when
+        ``None``). Cached per source, data view, client and field list for 10 minutes;
+        ``None`` (not cached) when the client cannot read capabilities or the read
+        failed, so the caller compiles the keyword-aware exact form instead."""
+        prefs = self._effective_prefs(prefs)
+        read = getattr(self._es, "field_caps_logs", None)
+        if not callable(read):
+            return None
+        wanted = tuple(sorted(set(fields))) if fields is not None else ("*",)
+        key = (self.connector_id, prefs.data_view_pattern, self._client_identity(), wanted)
+        cached = _caps_cached(key)
+        if cached is not None:
+            return cached
+        try:
+            resp = await read(prefs.data_view_pattern, None if fields is None else list(wanted))
+        except Exception as exc:  # noqa: BLE001 (the untyped exact form stands in)
+            logger.info("field capabilities on %s failed: %s", self.connector_id, type(exc).__name__)
+            return None
+        if not isinstance(resp, dict):
+            return None
+        caps = parse_field_caps(resp)
+        _caps_store(key, caps)
+        return caps
+
+    async def compile_entity(self, prefs: Preferences, match: EntityMatch) -> EntityClause:
+        """``match`` as this source's native clause (``prefs`` already effective): its
+        role fields typed by the cached field capabilities (LOGQ SPEC §2.1)."""
+        fields = self.entity_fields(prefs, match.kind, match.role)
+        caps = await self.field_capabilities(prefs, self.capability_paths(prefs))
+        return entity_clause(fields, match, caps)
+
+    async def _entity_for(self, prefs: Preferences, query: StructuredQuery) -> EntityClause | None:
+        match = getattr(query, "entity_any", None)
+        if not isinstance(match, EntityMatch):
+            return None
+        return await self.compile_entity(prefs, match)
+
+    async def field_presence(
+        self, prefs: Preferences, query: StructuredQuery, fields: list[str],
+    ) -> tuple[int, dict[str, int], bool] | None:
+        """``(matching events, {field: events with a value}, complete)`` in ``query``'s
+        window and filters for at most 20 ``fields``: one ``size: 0`` read on the
+        read-only log key (#1) with one ``exists`` bucket per field. ``complete`` is
+        False when the search answered from part of its data (every figure is then a
+        lower bound). ``None`` on any failure. Never raises."""
+        if query.ids:
+            return None
+        try:
+            prefs = self._effective_prefs(prefs)
+            names = [f for f in dict.fromkeys(fields) if isinstance(f, str) and f][:20]
+            entity = await self._entity_for(prefs, query)
+            filters, _kql, _f, _t = self._aggregate_filters(prefs, query, entity=entity)
+            body: dict[str, Any] = {
+                "size": 0, "track_total_hits": True, "query": {"bool": {"filter": filters}},
+                "aggs": {"present": {"filters": {"filters": {
+                    name: {"exists": {"field": name}} for name in names}}}},
+            }
+            if getattr(query, "timeout_ms", None):
+                body["timeout"] = f"{int(query.timeout_ms)}ms"
+            resp = await self._es.search_logs(prefs.data_view_pattern, body)
+            hits_total = (resp.get("hits") or {}).get("total")
+            total = int(hits_total.get("value") or 0) if isinstance(hits_total, dict) else int(hits_total or 0)
+            buckets = ((resp.get("aggregations") or {}).get("present") or {}).get("buckets") or {}
+            counts = {name: int((buckets.get(name) or {}).get("doc_count") or 0) for name in names}
+            return total, counts, response_is_complete(resp)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("field presence on %s failed: %s", self.connector_id, type(exc).__name__)
+            return None
 
     # --------------------------------------------------------------------- #
     # Wizard-facing self-description
@@ -1275,7 +1486,9 @@ class ElasticConnector(PullConnector):
         ):
             if val not in (None, ""):
                 filters.append({"term": {field: val}})
-                kql_parts.append(f'{field} : "{val}"')
+                # Round 18: the value is escaped, so the audited rendering and "Copy
+                # query" describe the query that ran even for a value with a quote.
+                kql_parts.append(f'{field} : "{_kql_text(val)}"')
 
         sev = query.severity_gte
         if sev not in (None, ""):
@@ -1283,7 +1496,9 @@ class ElasticConnector(PullConnector):
             kql_parts.append(f"{prefs.severity_field} >= {sev}")
         # Round 14 (SPEC §4.6.1): the exact rule and severity-level filters of a
         # ``LogFilterQuery`` and its carve-out mute (none for an ordinary query).
-        extra_filters, extra_kql = self._log_filter_extra(prefs, query)
+        # Round 18: and its entity, typed by the source's field capabilities.
+        entity = await self._entity_for(prefs, query)
+        extra_filters, extra_kql = self._log_filter_extra(prefs, query, entity=entity)
         filters.extend(extra_filters)
         kql_parts.extend(extra_kql)
 
@@ -1323,7 +1538,7 @@ class ElasticConnector(PullConnector):
             # ``field : "value"`` compiles to exactly that match, so dropping the
             # wildcards makes the rendering a faithful description of what ran for
             # the first time, instead of promising a substring search nothing performs.
-            clause = " or ".join(f'{field} : "{contains}"' for field in searched)
+            clause = " or ".join(f'{field} : "{_kql_text(contains)}"' for field in searched)
             kql_parts.append(f"({clause})" if len(searched) > 1 else clause)
 
         time_from = query.time_from if query.time_from is not None else "now-24h"
@@ -1343,11 +1558,18 @@ class ElasticConnector(PullConnector):
         if isinstance(query, LogFilterQuery):
             # Round 14 (SPEC §4.6.6): a filtered Logs read states its match total, so
             # the total must be exact past the default 10,000-hit tracking bound (the
-            # rule summary's composite count is), never a capped "gte" figure.
-            body["track_total_hits"] = True
-        resp = await self._es.search_logs(prefs.data_view_pattern, body)
+            # rule summary's composite count is), never a capped "gte" figure. Round 18:
+            # a caller that counts through an aggregate may bound it instead.
+            track = query.track_total_hits
+            body["track_total_hits"] = True if track is None else track
+        _apply_timeout(body, query)
         kql = " and ".join(kql_parts) if kql_parts else "*"
-        return self._to_result(resp, prefs, kql, time_from, time_to, fields_searched=searched)
+        # Round 18 (LOGQ SPEC §7): a read that never answers is still audited with it.
+        note_sent_query(kql)
+        resp = await self._es.search_logs(prefs.data_view_pattern, body)
+        return self._to_result(resp, prefs, kql, time_from, time_to, fields_searched=searched,
+                               body=body if (entity is not None or query.timeout_ms) else None,
+                               entity=entity)
 
     async def fetch_by_ids(
         self, prefs: Preferences, ids: list[str], size: int
@@ -1355,11 +1577,14 @@ class ElasticConnector(PullConnector):
         """Fetch specific events by document id (Surface-2 row click).
 
         Mirrors ``es_query``'s ids branch: an ``ids_query`` body and the KQL
-        rendering ``_id in ("a", "b")`` with no time bounds.
+        rendering ``_id in ("a", "b")`` with no time bounds. Each id is escaped
+        (:func:`_kql_text`): it can come from a model call, and the rendering is the
+        audited ``query_text`` (#2), so it must read as the read that ran.
         """
         prefs = self._effective_prefs(prefs)
         body = ids_query(list(ids), size=size)
-        kql = "_id in (%s)" % ", ".join(f'"{i}"' for i in ids)
+        kql = _kql_ids(ids)
+        note_sent_query(kql)
         resp = await self._es.search_logs(prefs.data_view_pattern, body)
         return self._to_result(resp, prefs, kql, None, None)
 
@@ -1396,18 +1621,17 @@ class ElasticConnector(PullConnector):
             else:
                 bare.append(event_id)
 
-        def _ids(values: list[str]) -> str:
-            return "_id in (%s)" % ", ".join(f'"{i}"' for i in values)
-
         should: list[dict[str, Any]] = [
             {"bool": {"filter": [{"term": {"_index": index}}, {"ids": {"values": event_ids}}]}}
             for index, event_ids in by_index.items()
         ]
-        rendered = [f'(_index : "{index}" and {_ids(event_ids)})' for index, event_ids in by_index.items()]
+        rendered = [
+            f'(_index : "{_kql_text(index)}" and {_kql_ids(event_ids)})' for index, event_ids in by_index.items()
+        ]
         if bare:
             should.append({"ids": {"values": bare}})
-            rendered.append(_ids(bare))
-        kql = " or ".join(rendered) or _ids([])
+            rendered.append(_kql_ids(bare))
+        kql = " or ".join(rendered) or _kql_ids([])
         if not should:
             return self._to_result({"hits": {"hits": [], "total": {"value": 0}}}, prefs, kql, None, None)
         count = sum(len(v) for v in by_index.values()) + len(bare)
@@ -1422,7 +1646,7 @@ class ElasticConnector(PullConnector):
     # Exact aggregation (chat revamp SPEC §5.3; inherited by OpenSearch + Wazuh)
     # --------------------------------------------------------------------- #
     def _aggregate_filters(
-        self, prefs: Preferences, query: StructuredQuery
+        self, prefs: Preferences, query: StructuredQuery, *, entity: EntityClause | None = None,
     ) -> tuple[list[dict[str, Any]], str, str, str]:
         """The filter list + KQL rendering for an aggregation over ``query``.
 
@@ -1444,12 +1668,12 @@ class ElasticConnector(PullConnector):
         ):
             if val not in (None, ""):
                 filters.append({"term": {fld: val}})
-                kql_parts.append(f'{fld} : "{val}"')
+                kql_parts.append(f'{fld} : "{_kql_text(val)}"')
         sev = query.severity_gte
         if sev not in (None, ""):
             filters.append({"range": {prefs.severity_field: {"gte": sev}}})
             kql_parts.append(f"{prefs.severity_field} >= {sev}")
-        extra_filters, extra_kql = self._log_filter_extra(prefs, query)
+        extra_filters, extra_kql = self._log_filter_extra(prefs, query, entity=entity)
         filters.extend(extra_filters)
         kql_parts.extend(extra_kql)
         if query.contains:
@@ -1457,7 +1681,7 @@ class ElasticConnector(PullConnector):
             filters.append(
                 {"multi_match": {"query": query.contains, "fields": searched, "lenient": True}}
             )
-            clause = " or ".join(f'{fld} : "{query.contains}"' for fld in searched)
+            clause = " or ".join(f'{fld} : "{_kql_text(query.contains)}"' for fld in searched)
             kql_parts.append(f"({clause})" if len(searched) > 1 else clause)
         time_from = query.time_from if query.time_from is not None else "now-24h"
         time_to = query.time_to if query.time_to is not None else "now"
@@ -1501,21 +1725,37 @@ class ElasticConnector(PullConnector):
         interval: str | None,
         top_n: int,
         time_zone: str | None = None,
+        roles: dict[str, dict[str, Any]] | None = None,
+        bounds: bool = False,
     ) -> dict[str, Any]:
         """``size: 0`` body: one ``terms`` + ``cardinality`` per group field, an
         optional ``date_histogram``, and the over-time split of the FIRST group's top
-        values (the heatmap matrix) as a sub-aggregation."""
+        values (the heatmap matrix) as a sub-aggregation.
+
+        Round 18 (LOGQ SPEC §4): the ``matched_as`` group (``fields`` maps it to ``""``)
+        is a ``filters`` aggregation over ``roles``, one bucket per "matched as" label
+        (overlapping, no distinct count); ``bounds`` adds the earliest and latest
+        matching event (``min``/``max`` on the time field)."""
         aggs: dict[str, Any] = {}
         histogram: dict[str, Any] | None = None
         if interval:
             histogram = ElasticConnector._histogram(time_field, interval, time_zone)
             aggs["over_time"] = {"date_histogram": {**histogram, "min_doc_count": 0}}
         for index, (logical, physical) in enumerate(fields.items()):
+            if logical == MATCHED_AS_FIELD:
+                split: dict[str, Any] = {"filters": {"filters": copy.deepcopy(roles or {})}}
+                if index == 0 and histogram:
+                    split["aggs"] = {"over_time": {"date_histogram": dict(histogram)}}
+                aggs[f"g_{logical}"] = split
+                continue
             terms: dict[str, Any] = {"terms": {"field": physical, "size": top_n}}
             if index == 0 and histogram:
                 terms["aggs"] = {"over_time": {"date_histogram": dict(histogram)}}
             aggs[f"g_{logical}"] = terms
             aggs[f"d_{logical}"] = {"cardinality": {"field": physical}}
+        if bounds:
+            aggs["first_seen"] = {"min": {"field": time_field}}
+            aggs["last_seen"] = {"max": {"field": time_field}}
         return {
             "size": 0,
             "track_total_hits": True,
@@ -1543,8 +1783,16 @@ class ElasticConnector(PullConnector):
         top_n: int = 10,
         *,
         time_zone: str | None = None,
+        bounds: bool = False,
     ) -> AggregateResult | None:
         """Exact counts through ONE ``size: 0`` search on the read-only log key (#1).
+
+        Round 18 (LOGQ SPEC §4): an ``entity_any`` query is compiled with the source's
+        field capabilities; ``matched_as`` is the entity's role split (overlapping
+        buckets); a Round 18 group field the source does not have (absent from its
+        capabilities, or with no value in any matching event) is listed in
+        ``unavailable`` instead of reading as an empty exact list; ``bounds`` adds the
+        earliest and latest matching event.
 
         ``interval`` is a fixed width (``1m`` … ``1d``) or a calendar ``1w``/``1M``/
         ``1q``/``1y`` bucketed in ``time_zone`` (an IANA name; default UTC).
@@ -1566,19 +1814,44 @@ class ElasticConnector(PullConnector):
             return None
         try:
             prefs = self._effective_prefs(prefs)
+            entity = await self._entity_for(prefs, query)
+            wanted = [str(g) for g in dict.fromkeys(group_by or ())]
+            caps: dict[str, FieldCap] | None = None
+            if any(is_extended_group_field(g) for g in wanted):
+                caps = await self.field_capabilities(prefs, self.capability_paths(prefs))
+            overlay = self.aggregate_overlay()
             fields: dict[str, str] = {}
-            for logical in dict.fromkeys(group_by or ()):
-                physical = aggregate_field(prefs, str(logical))
-                if physical:
-                    fields[str(logical)] = physical
+            unavailable: dict[str, str] = {}
+            roles: dict[str, dict[str, Any]] | None = None
+            for logical in wanted:
+                if logical == MATCHED_AS_FIELD:
+                    if entity is None or entity.matches_nothing:
+                        unavailable[logical] = _NOT_IN_SOURCE
+                        continue
+                    roles = role_clauses(entity)
+                    fields[logical] = ""
+                    continue
+                physical = aggregate_field(prefs, logical, overlay)
+                if not physical:
+                    continue
+                if caps is not None and is_extended_group_field(logical):
+                    resolved = _aggregatable_path(caps, physical)
+                    if resolved is None:
+                        unavailable[logical] = _NOT_IN_SOURCE
+                        continue
+                    physical = resolved
+                fields[logical] = physical
             iv = interval if interval in AGGREGATE_INTERVALS or interval in CALENDAR_INTERVALS else None
             zone = time_zone if isinstance(time_zone, str) and _TZ_NAME_RE.match(time_zone) else None
             top = max(1, min(int(top_n or 10), 50))
-            filters, kql, time_from, time_to = self._aggregate_filters(prefs, query)
+            filters, kql, time_from, time_to = self._aggregate_filters(prefs, query, entity=entity)
             body = self._aggregate_body(
                 filters, fields, time_field=prefs.time_field, interval=iv, top_n=top, time_zone=zone,
+                roles=roles, bounds=bounds,
             )
+            _apply_timeout(body, query)
             retried: list[str] = []
+            note_sent_query(kql)
             try:
                 resp = await self._es.search_logs(prefs.data_view_pattern, body)
             except Exception as exc:  # noqa: BLE001 — classified below
@@ -1586,7 +1859,7 @@ class ElasticConnector(PullConnector):
                     raise
                 candidates = {
                     logical: physical for logical, physical in fields.items()
-                    if logical != "severity" and not physical.endswith(".keyword")
+                    if logical not in ("severity", MATCHED_AS_FIELD) and not physical.endswith(".keyword")
                 }
                 named = _fields_named_in(exc, candidates.values())
                 retried = [logical for logical, physical in candidates.items()
@@ -1597,8 +1870,9 @@ class ElasticConnector(PullConnector):
                 }
                 body = self._aggregate_body(
                     filters, keyword_fields, time_field=prefs.time_field, interval=iv, top_n=top,
-                    time_zone=zone,
+                    time_zone=zone, roles=roles, bounds=bounds,
                 )
+                _apply_timeout(body, query)
                 resp = await self._es.search_logs(prefs.data_view_pattern, body)
             if not response_is_complete(resp):
                 # A failed shard or a timeout: every count and top list is missing that
@@ -1613,14 +1887,31 @@ class ElasticConnector(PullConnector):
                     query=kql, language="kuery",
                     data_view=prefs.data_view_pattern,
                     time_from=time_from, time_to=time_to,
+                    **_entity_rendering(body if (entity is not None or query.timeout_ms) else None, entity),
                 ),
             )
-            if result.total > 0 and any(not result.groups.get(logical) for logical in retried):
+            old_retried = [g for g in retried if not is_extended_group_field(g)]
+            if result.total > 0 and any(not result.groups.get(logical) for logical in old_retried):
                 # A ``.keyword`` guess hit a field with no such sub-field: an empty
                 # group here is a mapping miss, not "no values" (G3).
                 logger.info("aggregate on %s: a .keyword retry found no buckets; sampling instead",
                             self.connector_id)
                 return None
+            for logical in fields:
+                if is_extended_group_field(logical) and result.total > 0 and not result.groups.get(logical):
+                    # Round 18: no value in any matching event (or a field the source
+                    # does not have when its capabilities are unknown): never an empty
+                    # exact list (LOGQ SPEC §4).
+                    unavailable.setdefault(
+                        logical, _NOT_IN_SOURCE if caps is None and logical != MATCHED_AS_FIELD
+                        else _NO_VALUE,
+                    )
+                    result.groups.pop(logical, None)
+                    result.other.pop(logical, None)
+                    result.distinct.pop(logical, None)
+            result.unavailable = unavailable
+            if MATCHED_AS_FIELD in fields:
+                result.overlapping = [MATCHED_AS_FIELD]
             return result
         except Exception as exc:  # noqa: BLE001 — degrade to the sample path
             logger.warning("aggregate failed for %s: %s", self.connector_id, exc)
@@ -1666,7 +1957,7 @@ class ElasticConnector(PullConnector):
             prefs = self._effective_prefs(prefs)
             physical: dict[str, str] = {}
             for logical in dict.fromkeys(str(f) for f in (fields or ())):
-                path = aggregate_field(prefs, logical)
+                path = aggregate_field(prefs, logical, self.aggregate_overlay())
                 if not path:
                     return None
                 physical[logical] = path
@@ -1681,7 +1972,8 @@ class ElasticConnector(PullConnector):
             zone = time_zone if isinstance(time_zone, str) and _TZ_NAME_RE.match(time_zone) else None
             size = max(1, min(int(page_size or COMPOSITE_PAGE_SIZE), COMPOSITE_PAGE_SIZE))
             cap = max(1, int(max_buckets or COMPOSITE_MAX_BUCKETS))
-            filters, kql, time_from, time_to = self._aggregate_filters(prefs, query)
+            filters, kql, time_from, time_to = self._aggregate_filters(
+                prefs, query, entity=await self._entity_for(prefs, query))
             try:
                 total, rows, complete = await self._composite_pages(
                     prefs, filters, physical, iv, zone, size, cap,
@@ -1776,7 +2068,8 @@ class ElasticConnector(PullConnector):
             zone = time_zone if isinstance(time_zone, str) and _TZ_NAME_RE.match(time_zone) else None
             size = max(1, min(int(page_size or COMPOSITE_PAGE_SIZE), COMPOSITE_PAGE_SIZE))
             cap = max(1, int(max_buckets or COMPOSITE_MAX_BUCKETS))
-            filters, kql, time_from, time_to = self._aggregate_filters(prefs, query)
+            filters, kql, time_from, time_to = self._aggregate_filters(
+                prefs, query, entity=await self._entity_for(prefs, query))
             rows: list[tuple[tuple[Any, ...], int]] = []
             overlapping = False
 
@@ -1913,13 +2206,40 @@ class ElasticConnector(PullConnector):
         matrix: dict[str, list[AggregateBucket]] | None = None
         for index, logical in enumerate(logical_fields):
             terms = aggs.get(f"g_{logical}") or {}
+            if logical == MATCHED_AS_FIELD:
+                # Round 18: a ``filters`` split keyed by label; overlapping buckets, so
+                # no remainder and no distinct count (LOGQ SPEC §4).
+                split = terms.get("buckets") if isinstance(terms.get("buckets"), dict) else {}
+                ranked = sorted(
+                    ((str(label), b) for label, b in split.items() if isinstance(b, dict)
+                     and int(b.get("doc_count") or 0) > 0),
+                    key=lambda kv: (-int(kv[1].get("doc_count") or 0), kv[0]),
+                )
+                groups[logical] = [AggregateBucket(key=label, count=int(b.get("doc_count") or 0))
+                                   for label, b in ranked]
+                other[logical] = 0
+                error_bound[logical] = 0
+                if index == 0:
+                    matrix = {
+                        label: [
+                            AggregateBucket(key=self._bucket_time(t.get("key")), count=int(t.get("doc_count") or 0))
+                            for t in ((b.get("over_time") or {}).get("buckets") or []) if isinstance(t, dict)
+                        ]
+                        for label, b in ranked if isinstance(b.get("over_time"), dict)
+                    } or None
+                continue
             buckets = [b for b in terms.get("buckets") or [] if isinstance(b, dict)]
             groups[logical] = [
                 AggregateBucket(key=str(b.get("key")), count=int(b.get("doc_count") or 0))
                 for b in buckets
             ]
+            card = (aggs.get(f"d_{logical}") or {}).get("value")
             if "sum_other_doc_count" in terms:
                 other[logical] = int(terms.get("sum_other_doc_count") or 0)
+            elif isinstance(card, (int, float)) and not isinstance(card, bool) and int(card) <= len(buckets):
+                # Every distinct value is listed: nothing else exists, whatever the
+                # events without the field add to the total (Round 18).
+                other[logical] = 0
             else:
                 # Backends (and the offline fake) that omit it: the remainder of the
                 # exact total. A multi-valued field can make this a lower bound only.
@@ -1931,7 +2251,6 @@ class ElasticConnector(PullConnector):
                 # A backend that reports neither figure (the offline fake) answers from
                 # one shard with exact counts: the assumption the remainder above makes.
                 error_bound[logical] = 0
-            card = (aggs.get(f"d_{logical}") or {}).get("value")
             if isinstance(card, (int, float)):
                 distinct[logical] = int(card)
             if index == 0:
@@ -1954,7 +2273,20 @@ class ElasticConnector(PullConnector):
             total=total, groups=groups, other=other, distinct=distinct,
             over_time=over_time, interval=interval, matrix=matrix, rendering=rendering,
             error_bound=error_bound,
+            first_seen=self._bound_time(aggs.get("first_seen")),
+            last_seen=self._bound_time(aggs.get("last_seen")),
         )
+
+    @classmethod
+    def _bound_time(cls, agg: Any) -> str | None:
+        """A ``min``/``max`` aggregation on the time field as an ISO-8601 UTC string,
+        ``None`` when absent or empty (no matching event)."""
+        if not isinstance(agg, dict):
+            return None
+        value = agg.get("value")
+        if value is None or isinstance(value, bool):
+            return None
+        return cls._bucket_time(value)
 
     # --------------------------------------------------------------------- #
     # Normalisation + helpers
@@ -2026,13 +2358,17 @@ class ElasticConnector(PullConnector):
         time_to: str | None,
         *,
         fields_searched: list[str] | None = None,
+        body: dict[str, Any] | None = None,
+        entity: EntityClause | None = None,
     ) -> SearchResult:
         """Wrap a native ES response in a :class:`SearchResult` with provenance.
 
         ``fields_searched`` records which fields a free-text ``contains`` was matched
         against, so a zero-hit result can be reported as "no match in THESE fields"
         rather than as proof the data is absent. It defaults to empty for every
-        caller that ran no free-text filter.
+        caller that ran no free-text filter. Round 18: ``body`` is the request sent
+        (the Query DSL an analyst copies) and ``entity`` the compiled entity clause,
+        whose searched and skipped fields the rendering names.
         """
         hits = resp.get("hits", {}).get("hits", [])
         total = resp.get("hits", {}).get("total", {})
@@ -2045,5 +2381,6 @@ class ElasticConnector(PullConnector):
             time_from=time_from,
             time_to=time_to,
             fields_searched=list(fields_searched or []),
+            **_entity_rendering(body, entity),
         )
         return SearchResult(events=events, total=total_val, rendering=rendering, raw=resp)

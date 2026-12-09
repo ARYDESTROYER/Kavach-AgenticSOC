@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Awaitable, Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Awaitable, Callable, Iterator
 
 from pydantic import BaseModel, Field
 
@@ -123,6 +125,11 @@ class StructuredQuery(BaseModel):
     time_to: str | None = None        # "now" or ISO
     size: int = 50
     sort_desc: bool = True            # newest first for ad-hoc search
+    # Round 18 (LOGQ SPEC §5): a server-side deadline for an ad-hoc read, written by the
+    # Elasticsearch family as the body ``timeout`` so a slow shard answers part of its
+    # data (a lower bound) instead of the whole read timing out. ``None`` (the default)
+    # leaves every existing body unchanged; other connectors ignore it.
+    timeout_ms: int | None = None
 
 
 class QueryRendering(BaseModel):
@@ -141,6 +148,13 @@ class QueryRendering(BaseModel):
     # the agent is told WHICH fields could have matched, and therefore which could
     # not. See ``app/evidence_fields.py`` for how the list is derived.
     fields_searched: list[str] = Field(default_factory=list)
+    # Round 18 (LOGQ SPEC §2, §5): the native request body a connector sent (the Query
+    # DSL an analyst can copy), the role fields an entity was matched on, and the fields
+    # it could not be matched on with the reason (absent, a type that cannot hold it).
+    # Never sent to a model; empty for a connector that does not report them.
+    dsl: dict[str, Any] | None = None
+    entity_fields: list[str] = Field(default_factory=list)
+    entity_skipped: list[dict[str, str]] = Field(default_factory=list)
 
 
 class SearchResult(BaseModel):
@@ -148,6 +162,42 @@ class SearchResult(BaseModel):
     total: int = 0
     rendering: QueryRendering | None = None
     raw: dict[str, Any] | None = None  # native response, for debugging only
+
+
+# --------------------------------------------------------------------------- #
+# Round 18 (LOGQ SPEC §7): the query a read SENT, recorded before the send
+# --------------------------------------------------------------------------- #
+# A chat log tool audits one row per source read with the query it ran. A source that
+# times out or fails never returns its ``QueryRendering``, so a connector notes the
+# query it is about to send into the read record the caller is watching (a no-op when
+# nobody watches). Reads run in their own tasks, which copy this context, so each read
+# fills its own record.
+_SENT_QUERY: ContextVar[dict[str, Any] | None] = ContextVar("connector_sent_query", default=None)
+_SENT_QUERY_CHARS = 4_000
+
+
+@contextmanager
+def watch_sent_query(record: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Let the connector calls inside the block note the query they send into
+    ``record`` (its ``query`` and ``language`` keys; the first query noted stays)."""
+    token = _SENT_QUERY.set(record)
+    try:
+        yield record
+    finally:
+        _SENT_QUERY.reset(token)
+
+
+def note_sent_query(query: Any, language: str = "kuery") -> None:
+    """Record the query a connector is about to send (bounded) in the watched read
+    record, unless the record already holds one. Never raises."""
+    record = _SENT_QUERY.get()
+    if record is None or record.get("query") or not query:
+        return
+    try:
+        record["query"] = str(query)[:_SENT_QUERY_CHARS]
+        record["language"] = "kql" if str(language).lower() in ("kuery", "kql") else str(language)[:16]
+    except Exception:  # noqa: BLE001 (an audit convenience never fails a read)
+        return
 
 
 # --------------------------------------------------------------------------- #
@@ -170,22 +220,73 @@ AGGREGATE_FIELDS: dict[str, str | None] = {
     "severity": "severity_field",
     "action": None,
 }
-# Fields with a fixed physical path whatever the field mapping says.
-_FIXED_AGGREGATE_PATHS: dict[str, str] = {"action": "event.action"}
+# Fields with a fixed physical path whatever the field mapping says. Round 18 (LOGQ
+# SPEC §4) adds fixed logical names for the chat tools, each a fixed ECS path (or the
+# source's own ``config.aggregate_fields`` overlay), never a model-chosen path. They are
+# NOT in :data:`AGGREGATE_FIELDS`, whose keys are the runbook lookups' logical names.
+_FIXED_AGGREGATE_PATHS: dict[str, str] = {
+    "action": "event.action",
+    "dest_ip": "destination.ip",
+    "src_ip_any": "source.ip",
+    "dest_port": "destination.port",
+    "domain": "url.domain",
+    "dns": "dns.question.name",
+    "url_path": "url.path",
+    "process": "process.name",
+    "parent_process": "process.parent.name",
+    "hash": "file.hash.sha256",
+    "outcome": "event.outcome",
+    "category": "event.category",
+    "country": "source.geo.country_iso_code",
+    "user_agent": "user_agent.original",
+}
+#: The Round 18 group fields (beside the seven historical ones). A call that uses one
+#: reads the source's field capabilities so a field it lacks reads "not available in
+#: this source" instead of an empty exact list (LOGQ SPEC §4).
+EXTENDED_GROUP_FIELDS: tuple[str, ...] = (
+    "dest_ip", "src_ip_any", "dest_port", "domain", "dns", "url_path", "process",
+    "parent_process", "hash", "outcome", "category", "country", "user_agent",
+)
+#: The entity role split (a ``filters`` aggregation, one bucket per "matched as"
+#: label; an entity call only, LOGQ SPEC §4). Its buckets overlap.
+MATCHED_AS_FIELD = "matched_as"
 # Time-bucket widths the tool may request (block ``TimeBucket`` vocabulary).
 AGGREGATE_INTERVALS: tuple[str, ...] = ("1m", "5m", "15m", "1h", "6h", "1d", "1w")
 
 
-def aggregate_field(prefs: Preferences, logical: str) -> str | None:
+def is_extended_group_field(logical: str) -> bool:
+    return logical in EXTENDED_GROUP_FIELDS or logical == MATCHED_AS_FIELD
+
+
+def aggregate_field(prefs: Preferences, logical: str, overlay: Any = None) -> str | None:
     """The physical field for a logical group-by name under ``prefs`` (already the
-    source's effective prefs), or ``None`` for an unknown name."""
+    source's effective prefs), or ``None`` for an unknown name. ``overlay`` is the
+    source's ``{logical: path}`` override for the Round 18 fixed fields (a Wazuh
+    source's ``dest_ip`` is ``data.dstip``); an invalid path in it is ignored."""
     if logical in _FIXED_AGGREGATE_PATHS:
+        if isinstance(overlay, dict) and logical in EXTENDED_GROUP_FIELDS:
+            from .entity_fields import valid_field_path
+
+            path = overlay.get(logical)
+            if valid_field_path(path):
+                return str(path)
         return _FIXED_AGGREGATE_PATHS[logical]
     attr = AGGREGATE_FIELDS.get(logical)
     if not attr:
         return None
     value = getattr(prefs, attr, None)
     return str(value) if isinstance(value, str) and value else None
+
+
+def group_field_paths(prefs: Preferences, overlay: Any = None) -> list[str]:
+    """Every physical path of the Round 18 group fields under ``prefs`` (a capability
+    read covers them and their ``.keyword`` sub-fields)."""
+    out: list[str] = []
+    for logical in EXTENDED_GROUP_FIELDS:
+        path = aggregate_field(prefs, logical, overlay)
+        if path and path not in out:
+            out.append(path)
+    return out
 
 
 class AggregateBucket(BaseModel):
@@ -215,6 +316,16 @@ class AggregateResult(BaseModel):
     interval: str | None = None
     matrix: dict[str, list[AggregateBucket]] | None = None
     rendering: QueryRendering | None = None
+    # Round 18 (LOGQ SPEC §4): the earliest and latest matching event (ISO-8601 UTC,
+    # when asked for), the group fields this source does not have (never an empty
+    # exact list) and the groups whose buckets overlap (``matched_as``: one event can
+    # hold a value as a source and as a host).
+    first_seen: str | None = None
+    last_seen: str | None = None
+    #: ``{logical field: reason}``: ``not in this source`` (the data view has no such
+    #: field, or none it can count) or ``no value in the matching events``.
+    unavailable: dict[str, str] = Field(default_factory=dict)
+    overlapping: list[str] = Field(default_factory=list)
 
 
 # Async callback a PushReceiver invokes for each batch of normalised events.

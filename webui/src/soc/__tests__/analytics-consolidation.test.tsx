@@ -340,13 +340,42 @@ describe('Analytics host: one page per navigation destination', () => {
 });
 
 describe('Metrics page header', () => {
-  it('carries the range pill and an icon refresh, and no sort control', async () => {
+  // Round 18 (UI/UX item 7): every Operational figure but LLM spend covers all time, so the
+  // header carried a "Last 7d" that did not control the page. On Operational the range sits
+  // on the LLM spend module, the one module it sets; it returns to the header on the
+  // windowed tabs.
+  it('on Operational: an icon refresh and no range in the header, the range on LLM spend', async () => {
     render(<Metrics />);
     await screen.findByTestId('analytics-kpi-strip');
     const header = document.querySelector('[data-page-header="page"]') as HTMLElement;
     expect(header).not.toBeNull();
     const controls = header.querySelector('[data-page-header-controls]') as HTMLElement;
-    expect(within(controls).getByRole('button', { name: 'Last 7d, time range' })).toBeInTheDocument();
+    expect(within(controls).queryByRole('button', { name: /, time range$/ })).toBeNull();
+    expect(within(controls).getByRole('button', { name: 'Refresh metrics' })).toBeInTheDocument();
+    const spend = screen.getByRole('region', { name: 'LLM spend' });
+    expect(within(spend).getByRole('button', { name: 'Last 7d, time range' })).toBeInTheDocument();
+    // One range control on the page.
+    expect(screen.getAllByRole('button', { name: /, time range$/ })).toHaveLength(1);
+  });
+
+  it('on Performance and Posture: the range is back in the header', async () => {
+    for (const tab of ['performance', 'posture'] as const) {
+      const view = render(<Metrics tab={tab} />);
+      await screen.findByTestId('metrics-tabs');
+      const header = document.querySelector('[data-page-header="page"]') as HTMLElement;
+      const controls = header.querySelector('[data-page-header-controls]') as HTMLElement;
+      expect(within(controls).getByRole('button', { name: 'Last 7d, time range' })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /, time range$/ })).toHaveLength(1);
+      view.unmount();
+    }
+  });
+
+  it('carries an icon refresh and no sort control', async () => {
+    render(<Metrics />);
+    await screen.findByTestId('analytics-kpi-strip');
+    const header = document.querySelector('[data-page-header="page"]') as HTMLElement;
+    expect(header).not.toBeNull();
+    const controls = header.querySelector('[data-page-header-controls]') as HTMLElement;
     expect(within(controls).getByRole('button', { name: 'Refresh metrics' })).toBeInTheDocument();
     // Sorting belongs to the ranked module it sorts, never to the page header.
     expect(within(header).queryByRole('radiogroup')).toBeNull();
@@ -565,6 +594,50 @@ describe('openNeedsHuman', () => {
   it('marks a partial answer and reads nothing from a missing one', () => {
     expect(openNeedsHuman(answer({ exact: false, partial: true }))).toEqual({ value: 2, partial: true });
     expect(openNeedsHuman(null)).toEqual({ value: null, partial: false });
+  });
+});
+
+describe('the disposition donut (Round 18, UI/UX item 8)', () => {
+  it('gives each of the six outcomes its own colour, named in the legend', async () => {
+    apiMock.getMetrics.mockResolvedValue({
+      ...METRICS,
+      by_disposition: { false_positive: 35, true_positive: 18, suspicious: 8, benign: 6, duplicate: 5, undetermined: 5 },
+    });
+    render(<Metrics />);
+    const panel = await screen.findByRole('region', { name: 'Disposition mix' });
+    const rows = within(panel).getAllByRole('listitem');
+    const colour = (label: string) => {
+      const row = rows.find((li) => li.textContent?.startsWith(label)) as HTMLElement;
+      return (row.querySelector('span[aria-hidden]') as HTMLElement).style.background;
+    };
+    const colours = {
+      'False positive': colour('False positive'),
+      'True positive': colour('True positive'),
+      Suspicious: colour('Suspicious'),
+      Benign: colour('Benign'),
+      Duplicate: colour('Duplicate'),
+      Undetermined: colour('Undetermined'),
+    };
+    expect(colours).toEqual({
+      'False positive': 'hsl(var(--info))',
+      'True positive': 'hsl(var(--critical))',
+      Suspicious: 'hsl(var(--high))',
+      Benign: 'hsl(var(--chart-5))',
+      Duplicate: 'hsl(var(--chart-4))',
+      Undetermined: 'hsl(var(--chart-7))',
+    });
+    // Four of the six were two near-identical greys; now no two slices share a colour.
+    expect(new Set(Object.values(colours)).size).toBe(6);
+    // A label wears one colour on the page: False positive and True positive are the same
+    // colour here as in the Verdict mix donut beside it.
+    const verdict = within(await screen.findByRole('region', { name: 'Verdict mix' })).getAllByRole('listitem');
+    const verdictColour = (label: string) =>
+      ((verdict.find((li) => li.textContent?.startsWith(label)) as HTMLElement).querySelector('span[aria-hidden]') as HTMLElement)
+        .style.background;
+    expect(verdictColour('False positive')).toBe(colours['False positive']);
+    expect(verdictColour('True positive')).toBe(colours['True positive']);
+    // Every slice is still named, with its count and share.
+    expect(rows[0]).toHaveTextContent(/False positive\s*35\s*45%/);
   });
 });
 

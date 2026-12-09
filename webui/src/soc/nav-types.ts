@@ -89,6 +89,14 @@ export type NavOpts = {
   to?: string;
   /** Logs: the source to browse. */
   sourceId?: string;
+  /**
+   * Logs (Round 18, LOGQ SPEC §6): an entity filter, the population a chat entity answer
+   * counted: the value (untrusted text, bounded), its kind and the role asked (absent:
+   * any role). Named like `logQuery`: the in-memory `entity` opt is an Ask AI subject.
+   */
+  logEntity?: string;
+  logEntityKind?: string;
+  logEntityRole?: string;
   /*
    * Round 14 deep links (SPEC §2.2, §4.5.1, §4.6.6, §4.8.2, §4.10.12). Each is a durable
    * hash key of ONE page, validated by the router (`DEEP_LINK_KEYS` / `hashKeys` in

@@ -84,8 +84,15 @@ async def test_every_data_tool_runs_on_the_demo_stack(demo_state) -> None:
         assert fenced.count(UNTRUSTED_OPEN) == 1 and fenced.count(UNTRUSTED_CLOSE) == 1, name
     # Rows landed on the DEMO execution audit, never on the real one.
     demo_rows = await state.audit.records(surface="chat", limit=200)
-    assert len([r for r in demo_rows if str(r.get("result_summary", "")).startswith("turn=turn-demo")]) == len(calls)
-    assert {r["action_type"] for r in demo_rows if r.get("tool_name") in ("search_logs", "log_stats")} == {"es_query"}
+    turn_rows = [r for r in demo_rows if str(r.get("result_summary", "")).startswith("turn=turn-demo")]
+    # Every call is audited; a log call writes one row per source it read (Round 18,
+    # LOGQ SPEC §7), so the rows name every step and the fan-outs name each source.
+    assert {str(r["result_summary"]).split(" ")[1] for r in turn_rows} == {f"step={n}" for n in range(1, len(calls) + 1)}
+    log_rows = [r for r in turn_rows if r.get("tool_name") in ("search_logs", "log_stats")]
+    assert {r["action_type"] for r in log_rows} == {"es_query"}
+    assert all(r.get("source_id") for r in log_rows)
+    fanned = [r for r in log_rows if str(r["result_summary"]).split(" ")[1] == "step=1"]
+    assert len(fanned) == len(state.demo_sources_overlay())
     assert await state._real_audit.records(surface="chat", limit=50) == real_audit_before
 
 
@@ -93,9 +100,10 @@ async def test_demo_specific_behaviour(demo_state) -> None:
     state = demo_state
     ctx = demo_context(state)
     box = build_toolbox(ctx)
-    # All five demo sources are read by default (no source selected, > 1 browsable).
+    # All six demo sources are read by default (no source selected, > 1 browsable): the
+    # five simulators and (Round 18) the Demo Elasticsearch store.
     logs = await box.execute("search_logs", {})
-    assert len(logs.observation["sources"]) == 5
+    assert len(logs.observation["sources"]) == 6
     # Costs are labelled simulated; the budget needs models:read.
     cost = await box.execute("cost_usage", {})
     assert cost.observation["simulated"] is True and "budget" in cost.observation
@@ -106,9 +114,9 @@ async def test_demo_specific_behaviour(demo_state) -> None:
     ledger = TaintLedger(["check 203.0.113.77"])
     lookup = await box.execute("lookup_indicator", {"indicator": "203.0.113.77"}, taint=ledger)
     assert lookup.observation["synthetic_demo_result"] is True
-    # Source health reports the five demo sources from the demo overlay.
+    # Source health reports the six demo sources from the demo overlay.
     health = await box.execute("source_health", {})
-    assert health.observation["coverage"]["sources_total"] == 5
+    assert health.observation["coverage"]["sources_total"] == 6
     assert all(s["demo"] for s in health.observation["sources"])
 
 

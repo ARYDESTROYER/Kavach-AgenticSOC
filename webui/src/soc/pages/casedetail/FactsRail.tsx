@@ -381,7 +381,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
     typeof c.objection_window_expires_at === 'string' && Date.parse(c.objection_window_expires_at) > Date.now();
   // After a person classified the case, the AI's confidence is the AI's, at assessment.
   // The bar is TODAY's policy, so it reads only against an open case: once the case ended,
-  // the decision record (the Summary's Decision) names the bar it was decided against, and today's
+  // the Summary's decision explainer names the bar it was decided against, and today's
   // ("auto-close off") beside "Auto-closed as false positive" would contradict it.
   const barConfidence = finite(c.confidence);
   const barRisk = finite(c.risk_score);

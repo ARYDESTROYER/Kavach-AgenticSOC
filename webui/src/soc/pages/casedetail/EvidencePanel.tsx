@@ -10,13 +10,16 @@
  *                narrows). A link to the retired Timeline tab lands here
  *                (`data-section="what-happened"`).
  *   2. ENTITIES  the primary entity with its scope, type and enrichment, to copy or ask
- *                about. The Summary's Detection module links here
- *                (`data-section="entities"`, Round 17).
+ *                about. The Summary's Scope links here (Round 18; the Detection module did)
+ *                (`data-section="entities"`).
  *   3. THREAT CONTEXT  MITRE, indicator reputation, clustering and asset context (the
  *                caller passes it in, loaded when this tab opens); a link to the retired
  *                Threat context tab lands here (`data-section="threat-context"`).
- *   4. RELATED CASES  cases grouped with this one across sources (never merged) and the
- *                source breakdown, when any (`data-section="related-cases"`).
+ *   4. RELATED CASES  every case related to this one (never merged): the same entity or
+ *                rule from the triage read, and the ones correlation grouped with it
+ *                across sources, with how each relates, and the source breakdown, when
+ *                any (`data-section="related-cases"`). The Summary's Related cases
+ *                links here (Round 18).
  *   5. BASELINE  the anomaly baseline of the case's signature, when it has one.
  *
  * SECURITY (#9): every case-derived value (trigger sentence, entity, enrichment, related
@@ -28,7 +31,7 @@ import * as React from 'react';
 import { Link2 } from 'lucide-react';
 
 import { api } from '@/lib/api';
-import type { Case } from '@/lib/types';
+import type { Case, TriageRelatedCase } from '@/lib/types';
 import { cn } from '@/lib/cn';
 
 import { Badge } from '@/ui/badge';
@@ -43,6 +46,7 @@ import { AskAi } from './AskAi';
 import { entityScope, entityTypeLabel } from './caseFacts';
 import { CaseEvents } from './records/CaseEvents';
 import { CASE_MANAGER_PANEL_PADDING, CopyChip, PanelSection } from './shared';
+import { relatedItems } from './summary/related-model';
 
 const FIELD_LABEL = 'text-xs font-medium text-muted-foreground';
 
@@ -63,7 +67,7 @@ const KeyEntities: React.FC<{ c: Case }> = ({ c }) => {
   const entityType = c.entity?.type || c.entity_type || null;
   const entityValue = c.entity?.value || '';
   // Primary-entity scope (Internal / External), best-effort, omitted when unknown; the same
-  // rule as the Summary's Detection module (`caseFacts.entityScope`).
+  // rule the Round 17 Summary's Detection module read (`caseFacts.entityScope`).
   const scope = entityScope(entityType, entityValue);
   // Enrichment rows for the primary entity (known scalar keys only).
   const caseEnrichment =
@@ -128,18 +132,23 @@ const KeyEntities: React.FC<{ c: Case }> = ({ c }) => {
 /* ----------------------------------------- related cases + source breakdown */
 
 /**
- * Cross-source linkage (F6): the RELATED cases (never merged), the source breakdown and
- * the cross-source group. Case-derived text is UNTRUSTED: plain text. Renders nothing
- * when there is no cross-source data.
+ * The RELATED cases (never merged): the triage read's (the same entity or rule, or linked
+ * by correlation, with how each relates; Round 18) and every id correlation linked, then
+ * the source breakdown and the cross-source group. The Summary's Related cases lists the
+ * first five and links here. Case-derived text is UNTRUSTED: plain text. Renders nothing
+ * when the case has no related case and no cross-source data.
  */
-const RelatedCases: React.FC<{ c: Case; onNavigate?: Navigate }> = ({ c, onNavigate }) => {
-  const relatedIds = React.useMemo(
-    () =>
-      (Array.isArray(c.related_case_ids) ? c.related_case_ids : []).filter(
-        (rid): rid is string => typeof rid === 'string' && !!rid && rid !== c.case_id,
-      ),
-    [c.related_case_ids, c.case_id],
-  );
+const RelatedCases: React.FC<{ c: Case; related?: readonly TriageRelatedCase[] | null; onNavigate?: Navigate }> = ({
+  c,
+  related,
+  onNavigate,
+}) => {
+  const items = React.useMemo(() => relatedItems(c, related), [c, related]);
+  // The ids the triage read did not resolve (no title yet), as one stable key.
+  const unreadKey = items
+    .filter((item) => !item.read)
+    .map((item) => item.case_id)
+    .join('\n');
   const breakdown = React.useMemo(() => {
     const b = c.source_breakdown;
     if (!b || typeof b !== 'object') return [] as Array<[string, number]>;
@@ -148,10 +157,11 @@ const RelatedCases: React.FC<{ c: Case; onNavigate?: Navigate }> = ({ c, onNavig
       .sort((a, bb) => bb[1] - a[1]);
   }, [c.source_breakdown]);
 
-  // Best-effort titles for the related case ids (fetch the recent list, map by id).
+  // Best-effort titles for the ids the read did not resolve (fetch the recent list, map by id).
   const [titles, setTitles] = React.useState<Record<string, string>>({});
   React.useEffect(() => {
-    if (!relatedIds.length) return;
+    if (!unreadKey) return;
+    const unread = unreadKey.split('\n');
     let cancelled = false;
     void api
       .listCases({ limit: 200 })
@@ -159,7 +169,7 @@ const RelatedCases: React.FC<{ c: Case; onNavigate?: Navigate }> = ({ c, onNavig
         if (cancelled) return;
         const map: Record<string, string> = {};
         for (const rc of res.cases) {
-          if (relatedIds.includes(rc.case_id)) map[rc.case_id] = rc.title || rc.case_number || rc.case_id;
+          if (unread.includes(rc.case_id)) map[rc.case_id] = rc.title || rc.case_number || rc.case_id;
         }
         setTitles(map);
       })
@@ -167,40 +177,46 @@ const RelatedCases: React.FC<{ c: Case; onNavigate?: Navigate }> = ({ c, onNavig
     return () => {
       cancelled = true;
     };
-  }, [relatedIds]);
+  }, [unreadKey]);
 
-  if (!relatedIds.length && !breakdown.length && !c.cross_source_cluster_id) return null;
+  if (!items.length && !breakdown.length && !c.cross_source_cluster_id) return null;
 
   return (
     <PanelSection
       title="Related cases"
       section="related-cases"
       testId="evidence-related"
-      description="Grouped with this case by a shared entity across sources, within the cross-source window. Related cases are never merged into this one."
+      description="Cases with the same entity or rule, and cases correlation grouped with this one across sources. Related cases are never merged into this one."
     >
       <div className="grid gap-x-8 gap-y-4 @[40rem]/evidence:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
-        {relatedIds.length ? (
+        {items.length ? (
           <ul className="min-w-0 space-y-1.5">
-            {relatedIds.map((rid) => (
-              <li key={rid} className="flex min-w-0 items-center gap-2">
-                <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('case_manager', { caseId: rid })}
-                  disabled={!onNavigate}
-                  className={cn(
-                    'min-w-0 truncate rounded-sm text-left text-sm',
-                    onNavigate
-                      ? 'text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                      : 'cursor-default text-foreground',
-                  )}
-                  title={titles[rid] || rid}
-                >
-                  {/* UNTRUSTED title / id: plain text. */}
-                  {titles[rid] || rid}
-                </button>
-              </li>
-            ))}
+            {items.map((item) => {
+              const name = item.read ? item.title || item.label : titles[item.case_id] || item.case_id;
+              return (
+                <li key={item.case_id} className="flex min-w-0 items-center gap-2">
+                  <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('case_manager', { caseId: item.case_id })}
+                    disabled={!onNavigate}
+                    className={cn(
+                      'min-w-0 truncate rounded-sm text-left text-sm',
+                      onNavigate
+                        ? 'text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                        : 'cursor-default text-foreground',
+                    )}
+                    title={name}
+                  >
+                    {/* UNTRUSTED title / id: plain text. */}
+                    {name}
+                  </button>
+                  {item.relationWords ? (
+                    <span className="shrink-0 text-xs text-muted-foreground">{item.relationWords}</span>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">No related cases.</p>
@@ -296,6 +312,8 @@ export interface EvidencePanelProps {
   /** The event ids one finding cites (its "Cites N events"); null shows every event. */
   filterEventIds?: string[] | null;
   onClearEventFilter?: () => void;
+  /** The triage read's related cases (the same entity or rule, or linked by correlation). */
+  related?: readonly TriageRelatedCase[] | null;
 }
 
 export const EvidencePanel: React.FC<EvidencePanelProps> = ({
@@ -305,6 +323,7 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
   threatContext = null,
   filterEventIds = null,
   onClearEventFilter,
+  related = null,
 }) => {
   const sentence = triggerSentence(c);
   return (
@@ -337,7 +356,7 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
       ) : null}
 
       {/* ================================================ 4. RELATED, 5. BASELINE */}
-      <RelatedCases c={c} onNavigate={onNavigate} />
+      <RelatedCases c={c} related={related} onNavigate={onNavigate} />
       <BaselineAdvisory c={c} />
     </div>
   );

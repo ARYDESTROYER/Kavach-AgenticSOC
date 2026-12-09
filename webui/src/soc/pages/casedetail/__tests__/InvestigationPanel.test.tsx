@@ -4,8 +4,8 @@
  * The AI lane, in its one layout: one muted advisory line, the AI assessment (the model's
  * reading only, G17, with its findings), the inputs and the collapsed trace, which opening
  * lazy-loads when the parent hasn't fetched it yet, and which opens while an AI run is
- * under way. The decision is the Summary's Decision module (summary/__tests__/
- * DecisionModule.test.tsx) and threat context is on Evidence: no `code` provenance tag
+ * under way. The decision is the Summary's decision line (summary/__tests__/
+ * SummaryPanel.test.tsx) and threat context is on Evidence: no `code` provenance tag
  * renders here. The action the AI recommended reads "Recommended action" while the case is
  * open and "Recommended at triage" once it ended (Round 17). A request to open the
  * trace (the audit log's "Open case trace", closing QA integ-06) opens it and brings it
@@ -195,7 +195,7 @@ describe('InvestigationPanel: the AI lane (Round 16, D8)', () => {
     expect(screen.getByTestId('investigation-assessment-text')).toHaveTextContent(
       'No assessment text was recorded for this investigation.',
     );
-    // The code's text is the Summary's Decision module's line, never this tab's.
+    // The code's text is the Summary's decision line, never this tab's.
     expect(screen.queryByText(code)).toBeNull();
     unmount();
 

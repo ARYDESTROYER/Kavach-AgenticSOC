@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 311 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 312 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -160,7 +160,7 @@ the exact request model and every operation under a prefix.
 | Role-based access | `GET /api/rbac`, `PUT /api/rbac` | Read whether role-based access is on and turn it on or off; see [Role-based access switch](#role-based-access-switch) |
 | Team activity | `GET /api/team/activity`, `GET /api/team/people`, `GET /api/team/people/{username}/events` | Per-person work counts from the audit log; see [Team activity](#team-activity) |
 | Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` | Discover connector manifests and test source access |
-| Sources and ingest | `/api/sources*`, `POST /api/ingest/{source_id}`, `POST /api/poll`, `GET /api/logs` | Configure feeds, accept pushed records, poll pull sources, inspect health, and browse logs (with exact `rule`, `severity` and `severity_gte` filters) |
+| Sources and ingest | `/api/sources*`, `POST /api/ingest/{source_id}`, `POST /api/poll`, `GET /api/logs`, `GET /api/logs/event` | Configure feeds, accept pushed records, poll pull sources, inspect health, browse logs (with exact `rule`, `severity`, `severity_gte` and entity filters), and read one raw event |
 | Cases | `GET /api/cases`, `GET /api/cases/{case_id}`, `POST /api/cases/{case_id}/action`, `POST /api/cases/bulk` | List, filter (including `q`, `assignee`, `severity`, `status_group`, an exact AI `verdict`, an exact `rule`, `closed_by`, and the auto-close `review` state), retrieve, export, and act on cases |
 | Case investigation | `/api/cases/{case_id}/triage`, `/timeline`, `/trace`, `/stages`, `/rationale`, `/threat-context`, `/forwarding`, `/events`, `/usage`; `POST /investigate`, `/reinvestigate`, `/feedback` | Explain evidence, agent work, deterministic routing, raw events, AI usage, and analyst feedback; see [Case records](#case-records) and [Explained numbers](#explained-numbers) |
 | AI investigation runs | `GET /api/investigations/active` | The AI investigations queued or running now and those that just finished; see [AI investigation runs](#ai-investigation-runs) |
@@ -731,6 +731,36 @@ adding up `sources[].count` (rows, capped at `limit`). For the same rule and win
 `matched.count` equals the rule summary's `alerts.count`. Without a filter none of these
 keys is present.
 
+Round 18 (LOGQ): `GET /api/logs` also takes an entity filter: `entity` (an IP address or
+CIDR network, a user, a host, a domain, a file hash or a URL; at most 2,048 characters),
+`entity_kind` (`ip`, `user`, `host`, `domain`, `hash`, `url`; inferred for an IP, a
+network, a hash or a URL, required otherwise) and `entity_role` (`any`, the default,
+`source` or `destination`; for `ip`, `user` and `domain` only). It matches every event
+that holds the value in any role field of its kind: for an IP `source.ip`,
+`destination.ip`, `client.ip`, `server.ip`, `host.ip` and `related.ip`, plus the source's
+own mapped field and its `entity_fields` overlay. Elasticsearch, OpenSearch and Wazuh
+compile it natively, one exact clause per field typed by `_field_caps` read on the
+read-only client and cached for ten minutes (a `term` on `ip` and keyword fields, the
+`.keyword` twin of a text field, a network only on `ip` fields, never a non-IP value on an
+`ip` field, absent fields left out); other sources match it on their newest events. A bad
+entity answers `400` with a plain sentence in `detail` ("give entity_kind (user, host or
+domain)", "entity_kind and entity_role need an entity"). Applied, the `filters` echo adds
+`entity`, `entity_kind` and `entity_role`, and the counting rules above apply. Rows of a
+pull source carry an additive `index`.
+
+`GET /api/logs/event?source_id=&id=&index=` (`sources:read`) reads one raw event again for
+the analyst's **View event**: by `index` and `id` together on a pull source's read-only
+client (#1), by id from a push source's live-tail ring, or from a Demo source while Demo
+Mode is on (a tenant id is then `404`). It answers `LogEventView`: `source_id`,
+`source_name`, `id`, `index`, `available`, `reason` (`not_found`, `aged_out` for a ring
+that no longer holds it, or `source_unavailable` for a failed read or one slower than 8
+seconds), `ts`, `row` (the `/api/logs` row without `_raw`) and `raw` (the whole document).
+Every value in `row` and `raw` is untrusted source data: render it as text. Malformed input
+is `400` with `log_event_bad_source`, `log_event_bad_id` or `log_event_bad_index`; an
+unknown or disabled source is `404`. Opening events writes one coalesced
+`logs.event_viewed` audit row (category Access) per viewer and source per ten minutes. The
+route never sends anything to a model.
+
 `GET /api/cases` takes `rule` (cases whose rule values hold that exact value, as stored;
 the population the rule sheet's **Show the N cases** opens) and `closed_by` (terminal
 cases closed by `agent`, `analyst`, `analyst_policy` or `system`; `system` also covers
@@ -989,6 +1019,13 @@ written by 0.2 or later carry their rates and `price_basis` (see
   context or its MITRE mapping is switched off, and on the not-found shell. The read calls
   no enrichment provider and writes nothing; the case's Summary shows the techniques from
   it.
+- `related` (Round 18): at most five other cases from the case store, each `{case_id,
+  case_number, title, verdict, status, created_at, relationship}`: the cases correlation
+  linked to this one first, then the newest cases with the same primary entity (the same
+  type and value). `relationship` lists our own tokens, `correlated`, `same_entity` and
+  `same_rule`. The read is case store only: no enrichment provider, no log read, no model
+  call, and nothing stored; `[]` for a case with neither, on the not-found shell, and when
+  the store cannot answer. The case's Summary draws them as its Related cases.
 
 The risk calculation of a case says `weight_basis: "recorded_at_scoring"` when the case
 kept its inputs (`risk_breakdown.inputs`), else `current_preferences`. The decision span
@@ -1170,6 +1207,26 @@ stopped before it finished. Ask again to use your current access." `POST /api/ch
 answers `401 {code: "session_invalid", reason: "session_ended"}` or
 `403 {code: "chat_access_changed"}`. A stop that covers the whole account also forgets
 its finished turns, so `…/events` returns 404.
+
+Log lookups (scope `logs`, each under `sources:read`): `search_logs` and `log_stats`
+(both take `entity`, `entity_kind` and `entity_role`, as `GET /api/logs` does, and
+`log_stats` groups by the fixed fields `dest_ip`, `src_ip_any`, `dest_port`, `domain`,
+`dns`, `url_path`, `process`, `parent_process`, `hash`, `outcome`, `category`, `country`,
+`user_agent` and, with an entity, `matched_as`), `investigate_entity(value, kind?, role?,
+window?, source_id?, all_sources?, top_n?, size?)` (the whole entity profile in one call)
+and `log_fields(source_id?, all_sources?, contains?, type?, exists?, window?)` (a source's
+fields and types, optionally with how many events hold each). An entity call reads the
+last 7 days unless asked and widens once to 30 days when nothing matched. One question
+makes at most `chat_agent.max_log_reads_per_turn` source reads (default 40, 1 to 400); a
+lookup past it ends with status `skipped`. Every source read writes its own `es_query`
+audit row with `source_id`, a bounded `query_text` and the window it read (`read_window`,
+`read_from`, `read_to`). A lookup writes up to 400 rows, as many as a question may read at
+most, so no read of a question goes unaudited; a lookup outside a question that reads more
+sources names the rest in its last row's `more_source_ids`. An entity answer has one
+`query` block per source whose native clause searched the value, carrying `dsl` (the
+request body that ran, JSON text) and `source_id`; its table carries `event_refs`
+(`{source_id, id, index?}` per row, for `GET /api/logs/event`), and its "Open in Logs" ref
+carries `logEntity`, `logEntityKind` and `logEntityRole`.
 
 ## Workspace Chat persistence and retry
 

@@ -596,23 +596,31 @@ carries every live update.
 Opening a case loads the **stored** case by id (`GET /api/cases/{id}`) — it does
 **not** re-investigate. `CaseDetail` renders **six tabs** (version 0.2), one lane each:
 **Summary** (id `overview`, or `tab=summary` in a link: the review note on a pending
-auto-close review sample, then modules tagged with their provenance on a grid that
-follows the case pane: the AI summary (AI), the runbook's **Next step**, the Decision
-(Code, with the deterministic `DecisionCard` and the automation applied in the
-**Decision record** sheet behind **View record**), the Detection (SIEM), the Context
-(MITRE ATT&CK techniques from the triage read, and related cases) and a five-row
-Timeline whose **How this case was built** opens the six-stage story with Risk Assigned
-and Decision in a sheet, see §11; the Summary never shows the header's current verdict,
-confidence, risk, status, outcome or owner: what happened appears as Timeline events and
-the Decision says who settled the case), **Evidence**
+auto-close review sample, then a visual incident overview on a grid that follows the case
+pane, one data graphic per module: the **Situation** band (the AI verdict and confidence
+on a gate meter against the auto-close bar of today's policy with the combined result,
+the risk as a stacked bar of its recorded factors, and the SLA clock; the decision line
+says who settled the case, and **View record** opens the **Decision record** sheet with
+the deterministic `DecisionCard` and the automation applied), the **AI summary** (AI: the
+reading, the recommended action, the logs queried and the key findings, whose event
+chips open Evidence), **Response** (the runbook run as a phase strip and its next step),
+**Attack chain** (the MITRE ATT&CK techniques from the triage read on the tactics in
+kill-chain order), **Activity** (the detection window and the case clock on two lanes
+with their own scales; **How this case was built** opens the six-stage story with Risk
+Assigned and Decision in a sheet, see §11), **Scope** (the values the case's events name,
+with counts, read after first paint only with `sources:read`) and **Related cases** (the
+triage read's `related` cases and the campaign). The header keeps the current values as
+chips; the Summary draws the instrument behind them and never repeats them as values),
+**Evidence**
 (`evidence`: **What happened**, entities, Threat context, related cases and the
 signature baseline), **AI investigation** (`investigation`: the AI assessment, the
 investigation inputs, the full agent trace and earlier gradings, see §11), **Response**
 (`runbook`: the runbook runs on the case with their progress as the tab count, §12, for
 a viewer with `runbooks:read`, and the case's tasks for everyone), **Activity** (`collab`:
 §18's threads, the case's screenshots under **Files**, and the **History**), and **Chat**
-(`chat`: a case-scoped chat follow-up, §5). Risk factors, severity and the SLA are in the case
-facts' Signal section, and the owner is in the header. A link to the retired `timeline`
+(`chat`: a case-scoped chat follow-up, §5). The risk score, severity and the SLA are in
+the case facts' Signal section, the recorded risk factors are drawn in the Summary's
+Situation band, and the owner is in the header. A link to the retired `timeline`
 or `threat` tab opens Evidence on its **What happened** or **Threat context** section.
 Alt+1 to Alt+6 move between the tabs; Alt+2, Alt+4 and Alt+5 changed meaning in version
 0.2 and Chat moved to Alt+6.
@@ -829,6 +837,37 @@ model call goes through the single gateway and cost ledger (#6).
   Excel, Markdown, HTML, CSV and JSON exports with indicators defanged by default
   (`/api/reports*`). An answer that asks for a report ("Create a monthly SOC report for
   September", `/report monthly`) is saved to the Reports library by the server.
+- **Entity log investigations** (Round 18). "Investigate all logs from 198.51.100.77"
+  runs one `investigate_entity` lookup: every event that holds the value in any role field
+  of its kind (`source.ip`, `destination.ip`, `client.ip`, `server.ip`, `host.ip`,
+  `related.ip` and each source's mapped fields for an IP; the user, host, domain, hash and
+  URL fields for the other kinds), matched natively on Elasticsearch, OpenSearch and
+  Wazuh with clauses typed by `_field_caps` on the read-only client (#1). The answer gives
+  the exact total, first and last seen, **Matched as** (overlapping role counts), what it
+  touched (destination and source addresses, ports, hosts, users, domains, URL paths,
+  processes, outcomes), a role timeline, the newest events (at most 200; **View event**
+  opens one through `GET /api/logs/event`), one query block per source with its KQL and
+  native **Query DSL**, **Open in Logs** on the same entity filter, and related cases.
+  `search_logs` and `log_stats` take the same `entity`, `entity_kind` and `entity_role`;
+  `log_fields` lists a source's fields and types. An entity question reads the last 7
+  days unless asked, widens once to 30 days when nothing matched, and says so; the model
+  sees aggregates and at most 5 sample rows of 9 identity fields, never the table, the
+  messages, the DSL or a raw event. Each source read writes its own `ES_QUERY` audit row
+  with `source_id`, `query_text` and the window read, including a source that timed out
+  or failed and both windows of a widened question. First seen is given only from a read
+  that counted every matching event; a network (CIDR) on a source whose address fields
+  are not `ip`-typed is reported as not searched, never as zero events. Example:
+
+  ```text
+  You:   Investigate all logs from 198.51.100.77
+  Chat:  12 events hold the IP 198.51.100.77 in the last 7 days. It appears as
+         Destination in 6, Source in 5, Client in 2 and Related only in 1 ...
+         [Entity] [Matched as] [Top destination IPs] [Events over time by role]
+         [Matching events: View event] [Query: KQL | Query DSL, Open in Logs]
+  You:   Which hosts did it touch?
+  Chat:  Across 12 events holding the IP 198.51.100.77 in the last 7 days:
+         Hosts: appsrv02 leads with 7 events, then web-portal (2).
+  ```
 - **Product questions** are answered from the bundled Help Center with `D*` citations,
   and at $0 from the Help Center alone when no model can run.
 - **Suggestions** (Round 13). `GET /api/chat/starters?surface=home|thread|case` serves the
@@ -851,7 +890,9 @@ model call goes through the single gateway and cost ledger (#6).
   step, 45 s per lookup and 900 s per model step (Round 14 tripled these from 4, 16, 4, 15
   and 300 through `chat_limits_version: 2`; a value an administrator chose stays); 3
   indicator lookups per
-  question and 10 per conversation. Chat is outside the daily and monthly AI budget (still
+  question and 10 per conversation; 40 log source reads per question
+  (`max_log_reads_per_turn`, 1 to 400, Round 18), past which a lookup is a stated
+  "Not read" notice. Chat is outside the daily and monthly AI budget (still
   metered); an optional daily chat spending limit is its only spending bound. Indicators reach enrichment providers
   only when they came from the analyst's own words or this question's results, never
   private or internal values.
@@ -1186,16 +1227,16 @@ is retained but not injected. A pending fact is not trusted regardless of `activ
 
 ---
 
-## 11. Case explainability: the Summary's Decision and the AI investigation tab
+## 11. Case explainability: the Summary's decision line and the AI investigation tab
 
 Every case can explain itself, right where you're already looking. The code's decision
-and the model's reasoning have separate homes among the six tabs (§3): the Summary's
-**Decision** module holds what the code decided, and the **AI investigation** tab holds the
-model's work. There is **no** separate "Why" or "Agent trace" tab. Together they show
+and the model's reasoning have separate homes among the six tabs (§3): the decision line
+in the Summary's **Situation** band holds what the code decided, and the **AI
+investigation** tab holds the model's work. There is **no** separate "Why" or "Agent trace" tab. Together they show
 three things:
 
 - **A `DecisionCard`.** The **code-made** close/escalate rationale from the Case
-  Manager, in the **Decision record** sheet the Summary's Decision opens (**View
+  Manager, in the **Decision record** sheet the Summary's decision line opens (**View
   record**), shown separately
   from the model's opinion. The verdict and confidence are the LLM's recommendation; the
   *decision* is deterministic (non-negotiable #3).
@@ -1228,7 +1269,8 @@ route or kill switch prevented from being consulted. It never promotes selected-
 procedure metadata into consulted provenance. These inputs may inform preprocessing or the model assessment; deterministic
 case policy remains the final close/escalate route authority.
 
-The Summary's **How this case was built** sheet (the former Timeline tab) is deliberately
+The Summary's **How this case was built** sheet (the former Timeline tab, opened from the
+Activity module) is deliberately
 narrower: it is ONLY the "what happened" narrative, a 6-stage story (input → correlate →
 **Risk Assigned** → triage → investigate → **Decision**), backed by `GET /api/cases/{id}/stages`.
 The Evidence tab's **What happened** shows only the input stage, the source's own
@@ -1239,7 +1281,7 @@ labelled as such, and warns when they do not reproduce the stored score. The Dec
 shows the decision as it was recorded, at its own time. In Case Manager, the terminal marker alone
 pulses. If the Investigate sentence already repeats the verdict/confidence chips,
 that duplicate sentence is suppressed. Use AI investigation
-to audit *how* a verdict was reached and the Summary's Decision to confirm the
+to audit *how* a verdict was reached and the Summary's decision line to confirm the
 close/escalate was a deterministic policy outcome; use How this case was built to see the
 sequence of events at a glance.
 
@@ -1383,7 +1425,8 @@ the other conditions, then the fallback).
 
 **On a case.** The matching runbook attaches to each case that needs a person, at most once
 per runbook. Open the case's **Response** tab (Case detail and Case Manager) to work through
-it phase by phase; the **Summary** tab carries a **Next step** module, and the case chat
+it phase by phase; the **Summary** tab's **Response** module draws the run as a phase strip
+with its next step, and the case chat
 follows the same next step. Steps are Check, Lookup, Decision, Action or Record. A Lookup
 runs one read-only query with values from the case, under the caller's own grants; the
 result is labelled "Collected automatically" and shown as untrusted data. **Start runbook**
@@ -1456,8 +1499,8 @@ that, both in the **`SourceEditor`** (§2, and on the `SourceInstance` config):
   on manual — see §30 for the full per-feed model.
 
 **Cross-source correlation (default ON since Round 10, §33).** `cross_source_correlation`
-(**Settings → General → Detection**) runs a **second** pass that links clusters
-from *different* sources that share an entity
+(**Settings → General → Correlation, risk, auto-close**) runs a **second** pass that
+links clusters from *different* sources that share an entity
 (`ip` / `host` / `user` / `file_hash` / `domain`) within a time window. Tunables:
 `time_window_seconds` (default 300), `min_sources_to_cluster` (default 2), and the
 `entity_keys`. The result is surfaced as **RELATED cases** — the cases are linked
@@ -2346,7 +2389,7 @@ router, and the Cmd-K "jump to a setting" search all derive from):
 | Group | Sections |
 |---|---|
 | **Account** | Profile · Security & two-factor · Sessions & activity · Appearance |
-| **General** | Data scope · Models · Discounted inference (§22) · Chat assistant (§5) · Detection · Detection & rules (§14) · Cases (case-ID format, below) · SLA, priority & suppression · Automation (master switch, §14) · Standup |
+| **General** | Data scope · Models · Discounted inference (§22) · Chat assistant (§5) · Correlation, risk, auto-close · Detection & rules (§14) · Cases (case-ID format, below) · SLA, priority & suppression · Automation (master switch, §14) · Standup |
 | **Integrations** | Alerting & notifications (§23) · Enrichment (§19) · Knowledge & threat context (§9, §12) · Runbooks (§12: runbooks on cases, publishing and review) |
 | **Security & access** | Users · Roles & permissions (§24's custom roles) · Single sign-on & policy (§24) · Active sessions (§27) · Secret keys |
 | **Organization** | Branding · Updates & releases (read-only Stable/Testing observations plus supervised one-click Stable updates for a bootstrapped, supported Compose/PostgreSQL deployment) · Advanced (caps, kill switch, background-scan/auto-forward allowlist, the autopilot dial + risk floor + budget backstop, §33, read-only lock) · All settings (a schema-generated long tail) · Experimental & Demo (§28) · Storage & retention · Data export · Danger zone (§28's tiered reset) |
@@ -2510,7 +2553,7 @@ investigation skipped."* (`caps.timeout_seconds` = 120 is schema-level.)
 
 ### Auto-close policy
 
-Lives on **Settings → General → Detection**:
+Lives on **Settings → General → Correlation, risk, auto-close**:
 
 | Toggle | Pref | Default |
 |---|---|---|
@@ -2939,6 +2982,11 @@ Enter on a page name still opens the page: **New chat**, **Open Reports**, **Sea
 chats** (saved conversations matched by content through
 `GET /api/chat/conversations?q=`), and **Ask AI**, which opens a new chat with the typed
 text in the composer for review; it never sends on its own.
+
+Pages whose name is the query, starts with it, or has a word that starts with it lead under
+**Go to page** ("appro" finds Approvals, "audit" finds Audit log), and Enter always opens
+the first row on screen: when the case and source hits arrive above the other rows, the
+selection moves back to the top unless you already moved it.
 
 ```bash
 curl -s "localhost:8088/api/search?q=10.10.1.152&limit=20"

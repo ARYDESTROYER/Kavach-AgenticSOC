@@ -194,10 +194,12 @@ describe('CaseDetail: single panel-dismiss control (BUG-3)', () => {
 
     // The human title is the heading, in the foreground (no longer a muted subtitle).
     const title = await screen.findByRole('heading', { level: 2, name: 'Suspicious login burst' });
-    // Round 15 (D8.2): one line at every width (the full title stays in its hover title and
-    // accessible name), text-lg, text-xl from a 56rem pane; never tracked tighter.
-    expect(title).toHaveClass('text-lg', 'truncate', 'font-semibold', 'text-foreground');
-    expect(title).toHaveClass('@[56rem]/case:text-xl');
+    // Round 15 (D8.2): one line from a 40rem pane (the full title stays in its hover title
+    // and accessible name), text-lg, text-xl from a 56rem pane; never tracked tighter.
+    // Round 18: on a phone (below 40rem) it takes two lines rather than cut at about
+    // fifteen characters.
+    expect(title).toHaveClass('font-semibold', 'text-foreground', 'line-clamp-2');
+    expect(title).toHaveClass('@[40rem]/case:text-lg', '@[40rem]/case:truncate', '@[56rem]/case:text-xl');
     expect(title).not.toHaveClass('@[56rem]/case:line-clamp-2');
     expect(title).not.toHaveClass('tracking-tight');
     expect(title).toHaveAttribute('title', 'Suspicious login burst');

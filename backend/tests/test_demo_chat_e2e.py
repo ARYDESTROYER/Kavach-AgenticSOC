@@ -420,11 +420,27 @@ async def test_case_manager_chat_answers_about_its_case(demo_state) -> None:
 # Review fixes, end to end over the Demo stack.
 # --------------------------------------------------------------------------- #
 async def test_an_unknown_indicator_hunt_does_not_invent_a_case(demo_state) -> None:
-    response = await _turn(demo_state, "Hunt for 198.51.100.77 across logs, cases and threat intel.", origin="user")
+    # An address no Demo source holds (198.51.100.77 is the C2 address the Demo
+    # Elasticsearch store records since Round 18, so it is no longer unknown).
+    response = await _turn(demo_state, "Hunt for 198.51.100.250 across logs, cases and threat intel.", origin="user")
     assert "No case has it as its entity." in response.answer
     assert "single case" not in response.answer and "containment in place" not in response.answer
     assert ("Nothing in the logs or the case store links it to activity here, so the reputation result above is "
             "the only signal") in response.answer
+
+
+async def test_a_hunt_for_the_c2_address_counts_every_role(demo_state) -> None:
+    """Round 18 review (LOGQ-R2-5): the hunt reads the address on every role field, so
+    appsrv02's beacons TO it count, not only the address's own traffic."""
+    response = await _turn(demo_state, "Hunt for 198.51.100.77 across logs, cases and threat intel.", origin="user")
+    logs = next(s for s in _tool_steps(response) if s.tool == "search_logs")
+    assert logs.params.get("entity") == "198.51.100.77" and logs.params.get("entity_kind") == "ip"
+    assert "ip" not in logs.params and logs.status == "ok"
+    assert "appsrv02" in response.answer, response.answer
+    deep = await _turn(demo_state, "Investigate everything about 198.51.100.77", origin="user")
+    tools = [s.tool for s in _tool_steps(deep)]
+    assert "investigate_entity" in tools and "appsrv02" in deep.answer, deep.answer
+    assert "It appears as" in deep.answer and "Destination" in deep.answer, deep.answer
 
 
 async def test_an_explicit_log_search_runs_a_log_lookup_not_a_case_search(demo_state) -> None:

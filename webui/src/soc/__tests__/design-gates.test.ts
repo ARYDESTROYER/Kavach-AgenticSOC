@@ -20,6 +20,7 @@ import { describe, it, expect } from 'vitest';
 import { checkTokenExistence } from '../../../scripts/gate-tokens.mjs';
 import {
   checkContrast,
+  MENU_HIGHLIGHT_AXES,
   SELECTED_FILLS,
   SELECTED_TEXT_AXES,
   SEMANTIC_FILL_AXES,
@@ -28,7 +29,8 @@ import {
   SIGN_IN_TEXT_AXES,
   TEXT_WASH_AXES,
 } from '../../../scripts/gate-contrast.mjs';
-import { checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { CATEGORICAL_SETS, checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { DISPOSITION_DONUT_TOKEN } from '../pages/Metrics';
 import { checkLoginAccents, NON_TEXT_BAR, TEXT_BAR } from '../../../scripts/gate-login-accents.mjs';
 import { checkGrepGuards, loadBaseline, PATTERNS } from '../../../scripts/lib/grep-guard.mjs';
 
@@ -94,10 +96,28 @@ describe('design gate: CVD safety of the chart ramp + semantic axes', () => {
     // derived from the SAME constants the checker uses, so adding an axis token forces a
     // deliberate re-review rather than silently shrinking coverage.
     const semanticTokens = Object.values(SEMANTIC_AXES).reduce((n, toks) => n + toks.length, 0);
-    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens) * 2); // × 2 themes
+    const categoricalTokens = Object.values(CATEGORICAL_SETS).reduce((n, toks) => n + toks.length, 0);
+    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens + categoricalTokens) * 2); // × 2 themes
     expect(resolved).toBeGreaterThan(16); // strictly more than the pre-Round-7 chart-only gate
     expect(problems, JSON.stringify(problems, null, 2)).toEqual([]);
     expect(ok).toBe(true);
+  });
+});
+
+describe('design gate: the disposition donut stays in lockstep with its CVD group (Round 18)', () => {
+  // The Metrics disposition donut gave four of six slices two near-identical greys. Its
+  // colours now come from DISPOSITION_DONUT_TOKEN, and the gate measures the same six.
+  it('measures exactly the tokens the donut paints, in its order', () => {
+    const order = ['true_positive', 'suspicious', 'false_positive', 'benign', 'duplicate', 'undetermined'];
+    expect(Object.keys(DISPOSITION_DONUT_TOKEN).sort()).toEqual([...order].sort());
+    expect(order.map((k) => `--${DISPOSITION_DONUT_TOKEN[k]}`)).toEqual(CATEGORICAL_SETS.disposition);
+    // Six distinct colours: no two outcomes share a token any more.
+    expect(new Set(Object.values(DISPOSITION_DONUT_TOKEN)).size).toBe(6);
+    // True positive, Suspicious and False positive keep their semantic hues (the Verdict
+    // mix donut beside it draws True positive and False positive in the same colours).
+    expect(DISPOSITION_DONUT_TOKEN.true_positive).toBe('critical');
+    expect(DISPOSITION_DONUT_TOKEN.suspicious).toBe('high');
+    expect(DISPOSITION_DONUT_TOKEN.false_positive).toBe('info');
   });
 });
 
@@ -179,6 +199,26 @@ describe('design gate: text on a selected fill', () => {
         expect(hit!.bar).toBe(4.5);
       }
     }
+  });
+});
+
+describe('design gate: the highlighted menu row (Round 18)', () => {
+  // The wash alone (`--accent` on `--popover`) is 1.27:1 in light and 1.09:1 in dark, so the
+  // highlighted row of a menu, a select list and the palette carries a 2px leading rule in
+  // `--ring`, measured at 3:1 against both colours it touches.
+  it('measures the rule on the row wash and on the popover, 3:1, in both themes', () => {
+    const { results } = checkContrast();
+    const rows = results.filter((r) => r.kind === 'menu-highlight');
+    expect(rows.length).toBe(MENU_HIGHLIGHT_AXES.length * 2);
+    for (const theme of ['light', 'dark']) {
+      for (const { name } of MENU_HIGHLIGHT_AXES) {
+        const hit = rows.find((r) => r.name === name && r.theme === theme);
+        expect(hit, `${theme} ${name}`).toBeDefined();
+        expect(hit!.bar).toBe(3);
+        expect(hit!.pass, `${theme} ${name} ${hit!.ratio}`).toBe(true);
+      }
+    }
+    expect(MENU_HIGHLIGHT_AXES.map((a) => `${a.fg} on ${a.bg}`)).toEqual(['--ring on --accent', '--ring on --popover']);
   });
 });
 

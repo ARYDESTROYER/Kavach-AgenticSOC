@@ -138,6 +138,23 @@ class RealESClient(BaseESClient):
             resp = await client.search(index=index, body=body)
         return resp.body if hasattr(resp, "body") else dict(resp)
 
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None) -> dict[str, Any] | None:
+        """``_field_caps`` over the log pattern on the READ-ONLY client (#1). Missing
+        indices are ignored, so a data view with no index yet answers an empty map."""
+        client = self._require_ro()
+        resp = await client.field_caps(
+            index=index, fields=",".join(fields) if fields else "*",
+            ignore_unavailable=True, allow_no_indices=True,
+        )
+        return resp.body if hasattr(resp, "body") else dict(resp)
+
+    def log_identity(self) -> str:
+        """A digest of the log cluster URL and the read-only key (a cache key only)."""
+        import hashlib
+
+        material = f"{self._secrets.es_url}|{self._secrets.es_api_key or ''}"
+        return "es:" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:24]
+
     async def open_log_pit(self, index: str, keep_alive: str = "1m") -> str | None:
         client = self._require_ro()
         resp = await client.open_point_in_time(index=index, keep_alive=keep_alive)

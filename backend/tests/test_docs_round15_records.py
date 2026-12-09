@@ -121,11 +121,13 @@ def _prose(path: Path) -> str:
 def test_the_quickstart_and_readme_give_the_ai_and_decision_order():
     """Round 16 moved the Decision into the Brief's lanes, after the AI lane, and left
     the AI investigation tab with nothing the code made (no Code tag). Round 17 keeps the
-    order on the Summary: the AI summary module renders before the Decision module."""
+    order on the Summary: the AI summary module renders before the Decision module. Round 18
+    (D5) puts the Situation band, which holds the decision line, before the AI summary."""
     model = _text(CASEDETAIL / "summary" / "model.ts")
     order = model[model.index("SUMMARY_MODULE_ORDER = ["):]
     order = order[:order.index("]")]
-    assert order.index("'ai-summary'") < order.index("'decision'")
+    assert order.index("'situation'") < order.index("'ai-summary'")
+    assert "'decision'" not in order
     summary = _text(CASEDETAIL / "summary" / "AiSummaryModule.tsx")
     assert "title={assessed ? 'AI summary' : 'Summary'}" in summary
     panel = _text(CASEDETAIL / "InvestigationPanel.tsx")
@@ -136,10 +138,9 @@ def test_the_quickstart_and_readme_give_the_ai_and_decision_order():
         assert "above the advisory AI assessment" not in text, page.name
         assert "advisory AI assessment below gives" not in text, page.name
     quickstart = _flat(QUICKSTART)
-    assert (
-        "a case's Summary tab shows the **AI summary**, labelled **AI**, and the "
-        "**Decision**, labelled **Code**." in quickstart
-    )
+    assert "a case's Summary tab opens with the **Situation** band" in quickstart
+    assert "with the decision line, labelled **Code**, under the verdict." in quickstart
+    assert "The **AI summary**, labelled **AI**, follows" in quickstart
     assert "a case's Investigation tab shows" not in quickstart
     # Until the Case Manager screenshot is captured again, its alt text describes the
     # 0.1.13 layout; each page then says the image is from that version.
@@ -223,23 +224,24 @@ def test_usage_describes_the_case_workspace():
 def test_first_case_describes_the_summary_modules():
     """Round 15: the Overview led with the AI's summary. Round 16: the Brief kept the
     source, the AI, the code and the people apart in four tagged lanes. Round 17: the
-    Summary keeps them apart in tagged modules."""
+    Summary keeps them apart in tagged modules. Round 18: the visual Summary, the Situation
+    band first, then the AI summary and the modules that draw the rest."""
     modules = _summary_modules()
-    assert list(modules) == ["ai-summary", "next-step", "decision", "detection", "context", "timeline"]
-    timeline = _text(CASEDETAIL / "summary" / "TimelineModule.tsx")
-    assert "How this case was built" in timeline
-    for name in ("AiSummaryModule", "DecisionModule", "DetectionModule"):
+    assert list(modules) == ["situation", "ai-summary", "response", "attack-chain", "activity", "scope", "related"]
+    activity = _text(CASEDETAIL / "summary" / "ActivityModule.tsx")
+    assert "How this case was built" in activity
+    for name in ("AiSummaryModule", "SituationBand", "ScopeModule"):
         source = _text(CASEDETAIL / "summary" / f"{name}.tsx")
         assert "SOURCE SAYS" not in source and "DECISION SUMMARY" not in source
+    assert 'provenance="source"' in _text(CASEDETAIL / "summary" / "ScopeModule.tsx")
     assert "label: 'SIEM'" in _text(SOC / "components" / "ProvenanceTag.tsx")
     page = _flat(FIRST_CASE)
     assert "separates the decision brief and provenance" not in page
     assert "the Overview gives the AI's summary" not in page
-    assert (
-        "the Summary keeps them apart in modules: the AI summary (tagged AI), the "
-        "deterministic Decision (tagged Code, with its policy inputs under **View record**), "
-        "the Detection (tagged SIEM), the Context and the Timeline." in page
-    )
+    assert "the Summary keeps them apart, each tagged with where it comes from." in page
+    assert "decision line (tagged Code, with its policy inputs under **View record**)" in page
+    assert "the AI summary (tagged AI)" in page
+    assert "the **Scope** (tagged SIEM:" in page
     assert "**How this case was built**" in page
 
 
@@ -437,13 +439,16 @@ def _summary_modules() -> dict[str, bool]:
     model = _text(CASEDETAIL / "summary" / "model.ts")
     order = model[model.index("SUMMARY_MODULE_ORDER = ["):]
     ids = re.findall(r"'([a-z-]+)'", order[:order.index("]")])
+    # Round 18 (the visual Summary) replaced the Round 17 modules with these; the
+    # Situation band opens the grid and is a band, not a linked module.
     files = {
+        "situation": "SituationBand.tsx",
         "ai-summary": "AiSummaryModule.tsx",
-        "next-step": "NextStepModule.tsx",
-        "decision": "DecisionModule.tsx",
-        "detection": "DetectionModule.tsx",
-        "context": "ContextModule.tsx",
-        "timeline": "TimelineModule.tsx",
+        "response": "ResponseModule.tsx",
+        "attack-chain": "AttackChainModule.tsx",
+        "activity": "ActivityModule.tsx",
+        "scope": "ScopeModule.tsx",
+        "related": "RelatedModule.tsx",
     }
     return {mid: "<SummaryLink" in _text(CASEDETAIL / "summary" / files[mid]) for mid in ids}
 
@@ -460,28 +465,31 @@ def test_the_case_docs_match_the_summary_and_the_case_facts_code():
     not on a case Overview."""
     sheet = _text(CASEDETAIL / "summary" / "DecisionRecordSheet.tsx")
     assert "<DecisionCard c={caseData} rationale={rationale} timeline={timeline} />" in sheet
-    decision = _text(CASEDETAIL / "summary" / "DecisionModule.tsx")
+    # Round 18: the decision line sits in the Situation band, with "View record".
+    decision = _text(CASEDETAIL / "summary" / "SituationBand.tsx")
     assert "DecisionCard" not in decision.split("*/", 1)[1]
     assert "View record" in decision
     for page in (USAGE, CASE_MANAGER_MD, CASES_MD, INVESTIGATION_MD, FIRST_CASE,
                  DOCS / "concepts" / "deterministic-decisions.md"):
         assert not re.search(r"pinned[^.]{0,40}decision ?card", _prose(page), re.IGNORECASE), page.name
-    assert "the deterministic DecisionCard and the automation applied in the Decision record sheet behind View record" in _prose(USAGE)
+    assert "View record opens the Decision record sheet with the deterministic DecisionCard and the automation applied" in _prose(USAGE)
 
     modules = _summary_modules()
     assert modules == {
+        "situation": False,
         "ai-summary": True,
-        "next-step": True,
-        "decision": False,
-        "detection": True,
-        "context": True,
-        "timeline": True,
+        "response": True,
+        "attack-chain": True,
+        "activity": True,
+        "scope": True,
+        "related": True,
     }
     manager = _prose(CASE_MANAGER_MD)
     assert "linking to its tab" not in manager
-    # The Decision's "View record" opens a sheet, not a tab: most modules link, not each.
-    assert "most with one quiet link to the tab or section that holds all of it" in manager
-    assert "View record opens the Decision record beside the case" in manager
+    # Round 18: every module links (the panel link grammar since the integration review);
+    # the Situation band's "View record" opens a sheet.
+    assert "and one link to the tab or section that holds all of it" in manager
+    assert "View record, which opens the Decision record beside the case" in manager
 
     case_detail = _text(PAGES / "CaseDetail.tsx")
     toggle = case_detail[case_detail.index("const toggleInspector = React.useCallback"):]

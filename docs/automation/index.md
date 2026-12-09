@@ -55,8 +55,8 @@ closure is produced only by the deterministic case manager:
 
 ## Tune the system deliberately
 
-Use **Settings → General → Detection** for risk, correlation, escalation, and
-auto-close policy. Use **Settings → General → Detection & rules** for authored rules,
+Use **Settings → General → Correlation, risk, auto-close** for correlation, risk,
+escalation, and auto-close policy. Use **Settings → General → Detection & rules** for authored rules,
 and **Platform → Auto-tuning** for data-backed threshold recommendations.
 
 The named autopilot profile adjusts the risk floor, daily budget, and per-tick cap

@@ -8,7 +8,10 @@ aggregations (terms/cardinality/value_count/date_histogram with calendar interva
 a ``time_zone``), the ``composite`` aggregation the exact case aggregate push-down
 pages through and the query-based ``filters`` aggregation (the audit read API's
 per-run totals). Fields named ``ip`` or ``*.ip`` compare as Elasticsearch ``ip``
-fields do: by address, and a ``term`` value in CIDR form matches its network. It deliberately does NOT compute metric aggregations (``sum``/``avg``):
+fields do: by address, and a ``term`` value in CIDR form matches its network. Round 18
+adds ``min``/``max`` (first and last seen), a ``filters`` bucket's sub-aggregations and a
+``_field_caps`` answer inferred from the documents (``field_caps_logs``). It deliberately
+does NOT compute the other metric aggregations (``sum``/``avg``):
 callers detect their absence and fall back to an exact scan (``stores/usage``). It is
 NOT a general ES emulator; it is a faithful stand-in for the structures this codebase
 actually issues.
@@ -168,6 +171,52 @@ class InMemoryESClient(BaseESClient):
 
     async def search_logs(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
         return self._evaluate(index, body)
+
+    # ----- Round 18: field capabilities of the log surface -----
+    def set_log_field_types(self, index: str, types: dict[str, Any]) -> None:
+        """Pin the mapping types of log fields for ``index`` (a test's stand-in for a
+        real mapping): ``{"source.ip": "ip", "user.name": ["text", "keyword"]}``. A
+        field listed here is reported with these types; every other field is inferred
+        from the documents (:meth:`field_caps_logs`)."""
+        pinned = self.__dict__.setdefault("_log_field_types", {})
+        pinned.setdefault(index, {}).update(
+            {path: ({t} if isinstance(t, str) else set(t)) for path, t in types.items()})
+
+    def log_identity(self) -> str:
+        token = self.__dict__.get("_identity_token")
+        if token is None:
+            token = self.__dict__["_identity_token"] = new_id()
+        return f"fake:{token}"
+
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None) -> dict[str, Any] | None:
+        """A ``_field_caps`` answer from the seeded documents: a pinned type
+        (:meth:`set_log_field_types`) wins; otherwise a value under a path ending ``.ip``
+        that parses as an address is ``ip``, a number ``long``, a boolean ``boolean``,
+        any other string ``keyword``. A field no matching document holds is absent.
+        ``self.field_caps_error`` (an exception) makes the read fail."""
+        error = self.__dict__.get("field_caps_error")
+        if error is not None:
+            raise error
+        self.__dict__["field_caps_calls"] = self.__dict__.get("field_caps_calls", 0) + 1
+        pinned_all: dict[str, dict[str, set[str]]] = self.__dict__.get("_log_field_types", {})
+        types: dict[str, set[str]] = {}
+        for name in self._matching_indices(index):
+            for path, kinds in (pinned_all.get(name) or {}).items():
+                types.setdefault(path, set()).update(kinds)
+            for src in self.docs[name].values():
+                for path, value in _flatten(src):
+                    if path in (pinned_all.get(name) or {}):
+                        continue
+                    types.setdefault(path, set()).add(_infer_type(path, value))
+        wanted = None if not fields or fields == ["*"] else set(fields)
+        out: dict[str, Any] = {}
+        for path, kinds in types.items():
+            if wanted is not None and path not in wanted:
+                continue
+            out[path] = {kind: {"type": kind, "searchable": True,
+                                "aggregatable": kind not in ("text", "match_only_text")}
+                         for kind in sorted(kinds)}
+        return {"indices": self._matching_indices(index), "fields": out}
 
     async def open_log_pit(self, index: str, keep_alive: str = "1m") -> str | None:
         # The in-memory store is deterministic for the duration of a synchronous
@@ -535,6 +584,40 @@ class InMemoryESClient(BaseESClient):
         return result
 
 
+def _flatten(src: Any, prefix: str = "") -> list[tuple[str, Any]]:
+    """Every leaf ``(dotted path, value)`` of a document (a list's items share its
+    path; a flattened dotted key is kept as it is)."""
+    out: list[tuple[str, Any]] = []
+    if isinstance(src, dict):
+        for key, value in src.items():
+            path = f"{prefix}{key}"
+            if isinstance(value, dict):
+                out.extend(_flatten(value, path + "."))
+            elif isinstance(value, list):
+                for item in value:
+                    if isinstance(item, dict):
+                        out.extend(_flatten(item, path + "."))
+                    elif item is not None:
+                        out.append((path, item))
+            elif value is not None:
+                out.append((path, value))
+    return out
+
+
+def _infer_type(path: str, value: Any) -> str:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "long" if isinstance(value, int) else "double"
+    if _is_ip_field(path):
+        try:
+            ipaddress.ip_address(str(value).strip())
+            return "ip"
+        except ValueError:
+            return "keyword"
+    return "keyword"
+
+
 def _project_source(src: Any, spec: Any) -> Any:
     """Elasticsearch ``_source`` filtering for a hit: a field list (or one field, or
     ``{"includes": [...], "excludes": [...]}``) returns only the matching fields
@@ -654,6 +737,13 @@ def _matches(
         return _matches_bool(query["bool"], doc_id, src, index)
     if "term" in query:
         (field, value), = query["term"].items()
+        insensitive = False
+        if isinstance(value, dict):
+            # The long form: ``{"value": ..., "case_insensitive": true}``.
+            insensitive = bool(value.get("case_insensitive", False))
+            value = value.get("value")
+        if insensitive:
+            return _term_match(src, field, value, index=index, insensitive=True)
         return _term_match(src, field, value, index=index)
     if "terms" in query:
         (field, values), = query["terms"].items()
@@ -757,13 +847,16 @@ def _matches_bool(
 
 
 def _term_match(
-    src: dict[str, Any], field: str, value: Any, *, index: str = ""
+    src: dict[str, Any], field: str, value: Any, *, index: str = "", insensitive: bool = False,
 ) -> bool:
     actual = index if field == "_index" else dotted_get(src, field)
     if actual is None:
         return False
     if _is_ip_field(field):
         return _ip_match(actual, value)
+    if insensitive:
+        wanted = str(value).lower()
+        return any(str(a).lower() == wanted for a in (actual if isinstance(actual, list) else [actual]))
     if isinstance(actual, list):
         return str(value) in {str(a) for a in actual}
     return str(actual) == str(value)
@@ -929,12 +1022,22 @@ def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str,
             out[name] = _composite(body, sources)
         elif "filters" in body:
             named = (body["filters"] or {}).get("filters") or {}
-            out[name] = {
-                "buckets": {
-                    key: {"doc_count": sum(1 for src in sources if _matches(query, "", src))}
-                    for key, query in named.items()
-                }
-            }
+            sub = body.get("aggs") or body.get("aggregations")
+            buckets: dict[str, Any] = {}
+            for key, query in named.items():
+                held = [src for src in sources if _matches(query, "", src)]
+                bucket: dict[str, Any] = {"doc_count": len(held)}
+                if sub:
+                    # Round 18: a sub-aggregation per bucket (the entity role timeline).
+                    bucket.update(_aggregate(sub, held))
+                buckets[key] = bucket
+            out[name] = {"buckets": buckets}
+        elif "min" in body or "max" in body:
+            # Round 18: the earliest / latest value (first and last seen).
+            op = "min" if "min" in body else "max"
+            field = body[op]["field"]
+            values = [v for v in (_to_comparable(dotted_get(src, field)) for src in sources) if v is not None]
+            out[name] = {"value": (min(values) if op == "min" else max(values)) if values else None}
     return out
 
 

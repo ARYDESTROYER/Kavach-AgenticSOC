@@ -1534,6 +1534,10 @@ async def unified_logs(
     rule: str | None = None,
     severity: str | None = None,
     severity_gte: str | None = None,
+    # Round 18 (LOGQ SPEC §2.2): one entity on every role field of its kind.
+    entity: str | None = Query(default=None, max_length=2048),
+    entity_kind: str | None = Query(default=None, max_length=16),
+    entity_role: str | None = Query(default=None, max_length=16),
     state: AppState = Depends(get_state),
     _=Depends(require_permission("sources", "read")),
 ) -> dict[str, Any]:
@@ -1595,9 +1599,19 @@ async def unified_logs(
     echoes nothing), and each per-source status carries ``exact``: ``false`` when that
     source could only be filtered after a bounded read, so its rows are "at least"
     these. A request with none of them is answered exactly as before, key for key. An
-    invalid value is a 400."""
+    invalid value is a 400.
+
+    Round 18 (LOGQ SPEC §2.2) adds ``entity`` with an optional ``entity_kind`` (``ip``,
+    ``user``, ``host``, ``domain``, ``hash``, ``url``; inferred for an IP, CIDR, hash or
+    URL) and ``entity_role`` (``any``, ``source``, ``destination``): the events where the
+    value appears in any role field of its kind (ECS ``source.ip``, ``destination.ip``,
+    ``related.ip`` and the like, the source's mapped field, its overlay), the exact
+    population the chat's "Open in Logs" names. Pull sources compile it with their field
+    capabilities; every other source matches it here. The echo then adds ``entity``,
+    ``entity_kind`` and ``entity_role``."""
     try:
-        log_filter = LogFilter.parse(rule=rule, severity=severity, severity_gte=severity_gte)
+        log_filter = LogFilter.parse(rule=rule, severity=severity, severity_gte=severity_gte,
+                                     entity=entity, entity_kind=entity_kind, entity_role=entity_role)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     limit = clamp_browse_limit(limit)  # hard cap (per source AND on the merge)

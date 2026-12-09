@@ -259,13 +259,20 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     ownedKeys: ['chat_agent'],
   },
   {
+    // Round 18 (UI/UX item 13): titled "Detection" until 0.2.1, beside "Detection & rules",
+    // which hid the auto-close policy (non-negotiable 3's operator control) behind a name
+    // that did not say so. The title names the section's first group too (Correlation:
+    // alerts to open a case, the window), so a person looking for it is not sent to the
+    // rule editor next door; it fits the 248px rail without truncating. The id stays
+    // `detection`, so every `#/settings?s=detection` link and anchor keeps working, and
+    // "detection" still finds it in search.
     id: 'detection',
     group: 'general',
-    title: 'Detection',
+    title: 'Correlation, risk, auto-close',
     blurb: 'Correlation, risk weights, asset criticality, escalation, auto-close and cross-source links.',
     help: 'How events become cases and how risky a case is. The close or escalate decision is always made by code against the auto-close policy here, and new detections use these settings once you save them.',
     icon: Workflow,
-    keywords: ['correlation', 'risk', 'weights', 'escalation', 'auto-close', 'autonomy', 'false positive', 'cross-source', 'entity', 'asset criticality', 'asset', 'cidr', 'crown jewel', 'auto-close review'],
+    keywords: ['detection', 'correlation', 'risk', 'weights', 'escalation', 'auto-close', 'autonomy', 'false positive', 'cross-source', 'entity', 'asset criticality', 'asset', 'cidr', 'crown jewel', 'auto-close review', 'close policy', 'decision policy'],
     // Both the legacy `fp_auto_close` scalar AND the live `auto_close` policy block are
     // owned here (Round-5 R1 moves the auto-close editor onto `prefs.auto_close`).
     // `asset_networks`/`asset_criticality` are owned here too (Round-6: the Asset
@@ -699,6 +706,16 @@ export type SectionId =
 export const SECTION_META_BY_ID: Record<string, SectionMeta> = Object.fromEntries(
   SETTINGS_SECTIONS_META.map((s) => [s.id, s]),
 );
+
+/**
+ * "Settings → <section title> → <group>": how Console copy points a person at a place in
+ * Settings (Round 18), built from the section's title here so a renamed section renames
+ * every pointer to it (a hard-coded "under Detection" outlived the rename of that section).
+ */
+export function settingsPathText(sectionId: SectionId, group?: string): string {
+  const title = SECTION_META_BY_ID[sectionId]?.title ?? sectionId;
+  return ['Settings', title, ...(group ? [group] : [])].join(' → ');
+}
 
 /** Grouped, rail-ordered META view. */
 export interface SectionGroupMeta {

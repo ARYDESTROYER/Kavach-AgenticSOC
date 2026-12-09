@@ -448,6 +448,32 @@
     font-size: clamp(1.5rem, 1.15rem + 1.6vw, 2.125rem);
     line-height: 1.12;
   }
+
+  /* ------------------------------------------------------------------------ *
+   * The highlighted menu row (Round 18, `menuHighlight` in lib/ui-recipes.ts).
+   *
+   * The `bg-accent` wash alone is 1.27:1 against the popover in light and 1.09:1 in
+   * dark, which likely fails WCAG 1.4.11 focus indicator contrast. The highlighted row
+   * of a menu, a select list and the command palette also carries a 2px leading rule in
+   * `--ring`: 3.72:1 on the wash and 4.74:1 on the popover in light, 6.52:1 and 7.14:1
+   * in dark (gate-contrast.mjs, bar 7). Radix marks the row `data-highlighted`, cmdk
+   * `data-selected="true"`; keyboard and pointer look the same, as the wash always did.
+   * The rule is a BORDER on a zero-width `::before` that only exists while the row is
+   * highlighted, so forced colours (which drop the wash) keep it and a resting row
+   * draws nothing. The host row is `relative`. A CSS class rather than utilities so the
+   * entry chunk carries one short name instead of the selector strings.
+   * ------------------------------------------------------------------------ */
+  .menu-highlight[data-highlighted]::before,
+  .menu-highlight[data-selected='true']::before {
+    content: '';
+    position: absolute;
+    inset-block: 0.375rem;
+    left: 0;
+    width: 0;
+    border-left: 2px solid hsl(var(--ring));
+    border-radius: 9999px;
+    pointer-events: none;
+  }
 }
 
 @layer utilities {
@@ -1910,5 +1936,44 @@ select:-webkit-autofill:focus {
   }
   #socMain [data-testid='latest-cases'] {
     break-inside: avoid;
+  }
+}
+
+/* ---- Round 18: the case Summary's graphics under forced colours ----------------------
+   Forced colours (Windows High Contrast) paint every background colour as Canvas and drop
+   gradients and box shadows, so the Summary's fills (the gate meter, the risk parts, the
+   SLA clocks, the event ticks, the runbook cells done, the tactic strip) and its hatches
+   would vanish, and a done runbook cell would read as an empty one. Each drawn part carries
+   a marker (`summary/parts.tsx`): a fill keeps a system colour (CanvasText, Highlight for
+   the accent, GrayText for a rail), a hatch keeps its stripes in a system colour, and a
+   part's inset separator is Canvas. Text inside a marked part (a threshold tick's label)
+   goes back to the system's own colours. A track draws a real outline there (`TRACK`). */
+@media (forced-colors: active) {
+  [data-summary-fill] {
+    forced-color-adjust: none;
+    background-color: CanvasText !important;
+    background-image: none !important;
+    border-color: Canvas !important;
+  }
+  [data-summary-fill='accent'] {
+    background-color: Highlight !important;
+  }
+  [data-summary-fill='muted'] {
+    background-color: GrayText !important;
+  }
+  [data-summary-fill] > :not([data-summary-fill]) {
+    forced-color-adjust: auto;
+  }
+  [data-summary-sep] {
+    box-shadow: inset 2px 0 0 Canvas !important;
+  }
+  [data-summary-hatch] {
+    forced-color-adjust: none;
+    background-color: Canvas !important;
+    border-color: CanvasText !important;
+    background-image: repeating-linear-gradient(135deg, GrayText 0 1.5px, transparent 1.5px 5px) !important;
+  }
+  [data-summary-hatch='critical'] {
+    background-image: repeating-linear-gradient(135deg, CanvasText 0 3px, transparent 3px 6px) !important;
   }
 }

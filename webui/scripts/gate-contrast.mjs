@@ -57,6 +57,12 @@
  *      the panel's selected wash is 4.2:1 in light. So a selected surface raises its muted
  *      text to the foreground ink (the selected runbook phase tab's caption, the pressed
  *      KPI tile), and the foreground is measured on both selected fills ≥ 4.5:1.
+ *   7. THE HIGHLIGHTED MENU ROW (Round 18). The keyboard (or pointer) highlight in a menu,
+ *      a select list and the command palette was the `--accent` wash alone, 1.27:1 against
+ *      the popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11 focus
+ *      indicator contrast. The highlighted row now carries a 2px leading rule in `--ring`
+ *      (`menuHighlight` in lib/ui-recipes.ts), measured ≥ 3:1 against both colours it
+ *      touches: the row's wash and the popover beside it.
  *
  * Usage:  node scripts/gate-contrast.mjs   (exit 0 = pass, 1 = fail)
  * Library: `checkContrast()` returns { ok, results[] } for the Vitest wiring.
@@ -144,6 +150,32 @@ export const PANEL_SEPARATION = 1.08;
  * re-points (`--info-text` becomes `--panel-info-text` inside `.surface-panel`).
  */
 export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
+/**
+ * Round 18: every fill the case Summary's graphics use as a cue on the panel, each at 3:1
+ * (WCAG 1.4.11): the confidence and a home tactic (`--primary`), a runbook step done and a
+ * met clock (`--success`), a missed due time, the overdue stretch and critical event ticks
+ * (`--critical`), high, low and info event ticks, a suspicious reputation and the
+ * false-positive share of the related mix (`--high`, `--low`, `--info`), the five risk
+ * factors (`--chart-1` to `--chart-4`, `--chart-7`), and the panel text steps the Summary
+ * draws where the light theme's own fill is under 3:1: medium event ticks and a low
+ * reputation (`--panel-medium-text`), a clock due soon and the needs-human share of the
+ * related mix (`--panel-warning-text`).
+ */
+export const SUMMARY_FILL_AXES = [
+  'primary',
+  'success',
+  'critical',
+  'high',
+  'low',
+  'info',
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-7',
+  'panel-medium-text',
+  'panel-warning-text',
+];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
@@ -176,6 +208,15 @@ export const SIGN_IN_NON_TEXT_AXES = [
  * card or badge behind it. Each text token they use is measured there (AA normal text).
  */
 export const SHEET_TEXT_AXES = ['--foreground', '--muted-foreground', '--warning-text'];
+
+/**
+ * Bar 7: the highlighted row's leading rule (`menuHighlight`) against the two colours it
+ * touches, the highlighted row's wash (`--accent`) and the popover (WCAG 1.4.11, 3:1).
+ */
+export const MENU_HIGHLIGHT_AXES = [
+  { name: 'ring on accent (highlighted menu row rule)', fg: '--ring', bg: '--accent' },
+  { name: 'ring on popover (highlighted menu row rule)', fg: '--ring', bg: '--popover' },
+];
 
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
@@ -312,6 +353,16 @@ export function checkContrast() {
     const structural = resolveTokenRgb('--panel-border-strong', map);
     push(results, theme, 'panel-border-strong (input) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
     push(results, theme, 'panel-border-strong (edge) on canvas', 'panel-nontext', AA_NONTEXT, structural, canvas);
+    // Round 18: the case Summary's graphics. Every track (the gate meter, the risk bar, the
+    // SLA clocks, the case clock, the Scope bars) is the muted fill with a 1px structural
+    // outline, and a runbook step not yet done is that outline alone, so the outline that
+    // bounds the object reads at 3:1 against the panel around it (WCAG 1.4.11; the muted
+    // fill inside is part of the object, never its only edge). The chain's unlit rail is
+    // the same structural step, filled.
+    push(results, theme, 'panel-border-strong (Summary track outline) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
+    for (const axis of SUMMARY_FILL_AXES) {
+      push(results, theme, `${axis} fill (Summary graphic) on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(`--${axis}`, map), panel);
+    }
     const separations = [
       ['panel vs canvas', PANEL_SEPARATION, panel, canvas],
       ['panel vs background (case pane)', PANEL_SEPARATION, panel, resolveTokenRgb('--background', map)],
@@ -370,6 +421,10 @@ export function checkContrast() {
           resolveTokenRgb(fill, map),
         );
       }
+    }
+    // Bar 7: the highlighted menu row's leading rule.
+    for (const { name, fg, bg } of MENU_HIGHLIGHT_AXES) {
+      push(results, theme, name, 'menu-highlight', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
     }
   }
   return { ok: results.every((r) => r.pass), results };

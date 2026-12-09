@@ -14,6 +14,8 @@ import CaseManager, {
   paneShortcutLabel,
   paneShortcuts,
   responsiveQueueWidth,
+  sharedCaseNumberPrefix,
+  splitCaseNumber,
 } from '../CaseManager';
 import { listPickableUsers } from '../CaseDetail.api';
 
@@ -59,8 +61,10 @@ const mocks = vi.hoisted(() => ({
   queueNotice: false,
   chatActivity: {} as Record<string, { status: 'running' | 'needs_input' | 'unread' | 'failed'; text: string }>,
   riskExplain: [] as Array<Record<string, unknown>>,
-  // Media queries the queue reads: the xl split and a coarse (touch) pointer.
-  media: { split: false, coarse: false },
+  // Media queries the queue reads: the xl split and a coarse (touch) pointer. The tests
+  // run in the desktop split unless they say otherwise (Round 18: below xl no case opens
+  // on arrival, so a test about a narrow window sets `split` false and opens its case).
+  media: { split: true, coarse: false },
 }));
 
 vi.mock('@/soc/investigations/useAiRun', () => ({
@@ -391,7 +395,7 @@ describe('CaseManager', () => {
     mocks.queueNotice = false;
     mocks.chatActivity = {};
     mocks.riskExplain = [];
-    mocks.media = { split: false, coarse: false };
+    mocks.media = { split: true, coarse: false };
     mocks.username = 'analyst.one';
     mocks.demoActive = false;
     mocks.permissions = new Set([
@@ -574,7 +578,8 @@ describe('CaseManager', () => {
     expect(within(critical).getByTestId('case-queue-severity')).toHaveTextContent('Critical');
     expect(within(critical).getByTestId('case-queue-severity')).toHaveClass('text-critical-text');
     expect(within(critical).getByText('Risk 92')).toBeInTheDocument();
-    expect(within(critical).getByText('CASE-2026-0092')).toHaveClass('font-mono');
+    expect(within(critical).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0092$/);
+    expect(within(critical).getByTestId('case-queue-id')).toHaveClass('font-mono');
     expect(within(critical).getByTestId('case-queue-status')).toHaveTextContent(/^Investigating$/);
     expect(within(critical).getByTestId('case-queue-status').querySelector('svg')).not.toBeNull();
     // The entity is not in this title: it stays in the row's accessible name, off the row.
@@ -587,7 +592,7 @@ describe('CaseManager', () => {
     const high = rows.find((row) => within(row).queryByText('Multiple failed logins')) as HTMLElement;
     expect(within(high).getByTestId('case-queue-severity')).toHaveTextContent('High');
     expect(within(high).getByText('Risk 68')).toBeInTheDocument();
-    expect(within(high).getByText('CASE-2026-0091')).toBeInTheDocument();
+    expect(within(high).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0091$/);
     expect(within(high).getByTestId('case-queue-status')).toHaveTextContent(
       /^Open · awaiting analyst$/,
     );
@@ -627,7 +632,7 @@ describe('CaseManager', () => {
     await screen.findByText('user:pnair impossible travel');
     const row = screen.getAllByTestId('case-queue-row')[0];
     expect(within(row).queryByText('User pnair')).not.toBeInTheDocument();
-    expect(within(row).getByText('CASE-2026-0100')).toBeInTheDocument();
+    expect(within(row).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0100$/);
     // Medium is reinforced by a dashed (gradient) rail, not a solid one.
     expect(within(row).getByTestId('case-queue-severity-rail').className).toMatch(
       /repeating-linear-gradient/,
@@ -958,6 +963,90 @@ describe('CaseManager', () => {
     const outcome = within(row).getByTestId('case-queue-outcome');
     expect(within(outcome).getByTestId('ai-run-mark-words').className).not.toMatch(/\bhidden\b/);
     expect(within(outcome).getByTestId('case-outcome')).toHaveClass('hidden', '@[30rem]/queue:inline-flex');
+  });
+
+  // Round 18 (UI/UX item 10): the status truncated on almost every row at the 340px
+  // default queue, because the case number never gave way. The status now comes before the
+  // number, and the number's prefix gives way below a 26rem queue (the sequence never does).
+  it('puts the status before the case number, whose prefix gives way below a 26rem queue', async () => {
+    render(<CaseManager />);
+    await screen.findByText('Suspicious S3 bucket exfiltration');
+    const row = document.querySelector(`[data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement;
+    const meta = within(row).getByTestId('case-queue-meta');
+    const status = within(meta).getByTestId('case-queue-status');
+    const id = within(meta).getByTestId('case-queue-id');
+    // Document order: severity, risk, status, number, owner.
+    expect(status.compareDocumentPosition(id) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(meta).getByTestId('case-queue-severity').compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The number: the full value as text and title, the prefix shown from 26rem only.
+    expect(id).toHaveTextContent(/^CASE-2026-0092$/);
+    expect(id).toHaveAttribute('title', 'CASE-2026-0092');
+    expect(id).toHaveClass('shrink-0', 'whitespace-nowrap');
+    const prefix = within(id).getByTestId('case-queue-id-prefix');
+    expect(prefix).toHaveTextContent(/^CASE-2026-$/);
+    expect(prefix).toHaveClass('hidden', '@[26rem]/queue:inline');
+    // The row's accessible name keeps the whole number.
+    expect(within(row).getAllByRole('button')[0].getAttribute('aria-label')).toContain('CASE-2026-0092');
+  });
+
+  it('splits a case number into the prefix that may give way and the sequence that never does', () => {
+    expect(splitCaseNumber('CASE-000046')).toEqual({ prefix: 'CASE-', sequence: '000046' });
+    expect(splitCaseNumber('CASE-2026-0091')).toEqual({ prefix: 'CASE-2026-', sequence: '0091' });
+    expect(splitCaseNumber('INC#42')).toEqual({ prefix: 'INC#', sequence: '42' });
+    // Nothing to split: all digits, no trailing digits.
+    expect(splitCaseNumber('000046')).toBeNull();
+    expect(splitCaseNumber('SOC-ALPHA')).toBeNull();
+  });
+
+  it('hides a number prefix only when every numbered row shares it, so the digits left still tell rows apart', () => {
+    // The default template, and a year template within one year: one shared prefix.
+    expect(sharedCaseNumberPrefix(['CASE-000046', 'CASE-000047', 'CASE-000101'])).toBe('CASE-');
+    expect(sharedCaseNumberPrefix(['CASE-2026-0091', 'CASE-2026-0092'])).toBe('CASE-2026-');
+    // A row without a number (its internal id) is not counted.
+    expect(sharedCaseNumberPrefix(['CASE-000046', '', '  ', 'CASE-000047'])).toBe('CASE-');
+    // A date field after the sequence ("{prefix}-{seq:05d}-{yy}"): the trailing digits are
+    // the year, the same on every row, so the numbers stay whole.
+    expect(sharedCaseNumberPrefix(['CASE-00046-26', 'CASE-00047-26'])).toBeNull();
+    // A yearly reset ("{prefix}-{year}-{seq:04d}"): the same sequence in two years.
+    expect(sharedCaseNumberPrefix(['CASE-2025-0046', 'CASE-2026-0046'])).toBeNull();
+    // A changed prefix starts a new sequence: "0046" twice.
+    expect(sharedCaseNumberPrefix(['CASE-0046', 'INC-0046'])).toBeNull();
+    // A number that does not split beside ones that do ("000046" and "CASE-000046").
+    expect(sharedCaseNumberPrefix(['000046', 'CASE-000046'])).toBeNull();
+    expect(sharedCaseNumberPrefix(['CASE-ALPHA', 'CASE-000046'])).toBeNull();
+    // One numbered row says nothing about what its trailing digits are.
+    expect(sharedCaseNumberPrefix(['CASE-00046-26'])).toBeNull();
+    expect(sharedCaseNumberPrefix(['CASE-000046', ''])).toBeNull();
+    expect(sharedCaseNumberPrefix([])).toBeNull();
+  });
+
+  it('keeps every number whole when the numbers in the queue do not share a prefix (a date after the sequence)', async () => {
+    const dated = [
+      { ...OPEN_CRITICAL, case_number: 'CASE-00046-26' },
+      { ...OPEN_HIGH, case_number: 'CASE-00047-26' },
+    ] as Case[];
+    mocks.listCases.mockImplementation(serve(dated));
+    render(<CaseManager />);
+    await screen.findByText('Suspicious S3 bucket exfiltration');
+    for (const item of dated) {
+      const row = document.querySelector(`[data-case-id="${item.case_id}"]`) as HTMLElement;
+      const id = within(row).getByTestId('case-queue-id');
+      // No prefix that gives way: the whole number is the text, not "26".
+      expect(within(id).queryByTestId('case-queue-id-prefix')).toBeNull();
+      expect(id).toHaveTextContent(new RegExp(`^${item.case_number}$`));
+      expect(id).toHaveAttribute('title', item.case_number);
+    }
+  });
+
+  it('keeps an internal id (a case without a number) whole: no prefix to hide', async () => {
+    const unnumbered: Case = { ...OPEN_CRITICAL, case_number: '' } as Case;
+    mocks.listCases.mockImplementation(serve([unnumbered, OPEN_HIGH]));
+    render(<CaseManager />);
+    await screen.findByText('Suspicious S3 bucket exfiltration');
+    const row = document.querySelector(`[data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement;
+    const id = within(row).getByTestId('case-queue-id');
+    expect(within(id).queryByTestId('case-queue-id-prefix')).toBeNull();
+    expect(id).toHaveAttribute('title', OPEN_CRITICAL.case_id);
   });
 
   it('gives a cut status word its whole value on hover, in either density (XFCM)', async () => {
@@ -1653,6 +1742,7 @@ describe('CaseManager', () => {
   });
 
   it('Close & next below xl (queue hidden): lands on the next case title, never a hidden row', async () => {
+    mocks.media.split = false;
     render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
     await screen.findByText('1 of 2 active · 2 loaded');
     // Below xl the detail replaces the queue (`hidden xl:flex`). jsdom applies no
@@ -1678,8 +1768,52 @@ describe('CaseManager', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it('J below xl opens the next case and focuses its title, not the hidden queue', async () => {
+  // Round 18 (UI/UX item 4): below xl the case REPLACES the queue, so nothing opens on
+  // arrival there; the queue is the first screen until the person picks a case.
+  it('below xl lands on the queue: no case opens on arrival until one is chosen', async () => {
+    mocks.media.split = false;
     render(<CaseManager />);
+    await screen.findByText('2 active · 2 loaded');
+    // Give the arrival effect every chance to run: still no case.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('embedded-case-detail')).toBeNull();
+    expect(mocks.getCase).not.toHaveBeenCalled();
+    // The queue is not hidden behind a case.
+    expect(screen.getByRole('complementary', { name: 'Case queue' })).not.toHaveClass('hidden');
+    const firstRow = within(
+      document.querySelector(`[data-queue-row][data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement,
+    ).getAllByRole('button')[0];
+    fireEvent.click(firstRow);
+    await waitFor(() =>
+      expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_CRITICAL.case_id),
+    );
+  });
+
+  it('below xl a link that names a case still opens it', async () => {
+    mocks.media.split = false;
+    render(<CaseManager initialCaseId={OPEN_HIGH.case_id} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_HIGH.case_id),
+    );
+  });
+
+  it('a window widened to the split opens the first case, as the split always did', async () => {
+    mocks.media.split = false;
+    const { rerender } = render(<CaseManager />);
+    await screen.findByText('2 active · 2 loaded');
+    expect(screen.queryByTestId('embedded-case-detail')).toBeNull();
+    mocks.media.split = true;
+    rerender(<CaseManager />);
+    await waitFor(() =>
+      expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', OPEN_CRITICAL.case_id),
+    );
+  });
+
+  it('J below xl opens the next case and focuses its title, not the hidden queue', async () => {
+    mocks.media.split = false;
+    render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
     await screen.findByTestId('embedded-case-detail');
     const first = within(
       document.querySelector(`[data-queue-row][data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement,
@@ -2294,6 +2428,29 @@ describe('CaseManager', () => {
       }
     });
 
+    // Round 18 (UI/UX item 25): "Select all visible cases" was a 16x16 target, and the row
+    // checkboxes' 4px pseudo-element (measured from the 14px padding box) made 22px. Both
+    // now get 6px around the padding box, 26px (10px, 34px, the band's height, for the
+    // select-all on a touch screen), and the box keeps its look.
+    it('gives "Select all visible cases" and the row checkboxes a target of at least 24px', async () => {
+      const { unmount } = render(<CaseManager />);
+      await screen.findByTestId('embedded-case-detail');
+      const fine = screen.getByRole('checkbox', { name: 'Select all visible cases' });
+      expect(fine).toHaveClass('relative', 'before:absolute', 'before:-inset-1.5', 'h-4', 'w-4');
+      for (const row of screen.getAllByTestId('case-queue-row')) {
+        const box = within(row).getByRole('checkbox');
+        expect(box).toHaveClass('before:absolute', 'before:-inset-1.5');
+        expect(box).not.toHaveClass('before:-inset-1');
+      }
+      unmount();
+      mocks.media.coarse = true;
+      render(<CaseManager />);
+      await screen.findByTestId('embedded-case-detail');
+      const coarse = screen.getByRole('checkbox', { name: 'Select all visible cases' });
+      expect(coarse).toHaveClass('relative', 'before:absolute', 'before:-inset-2.5');
+      expect(coarse).not.toHaveClass('before:-inset-1.5');
+    });
+
     it('gives a role with no bulk action the severity glyph only, in the same 40px slot', async () => {
       mocks.permissions = new Set(['cases:read']);
       render(<CaseManager />);
@@ -2513,9 +2670,10 @@ describe('CaseManager', () => {
     });
 
     it('keeps a saved fold for the split only: below xl the queue shows in full and [ does nothing', async () => {
+      mocks.media.split = false;
       window.localStorage.setItem('soc.caseManager.queueCollapsed', '1');
       const { unmount } = render(<CaseManager />);
-      await screen.findByTestId('embedded-case-detail');
+      await screen.findByText('2 active · 2 loaded');
       expect(screen.queryByTestId('case-queue-strip')).toBeNull();
       expect(screen.getByTestId('case-queue-content')).not.toHaveClass('hidden');
       fireEvent.keyDown(document.body, { key: '[' });
@@ -2602,7 +2760,8 @@ describe('CaseManager', () => {
     });
 
     it("keeps one Back below xl: the case header's, never a back bar of its own (WP16)", async () => {
-      render(<CaseManager />);
+      mocks.media.split = false;
+      render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
       await screen.findByTestId('embedded-case-detail');
       // The case header's Back (marked `data-case-header-back`, WP03) is the one back path
       // in every browser, so a phone shows one Back and the case starts 40px higher.
@@ -2747,7 +2906,11 @@ describe('CaseManager', () => {
       mocks.routeOpts = { review: 'pending' } as never;
       render(<CaseManager />);
       expect(await screen.findByText('No reviews waiting')).toBeInTheDocument();
-      expect(await screen.findByText('Auto-close review is off. Turn it on in Settings, under Detection.')).toBeInTheDocument();
+      // It names the Settings section by its current title (it said "under Detection" after
+      // that section was renamed, beside the rule editor's "Detection & rules").
+      expect(
+        await screen.findByText('Auto-close review is off. Turn it on in Settings → Correlation, risk, auto-close → Auto-close review.'),
+      ).toBeInTheDocument();
       // The footer still leads to the completed reviews.
       await user.click(screen.getByRole('button', { name: 'Show completed reviews' }));
       expect(await screen.findByText('Reviewed backup job')).toBeInTheDocument();

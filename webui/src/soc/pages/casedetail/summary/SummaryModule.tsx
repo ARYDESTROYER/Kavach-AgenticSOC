@@ -4,14 +4,15 @@
  * every module has the same frame and the Summary reads as one calm surface.
  *
  * The title row carries at most one provenance tag (who produced what the module shows),
- * a quiet link to the tab that holds the whole of it, and at most one action. No card, no
+ * one link to the tab that holds the whole of it (the Console's one panel link grammar,
+ * `PanelLink`, Round 18), and at most one action. No card, no
  * border, no resting shadow, no icon chip, no tracked capitals (the console grammar).
  * Titles are Console words; the body renders case data as text nodes (#9).
  */
 import * as React from 'react';
-import { ArrowRight } from 'lucide-react';
 
 import { Panel } from '@/design-system';
+import { PanelLink } from '@/design-system/panel-link';
 import { cn } from '@/lib/cn';
 import type { Provenance } from '@/lib/types';
 
@@ -26,7 +27,7 @@ export interface SummaryModuleProps {
   provenance?: Provenance | null;
   /** Muted words on the title's baseline. */
   caption?: React.ReactNode;
-  /** The quiet link to the tab that holds the whole of it ({@link SummaryLink}). */
+  /** The link to the tab that holds the whole of it ({@link SummaryLink}). */
   link?: React.ReactNode;
   /** One control on the right of the title row. */
   action?: React.ReactNode;
@@ -76,14 +77,15 @@ export function SummaryModule({ id, title, provenance, caption, link, action, cl
 /**
  * The quiet in-module link (muted text, the foreground on hover, a 24px hit target, WCAG
  * 2.5.8): the "+N more" rows, the related cases and the sheet links at a module's foot.
- * The title row's links are {@link SummaryLink}, which adds the arrow.
+ * The title row's links are {@link SummaryLink}, the panel link with its arrow.
  */
 export const QUIET_LINK =
   'inline-flex min-h-6 items-center rounded-sm py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
- * A module's quiet link: muted text with a trailing arrow that turns to the foreground on
- * hover, a 24px hit target (WCAG 2.5.8) and the shortcut of the tab it opens.
+ * A module's title-row link: the Console's panel link (`PanelLink`: 14px medium primary
+ * text, underlined on hover, a decorative trailing arrow, a 24px hit target, WCAG 2.5.8),
+ * with the shortcut of the tab it opens. Nothing renders without an action.
  */
 export function SummaryLink({
   onClick,
@@ -98,15 +100,8 @@ export function SummaryLink({
 }) {
   if (!onClick) return null;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-keyshortcuts={shortcut}
-      data-testid={testId}
-      className="inline-flex min-h-6 items-center gap-1 rounded-sm py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
+    <PanelLink onClick={onClick} aria-keyshortcuts={shortcut} data-testid={testId}>
       {children}
-      <ArrowRight className="size-3" aria-hidden />
-    </button>
+    </PanelLink>
   );
 }

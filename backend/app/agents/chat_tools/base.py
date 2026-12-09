@@ -102,8 +102,10 @@ ARTIFACT_DATA_SHAPES: dict[str, dict[str, tuple[str, ...]]] = {
     "funnel": {"required": ("stages", "values", "unit"), "optional": ()},
     # items = blocks KpiItem dicts (key, label, value, unit, ...).
     "kpis": {"required": ("items",), "optional": ()},
-    # columns = blocks TableColumn dicts; rows = positional cell arrays.
-    "table": {"required": ("columns", "rows"), "optional": ("sort",)},
+    # columns = blocks TableColumn dicts; rows = positional cell arrays. Round 18:
+    # ``event_refs`` aligned with ``rows`` (``{source_id, index?, id}`` or null), the
+    # analyst's "View event" (``GET /api/logs/event``); never sent to a model.
+    "table": {"required": ("columns", "rows"), "optional": ("sort", "event_refs")},
     # y-major cells[len(y)][len(x)].
     "heatmap": {"required": ("x", "y", "cells", "unit"), "optional": ("x_label", "y_label")},
     "case_list": {"required": ("items",), "optional": ()},
@@ -112,7 +114,10 @@ ARTIFACT_DATA_SHAPES: dict[str, dict[str, tuple[str, ...]]] = {
     "entity": {"required": ("entity",), "optional": ("risk", "verdict", "facts", "reputation", "counts", "related_cases", "first_seen", "last_seen")},
     "mitre": {"required": ("techniques",), "optional": ()},
     "guide": {"required": ("links",), "optional": ("steps",)},
-    "query": {"required": ("language", "query"), "optional": ("source_name", "hits")},
+    # Round 18 (LOGQ SPEC §6): ``dsl`` is the native request body as JSON text (the
+    # Query DSL an analyst copies), ``source_id`` the source that ran it (a fan-out
+    # emits one query artifact per source that answered).
+    "query": {"required": ("language", "query"), "optional": ("source_name", "hits", "dsl", "source_id")},
     # Round 12 (P0-6): periods = [{label, in_progress?}] chronological (the last is the
     # subject period, the one before it the baseline); rows = [{key, label, unit,
     # values[per period], delta, delta_pct, new, small_sample, good_direction}], deltas
@@ -208,6 +213,10 @@ class ToolOutcome:
     # notice does not tell the analyst to ask for a permission; anything else
     # (``None``/``grant``) is a missing grant.
     refusal: Literal["grant", "policy"] | None = None
+    # Round 18 (LOGQ SPEC §7): each source a log tool read, for the audit (one
+    # ``ES_QUERY`` row per read): ``{"source_id", "source_name", "query", "language",
+    # "hits", "exact"}``. Never sent to the model.
+    reads: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.ok and self.status == "ok":

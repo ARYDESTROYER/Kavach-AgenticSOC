@@ -98,16 +98,24 @@ Manager is already open, it opens the case and keeps the tab you are on (the Sum
 when no case was open).
 
 Each row has two lines: the title and its age, then the severity, the risk ("Risk 72"),
-the case number, and the status of an open case or the outcome of one that ended (never
-both), with the owner's initial at the end. A small severity mark leads the row. For a
+the status of an open case or the outcome of one that ended (never both), and the case
+number, with the owner's initial at the end. In a queue narrower than about 416 px the
+case number shows its sequence only ("000046"), so the status keeps its whole word; the
+full number is in the row's hover title and on the case header. The shorter form is used
+only when every case number in the queue starts the same way ("CASE-"); when your case
+number template puts a date after the sequence, or the numbers in the queue start
+differently, each row keeps its whole number. A small severity mark leads the row. For a
 role that may do bulk work it turns into the row's checkbox when you point at or focus
 the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
 on a touch screen. The runbook's progress is on the case's Response tab, and its next
-step is in the Summary's **Next step** module.
+step is on the Summary's **Response** module.
 Selecting a row opens the case in the workspace without leaving the queue, and switching
 cases never blanks the pane: the new case shows at once from its row and fills in as the
-full record arrives. On a narrow viewport, the queue is the complete first screen and
-the case workspace opens after selection. With no case open, the case pane says **No case
+full record arrives. In a window wide enough for the split (1280 px and wider) the newest
+case opens on arrival. In a narrower window, a phone included, the queue is the complete
+first screen: no case opens until you choose one (a link that names a case still opens
+it), and the case workspace then replaces the queue, with **Back** to return. With no case
+open, the case pane says **No case
 open** and offers up to three counted shortcuts into the queue, such as "4 critical
 cases", "2 cases awaiting an analyst" or "1 review waiting".
 
@@ -238,7 +246,8 @@ runs them. A restart forgets them, and another backend replica cannot see them (
 ## Read the workspace
 
 The case header stays in view while you scroll, and it is the same height for every
-case. Its first line holds the title (one line; the full title is on hover), one primary
+case. Its first line holds the title (one line, or up to two on a phone-width pane; the
+full title is on hover), one primary
 action chosen for the case's state, **Take action**, **Ask AI**, **More options** and
 **Case facts**, which shows or hides the case facts:
 
@@ -263,9 +272,10 @@ picked for review shows a review chip in its header and a note at the top of the
 ("Picked for auto-close review. Classify it yourself, then compare with the
 AI.") with **Start review** as its primary action. Both open the review in a side sheet;
 the case stays readable beside it, and recording the review never changes the case
-unless you reopen it. In a narrow pane the primary action and **Take action** show as
-icons and **Ask AI** hides; **Ask about this case** in **Take action** opens the same
-chat.
+unless you reopen it. In a narrow pane (a phone) the primary action keeps a short word
+("Close", "Acknowledge", "Resolve", "Reopen"), **Take action** shows as an icon and also
+holds **Copy link** and **Open in new tab**, so the header has one menu: **More options**
+and **Ask AI** hide, and **Ask about this case** in **Take action** opens the same chat.
 
 The second line of the header holds the facts every tab needs, on one line at every
 width: the case number with a copy button, the severity, the status of an open case or
@@ -273,8 +283,8 @@ the outcome of one that ended, the risk, the AI verdict, the owner (select to re
 or **Assign to me**; this is the one place to change it), the SLA while the case is
 open, and the review chip on a case waiting for its auto-close review. In a narrow pane
 the later items hide first and the owner always stays; a hidden SLA is still in the case
-facts' **Signal** section. On a short line the owner's name is shortened first, then the
-AI verdict's words, then the start of a long case number; the status words stay whole
+facts' **Signal** section. On a short line the owner's name gives way first, whole (the
+owner's initial stays, with the name on hover), then the AI verdict's words, then the start of a long case number; the status words stay whole
 until the others have given way. A long case number keeps its last six characters and
 shows the whole number when you point at it. The tabs sit under it. When they do not
 all fit (on a phone), the tab row scrolls sideways, fades at an edge that has more tabs
@@ -296,11 +306,11 @@ folding open or closed and remembered in this browser:
 
 - **Outcome**: the outcome of record (the analyst's classification, with who classified
   it and when, or **Not classified yet** while nobody has), the AI verdict and confidence (read against the auto-close bar for its
-  verdict while the case is open; once it ended, the Summary's Decision names the bar
+  verdict while the case is open; once it ended, the Summary's decision explainer names the bar
   it was decided against), how they relate,
   who decided, the objection window and, on a case the AI agent closed, its auto-close
   review (who reviewed it and when, or that the review expired);
-- **Signal**: the risk score (its recorded factors behind **Show risk factors**), the
+- **Signal**: the risk score (its recorded factors are drawn on the Summary), the
   severity and whether the source reported it, the priority, impact and urgency, and the
   SLA;
 - **Times**: every lifecycle clock, including when the case closed;
@@ -321,8 +331,8 @@ offer **Ask AI**, which opens a Workspace chat about that value (see
 
 | Tab | Key | Purpose |
 | --- | --- | --- |
-| Summary | Alt+1 | The case at a glance, in the manner of an incident overview: a review note on a case waiting for its auto-close review and an investigation error, when present, then modules on calm panels, most with one quiet link to the tab or section that holds all of it. **AI summary** (AI) leads, the page's one headline: the model's own reading in at most three sentences, and the **Recommended action** while the case is open, beside the reading on a wide pane (a case the AI has not assessed says so, untagged, with its system summary; a queued or running AI investigation adds one line and says the reading is from the last completed run). **Next step** (on an open case with a runbook) names the runbook's next required step, its phase and number, with **Open step**, beside the AI summary on a wide pane. **Decision** (Code, or tagged Analyst when a person settled the case; named **Analyst policy** when an operator's declared-benign policy closed it) gives the decision line, who settled the case and how in plain words ("Sent to an analyst by the case policy.", "Closed automatically by the case policy.", or a person's own close, "Closed by meera.pillai.", with what the policy did before it under it), the auto-close reading, both explained on hover, and the authority sentence; **View record** opens the **Decision record** beside the case, with the policy inputs word for word and the automation applied after the decision. **Detection** (SIEM) says how the detection fired ("Every occurrence is investigated · severity 90"), the primary entity with its scope, **Copy** and **Ask AI** (select **Entity** to open Entities on Evidence), and the events with their first and last times. **Context**, when the case has any, lists up to four MITRE ATT&CK techniques with their tactics (tagged AI, "+N more" opens Threat context) and the related cases (tagged Code). **Timeline** tells the case in at most five rows, oldest first, in UTC: the first event, the case opening, then the history, with events that arrived together in one row, a decision in the Decision's words, the newest thing a person did always shown, and "N more in Activity" where rows were left out; when an AI run decided again after a person closed or resolved the case and it is open again, that row adds "The AI investigation then replaced the close." **How this case was built** opens the six-stage input-to-decision story beside the case (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses). The modules sit in one column on a narrow pane, two from a pane about 36rem wide and three from about 64rem |
-| Evidence | Alt+2 | What the sources said: **What happened** (why the detection fired and the source evidence, shown as untrusted data), **Entities** (the primary entity with its scope, type and enrichment, to copy or ask about), **Threat context** (IOC reputation, MITRE ATT&CK mapping, and the redacted persisted alert → correlation cluster → opened case explanation), then the related cases (grouped across sources, never merged), the signature's anomaly baseline when it has one, and the case's raw events (see [Every record of a case](#every-record-of-a-case)) |
+| Summary | Alt+1 | The case at a glance, as a visual incident overview: a review note on a case waiting for its auto-close review and an investigation error, when present, then modules on calm panels, each with one small graphic drawn from what the case recorded (except the AI summary) and one link to the tab or section that holds all of it. **Situation** comes first, a band of three instruments: the AI verdict and its confidence on a meter against the auto-close bar of today's policy, with a one-line caption ("Meets bar 85% and ceiling 30 · today's policy", "Auto-close off for true positives", "Never auto-closes"; the whole sentence, whether the confidence and the risk together meet it, is on hover and read aloud), then one decision row, who settled the case as recorded ("Sent to an analyst by the case policy", "Closed automatically by the case policy", or a person's own close, "Closed by meera.pillai", with a small "agrees with AI" mark when the person's classification agrees with the AI; what the policy did before a person's close is in the Decision record; tagged Code, or Analyst when a person settled it, and named Analyst policy when an operator's declared-benign policy closed it) and **View record**, which opens the **Decision record** beside the case with the policy inputs word for word and the automation applied; the risk score as a stacked bar of the factors recorded when it was scored (each factor's points, explained on hover, and the auto-close ceiling as a tick; a case scored before the weights were recorded says so and lists the stored factor values); and, under an SLA policy, the response and resolve clocks, each a bar of the time used against its target ("Met in 10m of 2h", "Overdue by 42h"). **AI summary** (AI) follows: the model's own reading in at most three sentences, the **Recommended action** while the case is open, the logs the investigation queried, and up to four **Key findings**, each marked Found on a true positive or a case that needs a person, otherwise Finding, and Clear for a ruled-out check, whose event chips open those events on Evidence (a case the AI has not assessed says so, untagged, with its system summary; a queued or running AI investigation adds one line). **Response** (with a runbook) draws the run as a phase strip, one cell per step, with the next required step and **Open step**. **Attack chain** (AI) places the MITRE ATT&CK techniques on the tactics in kill-chain order, counting techniques, never tactics: each technique is drawn once, at the first of its tactics, with "+3 tactics" when ATT&CK lists it under more; up to three techniques are compact chips over a fifteen-tick position strip, and the full row of fifteen tactics draws from four techniques under three or more tactics; "+N more" opens Threat context. **Activity** draws two lanes with their own scales, so a ten-minute burst beside a four-day hold reads right: the detection window (the events as ticks, or a histogram past 40, saying "first 50 shown" when the case holds more events than one read returns) and the case clock (opened, decided, acknowledged, closed, numbered and listed in UTC, with the time to first response and to resolve in words, and "The AI investigation then replaced the close." when an AI run decided again after a person closed the case); **How this case was built** opens the six-stage input-to-decision story beside the case (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses). **Scope** (SIEM) shows who touched what: a small flow from the events' sources (source addresses, else users) to their targets (destinations, else hosts), then the other values the events name, each with **Copy** and **Ask AI**; when every value is in every event it says so once, and event count bars show only when the counts differ. It reads the events only if you may read sources, and otherwise shows the primary entity and the rule's values and says why. **Related cases** (Code) lists up to five cases linked by correlation or with the same entity, with one dot per case up to three and a bar of their verdicts from four, a hover card on each number, and the campaign; **All related** opens them all on Evidence. The modules sit in one column on a narrow pane, two from a pane about 36rem wide and three from about 64rem, packed so no column is left with a gap |
+| Evidence | Alt+2 | What the sources said: **What happened** (why the detection fired and the source evidence, shown as untrusted data), **Entities** (the primary entity with its scope, type and enrichment, to copy or ask about), **Threat context** (IOC reputation, MITRE ATT&CK mapping, and the redacted persisted alert → correlation cluster → opened case explanation), then the related cases (every case the Summary's Related cases counts: the same entity or rule, and the ones correlation grouped across sources, each with how it relates; never merged), the signature's anomaly baseline when it has one, and the case's raw events (see [Every record of a case](#every-record-of-a-case)) |
 | AI investigation | Alt+3 | The AI's work only, under one advisory line: **AI assessment** (the model's reasoning, what it found and ruled out, the reproduction query, and the full assessment evidence one click away), the action the AI recommended (**Recommended action** while the case is open, **Recommended at triage** once it ended), the detailed **Investigation inputs**, the **Investigation trace** (folded; **Show trace**, a filter by All, Agent, Tool, Code, People, Chat or Runbook, and **Jump to decision**; each step's **Details** show what it recorded), and earlier gradings of the AI. The number on the tab counts the AI's own steps, the same number as the trace's "N AI steps" |
 | Response | Alt+4 | For people who can read runbooks, the runbook on the case: its strip, progress, Next step card and phases (see [Work the runbook](#work-the-runbook)), then **Other tasks**, the case's free-form tasks. Everyone else sees the tasks alone, under **Tasks** |
 | Activity | Alt+5 | **Discussion**, the case thread with reactions; **Files**, the screenshots on the case; and **History**, every lifecycle change with who made it, when, why and the actions taken (an automatic decision shows the reason it recorded, in plain words, and a long note shows three lines with **Show more**), with the full activity feed behind **Show all activity**. While the AI works on the case, its live steps read "Investigation in progress", then "Investigation finished". The owner is changed in the case header, not here |
@@ -382,22 +392,24 @@ Every record a case keeps can be reached from the case:
   AI verdict it graded and whether it came from the auto-close review. On an indicator,
   **Providers** lists each provider's answer and how the scores were combined.
 
-Each fact has one home, so a value shown in the header is not repeated in a tab: the
-Summary never shows the case's current verdict, confidence, risk, status, outcome or
-owner. What happened still appears as an event: the Timeline's rows say when a decision,
-a classification or an assignment happened, and the Decision says who settled the case.
-The case facts column is a digest beside the tabs, so the Summary may name what it also lists
-(the primary entity, the related cases). The header's risk and the Signal section's risk meter are the one pair that
-shows the same number twice, because the case facts are a column beside the tabs, not a
-tab. The risk views (the Signal section's risk factors and the Risk Assigned stage under
-How this case was built) are explanatory, not a second scoring engine. They render the
-score, confidence, and factors already recorded on the case. If a factor was
-not persisted, the UI does not manufacture a contribution to make the chart look full.
+Each fact has one home. The header keeps the case's current values as chips (severity,
+risk, the AI verdict and confidence, the status or outcome, the owner and the SLA), and
+the Summary's Situation band draws the instrument behind them rather than repeating them:
+the confidence against the auto-close bar, what the risk is made of, and the SLA clock.
+What happened appears as an event: the Activity's case clock marks when the case was
+decided, acknowledged or closed, and the decision line says who settled the case. The
+case facts column is a digest beside the tabs, so the Summary may name what it also lists
+(the primary entity, the related cases). The risk views (the Summary's risk composition
+and the Risk Assigned stage under How this case was built) are explanatory, not a second
+scoring engine. They render the score, confidence, and factors already recorded on the
+case. If a factor was not persisted, the UI does not manufacture a contribution to make
+the chart look full; the case facts' Signal section keeps its risk meter and no longer
+lists the factors, which the Summary draws.
 
 The Summary's AI summary is always the model's own reasoning, tagged as AI. It is never
 the deterministic decision's text: that sentence belongs to the code and is shown, as the
-code's, in the Decision module. A case the AI has not assessed says "The AI has not
-assessed this case yet." (or "The AI did not assess this case." once it ended) and shows
+code's, in the Situation band's decision line. A case the AI has not assessed says "The
+AI has not assessed this case yet." (or "The AI did not assess this case." once it ended) and shows
 its system summary under it, without the AI tag.
 
 **Investigation inputs**, on the AI investigation tab, is also an evidence projection, not

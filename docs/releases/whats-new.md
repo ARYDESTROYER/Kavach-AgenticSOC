@@ -19,7 +19,7 @@ Each release record holds the full notes and the known limits of that release.
 
 ## Agentic SOC 0.2.1
 
-Testing candidate, not yet released. Runbook trials, a calmer case Summary and the sign-in code step. Trial a runbook version beside the AI before you publish it, read each case on its Summary, sign in with a new code step, and write longer runbooks.
+Testing candidate, not yet released. Chat log investigations, a visual case Summary and runbook trials. Investigate an IP, user or host in your logs from chat, read each case on a visual Summary, trial a runbook version before you publish it, sign in with a code step, and write longer runbooks.
 
 Read the [Agentic SOC 0.2.1 release record](0.2.1.md).
 
@@ -27,7 +27,55 @@ What changed in this version, newest first.
 
 ### Not yet released
 
-Runbook trials, a calmer case Summary and the sign-in code step.
+Investigate your logs from chat and a visual case Summary.
+
+- **Investigate an IP, user or host in your logs from chat** (New, Chat). Ask chat to investigate all logs from an IP address, user, host, domain, hash or URL. On Elasticsearch it finds every event that holds the value, in any role, with the exact query it ran. [Read more](../analyst/chat.md#investigate-an-ip-user-or-host-in-your-logs).
+    - Ask in your own words, such as **Investigate all logs from 198.51.100.77** or **Investigate everything about appsrv02**, then follow up with **Which hosts and users did it touch?**
+    - The value is searched in every field where it can appear, not only the source IP: an address is found whether it sent the traffic, received it or is only recorded beside it.
+    - The answer counts the events per source, says how the value matched (Source, Destination, Client or only in the related fields), and lists what it touched: addresses, ports, hosts, users, domains and processes.
+    - **View event** opens the whole event beside the answer, read again from its source, with **Copy JSON** and **Download**.
+    - Each source that searched the value shows its query, as KQL and as the **Query DSL** it ran, with **Open in Logs** on exactly the same events.
+    - A question reads the last 7 days unless you name a window, and widens once to 30 days when nothing matched.
+    - Every read of a log source is in the audit log with its source and query. One question makes at most 40 log source reads by default, set in Settings, General, Chat assistant, **Log reads**.
+    - Elasticsearch, OpenSearch and Wazuh search the value in the source itself; other sources match it in their newest events and say **at least**.
+    - The AI model gets the counts, the top values and a few sample fields as untrusted data, never the raw events.
+
+<figure markdown="span">
+[![Workspace Chat answering Investigate all logs from 198.51.100.77: 12 events hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 events and 6 of 6 sources answered.](../assets/releases/0.2.1/investigate-logs-light.webp#only-light) ](../assets/releases/0.2.1/investigate-logs-light.webp)
+[![Workspace Chat answering Investigate all logs from 198.51.100.77: 12 events hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 events and 6 of 6 sources answered.](../assets/releases/0.2.1/investigate-logs-dark.webp#only-dark) ](../assets/releases/0.2.1/investigate-logs-dark.webp)
+<figcaption>An IP investigated from chat: how it matched and what it touched.</figcaption>
+</figure>
+
+- **A visual case Summary** (Improved, Cases). A case opens on a Summary you can read at a glance: the verdict against the auto-close bar, what makes up the risk and the SLA clocks first, then one small graphic in each module. [Read more](../analyst/case-manager.md#the-six-tabs).
+    - **Situation** leads: the AI verdict and its confidence on a meter against today's auto-close bar, the risk score drawn as the factors that make it up, and the response and resolution clocks.
+    - Under the verdict, who settled the case, with **View record** for the decision record.
+    - **AI summary** gives the model's reading, the recommended action and up to four key findings, each with a chip that opens its events.
+    - **Response** draws the runbook as a strip of steps by phase, with the next step and **Open step**.
+    - **Attack chain** places the MITRE ATT&CK techniques on the tactics in kill-chain order.
+    - **Activity** draws the detection window and the case clock on two lanes, each with its own scale, with the time to detect, to respond and to resolve.
+    - **Scope** shows who touched what, with **Copy** and **Ask AI** on each value, and **Related cases** lists up to five linked cases.
+    - Every graphic names its whole reading to a screen reader, and the modules sit in one, two or three columns by the width of the case pane.
+    - The risk factors moved from the case facts inspector to the Summary.
+
+<figure markdown="span">
+[![A case's Summary tab with the queue folded. The Situation band shows the AI verdict True positive at 99% confidence on its meter with Auto-close off for true positives, the risk score 20 as a stacked bar of volume, velocity and diversity, and the response SLA due in 1h. Below, the AI summary with a key finding citing 3 events sits beside the Response strip at 1 of 12 steps.](../assets/releases/0.2.1/visual-summary-light.webp#only-light) ](../assets/releases/0.2.1/visual-summary-light.webp)
+[![A case's Summary tab with the queue folded. The Situation band shows the AI verdict True positive at 99% confidence on its meter with Auto-close off for true positives, the risk score 20 as a stacked bar of volume, velocity and diversity, and the response SLA due in 1h. Below, the AI summary with a key finding citing 3 events sits beside the Response strip at 1 of 12 steps.](../assets/releases/0.2.1/visual-summary-dark.webp#only-dark) ](../assets/releases/0.2.1/visual-summary-dark.webp)
+<figcaption>The Summary tab: the situation at a glance, then the AI's reading.</figcaption>
+</figure>
+
+- **Clearer menus, queue rows and charts** (Improved, Platform). Menus mark the highlighted row clearly, Enter in the command palette opens the row you see first, and Case Manager, Metrics and Cost read more clearly. [Read more](../administration/settings.md).
+    - The highlighted row in menus, lists and the command palette has a visible rule, for the keyboard and the pointer alike.
+    - In the command palette, pages that match your words lead, and Enter opens the first row on screen.
+    - On a phone or a narrow window, Case Manager opens on the queue, and queue rows show the status in full.
+    - On the Metrics page's Operational tab, the time range sits on LLM spend, the one figure it changes.
+    - The disposition chart gives each classification its own colour, and the spend chart on Cost has a scale, with a point on each day when it charts 14 days or fewer.
+    - The Settings section **Detection** is now **Correlation, risk, auto-close**, so it is not mistaken for **Detection & rules**.
+    - Checkboxes in tables and the case queue are easier to hit, and links in panel headers share one style.
+    - The demo sign-in hint says **Use these**.
+
+### Not yet released
+
+Runbook trials and the sign-in code step.
 
 - **Trial a runbook version before you publish it** (New, Intelligence). Start a trial on a version in review. Agentic SOC runs its guidance in a separate investigation beside the normal one, on new cases, and shows whether it would do better. [Read more](../intelligence/runbooks.md#trials).
     - A trial never changes a case, a verdict or what Agentic SOC decides. It measures the AI investigation; the steps people follow are measured after you publish.
@@ -44,21 +92,6 @@ Runbook trials, a calmer case Summary and the sign-in code step.
 [![The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.](../assets/releases/0.2.1/runbook-trials-light.webp#only-light) ](../assets/releases/0.2.1/runbook-trials-light.webp)
 [![The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.](../assets/releases/0.2.1/runbook-trials-dark.webp#only-dark) ](../assets/releases/0.2.1/runbook-trials-dark.webp)
 <figcaption>A runbook in trial, with its reading and the paired comparison.</figcaption>
-</figure>
-
-- **A calmer case Summary** (Improved, Cases). A case now opens on its Summary: the AI's own reading first, then who settled the case and how the detection fired, on calm panels that link to where the rest lives. [Read more](../analyst/case-manager.md#the-six-tabs).
-    - **AI summary** leads: the model's own reading in at most three sentences, and the recommended action while the case is open.
-    - **Next step** names the runbook's next step on an open case, with **Open step**.
-    - **Decision** says who settled the case in plain words, such as "Sent to an analyst by the case policy.", and **View record** opens the policy inputs beside the case.
-    - **Detection** says how the detection fired, with the entity and **Copy**, and the events.
-    - **Context** lists the MITRE ATT&CK techniques and related cases, when there are any, and **Timeline** tells the case in at most five rows, in UTC.
-    - The panels sit in one, two or three columns by the width of the case pane.
-    - The Brief tab is now the Summary. Links that name the old tab still open it.
-
-<figure markdown="span">
-[![A case's Summary tab with the queue folded. The AI summary reads the phishing case in two sentences with the recommended action Escalate, beside the Next step at step 2 of 12. Below, the Decision says Sent to an analyst by the case policy, the Detection says Every occurrence is investigated with severity 90, and Context and Timeline list two techniques and three rows.](../assets/releases/0.2.1/case-summary-light.webp#only-light) ](../assets/releases/0.2.1/case-summary-light.webp)
-[![A case's Summary tab with the queue folded. The AI summary reads the phishing case in two sentences with the recommended action Escalate, beside the Next step at step 2 of 12. Below, the Decision says Sent to an analyst by the case policy, the Detection says Every occurrence is investigated with severity 90, and Context and Timeline list two techniques and three rows.](../assets/releases/0.2.1/case-summary-dark.webp#only-dark) ](../assets/releases/0.2.1/case-summary-dark.webp)
-<figcaption>The Summary tab, with the AI's reading first.</figcaption>
 </figure>
 
 - **The earlier sign-in page and an Enter your code step** (Improved, Security). The earlier sign-in design is back, and an account with two-factor sign-in enters its code in one box per digit, two groups of three for the default six digits. [Read more](../administration/authentication.md#mfa).

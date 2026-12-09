@@ -108,7 +108,7 @@ function decisionItem(entry: Record<string, unknown>, key: string): CaseHistoryI
     details: [],
     actionsTaken: [],
     note: '',
-    // The reason `decide()` recorded, in the Decision module's words (one mapping); any
+    // The reason `decide()` recorded, in the Summary decision line's words (one mapping); any
     // other text stays in the record (View all fields), never shown here as it is.
     reason: decisionWords(text(entry.rationale))?.why ?? '',
   };

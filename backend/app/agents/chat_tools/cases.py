@@ -1890,7 +1890,11 @@ class ExplainDecisionTool(ChatTool):
             elif ctx.cluster_for_case is None:
                 notes.append("forwarding is not available here")
             else:
-                observation["forwarding"] = await self._forwarding(ctx, case)
+                refused = _claim_forwarding_reads(ctx, case)
+                if refused is not None:
+                    notes.append(f"forwarding {refused}")
+                else:
+                    observation["forwarding"] = await self._forwarding(ctx, case)
         if notes:
             observation["notes"] = notes
 
@@ -1966,6 +1970,24 @@ class ExplainDecisionTool(ChatTool):
             "sentence": text(explanation.get("sentence"), 400),
             "notes": [text(n, 200) for n in (explanation.get("notes") or [])[:5]],
         }
+
+
+def _claim_forwarding_reads(ctx: ChatToolContext, case: Any) -> str | None:
+    """Hold the forwarding explanation's log reads on the question's limit
+    (``chat_agent.max_log_reads_per_turn``, Round 18), or the "not read" notice when
+    the limit is reached. The re-read can fetch the member events by id and then try
+    each widening window, so it holds that many: the limit stays an upper bound."""
+    from ...engine.case_cluster import WIDEN_LADDER, widen_windows
+    from .logs import claim_log_reads
+
+    try:
+        windows = len(widen_windows(ctx.prefs.investigate_lookback))
+    except Exception:  # noqa: BLE001 (an unreadable lookback still counts the whole ladder)
+        windows = len(WIDEN_LADDER) + 1
+    refused = claim_log_reads((1 if getattr(case, "member_event_ids", None) else 0) + windows)
+    if refused is None:
+        return None
+    return (refused.summary or "not read").replace("Not read", "not read", 1)
 
 
 __all__ = [

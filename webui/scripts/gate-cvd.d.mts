@@ -25,3 +25,10 @@ export interface CvdResult {
 }
 
 export function checkCvd(): CvdResult;
+
+/** The categorical chart ramp tokens. */
+export const CHART_TOKENS: string[];
+/** The severity, status and verdict axes, one no-collapse group each. */
+export const SEMANTIC_AXES: Record<string, string[]>;
+/** Round 18: charts that mix semantic and ramp tokens (the disposition donut), one group each. */
+export const CATEGORICAL_SETS: Record<string, string[]>;

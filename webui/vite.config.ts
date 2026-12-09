@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +24,15 @@ const RELEASE_IDENTITY = resolveBuildReleaseIdentity();
 const RELEASE_ENTRY_ID = releaseEntryId(RELEASE_IDENTITY);
 // Round 16 (SPEC D7): the newest What's new update id, compared in the entry chunk.
 const WHATS_NEW_LATEST = resolveWhatsNewLatest();
+/** The real path of this project's `node_modules` (a worktree may link it elsewhere). */
+function realNodeModules(): string {
+  const local = path.resolve(__dirname, 'node_modules');
+  try {
+    return fs.realpathSync(local);
+  } catch {
+    return local;
+  }
+}
 const DEV_DOCS_ROOT = path.resolve(__dirname, 'public/docs');
 const PREVIEW_DOCS_ROOT = path.resolve(__dirname, 'dist/docs');
 const RELEASE_MANIFEST_PATH = '/release.json';
@@ -278,6 +287,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    fs: {
+      // A git worktree often links `node_modules` to the main checkout's; the dev server
+      // then resolves the bundled fonts outside the worktree and answered 403, so the
+      // Console drew fallback fonts (Round 18). Allow the real folder the link points to;
+      // in an ordinary checkout it is inside the workspace root already.
+      allow: [searchForWorkspaceRoot(process.cwd()), realNodeModules()],
+    },
     proxy: {
       '/api': {
         target: BACKEND_URL,

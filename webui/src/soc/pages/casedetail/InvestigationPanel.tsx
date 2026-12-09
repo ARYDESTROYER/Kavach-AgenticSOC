@@ -18,7 +18,8 @@
  *   4. PREVIOUS GRADINGS, when any.
  *
  * Moved out (Round 16): the Decision and the automation applied (the Summary's Decision
- * module and its Decision record since Round 17), and Threat context (the Evidence tab). Nothing on this tab is the code's or the
+ * module and its Decision record since Round 17; the Situation band's decision line since
+ * Round 18), and Threat context (the Evidence tab). Nothing on this tab is the code's or the
  * source's, so no `code` provenance tag renders here. The verdict, confidence and risk are
  * the header's.
  *

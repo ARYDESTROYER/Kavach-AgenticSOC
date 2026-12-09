@@ -93,6 +93,8 @@ SEGMENT_SOURCE_NAMES: dict[str, str] = {
 SEGMENT_CATEGORIES: dict[str, str] = {"siem": "siem", "xdr": "xdr", "edr": "edr"}
 
 _MS_PER_HOUR = 3_600_000
+#: How many member events a seeded case's finding cites (``EvidenceItem.event_ids``).
+_CITED_EVENTS = 3
 _MS_PER_DAY = 86_400_000
 
 
@@ -1231,7 +1233,10 @@ def _hist_case(
         risk_breakdown=breakdown,
         verdict=verdict,
         confidence=confidence,
-        evidence=[EvidenceItem(summary=f"{tmpl['rname']} on {entity_val}.", event_ids=[])],
+        # The finding cites the first member events, as an investigation does, so the
+        # Summary's Key findings show their event chips (no seed draw: the stream holds).
+        evidence=[EvidenceItem(summary=f"{tmpl['rname']} on {entity_val}.",
+                               event_ids=list(member_ids[:_CITED_EVENTS]))],
         mitre=list(tmpl["mitre"]),
         recommended_action=("Escalate." if st == CaseStatus.ESCALATED
                             else "No action required." if verdict == Verdict.FALSE_POSITIVE
@@ -1491,7 +1496,8 @@ def generate_capability_seed_cases(
             risk_score=hitl_breakdown.total,
             risk_breakdown=hitl_breakdown,
             verdict=Verdict.NEEDS_HUMAN, confidence=0.55,
-            evidence=[EvidenceItem(summary="Impossible-travel sign-in for pnair.", event_ids=[])],
+            evidence=[EvidenceItem(summary="Impossible-travel sign-in for pnair.",
+                                   event_ids=list(hitl_members[:_CITED_EVENTS]))],
             mitre=["T1078"],
             recommended_action="Confirm with the user; approve/reject to see the HITL path.",
             status=CaseStatus.INVESTIGATING, disposition=Disposition.SUSPICIOUS,
@@ -1536,7 +1542,8 @@ def generate_capability_seed_cases(
             risk_score=tuner_breakdown.total,
             risk_breakdown=tuner_breakdown,
             verdict=Verdict.FALSE_POSITIVE, confidence=confidence,
-            evidence=[EvidenceItem(summary="Benign scanner noise (auto-closed).", event_ids=[])],
+            evidence=[EvidenceItem(summary="Benign scanner noise (auto-closed).",
+                                   event_ids=list(tuner_members[:_CITED_EVENTS]))],
             recommended_action="No action required.",
             status=CaseStatus.CLOSED, disposition=Disposition.FALSE_POSITIVE,
             decision_by=DecisionBy.AGENT,

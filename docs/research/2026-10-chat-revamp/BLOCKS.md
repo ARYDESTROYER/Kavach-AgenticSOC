@@ -333,6 +333,20 @@ Where the two disagree, the **v2 amendments** below win, then `SPEC.md`, then th
     the same axis. A severity series carries all five levels with zeros, Critical to Info, even
     under a `top_n`, and a "No severity" line after them only while cases have no readable
     severity (Round 14 SPEC §11.1 "Severity in case trend charts").
+40. **Log query transparency and the event view (Round 18 LOGQ SPEC §6; amends §5.3 `table`,
+    `query` and InternalRef).** A `query` block may carry `dsl` (the native request body that ran,
+    Elasticsearch Query DSL as JSON text, at most 4,000 characters; a body that does not fit is
+    left out, never cut) and `source_id` (the source that ran it); a fan-out answer has one query
+    block per source that answered, each with its own "Open in Logs" (`sourceId` set). A `table`
+    block may carry `event_refs`, aligned with `rows` like `drill` (`{source_id, id, index?}` or
+    `null`), which the analyst's "View event" opens through `GET /api/logs/event`; an invalid ref
+    is dropped, never fatal, and the model never receives it. InternalRef `opts` gain
+    `logEntity`, `logEntityKind` (`ip`, `user`, `host`, `domain`, `hash`, `url`) and
+    `logEntityRole` (`any`, `source`, `destination`), the Logs page's entity filter (named like
+    `logQuery`, because the Console's in-memory `entity` nav opt is an Ask AI subject). A chat
+    `categories` block of "matched as" roles is `overlapping` (one event can hold a value in two
+    roles), so it offers no donut and no stack. Blocks stored before Round 18 have none of these
+    and render as before.
 
 ---
 

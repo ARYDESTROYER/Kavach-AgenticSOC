@@ -14,6 +14,105 @@ History is reconstructed from `git log`.
 
 ### Added
 
+- **Investigate an IP, user, host, domain, hash or URL from chat** (Round 18, LOGQ). Ask
+  "Investigate all logs from 198.51.100.77", "everything about appsrv02" or "show the raw
+  events for this IP", and chat answers from your log sources with every event that holds
+  the value. A new read-only lookup, `investigate_entity` (**Investigated an entity**),
+  profiles the value in one call: how many events hold it and in which sources, first and
+  last seen in the window, how it matched (Source, Destination, Client, Server, Host, User,
+  or only in the related fields; one event can match in two roles, so these counts
+  overlap), what it touched (the top destination and source addresses, destination ports,
+  hosts, users, domains, URL paths, processes and outcomes, without the value itself),
+  events over time by role, the newest matching events and the related cases. The value is
+  searched in every field where that kind of value appears (`connectors/entity_fields.py`),
+  not only the source IP field: for an IP `source.ip`, `destination.ip`, `client.ip`,
+  `server.ip`, `host.ip` and `related.ip`, plus each source's own mapped fields and an
+  optional per-source `config.entity_fields` overlay. On Elasticsearch, OpenSearch and
+  Wazuh the clause is typed per field from `_field_caps` on the read-only key (cached ten
+  minutes per source and data view): a `term` on ip and keyword fields, the `.keyword` twin
+  of a text field, a network (CIDR) only on ip fields, and never a non-IP value on an ip
+  field. A source that cannot search the value at all is "not searched" with the reason,
+  never an exact zero; other sources match the value in their newest events and say "at
+  least". An entity question reads the last 7 days unless a window is named, widens once to
+  30 days when nothing matched, and says so. `search_logs` and `log_stats` take the same
+  `entity`, `entity_kind` and `entity_role` (the single-field `ip`, `user` and `host`
+  filters keep their meaning), and `log_stats` groups by new fixed fields: `dest_ip`,
+  `src_ip_any`, `dest_port`, `domain`, `dns`, `url_path`, `process`, `parent_process`,
+  `hash`, `outcome`, `category`, `country`, `user_agent` and, for an entity, `matched_as`;
+  a field a source does not record reads "not available in this source", never an empty
+  list. The model receives the counts, the top values and at most five sample rows of nine
+  identity fields, all fenced as untrusted data (chat-revamp SPEC amendment A74), and never
+  the table, the messages, the Query DSL or a raw event. The Demo planner routes these
+  questions, and back references such as "this IP", to the lookup. Case Manager chat offers
+  the same lookups. See
+  [Workspace Chat](docs/analyst/chat.md#investigate-an-ip-user-or-host-in-your-logs).
+
+- **`log_fields`: what a log source records** (Round 18, LOGQ). A chat lookup that lists a
+  source's field names, their type family and whether each is searchable and aggregatable,
+  from the cached field capabilities (at most 200 names), and with `exists` the event count
+  of up to 20 fields in the window, so "no hits" can be told apart from "no such field".
+  Other sources answer from their newest 200 events. Field names are fenced as untrusted
+  data.
+
+- **The exact query per source, and one audit row per read** (Round 18, LOGQ). An entity
+  answer carries one **Query** block per source whose own query searched the value: the
+  readable KQL and, new, the **Query DSL** body the source ran, with Copy query and **Open
+  in Logs** (BLOCKS amendment 40: query blocks gain `dsl` and `source_id`, table blocks
+  `event_refs`). Every log source a chat lookup reads writes its own `ES_QUERY` audit row
+  with `source_id`, the query text sent, the window read (`read_window`, `read_from`,
+  `read_to`) and how that read ended. The row is recorded before the read is sent, so a
+  source that times out or fails is audited with its query too, and a widened question
+  writes a row per window; up to 400 rows per lookup, and past that the last row names the
+  further sources in `more_source_ids`. Before, a fan-out wrote one row with neither the
+  source nor the query.
+
+- **View event** (Round 18, LOGQ). A row of matching events opens the whole event in a side
+  sheet, read again from its source: every field as a searchable tree, with **Copy JSON**
+  and **Download**, and a sentence when the source no longer holds it. The sheet reads the
+  new `GET /api/logs/event?source_id=&id=&index=` (`sources:read`), which re-reads one event
+  on the read-only client by index and id together (#1), answers `available`, `reason`
+  (`not_found`, `source_unavailable`, `aged_out`), the Logs row and the document as
+  untrusted text, reads the Demo sources only while Demo Mode is on, writes one coalesced
+  `logs.event_viewed` audit row per viewer and source every ten minutes, and never reaches a
+  model. Event tables gain the Matched as, Dest IP, Port, Outcome and Message columns.
+
+- **Open in Logs keeps the entity** (Round 18, LOGQ). `GET /api/logs` takes `entity`,
+  `entity_kind` and `entity_role`, and **Open in Logs** from an entity answer opens the Logs
+  page on exactly the population chat counted, in the window it counted (7 days, or 30 when
+  widened), with a removable chip such as "IP is 198.51.100.77, any role". The Logs Message
+  column reads on two lines and Source takes 10rem.
+
+- **A per-question limit on log reads** (Round 18, LOGQ).
+  `chat_agent.max_log_reads_per_turn` (**Settings → General → Chat assistant → Log reads**,
+  "Source reads per question"): 40 by default, 1 to 400, repaired and clamped on load. One
+  lookup reading one source for one window counts once, `explain_decision`'s forwarding
+  re-read included, so a question in unlimited mode cannot overload your SIEM. A lookup past
+  the limit is not run, and the answer says "Not read: this question reached its limit of N
+  log source reads". Each ad hoc read also carries a server `timeout`, and an answer cut
+  short reads "at least".
+
+- **A Demo Elasticsearch source** (Round 18, LOGQ). Demo Mode lists six sources, among them
+  **Elasticsearch (ECS logs)** (`engine/demo_elastic.py`): about 200 synthetic ECS events
+  read through the real Elasticsearch connector over the in-memory client, the storylines in
+  their ECS roles (the address 198.51.100.77 is the destination of appsrv02's beacons, the
+  source of blocked inbound connections and of web requests, and only in `related.ip` of a
+  DNS answer) beside a week of routine traffic. It is never polled into cases; chat entity
+  questions, Logs and View event read it, so the Demo shows the Query DSL. The seeded case
+  data is unchanged.
+
+- **A read-only probe for entity fields** (Round 18, LOGQ). `ES_URL=... ES_API_KEY=<read-only
+  key> python3 scripts/probe_entity_fields.py --index 'all-logs-*'` makes one `_field_caps`
+  request and prints, per kind, which fields the data view maps, their type and the clause
+  chat would send (a network sample included). See DEPLOY.md and the Help Center
+  troubleshooting entry "Chat finds nothing for an IP, user or host that is in your logs".
+
+- **The triage read lists related cases** (Round 18, SUM). `GET
+  /api/cases/{case_id}/triage` adds `related`: at most five cases from the case store, those
+  correlation linked to the case first, then cases with the same entity, each with
+  `case_id`, `case_number`, `title`, `verdict`, `status`, `created_at` and `relationship`
+  (the tokens `correlated`, `same_entity`, `same_rule`). No enrichment, log read or model
+  call; `[]` on the not-found shell and on any store failure.
+
 - **Runbook trials: "In trial", then Published** (Round 17, R17-TRIAL). A publisher can
   run a runbook version that is in review beside the normal investigation on the same new
   cases, read over weeks whether it does better than the AI as it runs today and than
@@ -113,15 +212,119 @@ History is reconstructed from `git log`.
 
 ### Changed
 
-- **Version 0.2.1, documentation line 0.2** (Round 17). A Testing candidate for the first
-  0.2 patch, with its release page ([Agentic SOC 0.2.1](docs/releases/0.2.1.md)) and its
-  What's new notes: one update with four highlights (runbook trials, the case Summary, the
-  sign-in code step and longer runbooks) and light and dark screenshots of the first three
-  from the seeded Demo. The Case Manager screenshot (README and Quickstart) shows the
-  Summary tab, and the Runbooks screenshot (README) counts the runbook in trial. The
-  upgrade from 0.2.0 is additive: one new key-value namespace, `runbook_trials`, and no
-  SQL migration, index, table, updater protocol, signed plan schema or frozen Compose base
-  change.
+- **Version 0.2.1, documentation line 0.2** (Rounds 17 and 18). A Testing candidate for the
+  first 0.2 patch, with its release page ([Agentic SOC 0.2.1](docs/releases/0.2.1.md)) and its
+  What's new notes: two updates, the newer (Round 18) with three highlights (investigate a
+  value from chat, the visual case Summary and a round of interface fixes) and the earlier
+  (Round 17) with three (runbook trials, the sign-in code step and longer runbooks), and
+  light and dark screenshots of four of them from the seeded Demo. Round 18 folds into
+  the same untagged candidate: no version change. The Case Manager screenshot (README and
+  Quickstart) shows the Round 18 Summary, the Sources screenshot the six Demo sources, and
+  the Runbooks screenshot (README) counts the runbook in trial. The upgrade from 0.2.0 is
+  additive: one new key-value namespace, `runbook_trials`, and no SQL migration, index,
+  table, updater protocol, signed plan schema or frozen Compose base change.
+
+- **The case Summary is a visual incident overview** (Round 18, SUM). It replaces the Round 17
+  layout (the AI summary, Next step, Decision, Detection, Context and Timeline modules, which
+  read as text): each module but the AI summary now draws one small graphic from what the
+  case recorded, in the manner of Microsoft Sentinel, Cortex XSIAM and CrowdStrike Falcon.
+  In order:
+  - **Situation**, a band of three instruments before everything else: the AI verdict and
+    its confidence on a meter against the auto-close bar of today's policy, with a one-line
+    caption ("Meets bar 85% and ceiling 30 · today's policy", "Auto-close off for true
+    positives", "Never auto-closes"; the whole sentence on hover), the decision row ("Sent
+    to an analyst by the case policy", "Closed automatically by the case policy", or a
+    person's close, with "agrees with AI" when the classification agrees) and **View
+    record**; the risk score as a stacked bar of the factors recorded at scoring, ending
+    exactly at the score, with the auto-close ceiling as a tick (a case scored before the
+    weights were recorded says so and lists its stored factor values); and the response and
+    resolution SLA clocks, the time used against each target, an overrun hatched.
+  - **AI summary**: the model's reading in at most three sentences, the recommended action
+    while the case is open, the logs the investigation queried, and up to four **Key
+    findings** (Found, Finding or Clear) whose event chips open those events on Evidence.
+  - **Response**: the runbook run as a phase strip, one cell per step, with the next step
+    and **Open step**.
+  - **Attack chain**: the MITRE ATT&CK techniques on the fifteen tactics in kill-chain
+    order, counting techniques, never tactics (a technique ATT&CK lists under four tactics is
+    drawn once, at its first, with "+3 tactics"): compact chips over a position strip up to
+    three techniques, the full row from four.
+  - **Activity**: two lanes with their own scales, so a ten-minute burst beside a four-day
+    hold reads right: the detection window (the events as ticks by severity, or a histogram
+    past 40, with "first 50 shown" when the case holds more) and the case clock (opened,
+    decided, acknowledged, closed, at their real times in UTC, with the time to detect, to
+    first response and to resolve in words).
+  - **Scope**: who touched what, a small flow from the events' sources to their targets and
+    the other values they name, each with **Copy** and **Ask AI**, bars only when the counts
+    differ.
+  - **Related cases**: up to five cases linked by correlation or with the same entity (the
+    new triage `related`), one verdict dot per case up to three and a verdict bar from four,
+    and the campaign; **All related** opens them on Evidence, whose Related cases now lists
+    every case the Summary counts.
+
+  The modules sit in one column on a narrow pane, two from about 36rem and three from about
+  64rem, packed so no column is left with a gap. After first paint a viewer who holds
+  `sources:read` reads the case's first 50 events (`GET /api/cases/{case_id}/events?limit=50`,
+  its coalesced audit row as before) for the Activity and the Scope; without it the Scope
+  shows the primary entity and the rule's values and says why. The Summary never reads threat
+  context (which can call enrichment providers) and never calls a model. The detection
+  window ends at the last event read, or at the first event plus the span recorded at
+  scoring, labelled "at scoring" (the case records no last-seen time, so the Round 17 span
+  always read "first seen"). Every graphic is hand-built (no new dependency, the Summary stays
+  a lazy chunk), is an image with a name that states the whole reading and a hidden list,
+  never relies on colour alone, keeps its marks under forced colours, and has its fills and
+  outlines in the contrast gate. The Summary tab keeps its id (`overview`, `tab=summary` in a
+  link), the Decision record and build story sheets, and the triage `mitre` and
+  `mitre_total` fields of Round 17. The UI standard's one-home rule now lets the Summary
+  draw the instruments behind the header's value chips. Its measurement script is
+  `docs/research/2026-12-round18/case-summary/measure-case-summary.mjs`.
+
+- **The case facts inspector no longer lists the risk factors** (Round 18, SUM). Its Signal
+  section keeps the risk meter and the event count; the factors are drawn on the Summary.
+
+- **The case header on a phone and a long owner name** (Round 18, SUM). Below a 40rem pane
+  the primary action keeps a short visible word ("Close", "Resolve", "Reopen") and the case
+  link actions move into **Take action**, so the header has one overflow menu; the title may
+  take two lines and the outcome shows a short word ("TP", "Auto-closed") while assistive
+  technology reads the whole badge. An owner name that would be cut gives way whole, and the
+  monogram stays, with the name in its tooltip and accessible name.
+
+- **Seeded Demo findings cite their events** (Round 18). Each finding of a seeded Demo case
+  cites its first three member events, so the Summary's Key findings show their event chips.
+  No other seeded value changed.
+
+- **The highlighted row in menus, selects and the command palette is visible** (Round 18,
+  UIX). The highlight was only a background wash (1.27:1 in light, 1.09:1 in dark), which
+  likely fails WCAG 1.4.11 focus indicator contrast; the row now also carries a 2px leading
+  rule in the focus colour (`.menu-highlight`), at least 3:1 in both themes, the same for the
+  keyboard and the pointer and kept under forced colours. The contrast gate checks the pair.
+
+- **Disposition colours tell the six classifications apart** (Round 18, UIX). The Metrics
+  disposition donut drew four of its six slices in two near-identical greys. True positive,
+  Suspicious and False positive keep their semantic colours (False positive matches the
+  Verdict mix donut beside it), and Benign, Duplicate and Undetermined take colours from the
+  colour-blind-safe chart ramp; the colour-vision gate checks the set.
+
+- **Trend charts have a scale** (Round 18, UIX). The Cost page's spend chart draws a Y axis,
+  names its series ("Spend", not "Value") and joins its buckets with straight lines, with a
+  point on each bucket up to 14 buckets, instead of a smooth curve between days.
+
+- **The Settings section "Detection" is now "Correlation, risk, auto-close"** (Round 18,
+  UIX). It sat beside "Detection & rules" and hid the auto-close policy behind a name that
+  did not say so. The id stays `detection`, so every `#/settings?s=detection` link keeps
+  working, and the Case Manager Review lane and the Agent effectiveness module name the new
+  path.
+
+- **Sign-in demo hint** (Round 18, UIX): the button says **Use these** (its accessible name
+  "Use these demo credentials").
+
+- **Selection targets of at least 24px** (Round 18, UIX). In Cases and Sources tables the
+  whole leading cell selects its row (the header cell selects every row), and the Case
+  Manager's checkboxes have 26px targets; the boxes keep their 16px look (WCAG 2.5.8).
+
+- **One grammar for panel links** (Round 18, UIX). A link in a panel's title row is a
+  `PanelLink` (`@/design-system/panel-link`): primary words, an arrow icon that is not part
+  of its name, underlined on hover, a 24px target. The Overview's panel links and the
+  Summary's module links use it.
 
 - **The auto-close review keeps a reason, and its request row is blind** (Round 17).
   Each ledger entry records why the case is in the queue (`random`, or `runbook_trial`
@@ -160,7 +363,8 @@ History is reconstructed from `git log`.
   first-run screenshots in the install guide, the README and First run show the restored
   page, and First run shows the code step.
 
-- **The case Summary tab replaces the Brief** (Round 17). The first case tab is the
+- **The case Summary tab replaces the Brief** (Round 17; Round 18 redrew its modules, see
+  "The case Summary is a visual incident overview" above). The first case tab is the
   **Summary** again, drawn as calm modules in the manner of an incident overview: the **AI
   summary** leads (the model's reading in at most three sentences and the recommended action
   while the case is open), then the runbook's **Next step**, the **Decision** (the decision
@@ -235,6 +439,35 @@ History is reconstructed from `git log`.
   181 B inside the 1,024 B allowance; the baseline is not raised.
 
 ### Fixed
+
+- **Enter in the command palette opens the first row on screen** (Round 18, UIX). Typing
+  "case" left the selection on a Settings row below the case hits, "audit" on Storage &
+  retention above the Audit log, and "000046" on a chat row below the case. Pages whose name
+  is the query, starts with it or has a word that starts with it now lead (at most five),
+  the selection follows the first row on screen when the search results arrive unless you
+  moved it, and each opening of the palette starts afresh.
+
+- **Case Manager on a phone opens the queue** (Round 18, UIX). Below the 1280px desktop
+  split the page opened the first case on arrival, so the queue never showed; it now opens
+  the queue, a link that names a case still opens it, and the split still opens the first
+  case.
+
+- **Queue rows show the status whole** (Round 18, UIX). The case number sat before the status
+  and never gave way, so most rows read "Investigat..."; the second line now reads severity,
+  risk, status, then the number, which shows only its trailing digits below a 26rem queue
+  when every loaded number shares the same prefix. The whole number stays in the row's
+  accessible name and title.
+
+- **The Metrics Operational range controls what it says** (Round 18, UIX). The header's "Last
+  7d" picker changed only LLM spend while every other figure read all time; on the
+  Operational tab the picker now sits on the LLM spend module (still the one Analytics range,
+  shared with Cost and the other tabs, where it stays in the header).
+
+- **The readable query of a read by event id is escaped** (Round 18). The Elasticsearch
+  connector rendered each id (and a qualified read's index) into `_id in ("...")` unescaped,
+  so an id holding a quote read as an extra clause in the Query view and in the audited
+  `query_text`, while the request matched one literal id. Every id and index is now escaped
+  as the other renderings are.
 
 - **A fresh sign-in checks the second factor** (Round 17, R17-SIGN review). For an
   account with two-factor sign-in, `POST /api/auth/reauth` now needs a current

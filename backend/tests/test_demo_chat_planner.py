@@ -290,7 +290,8 @@ def test_product_reference_is_parsed_into_sections_targets_and_facts() -> None:
     ("Show the noise funnel", [("soc_metrics", {"kind": "noise_funnel"})]),
     ("How many tokens did we spend?", [("cost_usage", {})]),
     ("Check 203.0.113.7", [("lookup_indicator", {"indicator": "203.0.113.7", "kind": "ip"}),
-                           ("search_logs", {"ip": "203.0.113.7", "time_from": "now-7d"}),
+                           # Round 18: an address on every role field (the entity filter).
+                           ("search_logs", {"entity": "203.0.113.7", "entity_kind": "ip", "time_from": "now-7d"}),
                            ("search_cases", {"entity": "203.0.113.7", "limit": 10})]),
     ("Explain T1110.003", [("mitre_lookup", {"ids": ["T1110.003"]}), ("soc_metrics", {"kind": "mitre_coverage"})]),
     ("How do I add a model?", [("app_help", {"query": "add a model"})]),
@@ -1287,7 +1288,7 @@ def test_calls_over_the_parallel_bound_run_in_the_next_round_or_are_named() -> N
     # Round 12 (SPEC D1): chat has no per-question round cap, so one lookup at a time
     # simply keeps going: the next round runs the next planned call.
     assert tools_of(plan_turn(prompt(hunt, *rounds, max_parallel=1))) == [
-        ("search_logs", {"ip": "192.0.2.5", "time_from": "now-7d"})]
+        ("search_logs", {"entity": "192.0.2.5", "entity_kind": "ip", "time_from": "now-7d"})]
 
 
 def test_the_planners_own_round_bound_still_names_what_did_not_run(monkeypatch: pytest.MonkeyPatch) -> None:

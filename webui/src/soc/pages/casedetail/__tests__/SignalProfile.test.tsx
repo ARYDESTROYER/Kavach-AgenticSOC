@@ -1,16 +1,16 @@
 /**
- * SignalProfile: the inspector's Signal section (risk and its factors behind a
- * disclosure, D8.4). Moved here from the Round 16 Brief's test file in Round 17, with
- * `riskFactorBarColor`, which lives in SignalProfile.tsx: they test the inspector, not the
- * Summary.
+ * SignalProfile: the inspector's Signal section (D8.4), a digest beside the tabs. Round 18
+ * (D3): the factor disclosure is gone, because the Summary's Situation band draws the five
+ * weighted factors; the factor words (`caseRiskFactors`) live here and the band's legend
+ * explains each part with them. `riskFactorBarColor` lives in SignalProfile.tsx too.
  */
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render as testingRender, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import { SignalProfile, riskFactorBarColor } from '../SignalProfile';
+import { SignalProfile, caseRiskFactors, riskFactorBarColor } from '../SignalProfile';
+import { SituationBand } from '../summary/SituationBand';
 import type { Case } from '@/lib/types';
 
 function render(ui: ReactElement) {
@@ -35,100 +35,68 @@ const CASE = {
   },
 } as unknown as Case;
 
-/** The inspector's Signal profile with its risk factors shown (behind a disclosure, D8.4). */
-function renderSignalProfile(c: Case = CASE) {
-  const view = render(<SignalProfile c={c} triage={null} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Show risk factors' }));
-  return view;
-}
-
 describe('the inspector Signal profile', () => {
-  it('renders honest, text-equivalent risk visuals from existing case data', () => {
-    renderSignalProfile();
+  it('renders an honest, text-equivalent risk meter and no factor disclosure (D3)', () => {
+    render(<SignalProfile c={CASE} triage={null} />);
     const profile = screen.getByTestId('case-signal-profile');
-
     const risk = within(profile).getByRole('progressbar', { name: 'Risk score: 40/100' });
     expect(risk).toHaveAttribute('aria-valuenow', '40');
     expect(within(profile).queryByRole('progressbar', { name: /Confidence/ })).toBeNull();
-
-    const volume = within(profile).getByRole('progressbar', {
-      name: 'Volume risk factor: 40 out of 100',
-    });
-    expect(volume).toHaveAttribute('aria-valuenow', '40');
-    expect(
-      within(profile).getByRole('progressbar', {
-        name: 'Velocity risk factor: 10 out of 100',
-      }),
-    ).toHaveAttribute('aria-valuenow', '10');
-    expect(within(profile).getByText('Volume')).toBeInTheDocument();
-    expect(within(profile).getByText('Reputation')).toBeInTheDocument();
-    expect(within(profile).getAllByText('40').length).toBeGreaterThanOrEqual(1);
-    expect(within(profile).queryByText('0\u2013100 each')).toBeNull();
-
-    const factorGrid = within(profile).getByTestId('risk-factor-grid');
-    expect(factorGrid).toHaveClass('grid-cols-[max-content_minmax(2.5rem,1fr)_2rem]');
-    const factorBars = within(profile).getAllByRole('progressbar', {
-      name: /risk factor:/i,
-    });
-    expect(factorBars).toHaveLength(5);
-    for (const factorBar of factorBars) {
-      expect(factorBar.parentElement).toBe(factorGrid);
-    }
-
-    for (const [label, value] of [
-      ['Volume', 40],
-      ['Velocity', 10],
-      ['Reputation', 0],
-      ['Diversity', 0],
-      ['Asset criticality', 0],
-    ] as const) {
-      const trigger = within(profile).getByRole('button', {
-        name: `Explain ${label} risk factor, recorded ${value} out of 100`,
-      });
-      expect(trigger).toHaveClass('whitespace-nowrap');
-      expect(trigger).not.toHaveClass('break-words');
-    }
+    expect(within(profile).queryByRole('button', { name: /risk factors/i })).toBeNull();
+    expect(within(profile).queryByTestId('risk-factor-grid')).toBeNull();
+    expect(within(profile).getByTestId('signal-event-count')).toHaveTextContent('The case holds 3 events.');
   });
 
-  it('explains a factor on hover using the recorded score without inventing provider data', async () => {
-    const user = userEvent.setup();
-    renderSignalProfile();
-    await user.hover(
-      screen.getByRole('button', {
-        name: 'Explain Reputation risk factor, recorded 0 out of 100',
-      }),
+  it('keeps the factor words the Summary explains, never inventing provider data', () => {
+    const reputation = caseRiskFactors(CASE, null).find((f) => f.key === 'reputation');
+    expect(reputation?.definition).toContain('enrichment reputation signal');
+    expect(reputation?.caseReason).toContain('deterministic breakdown stores Reputation at 0/100');
+    expect(reputation?.caseReason).toContain('no provider-level reputation input is retained');
+  });
+
+  it('names the case data behind a factor, and never pairs the member count with Volume (B13)', () => {
+    const volume = caseRiskFactors({ ...CASE, member_event_keys: undefined, member_event_ids: ['event-1', 'event-2'] } as unknown as Case, null).find(
+      (f) => f.key === 'volume',
     );
-
-    const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip).toHaveTextContent('clamped 0\u2013100 enrichment reputation signal');
-    expect(tooltip).toHaveTextContent('deterministic breakdown stores Reputation at 0/100');
-    expect(tooltip).toHaveTextContent('no provider-level reputation input is retained');
+    expect(volume?.definition).toContain('log-normalized against a 50-event reference');
+    expect(volume?.caseReason).toContain('stores Volume at 40/100');
+    expect(volume?.caseReason).toContain('The case now holds 2 events; the score was computed from the events in its scoring run.');
+    expect(volume?.caseReason).not.toContain('case records 2 correlated events');
   });
 
-  it('opens factor help on keyboard focus and names the case data behind the value', async () => {
-    const user = userEvent.setup();
-    renderSignalProfile({
+  it('the Summary legend explains a part with those words: factor x weight over the weights', () => {
+    const scored = {
       ...CASE,
-      member_event_keys: undefined,
-      member_event_ids: ['event-1', 'event-2'],
-    } as unknown as Case);
-
-    // The score's explainer comes first (Round 16 WP11), then the disclosure toggle, then
-    // the factors it shows.
-    await user.tab();
-    expect(screen.getByRole('button', { name: /^40\/100\s?, explain$/ })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Hide risk factors' })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('button', { name: /Explain Volume risk factor/i })).toHaveFocus();
-    const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip).toHaveTextContent('log-normalized against a 50-event reference');
-    // B13: the case's member count is never paired with the Volume factor; it is its own fact.
-    expect(tooltip).toHaveTextContent('stores Volume at 40/100');
-    expect(tooltip).toHaveTextContent(
-      'The case now holds 2 events; the score was computed from the events in its scoring run.',
-    );
-    expect(tooltip).not.toHaveTextContent('case records 2 correlated events');
+      risk_breakdown: {
+        ...CASE.risk_breakdown,
+        inputs: {
+          event_count: 3,
+          span_seconds: 60,
+          effective_window_seconds: 60,
+          rate_per_minute: 3,
+          velocity_rule: 'rate',
+          rule_values: [],
+          rule_type_count: 1,
+          reputation_input: 0,
+          reputation_source: 'not_ip_entity',
+          asset_value: 0,
+          asset_match: 'none',
+          weights: { volume: 0.25, velocity: 0.2, reputation: 0.3, diversity: 0.15, asset_criticality: 0.1 },
+          total_weight: 1,
+          zero_weight_fallback: false,
+          refs: { volume: 50, velocity: 10, diversity: 5 },
+          scored_at: '2026-11-03T08:08:00Z',
+          inputs_version: 1,
+        },
+      },
+    } as unknown as Case;
+    render(<SituationBand c={scored} rationale={null} />);
+    const legend = screen.getByTestId('summary-risk-legend');
+    const volume = legend.querySelector('[data-legend-factor="volume"] button') as HTMLElement;
+    fireEvent.click(volume);
+    const panel = screen.getByRole('dialog');
+    expect(panel).toHaveTextContent('Volume: factor 40 x weight 0.25 / 1 = 10 of the score.');
+    expect(panel).toHaveTextContent('log-normalized against a 50-event reference');
   });
 });
 

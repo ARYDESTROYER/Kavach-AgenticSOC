@@ -23,7 +23,8 @@ import asyncio
 import contextlib
 import logging
 import unicodedata
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -52,6 +53,7 @@ __all__ = [
     "RULE_FILTER_MAX_CHARS",
     "browse_query",
     "browse_truncated",
+    "capture_renderings",
     "clamp_browse_limit",
     "clamp_per_source_timeout",
     "demo_browse_targets",
@@ -62,6 +64,7 @@ __all__ = [
     "in_ring_window",
     "log_message",
     "log_row",
+    "note_rendering",
     "open_pull_connector",
     "pull_filtered_reader",
     "pull_reader",
@@ -99,7 +102,7 @@ def log_row(ev) -> dict[str, Any]:
     ts_iso = ""
     if getattr(ev, "timestamp_millis", 0):
         ts_iso = _dt.datetime.fromtimestamp(ev.timestamp_millis / 1000, tz=_dt.timezone.utc).isoformat()
-    return {
+    row = {
         "id": ev.id,
         "ts": ts_iso,
         "source_ip": ev.ip,
@@ -110,6 +113,12 @@ def log_row(ev) -> dict[str, Any]:
         "message": log_message(ev.source or {}),
         "_raw": ev.source or {},
     }
+    index = getattr(ev, "index", "")
+    if index and getattr(ev, "source_id", None):
+        # Round 18 (additive): the index a pull source's event came from, so a row can
+        # be opened again by index and id together (``GET /api/logs/event``).
+        row["index"] = index
+    return row
 
 
 def browse_truncated(returned: int, limit: int, total: int | None) -> bool:
@@ -195,14 +204,54 @@ class LogFilter:
     rule: str | None = None
     severity: str | None = None
     severity_gte: str | None = None
+    # Round 18 (LOGQ SPEC §2.2): one entity matched on every role field of its kind
+    # (``connectors.entity_fields``): natively by the Elastic family, in Python by every
+    # other source. A validated ``EntityMatch``, never query text.
+    entity: Any = None
 
     @property
     def active(self) -> bool:
-        return self.rule is not None or self.severity is not None or self.severity_gte is not None
+        return (self.rule is not None or self.severity is not None or self.severity_gte is not None
+                or self.entity is not None)
 
     def echo(self) -> dict[str, Any]:
-        """The ``filters`` object of the response: what the server applied."""
-        return {"rule": self.rule, "severity": self.severity, "severity_gte": self.severity_gte}
+        """The ``filters`` object of the response: what the server applied. The entity
+        keys appear only when an entity was applied (a request without one is echoed
+        key for key as before)."""
+        out: dict[str, Any] = {"rule": self.rule, "severity": self.severity, "severity_gte": self.severity_gte}
+        if self.entity is not None:
+            out.update(entity=self.entity.value, entity_kind=self.entity.kind, entity_role=self.entity.role)
+        return out
+
+    def entity_roles(self, doc: Any, identity: Any = None, fields: Any = None, prefs: Any = None) -> list[str]:
+        """The "matched as" labels of one event document for this filter's entity
+        (empty when it does not carry the value, or when no entity is set). ``fields``
+        are the source's own entity fields (its overlay and defaults); without them the
+        ECS role fields, the mapped field of ``prefs`` and the native fallbacks."""
+        if self.entity is None:
+            return []
+        from ..connectors.entity_fields import entity_fields_for, event_entity_roles
+
+        chosen = fields if fields is not None else entity_fields_for(
+            self.entity.kind, prefs=prefs, role=self.entity.role, python=True)
+        return event_entity_roles(doc if isinstance(doc, dict) else {}, self.entity, chosen, identity)
+
+    def entity_ok_event(self, ev: Any, *, prefs: Any = None, fields: Any = None) -> bool:
+        if self.entity is None:
+            return True
+        from ..connectors.entity_fields import identity_for
+
+        identity = identity_for(self.entity.kind, getattr(ev, "ip", None), getattr(ev, "user", None),
+                                getattr(ev, "host", None))
+        return bool(self.entity_roles(getattr(ev, "source", None), identity, fields, prefs))
+
+    def entity_ok_row(self, row: dict[str, Any], *, fields: Any = None) -> bool:
+        if self.entity is None:
+            return True
+        from ..connectors.entity_fields import identity_for
+
+        identity = identity_for(self.entity.kind, row.get("source_ip"), row.get("user"), row.get("host"))
+        return bool(self.entity_roles(row.get("_raw"), identity, fields))
 
     def severity_range(self, scale_max: Any = DEFAULT_SEVERITY_SCALE_MAX) -> RawSeverityRange:
         """This filter's level bounds as one source's raw range."""
@@ -218,9 +267,12 @@ class LogFilter:
             return False
         return True
 
-    def matches_event(self, ev: Any, *, scale_max: Any, prefs: Any = None) -> bool:
-        """Does one ``RawEvent`` pass every filter (the Python form of the native one)?"""
+    def matches_event(self, ev: Any, *, scale_max: Any, prefs: Any = None, entity_fields: Any = None) -> bool:
+        """Does one ``RawEvent`` pass every filter (the Python form of the native one)?
+        ``entity_fields`` are the source's own entity fields when the caller has them."""
         if self.rule is not None and self.rule not in event_rule_identities(ev, prefs):
+            return False
+        if not self.entity_ok_event(ev, prefs=prefs, fields=entity_fields):
             return False
         return self.level_ok(getattr(ev, "severity", None), scale_max)
 
@@ -228,15 +280,41 @@ class LogFilter:
         """The same test over a projected browse row (its shown rule and severity)."""
         if self.rule is not None and str(row.get("rule")) != self.rule:
             return False
+        if not self.entity_ok_row(row):
+            return False
         return self.level_ok(row.get("severity"), scale_max)
 
     @classmethod
     def parse(
         cls, *, rule: Any = None, severity: Any = None, severity_gte: Any = None,
+        entity: Any = None, entity_kind: Any = None, entity_role: Any = None,
     ) -> "LogFilter":
         """Validate request parameters; raises ``ValueError`` naming the bad one. An
         empty parameter means "not filtered" (``?rule=`` is no filter), the way the
-        route already treats an empty ``source_id``."""
+        route already treats an empty ``source_id``. Round 18: ``entity`` (with an
+        optional ``entity_kind`` and ``entity_role``) is validated by
+        :func:`app.connectors.entity_fields.validate_entity`."""
+        match = None
+        if not (entity is None or (isinstance(entity, str) and entity.strip() == "")):
+            from ..connectors.entity_fields import validate_entity
+
+            checked = validate_entity(
+                entity_kind if isinstance(entity_kind, str) and entity_kind.strip() else None,
+                entity, entity_role if isinstance(entity_role, str) and entity_role.strip() else "any",
+            )
+            if isinstance(checked, str):
+                raise ValueError(checked.removeprefix("Invalid input: "))
+            match = checked
+        elif any(isinstance(v, str) and v.strip() for v in (entity_kind, entity_role)):
+            raise ValueError("entity_kind and entity_role need an entity")
+        parsed = cls._parse_rule_levels(rule=rule, severity=severity, severity_gte=severity_gte)
+        return cls(rule=parsed.rule, severity=parsed.severity, severity_gte=parsed.severity_gte, entity=match)
+
+    @classmethod
+    def _parse_rule_levels(
+        cls, *, rule: Any = None, severity: Any = None, severity_gte: Any = None,
+    ) -> "LogFilter":
+        """The Round 14 rule and level parameters (see :meth:`parse`)."""
         rule_value = None if rule is None or rule == "" else rule
         if rule_value is not None and not valid_rule_value(rule_value):
             raise ValueError(
@@ -316,6 +394,40 @@ def source_counts_natively(conn: Any) -> bool:
 
 
 FilteredReader = Callable[[StructuredQuery, LogFilter], Awaitable[FilteredRead]]
+
+
+# --------------------------------------------------------------------------- #
+# Round 18 (LOGQ SPEC §5, §7): what each source ran, for a caller that asks
+# --------------------------------------------------------------------------- #
+_RENDERINGS: ContextVar[dict[str, dict[str, Any]] | None] = ContextVar("log_rows_renderings", default=None)
+
+
+@contextlib.contextmanager
+def capture_renderings() -> Iterator[dict[str, dict[str, Any]]]:
+    """Collect the native query each source read ran while the block is active:
+    ``{source_id: {"source_id", "source_name", "rendering", "total"}}``. The chat log
+    tools wrap a fan-out in it so every source that answered gets its own query
+    artifact and audit row; a caller that does not ask (``GET /api/logs``) records
+    nothing. The readers run in tasks that copy this context, so they share the dict."""
+    sink: dict[str, dict[str, Any]] = {}
+    token = _RENDERINGS.set(sink)
+    try:
+        yield sink
+    finally:
+        _RENDERINGS.reset(token)
+
+
+def note_rendering(source_id: Any, source_name: Any, result: Any) -> None:
+    """Record one source read's native query in the active capture (a no-op without
+    one, or when the connector reports no rendering)."""
+    sink = _RENDERINGS.get()
+    rendering = getattr(result, "rendering", None)
+    if sink is None or rendering is None or not source_id:
+        return
+    sink[str(source_id)] = {
+        "source_id": str(source_id), "source_name": str(source_name or source_id),
+        "rendering": rendering, "total": getattr(result, "total", None),
+    }
 
 
 def _combined_floor(*bounds: Any) -> float | None:
@@ -440,7 +552,23 @@ def _log_filter_query(sq: StructuredQuery, log_filter: LogFilter, scale_max: flo
         severity_lt=bounds.lt,
         severity_missing=bounds.include_missing and bounds.lt is not None,
     )
+    if log_filter.entity is not None:
+        data["entity_any"] = log_filter.entity
     return LogFilterQuery.model_validate(data)
+
+
+def _source_entity_fields(conn: Any, prefs: Any, log_filter: LogFilter) -> Any:
+    """The connector's own entity fields for the Python re-check of a native read (its
+    overlay and defaults included), or ``None`` (the ECS list) when it has none."""
+    if log_filter.entity is None:
+        return None
+    reader = getattr(conn, "entity_fields", None)
+    if not callable(reader):
+        return None
+    try:
+        return reader(prefs, log_filter.entity.kind, log_filter.entity.role, python=True)
+    except Exception:  # noqa: BLE001 (the ECS list stands in)
+        return None
 
 
 def pull_filtered_reader(
@@ -475,17 +603,22 @@ def pull_filtered_reader(
         async with open_pull_connector(src, es_client_for_source) as conn:
             effective = conn._effective_prefs(prefs)
             native = source_counts_natively(conn)
+            entity_fields = _source_entity_fields(conn, effective, log_filter)
             try:
                 result = await conn.search(prefs, _log_filter_query(sq, log_filter, scale_max))
+                note_rendering(src.id, getattr(src, "display_name", None) or src.id, result)
             except Exception as exc:  # noqa: BLE001 (classified below)
                 if log_filter.rule is None or _http_status(exc) != 400:
                     raise
                 logger.warning("filtered browse on %s: the rule clause was refused (%s); "
                                "filtering the newest events instead", src.id, exc)
-                unruled = LogFilter(severity=log_filter.severity, severity_gte=log_filter.severity_gte)
+                unruled = LogFilter(severity=log_filter.severity, severity_gte=log_filter.severity_gte,
+                                    entity=log_filter.entity)
                 result = await conn.search(prefs, _log_filter_query(sq, unruled, scale_max))
+                note_rendering(src.id, getattr(src, "display_name", None) or src.id, result)
                 kept = [ev for ev in result.events
-                        if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective)]
+                        if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective,
+                                                    entity_fields=entity_fields)]
                 complete = (native and search_kept_every_hit(result)
                             and result.total is not None and int(result.total) <= len(result.events)
                             and search_total_relation(result) == "eq")
@@ -494,7 +627,8 @@ def pull_filtered_reader(
                     "eq" if complete else "gte",
                 )
         kept = [ev for ev in result.events
-                if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective)]
+                if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective,
+                                            entity_fields=entity_fields)]
         rows = [log_row(ev) for ev in kept]
         if len(kept) != len(result.events):
             logger.warning(
@@ -528,6 +662,7 @@ def pull_reader(
         try:
             conn = _pull_connector(src, es_client)
             result = await conn.search(prefs, sq)
+            note_rendering(src.id, getattr(src, "display_name", None) or src.id, result)
             return [log_row(ev) for ev in result.events], result.total
         finally:
             if owned:
@@ -621,6 +756,7 @@ def demo_reader(
         if conn is None:
             return [], None
         result = await conn.search(prefs, sq)
+        note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id, result)
         return [log_row(ev) for ev in result.events], result.total
 
     return _read
@@ -643,14 +779,38 @@ def demo_filtered_reader(
         if conn is None:
             return FilteredRead([], None, True)
         bounds = log_filter.severity_range(scale_max)
+        if log_filter.entity is not None and callable(getattr(conn, "carve_outs_native", None)):
+            # Round 18: a Demo source built on the real Elasticsearch connector compiles
+            # the entity (and the rule) natively, exactly as a tenant pull source does.
+            result = await conn.search(prefs, _log_filter_query(sq, log_filter, scale_max))
+            note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id,
+                           result)
+            effective = conn._effective_prefs(prefs)
+            fields = _source_entity_fields(conn, effective, log_filter)
+            kept = [ev for ev in result.events
+                    if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective, entity_fields=fields)]
+            relation = search_total_relation(result)
+            if len(kept) == len(result.events) and search_kept_every_hit(result):
+                return FilteredRead([log_row(ev) for ev in kept], result.total, relation == "eq", relation)
+            return FilteredRead([log_row(ev) for ev in kept], None, False, "gte")
         native = sq.model_copy(update={
             "rule": log_filter.rule if log_filter.rule is not None else sq.rule,
             "severity_gte": _combined_floor(sq.severity_gte, bounds.gte),
         })
+        matching = getattr(conn, "search_matching", None)
+        if log_filter.entity is not None and callable(matching):
+            # Round 18: an adapter that holds its events in memory matches the entity
+            # over the whole window before its row cap, so the count is exact.
+            result = await matching(prefs, native, lambda ev: log_filter.matches_event(ev, scale_max=scale_max))
+            note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id,
+                           result)
+            rows = [log_row(ev) for ev in result.events]
+            return FilteredRead(rows, result.total, True)
         result = await conn.search(prefs, native)
+        note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id, result)
         kept = [ev for ev in result.events if log_filter.matches_event(ev, scale_max=scale_max)]
         rows = [log_row(ev) for ev in kept]
-        if len(kept) == len(result.events) and bounds.lt is None:
+        if len(kept) == len(result.events) and bounds.lt is None and log_filter.entity is None:
             return FilteredRead(rows, result.total, True)
         complete = result.total is not None and int(result.total) <= len(result.events)
         return FilteredRead(rows, len(kept) if complete else None, complete, "eq" if complete else "gte")

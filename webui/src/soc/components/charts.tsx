@@ -324,14 +324,37 @@ export interface TrendAreaProps {
   /** Color token name for the line/area fill (default 'primary'). */
   colorToken?: string;
   format?: (v: number) => string;
-  /** Show the X axis (default true) and Y axis (default false). */
+  /**
+   * Show the X axis (default true) and the Y axis (default true since Round 18: a
+   * standalone trend needs its scale, "Axes and labels provide essential context").
+   */
   showXAxis?: boolean;
   showYAxis?: boolean;
+  /** What the series measures, named in the tooltip ("Spend"); default "Value". */
+  seriesName?: string;
   ariaLabel?: string;
   className?: string;
 }
 
-/** Filled trend area chart (spend / volume over time). */
+/** At or below this many buckets each one is drawn as a point on the line. */
+export const TREND_POINT_DOTS_MAX = 14;
+
+/** Width of the Y axis: room for its widest label (the formatted top value), 32 to 80px. */
+export function trendAxisWidth(values: number[], format?: (v: number) => string): number {
+  const top = values.reduce((m, v) => (Number.isFinite(v) && v > m ? v : m), 0);
+  const label = (v: number) => (format ? format(v) : v.toLocaleString());
+  const chars = Math.max(label(0).length, label(top).length);
+  return Math.min(80, Math.max(32, Math.ceil(chars * 6.6) + 8));
+}
+
+/**
+ * Filled trend area chart (spend / volume over time).
+ *
+ * Round 18 (UI/UX item 9): bucketed data drawn as it is. The line is straight between
+ * buckets (`linear`): a smoothed curve bulged between days and showed values no bucket
+ * had. Up to 14 buckets each shows as a point, the Y axis gives the scale, and the tooltip
+ * names the series (`seriesName`), never "Value".
+ */
 export const TrendArea = React.forwardRef<HTMLDivElement, TrendAreaProps>(
   (
     {
@@ -340,7 +363,8 @@ export const TrendArea = React.forwardRef<HTMLDivElement, TrendAreaProps>(
       colorToken = 'primary',
       format,
       showXAxis = true,
-      showYAxis = false,
+      showYAxis = true,
+      seriesName = 'Value',
       ariaLabel,
       className,
     },
@@ -350,6 +374,7 @@ export const TrendArea = React.forwardRef<HTMLDivElement, TrendAreaProps>(
     const gid = React.useId().replace(/:/g, '');
     const color = token(colorToken);
     const label = ariaLabel ?? `Trend over ${rows.length} point(s)`;
+    const showDots = rows.length <= TREND_POINT_DOTS_MAX;
 
     if (rows.length === 0) {
       return (
@@ -391,7 +416,11 @@ export const TrendArea = React.forwardRef<HTMLDivElement, TrendAreaProps>(
                 tickLine={false}
                 axisLine={false}
                 tick={AXIS_TICK}
-                width={44}
+                tickCount={4}
+                width={trendAxisWidth(
+                  rows.map((r) => r.y),
+                  format,
+                )}
                 tickFormatter={(v) => (format ? format(Number(v)) : String(v))}
               />
             ) : (
@@ -399,15 +428,15 @@ export const TrendArea = React.forwardRef<HTMLDivElement, TrendAreaProps>(
             )}
             <Tooltip content={<ChartTooltip format={format} />} cursor={{ stroke: color, strokeOpacity: 0.4 }} />
             <Area
-              type="monotone"
+              type="linear"
               dataKey="y"
-              name="Value"
+              name={seriesName}
               stroke={color}
               strokeWidth={2}
               fill={`url(#trend-${gid})`}
               isAnimationActive={false}
-              dot={false}
-              activeDot={{ r: 3, fill: color, stroke: 'hsl(var(--card))', strokeWidth: 2 }}
+              dot={showDots ? { r: 2.5, fill: color, stroke: color, strokeWidth: 0 } : false}
+              activeDot={{ r: 3.5, fill: color, stroke: 'hsl(var(--card))', strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

@@ -8072,6 +8072,81 @@
         "title": "LivenessResponse",
         "type": "object"
       },
+      "LogEventView": {
+        "description": "``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again\nfrom its source on the read-only log client (#1) for the analyst's \"View event\".\n\n``available`` is false with a ``reason`` when the event cannot be shown:\n``not_found`` (the source answered without it), ``aged_out`` (a push source's\nlive-tail ring no longer holds it) or ``source_unavailable`` (the source failed or\ntimed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)\nwithout ``_raw``; ``raw`` is the event document. Every value is source-controlled\nUNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7).",
+        "properties": {
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "raw": {
+            "title": "Raw",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_found",
+                  "aged_out",
+                  "source_unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "row": {
+            "title": "Row",
+            "type": "object"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "default": "",
+            "title": "Source Name",
+            "type": "string"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          }
+        },
+        "required": [
+          "source_id",
+          "id"
+        ],
+        "title": "LogEventView",
+        "type": "object"
+      },
       "LoginBody": {
         "properties": {
           "password": {
@@ -26007,7 +26082,7 @@
     },
     "/api/cases/{case_id}/triage": {
       "get": {
-        "description": "The FOUR honestly-distinct advisory chips for a case.\n\n``risk`` (the existing deterministic 0-100 score + breakdown), ``severity``\n(SOURCE-asserted, NOT risk), ``impact`` (asset criticality), and ``priority``\n(ITIL Impact×Urgency). Each carries an ``inputs`` bag for a UI HelpTip. NEVER\n404s: an unknown case returns an empty-but-renderable shell. Pure derivation\n(#3: advisory only, never feeds the decision).\n\nRound 16 (SPEC §4.5 WP10) read-time additions, built here and never stored on the\ncase: ``auto_close_policy`` (the auto-close entry for the case's verdict class, so\nCase detail can state the policy without ``GET /api/settings``), ``sla`` (the\nper-case SLA reading, ``engine/sla_reading.py``, or ``null``) and, for a\n``settings:read`` holder only, ``asset_cidr`` (the internal network range of\ntoday's configuration that holds the entity, labelled so). Everything reads the\nactive execution preferences, so Demo Mode reads its sandbox.\n\nRound 17 (the case Summary) adds ``mitre`` and ``mitre_total``: the MITRE ATT&CK\ntechniques the case names, resolved against the bundled curated corpus exactly as\nthe threat context's MITRE section resolves them (``engine/mitre.map_many``: unknown\nids dropped, a sub-technique the corpus lacks read as its parent, de-duplicated in\nfirst-seen order), at most eight ``{id, name, tactics}`` entries, and how many the\nthreat context lists in all. Both follow the threat-context switches, so the Summary\nnever names a technique that the Evidence tab's Threat context leaves out. Bundled\ncorpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on\nthe not-found shell.",
+        "description": "The FOUR honestly-distinct advisory chips for a case.\n\n``risk`` (the existing deterministic 0-100 score + breakdown), ``severity``\n(SOURCE-asserted, NOT risk), ``impact`` (asset criticality), and ``priority``\n(ITIL Impact×Urgency). Each carries an ``inputs`` bag for a UI HelpTip. NEVER\n404s: an unknown case returns an empty-but-renderable shell. Pure derivation\n(#3: advisory only, never feeds the decision).\n\nRound 16 (SPEC §4.5 WP10) read-time additions, built here and never stored on the\ncase: ``auto_close_policy`` (the auto-close entry for the case's verdict class, so\nCase detail can state the policy without ``GET /api/settings``), ``sla`` (the\nper-case SLA reading, ``engine/sla_reading.py``, or ``null``) and, for a\n``settings:read`` holder only, ``asset_cidr`` (the internal network range of\ntoday's configuration that holds the entity, labelled so). Everything reads the\nactive execution preferences, so Demo Mode reads its sandbox.\n\nRound 17 (the case Summary) adds ``mitre`` and ``mitre_total``: the MITRE ATT&CK\ntechniques the case names, resolved against the bundled curated corpus exactly as\nthe threat context's MITRE section resolves them (``engine/mitre.map_many``: unknown\nids dropped, a sub-technique the corpus lacks read as its parent, de-duplicated in\nfirst-seen order), at most eight ``{id, name, tactics}`` entries, and how many the\nthreat context lists in all. Both follow the threat-context switches, so the Summary\nnever names a technique that the Evidence tab's Threat context leaves out. Bundled\ncorpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on\nthe not-found shell.\n\nRound 18 (the visual case Summary) adds ``related``: at most five other cases from the\ncase store (``_related_cases``), the cases correlation linked to this one first, then\ncases with the same entity, each ``{case_id, case_number, title, verdict, status,\ncreated_at, relationship}``. ``relationship`` is a list of our own tokens\n(``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no\nenrichment, no log read, no model call, never stored; ``[]`` on the not-found shell\nand when the store cannot answer.",
         "operationId": "case_triage_api_cases__case_id__triage_get",
         "parameters": [
           {
@@ -28832,7 +28907,7 @@
     },
     "/api/logs": {
       "get": {
-        "description": "Browse recent logs across ALL enabled, browse-capable sources at once.\n\nFans out the EXACT per-source read that ``GET /sources/{id}/logs`` does — a bounded\nscoped read-only search per PULL source (via ``es_client_for_source`` so per-source\nTLS + mgmt-key-dropped, #1) and the live-tail buffer for each PUSH source — then\nmerges the rows newest-first. Every row carries a MANDATORY ``source_id`` +\n``source_name`` provenance column. Read-only, hard-capped, and secrets are never\nreturned (rows are the same ``_log_row`` log-data shape).\n\nResilient by design: each source runs under ``asyncio.wait_for`` and the whole set\nunder ``gather(return_exceptions=True)``, so one slow or failing source degrades to\na per-source error entry and NEVER blocks the rest (partial success).\n\n``source_id`` (OPTIONAL) scopes the fan-out to exactly one source, mirroring the\nprivate preview reader in ``routes_rules._read_recent_events``. Omitting it is the\nbyte-identical all-sources behaviour. A ``source_id`` that is not visible in the\nCURRENT mode is a 404 — while Demo Mode is active a real tenant id is\nindistinguishable from an unknown one, so demo isolation leaks nothing — and a\nvisible id that is not an eligible browse target for this route (disabled, no\nregistered connector, or no ``browse`` capability) is a 501, the same status and\ndetail the per-source sibling route uses.\n\nEach per-source status entry carries ``mode``: ``\"search\"`` = a real backing search\n(``from``/``to``/``query`` apply) and ``\"buffer\"`` = a push source's process-local,\nvolatile in-memory live-tail ring, where ``from``/``to``/``query`` are IGNORED and\nnothing survives a restart. Without it a caller cannot tell a time-ranged query from\na ring read in the merged view. ``mode`` describes the FILTERS, not the durability\nof the backing store: a Demo Mode adapter reports ``\"search\"`` because it really\ndoes apply ``from``/``to``/``query``.\n\nBOUNDED, NOT COMPLETE. ``limit`` is clamped to 1..200 and applied per source AND on\nthe merge; there is NO pagination, cursor, or offset. The envelope echoes the\neffective ``limit`` and a ``truncated`` flag so a caller can say \"most recent N\"\nrather than implying it has seen everything. Each per-source status carries its own\n``truncated``, computed by the SAME ``_browse_truncated`` rule the per-source\nsibling route uses, and the envelope ``truncated`` is the OR of the merge being cut\nwith any single source being cut — so scoping to one source, or running a\nsingle-source deployment, reports exactly what ``GET /sources/{id}/logs`` reports\nfor that same read.\n\nRound 14 (SPEC §4.6.1) adds three EXACT filters, each bound as a structured filter\nvalue and never as query text: ``rule`` (an equality match against any rule identity\nof an event: its rule field, rule name field or classified suite rule; 1 to 256\ncharacters on one line), ``severity`` (exactly one named level: ``info``, ``low``,\n``medium``, ``high`` or ``critical``) and ``severity_gte`` (that level or above).\nA level is projected through EACH source's own severity ceiling before it is\ncompared, so a 0 to 15 and a 0 to 100 source agree on what \"High\" means. Pull\nsources compile the filters into their own query (exact); a push source's\nlive-tail ring is filtered here over the whole ring and, while a filter is active,\nalso kept to an explicit ``from``/``to`` (``now``, ``now-3d``, an ISO-8601 instant),\nas a pull search and the rule summary are, so its rows and its \"at least\" total\ndescribe the window the page names (``query`` still does not apply to a ring, and\n``mode`` stays ``\"buffer\"``). While any of them is active the envelope echoes\n``filters: {rule, severity, severity_gte}`` (``null`` = that one not filtered), so a\nclient can tell the filter was applied (an older backend ignores the parameters and\nechoes nothing), and each per-source status carries ``exact``: ``false`` when that\nsource could only be filtered after a bounded read, so its rows are \"at least\"\nthese. A request with none of them is answered exactly as before, key for key. An\ninvalid value is a 400.",
+        "description": "Browse recent logs across ALL enabled, browse-capable sources at once.\n\nFans out the EXACT per-source read that ``GET /sources/{id}/logs`` does — a bounded\nscoped read-only search per PULL source (via ``es_client_for_source`` so per-source\nTLS + mgmt-key-dropped, #1) and the live-tail buffer for each PUSH source — then\nmerges the rows newest-first. Every row carries a MANDATORY ``source_id`` +\n``source_name`` provenance column. Read-only, hard-capped, and secrets are never\nreturned (rows are the same ``_log_row`` log-data shape).\n\nResilient by design: each source runs under ``asyncio.wait_for`` and the whole set\nunder ``gather(return_exceptions=True)``, so one slow or failing source degrades to\na per-source error entry and NEVER blocks the rest (partial success).\n\n``source_id`` (OPTIONAL) scopes the fan-out to exactly one source, mirroring the\nprivate preview reader in ``routes_rules._read_recent_events``. Omitting it is the\nbyte-identical all-sources behaviour. A ``source_id`` that is not visible in the\nCURRENT mode is a 404 — while Demo Mode is active a real tenant id is\nindistinguishable from an unknown one, so demo isolation leaks nothing — and a\nvisible id that is not an eligible browse target for this route (disabled, no\nregistered connector, or no ``browse`` capability) is a 501, the same status and\ndetail the per-source sibling route uses.\n\nEach per-source status entry carries ``mode``: ``\"search\"`` = a real backing search\n(``from``/``to``/``query`` apply) and ``\"buffer\"`` = a push source's process-local,\nvolatile in-memory live-tail ring, where ``from``/``to``/``query`` are IGNORED and\nnothing survives a restart. Without it a caller cannot tell a time-ranged query from\na ring read in the merged view. ``mode`` describes the FILTERS, not the durability\nof the backing store: a Demo Mode adapter reports ``\"search\"`` because it really\ndoes apply ``from``/``to``/``query``.\n\nBOUNDED, NOT COMPLETE. ``limit`` is clamped to 1..200 and applied per source AND on\nthe merge; there is NO pagination, cursor, or offset. The envelope echoes the\neffective ``limit`` and a ``truncated`` flag so a caller can say \"most recent N\"\nrather than implying it has seen everything. Each per-source status carries its own\n``truncated``, computed by the SAME ``_browse_truncated`` rule the per-source\nsibling route uses, and the envelope ``truncated`` is the OR of the merge being cut\nwith any single source being cut — so scoping to one source, or running a\nsingle-source deployment, reports exactly what ``GET /sources/{id}/logs`` reports\nfor that same read.\n\nRound 14 (SPEC §4.6.1) adds three EXACT filters, each bound as a structured filter\nvalue and never as query text: ``rule`` (an equality match against any rule identity\nof an event: its rule field, rule name field or classified suite rule; 1 to 256\ncharacters on one line), ``severity`` (exactly one named level: ``info``, ``low``,\n``medium``, ``high`` or ``critical``) and ``severity_gte`` (that level or above).\nA level is projected through EACH source's own severity ceiling before it is\ncompared, so a 0 to 15 and a 0 to 100 source agree on what \"High\" means. Pull\nsources compile the filters into their own query (exact); a push source's\nlive-tail ring is filtered here over the whole ring and, while a filter is active,\nalso kept to an explicit ``from``/``to`` (``now``, ``now-3d``, an ISO-8601 instant),\nas a pull search and the rule summary are, so its rows and its \"at least\" total\ndescribe the window the page names (``query`` still does not apply to a ring, and\n``mode`` stays ``\"buffer\"``). While any of them is active the envelope echoes\n``filters: {rule, severity, severity_gte}`` (``null`` = that one not filtered), so a\nclient can tell the filter was applied (an older backend ignores the parameters and\nechoes nothing), and each per-source status carries ``exact``: ``false`` when that\nsource could only be filtered after a bounded read, so its rows are \"at least\"\nthese. A request with none of them is answered exactly as before, key for key. An\ninvalid value is a 400.\n\nRound 18 (LOGQ SPEC §2.2) adds ``entity`` with an optional ``entity_kind`` (``ip``,\n``user``, ``host``, ``domain``, ``hash``, ``url``; inferred for an IP, CIDR, hash or\nURL) and ``entity_role`` (``any``, ``source``, ``destination``): the events where the\nvalue appears in any role field of its kind (ECS ``source.ip``, ``destination.ip``,\n``related.ip`` and the like, the source's mapped field, its overlay), the exact\npopulation the chat's \"Open in Logs\" names. Pull sources compile it with their field\ncapabilities; every other source matches it here. The echo then adds ``entity``,\n``entity_kind`` and ``entity_role``.",
         "operationId": "unified_logs_api_logs_get",
         "parameters": [
           {
@@ -28966,6 +29041,57 @@
               ],
               "title": "Severity Gte"
             }
+          },
+          {
+            "in": "query",
+            "name": "entity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Role"
+            }
           }
         ],
         "responses": {
@@ -28992,6 +29118,80 @@
           }
         },
         "summary": "Unified Logs"
+      }
+    },
+    "/api/logs/event": {
+      "get": {
+        "description": "One raw event for the analyst's \"View event\" (see the module docstring). 400 for\na malformed id or index, 404 for a source not visible in the active view.",
+        "operationId": "log_event_api_logs_event_get",
+        "parameters": [
+          {
+            "description": "The source that holds the event.",
+            "in": "query",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "description": "The source that holds the event.",
+              "maxLength": 128,
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The event's native id.",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The event's native id.",
+              "maxLength": 512,
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The index it came from, if any.",
+            "in": "query",
+            "name": "index",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The index it came from, if any.",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogEventView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log Event"
       }
     },
     "/api/me/avatar": {
