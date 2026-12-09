@@ -94,10 +94,11 @@ An indicator's **Reputation** in a case's threat context is its reputation score
 the providers asked. **Not checked** means no provider was asked, so there is no score,
 not a score of 0.
 
-Change the weights in **Settings → General → Detection → Risk weights** and the asset
-map in **Settings → General → Detection → Asset criticality**. The risk score only
-ranks what an analyst looks at first and decides which candidates reach investigation;
-it never closes or escalates a case on its own. It is not the model's confidence.
+Change the weights in **Settings → General → Correlation, risk, auto-close → Risk
+weights** and the asset map in **Settings → General → Correlation, risk, auto-close →
+Asset criticality**. The risk score only ranks what an analyst looks at first and decides
+which candidates reach investigation; it never closes or escalates a case on its own. It is
+not the model's confidence.
 
 ### Average risk
 

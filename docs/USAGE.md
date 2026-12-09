@@ -1489,8 +1489,8 @@ that, both in the **`SourceEditor`** (§2, and on the `SourceInstance` config):
   on manual — see §30 for the full per-feed model.
 
 **Cross-source correlation (default ON since Round 10, §33).** `cross_source_correlation`
-(**Settings → General → Detection**) runs a **second** pass that links clusters
-from *different* sources that share an entity
+(**Settings → General → Correlation, risk, auto-close**) runs a **second** pass that
+links clusters from *different* sources that share an entity
 (`ip` / `host` / `user` / `file_hash` / `domain`) within a time window. Tunables:
 `time_window_seconds` (default 300), `min_sources_to_cluster` (default 2), and the
 `entity_keys`. The result is surfaced as **RELATED cases** — the cases are linked
@@ -2543,7 +2543,7 @@ investigation skipped."* (`caps.timeout_seconds` = 120 is schema-level.)
 
 ### Auto-close policy
 
-Lives on **Settings → General → Detection**:
+Lives on **Settings → General → Correlation, risk, auto-close**:
 
 | Toggle | Pref | Default |
 |---|---|---|
@@ -2972,6 +2972,11 @@ Enter on a page name still opens the page: **New chat**, **Open Reports**, **Sea
 chats** (saved conversations matched by content through
 `GET /api/chat/conversations?q=`), and **Ask AI**, which opens a new chat with the typed
 text in the composer for review; it never sends on its own.
+
+Pages whose name is the query, starts with it, or has a word that starts with it lead under
+**Go to page** ("appro" finds Approvals, "audit" finds Audit log), and Enter always opens
+the first row on screen: when the case and source hits arrive above the other rows, the
+selection moves back to the top unless you already moved it.
 
 ```bash
 curl -s "localhost:8088/api/search?q=10.10.1.152&limit=20"

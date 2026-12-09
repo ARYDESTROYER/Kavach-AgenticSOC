@@ -3,7 +3,9 @@
  *
  * Round 14 (SPEC §4.9, ask 8): the Overview's grammar. The page header is the title, a help
  * tip, the time range and one refresh beside the title, and the freshness stamp on the
- * right. Below it, three underline tabs, each a stack of modules on the tinted panel, one
+ * right. Round 18 (UI/UX item 7): on the Operational tab, where every figure but LLM spend
+ * covers all time, the range is not in the header (a page control that does not control the
+ * page); it sits on the LLM spend module, the one module it sets. Below it, three underline tabs, each a stack of modules on the tinted panel, one
  * panel gutter apart:
  *
  *   - Operational : one KPI strip, then verdict and disposition mix, persona and runbook
@@ -21,8 +23,9 @@
  * Every module names its window after its title. The Operational counts come from
  * `GET /api/metrics`, whose case figures cover EVERY case (exact store-wide counts; the
  * rest over the newest cases the server analysed, said so when truncated), so they read
- * "all time"; only its LLM spend follows the selected range. Performance and Posture read
- * the server's windowed posture rollup.
+ * "all time"; only its LLM spend follows the selected range, picked on that module.
+ * Performance and Posture read the server's windowed posture rollup, with the range in the
+ * header.
  *
  * SECURITY (#9): every backend-derived label or value (verdict labels, case numbers,
  * technique ids, runbook titles and ids, model ids) renders as plain text, never markup.
@@ -120,8 +123,8 @@ const PAGE_TITLE = 'Metrics';
 /** The header help tip (the page explains itself there, never in a line, C8). */
 const PAGE_HELP =
   'Case volume, verdicts, routing, response times, SLA and ATT&CK coverage. Operational ' +
-  'counts cover every case; the time range sets the window for LLM spend and for the ' +
-  'Performance and Posture tabs.';
+  'counts cover every case, and the range on its LLM spend module sets that module only; ' +
+  'the time range in the header sets the window for the Performance and Posture tabs.';
 
 export type MetricsTab = 'operational' | 'performance' | 'posture';
 
@@ -437,7 +440,8 @@ function MetricsView({ onNavigate, tab: tabProp, onTabChange }: MetricsProps) {
       help={PAGE_HELP}
       controls={
         <>
-          <AnalyticsWindowPicker hours={hours} onChange={setHours} />
+          {/* Operational counts cover every case: the range lives on its LLM spend module. */}
+          {tab === 'operational' ? null : <AnalyticsWindowPicker hours={hours} onChange={setHours} />}
           <RefreshButton
             display="icon"
             label="Refresh metrics"
@@ -491,6 +495,8 @@ function MetricsView({ onNavigate, tab: tabProp, onTabChange }: MetricsProps) {
               loading={loading && !data}
               failed={Boolean(error) && !data}
               hours={shownHours}
+              pickedHours={hours}
+              onHoursChange={setHours}
               onNavigate={onNavigate}
             />
           </div>
@@ -531,7 +537,11 @@ interface OperationalTabProps {
   loading: boolean;
   /** The metrics read failed and there is no earlier snapshot (the error shows above). */
   failed: boolean;
+  /** The range the figures on screen were read for (the LLM spend caption). */
   hours: number;
+  /** The range picked on the LLM spend module, and its setter (the page's shared range). */
+  pickedHours: number;
+  onHoursChange: (hours: number) => void;
   onNavigate?: Navigate;
 }
 
@@ -648,7 +658,18 @@ function chipSlot(explanation: Explanation | null): ((chip: React.ReactNode) => 
   return (chip) => <ExplainTrigger explanation={explanation}>{chip}</ExplainTrigger>;
 }
 
-function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hours, onNavigate }: OperationalTabProps) {
+function OperationalTab({
+  data,
+  rag,
+  memory,
+  openByVerdict,
+  loading,
+  failed,
+  hours,
+  pickedHours,
+  onHoursChange,
+  onNavigate,
+}: OperationalTabProps) {
   // GET /api/metrics leaves its `cost` part empty without `cost:view` (Round 14 roles-11),
   // so the LLM spend card says why instead of showing dashes, and links to Cost only for a
   // role that may open it. The knowledge strip's halves follow `rag:read` and `memory:read`.
@@ -742,7 +763,7 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
                     block={mttr.block}
                     windowHours={0}
                     window={population === 'all time' ? 'all time' : `the ${population}`}
-                    windowSource="Every case analysed, whatever the time range above"
+                    windowSource="Every case analysed, whatever the time range"
                     byDecider={mttr.byDecider}
                   >
                     {numeral}
@@ -830,9 +851,13 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
           caption={windowCaption(hours)}
           action={
             canViewCost ? (
-              <RouteTextLink page="cost" onNavigate={onNavigate} className="text-sm">
-                Open Cost
-              </RouteTextLink>
+              <>
+                {/* The one module the range sets on this tab (UI/UX item 7). */}
+                <AnalyticsWindowPicker hours={pickedHours} onChange={onHoursChange} />
+                <RouteTextLink page="cost" onNavigate={onNavigate} className="text-sm">
+                  Open Cost
+                </RouteTextLink>
+              </>
             ) : undefined
           }
         >
@@ -894,6 +919,28 @@ function verdictSegments(data: Metrics): DonutSegment[] {
     }));
 }
 
+/**
+ * The disposition donut's colour per outcome (Round 18, UI/UX item 8). The verdict palette
+ * gives False positive and Benign the same blue-grey (`info`) and Duplicate and Undetermined
+ * the muted grey, so four of six slices were two near-identical greys and the donut could not
+ * be read without its legend. True positive, Suspicious and False positive keep their
+ * semantic red, orange and blue-grey, so a label wears the same colour here as in the
+ * Verdict mix donut beside it; the three outcomes that shared a colour with one of them take
+ * distinct steps of the colour-blind-safe chart ramp. Undetermined takes the dark yellow, not
+ * the ramp's grey "Other" step: beside False positive's blue-grey that grey read as the same
+ * slice. `gate-cvd.mjs` (`CATEGORICAL_SETS`) proves the six stay apart under normal vision and
+ * the three dichromacies, in both themes; the legend still names every slice with its count
+ * and share.
+ */
+export const DISPOSITION_DONUT_TOKEN: Readonly<Record<string, string>> = Object.freeze({
+  true_positive: 'critical',
+  suspicious: 'high',
+  false_positive: 'info',
+  benign: 'chart-5',
+  duplicate: 'chart-4',
+  undetermined: 'chart-7',
+});
+
 /** Disposition mix as donut segments, largest first. */
 function dispositionSegments(data: Metrics): DonutSegment[] {
   const bd = data.by_disposition;
@@ -901,11 +948,14 @@ function dispositionSegments(data: Metrics): DonutSegment[] {
   return Object.entries(bd)
     .filter(([, v]) => typeof v === 'number' && v > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => ({
-      label: humanizeToken(k),
-      value: v,
-      color: k === 'undetermined' || k === 'duplicate' ? token('muted-foreground') : semanticColor(k),
-    }));
+    .map(([k, v]) => {
+      const name = DISPOSITION_DONUT_TOKEN[k.trim().toLowerCase()];
+      return {
+        label: humanizeToken(k),
+        value: v,
+        color: name ? token(name) : semanticColor(k),
+      };
+    });
 }
 
 /** A donut with its legend: each row a colour mark, the label, the count and its share. */

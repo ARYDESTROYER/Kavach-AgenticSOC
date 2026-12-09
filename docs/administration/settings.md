@@ -193,12 +193,12 @@ list shows only the Demo sources until Demo Mode is turned off.
   Posture with one switch, **Team activity page** (on by default). Off, nobody can open
   **Analytics → Team activity**, and its API answers `409 team_activity_off`. See
   [Team activity](../analyst/team-activity.md).
-- **General → Detection** has an **Auto-close review** group beside the auto-close
-  controls: **Send automatic closes for review** (on by default), **Share of automatic
-  closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to 200, default
-  10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50, default 3)
-  and **Days before a review expires** (1 to 30, default 7). A value outside its range is
-  refused when you save. See [Auto-close review](../automation/auto-close-review.md).
+- **General → Correlation, risk, auto-close** has an **Auto-close review** group beside
+  the auto-close controls: **Send automatic closes for review** (on by default), **Share
+  of automatic closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to
+  200, default 10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50,
+  default 3) and **Days before a review expires** (1 to 30, default 7). A value outside
+  its range is refused when you save. See [Auto-close review](../automation/auto-close-review.md).
 - **Security & access → Users**: **Change roles** keeps only custom roles that still
   exist. A custom role deleted after it was assigned grants nothing; the dialog names it
   and removes it from the account when you save.

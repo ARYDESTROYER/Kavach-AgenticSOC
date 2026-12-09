@@ -514,7 +514,7 @@ repaired to `true`, never rejected. See [Team activity](../analyst/team-activity
 ### Auto-close review
 
 `auto_close_review` controls the random review of automatic closes, edited in the
-**Auto-close review** group of **Settings → General → Detection**:
+**Auto-close review** group of **Settings → General → Correlation, risk, auto-close**:
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|

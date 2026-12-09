@@ -956,11 +956,11 @@
     {
       "id": "settings:detection",
       "kind": "settings",
-      "label": "Detection",
+      "label": "Correlation, risk, auto-close",
       "crumb": [
         "Settings",
         "General",
-        "Detection"
+        "Correlation, risk, auto-close"
       ],
       "page": "settings",
       "opts": {
@@ -969,6 +969,7 @@
       "requires": null,
       "blurb": "Correlation, risk weights, asset criticality, escalation, auto-close and cross-source links.",
       "keywords": [
+        "detection",
         "correlation",
         "risk",
         "weights",
@@ -982,7 +983,9 @@
         "asset",
         "cidr",
         "crown jewel",
-        "auto-close review"
+        "auto-close review",
+        "close policy",
+        "decision policy"
       ],
       "owned_keys": [
         "default_correlation",
@@ -1791,7 +1794,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Correlation"
       ],
       "page": "settings",
@@ -1816,7 +1819,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Risk weights"
       ],
       "page": "settings",
@@ -1841,7 +1844,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Asset criticality"
       ],
       "page": "settings",
@@ -1868,7 +1871,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Escalation"
       ],
       "page": "settings",
@@ -1892,7 +1895,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Auto-close policy"
       ],
       "page": "settings",
@@ -1918,7 +1921,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Cross-source correlation"
       ],
       "page": "settings",
@@ -2713,8 +2716,8 @@
     {
       "id": "settings:detection",
       "kind": "settings",
-      "label": "Detection",
-      "question": "What does Settings › General › Detection control, and who can change it?",
+      "label": "Correlation, risk, auto-close",
+      "question": "What does Settings › General › Correlation, risk, auto-close control, and who can change it?",
       "docs": [],
       "console": "settings:detection"
     },

@@ -489,13 +489,14 @@ describe('Overview — Round 12 data inventory (every datum survives the redesig
     expect(within(timing).queryByTitle(/^Mean time/)).toBeNull();
     expect(within(timing).getByText('p50 · 3 samples · p90 30m')).toBeInTheDocument();
     expect(within(timing).getByText('p50 · 2 samples · p90 2h')).toBeInTheDocument();
-    expect(within(timing).getByRole('button', { name: 'Detail →' })).toBeInTheDocument();
+    // Round 18 (UI/UX item 17): the panel-link grammar, its arrow an icon, not in the name.
+    expect(within(timing).getByRole('button', { name: 'Detail' })).toHaveAttribute('data-panel-link');
 
     // Latest cases: rows with title, id, age, status and — terminal — the outcome.
     const queue = within(band).getByRole('region', { name: 'Latest cases' });
     expect(within(queue).getByTestId('window-caption')).toHaveTextContent(/^Newest of the last 24 hours$/);
     expect(within(queue).queryByText('Real-time triage queue')).toBeNull();
-    expect(within(queue).getByRole('button', { name: 'View all' })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: 'View all' })).toHaveAttribute('data-panel-link');
     const rows = within(queue).getAllByRole('button', { name: /^Open case / });
     expect(rows).toHaveLength(3);
     const fpRow = within(queue).getByRole('button', { name: /Open case Benign admin login \(CASE-1003\)/ });

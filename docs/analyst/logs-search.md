@@ -116,6 +116,12 @@ Workspace Chat with what you typed in the composer, ready to review and send. Ch
 entries are listed after pages and settings, so pressing Enter on a page name still
 opens that page.
 
+Pages come first under **Go to page** when their name is what you typed, starts with it,
+or has a word that starts with it: "appro" finds **Approvals** and "audit" finds **Audit
+log**. Enter always opens the first row on screen: when matching cases and sources arrive
+a moment after you type, they are listed above the other rows and the selection moves back
+to the top, unless you already moved it with the arrow keys or the pointer.
+
 Global search is bounded and requires `cases:read`. It is a navigation aid, not an
 unbounded raw-event search engine.
 

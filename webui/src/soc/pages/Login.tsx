@@ -1415,7 +1415,9 @@ export default function Login({ onAuthenticated }: LoginProps) {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label="Use demo credentials"
+                        // The name starts with the visible words (WCAG 2.5.3 label in name);
+                        // "Use" alone did not say what it used (Round 18, UI/UX item 20).
+                        aria-label="Use these demo credentials"
                         className="-mr-2 h-11 shrink-0 px-2 text-xs sm:h-8"
                         onClick={() => {
                           setUsername('Admin');
@@ -1427,7 +1429,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                         }}
                         disabled={busy}
                       >
-                        Use
+                        Use these
                       </Button>
                     </div>
                   ) : null}

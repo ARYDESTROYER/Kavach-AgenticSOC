@@ -98,16 +98,24 @@ Manager is already open, it opens the case and keeps the tab you are on (the Sum
 when no case was open).
 
 Each row has two lines: the title and its age, then the severity, the risk ("Risk 72"),
-the case number, and the status of an open case or the outcome of one that ended (never
-both), with the owner's initial at the end. A small severity mark leads the row. For a
+the status of an open case or the outcome of one that ended (never both), and the case
+number, with the owner's initial at the end. In a queue narrower than about 416 px the
+case number shows its sequence only ("000046"), so the status keeps its whole word; the
+full number is in the row's hover title and on the case header. The shorter form is used
+only when every case number in the queue starts the same way ("CASE-"); when your case
+number template puts a date after the sequence, or the numbers in the queue start
+differently, each row keeps its whole number. A small severity mark leads the row. For a
 role that may do bulk work it turns into the row's checkbox when you point at or focus
 the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
 on a touch screen. The runbook's progress is on the case's Response tab, and its next
 step is in the Summary's **Next step** module.
 Selecting a row opens the case in the workspace without leaving the queue, and switching
 cases never blanks the pane: the new case shows at once from its row and fills in as the
-full record arrives. On a narrow viewport, the queue is the complete first screen and
-the case workspace opens after selection. With no case open, the case pane says **No case
+full record arrives. In a window wide enough for the split (1280 px and wider) the newest
+case opens on arrival. In a narrower window, a phone included, the queue is the complete
+first screen: no case opens until you choose one (a link that names a case still opens
+it), and the case workspace then replaces the queue, with **Back** to return. With no case
+open, the case pane says **No case
 open** and offers up to three counted shortcuts into the queue, such as "4 critical
 cases", "2 cases awaiting an analyst" or "1 review waiting".
 

@@ -278,6 +278,10 @@ statement; `src/soc/__tests__/console-grammar.guard.test.ts` enforces its mechan
    sentence case). Panels in a row or grid are one gutter apart (`PANEL_GAP`). A panel's
    title is an `h2` under the page `h1`; a panel inside a titled group passes `level={3}`
    (`ChartCard` takes the same prop), so the heading outline keeps the group above it.
+   A link in the title row ("View all", "Detail") is a `PanelLink` (Round 18,
+   `@/design-system/panel-link`): 14px medium primary text, underlined on hover with no
+   fill, a decorative trailing arrow icon (never a typed arrow in the name) and a 24px
+   target; a link that must stay an `<a>` uses `PANEL_LINK_CLASS`.
 4. **No nested cards.** `Card` is for a selectable record, a contained editor or dialog
    content; never inside a panel (`Panel`, `ChartCard` or `KpiStrip`), and neither is a
    `StatCard` or a `chrome="framed"` `KpiTile` (the guard test fails on each). Charts use
@@ -567,7 +571,11 @@ unrelated cards. Pointer resizing and keyboard resizing are the same operation: 
 keys make a documented small step, Shift+Arrow a larger step, Home/End reach the safe
 bounds, and double-click resets. Clamp both panes to usable minimums, persist only a
 presentation preference locally, and remove the handle below the desktop breakpoint;
-compact layouts use an explicit back-to-list path.
+compact layouts use an explicit back-to-list path. A compact layout lands on the list
+(Material 3 list-detail: one pane at a time, the list until an item is chosen): a split
+may open its first record on arrival only where both panes show, and a deep link that
+names a record still opens it at any width (Round 18; the Case Manager opens its newest
+case on arrival only in the xl split).
 
 A routed split workspace may reclaim the shared shell gutter down to a consistent
 16px operational inset on every side, but it remains framed rather than touching the
@@ -583,9 +591,16 @@ page, pane, and panel padding into separate 32px gutters; the resizable detail p
 spend its width on evidence.
 
 Queue rows are a divided list, not boxed cards. A row has two lines: the title and its
-relative age, then the severity word, risk score, display id, and the status as
-sentence-case text with its glyph (a queue that has an outcome of record shows that
-instead, see below). A secondary fact that adds to the title stays in the row's
+relative age, then the severity word, risk score, the status as sentence-case text with
+its glyph (a queue that has an outcome of record shows that instead, see below) and the
+display id. The status comes before the id and truncates only when nothing else can give
+(Round 18): the id never truncates, and below a 26rem queue a case number shows only its
+trailing sequence ("000046"; `splitCaseNumber`, `CASE_NUMBER_PREFIX`), with the full number
+in the row's accessible name and hover title. The prefix hides only when every numbered row
+loaded in the queue shares it (`sharedCaseNumberPrefix`, at least two rows), so the digits
+left on screen still tell any two rows apart; a template with a date after the sequence, a
+yearly reset across years or a changed prefix keeps every number whole. A status lozenge cut to "Investigat..." hides
+the one word the row exists to show. A secondary fact that adds to the title stays in the row's
 accessible name. The word carries severity; a left rail only reinforces it (solid for
 critical and high, dashed for medium, none below). Hover, keyboard focus, selected (checked box and a
 light tint) and open (a stronger tint, a primary edge rail and `aria-current`) never
@@ -1688,6 +1703,14 @@ own page instead.
   launcher should offer one calm first decision, then reveal precision on demand.
   Because the palette has wide, compact, and keyboard openers outside its Dialog,
   remember the exact opener and restore focus to it on Escape, selection, or close.
+  Enter opens the first row on screen (Round 18): pages whose name is the query, starts
+  with it, or has a word that starts with it lead under "Go to page" (at most five, exact
+  names first), and when the remote case and source hits render above the local rows cmdk
+  already selected, the palette moves its controlled selection back to the first row and
+  keeps it in view, unless the person moved it with the keys or the pointer since the
+  query changed. Each time the palette opens, the selection starts afresh on the first
+  row once the list and its Recent rows have rendered, never on a row kept from the
+  previous jump.
 - The top bar compacts by its OWN width (`@container/topbar`; the tiers are
   `TOP_BAR_TIERS` in `soc/AppShell.tsx`), never the viewport, because the rail decides
   its width as much as the window does. The current page name has priority: it never
@@ -2106,6 +2129,24 @@ an **Insufficient** state, but missing evidence renders as an em dash—never ze
 Loading, unavailable, collecting, insufficient, and not-applicable are different
 operator states and must not be collapsed into one neutral card.
 
+A trend of bucketed values (spend per day, cases per hour) is drawn as it is (Round 18,
+`TrendArea`): a straight line between buckets (`linear`, never a smoothed curve that bulges
+between days and shows values no bucket had), each bucket marked as a point when there are
+14 or fewer, a Y axis sized to its widest label, and a tooltip that names the series
+("Spend", never "Value").
+
+A chart's slices are told apart by colour as well as by their legend (Round 18). Where a
+semantic palette maps two categories to one token, a categorical chart gives them distinct
+steps of the colour-blind-safe chart ramp instead, and a label keeps one colour across the
+charts on a page: the Metrics disposition donut keeps True positive red, Suspicious orange
+and False positive the blue-grey `info` (the Verdict mix donut beside it draws them the
+same) and draws Benign, Duplicate and Undetermined as `chart-5`, `chart-4` and the dark
+yellow `chart-7` (`DISPOSITION_DONUT_TOKEN`), where the verdict palette had given four of the
+six two near-identical greys. A neutral grey is not used beside `info`: the two read as one
+slice. Each such mixed set is its own group in `gate-cvd.mjs` (`CATEGORICAL_SETS`), measured
+apart under normal vision and the three dichromacies in both themes, and the legend still
+names every slice with its count and share.
+
 Agent Effectiveness is aggregate-only and deliberately has no composite score.
 Analyst agreement and correction share one graded-case quality domain; human review
 turnaround is the independent second domain. A favorable headline requires both
@@ -2308,7 +2349,7 @@ telemetry or repeated security claims.
   48px; the setup and forced-change submits are the ordinary primary `Button` at the same
   size. Credential fields keep password-manager `autocomplete` and paste. Every phone
   target is at least 44px tall: the text links (`min-h-11`, natural height from the small
-  breakpoint up), **Back** and the demo **Use** (44px, 32px from the small breakpoint up,
+  breakpoint up), **Back** and the demo **Use these** (44px, 32px from the small breakpoint up,
   with `-mr-2` so their text ends on the content edge), the appearance buttons (44px, 28px
   from the small breakpoint up) and the password reveal toggle. **Continue**, **Sign in**,
   "Verify and continue" and "Set password & continue" stay enabled while their field is
@@ -2394,7 +2435,7 @@ telemetry or repeated security claims.
   inside the Console, after the hand-off.
 - **Footer.** The support link (it says it opens a new tab), operator notes and
   `footer_text` as one muted 12px line under the form, all plain text. Seeded demo
-  credentials label the username and password under the form; their **Use** action fills
+  credentials label the username and password under the form; their **Use these** action fills
   the form and moves to the password step, and never submits it.
 
 Legacy `split`, `centered` and `full` branding values remain readable and round-trip for
@@ -2592,7 +2633,24 @@ scroll inside that frame.
 ## Accessibility and verification
 
 - Keyboard focus is always visible; use the shared focus ring.
+- The highlighted row of a menu, a select list and the command palette (keyboard or
+  pointer, Radix `data-highlighted` or cmdk `data-selected="true"`) keeps the `bg-accent`
+  wash and adds a 2px leading rule in `--ring` (Round 18: the `.menu-highlight` class in
+  `theme.css`, applied through `menuHighlight` in `lib/ui-recipes.ts` by the `DropdownMenu`,
+  `Select` and `Command` items and the `menuItem` recipe). The wash alone
+  is 1.27:1 against the popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11
+  focus indicator contrast; the rule measures at least 3:1 against both colours it touches
+  (`--ring` on `--accent` and on `--popover`, bar 7 of `gate-contrast.mjs`: 3.72:1 and
+  4.74:1 in light, 6.52:1 and 7.14:1 in dark). The rule is a border on the row's
+  `::before`, drawn only while the row is highlighted, so forced colours keep it and a
+  resting row draws nothing. A hand-built list with its own highlight uses the recipe too.
 - Icon-only controls have an accessible name and a target of at least 24×24 CSS pixels.
+  So does a selection checkbox, whose box stays 16px (Round 18): in a `DataTable` the whole
+  leading cell toggles its row and the header cell selects every selectable row (never the
+  row's own click; keyboard users still reach the checkbox itself); a checkbox outside a
+  table gets an invisible `::before` 6px around its 14px padding box (`before:-inset-1.5`,
+  26px; a 4px inset measures only 22px), as the Case Manager row and "Select all visible
+  cases" checkboxes do.
 - Radix primitives provide menu, dialog, radio, tabs, tooltip, and focus behavior.
 - Render source/log/user text as plain text. Truncation has an accessible full-value
   path (hover/focus detail, title, or expanded view).

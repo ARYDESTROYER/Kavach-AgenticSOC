@@ -7,7 +7,7 @@ export interface ContrastResult {
   theme: string;
   /** Human-readable axis name (e.g. 'critical-text (text)'). */
   name: string;
-  /** 'text' | 'text-wash' | 'on-fill' | 'nontext' | 'panel-text' | 'panel-text-wash' | 'panel-nontext' | 'separation' | 'sign-in-text' | 'sign-in-nontext' | 'selected-text'. */
+  /** 'text' | 'text-wash' | 'on-fill' | 'nontext' | 'panel-text' | 'panel-text-wash' | 'panel-nontext' | 'separation' | 'sign-in-text' | 'sign-in-nontext' | 'selected-text' | 'menu-highlight'. */
   kind: string;
   /** The bar this axis must clear (4.5 or 3.0; a grouped-panel separation's own floor). */
   bar: number;
@@ -58,3 +58,5 @@ export const SIGN_IN_NON_TEXT_AXES: Array<{ name: string; fg: string; bg: string
 export const SELECTED_TEXT_AXES: string[];
 /** The selected fills that ink is measured on (`--accent`, `--panel-accent`). */
 export const SELECTED_FILLS: string[];
+/** Round 18: the highlighted menu row's leading rule, against the row's wash and the popover (3:1). */
+export const MENU_HIGHLIGHT_AXES: Array<{ name: string; fg: string; bg: string }>;

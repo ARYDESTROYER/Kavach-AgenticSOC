@@ -26,7 +26,7 @@
  * Refresh feedback is one-shot, data-keyed, and absent under reduced motion.
  */
 import * as React from 'react';
-import { Eye, EyeOff, Maximize2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Maximize2 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { fmtNumber } from '@/lib/format';
@@ -3104,12 +3104,13 @@ export function NoiseFunnel({
               </span>
               <span
                 className={cn(
-                  'font-medium',
+                  'inline-flex items-center gap-1 font-medium',
                   validOpenCases.count > 0 ? 'text-primary' : 'text-success-text',
                 )}
               >
                 {validOpenCases.count > 0 ? 'Review' : 'Clear'}
-                {validOpenCases.count > 0 ? <span aria-hidden> →</span> : null}
+                {/* The panel-link arrow (Round 18, UI/UX item 17), not a typed one. */}
+                {validOpenCases.count > 0 ? <ArrowRight className="size-3.5 shrink-0" aria-hidden /> : null}
               </span>
             </button>
           ) : null}

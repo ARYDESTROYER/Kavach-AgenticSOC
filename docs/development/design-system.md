@@ -75,6 +75,11 @@ content. Like the material's subpath, it is a separate entry: import it from
 never reaches the entry bundle. The numbers come from the pure builders in
 `webui/src/lib/explain/`, pinned against the server by `explain.contract.json`.
 
+`PanelLink` (catalog id `navigation.panel-link`, Round 18) is the one link grammar in a
+panel's title row: primary text, underlined on hover, a decorative arrow icon and a 24px
+target. It is also a separate entry, `@/design-system/panel-link`, used only from lazy
+route chunks; `PANEL_LINK_CLASS` gives an `<a>` the same look.
+
 The catalog also documents stable page-anatomy components in their owning modules:
 `PageHeader` (the title, a help tip, the `controls` slot beside the title, `actions` on
 the right, and `back`, a link to the list a page was opened from), `KpiStrip` (the one

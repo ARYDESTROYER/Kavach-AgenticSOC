@@ -581,8 +581,8 @@ you added. That is the direct check — the rows the agent sees are the rows you
 > Aggregation and ES|QL detections (excessive-404 enumeration, session-key reuse
 > across IPs, request-rate credential stuffing) alert on a *count*, so no single URL
 > or user agent exists to attach. Widening the projection correctly does nothing for
-> them — they need analyst precedent (§ Settings → Detection → precedent) or a
-> suppression/analyst policy, not more fields.
+> them: they need analyst precedent (§ Settings → Correlation, risk, auto-close →
+> precedent) or a suppression/analyst policy, not more fields.
 
 ---
 

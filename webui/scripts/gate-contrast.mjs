@@ -57,6 +57,12 @@
  *      the panel's selected wash is 4.2:1 in light. So a selected surface raises its muted
  *      text to the foreground ink (the selected runbook phase tab's caption, the pressed
  *      KPI tile), and the foreground is measured on both selected fills ≥ 4.5:1.
+ *   7. THE HIGHLIGHTED MENU ROW (Round 18). The keyboard (or pointer) highlight in a menu,
+ *      a select list and the command palette was the `--accent` wash alone, 1.27:1 against
+ *      the popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11 focus
+ *      indicator contrast. The highlighted row now carries a 2px leading rule in `--ring`
+ *      (`menuHighlight` in lib/ui-recipes.ts), measured ≥ 3:1 against both colours it
+ *      touches: the row's wash and the popover beside it.
  *
  * Usage:  node scripts/gate-contrast.mjs   (exit 0 = pass, 1 = fail)
  * Library: `checkContrast()` returns { ok, results[] } for the Vitest wiring.
@@ -176,6 +182,15 @@ export const SIGN_IN_NON_TEXT_AXES = [
  * card or badge behind it. Each text token they use is measured there (AA normal text).
  */
 export const SHEET_TEXT_AXES = ['--foreground', '--muted-foreground', '--warning-text'];
+
+/**
+ * Bar 7: the highlighted row's leading rule (`menuHighlight`) against the two colours it
+ * touches, the highlighted row's wash (`--accent`) and the popover (WCAG 1.4.11, 3:1).
+ */
+export const MENU_HIGHLIGHT_AXES = [
+  { name: 'ring on accent (highlighted menu row rule)', fg: '--ring', bg: '--accent' },
+  { name: 'ring on popover (highlighted menu row rule)', fg: '--ring', bg: '--popover' },
+];
 
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
@@ -370,6 +385,10 @@ export function checkContrast() {
           resolveTokenRgb(fill, map),
         );
       }
+    }
+    // Bar 7: the highlighted menu row's leading rule.
+    for (const { name, fg, bg } of MENU_HIGHLIGHT_AXES) {
+      push(results, theme, name, 'menu-highlight', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
     }
   }
   return { ok: results.every((r) => r.pass), results };
