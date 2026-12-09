@@ -494,6 +494,14 @@ describe('SummaryPanel: the visual case Summary (Round 18)', () => {
     fireEvent.click(screen.getByTestId('summary-link-response'));
     fireEvent.click(screen.getByTestId('summary-open-step'));
     expect(onOpenRunbook.mock.calls).toEqual([[null], ['s2']]);
+    // Every title-row link is the Console's one panel link (SEAM-4): primary words, an
+    // arrow that is decorative, never the muted ink of an in-body link.
+    for (const id of ['summary-link-investigation', 'summary-link-activity', 'summary-link-related']) {
+      const link = screen.getByTestId(id);
+      expect(link).toHaveAttribute('data-panel-link');
+      expect(link).toHaveClass('text-primary');
+      expect(link).not.toHaveClass('text-muted-foreground');
+    }
     expect(screen.getByTestId('summary-link-investigation')).toHaveAttribute('aria-keyshortcuts', 'Alt+3');
     expect(screen.getByTestId('summary-link-response')).toHaveAttribute('aria-keyshortcuts', 'Alt+4');
     expect(screen.getByTestId('summary-link-activity')).toHaveAttribute('aria-keyshortcuts', 'Alt+5');
