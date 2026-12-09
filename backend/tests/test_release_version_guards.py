@@ -298,11 +298,18 @@ def test_the_testing_skeleton_passes_off_a_release_ref(
 def test_a_release_ref_refuses_the_testing_skeleton(
     tmp_path: Path, context: dict[str, str]
 ) -> None:
-    """Simulated main and tag contexts fail only on the records WP19 writes."""
+    """Simulated main and tag contexts fail only on the records WP19 writes.
+
+    An unpublished version can carry more than one undated update (0.2.1 gained a
+    second one in Round 18), so every undated update is one expected line, the newest
+    always among them.
+    """
     mirror = _mirror(tmp_path)
     _empty_unreleased(mirror)
     _plant_notes(mirror, _testing_skeleton)
-    newest = json.loads((mirror / NOTES).read_text(encoding="utf-8"))["updates"][0]["id"]
+    updates = json.loads((mirror / NOTES).read_text(encoding="utf-8"))["updates"]
+    undated = [(index, update["id"]) for index, update in enumerate(updates) if update["date"] is None]
+    assert undated and undated[0][0] == 0
     result = _run(mirror, **context)
     assert result.returncode == 1
     failures = [line for line in result.stderr.splitlines() if line.startswith("  - ")]
@@ -311,8 +318,11 @@ def test_a_release_ref_refuses_the_testing_skeleton(
         "'testing'; the frozen release preparation sets it",
         f"  - {NOTES}: on a release ref the notes need the release date (YYYY-MM-DD), "
         "found None",
-        f"  - {NOTES}: updates[0] ({newest!r}) is undated; on a release ref every "
-        "update carries its date",
+        *(
+            f"  - {NOTES}: updates[{index}] ({update_id!r}) is undated; on a release ref "
+            "every update carries its date"
+            for index, update_id in undated
+        ),
     ], result.stderr
 
 
