@@ -111,7 +111,10 @@ wider than its line, so one wider than the whole card line wraps inside it inste
 running past the card. A start card's question is `text-wrap: balance`, so its last word
 never stands alone.
 11px (`text-2xs`) is for badges, axis ticks and timestamps only; content text,
-legends, captions and stat context are 12px or larger.
+legends, captions and stat context are 12px or larger. A size comes from the type scale,
+never an arbitrary `text-[13px]` or `text-[0.8125rem]`: since Round 19 the console grammar
+guard counts every arbitrary text size in `soc/` and `ui/` (outside the badge primitive),
+with today's offenders on a ratchet.
 
 **Numerals.** A numeral never truncates and is never broken inside its digits: no
 ellipsis, no clip, no `break-words` split, because a cut number is a plausible wrong
@@ -130,7 +133,11 @@ least 10rem wide. `KpiTile size="fluid"` sizes the hero numeral from its own
 tile, never the viewport: the numeral row is a size container and the rungs are `cqi`
 clamps (25 / 20 / 15% of the row, 24–44px on the top rung) with −0.021em tracking.
 Use it inside a sized cell. Tile grids use `KpiTileGrid`, whose column count follows
-the tile count, so a grid never draws an empty track.
+the tile count, so a grid never draws an empty track. Every numeral in one `KpiStrip`
+shares one size (Round 19): each tile reports the step its ladder and fit guard chose, and
+every tile of the same scale shows the smallest size any of them needs, so a long figure
+never leaves the headline smaller than its neighbours (the Cost strip's "$0.4480" beside
+"149K").
 
 **Materials.** One translucent material, for floating chrome only: the top bar, sticky
 page/control/filter bars, a sticky table or record header. Use the `materialBar`
@@ -198,6 +205,16 @@ portals. Menus and select lists use `shadow-menu`; popovers, hover cards, toolti
 dialogs, sheets and the palette use `shadow-overlay`. No resting shadows on
 instruments; `hover-lift` only on genuinely clickable standalone tiles. Modal tasks dim
 the page with the shared scrim; a non-blocking side pane gets no scrim.
+
+**Side sheets (Round 19).** A right-hand sheet is one of two kinds (`SideSheet` from
+`@/ui/side-sheet`). An **inspector** reads a record (an audit row, an event, a rule, a
+person, a source): from 1280px it sits beside the list, non-modal, with no scrim, as a
+region named by its title; a click or focus on another row swaps the record and never
+closes it, and Escape in a text field beside it belongs to the field; below 1280px it is
+modal. A **task** edits or confirms: always modal, with the scrim and focus trapped.
+Widths are named, never arbitrary: `record` (560px) for an inspector, `wide` (736px) for a
+reader with charts, `default` (448px) or `lg` (672px) for a task, `full` for the case
+sheet. The Audit inspector is the reference behaviour.
 
 **Motion.** One spring vocabulary (`components/motion/variants.ts`): `SPRING_UI`
 (critically damped, `bounce: 0`, 0.3s visual duration) is the default for tabs,
@@ -310,7 +327,10 @@ statement; `src/soc/__tests__/console-grammar.guard.test.ts` enforces its mechan
    the column edge. The boxed rail is for an in-module view switch, and a value selector
    that is not navigation is a `SegmentedControl`.
 7. **Sentence case and shared primitives.** Labels and headings are sentence case, never
-   tracked capitals. Refresh is the `RefreshButton` (never a hand-rolled spinning
+   tracked capitals (since Round 19 the guard reads every shared component under `soc/` and
+   `ui/`, not only pages). Interface copy uses British spelling: `-ise` ("customise",
+   "summarise"), "normalised", "colour" in prose; CSS and token names are unchanged, and so
+   are existing proper names such as the "Cyber Defence Center" (Round 19 D26). Refresh is the `RefreshButton` (never a hand-rolled spinning
    `RefreshCw`); numbers are a `NumberField` (never a raw `type="number"` input); a live
    condition is a `Callout`, an explanation a help tip (never `Alert variant="info"` on a
    page); nothing is smaller than 11px except the badge primitive; a destructive icon
@@ -322,7 +342,14 @@ Durations, overages and case labels use the shared formatters in `@/lib/format`:
 `fmtDuration(minutes)` ("6d 21h", never "165h"), `fmtOverage(minutes)` ("12d 22h over",
 never "+18613m") and `caseLabel(case)` (always the case number, never the internal id).
 
-**The guard and its allow-list.** `console-grammar.guard.test.ts` fails on: `eyebrow=` or
+**The guard and its allow-list.** Round 19 (UIF) widened the tracked-capitals rule to every
+product file under `soc/` and `ui/` and added two rules: `arbitrary-text-size` (any numeric
+`text-[...]` size there, outside the badge primitive) and `direct-date-format`
+(`toLocaleDateString`, `toLocaleTimeString` or `Intl.DateTimeFormat` in `soc/`; dates go
+through `@/lib/time`). Their offenders are exact entries in one allow file per Round 19
+package by file ownership (`UIX.json`, `EVT.json`, `SRC.json`, `TRIAL.json`, `EVR.json`,
+and `backlog.json` for unowned files such as the chat answer blocks); an entry only goes
+down. `console-grammar.guard.test.ts` fails on: `eyebrow=` or
 `breadcrumb=` in a page file; a page's `PageHeader` passing `icon`, `description` (unless
 `embedded`) or `variant="hero"`; tracked capitals in a page file; an arbitrary radius in a
 page file; a card (`Card`, `StatCard`, a framed `KpiTile`) inside a panel (`Panel`,
@@ -443,6 +470,20 @@ auto-refresh cadences read "Off" and "Live" in sentence case. A section that ref
 on its own (Users, Sessions) uses the labelled `RefreshButton` in its actions. No other
 spinner exists.
 
+Since Round 19 the picker is the only time range control and draws one chrome: a quiet
+outline (transparent fill, the 3:1 input edge, foreground text) in the proportional face
+with tabular figures; `chrome="command"` only selects the short label form a page header
+uses ("Last 24h"; only a counted unit shortens, so "Last week" stays whole). The cadence
+trigger is led by its timer icon (the Live pulse replaces it). Two opt-in sections:
+`calendar` (Today, Yesterday, This week, Last week, This month, rounded in the viewer's
+zone; a week starts on Monday) and `custom` (From and To, each a date and a time field,
+under a line naming the zone, "Times in UTC" or "Times in Europe/London (UTC+0)",
+validated on Apply with the error tied to the fields; it emits ISO bounds and a
+`formatRange` label). A page that turns either on accepts any `from` and `to` and sends
+`resolveRange` bounds, never date math the server would round in UTC. A page-local range
+control (a `Select` of look-back windows, a team range control, a second Custom button)
+is replaced by these sections.
+
 **Record lists.** A list of records that are not a table (enrichment providers,
 runbooks, sessions, system workers) is `ListRows` of `ListRow`s on a panel: the title,
 one muted line, a status only for exceptions, an optional control (an on/off switch
@@ -458,6 +499,20 @@ new window). Only a safe href becomes a link (`safeRouteHref`: a hash route, a
 same-origin path or an http(s) URL); anything else renders the title as text, the row
 action disabled, or the Settings row without a link.
 
+**Case status.** A case's lifecycle status is `CaseStatus` everywhere it shows (Round 19):
+the status glyph and sentence-case words ("Investigating", "On hold", "Open · awaiting
+analyst"), no chip and no colour, `size="sm"` in a cell or row and `size="md"` in a record
+header. An ended case shows its outcome instead (the filled disposition badge); the AI
+verdict is an outline chip. `StatusBadge`, the tinted chip, is kept only while pages
+migrate.
+
+**Badges and disabled actions.** A dense badge (a table cell, a meta row, a panel title) is
+`Badge size="sm"` (`px-1.5 py-0 text-2xs`), never the padding by hand. A disabled primary
+button is neutral, muted fill and muted text at full opacity, so an idle form's disabled
+action is never the loudest thing on it; other variants keep half opacity. Where a form is
+idle rather than invalid, prefer an enabled action that explains on press, or a disabled
+one with the reason beside it.
+
 **Status and actions.** A status is a `StatusDot`: a 6px dot and words, coloured only
 when it is not the healthy default ("Needs key", "Unsupported"); "Ready" and "Active"
 are the default and are not badged. Row actions are `RowActions`: neutral ghost icons
@@ -466,6 +521,12 @@ only on hover, keyboard focus and in their confirm dialog; the row menu is named
 its row ("More actions for CASE-000048") and lists destructive actions last. Row action
 targets are 44px on a phone, where they are the row's primary controls, and 32px from
 640px.
+
+**Demo mode.** A page says Demo mode is shaping what it shows with one `DemoNotice` (Round
+19): one quiet line under the page header (or at the top of the panel or sheet it
+concerns), the flask glyph, "Demo mode:" in the foreground ink and the page's own plain
+sentence. The spelling is "Demo mode" in interface copy. The top bar chip stays the only
+amber Demo signal; never an amber badge on a panel title or right-aligned header text.
 
 **Messages.** A `Callout` has three intents only: `warning` (a live condition), `error`,
 and `intro` (a first-run explanation the reader dismisses once, remembered per user in
@@ -526,7 +587,8 @@ record; opening and paging records replaces the hash, so J and K never flood the
 **Values.** Every value is a plain text node (#9): the prompt excerpt and tool output sit
 in code blocks labelled as untrusted log data, stored data is shown verbatim, and a secret
 is never shown, only that it changed. Times are UTC by default with a per-viewer local
-option. A filter change is a navigation, so Back returns to the previous view.
+option (the page's own switch, which moves to the Appearance time zone when the page
+adopts `@/lib/time`). A filter change is a navigation, so Back returns to the previous view.
 
 **Case activity.** A case's activity (`CaseActivityFeed`) is a timeline, not a log
 viewer: each row reads as one plain sentence, with internal actor tokens shown as names
@@ -2339,6 +2401,26 @@ select it for the full arithmetic. The Explain kit renders it and computes nothi
   fails if it reaches the entry.
 
 ## Theme and appearance
+
+**Times (Round 19).** Every instant goes through `@/lib/time`, in one British order with
+the zone always printed, in the value ("12 Dec 2026, 21:26 UTC", "2026-12-12 21:26:31
+UTC+1") or in the column header a clock cell sits under ("Time (UTC)"); a relative reading
+("5m ago") carries the full instant as its title. The zone is the viewer's Appearance
+choice (local by default); a time's title gives the same instant in the other zone
+(`TimeText`). Never `toLocaleDateString`, `toLocaleTimeString` or `Intl.DateTimeFormat`
+on a page: they drift with the browser locale and print no zone (the guard counts them).
+
+**Appearance choices (Round 19, D24).** Settings, Account, Appearance holds the viewer's
+personal presentation choices beside Theme and Reduce transparency: **Table density**
+(Default, or Compact, which steps every `DataTable` one rung tighter) and **Time zone**
+(Local, the device zone named with its offset, or UTC). Both live in `UserPrefs.misc`
+(`table_density`, `time_zone`; absent means the default), apply at once, follow the user
+across devices, and are read only through `soc/appearance.ts`, so an unknown stored value
+reads as the default. Round 19 adds no colour themes.
+
+**Bars.** A bar in a `BarList` is a solid fill on the muted track (the first chart colour,
+or the row's semantic colour), never the old primary-to-accent gradient, which faded every
+bar's end and weakened the length reading.
 
 System, Light, and Dark are the three supported modes. Signed-in appearance entry points
 use `PrefsProvider.setThemeMode`; the pre-auth Login delegates directly to the same

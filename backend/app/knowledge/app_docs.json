@@ -6168,7 +6168,17 @@
    "page": "administration/customization.md",
    "anchor": "personal-preferences",
    "heading": "Personal preferences",
-   "text": "Users can keep their own theme choice, saved views, and table-column layouts. A user on\n**System** follows the organization default theme from Branding; **Appearance** shows\nthat default as a read-only line, and administrators get a link to Branding. Effective\npreferences layer user choices over organization defaults. Saved views may be created,\nupdated, deleted, and cloned; they are not a security boundary and never grant access\nto data the user otherwise cannot read.\n\n**Reduce transparency**, under **Settings → Account → Appearance**,\nshows the top bar and sticky toolbars as solid surfaces instead of frosted glass.\n**System** follows the device's Reduce transparency setting where the browser reports\nit; Safari and Firefox do not pass that setting on, so choose **On** to apply it there.\nThe choice is saved to the user's account. The console also honours the device's\nreduced-motion and increased-contrast settings.\n\nA few other presentation choices follow the user across devices: the Workspace Chat\nwidth (Comfortable, Wide, or Full width) and whether the Overview's **Deeper\nanalytics** section is open.",
+   "text": "Users can keep their own theme choice, saved views, and table-column layouts. A user on\n**System** follows the organization default theme from Branding; **Appearance** shows\nthat default as a read-only line, and administrators get a link to Branding. Effective\npreferences layer user choices over organization defaults. Saved views may be created,\nupdated, deleted, and cloned; they are not a security boundary and never grant access\nto data the user otherwise cannot read.\n\n**Reduce transparency**, under **Settings → Account → Appearance**,\nshows the top bar and sticky toolbars as solid surfaces instead of frosted glass.\n**System** follows the device's Reduce transparency setting where the browser reports\nit; Safari and Firefox do not pass that setting on, so choose **On** to apply it there.\nThe choice is saved to the user's account. The console also honours the device's\nreduced-motion and increased-contrast settings.",
+   "console": [
+    "settings:customization"
+   ]
+  },
+  {
+   "id": "administration/customization#personal-preferences:1",
+   "page": "administration/customization.md",
+   "anchor": "personal-preferences",
+   "heading": "Personal preferences",
+   "text": "**Table density** and **Time zone**, also under **Settings → Account → Appearance**,\nare personal too. **Table density** is Default or Compact: Compact fits more rows on a\nscreen in record tables such as Cases, Sources and the audit log. **Time zone** is Local\n(the device's zone, which the setting names with its offset, for example\n\"Europe/London, UTC+0\") or UTC. Times across the console are printed in the chosen zone,\nalways with the zone beside them (\"12 Dec 2026, 21:26 UTC\"), and pointing at a time shows\nthe same moment in the other zone. Both choices are saved to the user's account; a user\nwho never chooses gets Default and Local.\n\nA few other presentation choices follow the user across devices: the Workspace Chat\nwidth (Comfortable, Wide, or Full width) and whether the Overview's **Deeper\nanalytics** section is open.",
    "console": [
     "settings:customization"
    ]
