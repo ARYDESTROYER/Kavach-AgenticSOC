@@ -1251,10 +1251,9 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
                   // 13px on a comfortable (page-heading) strip and on every strip-chrome
                   // tile (Round 14: page strips label at 13px); 12px on a framed compact one.
                   cn(comfortable || !framed ? 'text-sm' : 'text-xs', 'font-medium text-muted-foreground')
-                : cn(
-                    'font-semibold uppercase tracking-wide',
-                    strip ? 'text-2xs text-muted-foreground' : 'text-xs text-muted-foreground',
-                  ),
+                : // Round 19 (UIF): a framed tile's label is sentence case too, never tracked
+                  // capitals (the console grammar guard now reads shared components).
+                  'text-xs font-medium text-muted-foreground',
             )}
           >
             {/* No icon on a hero tile: six coloured glyphs carried no information the label

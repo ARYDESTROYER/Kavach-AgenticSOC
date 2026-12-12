@@ -1,0 +1,16 @@
+{
+  "package": "EVT",
+  "note": "Round 19 UIF ratchet: files the EVT package owns. EVT moves its times to @/lib/time and deletes each entry at 0.",
+  "entries": [
+    {
+      "rule": "direct-date-format",
+      "file": "soc/components/SourceLogsSheet.tsx",
+      "max": 1
+    },
+    {
+      "rule": "direct-date-format",
+      "file": "soc/components/UnifiedLogsSheet.tsx",
+      "max": 1
+    }
+  ]
+}
