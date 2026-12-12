@@ -1145,6 +1145,31 @@ _ROUND16_PREFS: dict[str, Any] = {
     WHATS_NEW_AUTO_PREF_KEY: _normalise_whats_new_auto,
 }
 
+#: Round 19 (UIF, D24): the Appearance keys in ``UserPrefs.misc``. ``table_density``
+#: is the viewer's table density (``"default"`` or ``"compact"``) and ``time_zone``
+#: the zone times are printed in (``"local"`` or ``"utc"``); absent means the
+#: default (``"default"``, ``"local"``). Presentation only: never read by the server
+#: to decide anything. Normalised on load: an unknown value is removed, never
+#: rejected, so the default applies.
+TABLE_DENSITY_PREF_KEY = "table_density"
+TIME_ZONE_PREF_KEY = "time_zone"
+TABLE_DENSITY_CHOICES: tuple[str, ...] = ("default", "compact")
+TIME_ZONE_CHOICES: tuple[str, ...] = ("local", "utc")
+
+
+def _normalise_choice(choices: tuple[str, ...]) -> Any:
+    def normalise(value: Any) -> str | None:
+        cleaned = value.strip().lower() if isinstance(value, str) else None
+        return cleaned if cleaned in choices else None
+
+    return normalise
+
+
+_ROUND19_PREFS: dict[str, Any] = {
+    TABLE_DENSITY_PREF_KEY: _normalise_choice(TABLE_DENSITY_CHOICES),
+    TIME_ZONE_PREF_KEY: _normalise_choice(TIME_ZONE_CHOICES),
+}
+
 
 class ChatPrompt(BaseModel):
     """One saved composer prompt (chat revamp SPEC §10.4). Plain user text: rendered
@@ -1224,7 +1249,9 @@ class UserPrefs(BaseModel):
       lists normalised on load; a value that is not a list is removed. Round 16
       (SPEC D7): ``misc.whats_new_seen`` (the newest release-notes update id seen,
       the dismissed-intro grammar) and ``misc.whats_new_auto`` (a bool, absent means
-      on) are normalised on load; an invalid value is removed.
+      on) are normalised on load; an invalid value is removed. Round 19 (UIF):
+      ``misc.table_density`` (``default`` or ``compact``) and ``misc.time_zone``
+      (``local`` or ``utc``) are the Appearance choices, normalised the same way.
     * ``chat_prompts`` — the user's saved chat prompts (chat revamp SPEC §10.4).
     """
 
@@ -1253,13 +1280,15 @@ class UserPrefs(BaseModel):
             and not any(k in value for k in CHAT_SUGGEST_PREF_KEYS)
             and not any(k in value for k in _ROUND14_LIST_PREFS)
             and not any(k in value for k in _ROUND16_PREFS)
+            and not any(k in value for k in _ROUND19_PREFS)
         ):
             return value
         out = dict(value)
         # Round 14 (SPEC §4.4.1, §4.9.2): the personal list keys are normalised, a
         # non-list value is removed, never coerced. Round 16 (SPEC D7): the What's new
-        # marker and switch the same way.
-        for key, normalise in (*_ROUND14_LIST_PREFS.items(), *_ROUND16_PREFS.items()):
+        # marker and switch the same way. Round 19 (UIF): the Appearance choices too.
+        normalisers = (*_ROUND14_LIST_PREFS.items(), *_ROUND16_PREFS.items(), *_ROUND19_PREFS.items())
+        for key, normalise in normalisers:
             if key in out:
                 cleaned = normalise(out[key])
                 if cleaned is None:
@@ -1319,6 +1348,18 @@ class UserPrefs(BaseModel):
     def whats_new_auto(self) -> bool:
         """Round 16: the viewer's "Show What's new after updates" switch (default on)."""
         return self.misc.get(WHATS_NEW_AUTO_PREF_KEY) is not False
+
+    @property
+    def table_density(self) -> str:
+        """Round 19: the viewer's table density (``default`` when none is stored)."""
+        value = self.misc.get(TABLE_DENSITY_PREF_KEY)
+        return value if value in TABLE_DENSITY_CHOICES else "default"
+
+    @property
+    def time_zone(self) -> str:
+        """Round 19: the zone the viewer reads times in (``local`` when none is stored)."""
+        value = self.misc.get(TIME_ZONE_PREF_KEY)
+        return value if value in TIME_ZONE_CHOICES else "local"
 
 
 # --------------------------------------------------------------------------- #

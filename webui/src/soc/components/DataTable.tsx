@@ -62,6 +62,7 @@ import {
 // The right-edge fade measurement, in its own module so a table that is not a
 // `DataTable` (the Logs sheet) shares it without importing this one.
 import { useOverflowRight } from '@/soc/hooks/useOverflowRight';
+import { useTableDensity } from '@/soc/appearance';
 import { useAnnouncer } from './announcer';
 import { EmptyState } from './EmptyState';
 import { semanticColor } from './palette';
@@ -627,8 +628,12 @@ export function DataTable<T>({
   const fixedLayout = displayColumns.some((c) => c.width != null);
 
   // Roomy horizontal padding (below 16px columns visually merge), operational vertical
-  // rhythm in compact density, the pre-Round-14 rows in normal density.
-  const cellPad = density === 'compact' ? 'px-4 py-2' : 'px-4 py-3';
+  // rhythm in compact density, the pre-Round-14 rows in normal density. Round 19 (UIF,
+  // D24): the viewer's Appearance choice "Compact" steps every table one rung tighter.
+  const viewerDensity = useTableDensity();
+  const tight = viewerDensity === 'compact';
+  const cellPad =
+    density === 'compact' ? (tight ? 'px-4 py-1' : 'px-4 py-2') : tight ? 'px-4 py-2' : 'px-4 py-3';
 
   // A fixed-layout table never squeezes a flexible column below its minimum. The browser
   // gives the fixed columns their widths and splits what is left EQUALLY among the
@@ -777,14 +782,14 @@ export function DataTable<T>({
 
   if (showEmptyState) {
     return (
-      <div className={container} data-surface={surface} data-table-empty="">
+      <div className={container} data-surface={surface} data-density={viewerDensity} data-table-empty="">
         {emptyState}
       </div>
     );
   }
 
   return (
-    <div className={container} aria-busy={loading} data-surface={surface}>
+    <div className={container} aria-busy={loading} data-surface={surface} data-density={viewerDensity}>
       <LoadingBar
         active={refreshing}
         size="sm"
