@@ -20,7 +20,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85',
+        // Round 19 (UIF, sweep finding 20): disabled, the primary turns neutral (muted fill
+        // and text at full opacity), so an idle form's disabled action is not its loudest.
+        default:
+          'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
         outline:
           // border-input (≥3:1), not the decorative hairline --border: on a bg-card fill the
