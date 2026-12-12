@@ -245,6 +245,52 @@ export function StatusBadge({ status, className, icon = true }: StatusBadgeProps
   );
 }
 
+export interface CaseStatusProps {
+  status: string | null | undefined;
+  /**
+   * `sm` (default): 12px words and a 12px glyph, for a table cell, a list row or a card.
+   * `md`: 13px words and a 14px glyph, for a record header.
+   */
+  size?: 'sm' | 'md';
+  className?: string;
+}
+
+/**
+ * CaseStatus: a case's lifecycle status as the Console draws it everywhere (Round 19 UIF,
+ * sweep finding 3): the status glyph and its sentence-case words, no chip and no colour
+ * (status is not a judgement; the colour axes belong to severity, the outcome and the
+ * verdict). An ended case shows its outcome instead, as the filled disposition badge; the AI
+ * verdict is an outline chip. Reopened reads with the investigating glyph; the legacy
+ * `needs_human` reads "Open · awaiting analyst". Empty reads as the dash. Replaces
+ * `StatusBadge` (kept for compatibility while pages migrate).
+ */
+export function CaseStatus({ status, size = 'sm', className }: CaseStatusProps) {
+  const key = String(status ?? '').trim();
+  const words = size === 'md' ? 'text-sm' : 'text-xs';
+  if (!key) {
+    return (
+      <span data-case-status="" className={cn('inline-flex items-center text-muted-foreground', words, className)}>
+        {DASH}
+      </span>
+    );
+  }
+  const Icon: LucideIcon | undefined = SEMANTIC_ICON[statusIconKey(key)];
+  const label = statusLabel(key);
+  return (
+    <span
+      data-case-status={key.toLowerCase()}
+      className={cn('inline-flex min-w-0 items-center gap-1 text-foreground', words, className)}
+    >
+      {Icon ? (
+        <Icon className={cn('shrink-0 text-muted-foreground', size === 'md' ? 'size-3.5' : 'size-3')} aria-hidden />
+      ) : null}
+      <span className="truncate" title={label}>
+        {label}
+      </span>
+    </span>
+  );
+}
+
 // --------------------------------------------------------------------------- //
 // Disposition — the investigative OUTCOME axis (orthogonal to lifecycle status).
 // true_positive (alarming) / false_positive + benign (success) / suspicious
