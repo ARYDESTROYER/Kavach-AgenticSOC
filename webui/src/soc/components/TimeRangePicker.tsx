@@ -556,7 +556,7 @@ function CustomRangeForm({
           ['To', toDate, setToDate, toTime, setToTime],
         ] as const
       ).map(([label, date, setDate, time, setTime]) => (
-        <div key={label} role="group" aria-label={label} className="grid grid-cols-[2.5rem_1fr_6.5rem] items-center gap-2">
+        <div key={label} role="group" aria-label={label} className="grid grid-cols-[2.5rem_1fr_7.5rem] items-center gap-2">
           <span className="text-sm text-muted-foreground" aria-hidden>
             {label}
           </span>
