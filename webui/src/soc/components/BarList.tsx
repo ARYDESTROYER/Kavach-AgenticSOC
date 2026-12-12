@@ -8,7 +8,7 @@ export interface BarListItem {
   value: number;
   /**
    * Optional explicit bar color token class (e.g. 'bg-critical', 'bg-high').
-   * When omitted, the shared `bg-accent-bar` gradient is used.
+   * When omitted, the bar is the solid first chart colour (`bg-chart-1`).
    */
   color?: string;
   /** Optional secondary line under the bar (plain text). */
@@ -44,6 +44,9 @@ function defaultFormat(v: number): string {
   }
 }
 
+/** The default bar fill: solid, the first chart colour (never a gradient). */
+export const BAR_FILL = 'bg-chart-1';
+
 /** A row's trailing percentage: whole numbers, "<1%" for a share that rounds to nothing. */
 function percentText(share: number): string {
   if (share > 0 && share < 0.5) return '<1%';
@@ -51,9 +54,11 @@ function percentText(share: number): string {
 }
 
 /**
- * Ranked horizontal bar list — the dashboard "Product Category Signals" /
- * "Severity Pressure" look. Bars use the `bg-accent-bar` gradient by default or a
- * per-item token color. Labels are UNTRUSTED → rendered as plain text. Token-themed.
+ * Ranked horizontal bar list: the dashboard "Product Category Signals" /
+ * "Severity Pressure" look. A bar is a SOLID fill on the muted track (Round 19 UIF, sweep
+ * finding 19: the old primary-to-accent gradient faded every bar's end into the pale menu
+ * wash, which weakens the length reading that is a bar's point), the first chart colour by
+ * default or a per-item token color. Labels are UNTRUSTED, rendered as plain text.
  * Figures are Inter with tabular numerals (Round 14, SPEC §3.1); the list has no title of
  * its own: the module around it names it (a `Panel` or `SectionTitle`).
  */
@@ -104,7 +109,7 @@ export const BarList = React.forwardRef<HTMLDivElement, BarListProps>(
                       <div
                         className={cn(
                           'h-full rounded-full',
-                          it.color ?? 'bg-accent-bar',
+                          it.color ?? BAR_FILL,
                         )}
                         style={{ width: `${pct}%` }}
                         role="progressbar"
