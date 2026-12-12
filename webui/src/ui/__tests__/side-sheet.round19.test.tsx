@@ -1,0 +1,159 @@
+/**
+ * Sheet widths and the two side sheet kinds (Round 19 UIF, sweep finding 8).
+ *
+ * `ui/sheet` keeps every existing size and gains the named `record` (560px) and `wide`
+ * (736px) widths. `SideSheet kind="inspector"` is a non-modal labelled region from 1280px
+ * (no scrim, an outside click or Escape in a field beside it never closes it) and modal
+ * below; `kind="task"` is always modal.
+ */
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../sheet';
+import { INSPECTOR_MODELESS_QUERY, SHEET_KIND_WIDTH, SideSheet, SideSheetContent } from '../side-sheet';
+
+const realMatchMedia = window.matchMedia;
+
+function atWidth(wide: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query === INSPECTOR_MODELESS_QUERY ? wide : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
+
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
+
+const tokens = (el: Element) => el.className.split(/\s+/);
+
+describe('sheet widths', () => {
+  it.each([
+    ['sm', 'max-w-sm'],
+    ['default', 'max-w-md'],
+    ['record', 'max-w-[35rem]'],
+    ['lg', 'max-w-2xl'],
+    ['wide', 'max-w-[46rem]'],
+    ['xl', 'max-w-[56rem]'],
+    ['full', 'max-w-full'],
+  ] as const)('a %s side sheet is %s wide', (size, cls) => {
+    render(
+      <Sheet defaultOpen>
+        <SheetContent size={size}>
+          <SheetTitle>Width</SheetTitle>
+          <SheetDescription>Body</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    expect(tokens(screen.getByRole('dialog'))).toEqual(expect.arrayContaining(['w-full', cls]));
+  });
+
+  it('bounds a bottom sheet by height, never width', () => {
+    render(
+      <Sheet defaultOpen>
+        <SheetContent side="bottom" size="xl">
+          <SheetTitle>Filters</SheetTitle>
+          <SheetDescription>Body</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    const dialog = tokens(screen.getByRole('dialog'));
+    expect(dialog).toContain('max-h-[80dvh]');
+    expect(dialog.some((t) => t.startsWith('max-w-'))).toBe(false);
+  });
+
+  it('lets a consumer cap a full sheet (the leading edge then keeps its radius)', () => {
+    render(
+      <Sheet defaultOpen>
+        <SheetContent size="full" className="max-w-[min(98vw,1400px)]">
+          <SheetTitle>Capped</SheetTitle>
+          <SheetDescription>Body</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    const dialog = tokens(screen.getByRole('dialog'));
+    expect(dialog).toContain('max-w-[min(98vw,1400px)]');
+    expect(dialog).not.toContain('sm:rounded-none');
+  });
+});
+
+function Inspector({ onOpenChange = vi.fn(), kind = 'inspector' as const }: { onOpenChange?: () => void; kind?: 'inspector' | 'task' }) {
+  return (
+    <>
+      <input aria-label="Search the list" />
+      <button type="button">Another row</button>
+      <SideSheet kind={kind} open onOpenChange={onOpenChange}>
+        <SideSheetContent aria-describedby={undefined}>
+          <SheetTitle>Audit record</SheetTitle>
+          <p>Body</p>
+        </SideSheetContent>
+      </SideSheet>
+    </>
+  );
+}
+
+describe('SideSheet kind="inspector"', () => {
+  it('sits beside the list from 1280px: a named region, no scrim, record width', () => {
+    atWidth(true);
+    render(<Inspector />);
+    const region = screen.getByRole('region', { name: 'Audit record' });
+    expect(region).toHaveAttribute('data-sheet-kind', 'inspector');
+    expect(region).toHaveAttribute('data-sheet-modal', 'false');
+    expect(tokens(region)).toContain('max-w-[35rem]');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[data-state="open"].fixed.inset-0')).toBeNull();
+    expect(SHEET_KIND_WIDTH.inspector).toBe('record');
+  });
+
+  it('stays open on an outside click and on Escape in a field beside it', () => {
+    atWidth(true);
+    const onOpenChange = vi.fn();
+    render(<Inspector onOpenChange={onOpenChange} />);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Another row' }));
+    fireEvent.focus(screen.getByRole('button', { name: 'Another row' }));
+    const field = screen.getByRole('textbox', { name: 'Search the list' });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    // Escape from elsewhere still closes it.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('is modal below 1280px (no room beside the list)', () => {
+    atWidth(false);
+    render(<Inspector />);
+    const dialog = screen.getByRole('dialog', { name: 'Audit record' });
+    expect(dialog).toHaveAttribute('data-sheet-modal', 'true');
+    expect(screen.queryByRole('region', { name: 'Audit record' })).toBeNull();
+  });
+});
+
+describe('SideSheet kind="task"', () => {
+  it('is always modal, at the default task width', () => {
+    atWidth(true);
+    render(<Inspector kind="task" />);
+    const dialog = screen.getByRole('dialog', { name: 'Audit record' });
+    expect(dialog).toHaveAttribute('data-sheet-kind', 'task');
+    expect(dialog).toHaveAttribute('data-sheet-modal', 'true');
+    expect(tokens(dialog)).toContain('max-w-md');
+  });
+
+  it('takes a named width', () => {
+    atWidth(true);
+    render(
+      <SideSheet kind="task" open>
+        <SideSheetContent width="lg" aria-describedby={undefined}>
+          <SheetTitle>Edit source</SheetTitle>
+        </SideSheetContent>
+      </SideSheet>,
+    );
+    expect(tokens(screen.getByRole('dialog', { name: 'Edit source' }))).toContain('max-w-2xl');
+  });
+});
