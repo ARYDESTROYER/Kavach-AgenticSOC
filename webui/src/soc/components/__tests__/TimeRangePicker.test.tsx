@@ -224,8 +224,9 @@ describe('<TimeRangePicker/> render', () => {
     const trigger = screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' });
     expect(trigger).toBeInTheDocument();
     // The cadence stays visible at narrow widths; the separate manual-refresh
-    // button owns the only refresh glyph.
-    expect(trigger).toHaveClass('w-24');
+    // button owns the only refresh glyph. Round 19: led by its timer icon, so 112px.
+    expect(trigger).toHaveClass('w-28');
+    expect(trigger.querySelector('[data-refresh-icon]')).not.toBeNull();
     expect(trigger).not.toHaveClass('sm:w-36');
     // default option set exists
     expect(REFRESH_OPTIONS.map((o) => o.value)).toContain('off');
