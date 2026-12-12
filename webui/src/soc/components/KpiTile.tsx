@@ -537,7 +537,53 @@ export interface KpiTileProps {
  */
 export interface KpiStripContextValue {
   density: 'comfortable' | 'compact';
+  /**
+   * Round 19 (UIF, sweep finding 4): one numeral size per strip. Each laddered tile reports
+   * the size step it needs; every tile of the same scale renders at the largest step (the
+   * smallest size) any of them needs, so a strip never mixes 24 and 30px numerals. Absent (a
+   * bare `{ density }` provider): no sharing.
+   */
+  steps?: KpiStepStore;
 }
+
+/**
+ * The strip's numeral steps (Round 19 UIF), outside React state so a report re-renders only
+ * the tiles whose shown size it changes (never the strip, never a tile already at the size).
+ */
+export interface KpiStepStore {
+  /** A tile reports the step its ladder and fit guard chose; `null` withdraws it. */
+  report: (tileId: string, scale: string, step: number | null) => void;
+  /** The largest step reported for a scale, if any. */
+  shared: (scale: string) => number | undefined;
+  subscribe: (onChange: () => void) => () => void;
+}
+
+/** A new step store for one strip. */
+export function createKpiStepStore(): KpiStepStore {
+  const byScale = new Map<string, Map<string, number>>();
+  const listeners = new Set<() => void>();
+  const shared = (scale: string) => {
+    const steps = byScale.get(scale);
+    return steps && steps.size ? Math.max(...steps.values()) : undefined;
+  };
+  return {
+    report(tileId, scale, step) {
+      const before = shared(scale);
+      const steps = byScale.get(scale) ?? new Map<string, number>();
+      if (step === null) steps.delete(tileId);
+      else steps.set(tileId, step);
+      byScale.set(scale, steps);
+      if (shared(scale) !== before) listeners.forEach((listener) => listener());
+    },
+    shared,
+    subscribe(onChange) {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+  };
+}
+
+const noStepSubscribe = () => () => undefined;
 
 /** Provided by `KpiStrip`; `null` everywhere else. */
 export const KpiStripContext = React.createContext<KpiStripContextValue | null>(null);
@@ -846,9 +892,29 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
     // the smallest size did not fit this row (phase 2 of the walk above).
     const fitCompact = compactSteps > 0 && fitStep >= fullSteps;
     const heroCompact = lengthCompact || fitCompact;
-    const sizeClass = fitCompact
-      ? sizeSteps[compactStart + fitStep - fullSteps]
-      : sizeSteps[Math.min(ladderStart + fitStep, sizeSteps.length - 1)];
+    // The step this tile needs on its own, then (Round 19) the strip's shared step: every
+    // laddered tile of one scale in a strip renders at the smallest size any of them needs.
+    const ownStep = fitCompact
+      ? compactStart + fitStep - fullSteps
+      : Math.min(ladderStart + fitStep, sizeSteps.length - 1);
+    const scaleKey = sizeSteps.join(' ');
+    const tileId = React.useId();
+    const stepStore = laddered ? inStrip?.steps : undefined;
+    React.useLayoutEffect(() => {
+      stepStore?.report(tileId, scaleKey, ownStep);
+    }, [stepStore, tileId, scaleKey, ownStep]);
+    React.useLayoutEffect(() => () => stepStore?.report(tileId, scaleKey, null), [stepStore, tileId, scaleKey]);
+    // Only a step LARGER than this tile's own changes what it shows, so the selected value is
+    // `null` otherwise and a report that leaves this tile alone never re-renders it.
+    const raisedStep = React.useSyncExternalStore(
+      stepStore ? stepStore.subscribe : noStepSubscribe,
+      () => {
+        const shared = stepStore?.shared(scaleKey);
+        return typeof shared === 'number' && shared > ownStep ? Math.min(shared, sizeSteps.length - 1) : null;
+      },
+      () => null,
+    );
+    const sizeClass = sizeSteps[raisedStep ?? ownStep];
 
     // The rendered numeral: roll to `countTo` when it's a finite integer, else the
     // caller-supplied `value` (string or node) unchanged. The roll is the lazy motion.dev
@@ -1242,6 +1308,7 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
         >
           <span
             ref={numeralRef}
+            data-kpi-numeral=""
             className={cn(
               // Tracking comes from the size step (Inter's curve), so no `tracking-*` here.
               'font-semibold leading-none tabular-nums',
