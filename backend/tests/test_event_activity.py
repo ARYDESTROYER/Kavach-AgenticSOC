@@ -118,6 +118,85 @@ def test_no_sla_for_event_activity_and_clocks_start_when_it_left() -> None:
     assert sla_not_tracked(legacy) is None and case_sla_reading(legacy, prefs, now=NOW) is not None
 
 
+def test_lifecycle_clocks_start_when_the_case_left_event_activity() -> None:
+    """Round 19 integration review (BE-SEAM-8): MTTA, dwell and MTTR start where the SLA reading
+    starts (the moment the case left Event activity), in the posture samples, their explanation
+    and the exact aggregate, so a case picked up after days in Event activity does not read
+    "responded on time" on its SLA while adding days to MTTA. MTTD stays on creation."""
+    from app.engine.case_aggregate import _intervals
+
+    picked = _activity(
+        "p1", assignee="alice", status=CaseStatus.RESOLVED, created_at=_iso(5 * 24 * 60),
+        first_seen_millis=int((NOW - timedelta(minutes=5 * 24 * 60 + 3)).timestamp() * 1000),
+        acknowledged_at=NOW - timedelta(minutes=20),
+        status_history=[
+            StatusHistoryEntry(from_status="open", to_status="investigating", by="alice", at=_iso(20)),
+            StatusHistoryEntry(from_status="investigating", to_status="resolved", by="alice", at=_iso(0)),
+        ],
+        history=[{"ts": _iso(5 * 24 * 60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(30), "event": "assigned", "assignee": "alice"}],
+    )
+    reading = sla_case_reading(picked, _sla().targets["P2"], None, now=NOW)
+    assert reading.start == NOW - timedelta(minutes=30) and reading.start_source == "event_activity_left"
+    samples = lifecycle_samples([picked])
+    assert samples["mtta"] == [pytest.approx(10.0)]
+    assert samples["dwell"] == [pytest.approx(10.0)]
+    assert samples["mttr"] == [pytest.approx(30.0)]
+    assert samples["mttd"] == [pytest.approx(3.0)]
+    detail = lifecycle_samples([picked], detail=True)
+    assert detail["mtta"][0].start == reading.start
+    assert detail["mtta"][0].start_anchor == "event_activity_left"
+    assert detail["mttd"][0].start_anchor == "first_seen_millis"
+    mtta, mttr, mttd = _intervals(picked)
+    assert (mtta, mttr, mttd) == (pytest.approx(10.0), pytest.approx(30.0), pytest.approx(3.0))
+    # A close made while it was Event activity is no time in the aggregate either (C12).
+    cleared = _bulk_cleared("p2")
+    assert _intervals(cleared)[:2] == (None, None)
+    # A case that never was Event activity keeps creation as its start.
+    legacy = picked.model_copy(deep=True)
+    legacy.origin_role = None
+    assert lifecycle_samples([legacy], detail=True)["mtta"][0].start_anchor == "created_at"
+    assert lifecycle_samples([legacy])["mtta"] == [pytest.approx(5 * 24 * 60 - 20.0)]
+
+
+def test_the_response_trend_and_team_acknowledgement_start_when_the_case_left_event_activity() -> None:
+    """Round 19 integration review (BE-SEAM-8, repair): the Mean time to respond trend
+    (``timing_trend``) and the Team activity time to acknowledge follow the MTTA rule, so a case
+    picked up after days in Event activity adds its minutes since it left, not the days it
+    waited, and a close made while it was Event activity is no response or resolution time."""
+    from app.engine import team_activity as ta
+    from app.engine.metrics import timing_trend
+    from app.engine.time_windows import resolve_window
+
+    picked = _activity(
+        "p1", assignee="alice", status=CaseStatus.RESOLVED, created_at=_iso(5 * 24 * 60),
+        acknowledged_at=NOW - timedelta(minutes=20),
+        status_history=[
+            StatusHistoryEntry(from_status="open", to_status="investigating", by="alice", at=_iso(20)),
+            StatusHistoryEntry(from_status="investigating", to_status="resolved", by="alice", at=_iso(0)),
+        ],
+        history=[{"ts": _iso(5 * 24 * 60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(30), "event": "assigned", "assignee": "alice"},
+                 {"ts": _iso(20), "event": "analyst_action", "action": "acknowledge", "analyst": "alice"}],
+    )
+    day = NOW.date().isoformat()
+    trend = {row["date"]: row for row in timing_trend([picked])}
+    assert trend[day]["respond"] == pytest.approx(10.0)
+    assert trend[day]["resolve"] == pytest.approx(30.0)
+    # A close made while the case was Event activity is no time on the trend.
+    cleared = _bulk_cleared("p2", created_at=_iso(60))
+    assert all(row["respond"] is None and row["resolve"] is None for row in timing_trend([cleared]))
+    # A case that never was Event activity keeps creation (detection) as its start.
+    legacy = picked.model_copy(deep=True)
+    legacy.origin_role = None
+    trend = {row["date"]: row for row in timing_trend([legacy])}
+    assert trend[day]["respond"] == pytest.approx(5 * 24 * 60 - 20.0)
+
+    window = resolve_window("now-1d", tz="UTC", now=NOW)
+    assert ta.acknowledgement_seconds(picked, window) == ("alice", pytest.approx(600.0))
+    assert ta.acknowledgement_seconds(legacy, window) == ("alice", pytest.approx((5 * 24 * 60 - 20) * 60.0))
+
+
 def test_aging_sla_attention_and_intervals_leave_event_activity_out() -> None:
     prefs = Preferences(sla=_sla())
     active = _activity("a2", origin_role="alert", awaiting_reason="")
@@ -190,6 +269,36 @@ def test_no_outcome_is_learned_from_a_close_made_while_it_was_event_activity() -
     assert analyst_confirmed_outcome(worked)[0] == "false_positive"
 
 
+def test_a_true_positive_found_in_event_activity_is_still_learned() -> None:
+    """Round 19 integration review (BE-SEAM-2): C13 drops the false-positive label of a close made
+    while the case was Event activity (benign clearing must not teach that a rule is noise), but
+    a true positive a person found there, by an explicit classification or graded feedback, stays
+    ground truth, so the tuner's true-positive guard and the confirmed figures still see it."""
+    from app.models import FeedbackEntry
+
+    found = Case(
+        case_id="t", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value="10.0.0.1"), status=CaseStatus.CLOSED,
+        origin_role="event", decision_by=DecisionBy.ANALYST, disposition=Disposition.TRUE_POSITIVE,
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(5))],
+        history=[{"ts": _iso(60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                  "disposition_declared": True, "classified_disposition": "true_positive"}],
+    )
+    assert closed_as_event_activity(found)
+    assert analyst_confirmed_outcome(found) == ("true_positive", "explicit_analyst_disposition")
+    # Graded later: a true positive is kept, a false positive is still not learned.
+    graded = _bulk_cleared("g1")
+    graded.feedback = [FeedbackEntry(actual_outcome="true_positive", ts=_iso(1))]
+    assert analyst_confirmed_outcome(graded) == ("true_positive", "analyst_feedback")
+    graded.feedback = [FeedbackEntry(actual_outcome="false_positive", ts=_iso(1))]
+    assert analyst_confirmed_outcome(graded) == (None, None)
+    # The tuner's true-positive guard reads the same authority.
+    from app.engine.threshold_tuner import _analyst_outcome
+
+    assert _analyst_outcome(found)[0] == "true_positive"
+
+
 @pytest.mark.asyncio
 async def test_case_aggregate_origin_group_and_event_activity_metric() -> None:
     from app.engine.case_aggregate import CaseAggregateSpec, aggregate_cases
@@ -212,3 +321,257 @@ async def test_case_aggregate_origin_group_and_event_activity_metric() -> None:
     filtered = await aggregate_cases(store, CaseAggregateSpec(
         window=resolve_window("all"), filters={"origin_role": "event"}))
     assert filtered.total == 2
+
+
+def _bulk_cleared(case_id: str, disposition: Disposition = Disposition.FALSE_POSITIVE, **kw) -> Case:
+    """An Event activity case a person closed in bulk with a declared disposition (C13)."""
+    base = dict(
+        status=CaseStatus.CLOSED, decision_by=DecisionBy.ANALYST, disposition=disposition,
+        awaiting_reason="", created_at=(datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(),
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(5))],
+        history=[{"ts": _iso(60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                  "disposition_declared": True, "classified_disposition": disposition.value}],
+    )
+    base.update(kw)
+    return _activity(case_id, **base)
+
+
+async def _analyst_totals(store) -> dict:
+    from app.engine.case_aggregate import CaseAggregateSpec, aggregate_cases
+    from app.engine.time_windows import resolve_window
+
+    spec = CaseAggregateSpec(window=resolve_window("all"),
+                             metrics=("count", "analyst_tp", "analyst_fp", "analyst_ungraded"))
+    result = await aggregate_cases(store, spec)
+    assert result.exact
+    return result.totals
+
+
+@pytest.mark.parametrize("backend", ["elasticsearch", "sqlite"])
+async def test_the_projected_analyst_fold_leaves_event_activity_closes_out(backend: str) -> None:
+    """Round 19 integration review (BE-SEAM-3): the projected analyst fold reads every field the
+    C13 check reads, so chat ``case_stats``, the dashboards' breakdown and the rule sheet count
+    exactly what ``analyst_confirmed_outcome`` (metrics, the tuner, Effectiveness) counts."""
+    cleared = _bulk_cleared("b1")
+    worked = _bulk_cleared("b2", origin_role="alert")
+    worked.history = [{"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                       "disposition_declared": True, "classified_disposition": "false_positive"}]
+    found = _bulk_cleared("b3", Disposition.TRUE_POSITIVE)
+    cases = [cleared, worked, found]
+    assert analyst_confirmed_outcome(cleared) == (None, None)
+    assert analyst_confirmed_outcome(found)[0] == "true_positive"
+    assert analyst_confirmed_outcome(worked)[0] == "false_positive"
+    if backend == "elasticsearch":
+        from app.es.fake import InMemoryESClient
+        from app.stores.cases import CaseStore
+
+        store = CaseStore(InMemoryESClient())
+        for case in cases:
+            await store.save(case)
+        totals = await _analyst_totals(store)
+    else:
+        from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+        engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            await create_all(engine)
+            store = SqlCaseRepository(engine)
+            for case in cases:
+                await store.save(case)
+            totals = await _analyst_totals(store)
+        finally:
+            await engine.dispose()
+    expected = [analyst_confirmed_outcome(c)[0] for c in cases]
+    assert (totals["count"], totals["analyst_fp"], totals["analyst_tp"]) == (
+        3, expected.count("false_positive"), expected.count("true_positive")) == (3, 1, 1)
+    assert totals["analyst_ungraded"] == 1
+
+
+@pytest.mark.parametrize("backend", ["elasticsearch", "sqlite"])
+async def test_the_event_activity_filter_counts_as_the_active_scope(backend: str) -> None:
+    """Round 19 integration review (the SOC operations board's Unassigned): the aggregate's
+    ``event_activity`` filter keeps open Event activity out (``exclude``) or alone (``only``) by
+    the Case Manager scope's predicate, on a count the stores would otherwise push down and on
+    the window-exempt open stock; an unknown value is refused."""
+    from app.engine.case_aggregate import AggregateRequestError, CaseAggregateSpec, aggregate_cases
+    from app.engine.time_windows import resolve_window
+
+    now = datetime.now(timezone.utc)
+    recent = (now - timedelta(hours=2)).isoformat()
+    cases = [
+        _activity("e1", created_at=recent),
+        _activity("e2", created_at=(now - timedelta(days=3)).isoformat()),
+        _activity("p1", created_at=recent, assignee="alice"),
+        _activity("a1", created_at=recent, origin_role="alert", awaiting_reason=""),
+    ]
+
+    async def run(store) -> dict:
+        out = {}
+        for value in (None, "exclude", "only"):
+            filters = {"status_group": "active"}
+            if value:
+                filters["event_activity"] = value
+            count = await aggregate_cases(store, CaseAggregateSpec(
+                window=resolve_window("all"), filters=filters, metrics=("count",)))
+            stock = await aggregate_cases(store, CaseAggregateSpec(
+                window=resolve_window("now-1d"), filters=filters, metrics=("count", "open_now")))
+            out[value] = (count.totals["count"], stock.totals["count"], stock.totals["open_now"])
+        with pytest.raises(AggregateRequestError):
+            await aggregate_cases(store, CaseAggregateSpec(
+                window=resolve_window("all"), filters={"event_activity": "all"}, metrics=("count",)))
+        return out
+
+    if backend == "elasticsearch":
+        from app.es.fake import InMemoryESClient
+        from app.stores.cases import CaseStore
+
+        store = CaseStore(InMemoryESClient())
+        for case in cases:
+            await store.save(case)
+        got = await run(store)
+    else:
+        from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+        engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            await create_all(engine)
+            store = SqlCaseRepository(engine)
+            for case in cases:
+                await store.save(case)
+            got = await run(store)
+        finally:
+            await engine.dispose()
+    # (all-time open count, open created in the last day, open stock whenever created)
+    assert got[None] == (4, 3, 4)
+    assert got["exclude"] == (2, 2, 2)
+    assert got["only"] == (2, 1, 2)
+
+
+def _store_population_cases() -> list[Case]:
+    """Two open Event activity cases (one created 3 days ago), one picked up, one alert case,
+    and one closed while it was Event activity."""
+    def at(hours: float) -> str:
+        return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+
+    return [
+        _activity("s1", created_at=at(72)),
+        _activity("s2", created_at=at(1)),
+        _activity("s3", created_at=at(2), assignee="alice"),
+        _activity("s4", origin_role="alert", awaiting_reason="", created_at=at(3)),
+        _bulk_cleared("s5"),
+    ]
+
+
+async def test_the_open_stock_leaves_open_event_activity_out(app_state) -> None:
+    """Round 19 integration review (X19, DEMO-6): the posture's Open cases stock is the Active
+    cases, as the Case Manager's Active scope reads them; the population also carries the open
+    Event activity it left out, counted now over the whole store. The fallback count over the
+    fetched cases follows the same rule."""
+    from app.api.metrics_shared import fetch_case_population, open_event_activity_count
+    from app.api.routes_metrics import metrics_posture
+    from app.engine.metrics import open_case_count
+
+    cases = _store_population_cases()
+    for case in cases:
+        await app_state.cases.save(case)
+    assert await open_event_activity_count(app_state.cases) == 2
+    population = await fetch_case_population(app_state.cases, span_hours=None, limit=1000)
+    assert (population.open_now, population.open_event_activity) == (2, 2)
+    assert open_case_count(cases) == 2
+    body = await metrics_posture(window_hours=24, compare="", state=app_state, _=None)
+    assert body["open_now"]["count"] == 2 and body["open_now"]["complete"] is True
+    # Store-listed truth: the Active scope with Event activity left out.
+    _rows, active = await app_state.cases.list(limit=1, activity="exclude", status="open")
+    _rows, picked_and_alert = await app_state.cases.list(limit=1, activity="exclude")
+    assert active == 2 and picked_and_alert == 3  # the closed one is not open
+
+
+async def test_an_uncounted_open_event_activity_is_named_as_the_cause(app_state, monkeypatch) -> None:
+    """Round 19 integration review (nit): a store that counts every case but cannot count its
+    open Event activity reports the open stock as a lower bound for that reason, not as a store
+    that could not count its open cases."""
+    from app.api import metrics_shared
+    from app.api.routes_metrics import metrics_posture
+
+    for case in _store_population_cases():
+        await app_state.cases.save(case)
+
+    async def _cannot(_store, *, now=None):
+        return None
+
+    monkeypatch.setattr(metrics_shared, "open_event_activity_count", _cannot)
+    metrics_shared.invalidate_case_population_cache()
+    body = await metrics_posture(window_hours=24, compare="", state=app_state, _=None)
+    assert body["open_now"]["complete"] is False
+    assert "could not tell open Event activity apart" in body["open_now"]["reason"]
+    assert "could not count its open cases" not in body["open_now"]["reason"]
+
+
+async def test_the_metrics_payload_names_open_event_activity(app_state) -> None:
+    """Round 19 integration review (CON-12): ``GET /api/metrics`` keeps Event activity in
+    ``by_status`` and names it, so Metrics > Operational reconciles with the Case Manager."""
+    from app.api.routes_metrics import legacy_metrics_payload
+
+    for case in _store_population_cases():
+        await app_state.cases.save(case)
+    body = await legacy_metrics_payload(app_state, 24)
+    assert body["event_activity_open"] == 2
+    assert sum(n for s, n in body["by_status"].items() if s not in ("closed", "resolved")) == 4
+
+
+async def test_the_noise_lane_counts_open_event_activity_now(app_state, monkeypatch) -> None:
+    """Round 19 integration review (BE-SEAM-5): the Event activity lane's figure is the store's
+    open Event activity now, as Settings and the Case Manager scope count it, not the part of it
+    created inside the window (an Event activity case lives for days)."""
+    from app.api.routes_metrics import metrics_noise_reduction
+    from app.engine import noise_counters as EN
+
+    for case in _store_population_cases():
+        await app_state.cases.save(case)
+    now = datetime.now(timezone.utc)
+    counters = {
+        "available": True, "since": (now - timedelta(days=5)).isoformat(),
+        "coverage_start": (now - timedelta(days=5)).isoformat(), "incomplete": False,
+        "ingested": {**EN.zero_bands(), "low": 100}, "clustered": {**EN.zero_bands(), "low": 10},
+        "suppressed": 0, "ignored": 0, "by_source": {},
+        "events_ingested": {**EN.zero_bands(), "low": 40}, "events_clustered": {**EN.zero_bands(), "low": 3},
+        "routing": {"by_signal": {}, "no_signal": 3}, "role_split": {"from": (now - timedelta(days=5)).isoformat(),
+                                                                    "complete": True},
+    }
+
+    async def _read_window(*_a, **_k):
+        return counters
+
+    monkeypatch.setattr(app_state.noise_counters, "read_window", _read_window)
+    body = await metrics_noise_reduction(window_hours=24, state=app_state, _=None)
+    assert body["event_lane"]["event_activity_open"] == 2  # s1 was created 3 days ago
+    # The pure builder never presents the windowed part as the figure.
+    lane = EN.build_noise_reduction(_store_population_cases(), counters, window_hours=24,
+                                    generated_at=now.isoformat(), now=now)["event_lane"]
+    assert lane["event_activity_open"] is None
+
+
+async def test_the_open_event_activity_count_is_one_request_on_sql_too() -> None:
+    """The SQL store counts open Event activity with its own ``activity`` filter, like the Case
+    Manager's scope; a store that cannot filter it reads ``None`` (not counted), never a guess."""
+    from app.api.metrics_shared import fetch_case_population, open_event_activity_count
+    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+    engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        await create_all(engine)
+        repo = SqlCaseRepository(engine)
+        for case in _store_population_cases():
+            await repo.save(case)
+        assert await open_event_activity_count(repo) == 2
+        population = await fetch_case_population(repo, span_hours=None, limit=1000)
+        assert (population.open_now, population.open_event_activity) == (2, 2)
+    finally:
+        await engine.dispose()
+
+    class _NoActivity:
+        async def list(self, *, limit: int = 50, offset: int = 0):
+            return [], 0
+
+    assert await open_event_activity_count(_NoActivity()) is None

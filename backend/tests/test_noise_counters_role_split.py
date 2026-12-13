@@ -210,9 +210,9 @@ def _counters(*, split: bool = True, events_low: int = 40) -> dict:
     return out
 
 
-def _report(cases, counters):
+def _report(cases, counters, **kw):
     return EN.build_noise_reduction(cases, counters, window_hours=24, store_total=len(cases),
-                                    fetched_count=len(cases), generated_at=NOW.isoformat(), now=NOW)
+                                    fetched_count=len(cases), generated_at=NOW.isoformat(), now=NOW, **kw)
 
 
 def test_the_report_states_the_split_and_the_alert_feed_basis() -> None:
@@ -228,7 +228,10 @@ def test_the_report_states_the_split_and_the_alert_feed_basis() -> None:
     assert lane["records"] == 40 and lane["clusters"] == 3
     # A volume-mode forward is not a signal.
     assert lane["forwarded_on_signal"] == 2 and lane["held"] == 4
-    assert lane["event_activity_open"] == 2
+    # Round 19 integration review (BE-SEAM-5): the store's count now, passed in by the route;
+    # without it the figure is not counted, never the windowed cases' part of it.
+    assert lane["event_activity_open"] is None
+    assert _report(cases, _counters(), open_event_activity=5)["event_lane"]["event_activity_open"] == 5
 
 
 def test_without_event_records_the_basis_is_every_record() -> None:

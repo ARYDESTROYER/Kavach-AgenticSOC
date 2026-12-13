@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { readTriageMitre } from '../triageReads';
+import { readTriageMitre, triageRuleKind } from '../triageReads';
 
 describe('readTriageMitre', () => {
   it('reads ids, corpus names and tactics, and the total', () => {
@@ -72,5 +72,16 @@ describe('readTriageMitre', () => {
     });
     expect(read?.techniques).toEqual([{ id: 'T1078', name: '', tactics: ['Persistence', 'Initial Access'] }]);
     expect(readTriageMitre({ mitre: [{ id: 'T1078', tactics: 'Persistence' }] })?.techniques[0].tactics).toEqual([]);
+  });
+});
+
+describe('triageRuleKind (Round 19, the integration review DEMO-2)', () => {
+  it('reads module or rule and nothing else', () => {
+    expect(triageRuleKind({ rule_kind: 'module' })).toBe('module');
+    expect(triageRuleKind({ rule_kind: 'rule' })).toBe('rule');
+    for (const value of [undefined, null, 'Module', 3, {}]) {
+      expect(triageRuleKind({ rule_kind: value })).toBeNull();
+    }
+    expect(triageRuleKind(null)).toBeNull();
   });
 });

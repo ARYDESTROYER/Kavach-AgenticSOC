@@ -8,7 +8,11 @@
  * * **Suppress similar** (`cases:write`): drafts a pending suppression proposal from the
  *   case's single rule; a person approves it in Approvals before it applies.
  * * **Send this rule's event clusters to an investigation** (`settings:manage`, a
- *   single-rule case): puts the rule on the auto-forward allowlist.
+ *   single-rule case): puts the rule on the auto-forward allowlist. The confirm names the
+ *   value and says it covers every source; the server refuses a value read from the default
+ *   rule field (event.module), which names a module, not a detection rule (`rule_is_module`).
+ *   When the triage read already says so (`ruleIsModule`), the action is not offered and a
+ *   short note says why, and Suppress similar names the module, as the Logs explorer does.
  * * **Set asset criticality**: a link to the Settings asset editor.
  *
  * Both writes are audited by the server before anything is saved. The server's refusal
@@ -33,6 +37,11 @@ import { useNavigateOptional } from '@/soc/router';
 
 export interface EventActivityActionsProps {
   caseRecord: Case;
+  /**
+   * The case's rule values name the module that logged the events (the triage read's
+   * `rule_kind: module`), not a detection rule (the integration review DEMO-2).
+   */
+  ruleIsModule?: boolean;
   /** Injectable for tests. */
   draftSuppression?: (caseId: string) => Promise<EventActivitySuppressionResult>;
   allowlistRule?: (caseId: string) => Promise<EventActivityAllowlistResult>;
@@ -46,18 +55,41 @@ export function caseRules(c: Pick<Case, 'rule_ids'>): string[] {
   return [...new Set((c.rule_ids ?? []).map((r) => String(r).trim()).filter(Boolean))];
 }
 
-export const ALLOWLIST_CONFIRM =
-  'Clusters of this rule will go to an investigation whatever their signals. You can remove the rule in Settings.';
+/** The longest rule value the confirm quotes (a longer one is cut). */
+const RULE_SHOWN_MAX = 120;
 
-export function suppressConfirmText(ruleCount: number): string {
-  if (ruleCount === 1) {
-    return 'Draft a suppression proposal from this case\'s rule? It covers the field and value most of its events share. A person approves it in Approvals before it applies.';
-  }
-  return `This case's events come from ${ruleCount.toLocaleString('en-US')} rules. A suppression proposal needs a case whose events come from exactly one rule.`;
+/**
+ * The allowlist confirm (the integration review BE-SEAM-1): it names the value and how far it
+ * reaches, since the allowlist applies to every source, and says a module is not added here.
+ * The value is log-derived and rendered as text (#9).
+ */
+export function allowlistConfirmText(rule: string): string {
+  const shown = rule.length > RULE_SHOWN_MAX ? `${rule.slice(0, RULE_SHOWN_MAX)}…` : rule;
+  return (
+    `Every event cluster whose rule value is "${shown}", from every source, will go to an investigation ` +
+    'whatever its signals. A value from the default rule field (event.module) names the module that logged ' +
+    'the events, not a detection rule, and is not added from here. You can remove a rule in Settings.'
+  );
 }
+
+export function suppressConfirmText(ruleCount: number, module = false): string {
+  const noun = module ? 'module' : 'rule';
+  if (ruleCount === 1) {
+    return `Draft a suppression proposal from this case's ${noun}? It covers the field and value most of its events share. A person approves it in Approvals before it applies.`;
+  }
+  return `This case's events come from ${ruleCount.toLocaleString('en-US')} ${noun}s. A suppression proposal needs a case whose events come from exactly one ${noun}.`;
+}
+
+/**
+ * Why the allowlist action is not offered for a module (the integration review DEMO-2): the
+ * server's refusal, said before the click.
+ */
+export const MODULE_NOTE =
+  'These events carry no detection rule: their rule value names the module that logged them, so their clusters are not sent to an investigation from here. A module can be added to the allowlist in Settings.';
 
 export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   caseRecord,
+  ruleIsModule = false,
   draftSuppression = draftEventActivitySuppression,
   allowlistRule = allowlistEventActivityRule,
 }) => {
@@ -66,7 +98,14 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   const rules = caseRules(caseRecord);
   const singleRule = rules.length === 1;
   const canSuppress = hasPermission('cases', 'write');
-  const canAllowlist = hasPermission('settings', 'manage') && singleRule;
+  const canManage = hasPermission('settings', 'manage');
+  const canAllowlist = canManage && singleRule && !ruleIsModule;
+  // Said only to a person who could otherwise have used the action.
+  const moduleNote = canManage && ruleIsModule ? (
+    <p className="text-xs text-muted-foreground" data-testid="event-activity-module-note">
+      {MODULE_NOTE}
+    </p>
+  ) : null;
   const [pending, setPending] = React.useState<Pending>(null);
   const [busy, setBusy] = React.useState(false);
   const [outcome, setOutcome] = React.useState<Outcome>(null);
@@ -101,6 +140,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   if (!canSuppress && !canAllowlist) {
     return (
       <div className="space-y-1" data-testid="event-activity-actions">
+        {moduleNote}
         <AssetLink onOpen={() => navigate('settings', { section: 'detection', anchor: 'detection-asset' })} />
       </div>
     );
@@ -142,6 +182,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
         ) : null}
         <AssetLink onOpen={() => navigate('settings', { section: 'detection', anchor: 'detection-asset' })} />
       </div>
+      {moduleNote}
       {outcome ? (
         <p
           role={outcome.kind === 'error' ? 'alert' : 'status'}
@@ -170,7 +211,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
           if (!open && !busy) setPending(null);
         }}
         title="Suppress similar event clusters?"
-        description={suppressConfirmText(rules.length)}
+        description={suppressConfirmText(rules.length, ruleIsModule)}
         confirmLabel="Draft proposal"
         hideConfirm={!singleRule}
         busy={busy}
@@ -183,7 +224,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
           if (!open && !busy) setPending(null);
         }}
         title="Send this rule's event clusters to an investigation?"
-        description={ALLOWLIST_CONFIRM}
+        description={allowlistConfirmText(rules[0] ?? '')}
         confirmLabel="Add to the allowlist"
         busy={busy}
         onConfirm={() => void run()}

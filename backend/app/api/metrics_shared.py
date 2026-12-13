@@ -254,7 +254,10 @@ class CasePopulation:
       newer than the oldest one kept was read), which is what lets a rollup prove a
       narrower window complete from a truncated read.
     * ``store_total`` / ``open_now`` — exact counts over the WHOLE store (every case /
-      every active case), or ``None`` when they could not be counted.
+      every active case, open Event activity aside since Round 19), or ``None`` when they
+      could not be counted.
+    * ``open_event_activity``: the open Event activity cases counted now, over the whole
+      store (Round 19), or ``None`` when they could not be counted exactly.
     * ``load_ok`` — the store answered at all. ``False`` means nothing was measured.
     * ``error`` — why the population is incomplete ("" when complete).
     * ``read_error`` — the store failure that stopped the read partway, if any.
@@ -271,7 +274,7 @@ class CasePopulation:
     __slots__ = ("cases", "span_hours", "since", "in_scope", "complete", "load_ok",
                  "store_total", "open_now", "consistency", "error", "store", "limit",
                  "expires_at", "newest_first", "floor", "read_error", "unreadable",
-                 "key", "read_at", "count_failed", "loaded_at", "stale")
+                 "key", "read_at", "count_failed", "loaded_at", "stale", "open_event_activity")
 
     def __init__(
         self,
@@ -298,6 +301,7 @@ class CasePopulation:
         count_failed: bool = False,
         loaded_at: float = 0.0,
         stale: bool = False,
+        open_event_activity: int | None = None,
     ) -> None:
         self.cases = cases
         self.span_hours = span_hours
@@ -321,6 +325,7 @@ class CasePopulation:
         self.count_failed = count_failed
         self.loaded_at = loaded_at
         self.stale = stale
+        self.open_event_activity = open_event_activity
 
     @property
     def generated_at(self) -> str | None:
@@ -1118,6 +1123,7 @@ async def _load_population(store: Any, *, span_hours: int | None, limit: int) ->
 
     store_total: int | None = None
     open_now: int | None = None
+    open_activity: int | None = None
     in_scope = len(cases)
     count_failed = False
     if load_ok:
@@ -1127,7 +1133,12 @@ async def _load_population(store: Any, *, span_hours: int | None, limit: int) ->
             ))
             if counts.exact:
                 store_total = int(counts.total)
-                open_now = int(counts.totals.get("open_now", 0))
+                # Round 19 (EVR, the integration review X19): open Event activity is not
+                # open work, as the Case Manager's Active scope reads it, so the open stock
+                # leaves it out; uncountable, the stock is not reported exact at all.
+                open_activity = await open_event_activity_count(store, now=now_dt)
+                if open_activity is not None:
+                    open_now = max(0, int(counts.totals.get("open_now", 0)) - open_activity)
         except Exception as exc:  # noqa: BLE001 — counts degrade to "unknown"
             logger.warning("case store counts soft-failed: %s", exc)
         complete_read = exhausted and not read_error and not unreadable
@@ -1170,6 +1181,7 @@ async def _load_population(store: Any, *, span_hours: int | None, limit: int) ->
         load_ok=load_ok,
         store_total=store_total,
         open_now=open_now,
+        open_event_activity=open_activity,
         consistency=consistency,
         error=error,
         store=store,
@@ -1202,6 +1214,31 @@ async def _load_population(store: Any, *, span_hours: int | None, limit: int) ->
 BREAKDOWN_TTL_SECONDS = CASE_PAGE_TTL_SECONDS
 _breakdown_memo: dict[str, Any] = {}
 _breakdown_inflight: dict[str, tuple[Any, "asyncio.Future[CaseBreakdown]"]] = {}
+
+
+async def open_event_activity_count(store: Any, *, now: Any = None) -> int | None:
+    """The open Event activity cases, exactly, by the predicate the Case Manager's Active scope
+    leaves out (``stores.cases.EVENT_ACTIVITY_CLAUSE`` on Elasticsearch, the SQL store's own
+    ``activity`` filter, both mirroring ``events_routing.is_event_activity``), or ``None`` for a
+    store that cannot filter Event activity itself. One count request, never a scan, so the
+    population read keeps its cost. ``now`` is accepted for symmetry with the other counts.
+    Round 19 (EVR, the integration review X19)."""
+    import inspect
+
+    from ..constants import CASES_READ_PATTERN
+    from ..stores.cases import EVENT_ACTIVITY_CLAUSE, CaseStore
+
+    if isinstance(store, CaseStore):
+        # ``_count`` is exact at any size (a search total stops at 10,000 by default).
+        return int(await store._es.count(CASES_READ_PATTERN, {"query": EVENT_ACTIVITY_CLAUSE}))  # noqa: SLF001
+    try:
+        lists_activity = "activity" in inspect.signature(store.list).parameters
+    except (AttributeError, TypeError, ValueError):
+        lists_activity = False
+    if not lists_activity:
+        return None
+    _rows, total = await store.list(limit=1, activity="only")
+    return int(total or 0)
 
 
 class CaseBreakdown:

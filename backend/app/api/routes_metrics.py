@@ -182,6 +182,9 @@ async def legacy_metrics_payload(state: AppState, window_hours: int) -> dict[str
       when every one of them was counted exactly; a part that could not be counted falls
       back to the tally over the analysed cases and ``counts_exact`` goes False, with the
       reason in ``counts_note``.
+    * ``event_activity_open`` (Round 19): the open Event activity cases counted now over
+      the whole store (the population's exact count), ``null`` when not counted. They are
+      in ``by_status``; the Case Manager's Active scope leaves them out.
     * Every OTHER figure (average risk, the active risk index, MTTR, cases per day, the
       burndown, timing trend, persona/playbook usage, feedback, retrieval history) is
       computed over the shared all-time case population: every case when the store holds
@@ -203,6 +206,10 @@ async def legacy_metrics_payload(state: AppState, window_hours: int) -> dict[str
     out.update(truncation_marker(population.fetched, population.scope_total))
     out["counts_exact"] = breakdown.exact
     out["counts_note"] = "; ".join(breakdown.errors)
+    # Round 19 (the integration review CON-12): the open Event activity counted now over the
+    # whole store (``null`` when it could not be counted), so a reader of ``by_status`` can
+    # leave it out of the active cases as the Case Manager's Active scope does.
+    out["event_activity_open"] = population.open_event_activity
     try:
         out["cost"] = await state.usage_store.summary(window_hours=max(1, int(window_hours)))
     except Exception:  # noqa: BLE001 — cost is best-effort on the metrics view
@@ -528,7 +535,8 @@ async def metrics_posture(
       (``engine.priority.band_of_case``), resolved against each source's DECLARED
       severity ceiling — hence ``Preferences`` is threaded in. Nothing is persisted.
     * ``open_now`` is deliberately window-EXEMPT and carries ``window_exempt: true``
-      so it can never be rendered as summing with the windowed tiles.
+      so it can never be rendered as summing with the windowed tiles. Since Round 19 it
+      leaves open Event activity out, as the Case Manager's Active scope does.
       ``aging.queue_depth`` is the cohort-scoped "arrived in-window and still open"
       number and is a different figure.
     * ``auto_closed_cases`` + ``human_closed_cases`` + ``system_closed_cases`` sum
@@ -566,8 +574,7 @@ async def metrics_posture(
         open_now_count=population.open_now,
         open_now_unavailable=(
             None if population.open_now is not None or span is None else
-            "the store could not count its open cases, so only open cases created in "
-            "the selected window were counted; this is a lower bound"
+            _open_stock_reason(population)
         ),
         # A read that failed partway is never certified as covering the window.
         read_error=(population.read_error or None) if not population.complete else None,
@@ -575,6 +582,22 @@ async def metrics_posture(
     )
     # All time reads the shared 60 s population: say when it was read (WP06, WP12).
     return _stamp_read_time(rollup, population) if span is None else rollup
+
+
+def _open_stock_reason(population: Any) -> str:
+    """Why the posture's open stock is a lower bound. Round 19 (the integration review): the
+    stock leaves open Event activity out, so a store that counted every case but could not count
+    its open Event activity is named as such, not as a store that could not count its open
+    cases."""
+    if population.store_total is not None and population.open_event_activity is None:
+        return (
+            "the store could not tell open Event activity apart, so only open cases created in "
+            "the selected window were counted; this is a lower bound"
+        )
+    return (
+        "the store could not count its open cases, so only open cases created in "
+        "the selected window were counted; this is a lower bound"
+    )
 
 
 #: Why an explanation lists no case rows for a caller without ``cases:read``.
@@ -1036,6 +1059,8 @@ _BREAKDOWN_KINDS: tuple[str, ...] = ("cases", "usage")
 _BREAKDOWN_BUCKETS: tuple[str, ...] = ("hour", "day", "week")
 #: ``status_group`` (the wire words) → the engine's status-group filter value.
 _BREAKDOWN_STATUS_GROUPS: dict[str, str] = {"open": "active", "closed": "terminal"}
+#: Round 19 (the integration review): ``activity`` (the case list's words) for open Event activity.
+_BREAKDOWN_ACTIVITY: tuple[str, ...] = ("exclude", "only")
 #: The longest ``window`` text the endpoint parses (every documented form is far shorter).
 _BREAKDOWN_WINDOW_MAX_CHARS = 200
 _PARTIAL_CASES = "The case store stopped answering partway, so these figures are lower bounds."
@@ -1671,6 +1696,12 @@ async def metrics_breakdown(
         "closed (closed or resolved cases).",
         tuple(_BREAKDOWN_STATUS_GROUPS),
     ),
+    activity: str | None = _enum_query(
+        "kind=cases only: exclude or only open Event activity, the Case Manager's Active and "
+        "Event activity scopes (an open event-born case no signal sent to an investigation and "
+        "nobody picked up).",
+        _BREAKDOWN_ACTIVITY,
+    ),
     state: AppState = Depends(get_state),
 ) -> MetricsBreakdown:
     """Exact case or usage counts by one field (``by``) or two (``by`` then ``then``) over
@@ -1698,6 +1729,11 @@ async def metrics_breakdown(
     readable creation date are disclosed in ``missing_created`` (``missing_in_total``
     says whether ``total`` holds them), and with buckets cut by ``top`` each bucket's
     ``other_count`` holds its share of ``other``.
+
+    ``activity`` (Round 19, ``kind=cases`` only) leaves open Event activity out
+    (``exclude``) or keeps only it (``only``), by the predicate of the Case Manager's Event
+    activity scope, so an open figure can be the Active scope's (the SOC operations board's
+    Unassigned is a part of its Open now).
 
     ``kind=usage`` aggregates the usage ledger (``engine.case_aggregate.aggregate_usage``,
     metrics ``calls`` and ``cost_usd``, ranked by spend) and is gated on ``cost:view``.
@@ -1754,12 +1790,15 @@ async def metrics_breakdown(
     # a real (log-derived, #9) value and filters to the cases that carry it. Present but
     # empty is refused rather than read as "no filter".
     rule_value = filter_rule
+    activity_value = (activity or "").strip().lower() or None
     if kind_value == "usage":
-        if group_value is not None or rule_value is not None:
-            raise _bad_param("status_group and filter_rule apply to kind=cases only")
+        if group_value is not None or rule_value is not None or activity_value is not None:
+            raise _bad_param("status_group, filter_rule and activity apply to kind=cases only")
     else:
         if group_value is not None and group_value not in _BREAKDOWN_STATUS_GROUPS:
             raise _bad_param("status_group must be open or closed")
+        if activity_value is not None and activity_value not in _BREAKDOWN_ACTIVITY:
+            raise _bad_param("activity must be exclude or only")
         if rule_value is not None and not (
             1 <= len(rule_value) <= BREAKDOWN_FILTER_RULE_MAX_CHARS and rule_value.isprintable()
         ):
@@ -1783,6 +1822,8 @@ async def metrics_breakdown(
         filters["status_group"] = _BREAKDOWN_STATUS_GROUPS[group_value]
     if rule_value is not None:
         filters["rule_exact"] = rule_value
+    if activity_value is not None:
+        filters["event_activity"] = activity_value
     store = state.usage_store if kind_value == "usage" else state.cases
 
     async def compute() -> tuple[MetricsBreakdown, bool]:
@@ -1811,7 +1852,7 @@ async def metrics_breakdown(
 
     key = (
         kind_value, id(store), getattr(state, "demo_run_id", None), by_value, then_value,
-        bucket_value, top_n, rule_value, group_value, window_text, tz,
+        bucket_value, top_n, rule_value, group_value, window_text, tz, activity_value,
     )
     _forget_other_stores((state.cases, state.usage_store))
     try:
@@ -1894,6 +1935,9 @@ async def metrics_noise_reduction(
         prefs=getattr(state, "execution_prefs", None),
         generated_at=iso_now(),
         now=now,
+        # Round 19 (the integration review BE-SEAM-5): the lane's open Event activity is the
+        # store's count now, as Settings and the Case Manager scope read it.
+        open_event_activity=population.open_event_activity,
     )
     rate = await _events_per_min(state, payload, counters, window_hours=wh, now=now)
     payload["events_per_min"] = rate.per_min

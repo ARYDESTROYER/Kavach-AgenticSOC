@@ -613,7 +613,11 @@ IS NULL`, `COALESCE(doc->>'assignee', '') = ''`, `COALESCE(doc->>'awaiting_reaso
   parameter: today's read); MTTA, MTTR and dwell skip `closed_as_event_activity` cases.
 - **Outcomes** (C13): `analyst_outcomes._confirmation` returns no label for `closed_as_event_activity`, so the tuner, Agent
   effectiveness, the review comparison, trial statistics and diagnostics never learn from event activity cleared in bulk. Team
-  activity keeps counting those closes as closes (people did the work); the Help Center says so.
+  activity keeps counting those closes as closes (people did the work); the Help Center says so. Amended by the integration
+  review (BE-SEAM-2): only a false-positive label is dropped. A true positive a person found in event activity (an explicit
+  classification or graded feedback) stays ground truth, since clearing never produces one and the tuner's true-positive guard
+  needs it. The exact aggregate's analyst projection carries `origin_role`, `status_history` and `acknowledged_at`, so chat
+  and the dashboards apply the same rule (BE-SEAM-3).
 - **Aggregates** (R-EVR-2, C12): `engine/case_aggregate.py` gains the group `origin_role` (absent reads `unknown`), the filter
   `origin_role`, and the metric `event_activity_open`; chat `case_stats` offers the `origin` group.
 

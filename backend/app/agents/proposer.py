@@ -147,7 +147,7 @@ def _derive_selector(
 
 async def draft_suppression_proposal(
     case: Case, *, source, prefs: Preferences, event_activity: bool = False,
-    created_by: str = "agent",
+    created_by: str = "agent", rule_is_module: bool = False,
 ) -> Proposal | None:
     """Draft a pending suppression Proposal for a freshly-closed FALSE_POSITIVE.
 
@@ -158,7 +158,10 @@ async def draft_suppression_proposal(
 
     Round 19 (EVR, 4.14): ``event_activity=True`` (a person asked from an Event activity case,
     which has no verdict) waives the verdict requirement ONLY; every other guard holds. The
-    caller checks the case is Event activity; ``created_by`` names that person."""
+    caller checks the case is Event activity; ``created_by`` names that person. With
+    ``rule_is_module`` (the caller found the case's single value was read from the default
+    rule field, ``event.module``) the rationale names it as the module that logged the events,
+    as the Logs explorer does, never as a rule (the integration review BE-SEAM-1)."""
     try:
         # Only false positives motivate a suppression rule. A NEEDS_HUMAN / TP / unknown
         # verdict is NEVER auto-suppressed (would silence genuine activity).
@@ -194,8 +197,9 @@ async def draft_suppression_proposal(
 
         entity = f"{case.entity.type.value}:{case.entity.value}"
         if event_activity:
+            origin = "module" if rule_is_module else "rule"
             rationale = (
-                f"Event activity case {case.case_id} ({entity}, rule {rule_ids[0]}): "
+                f"Event activity case {case.case_id} ({entity}, {origin} {rule_ids[0]}): "
                 f"{field}=={value} appeared in {int(prevalence * 100)}% of its {n} member "
                 f"event(s). Suppressing this exact field==value would keep these events out "
                 f"of new cases. Review before approving."

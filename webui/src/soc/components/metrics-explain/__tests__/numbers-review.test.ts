@@ -14,6 +14,7 @@ import { explainShare } from '@/lib/explain/builders';
 import { LIFECYCLE_METRICS } from '@/soc/pages/posture.format';
 
 import {
+  ANCHOR_WORDS,
   explainAlertReduction,
   explainAverageRisk,
   explainCount,
@@ -202,5 +203,17 @@ describe('Team activity median time to acknowledge', () => {
 
   it('is withheld when not measured', () => {
     expect(explainTeamAckMedian({ medianSeconds: null, samples: 0, shown: '', window: 'w' })).toBeNull();
+  });
+});
+
+describe('a case that left Event activity', () => {
+  it('starts its acknowledgement, response and resolution clocks when it left, and says so', () => {
+    // Round 19 integration review (BE-SEAM-8): the server's samples start there (start_anchor
+    // event_activity_left), as the SLA does; the sheet names the start, the definition says it.
+    expect(ANCHOR_WORDS.event_activity_left).toBe('Left Event activity');
+    for (const metric of ['mtta', 'mttr', 'dwell'] as const) {
+      expect(TIMING_DEFINITIONS[metric]).toContain('For a case that left Event activity, the clock starts when it left.');
+    }
+    expect(TIMING_DEFINITIONS.mttd).not.toContain('Event activity');
   });
 });

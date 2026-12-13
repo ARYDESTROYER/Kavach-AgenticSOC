@@ -330,6 +330,12 @@ describe('api-dashboards', () => {
     );
   });
 
+  it('keys the open Event activity filter, so the Unassigned cell reads its own answer (Round 19)', () => {
+    const active = breakdownQueryKey({ by: 'assignee', status_group: 'open', activity: 'exclude', window: 'all', top: 50 });
+    expect(active).toBe('kind=cases&by=assignee&window=all&top=50&status_group=open&activity=exclude');
+    expect(active).not.toBe(breakdownQueryKey({ by: 'assignee', status_group: 'open', window: 'all', top: 50 }));
+  });
+
   it('keys a query and its server defaults alike, so the two widgets share one fetch', () => {
     expect(BREAKDOWN_QUERY_DEFAULTS).toEqual({ kind: 'cases', window: 'now-7d', top: 10 });
     const bare = breakdownQueryKey({ by: 'severity' });

@@ -244,8 +244,17 @@ async def test_the_verdict_requirement_stays_for_every_other_caller() -> None:
 # --------------------------------------------------------------------------- #
 # The allowlist action
 # --------------------------------------------------------------------------- #
+def _rule_prefs(client, rule_field: str | None = "rule.id"):
+    """The routing prefs with the rule read from ``rule_field`` (None: the default event.module).
+    These cases name no source, so the implicit deployment connection reads them."""
+    prefs = routing_prefs(base=client.app.state.tlsoc.prefs)
+    if rule_field:
+        prefs.rule_field = rule_field
+    return prefs
+
+
 def test_the_allowlist_adds_the_rule_once_through_the_audited_write(client) -> None:
-    state = _seed(client, _case("ea1"))
+    state = _seed(client, _case("ea1"), prefs=_rule_prefs(client))
     resp = client.post("/api/cases/ea1/event-activity/allowlist")
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -258,6 +267,77 @@ def test_the_allowlist_adds_the_rule_once_through_the_audited_write(client) -> N
     again = client.post("/api/cases/ea1/event-activity/allowlist").json()
     assert again["added"] is False
     assert state.execution_prefs.auto_forward_allowlist.count("web-scan") == 1
+
+
+def test_a_module_value_is_not_allowlisted_from_a_case(client) -> None:
+    """Round 19 integration review (BE-SEAM-1, DEMO-2): on a source that reads the default rule
+    field (event.module) the case's value names the module that logged the events, not a
+    detection rule (the Logs explorer's rule_kind module), and allowlisting it would send every
+    event cluster of that module, from every source, to an investigation. The route refuses with
+    a fixed sentence and writes nothing; a value already on the list still answers added false."""
+    state = _seed(client, _case("ea1", rule_ids=["endpoint"]), prefs=_rule_prefs(client, None))
+    resp = client.post("/api/cases/ea1/event-activity/allowlist")
+    assert resp.status_code == 409, resp.text
+    detail = resp.json()["detail"]
+    assert detail["code"] == "rule_is_module" and "endpoint" not in detail["message"]
+    assert "endpoint" not in (state.execution_prefs.auto_forward_allowlist or [])
+    listed = _rule_prefs(client, None)
+    listed.auto_forward_allowlist = ["endpoint"]
+    client.portal.call(state.update_prefs, listed)
+    again = client.post("/api/cases/ea1/event-activity/allowlist")
+    assert again.status_code == 200 and again.json()["added"] is False
+
+
+def _with_triage(client):
+    from app.api.routes_triage import router
+
+    client.app.include_router(router)
+    return client
+
+
+def test_the_seeded_demo_refuses_its_module_values(client) -> None:
+    """The seeded Demo's Event activity cases come from the Demo Elasticsearch source, whose rule
+    field is event.module: none of their values goes on the allowlist from a case, and the triage
+    read names them as modules before anyone clicks (the repair of DEMO-2)."""
+    state = client.app.state.tlsoc
+    _with_triage(client)
+    assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
+    try:
+        rows = client.get("/api/cases", params={"activity": "only", "limit": 50}).json().get("cases") or []
+        assert rows
+        codes = []
+        for row in rows:
+            assert client.get(f"/api/cases/{row['case_id']}/triage").json()["rule_kind"] == "module"
+            resp = client.post(f"/api/cases/{row['case_id']}/event-activity/allowlist")
+            assert resp.status_code == 409, (row["case_id"], resp.text)
+            codes.append(resp.json()["detail"]["code"])
+        assert "rule_is_module" in codes and set(codes) <= {"rule_is_module", "single_rule_required"}
+        assert not (state.execution_prefs.auto_forward_allowlist or [])
+    finally:
+        client.post("/api/demo/disable")
+
+
+def test_a_module_value_is_named_as_a_module_before_the_click_and_in_the_proposal(client, _sample) -> None:
+    """Round 19 integration review (BE-SEAM-1, DEMO-2, repair): the triage read says whether the
+    case's rule values name a module (``rule_kind``), so the Console labels them Module and does
+    not offer the allowlist action; the suppression drafted from such a case names the module in
+    its rationale, never "rule". A source with a detection rule field reads ``rule`` as before."""
+    _with_triage(client)
+    _seed(client, _case("ea1", rule_ids=["endpoint"]), prefs=_rule_prefs(client, None))
+    assert client.get("/api/cases/ea1/triage").json()["rule_kind"] == "module"
+    resp = client.post("/api/cases/ea1/event-activity/suppression")
+    assert resp.status_code == 200, resp.text
+    proposal = resp.json()["proposal"]
+    assert "module endpoint" in proposal["rationale"] and "rule endpoint" not in proposal["rationale"]
+    assert proposal["payload"]["rationale"] == proposal["rationale"]
+
+    _seed(client, _case("ea2"), prefs=_rule_prefs(client))
+    assert client.get("/api/cases/ea2/triage").json()["rule_kind"] == "rule"
+    resp = client.post("/api/cases/ea2/event-activity/suppression")
+    assert resp.status_code == 200, resp.text
+    assert "rule web-scan" in resp.json()["proposal"]["rationale"]
+    # The not-found shell says nothing about it.
+    assert client.get("/api/cases/missing/triage").json()["rule_kind"] is None
 
 
 def test_the_allowlist_refusals(client) -> None:

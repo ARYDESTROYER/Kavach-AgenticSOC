@@ -105,6 +105,13 @@ export interface TriageResponse {
    * (`casedetail/triageReads.ts` `readTriageRelated`).
    */
   related?: TriageRelatedCase[] | null;
+  /**
+   * Round 19 (the integration review BE-SEAM-1, DEMO-2): `module` when the case's rule values
+   * were read from the default rule field (event.module) of an Elasticsearch-family source, so
+   * they name the module that logged the events, else `rule`; null on the not-found shell. Read
+   * defensively (`casedetail/triageReads.ts` `triageRuleKind`).
+   */
+  rule_kind?: 'module' | 'rule' | null;
 }
 
 /** GET /api/cases/{id}/triage — the four honest advisory chips. */

@@ -497,6 +497,25 @@ async def test_every_binding_reads_real_fields_with_true_values_on_a_fixture(
     assert denominator == sum(1 for c in in_board if c.verdict is not None and not is_policy_closed(c)) == 5
 
 
+async def test_open_now_and_unassigned_leave_open_event_activity_out(
+    fixture_state: Any, bindings: list[dict[str, Any]],
+) -> None:
+    """Round 19 integration review: open Event activity (always unassigned) is not in Open now, as
+    the Case Manager's Active scope reads it, so the Unassigned cell leaves it out too and stays a
+    part of Open now. Adding one leaves both cells as they were on the fixture."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await fixture_state.cases.save(_case(
+        "evt", hours_ago=2, verdict=None, status=CaseStatus.OPEN, severity_band="low",
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, rule_ids=["endpoint"],
+    ))
+    unassigned = next(b for b in bindings if b["cell"] == "unassigned")
+    assert unassigned["source"]["query"]["activity"] == "exclude"
+    values = await _check_every_binding(fixture_state, bindings)
+    assert values["operations.open_now"] == 4
+    assert values["operations.unassigned"] == 3 <= values["operations.open_now"]
+
+
 async def test_mttd_and_mttr_carry_available_and_the_window_flags(fixture_state: Any) -> None:
     async with AsyncClient(transport=ASGITransport(app=_api(fixture_state)), base_url="http://test") as client:
         posture = await _fetch(client, "/api/metrics/posture", {"window_hours": BOARD_HOURS})

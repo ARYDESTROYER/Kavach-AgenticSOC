@@ -702,6 +702,9 @@ describe('Overview — Cyber Defence Center', () => {
     expect(within(panel).getByTestId('explain-inputs')).not.toHaveTextContent('The time range above');
     expect(panel).toHaveTextContent('Counted by the server over every open case, whenever it arrived.');
     expect(panel).not.toHaveTextContent('over the cases in the window');
+    // Round 19 (the integration review): the stock leaves open Event activity out, and says so.
+    expect(panel).toHaveTextContent('Open Event activity is left out, as in the Case Manager Active scope.');
+    expect(panel).toHaveTextContent('open Event activity left out');
   });
 
   it('a window change leaves no old figure under the new window below the strip (FXD1 review)', async () => {

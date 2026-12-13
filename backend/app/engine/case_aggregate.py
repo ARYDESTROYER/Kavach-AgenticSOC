@@ -186,7 +186,12 @@ CASE_FILTER_FIELDS: tuple[str, ...] = (
     "mitre_tactic", "mitre_technique", "assignee_user", "rule_exact",
     # Round 19 (EVR, R-EVR-2).
     "origin_role",
+    # Round 19 (the integration review): ``exclude`` or ``only`` open Event activity, the
+    # predicate of the Case Manager's Event activity scope (``_CaseView.event_activity``).
+    "event_activity",
 )
+#: Round 19: the ``event_activity`` filter values (the case list's ``activity`` words).
+EVENT_ACTIVITY_FILTER_VALUES: tuple[str, ...] = ("exclude", "only")
 USAGE_FILTER_FIELDS: tuple[str, ...] = ("role", "model", "surface", "provider", "service_tier",
                                         "case_id")
 MULTI_VALUED_FIELDS: frozenset[str] = frozenset({"rule", "mitre_tactic", "mitre_technique"})
@@ -732,6 +737,12 @@ def normalise_case_filters(filters: dict[str, Any]) -> dict[str, list[str]]:
                 allowed = {"agent", "analyst", "system", "analyst_policy"}
                 if text not in allowed:
                     raise AggregateRequestError(f"Unknown {key} {value!r}; use {', '.join(sorted(allowed))}")
+            elif key == "event_activity":
+                text = text.lower()
+                if text not in EVENT_ACTIVITY_FILTER_VALUES:
+                    raise AggregateRequestError(
+                        f"Unknown event_activity {value!r}; use {', '.join(EVENT_ACTIVITY_FILTER_VALUES)}"
+                    )
             elif key == "origin_role":
                 text = text.lower()
                 if text not in ORIGIN_ROLE_VALUES:
@@ -764,6 +775,8 @@ def normalise_case_filters(filters: dict[str, Any]) -> dict[str, list[str]]:
         out[key] = normalised
     if "status" in out and "status_group" in out:
         raise AggregateRequestError("Choose status or status_group, not both")
+    if len(set(out.get("event_activity", ()))) > 1:
+        raise AggregateRequestError("Choose event_activity exclude or only, not both")
     return out
 
 
@@ -889,6 +902,9 @@ def _compile_case_filters(filters: dict[str, Any], prefs: Any) -> Callable[[_Cas
             checks.append(lambda v, w=wanted: v.closed_by() in w)
         elif key == "origin_role":
             checks.append(lambda v, w=wanted: v.origin_role() in w)
+        elif key == "event_activity":
+            only = "only" in wanted
+            checks.append(lambda v, only=only: bool(v.event_activity()) == only)
         elif key == "mitre_technique":
             checks.append(lambda v, w=wanted: bool({t for t, _ in v.techniques()} & w))
         elif key == "mitre_tactic":
@@ -1111,6 +1127,13 @@ def _intervals(case: Any) -> tuple[float | None, float | None, float | None]:
     start = timings.created
     if start is None:
         return None, None, mttd
+    # Round 19 (EVR, C12, and the integration review BE-SEAM-8), as ``lifecycle_samples``: a
+    # close made while the case was event activity is no acknowledgement or resolution time,
+    # and a case that left event activity starts these clocks when it left.
+    if timings.closed_as_event_activity:
+        return None, None, mttd
+    if timings.sla_start is not None:
+        start = timings.sla_start
     mtta = mttr = None
     ack = timings.ack_anchor or timings.ack_human
     if ack and ack >= start:
@@ -1651,9 +1674,14 @@ async def _open_stock(
 _CASE_REQUIRED_FIELDS: tuple[str, ...] = ("case_id", "cluster_signature", "source_surface", "entity")
 #: What ``analyst_outcomes.analyst_confirmed_outcome`` reads (graded feedback, else an
 #: explicit analyst classification in the history with the decider and disposition),
-#: plus the two fields ``_CaseView.policy_closed`` reads on a raw document.
+#: plus the two fields ``_CaseView.policy_closed`` reads on a raw document. Round 19
+#: (EVR, C13): the outcome also asks whether the case was closed while it was Event
+#: activity (``events_routing.event_activity_span``), which reads the origin role, the
+#: status transitions and the acknowledgement beside the history; without them a
+#: projected fold would count a close the whole-document reading leaves out.
 _ANALYST_FIELDS: tuple[str, ...] = (
-    "feedback", "history", "decision_by", "disposition", "analyst_policy", *_CASE_REQUIRED_FIELDS,
+    "feedback", "history", "decision_by", "disposition", "analyst_policy",
+    "origin_role", "status_history", "acknowledged_at", *_CASE_REQUIRED_FIELDS,
 )
 
 # What a fold reads from a stored document, per group field / filter. A spec whose
@@ -1675,6 +1703,7 @@ _RAW_FIELDS_OF: dict[str, tuple[str, ...]] = {
     "decided_by": ("decision_by",),
     "closed_by": ("status", "decision_by", "analyst_policy"),
     "origin_role": ("origin_role",),
+    "event_activity": ("origin_role", "verdict", "decision_by", "assignee", "awaiting_reason"),
     "mitre_tactic": ("mitre",),
     "mitre_technique": ("mitre",),
     "entity": ("entity",),

@@ -2272,6 +2272,14 @@ export interface paths {
          *     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
          *     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
          *     and when the store cannot answer.
+         *
+         *     Round 19 (the integration review BE-SEAM-1, DEMO-2) adds ``rule_kind``: ``module`` when
+         *     the case's rule values were read from the default rule field (``event.module``) of an
+         *     Elasticsearch-family source, so they name the module that logged the events (the Logs
+         *     explorer's ``rule_kind: module``), else ``rule``. It is decided from the source's
+         *     configuration only (``routes_event_activity._rule_is_module``, the check the Event
+         *     activity allowlist refuses on): no log read, never stored; ``null`` on the not-found
+         *     shell. The Console labels such values Module and does not offer the allowlist action.
          */
         get: operations["case_triage_api_cases__case_id__triage_get"];
         put?: never;
@@ -4185,6 +4193,11 @@ export interface paths {
          *     says whether ``total`` holds them), and with buckets cut by ``top`` each bucket's
          *     ``other_count`` holds its share of ``other``.
          *
+         *     ``activity`` (Round 19, ``kind=cases`` only) leaves open Event activity out
+         *     (``exclude``) or keeps only it (``only``), by the predicate of the Case Manager's Event
+         *     activity scope, so an open figure can be the Active scope's (the SOC operations board's
+         *     Unassigned is a part of its Open now).
+         *
          *     ``kind=usage`` aggregates the usage ledger (``engine.case_aggregate.aggregate_usage``,
          *     metrics ``calls`` and ``cost_usd``, ranked by spend) and is gated on ``cost:view``.
          *
@@ -4366,7 +4379,8 @@ export interface paths {
          *       (``engine.priority.band_of_case``), resolved against each source's DECLARED
          *       severity ceiling — hence ``Preferences`` is threaded in. Nothing is persisted.
          *     * ``open_now`` is deliberately window-EXEMPT and carries ``window_exempt: true``
-         *       so it can never be rendered as summing with the windowed tiles.
+         *       so it can never be rendered as summing with the windowed tiles. Since Round 19 it
+         *       leaves open Event activity out, as the Case Manager's Active scope does.
          *       ``aging.queue_depth`` is the cohort-scoped "arrived in-window and still open"
          *       number and is a different figure.
          *     * ``auto_closed_cases`` + ``human_closed_cases`` + ``system_closed_cases`` sum
@@ -26232,6 +26246,8 @@ export interface operations {
                 filter_rule?: string | null;
                 /** @description kind=cases only: open (the open stock; with window=all for open-now figures) or closed (closed or resolved cases). */
                 status_group?: "open" | "closed";
+                /** @description kind=cases only: exclude or only open Event activity, the Case Manager's Active and Event activity scopes (an open event-born case no signal sent to an investigation and nobody picked up). */
+                activity?: "exclude" | "only";
             };
             header?: never;
             path?: never;

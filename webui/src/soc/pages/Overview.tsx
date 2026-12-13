@@ -2723,7 +2723,10 @@ export default function Overview({ onNavigate }: OverviewProps) {
 
     for (const k of cases) {
       const st = (k.status || '').toLowerCase();
-      const isOpen = OPEN_STATUSES.has(st);
+      // Round 19 (EVR, the integration review DEMO-6): open Event activity is not open work,
+      // as the flow's `queue_depth` and the Open cases stock read it, so this cohort leaves
+      // it out too and the three "open" figures stay one cohort.
+      const isOpen = OPEN_STATUSES.has(st) && !isEventActivity(k);
       const isClosed = CLOSED_STATUSES.has(st);
       if (isOpen) open += 1;
       if (isClosed) resolved += 1;
@@ -2750,7 +2753,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
     let resolved = 0;
     for (const k of prevCases) {
       const st = (k.status || '').toLowerCase();
-      if (OPEN_STATUSES.has(st)) open += 1;
+      if (OPEN_STATUSES.has(st) && !isEventActivity(k)) open += 1;
       else if (CLOSED_STATUSES.has(st)) resolved += 1;
     }
     return { open, resolved };
@@ -3924,11 +3927,14 @@ export default function Overview({ onNavigate }: OverviewProps) {
         value: openNowCount,
         noun: 'open cases',
         window: 'Now, any arrival date',
-        // A stock measured now, never limited to the window (numbers review).
+        // A stock measured now, never limited to the window (numbers review). Round 19 (the
+        // integration review): the server leaves open Event activity out, as the Case
+        // Manager's Active scope does, so the explanation says so.
         windowSource: 'Not limited by the time range above',
-        provenanceNote: 'Counted by the server over every open case, whenever it arrived.',
-        summary: `${fmtNumber(openNowCount)} cases are open now, whenever they arrived.`,
-        formula: 'count of cases that are not resolved or closed, all time',
+        provenanceNote:
+          'Counted by the server over every open case, whenever it arrived. Open Event activity is left out, as in the Case Manager Active scope.',
+        summary: `${fmtNumber(openNowCount)} cases are open now, whenever they arrived. Open Event activity is not counted.`,
+        formula: 'count of cases that are not resolved or closed, all time, open Event activity left out',
         caveats: openNowComplete ? [] : ['The store held more cases than were read, so this is a lower bound.'],
       }),
       'false-positive-rate': fpPercent === undefined
