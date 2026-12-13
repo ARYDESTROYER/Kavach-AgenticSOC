@@ -1,0 +1,134 @@
+{
+  "checks": [
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 5,
+          "method": "GET",
+          "path": "/logs-demo-ecs-*/_field_caps?fields=@timestamp,host.name,host.name.keyword,event.module,event.module.keyword,rule.name,rule.name.keyword,event.severity,event.severity.keyword,event.ingested,event.kind&include_unmapped=true",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C8",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Freshness"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C9",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Ingestion lag"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C10",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Volume"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C14",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Alerts versus events"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C15",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Scope filters"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C18",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Sample events"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C22",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Reporting hosts"
+    },
+    {
+      "calls": [],
+      "duration_ms": 6,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C23",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Datasets"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 7,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:20:46.219250+00:00",
+  "group": "data",
+  "run_id": "dddddddddddddddddddddddddddddddd",
+  "source_id": "demo-elastic",
+  "source_name": "Elasticsearch (ECS logs)",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:20:46.213161+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": false,
+  "suggestions": {
+    "mappings": {},
+    "patterns": [],
+    "roles": {},
+    "severity_scale_max": null,
+    "time_field": null
+  }
+}

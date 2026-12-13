@@ -124,10 +124,11 @@ def test_demo_source_api_is_absent_off_demo(client) -> None:
 
     coverage = client.get("/api/sources/coverage")
     assert coverage.status_code == 200
-    # Off-demo response remains the existing six-field contract byte-for-byte.
+    # Off-demo response keeps the six-field contract; Round 19 (SRC SPEC 4.8) adds two
+    # fields after them: events_24h and cases_opened_24h.
     assert set(coverage.json()) == {
         "sources_total", "sources_enabled", "sources_silent", "events_per_min",
-        "alerts_triaged_24h", "worst_last_event_seconds",
+        "alerts_triaged_24h", "worst_last_event_seconds", "events_24h", "cases_opened_24h",
     }
     assert coverage.json()["sources_total"] == 0
 
@@ -189,8 +190,10 @@ def test_demo_sources_health_and_coverage_are_truthful(client) -> None:
         assert row["buffer_depth"] >= 12
         assert row["last_event_millis"] > 0
         assert row["events_per_min"] == 0
-        # Health is an operational projection, never a secret/config dump (#10).
-        assert not any("secret" in key or "api_key" in key for key in row)
+        # Health is an operational projection, never a secret/config dump (#10). Round 19:
+        # ``secret_lost`` lists lost secret NAMES only (empty for a Demo source).
+        assert not any(("secret" in key and key != "secret_lost") or "api_key" in key for key in row)
+        assert row.get("secret_lost", []) == []
 
     coverage = client.get("/api/sources/coverage")
     assert coverage.status_code == 200, coverage.text

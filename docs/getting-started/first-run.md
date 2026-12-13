@@ -205,114 +205,55 @@ On a fresh install **Live environment** (badge 1) is already selected. Select
 
 ## 3. Data sources
 
-The source editor is driven by connector manifests. It renders the connection,
-authentication, feed, and mapping fields supported by the selected connector.
+The Data sources stage embeds the same stepped **Add a source** flow as the Sources page.
+It renders the connection, authentication, feed and mapping fields the chosen connector
+supports, tests what the source sees before you save, and saves the source and its key
+in one request.
 
-1. Choose an implemented connector from the [support matrix](../sources/support-matrix.md).
-2. Give the source a recognizable display name. The Console derives the source ID from
-   it when you first save, and the ID then stays fixed.
-3. Configure the transport and non-secret fields.
-4. For a pull source, use a credential restricted to read and index-metadata access
-   on the intended patterns. Never use a superuser or service-system account.
-5. Configure one narrow feed first.
-6. Use **Test connection** for Elasticsearch, OpenSearch, or Wazuh. The test uses
-   the current draft without saving it.
-7. Save a push receiver, send a synthetic event, and inspect source health instead;
-   push and broker receivers do not have a meaningful one-shot connection test. For a
-   Generic Webhook or Splunk HEC receiver, set **Authentication** to `bearer` or `hmac`
-   first: the default, `none`, accepts any sender that can reach the backend.
+1. **Choose a connector.** Search, or pick a card from the groups (SIEM and log stores,
+   EDR and XDR, Network transports, Message queues, Object stores, Files). Each card says
+   how the connector ingests (Pull, HTTP push, Syslog listener, Queue consumer, Object
+   store). The arrow keys move between cards and Enter chooses. Check the
+   [support matrix](../sources/support-matrix.md) first.
+2. **Connect.** Give the source a display name; its **Source ID** is derived from the name,
+   is used in links and the API, and cannot be changed later. Enter the connection: for
+   Elasticsearch the **Elasticsearch URL** (on the Compose network use the container name,
+   for example `https://elasticsearch:9200`), the **API key (read-only)** and, for a
+   private CA, the **CA certificate** (paste the PEM text or give a path mounted into the
+   backend container). When this deployment already has an Elasticsearch read key, **Where
+   is the data?** also offers **This deployment's Elasticsearch connection**, which needs
+   no URL or key of its own. **How to create a read-only key** shows the request that
+   creates the key `agentic-soc-read`. Select **Test connection**.
+3. **Test.** The test runs by itself, group by group: Connection, Identity and
+   privileges, Indices and fields, Data and samples, and Poll preview. Each check shows
+   its result in words, what it found and what to do. All passing shows **Continue**,
+   warnings **Continue with warnings**. A key with more access than Agentic SOC allows (an
+   `elastic` or `kibana_system` credential, a superuser, or a key that can write, delete or
+   manage the log indices) stops here: replace the key before continuing. Any other
+   failure offers **Test again** and **Save without a passing test**, which saves the
+   source turned off so you can test it again when the cluster is reachable.
+4. **Choose data.** The pattern you tested becomes the first feed. Every feed needs a
+   role: **Alerts** (every cluster is investigated), **Events** (correlated, investigated
+   on a signal) or **Ignore**. The role the test suggests is selected and says why, for
+   example "Suggested: Alerts, because 87% of documents are event.kind: alert." **Check
+   pattern** counts the indices and events a pattern matches. Add more feeds here.
+5. **Map fields.** The time field and the Source IP, User, Host, Rule, Rule name,
+   Severity and Message fields, each with the fields the test saw as choices, how often
+   each is set and the first sample's value. Declare the severity ladder maximum when the
+   source does not rate severity from 0 to 100.
+6. **Review and save.** The choices and the test result. **Save source** saves the source
+   and its key in one audited request.
 
-Secret values are not returned to the console. The source record stores only which
-secret field names are configured. If the source editor is open and you try to move
-to another setup stage or close a re-run, Agentic SOC asks before discarding that
-draft.
+For a push receiver (Generic Webhook, Splunk HEC, syslog, a queue or an object store) the
+steps are Choose, Configure, Field mapping (optional), Review and save, then **Check
+delivery**: the receiver checks, **Send a test event**, **Listen for the next event** and a
+parse preview of a pasted payload. For a Generic Webhook or Splunk HEC receiver, set
+**Authentication** to `bearer` or `hmac`: the default, `none`, accepts any sender that can
+reach the backend.
 
-### Walkthrough: an Elasticsearch source
-
-These screenshots add an Elasticsearch / ELK pull source. Other connectors show their
-own fields in the same editor.
-
-Select **Add your first source**. The connector picker opens. Type in
-**Search connectors…** (badge 1) to filter the 19 connectors, which are grouped as SIEM
-and log stores, transports and receivers, queues and brokers, object stores, and files.
-Select the **Elasticsearch / ELK** card (badge 2). Each card's **?** button explains the
-connector.
-
-<figure markdown="span">
-[![Connector picker in the setup wizard with a connector search box and cards for Elasticsearch, OpenSearch and Wazuh, the Elasticsearch card outlined.](../assets/screenshots/install-04a-choose-connector.webp) ](../assets/screenshots/install-04a-choose-connector.webp)
-<figcaption>Choose and configure a connector.</figcaption>
-</figure>
-
-The editor opens on the chosen connector (badge 1); **Choose a different connector**
-goes back to the picker, and **How to add Elasticsearch / ELK** expands a short guide.
-Fill in the top of the form:
-
-1. **Display name** (badge 2): a friendly name shown across the Console, for example
-   `Production SIEM`. Leave **Enabled**, **Primary (the agent reads from this)**, and
-   **Auto-Correlate** on for the first source.
-2. **Elasticsearch URL** (badge 3, required): the base URL of the Elasticsearch HTTP
-   API. On the Compose network use the container name, for example
-   `https://elasticsearch:9200`.
-3. **API key (read-only)** (badge 4): a read-only key scoped to the log index pattern
-   only, never `kibana_system` or the `elastic` superuser. It is stored in the secret
-   store and afterwards shown only as configured.
-4. **CA certificate (PEM)**: for a private CA, give the path of the CA file inside the
-   backend container, such as `/certs/ca.crt`, where `deploy/docker-compose.tlsoc.yml`
-   mounts its stack's CA. The reference stack mounts no CA file by default: mount one
-   through a Compose override file that you pass to `./scripts/agentic-soc-compose.sh`
-   with `-f`, not by editing `deploy/docker-compose.agnostic.yml`, whose exact hash
-   supervised updates check. A supervised update does not read your override file, so
-   apply it again afterwards. Leave the field blank for a public CA.
-
-!!! warning "Give a file path, not pasted certificate text"
-
-    The field also takes pasted text, and **Select a .pem / .crt file** pastes a file's
-    text into it. The 0.2.0 backend reads the value only as a file path: with pasted
-    text it cannot build the source's own connection and falls back to the shared one,
-    so **Test connection** and polling do not use your source's URL and key. Mount the
-    CA file and give its path instead.
-
-<figure markdown="span">
-[![Elasticsearch source editor in the setup wizard with the display name Production SIEM, the Elasticsearch URL https://siem.example.internal:9200 and an empty read-only API key field.](../assets/screenshots/install-04-setup-sources.webp) ](../assets/screenshots/install-04-setup-sources.webp)
-<figcaption>The top of the Elasticsearch / ELK source editor. The URL is an example.</figcaption>
-</figure>
-
-Scroll down to the connection's TLS switch and the field mapping:
-
-1. **Verify TLS certificates** (badge 1): keep it on. Disable it only for a throwaway
-   lab with self-signed certificates.
-2. **Log index pattern** (badge 2, required): the index pattern or data view the agent
-   reads, for example `all-logs-*`. Comma-separated patterns are allowed.
-3. Check the mapped fields: **Timestamp field** (`@timestamp`, which drives the durable
-   cursor), **Source IP field** (`source.ip`), **User field** (`user.name`),
-   **Host field** (`host.name`), and **Rule / module field** (`event.module`).
-
-<figure markdown="span">
-[![Elasticsearch source editor scrolled to the Verify TLS certificates switch and the Field mapping fields, with the log index pattern all-logs-* outlined.](../assets/screenshots/install-04b-source-index-pattern.webp) ](../assets/screenshots/install-04b-source-index-pattern.webp)
-<figcaption>TLS verification and the field mapping.</figcaption>
-</figure>
-
-!!! tip "Type the index pattern yourself"
-
-    The **Log index pattern** field shows a default such as `all-logs-*`, but the editor
-    does not count that default as an entry until you edit the field. If **Add source**
-    reports "Please complete required fields: Log index pattern" while the field shows a
-    value, clear the field and type your pattern. The OpenSearch and Wazuh index pattern
-    fields behave the same way.
-
-At the bottom of the editor, the **Feeds** block sets each feed's pattern, role (Events,
-Alerts, or Ignore), optional feed query, and poll schedule; **Correlation** sets the
-entity strategy, and **Display** sets the message field. The defaults suit a first
-source. Then:
-
-1. Select **Test connection** (badge 1) to test the draft without saving it.
-2. Select **Add source** (badge 2) to save it. Only the URL and the index pattern are
-   required to save; you can add the API key later.
-
-<figure markdown="span">
-[![Bottom of the source editor with the Cancel, Test connection and Add source buttons, Test connection and Add source outlined.](../assets/screenshots/install-04c-source-save.webp) ](../assets/screenshots/install-04c-source-save.webp)
-<figcaption>Test the draft, then save the source.</figcaption>
-</figure>
+Secret values are never returned to the Console. The source record stores only which
+secret field names are configured. If you move to another setup stage or close a re-run
+with an unsaved source, Agentic SOC asks before discarding it.
 
 The stage now lists the saved source (badge 1) with its **Primary** badge, its connector
 and mode (`Elasticsearch · Pull`), and **Edit** and **Remove**. Another pull source can

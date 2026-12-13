@@ -115,8 +115,48 @@ class _HighWaterSnapshot:
 _StateSnapshot = Union[list[tuple[str, str, dict[str, Any]]], _HighWaterSnapshot]
 
 
+class FakeHTTPError(RuntimeError):
+    """An Elasticsearch-style HTTP error from the fake (Round 19): ``status_code`` and
+    ``meta.status`` carry the status, as the driver's ``ApiError`` does."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(f"ApiError({status_code}, '{message}')")
+        self.status_code = int(status_code)
+        self.message = message
+
+        class _Meta:
+            status = int(status_code)
+
+        self.meta = _Meta()
+
+
+#: The fake's default read-only identity: an API key owned by a reader (Round 19).
+DEFAULT_LOG_IDENTITY: dict[str, Any] = {
+    "username": "agentic-soc-reader",
+    "roles": [],
+    "authentication_type": "api_key",
+    "api_key": {"id": "fake-key", "name": "agentic-soc-read"},
+    "authentication_realm": {"name": "_es_api_key", "type": "_es_api_key"},
+}
+#: The OpenSearch form of the same identity (``authinfo``).
+DEFAULT_OPENSEARCH_IDENTITY: dict[str, Any] = {
+    "user_name": "agentic-soc-reader", "roles": ["readall"], "backend_roles": [],
+}
+_UNKNOWN_PRIVILEGE_MESSAGES = {
+    "index": "unknown index privilege [{name}]",
+    "cluster": "unknown cluster privilege [{name}]",
+}
+
+
 class InMemoryESClient(BaseESClient):
     storage_lifecycle_backend = "memory"
+
+    # ----- Round 19 (SRC SPEC 4.2): what the read-only source checks see. Plain
+    # attributes; the defaults keep every existing test unchanged. -----
+    #: ``"elasticsearch"`` or ``"opensearch"`` (``authenticate_logs`` then answers 404).
+    log_flavour: str = "elasticsearch"
+    #: ``info_logs`` answers only with cluster ``monitor`` (else a 403-status error).
+    log_cluster_monitor: bool = False
 
     def __init__(self) -> None:
         self.docs: dict[str, dict[str, dict[str, Any]]] = {}
@@ -140,6 +180,167 @@ class InMemoryESClient(BaseESClient):
             "ilm_mode": "RUNNING",
             "reason": "In-memory lifecycle capability for deterministic tests.",
         }
+
+    # ----- Round 19: the source checks' answers (SRC SPEC 4.2) -----
+    def _log_attr(self, name: str, default: Any) -> Any:
+        if name not in self.__dict__:
+            self.__dict__[name] = copy.deepcopy(default)
+        return self.__dict__[name]
+
+    @property
+    def log_security_identity(self) -> dict[str, Any]:
+        if "_log_security_identity" in self.__dict__:
+            return self.__dict__["_log_security_identity"]
+        # The default follows the flavour (never cached, so a flavour change applies).
+        return DEFAULT_OPENSEARCH_IDENTITY if self.log_flavour == "opensearch" else DEFAULT_LOG_IDENTITY
+
+    @log_security_identity.setter
+    def log_security_identity(self, value: dict[str, Any]) -> None:
+        self.__dict__["_log_security_identity"] = value
+
+    @property
+    def log_privileges(self) -> dict[str, Any]:
+        """``{"cluster": {names}, "index": {names}}`` the key holds on every pattern, or
+        ``"index_by_pattern": {pattern: {names}}`` for one pattern."""
+        return self._log_attr("_log_privileges", {"cluster": set(), "index": {"read", "view_index_metadata"}})
+
+    @log_privileges.setter
+    def log_privileges(self, value: dict[str, Any]) -> None:
+        self.__dict__["_log_privileges"] = value
+
+    @property
+    def log_unknown_privileges(self) -> set[str]:
+        return self._log_attr("_log_unknown_privileges", set())
+
+    @log_unknown_privileges.setter
+    def log_unknown_privileges(self, value: set[str]) -> None:
+        self.__dict__["_log_unknown_privileges"] = set(value)
+
+    @property
+    def log_date_fields(self) -> set[str]:
+        """Paths whose ISO-8601 string values ``field_caps_logs`` reports as ``date``."""
+        return self._log_attr("_log_date_fields", set())
+
+    @log_date_fields.setter
+    def log_date_fields(self, value: set[str]) -> None:
+        self.__dict__["_log_date_fields"] = set(value)
+
+    @property
+    def closed_log_indices(self) -> set[str]:
+        return self._log_attr("_closed_log_indices", set())
+
+    @closed_log_indices.setter
+    def closed_log_indices(self, value: set[str]) -> None:
+        self.__dict__["_closed_log_indices"] = set(value)
+
+    @property
+    def log_settings(self) -> dict[str, dict[str, Any]]:
+        """``{index: {setting: value}}`` (``index.max_result_window`` defaults to 10000)."""
+        return self._log_attr("_log_settings", {})
+
+    @log_settings.setter
+    def log_settings(self, value: dict[str, dict[str, Any]]) -> None:
+        self.__dict__["_log_settings"] = value
+
+    @property
+    def log_errors(self) -> dict[str, Exception]:
+        """An error to raise per read: ``info``, ``authenticate``, ``authinfo``,
+        ``has_privileges``, ``resolve``, ``settings``, ``field_caps``, ``search``, ``pit``."""
+        return self._log_attr("_log_errors", {})
+
+    @log_errors.setter
+    def log_errors(self, value: dict[str, Exception]) -> None:
+        self.__dict__["_log_errors"] = value
+
+    def _maybe_fail(self, name: str) -> None:
+        error = self.log_errors.get(name)
+        if error is not None:
+            raise error
+
+    async def info_logs(self) -> dict[str, Any] | None:
+        self._maybe_fail("info")
+        if not self.log_cluster_monitor:
+            raise FakeHTTPError(403, "action [cluster:monitor/main] is unauthorized for API key")
+        if self.log_flavour == "opensearch":
+            return {"cluster_name": "fake", "version": {"distribution": "opensearch", "number": "2.11.0"}}
+        return {"cluster_name": "fake", "version": {"number": "8.19.12"}}
+
+    async def authenticate_logs(self) -> dict[str, Any] | None:
+        self._maybe_fail("authenticate")
+        if self.log_flavour == "opensearch":
+            raise FakeHTTPError(404, "no handler found for uri [/_security/_authenticate]")
+        return copy.deepcopy(self.log_security_identity)
+
+    async def authinfo_logs(self) -> dict[str, Any] | None:
+        self._maybe_fail("authinfo")
+        if self.log_flavour != "opensearch":
+            raise FakeHTTPError(404, "no handler found for uri [/_plugins/_security/authinfo]")
+        return copy.deepcopy(self.log_security_identity)
+
+    async def has_privileges_logs(self, cluster: list[str], index: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The real ``_has_privileges`` shape: per cluster privilege and per pattern."""
+        self._maybe_fail("has_privileges")
+        unknown = self.log_unknown_privileges
+        for name in cluster:
+            if name in unknown:
+                raise FakeHTTPError(400, _UNKNOWN_PRIVILEGE_MESSAGES["cluster"].format(name=name))
+        for entry in index:
+            for name in entry.get("privileges") or []:
+                if name in unknown:
+                    raise FakeHTTPError(400, _UNKNOWN_PRIVILEGE_MESSAGES["index"].format(name=name))
+        held = self.log_privileges
+        held_cluster = set(held.get("cluster") or set())
+        by_pattern = held.get("index_by_pattern") or {}
+        out_index: dict[str, dict[str, bool]] = {}
+        all_true = True
+        for entry in index:
+            for pattern in entry.get("names") or []:
+                names = set(by_pattern.get(pattern, held.get("index") or set()))
+                granted = {p: (p in names or "all" in names) for p in entry.get("privileges") or []}
+                out_index[pattern] = granted
+                all_true = all_true and all(granted.values())
+        out_cluster = {p: (p in held_cluster or "all" in held_cluster) for p in cluster}
+        all_true = all_true and all(out_cluster.values())
+        return {"username": self.log_security_identity.get("username", ""),
+                "has_all_requested": all_true, "cluster": out_cluster,
+                "index": out_index, "application": {}}
+
+    async def resolve_index_logs(self, pattern: str) -> dict[str, Any] | None:
+        """``_resolve/index`` over the seeded log indices (every wildcard state): open
+        and closed indices, ``hidden`` for a leading dot, a data stream for ``.ds-``."""
+        self._maybe_fail("resolve")
+        indices: list[dict[str, Any]] = []
+        streams: dict[str, list[str]] = {}
+        names = list(self.docs) + [n for n in self.closed_log_indices if n not in self.docs]
+        for part in pattern.split(","):
+            part = part.strip()
+            for name in names:
+                if not fnmatch.fnmatch(name, part) or any(i["name"] == name for i in indices):
+                    continue
+                attrs = ["closed" if name in self.closed_log_indices else "open"]
+                if name.startswith("."):
+                    attrs.append("hidden")
+                row: dict[str, Any] = {"name": name, "attributes": attrs}
+                if name.startswith(".ds-"):
+                    stream = re.sub(r"-\d{4}\.\d{2}\.\d{2}-\d+$", "", name[4:])
+                    row["data_stream"] = stream
+                    streams.setdefault(stream, []).append(name)
+                indices.append(row)
+        aliases = [{"name": alias, "indices": [target]} for alias, target in self.alias_to_index.items()
+                   if any(fnmatch.fnmatch(alias, p.strip()) for p in pattern.split(","))]
+        return {"indices": indices, "aliases": aliases,
+                "data_streams": [{"name": n, "backing_indices": b, "timestamp_field": "@timestamp"}
+                                 for n, b in streams.items()]}
+
+    async def index_settings_logs(self, pattern: str, names: list[str]) -> dict[str, Any] | None:
+        self._maybe_fail("settings")
+        out: dict[str, Any] = {}
+        for index in self._matching_indices(pattern):
+            own = self.log_settings.get(index) or {}
+            values = {n: own.get(n, 10000 if n == "index.max_result_window" else None) for n in names}
+            out[index] = {"settings": {k: v for k, v in values.items() if k in own},
+                          "defaults": {k: v for k, v in values.items() if k not in own}}
+        return out
 
     # ----- test helpers -----
     def add_log(self, index: str, source: dict[str, Any], doc_id: str | None = None) -> str:
@@ -170,7 +371,10 @@ class InMemoryESClient(BaseESClient):
         return True
 
     async def search_logs(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
-        return self._evaluate(index, body)
+        errors = self.__dict__.get("_log_errors") or {}
+        if errors.get("search") is not None:
+            raise errors["search"]
+        return self._evaluate(index, body, skip=self.__dict__.get("_closed_log_indices") or None)
 
     # ----- Round 18: field capabilities of the log surface -----
     def set_log_field_types(self, index: str, types: dict[str, Any]) -> None:
@@ -188,37 +392,68 @@ class InMemoryESClient(BaseESClient):
             token = self.__dict__["_identity_token"] = new_id()
         return f"fake:{token}"
 
-    async def field_caps_logs(self, index: str, fields: list[str] | None = None) -> dict[str, Any] | None:
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None,
+                              include_unmapped: bool = False) -> dict[str, Any] | None:
         """A ``_field_caps`` answer from the seeded documents: a pinned type
         (:meth:`set_log_field_types`) wins; otherwise a value under a path ending ``.ip``
         that parses as an address is ``ip``, a number ``long``, a boolean ``boolean``,
-        any other string ``keyword``. A field no matching document holds is absent.
-        ``self.field_caps_error`` (an exception) makes the read fail."""
-        error = self.__dict__.get("field_caps_error")
+        a string under a path in ``log_date_fields`` that parses as ISO-8601 ``date``
+        (Round 19), any other string ``keyword``. A field no matching document holds is
+        absent. ``self.field_caps_error`` (an exception) makes the read fail. Round 19:
+        a type held by only some indices lists them (``indices``), and
+        ``include_unmapped`` adds an ``unmapped`` type for the indices without it."""
+        error = self.__dict__.get("field_caps_error") or (self.__dict__.get("_log_errors") or {}).get("field_caps")
         if error is not None:
             raise error
         self.__dict__["field_caps_calls"] = self.__dict__.get("field_caps_calls", 0) + 1
         pinned_all: dict[str, dict[str, set[str]]] = self.__dict__.get("_log_field_types", {})
-        types: dict[str, set[str]] = {}
-        for name in self._matching_indices(index):
+        dates: set[str] = self.__dict__.get("_log_date_fields") or set()
+        closed: set[str] = self.__dict__.get("_closed_log_indices") or set()
+        matched = [n for n in self._matching_indices(index) if n not in closed]
+        types: dict[str, dict[str, set[str]]] = {}
+        for name in matched:
             for path, kinds in (pinned_all.get(name) or {}).items():
-                types.setdefault(path, set()).update(kinds)
+                for kind in kinds:
+                    types.setdefault(path, {}).setdefault(kind, set()).add(name)
             for src in self.docs[name].values():
                 for path, value in _flatten(src):
                     if path in (pinned_all.get(name) or {}):
                         continue
-                    types.setdefault(path, set()).add(_infer_type(path, value))
+                    kind = _infer_type(path, value)
+                    if kind == "keyword" and path in dates and isinstance(value, str) \
+                            and parse_es_timestamp(value) is not None:
+                        kind = "date"
+                    types.setdefault(path, {}).setdefault(kind, set()).add(name)
         wanted = None if not fields or fields == ["*"] else set(fields)
         out: dict[str, Any] = {}
         for path, kinds in types.items():
             if wanted is not None and path not in wanted:
                 continue
-            out[path] = {kind: {"type": kind, "searchable": True,
-                                "aggregatable": kind not in ("text", "match_only_text")}
-                         for kind in sorted(kinds)}
-        return {"indices": self._matching_indices(index), "fields": out}
+            entry: dict[str, Any] = {}
+            holders: set[str] = set()
+            for kind in sorted(kinds):
+                held = kinds[kind]
+                holders |= held
+                cap: dict[str, Any] = {"type": kind, "searchable": True,
+                                       "aggregatable": kind not in ("text", "match_only_text")}
+                if len(kinds) > 1 or (include_unmapped and len(held) < len(matched)):
+                    cap["indices"] = sorted(held)
+                entry[kind] = cap
+            if include_unmapped and len(holders) < len(matched):
+                entry["unmapped"] = {"type": "unmapped", "searchable": False, "aggregatable": False,
+                                     "indices": sorted(set(matched) - holders)}
+            out[path] = entry
+        if include_unmapped and wanted:
+            for path in wanted:
+                if path not in out and matched:
+                    out[path] = {"unmapped": {"type": "unmapped", "searchable": False,
+                                              "aggregatable": False, "indices": sorted(matched)}}
+        return {"indices": matched, "fields": out}
 
     async def open_log_pit(self, index: str, keep_alive: str = "1m") -> str | None:
+        errors = self.__dict__.get("_log_errors") or {}
+        if errors.get("pit") is not None:
+            raise errors["pit"]
         # The in-memory store is deterministic for the duration of a synchronous
         # test search.  A token exercises the same search_after/PIT connector path;
         # no independent snapshot object is needed for the offline tests.
@@ -511,7 +746,7 @@ class InMemoryESClient(BaseESClient):
                 hits.append((name, did, src))
         return hits
 
-    def _evaluate(self, pattern: str, body: dict[str, Any]) -> dict[str, Any]:
+    def _evaluate(self, pattern: str, body: dict[str, Any], *, skip: set[str] | None = None) -> dict[str, Any]:
         query = body.get("query", {"match_all": {}})
         pit = body.get("pit") or {}
         pit_id = pit.get("id") if isinstance(pit, dict) else None
@@ -522,6 +757,9 @@ class InMemoryESClient(BaseESClient):
             candidates = snapshot.rows(self.docs) if isinstance(snapshot, _HighWaterSnapshot) else snapshot
         else:
             candidates = self._all_hits(pattern)
+            if skip:
+                # Round 19: a search does not read closed indices (as Elasticsearch).
+                candidates = [row for row in candidates if row[0] not in skip]
         matched = [
             (idx, did, src)
             for (idx, did, src) in candidates
@@ -580,7 +818,13 @@ class InMemoryESClient(BaseESClient):
             result["pit_id"] = str(pit_id)
         aggs = body.get("aggs") or body.get("aggregations")
         if aggs:
-            result["aggregations"] = _aggregate(aggs, [src for (_i, _d, src) in matched])
+            sources = [src for (_i, _d, src) in matched]
+            if "_index" in repr(aggs):
+                # Round 19: only an aggregation that reads ``_index`` needs the indices
+                # (keeps the two-argument form that tests wrap).
+                result["aggregations"] = _aggregate(aggs, sources, [idx for (idx, _d, _s) in matched])
+            else:
+                result["aggregations"] = _aggregate(aggs, sources)
         return result
 
 
@@ -974,21 +1218,37 @@ def _is_after(
 # --------------------------------------------------------------------------- #
 # Aggregations
 # --------------------------------------------------------------------------- #
-def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str, Any]:
+def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]],
+               indices: list[str] | None = None) -> dict[str, Any]:
+    """The aggregations of ``aggs`` over ``sources``. ``indices`` (parallel to
+    ``sources``, Round 19) names each document's index, so ``terms`` on ``_index`` and
+    ``_index`` clauses inside ``filters`` answer as Elasticsearch does."""
+    idx_of = indices if indices is not None and len(indices) == len(sources) else [""] * len(sources)
     out: dict[str, Any] = {}
     for name, body in aggs.items():
         if "terms" in body:
             field = body["terms"]["field"]
             size = int(body["terms"].get("size", 10))
+            sub = body.get("aggs") or body.get("aggregations")
             counts: dict[str, int] = {}
-            for src in sources:
-                val = dotted_get(src, field)
-                if val is None:
+            members: dict[str, list[int]] = {}
+            for pos, src in enumerate(sources):
+                val = idx_of[pos] if field == "_index" else dotted_get(src, field)
+                if val is None or val == "":
                     continue
-                for v in (val if isinstance(val, list) else [val]):
-                    counts[str(v)] = counts.get(str(v), 0) + 1
+                for v in dict.fromkeys(str(x) for x in (val if isinstance(val, list) else [val])):
+                    counts[v] = counts.get(v, 0) + 1
+                    members.setdefault(v, []).append(pos)
             buckets = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:size]
-            out[name] = {"buckets": [{"key": k, "doc_count": c} for k, c in buckets]}
+            rows: list[dict[str, Any]] = []
+            for k, c in buckets:
+                row: dict[str, Any] = {"key": k, "doc_count": c}
+                if sub:
+                    # Round 19: a sub-aggregation per terms bucket (the per-index ages).
+                    picked = members.get(k, [])
+                    row.update(_aggregate(sub, [sources[i] for i in picked], [idx_of[i] for i in picked]))
+                rows.append(row)
+            out[name] = {"buckets": rows}
         elif "cardinality" in body:
             field = body["cardinality"]["field"]
             distinct = {
@@ -1025,11 +1285,12 @@ def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str,
             sub = body.get("aggs") or body.get("aggregations")
             buckets: dict[str, Any] = {}
             for key, query in named.items():
-                held = [src for src in sources if _matches(query, "", src)]
+                picked = [pos for pos, src in enumerate(sources) if _matches(query, "", src, idx_of[pos])]
+                held = [sources[pos] for pos in picked]
                 bucket: dict[str, Any] = {"doc_count": len(held)}
                 if sub:
                     # Round 18: a sub-aggregation per bucket (the entity role timeline).
-                    bucket.update(_aggregate(sub, held))
+                    bucket.update(_aggregate(sub, held, [idx_of[pos] for pos in picked]))
                 buckets[key] = bucket
             out[name] = {"buckets": buckets}
         elif "min" in body or "max" in body:

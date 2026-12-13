@@ -1,58 +1,37 @@
 /**
- * Sources: the systems the agent reads security events from (Round 14 console grammar,
- * SPEC §4.9.4 and the C7 option 1 "Sources" sheet).
+ * Sources (Round 19 SRC, sources SPEC 5.1): the systems the agent reads security events
+ * from, and the door to each source's page (`#/sources?sourceId=<id>&tab=<tab>`).
  *
- * The Overview's page grammar: a plain header ("Sources", a help tip, the source count
- * and Refresh beside the title, "Add source" on the right), one KPI strip on a panel
- * (ingest coverage), then one "Connected sources" panel holding the filter bar (search,
- * Enabled, Kind and Type, removable chips) and a dense sortable DataTable that bleeds to
- * the panel edge. The Name column takes the spare width and every other column shrinks
- * to its content; there is no pager while the list fits one page. Rows carry a Status
- * dot (coloured only for an exception), Last event, an inline Enabled switch and a row
- * menu (Browse logs, Make primary, Edit, Remove); bulk select offers Enable, Disable and
- * Remove. Status and Last event are honestly derived from the read-only
- * GET /api/sources/health signal (durable poll cursor for PULL sources, live-tail buffer
- * depth for PUSH receivers). In Demo Mode the sources are fixed, and the header says so
- * in words instead of showing a disabled button.
+ * The list: a plain header ("Sources", the count, Refresh, "Add source"), banners for keys
+ * with too much access and keys lost at restart, one KPI strip (Sources enabled, Events in
+ * 24 hours, Cases opened, Need attention; each with an Explain), then the "Connected
+ * sources" panel: the filter bar and a dense table. Every name opens the source's page
+ * (Demo rows too). A row carries its status word and, under Error, Silent or a warning
+ * finding, the server's reason in muted text; "Last 24 hours" (an hourly sparkline); "Last
+ * test" (Ready, N warnings, N problems, Incomplete or Not tested, with "Changed since").
+ * A push source that has received nothing yet reads "Listening", never "Connection failed".
+ * Everything lands in one frame: one fixed-height skeleton until the list and the health
+ * both answer. Below 768px the table becomes stacked rows (no sideways scroll).
  *
- * Add/Edit open the manifest-driven <SourceEditor> in a Dialog (the same form the
- * wizard uses); Browse opens the <SourceLogsSheet>.
- *
- * Security: connector/source text is operator- or backend-provided and rendered as
- * plain text; secrets are NEVER shown (only `N secret(s)` counts, #10). Log values in
- * the Logs sheet are UNTRUSTED and fenced there. All manage affordances (New / Edit /
- * Remove / the Enabled toggle / Make primary / bulk) are RBAC-gated (`sources:manage`).
+ * "Add source" opens the stepped Add flow (a task sheet, a lazy chunk); the old editor
+ * dialog is gone. Security: connector and source text is plain text; secrets are never
+ * shown (#10); reasons and findings are server sentences rendered as text (#9). Manage
+ * affordances need `sources:manage`.
  */
 import * as React from 'react';
-import {
-  Database,
-  Plus,
-  Pencil,
-  Trash2,
-  Star,
-  Telescope,
-  Plug,
-  Link2,
-  X,
-  MoreHorizontal,
-  KeyRound,
-  Check,
-  ShieldCheck,
-} from 'lucide-react';
-import type { Navigate } from '@/soc/router';
-import { api } from '@/lib/api';
-import type {
-  ConnectorManifest,
-  SourceCoverage,
-  SourceHealthRow,
-  SourceInstance,
-} from '@/lib/types';
-import { humanizeToken, humanizeAge, formatTimestamp, fmtNumber, DASH } from '@/lib/format';
-import { properName } from '@/lib/proper-names';
-import { cn } from '@/lib/cn';
+import { ArrowUpRight, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Panel, StatusDot, type StatusTone } from '@/design-system';
+import type { NavOpts } from '@/soc/nav-types';
+import { useNavigateOptional, useRoute } from '@/soc/router';
+import { api } from '@/lib/api';
+import type { ConnectorManifest, SourceCoverage, SourceHealthRow, SourceInstance } from '@/lib/types';
+import { fmtNumber, DASH } from '@/lib/format';
+import { properName } from '@/lib/proper-names';
+import { cn } from '@/lib/cn';
+import { ExplainTrigger } from '@/design-system/explain';
+import { ListRow, ListRows, Panel, SourceMark, StatusDot } from '@/design-system';
+import { useTimeFormat } from '@/soc/appearance';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
@@ -60,35 +39,20 @@ import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
+import { DemoNotice } from '@/soc/components/DemoNotice';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
-import { SourceEditor, type SourceSaveNotice } from '@/soc/components/SourceEditor';
-import { SourceLogsSheet } from '@/soc/components/SourceLogsSheet';
 import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
-import { categoryMeta } from '@/soc/components/ConnectorPicker';
+import { useIsMobile } from '@/soc/hooks/useMediaQuery';
 import { Can, useCan } from '@/soc/components/Can';
-import { HelpTip } from '@/soc/components/HelpTip';
-import {
-  DataTable,
-  type DataTableColumn,
-  type SortState,
-  type ColumnState,
-} from '@/soc/components/DataTable';
+import { DataTable, type DataTableColumn, type SortState, type ColumnState } from '@/soc/components/DataTable';
 import { ColumnsMenu, type ColumnMenuItem } from '@/soc/components/ColumnsMenu';
 import { usePrefs } from '@/soc/prefs';
 import { useDemo } from '@/soc/demo';
-
 import { Button } from '@/ui/button';
 import { Badge } from '@/ui/badge';
 import { Switch } from '@/ui/switch';
-import { Alert, AlertTitle, AlertDescription } from '@/ui/alert';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -99,186 +63,171 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { PageAccess } from './PageAccess';
 import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
+import {
+  explainCasesOpened,
+  explainEvents24h,
+  explainLastTest,
+  explainNeedAttention,
+  explainSourcesEnabled,
+} from '@/soc/sources/explain';
+import { Sparkline, sparklineTotal } from '@/soc/sources/Sparkline';
+import { explainSparkline } from '@/soc/sources/explain';
+import {
+  keyBanners,
+  lastEventMillis,
+  needsAttention,
+  readLastTest,
+  readSourceStatus,
+  STATUS_ORDER,
+  type LastTestReading,
+} from '@/soc/sources/status';
+import { requestTestRun } from '@/soc/sources/test-request';
+import { getEventsRouting } from '@/lib/api-sources';
+
+const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));
+const AddSourceFlow = React.lazy(() => import('@/soc/sources/add/AddSourceFlow'));
 
 /* --------------------------------------------------------------- helpers --- */
 
-/** Stable id for the Sources table's per-user column state (Wave 7). */
 const SOURCES_TABLE_ID = 'sources';
-
-/** A column that shrinks to its content (the Name column takes the spare width). */
 const FIT_COLUMN = 'w-px whitespace-nowrap';
-
-/**
- * Columns hidden by DEFAULT (only until the user customizes this table). The dense
- * default opens on Name · Type · Status · Enabled · Last Event · Protocol · ⋯; the
- * secondary QRadar-fidelity columns (ID, Groups, Creation Date, and the loose
- * Coalescing / Store Payload / Internal booleans) live behind the Manage-Columns gear.
- */
-const SOURCES_DEFAULT_HIDDEN = [
-  'id',
-  'groups',
-  'created_at',
-  'coalescing',
-  'store_payload',
-  'internal',
-] as const;
-
-/** Sentinel "any" value for the single-value facets. */
+const SOURCES_DEFAULT_HIDDEN = ['id', 'created_at', 'protocol'] as const;
 const ANY = '__any__';
-/** The page's explanation, shown in the header help tip (C8: no description line). */
-const PAGE_HELP = 'Connect and manage the systems the agent reads security events from.';
-/** Said in words in the header while Demo Mode owns the source list (no disabled button). */
-const DEMO_FIXED_NOTE = 'Sources are fixed in Demo mode';
+const PAGE_HELP = 'Connect and manage the systems the agent reads security events from. Open a source for its figures, its test and its settings.';
 
-type SourceSortId = 'name' | 'type' | 'status' | 'last_event' | 'protocol' | 'created_at';
+type SourceSortId = 'name' | 'type' | 'status' | 'last_event' | 'protocol' | 'created_at' | 'volume';
 
 interface SourceFilters {
   search: string;
   enabled: 'any' | 'enabled' | 'disabled';
   kind: 'any' | 'push' | 'pull';
-  type: string; // ANY | a source_type
+  type: string;
 }
 
-const EMPTY_FILTERS: SourceFilters = {
-  search: '',
-  enabled: 'any',
-  kind: 'any',
-  type: ANY,
-};
+const EMPTY_FILTERS: SourceFilters = { search: '', enabled: 'any', kind: 'any', type: ANY };
 
-/** The display label for a source (never a secret). */
 function sourceLabel(s: SourceInstance, meta?: ConnectorManifest): string {
   return s.display_name || meta?.display_name || properName(s.source_type);
 }
 
-/** A loose-config string value (Groups etc.), or '' when absent/non-string. */
-function looseString(cfg: SourceInstance['config'], key: string): string {
-  const v = cfg?.[key];
-  return typeof v === 'string' ? v.trim() : '';
-}
-
-/** Source-native wire format when declared; otherwise the generic ingest direction. */
 function sourceProtocol(s: SourceInstance): string {
-  return looseString(s.config, 'protocol') || properName(s.ingest_mode);
+  const v = s.config?.protocol;
+  return (typeof v === 'string' && v.trim()) || properName(s.ingest_mode);
 }
 
-/** A loose-config boolean (Coalescing / Internal), or undefined when absent. */
-function looseBool(cfg: SourceInstance['config'], key: string): boolean | undefined {
-  const v = cfg?.[key];
-  return typeof v === 'boolean' ? v : undefined;
-}
-
-type StatusKind = 'disabled' | 'ok' | 'idle' | 'silent' | 'error';
-
-/**
- * The dot tone per status: the healthy states stay quiet (a neutral dot and muted text),
- * so only a silent or broken source stands out. The status is always in the words too.
- */
-const STATUS_TONE: Record<StatusKind, StatusTone> = {
-  ok: 'neutral',
-  idle: 'neutral',
-  disabled: 'neutral',
-  silent: 'warning',
-  error: 'critical',
+const LAST_TEST_TONE: Record<LastTestReading['kind'], string> = {
+  ready: 'text-muted-foreground',
+  warnings: 'text-warning-text',
+  problems: 'text-critical-text',
+  incomplete: 'text-muted-foreground',
+  none: 'text-muted-foreground',
 };
-/**
- * HONEST status derivation, now anchored on the SERVER truth (coverage-observability
- * A5.2) instead of the old pure-client 24h staleness guess:
- *  - disabled → the source is turned off;
- *  - Error    → the connector's LAST POLL FAILED (`last_poll_ok === false`) — broken,
- *               not merely idle (the exact "silent vs broken" conflation the server fixes);
- *  - Silent   → the backend flagged it SILENT (`silent === true`): enabled but no recent
- *               events past the flat silence threshold (the source may have stopped reporting);
- *  - Active   → a poll succeeded recently, events are flowing, or a PUSH receiver holds buffer;
- *  - Idle     → enabled but nothing observed yet (never polled / no events).
- *
- * The legacy 24h cursor-age heuristic is kept ONLY as the fallback when the server gave no
- * verdict (an older backend without the coverage fields), so behaviour degrades gracefully.
- */
-const STATUS_STALE_MS = 24 * 3600 * 1000;
-function sourceStatus(s: SourceInstance, h?: SourceHealthRow): { kind: StatusKind; label: string } {
-  if (s.enabled === false) return { kind: 'disabled', label: 'Disabled' };
-  if (h) {
-    // Server truth first — a failed poll is a BROKEN connector, and `silent` is the
-    // backend's own flat silence flag. Both beat any cursor-age guess.
-    if (h.last_poll_ok === false) return { kind: 'error', label: 'Error' };
-    if (h.healthy === false) return { kind: 'error', label: 'Error' };
-    if (h.silent === true) return { kind: 'silent', label: 'Silent' };
-    if (h.state === 'static') return { kind: 'idle', label: 'Ready' };
-    if (h.last_poll_ok === true) return { kind: 'ok', label: 'Active' };
-    if ((h.events_per_min ?? 0) > 0) return { kind: 'ok', label: 'Active' };
-    if (h.buffer_depth > 0) return { kind: 'ok', label: 'Active' };
-    // Legacy fallback (no server verdict): the last-poll cursor age.
-    if (h.last_poll_millis > 0) {
-      return Date.now() - h.last_poll_millis < STATUS_STALE_MS
-        ? { kind: 'ok', label: 'Active' }
-        : { kind: 'idle', label: 'Idle' };
-    }
-  }
-  return { kind: 'idle', label: 'Idle' };
-}
-
-/** Millis-since-epoch of a source's last observed activity (0 when none). */
-function lastEventMillis(h?: SourceHealthRow): number {
-  if (!h) return 0;
-  // Prefer the server's wall-clock event watermark (A5.2) — it's the honest "last event
-  // arrived" for BOTH pull + push, independent of the poll cursor. Fall back to the
-  // legacy cursor, then to any live buffer depth.
-  if ((h.last_event_millis ?? 0) > 0) return h.last_event_millis as number;
-  if (h.last_poll_millis > 0) return h.last_poll_millis;
-  // A PUSH receiver has no poll cursor; treat any buffered depth as "recent" so it
-  // sorts above never-active sources without inventing a timestamp.
-  return h.buffer_depth > 0 ? Date.now() : 0;
-}
-
-type EditorState = { mode: 'add' } | { mode: 'edit'; source: SourceInstance } | null;
 
 export interface SourcesProps {
-  onNavigate?: Navigate;
+  onNavigate?: (page: string, opts?: NavOpts) => void;
 }
 
-/**
- * Every read this page makes (the list, health, coverage) needs `sources:read`; without
- * it the page shows its title and one refusal and sends none of them (roles-05).
- */
+/** Every read this page makes needs `sources:read`; without it the page shows one refusal. */
 export default function Sources(props: SourcesProps) {
   return (
     <PageAccess resource="sources" action="read" title="Sources" message="You do not have access to log sources.">
-      <SourcesPage {...props} />
+      <SourcesRoute {...props} />
     </PageAccess>
   );
 }
 
-function SourcesPage(_props: SourcesProps) {
-  const canManage = useCan('sources', 'manage');
-  const { tableColumns, updateTableColumns } = usePrefs();
-  const { active: demoActive } = useDemo();
-
+/** The list data, loaded once for the list and the source page alike. */
+function useSourcesData() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<unknown>(null);
   const [connectors, setConnectors] = React.useState<ConnectorManifest[]>([]);
   const [sources, setSources] = React.useState<SourceInstance[]>([]);
   const [health, setHealth] = React.useState<Record<string, SourceHealthRow>>({});
   const [coverage, setCoverage] = React.useState<SourceCoverage | null>(null);
+  const [undeclared, setUndeclared] = React.useState<Set<string>>(() => new Set());
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [conns, src, healthRes, coverageRes, routing] = await Promise.all([
+        api.listConnectors(),
+        api.listSources(),
+        typeof api.sourcesHealth === 'function'
+          ? api.sourcesHealth().catch(() => ({ sources: [] as SourceHealthRow[] }))
+          : Promise.resolve({ sources: [] as SourceHealthRow[] }),
+        typeof api.sourcesCoverage === 'function' ? api.sourcesCoverage().catch(() => null) : Promise.resolve(null),
+        getEventsRouting(),
+      ]);
+      const map: Record<string, SourceHealthRow> = {};
+      for (const row of healthRes.sources) map[row.source_id] = row;
+      // One frame: everything the list shows lands together.
+      setConnectors(conns.connectors);
+      setSources(src.sources);
+      setHealth(map);
+      setCoverage(coverageRes);
+      setUndeclared(new Set((routing?.undeclared ?? []).map((u) => u.source_id)));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, load };
+}
 
-  const [editor, setEditor] = React.useState<EditorState>(null);
-  const [logsSource, setLogsSource] = React.useState<SourceInstance | null>(null);
+function SourcesRoute(props: SourcesProps) {
+  const route = useRouteOptional();
+  const data = useSourcesData();
+  const sourceId = route?.page === 'sources' ? route.opts?.sourceId : undefined;
+  if (sourceId) {
+    return (
+      <React.Suspense fallback={<div className="h-96" aria-busy="true" />}>
+        <SourcePage
+          sourceId={sourceId}
+          tab={route?.opts?.tab}
+          sources={data.sources}
+          connectors={data.connectors}
+          health={data.health}
+          reload={data.load}
+          loading={data.loading && data.sources.length === 0}
+        />
+      </React.Suspense>
+    );
+  }
+  return <SourcesList {...props} data={data} />;
+}
+
+function useRouteOptional() {
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    return useRoute();
+  } catch {
+    return null;
+  }
+}
+
+function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typeof useSourcesData> }) {
+  const canManage = useCan('sources', 'manage');
+  const { tableColumns, updateTableColumns } = usePrefs();
+  const { active: demoActive } = useDemo();
+  const routerNavigate = useNavigateOptional();
+  const navigate = (onNavigate ?? routerNavigate) as (page: string, opts?: NavOpts) => void;
+  const t = useTimeFormat();
+  const mobile = useIsMobile();
+  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, load } = data;
+
+  const [adding, setAdding] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   const [pendingPrimary, setPendingPrimary] = React.useState<SourceInstance | null>(null);
   const [pendingBulkRemove, setPendingBulkRemove] = React.useState(false);
-  // The editor, the logs sheet and the confirmations open from state (a row menu item or a
-  // button outside their root), so each remembers its opener and hands focus back to it
-  // on close (SPEC §3.3). A row menu item resolves to the row's "Actions for" button.
-  const editorOpener = useReturnFocus();
-  const logsOpener = useReturnFocus();
   const deleteOpener = useReturnFocus();
   const primaryOpener = useReturnFocus();
   const bulkRemoveOpener = useReturnFocus();
   const clearSelectionFocus = useReturnFocus();
-  // The sources panel. A removal reloads the list after its confirmation has closed and
-  // takes the row's "Actions for" button with it: focus then moves to the next row's
-  // button, else the panel's heading, never to the page body.
   const listRef = React.useRef<HTMLElement>(null);
   const rowActionsFallback = React.useMemo(
     () => ({
@@ -287,98 +236,40 @@ function SourcesPage(_props: SourcesProps) {
     }),
     [],
   );
-  const openEditor = (next: NonNullable<EditorState>) => {
-    editorOpener.remember();
-    setEditor(next);
-  };
 
   const [filters, setFilters] = React.useState<SourceFilters>(EMPTY_FILTERS);
-  const [sort, setSort] = React.useState<SortState>({ id: 'last_event', dir: 'desc' });
+  const [sort, setSort] = React.useState<SortState>({ id: 'status', dir: 'asc' });
   const [selected, setSelected] = React.useState<string[]>([]);
   const [pageSize, setPageSize] = React.useState(25);
   const [page, setPage] = React.useState(1);
   const [bulkBusy, setBulkBusy] = React.useState(false);
-  // The source overlay is authoritative too: it can resolve one request before the
-  // independently-polled DemoContext. Treat either signal as managed-demo state so a
-  // real source editor is never briefly writable during hydration.
   const demoManaged = demoActive || sources.some((source) => source.demo === true);
-
   React.useEffect(() => {
-    if (demoManaged) setEditor(null);
+    if (demoManaged) setAdding(false);
   }, [demoManaged]);
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [conns, src, healthRes, coverageRes] = await Promise.all([
-        api.listConnectors(),
-        api.listSources(),
-        // Best-effort: a health failure (or an older/mocked client) must NEVER fail
-        // the page — the list still renders, just without Status/Last-Event detail.
-        typeof api.sourcesHealth === 'function'
-          ? api.sourcesHealth().catch(() => ({ sources: [] as SourceHealthRow[] }))
-          : Promise.resolve({ sources: [] as SourceHealthRow[] }),
-        // The aggregate coverage rollup (A5.5). Also best-effort + typeof-guarded so a
-        // minimal/older client simply falls back to the client-derived banner numbers.
-        typeof api.sourcesCoverage === 'function'
-          ? api.sourcesCoverage().catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      setConnectors(conns.connectors);
-      setSources(src.sources);
-      const map: Record<string, SourceHealthRow> = {};
-      for (const row of healthRes.sources) map[row.source_id] = row;
-      setHealth(map);
-      setCoverage(coverageRes);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const open = (s: SourceInstance, tab?: string) => navigate('sources', { sourceId: s.id, ...(tab ? { tab } : {}) });
 
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  // The editor says only what the server confirmed (a dropped primary flag, or a real
-  // source saved in Demo Mode that the Demo source list does not show).
-  const onSaved = async (notice: SourceSaveNotice) => {
-    setEditor(null);
-    if (notice.tone === 'warning') toast.warning(notice.text);
-    else toast.success(notice.text);
-    await load();
-  };
+  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) =>
+    api.upsertSource({
+      id: s.id,
+      source_type: s.source_type,
+      display_name: s.display_name,
+      enabled: patch.enabled ?? s.enabled,
+      is_primary: patch.is_primary ?? s.is_primary,
+      ingest_mode: s.ingest_mode ?? null,
+      config: (s.config as Record<string, unknown>) || {},
+    });
 
   const setPrimary = async (s: SourceInstance) => {
-    if (s.demo) {
-      toast.warning(DEMO_MANAGED_REASON);
-      setPendingPrimary(null);
-      return;
-    }
+    if (s.demo) return;
     setBusyId(s.id);
     try {
-      const saved = await api.upsertSource({
-        id: s.id,
-        source_type: s.source_type,
-        display_name: s.display_name,
-        enabled: s.enabled,
-        is_primary: true,
-        ingest_mode: s.ingest_mode ?? null,
-        config: (s.config as Record<string, unknown>) || {},
-      });
-      // The server answers 200 even when it keeps the source non-primary (B46), so the
-      // returned list decides what the toast says.
-      if (primaryConfirmed(saved, s.id)) {
-        toast.success(`${sourceLabel(s)} is now the primary source`);
-      } else {
-        toast.warning(PRIMARY_PULL_ONLY);
-      }
+      const saved = await upsert(s, { is_primary: true });
+      if (primaryConfirmed(saved, s.id)) toast.success(`${sourceLabel(s)} is now the primary source`);
+      else toast.warning(PRIMARY_PULL_ONLY);
       await load();
     } catch {
-      // Toast-only for action failures — never raise the page-level LoadError banner
-      // (which is reserved for the initial list load; its Retry re-fetches the list).
       toast.error('Could not change the primary source');
     } finally {
       setBusyId(null);
@@ -387,11 +278,7 @@ function SourcesPage(_props: SourcesProps) {
   };
 
   const remove = async (s: SourceInstance) => {
-    if (s.demo) {
-      toast.warning(DEMO_MANAGED_REASON);
-      setPendingDelete(null);
-      return;
-    }
+    if (s.demo) return;
     setBusyId(s.id);
     try {
       await api.deleteSource(s.id);
@@ -399,7 +286,6 @@ function SourcesPage(_props: SourcesProps) {
       deleteOpener.expectRemoval();
       await load();
     } catch {
-      // Toast-only (see setPrimary): action failures never raise the page LoadError.
       toast.error('Could not remove the source');
     } finally {
       setBusyId(null);
@@ -407,30 +293,15 @@ function SourcesPage(_props: SourcesProps) {
     }
   };
 
-  // Inline per-row Enabled toggle. Optimistic local flip, then round-trip the whole
-  // source (mirrors the setPrimary upsert shape so no config is dropped). NO backend
-  // change — this rides the existing POST /api/sources upsert.
   const toggleEnabled = async (s: SourceInstance, next: boolean) => {
-    if (s.demo) {
-      toast.warning(DEMO_MANAGED_REASON);
-      return;
-    }
+    if (s.demo) return;
     setBusyId(s.id);
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: next } : x)));
     try {
-      await api.upsertSource({
-        id: s.id,
-        source_type: s.source_type,
-        display_name: s.display_name,
-        enabled: next,
-        is_primary: s.is_primary,
-        ingest_mode: s.ingest_mode ?? null,
-        config: (s.config as Record<string, unknown>) || {},
-      });
-      toast.success(`${sourceLabel(s)} ${next ? 'enabled' : 'disabled'}`);
+      await upsert(s, { enabled: next });
+      toast.success(`${sourceLabel(s)} ${next ? 'turned on' : 'turned off'}`);
       await load();
     } catch {
-      // Revert the optimistic flip and surface a toast.
       setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: s.enabled } : x)));
       toast.error('Could not update the source');
     } finally {
@@ -438,26 +309,12 @@ function SourcesPage(_props: SourcesProps) {
     }
   };
 
-  /* ----------------------------------------------------------- filtering --- */
-
   const connectorFor = React.useCallback(
     (s: SourceInstance) => connectors.find((c) => c.source_type === s.source_type),
     [connectors],
   );
+  const typeLabel = React.useCallback((s: SourceInstance) => connectorFor(s)?.display_name || properName(s.source_type), [connectorFor]);
 
-  const typeLabel = React.useCallback(
-    (s: SourceInstance) => connectorFor(s)?.display_name || properName(s.source_type),
-    [connectorFor],
-  );
-
-  // Browse capability is SERVER-AUTHORITATIVE: `GET /api/sources` returns `can_browse`
-  // from the same `_source_can_browse` predicate the browse routes gate on (and the
-  // Demo-Mode overlay carries it too). Deliberately NOT re-derived from the connector
-  // manifest or the health poll — one definition only, so the menu affordance can never
-  // disagree with what `GET /api/sources/{id}/logs` will actually do.
-  const canBrowse = React.useCallback((s: SourceInstance) => !!s.can_browse, []);
-
-  // Distinct source types present (for the Type facet).
   const typeOptions = React.useMemo(() => {
     const map = new Map<string, string>();
     for (const s of sources) map.set(s.source_type, typeLabel(s));
@@ -473,17 +330,11 @@ function SourcesPage(_props: SourcesProps) {
       if (filters.enabled === 'disabled' && s.enabled !== false) return false;
       if (filters.type !== ANY && s.source_type !== filters.type) return false;
       if (filters.kind !== 'any') {
-        // Runtime health is best-effort. Fall back to the saved ingest mode so a
-        // transient/older health endpoint cannot make the Pull/Push facet falsely
-        // return zero configured sources.
         const kind = health[s.id]?.kind ?? (s.ingest_mode === 'pull' ? 'pull' : 'push');
         if (kind !== filters.kind) return false;
       }
       if (q) {
-        const hay = [s.display_name, s.source_type, s.id, typeLabel(s)]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
+        const hay = [s.display_name, s.source_type, s.id, typeLabel(s)].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -498,22 +349,17 @@ function SourcesPage(_props: SourcesProps) {
           return sourceLabel(a, connectorFor(a)).localeCompare(sourceLabel(b, connectorFor(b)));
         case 'type':
           return typeLabel(a).localeCompare(typeLabel(b));
-        case 'status': {
-          // Surface problem states first (error/silent) when sorting ascending.
-          const ORDER: Record<StatusKind, number> = {
-            error: 0,
-            silent: 1,
-            ok: 2,
-            idle: 3,
-            disabled: 4,
-          };
-          const rank = (s: SourceInstance) => ORDER[sourceStatus(s, health[s.id]).kind] ?? 2;
-          return rank(a) - rank(b);
-        }
+        case 'status':
+          return (
+            STATUS_ORDER[readSourceStatus(a, health[a.id]).kind] - STATUS_ORDER[readSourceStatus(b, health[b.id]).kind] ||
+            sourceLabel(a).localeCompare(sourceLabel(b))
+          );
         case 'protocol':
           return sourceProtocol(a).localeCompare(sourceProtocol(b));
         case 'created_at':
           return (a.created_at || '').localeCompare(b.created_at || '');
+        case 'volume':
+          return (health[a.id]?.events_24h ?? 0) - (health[b.id]?.events_24h ?? 0);
         case 'last_event':
         default:
           return lastEventMillis(health[a.id]) - lastEventMillis(health[b.id]);
@@ -522,105 +368,84 @@ function SourcesPage(_props: SourcesProps) {
     return [...filtered].sort((a, b) => cmp(a, b) * dir);
   }, [filtered, sort, connectorFor, typeLabel, health]);
 
-  // Reset to page 1 whenever the filtered set or page size changes.
-  React.useEffect(() => {
-    setPage(1);
-  }, [filters, pageSize]);
-
+  React.useEffect(() => setPage(1), [filters, pageSize]);
   const pageCount = Math.max(1, Math.ceil(filteredSorted.length / pageSize));
   React.useEffect(() => {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
+  const pageRows = React.useMemo(() => filteredSorted.slice((page - 1) * pageSize, page * pageSize), [filteredSorted, page, pageSize]);
 
-  const pageRows = React.useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredSorted.slice(start, start + pageSize);
-  }, [filteredSorted, page, pageSize]);
-
-  // Drop any selection no longer visible so the bulk strip can't act on hidden rows.
   React.useEffect(() => {
     setSelected((sel) => {
       if (!sel.length) return sel;
-      const visible = new Set(
-        filteredSorted.filter((s) => canManage && !s.demo).map((s) => s.id),
-      );
+      const visible = new Set(filteredSorted.filter((s) => canManage && !s.demo).map((s) => s.id));
       const next = sel.filter((id) => visible.has(id));
       return next.length === sel.length ? sel : next;
     });
   }, [canManage, filteredSorted]);
-
   const selectedSources = React.useMemo(() => {
     const set = new Set(selected);
     return filteredSorted.filter((s) => !s.demo && set.has(s.id));
   }, [selected, filteredSorted]);
 
-  // ----- Coverage rollup (the "am I seeing everything?" banner) ------------ //
-  // Prefer the server rollup (GET /api/sources/coverage); fall back to deriving the
-  // counts client-side from the health rows + source list so the banner still renders
-  // against an older/mocked client. `alertsTriaged` is server-only (a case-window count),
-  // so it stays null in the fallback (rendered as an em-dash — never a fabricated number).
-  const coverageStats = React.useMemo(() => {
-    const enabledSources = sources.filter((s) => s.enabled !== false);
-    const derivedEventsPerMin = enabledSources.reduce(
-      (a, s) => a + (health[s.id]?.events_per_min ?? 0),
-      0,
-    );
-    const derivedSilent = enabledSources.filter((s) => health[s.id]?.silent === true).length;
+  // ----- KPI strip and banners -------------------------------------------- //
+  const rows = Object.values(health);
+  const banners = keyBanners(rows.filter((r) => sources.some((s) => s.id === r.source_id)));
+  const stats = React.useMemo(() => {
+    const enabled = sources.filter((s) => s.enabled !== false);
+    let errors = 0;
+    let silent = 0;
+    let keys = 0;
+    for (const s of sources) {
+      const kind = readSourceStatus(s, health[s.id]).kind;
+      if (kind === 'error') errors += 1;
+      if (kind === 'silent') silent += 1;
+      if ((health[s.id]?.findings ?? []).some((f) => f.code === 'key_too_powerful' || f.code === 'credential_lost')) keys += 1;
+    }
+    const attention = sources.filter((s) => needsAttention(s, health[s.id])).length;
+    const events24 =
+      coverage?.events_24h ?? enabled.reduce((a, s) => a + (health[s.id]?.events_24h ?? 0), 0);
+    const perMin = coverage?.events_per_min ?? enabled.reduce((a, s) => a + (health[s.id]?.events_per_min ?? 0), 0);
     return {
       total: coverage?.sources_total ?? sources.length,
-      enabled: coverage?.sources_enabled ?? enabledSources.length,
-      silent: coverage?.sources_silent ?? derivedSilent,
-      eventsPerMin: coverage?.events_per_min ?? derivedEventsPerMin,
-      alertsTriaged: coverage?.alerts_triaged_24h ?? null,
+      enabled: coverage?.sources_enabled ?? enabled.length,
+      events24,
+      perMin,
+      cases: coverage?.cases_opened_24h ?? coverage?.alerts_triaged_24h ?? null,
+      attention,
+      errors,
+      silent,
+      keys,
     };
-  }, [coverage, sources, health]);
+  }, [sources, health, coverage]);
+  const held = rows.some((r) => r.volume_unit === 'held');
 
   const activeFilters =
-    (filters.search.trim() ? 1 : 0) +
-    (filters.enabled !== 'any' ? 1 : 0) +
-    (filters.kind !== 'any' ? 1 : 0) +
-    (filters.type !== ANY ? 1 : 0);
-
-  const setFilter = <K extends keyof SourceFilters>(key: K, value: SourceFilters[K]) =>
-    setFilters((f) => ({ ...f, [key]: value }));
-
+    (filters.search.trim() ? 1 : 0) + (filters.enabled !== 'any' ? 1 : 0) + (filters.kind !== 'any' ? 1 : 0) + (filters.type !== ANY ? 1 : 0);
+  const setFilter = <K extends keyof SourceFilters>(key: K, value: SourceFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const clearFilters = () => setFilters(EMPTY_FILTERS);
 
-  /* ---------------------------------------------------- bulk operations --- */
-
-  const bulkSetEnabled = React.useCallback(
-    async (next: boolean) => {
-      const targets = selectedSources;
-      if (!targets.length || bulkBusy) return;
-      setBulkBusy(true);
-      let ok = 0;
-      let failed = 0;
-      for (const s of targets) {
-        try {
-          await api.upsertSource({
-            id: s.id,
-            source_type: s.source_type,
-            display_name: s.display_name,
-            enabled: next,
-            is_primary: s.is_primary,
-            ingest_mode: s.ingest_mode ?? null,
-            config: (s.config as Record<string, unknown>) || {},
-          });
-          ok += 1;
-        } catch {
-          failed += 1;
-        }
+  const bulkSetEnabled = async (next: boolean) => {
+    const targets = selectedSources;
+    if (!targets.length || bulkBusy) return;
+    setBulkBusy(true);
+    let ok = 0;
+    let failed = 0;
+    for (const s of targets) {
+      try {
+        await upsert(s, { enabled: next });
+        ok += 1;
+      } catch {
+        failed += 1;
       }
-      if (failed) toast.warning(`${ok} updated, ${failed} failed`);
-      else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${next ? 'enabled' : 'disabled'}`);
-      setSelected([]);
-      await load();
-      setBulkBusy(false);
-    },
-    [selectedSources, bulkBusy, load],
-  );
-
-  const bulkRemove = React.useCallback(async () => {
+    }
+    if (failed) toast.warning(`${ok} updated, ${failed} failed`);
+    else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${next ? 'turned on' : 'turned off'}`);
+    setSelected([]);
+    await load();
+    setBulkBusy(false);
+  };
+  const bulkRemove = async () => {
     const targets = selectedSources;
     if (!targets.length) return;
     setBulkBusy(true);
@@ -636,96 +461,163 @@ function SourcesPage(_props: SourcesProps) {
     }
     if (failed) toast.warning(`${ok} removed, ${failed} failed`);
     else toast.success(`${ok} source${ok === 1 ? '' : 's'} removed`);
-    // Clearing the selection hides the bulk bar, and its Remove button with it.
     bulkRemoveOpener.expectRemoval();
     setSelected([]);
     setPendingBulkRemove(false);
     await load();
     setBulkBusy(false);
-  }, [selectedSources, load, bulkRemoveOpener]);
-
-  /* ------------------------------------------------------ column state ---- */
+  };
 
   const storedColumnState = tableColumns(SOURCES_TABLE_ID);
-  const effectiveColumnState: ColumnState =
-    storedColumnState ?? { hidden: [...SOURCES_DEFAULT_HIDDEN] };
-  const handleColumnState = React.useCallback(
-    (next: ColumnState) => {
-      void updateTableColumns(SOURCES_TABLE_ID, next);
-    },
-    [updateTableColumns],
+  const effectiveColumnState: ColumnState = storedColumnState ?? { hidden: [...SOURCES_DEFAULT_HIDDEN] };
+  const handleColumnState = React.useCallback((next: ColumnState) => void updateTableColumns(SOURCES_TABLE_ID, next), [updateTableColumns]);
+
+  const statusCell = (s: SourceInstance) => {
+    const st = readSourceStatus(s, health[s.id]);
+    return (
+      <div className={cn('min-w-0', st.reason ? 'w-52 whitespace-normal' : 'whitespace-nowrap')}>
+        <StatusDot tone={st.tone} data-testid={`source-status-${s.id}`}>
+          {st.word}
+        </StatusDot>
+        {st.reason ? <p className="mt-0.5 line-clamp-2 whitespace-normal text-xs text-muted-foreground">{st.reason}</p> : null}
+      </div>
+    );
+  };
+  const lastTestCell = (s: SourceInstance) => {
+    const lt = readLastTest(health[s.id]);
+    return (
+      <div className="w-28 whitespace-nowrap" data-testid={`source-last-test-${s.id}`}>
+        {lt.kind === 'none' ? (
+          <span className="text-sm text-muted-foreground">Not tested</span>
+        ) : (
+          <>
+            <ExplainTrigger explanation={explainLastTest(lt.word, (health[s.id]?.last_test?.counts ?? {}) as Record<string, number>)}>
+              <span className={cn('text-sm', LAST_TEST_TONE[lt.kind])}>{lt.word}</span>
+            </ExplainTrigger>
+            <p className="text-xs text-muted-foreground">
+              {lt.at ? t.relative(lt.at) : ''}
+              {lt.changed ? ', changed since' : ''}
+            </p>
+          </>
+        )}
+      </div>
+    );
+  };
+  const lastEventCell = (s: SourceInstance) => {
+    const ms = lastEventMillis(health[s.id]);
+    if (!ms) return <span className="text-muted-foreground">{DASH}</span>;
+    const age = Date.now() - ms;
+    const tone = age > 24 * 3600_000 ? 'text-critical-text' : age > 3600_000 ? 'text-warning-text' : 'text-muted-foreground';
+    return (
+      <span className={cn('whitespace-nowrap text-sm', tone)} title={t.dayTime(ms)}>
+        {t.relative(ms)}
+      </span>
+    );
+  };
+  const sparkCell = (s: SourceInstance) => {
+    const values = health[s.id]?.volume_24h;
+    if (!values || !values.length) return <span className="text-muted-foreground">{DASH}</span>;
+    return (
+      <ExplainTrigger explanation={explainSparkline(sparklineTotal(values), health[s.id]?.volume_unit === 'held')}>
+        <Sparkline values={values} />
+      </ExplainTrigger>
+    );
+  };
+  const rowMenu = (s: SourceInstance) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground hover:text-foreground"
+          aria-label={`Actions for ${sourceLabel(s, connectorFor(s))}`}
+          data-source-row-actions=""
+        >
+          <MoreHorizontal className="size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onSelect={() => open(s)}>
+          <ArrowUpRight className="size-4" aria-hidden /> Open
+        </DropdownMenuItem>
+        {canManage ? (
+          <DropdownMenuItem
+            onSelect={() => {
+              requestTestRun(s.id, true);
+              open(s, 'test');
+            }}
+          >
+            <Play className="size-4" aria-hidden /> Test now
+          </DropdownMenuItem>
+        ) : null}
+        {s.can_browse ? (
+          <DropdownMenuItem onSelect={() => navigate('logs', { sourceId: s.id })}>
+            <Database className="size-4" aria-hidden /> Open in Logs
+          </DropdownMenuItem>
+        ) : null}
+        {canManage && !s.demo ? (
+          <>
+            <DropdownMenuSeparator />
+            {!s.is_primary && canBePrimary(s, connectorFor(s)) ? (
+              <DropdownMenuItem
+                onSelect={() => {
+                  primaryOpener.remember();
+                  setPendingPrimary(s);
+                }}
+              >
+                <Star className="size-4" aria-hidden /> Make primary
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem onSelect={() => open(s, 'configuration')}>
+              <Pencil className="size-4" aria-hidden /> Edit configuration
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => {
+                deleteOpener.remember(undefined, rowActionsFallback);
+                setPendingDelete(s);
+              }}
+              className="focus:bg-critical/10 focus:text-critical-text [&:focus>svg]:text-critical-text"
+            >
+              <Trash2 className="size-4" aria-hidden /> Remove
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
-  /* ------------------------------------------------------------ columns --- */
-
-  // The Demo note sits beside the module title once; a row is marked only when the list
-  // mixes Demo sources with real ones, where the row itself is the fact a reader needs.
-  const demoRows = sources.some((s) => s.demo === true);
-  const mixedDemo = demoRows && sources.some((s) => s.demo !== true);
+  const nameCell = (s: SourceInstance) => {
+    const name = sourceLabel(s, connectorFor(s));
+    return (
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <a
+            href={`#/sources?sourceId=${encodeURIComponent(s.id)}`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              open(s);
+            }}
+            className="max-w-[28rem] truncate rounded-sm text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {name}
+          </a>
+          {s.is_primary ? <Badge size="sm">Primary</Badge> : null}
+          {undeclared.has(s.id) ? (
+            <Badge size="sm" variant="warning" title="Its feeds do not say which records are alerts and which are events.">
+              Role not declared
+            </Badge>
+          ) : null}
+        </div>
+        <p className="truncate text-xs text-muted-foreground">{s.id}</p>
+      </div>
+    );
+  };
 
   const columns: DataTableColumn<SourceInstance>[] = [
-    {
-      id: 'id',
-      header: 'ID',
-      menuLabel: 'ID',
-      kind: 'id',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => (
-        <span className="block max-w-[9rem] truncate font-mono text-xs text-muted-foreground" title={s.id}>
-          {s.id}
-        </span>
-      ),
-    },
-    {
-      id: 'name',
-      header: 'Name',
-      sortable: true,
-      lockVisible: true,
-      // The one flexible column: it takes the spare width (C7: every other column
-      // shrinks to its content).
-      className: 'w-full',
-      headerClassName: 'w-full',
-      text: (s) => sourceLabel(s, connectorFor(s)),
-      cell: (s) => {
-        const meta = connectorFor(s);
-        const name = sourceLabel(s, meta);
-        const secretCount = s.configured_secrets?.length || 0;
-        const subline = [typeLabel(s), properName(s.ingest_mode)]
-          .filter((v) => v && v !== DASH)
-          .join(' · ');
-        return (
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              {canManage && !s.demo ? (
-                <button
-                  type="button"
-                  onClick={() => openEditor({ mode: 'edit', source: s })}
-                  className="max-w-[28rem] truncate rounded-sm text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  title={name}
-                >
-                  {name}
-                </button>
-              ) : (
-                <span className="max-w-[28rem] truncate text-sm font-semibold text-foreground" title={name}>
-                  {name}
-                </span>
-              )}
-              {s.is_primary ? <Badge variant="default">Primary</Badge> : null}
-              {s.demo && mixedDemo ? (
-                <Badge variant="warning" title={DEMO_MANAGED_REASON}>
-                  Demo
-                </Badge>
-              ) : null}
-            </div>
-            <p className="truncate text-xs text-muted-foreground">
-              {subline}
-              {secretCount ? ` · ${secretCount} secret${secretCount === 1 ? '' : 's'}` : ''}
-            </p>
-          </div>
-        );
-      },
-    },
+    { id: 'id', header: 'ID', menuLabel: 'ID', kind: 'id', className: FIT_COLUMN, headerClassName: FIT_COLUMN, cell: (s) => <span className="font-mono text-xs text-muted-foreground">{s.id}</span> },
+    { id: 'name', header: 'Name', sortable: true, lockVisible: true, className: 'w-full', headerClassName: 'w-full', text: (s) => sourceLabel(s, connectorFor(s)), cell: nameCell },
     {
       id: 'type',
       header: 'Type',
@@ -733,55 +625,18 @@ function SourcesPage(_props: SourcesProps) {
       className: FIT_COLUMN,
       headerClassName: FIT_COLUMN,
       text: (s) => typeLabel(s),
-      cell: (s) => {
-        const meta = connectorFor(s);
-        const cat = categoryMeta(meta?.category || s.category);
-        const CatIcon = cat.icon;
-        return (
-          <span className="inline-flex items-center gap-2">
-            <span
-              className={cn(
-                'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface',
-                cat.tone,
-              )}
-            >
-              <CatIcon className="h-3.5 w-3.5" aria-hidden />
-            </span>
-            <span className="text-sm text-foreground">{typeLabel(s)}</span>
+      cell: (s) => (
+        <span className="inline-flex max-w-[10rem] items-center gap-2">
+          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
+            <SourceMark sourceType={s.source_type} decorative className="size-3.5" />
           </span>
-        );
-      },
+          <span className="truncate text-sm text-foreground" title={typeLabel(s)}>
+            {typeLabel(s)}
+          </span>
+        </span>
+      ),
     },
-    {
-      id: 'status',
-      header: 'Status',
-      sortable: true,
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      text: (s) => sourceStatus(s, health[s.id]).label,
-      cell: (s) => {
-        const h = health[s.id];
-        const st = sourceStatus(s, h);
-        // A connector error string is source-controlled data: plain text only (#9).
-        const title =
-          st.kind === 'disabled'
-            ? 'Source is disabled'
-            : st.kind === 'error'
-              ? h?.last_poll_error
-                ? `Last poll failed: ${h.last_poll_error}`
-                : 'The last poll attempt failed'
-              : st.kind === 'silent'
-                ? 'Enabled but no recent events: the source may have stopped reporting'
-                : st.kind === 'ok'
-                  ? `Active${h?.kind ? ` · ${humanizeToken(h.kind)} source` : ''}`
-                  : 'Enabled, no events observed yet';
-        return (
-          <StatusDot tone={STATUS_TONE[st.kind]} title={title} data-testid={`source-status-${s.id}`}>
-            {st.label}
-          </StatusDot>
-        );
-      },
-    },
+    { id: 'status', header: 'Status', sortable: true, className: 'w-px', headerClassName: FIT_COLUMN, text: (s) => readSourceStatus(s, health[s.id]).word, cell: statusCell },
     {
       id: 'enabled',
       header: 'Enabled',
@@ -789,230 +644,41 @@ function SourcesPage(_props: SourcesProps) {
       headerClassName: FIT_COLUMN,
       text: (s) => (s.enabled !== false ? 'Enabled' : 'Disabled'),
       cell: (s) => (
-        <span className="inline-flex" title={s.demo ? DEMO_MANAGED_REASON : undefined}>
-          <Switch
-            checked={s.enabled !== false}
-            disabled={!canManage || busyId === s.id || s.demo}
-            onCheckedChange={(next) => void toggleEnabled(s, next)}
-            aria-label={
-              s.demo
-                ? `${DEMO_MANAGED_REASON}: ${sourceLabel(s, connectorFor(s))}`
-                : `Enable ${sourceLabel(s, connectorFor(s))}`
-            }
-          />
-        </span>
+        <Switch
+          checked={s.enabled !== false}
+          disabled={!canManage || busyId === s.id || s.demo}
+          onCheckedChange={(next) => void toggleEnabled(s, next)}
+          aria-label={s.demo ? `${DEMO_MANAGED_REASON}: ${sourceLabel(s, connectorFor(s))}` : `${sourceLabel(s, connectorFor(s))} turned on`}
+        />
       ),
     },
-    {
-      id: 'last_event',
-      header: 'Last event',
-      sortable: true,
-      kind: 'time',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => {
-        const h = health[s.id];
-        // Prefer the server's wall-clock event watermark (A5.2), then the legacy poll cursor.
-        const evMs =
-          (h?.last_event_millis ?? 0) > 0
-            ? (h!.last_event_millis as number)
-            : h && h.last_poll_millis > 0
-              ? h.last_poll_millis
-              : 0;
-        if (evMs > 0) {
-          const iso = new Date(evMs).toISOString();
-          const ageMs = Date.now() - evMs;
-          const staleCls =
-            ageMs > 24 * 3600 * 1000
-              ? 'text-critical-text'
-              : ageMs > 3600 * 1000
-                ? 'text-warning-text'
-                : 'text-muted-foreground';
-          return (
-            <span className={cn('whitespace-nowrap text-sm', staleCls)} title={formatTimestamp(iso)}>
-              {humanizeAge(iso)}
-            </span>
-          );
-        }
-        if (h && h.buffer_depth > 0) {
-          return (
-            <span className="whitespace-nowrap text-sm text-muted-foreground">
-              {h.buffer_depth} buffered
-            </span>
-          );
-        }
-        return <span className="text-muted-foreground">{DASH}</span>;
-      },
-    },
-    {
-      id: 'protocol',
-      header: 'Protocol',
-      sortable: true,
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => <span className="text-sm text-foreground">{sourceProtocol(s)}</span>,
-    },
-    {
-      id: 'groups',
-      header: 'Groups',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => {
-        const g = looseString(s.config, 'group') || looseString(s.config, 'groups');
-        return g ? (
-          <span className="block max-w-[12rem] truncate text-sm text-foreground" title={g}>
-            {g}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">{DASH}</span>
-        );
-      },
-    },
-    {
-      id: 'created_at',
-      header: 'Created',
-      sortable: true,
-      kind: 'time',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => (
-        <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {formatTimestamp(s.created_at)}
-        </span>
-      ),
-    },
-    {
-      id: 'coalescing',
-      header: 'Coalescing',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => <BoolCell value={looseBool(s.config, 'coalescing')} />,
-    },
-    {
-      id: 'store_payload',
-      // Labelled "Browsable" (not the QRadar term "Store Payload"): this reflects the
-      // server's browse capability honestly — a browse-capable source can be queried for
-      // its recent events; it is NOT a claim that raw payloads are retained. Same single
-      // `can_browse` definition as the row action; absent (older backend) → —.
-      header: 'Browsable',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => <BoolCell value={s.can_browse} />,
-    },
-    {
-      id: 'internal',
-      header: 'Internal',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      cell: (s) => <BoolCell value={looseBool(s.config, 'internal')} />,
-    },
-    {
-      id: 'actions',
-      header: 'Actions',
-      align: 'right',
-      className: FIT_COLUMN,
-      headerClassName: FIT_COLUMN,
-      lockVisible: true,
-      cell: (s) => (
-        <div className="flex justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 text-muted-foreground hover:text-foreground"
-                aria-label={`Actions for ${sourceLabel(s, connectorFor(s))}`}
-                data-source-row-actions=""
-              >
-                <MoreHorizontal className="size-4" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              {canBrowse(s) ? (
-                <>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      logsOpener.remember();
-                      setLogsSource(s);
-                    }}
-                  >
-                    <Telescope className="size-4" aria-hidden /> Browse logs
-                  </DropdownMenuItem>
-                  {(canManage || s.demo) ? <DropdownMenuSeparator /> : null}
-                </>
-              ) : null}
-              {s.demo ? (
-                <DropdownMenuItem disabled title={DEMO_MANAGED_REASON}>
-                  <ShieldCheck className="size-4" aria-hidden /> {DEMO_MANAGED_REASON}
-                </DropdownMenuItem>
-              ) : canManage ? (
-                <>
-                  {/* Only a pull source can be primary (B46): the server keeps the flag
-                      for nothing else. */}
-                  {!s.is_primary && canBePrimary(s, connectorFor(s)) ? (
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        primaryOpener.remember();
-                        setPendingPrimary(s);
-                      }}
-                    >
-                      <Star className="size-4" aria-hidden /> Make primary
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onSelect={() => openEditor({ mode: 'edit', source: s })}>
-                    <Pencil className="size-4" aria-hidden /> Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {/* Neutral at rest, red only on hover and keyboard focus and in the
-                      confirm dialog (the RowActions rule, SPEC §4.9.2). */}
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      deleteOpener.remember(undefined, rowActionsFallback);
-                      setPendingDelete(s);
-                    }}
-                    className="focus:bg-critical/10 focus:text-critical-text [&:focus>svg]:text-critical-text"
-                  >
-                    <Trash2 className="size-4" aria-hidden /> Remove
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ),
-    },
+    { id: 'last_event', header: 'Last event', sortable: true, kind: 'time', className: FIT_COLUMN, headerClassName: FIT_COLUMN, cell: lastEventCell },
+    { id: 'volume', header: 'Last 24 hours', sortable: true, className: FIT_COLUMN, headerClassName: FIT_COLUMN, cell: sparkCell },
+    { id: 'last_test', header: 'Last test', className: FIT_COLUMN, headerClassName: FIT_COLUMN, cell: lastTestCell },
+    { id: 'protocol', header: 'Protocol', sortable: true, className: FIT_COLUMN, headerClassName: FIT_COLUMN, cell: (s) => <span className="text-sm">{sourceProtocol(s)}</span> },
+    { id: 'created_at', header: 'Created', sortable: true, kind: 'time', className: FIT_COLUMN, headerClassName: FIT_COLUMN, cell: (s) => <span className="whitespace-nowrap text-sm text-muted-foreground">{s.created_at ? t.dayTime(s.created_at) : DASH}</span> },
+    { id: 'actions', header: 'Actions', align: 'right', className: FIT_COLUMN, headerClassName: FIT_COLUMN, lockVisible: true, cell: (s) => <div className="flex justify-end">{rowMenu(s)}</div> },
   ];
-
   const columnMenuItems: ColumnMenuItem[] = columns.map((c) => ({
     id: c.id,
     label: c.menuLabel ?? (typeof c.header === 'string' ? c.header : c.id),
     lockVisible: c.lockVisible,
   }));
 
-  /* ------------------------------------------------------------- render --- */
-
   const firstRun = !loading && !error && sources.length === 0;
-  // No pager while the list fits one page (C7): the footer would only restate the count.
   const singlePage = filteredSorted.length <= pageSize;
-
-  const typeName = (value: string) => typeOptions.find((t) => t.value === value)?.label ?? properName(value);
+  const typeName = (value: string) => typeOptions.find((x) => x.value === value)?.label ?? properName(value);
   const chips: FilterChip[] = [
-    ...(filters.enabled !== 'any'
-      ? [{ id: 'enabled', label: `Enabled: ${filters.enabled === 'enabled' ? 'Yes' : 'No'}`, onRemove: () => setFilter('enabled', 'any') }]
-      : []),
-    ...(filters.kind !== 'any'
-      ? [{ id: 'kind', label: `Kind: ${filters.kind === 'pull' ? 'Pull' : 'Push'}`, onRemove: () => setFilter('kind', 'any') }]
-      : []),
-    ...(filters.type !== ANY
-      ? [{ id: 'type', label: `Type: ${typeName(filters.type)}`, onRemove: () => setFilter('type', ANY) }]
-      : []),
+    ...(filters.enabled !== 'any' ? [{ id: 'enabled', label: `Enabled: ${filters.enabled === 'enabled' ? 'Yes' : 'No'}`, onRemove: () => setFilter('enabled', 'any') }] : []),
+    ...(filters.kind !== 'any' ? [{ id: 'kind', label: `Kind: ${filters.kind === 'pull' ? 'Pull' : 'Push'}`, onRemove: () => setFilter('kind', 'any') }] : []),
+    ...(filters.type !== ANY ? [{ id: 'type', label: `Type: ${typeName(filters.type)}`, onRemove: () => setFilter('type', ANY) }] : []),
   ];
-
   const addSourceButton = (
-    <Button onClick={() => openEditor({ mode: 'add' })}>
+    <Button onClick={() => setAdding(true)}>
       <Plus className="mr-1.5 size-4" aria-hidden /> Add source
     </Button>
   );
+  const firstLoad = loading && sources.length === 0;
 
   return (
     <PageContainer variant="wide">
@@ -1023,53 +689,95 @@ function SourcesPage(_props: SourcesProps) {
           !firstRun && !error ? (
             <>
               <span className="text-sm tabular-nums text-muted-foreground" data-testid="sources-total">
-                {loading && sources.length === 0
-                  ? 'Loading'
-                  : `${fmtNumber(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}
+                {firstLoad ? 'Loading' : `${fmtNumber(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}
               </span>
               <RefreshButton onClick={() => void load()} refreshing={loading} label="Refresh sources" display="icon" />
             </>
           ) : undefined
         }
-        actions={
-          !firstRun ? (
-            <Can resource="sources" action="manage">
-              {demoManaged ? (
-                // A reason anyone can read, not a disabled button whose reason only a
-                // pointer hover could reach.
-                <span className="text-sm text-muted-foreground" data-testid="sources-demo-fixed">
-                  {DEMO_FIXED_NOTE}
-                </span>
-              ) : (
-                addSourceButton
-              )}
-            </Can>
-          ) : null
-        }
+        actions={!firstRun && !demoManaged ? <Can resource="sources" action="manage">{addSourceButton}</Can> : null}
       />
+      {demoManaged ? <DemoNotice data-testid="sources-demo-fixed">These sources are managed for you.</DemoNotice> : null}
 
-      {error ? (
-        <LoadError error={error} title="Could not load sources" onRetry={() => void load()} />
+      {error ? <LoadError error={error} title="Could not load sources" onRetry={() => void load()} /> : null}
+
+      {!error && !firstRun && (banners.tooPowerful.length || banners.lost.length) ? (
+        <div className="space-y-2" data-testid="sources-key-banners">
+          {banners.tooPowerful.length ? (
+            <Alert variant="destructive">
+              <KeyRound className="size-4" aria-hidden />
+              <AlertTitle>
+                {banners.tooPowerful.length === 1 ? '1 source uses' : `${banners.tooPowerful.length} sources use`} a key with more access than Agentic SOC
+                allows. They keep polling; replace the key.
+              </AlertTitle>
+              <AlertDescription className="flex flex-wrap gap-2">
+                {banners.tooPowerful.map((r) => (
+                  <Button key={r.source_id} size="sm" variant="outline" onClick={() => navigate('sources', { sourceId: r.source_id, tab: 'configuration' })}>
+                    Open {r.source_name || r.source_id}
+                  </Button>
+                ))}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {banners.lost.length ? (
+            <Alert variant="warning">
+              <KeyRound className="size-4" aria-hidden />
+              <AlertTitle>
+                {banners.lost.length === 1 ? '1 source lost its key' : `${banners.lost.length} sources lost their keys`} when the backend restarted. Enter
+                {banners.lost.length === 1 ? ' it' : ' them'} again.
+              </AlertTitle>
+              <AlertDescription className="flex flex-wrap gap-2">
+                {banners.lost.map((r) => (
+                  <Button key={r.source_id} size="sm" variant="outline" onClick={() => navigate('sources', { sourceId: r.source_id, tab: 'configuration' })}>
+                    Open {r.source_name || r.source_id}
+                  </Button>
+                ))}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
       ) : null}
 
-      {/* Ingest coverage: the "am I seeing everything?" rollup (server truth). */}
-      {!error && sources.length > 0 ? (
-        <CoverageStrip
-          total={coverageStats.total}
-          enabled={coverageStats.enabled}
-          silent={coverageStats.silent}
-          eventsPerMin={coverageStats.eventsPerMin}
-          alertsTriaged={coverageStats.alertsTriaged}
-        />
+      {!error && !firstRun ? (
+        <KpiStrip label="Ingest coverage" density="compact" data-testid="coverage-banner">
+          <KpiTile
+            testId="coverage-sources"
+            label="Sources enabled"
+            value={firstLoad ? '' : `${fmtNumber(stats.enabled)} of ${fmtNumber(stats.total)}`}
+            context={firstLoad ? '' : stats.enabled === stats.total ? 'all enabled' : `${fmtNumber(stats.total - stats.enabled)} turned off`}
+            explain={(n) => <ExplainTrigger explanation={explainSourcesEnabled(stats.enabled, stats.total)}>{n}</ExplainTrigger>}
+          />
+          <KpiTile
+            testId="coverage-events"
+            label="Events in 24 hours"
+            value={firstLoad ? '' : fmtNumber(stats.events24)}
+            context={firstLoad ? '' : `${fmtNumber(Math.round(stats.perMin))} a minute now`}
+            explain={(n) => <ExplainTrigger explanation={explainEvents24h(stats.events24, held)}>{n}</ExplainTrigger>}
+          />
+          <KpiTile
+            testId="coverage-alerts"
+            label="Cases opened"
+            value={firstLoad ? '' : stats.cases == null ? DASH : fmtNumber(stats.cases)}
+            context="last 24 hours"
+            explain={(n) => <ExplainTrigger explanation={explainCasesOpened(stats.cases, 'last 24 hours')}>{n}</ExplainTrigger>}
+          />
+          <KpiTile
+            testId="coverage-silent"
+            label="Need attention"
+            value={firstLoad ? '' : fmtNumber(stats.attention)}
+            accent={stats.attention > 0 ? 'critical' : undefined}
+            context={firstLoad ? '' : stats.attention ? `${fmtNumber(stats.errors)} with errors, ${fmtNumber(stats.silent)} silent` : 'all reporting'}
+            explain={(n) => <ExplainTrigger explanation={explainNeedAttention(stats.attention, stats.errors, stats.silent, stats.keys)}>{n}</ExplainTrigger>}
+          />
+        </KpiStrip>
       ) : null}
 
       {error ? null : firstRun ? (
-        // The same ref as the list panel: removing the last source lands focus here.
         <Panel as="div" ref={listRef}>
           <EmptyState
             icon={Plug}
             title="Connect your first source"
-            description="The agent triages security events from the systems you connect: a SIEM or log store (Elasticsearch, OpenSearch, Wazuh) or a push receiver (webhook, syslog, a queue, an object store). Pick a connector and the form walks you through it, with a help tip on every field."
+            description="The agent triages security events from the systems you connect: a SIEM or log store, or a receiver that events are sent to (webhook, syslog, a queue, an object store). Choose a connector and the steps walk you through it, testing everything before you save."
             action={
               <Can
                 resource="sources"
@@ -1081,17 +789,7 @@ function SourcesPage(_props: SourcesProps) {
                   </p>
                 }
               >
-                {demoManaged ? (
-                  <p className="text-sm text-muted-foreground">{DEMO_FIXED_NOTE}</p>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5">
-                    {addSourceButton}
-                    <HelpTip
-                      label="How adding a source works"
-                      text="Choose a connector (for example Elasticsearch) and fill its form; each field has a help tip. Set the index patterns the agent reads and how clusters correlate, then test and save. For Elasticsearch, create a read-only scoped API key, never the elastic superuser or kibana_system."
-                    />
-                  </span>
-                )}
+                {demoManaged ? null : addSourceButton}
               </Can>
             }
           />
@@ -1101,46 +799,21 @@ function SourcesPage(_props: SourcesProps) {
           ref={listRef}
           title="Connected sources"
           padding="none"
-          count={
-            activeFilters > 0
-              ? `${fmtNumber(filteredSorted.length)} of ${fmtNumber(sources.length)} shown`
-              : undefined
-          }
-          caption={
-            demoRows ? (
-              <Badge
-                variant="warning"
-                className="px-1.5 py-0 text-xs font-medium"
-                title="Demo data: these sources are synthetic, not from a real environment"
-              >
-                Demo
-              </Badge>
-            ) : undefined
-          }
-          actions={
-            <ColumnsMenu columns={columnMenuItems} state={effectiveColumnState} onChange={handleColumnState} />
-          }
+          count={activeFilters > 0 ? `${fmtNumber(filteredSorted.length)} of ${fmtNumber(sources.length)} shown` : undefined}
+          actions={mobile ? undefined : <ColumnsMenu columns={columnMenuItems} state={effectiveColumnState} onChange={handleColumnState} />}
           data-testid="sources-panel"
         >
           <div className="px-4 pb-3 xl:px-5 3xl:px-6">
             <FilterBar
               aria-label="Source filters"
-              search={{
-                value: filters.search,
-                onChange: (value) => setFilter('search', value),
-                label: 'Search sources',
-                placeholder: 'Search name, type or ID',
-              }}
+              search={{ value: filters.search, onChange: (value) => setFilter('search', value), label: 'Search sources', placeholder: 'Search name, type or ID' }}
               filters={[
                 {
                   id: 'enabled',
                   label: 'Enabled',
                   active: filters.enabled !== 'any',
                   control: ({ placement }) => (
-                    <Select
-                      value={filters.enabled}
-                      onValueChange={(v) => setFilter('enabled', v as SourceFilters['enabled'])}
-                    >
+                    <Select value={filters.enabled} onValueChange={(v) => setFilter('enabled', v as SourceFilters['enabled'])}>
                       <SelectTrigger aria-label="Enabled" className={placement === 'bar' ? 'h-8 w-36' : 'h-9 w-full'}>
                         <SelectValue />
                       </SelectTrigger>
@@ -1180,9 +853,9 @@ function SourcesPage(_props: SourcesProps) {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={ANY}>All types</SelectItem>
-                        {typeOptions.map((t) => (
-                          <SelectItem key={t.value} value={t.value}>
-                            {t.label}
+                        {typeOptions.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1196,32 +869,24 @@ function SourcesPage(_props: SourcesProps) {
             />
           </div>
 
-          {/* Bulk-action strip, on the panel inset above the table it acts on. */}
           {selectedSources.length > 0 ? (
-            <div
-              role="region"
-              aria-label="Bulk actions"
-              className="flex flex-wrap items-center gap-2 border-t border-border/70 px-4 py-2 xl:px-5 3xl:px-6"
-            >
+            <div role="region" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 border-t border-border/70 px-4 py-2 xl:px-5 3xl:px-6">
               <span role="status" aria-live="polite" className="text-sm font-medium text-foreground">
                 {selectedSources.length} selected
               </span>
               <Can resource="sources" action="manage">
                 <Button variant="outline" size="sm" onClick={() => void bulkSetEnabled(true)} disabled={bulkBusy}>
-                  <Check className="mr-1.5 size-4" aria-hidden /> Enable
+                  <Check className="mr-1.5 size-4" aria-hidden /> Turn on
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => void bulkSetEnabled(false)} disabled={bulkBusy}>
-                  <X className="mr-1.5 size-4" aria-hidden /> Disable
+                  <X className="mr-1.5 size-4" aria-hidden /> Turn off
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  // Neutral at rest; red only on hover, focus and in the confirm dialog.
                   className="hover:text-critical-text focus-visible:text-critical-text"
                   onClick={(event) => {
-                    bulkRemoveOpener.remember(event.currentTarget, {
-                      empty: () => headingOf(listRef.current),
-                    });
+                    bulkRemoveOpener.remember(event.currentTarget, { empty: () => headingOf(listRef.current) });
                     setPendingBulkRemove(true);
                   }}
                   disabled={bulkBusy}
@@ -1234,10 +899,7 @@ function SourcesPage(_props: SourcesProps) {
                 size="sm"
                 className="ml-auto"
                 onClick={(event) => {
-                  // Clearing the selection hides the bar with this button in it.
-                  clearSelectionFocus.remember(event.currentTarget, {
-                    empty: () => headingOf(listRef.current),
-                  });
+                  clearSelectionFocus.remember(event.currentTarget, { empty: () => headingOf(listRef.current) });
                   clearSelectionFocus.expectRemoval();
                   setSelected([]);
                 }}
@@ -1248,105 +910,106 @@ function SourcesPage(_props: SourcesProps) {
             </div>
           ) : null}
 
-          <DataTable<SourceInstance>
-            ariaLabel="Sources"
-            surface="panel"
-            columns={columns}
-            columnState={effectiveColumnState}
-            rows={singlePage ? filteredSorted : pageRows}
-            getRowId={(s) => s.id}
-            sort={sort}
-            onSortChange={setSort}
-            page={singlePage ? undefined : page}
-            pageSize={singlePage ? undefined : pageSize}
-            total={singlePage ? undefined : filteredSorted.length}
-            onPageChange={singlePage ? undefined : setPage}
-            onPageSizeChange={singlePage ? undefined : setPageSize}
-            pageSizeOptions={[10, 25, 50, 100]}
-            selectable={canManage}
-            selected={selected}
-            onSelectedChange={setSelected}
-            isRowSelectable={(s) => !s.demo}
-            getRowSelectionDisabledReason={(s) => (s.demo ? DEMO_MANAGED_REASON : undefined)}
-            loading={loading}
-            loadingRows={6}
-            density="compact"
-            empty={
-              <EmptyState
-                compact
-                state="no-results"
-                icon={Database}
-                title="No sources match these filters"
-                description="Clear the search or the filters to see every source."
-                action={
-                  <Button variant="outline" size="sm" onClick={clearFilters}>
-                    <X className="mr-1.5 size-4" aria-hidden />
-                    Clear filters
-                  </Button>
-                }
-              />
-            }
-          />
+          {mobile ? (
+            firstLoad ? (
+              <div className="h-72" aria-busy="true" />
+            ) : filteredSorted.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-muted-foreground">No sources match these filters.</p>
+            ) : (
+              <ListRows aria-label="Sources" data-testid="sources-rows">
+                {filteredSorted.map((s) => {
+                  const st = readSourceStatus(s, health[s.id]);
+                  const lt = readLastTest(health[s.id]);
+                  const ms = lastEventMillis(health[s.id]);
+                  return (
+                    <ListRow
+                      key={s.id}
+                      leading={<SourceMark sourceType={s.source_type} decorative className="size-5 text-primary" />}
+                      title={sourceLabel(s, connectorFor(s))}
+                      onOpen={() => open(s)}
+                      openLabel={`Open ${sourceLabel(s, connectorFor(s))}`}
+                      status={
+                        <StatusDot tone={st.tone} data-testid={`source-status-${s.id}`}>
+                          {st.word}
+                        </StatusDot>
+                      }
+                      description={[typeLabel(s), ms ? t.relative(ms) : 'no events yet', lt.kind === 'none' ? 'not tested' : `test ${lt.word.toLowerCase()}`].join(', ')}
+                      actions={rowMenu(s)}
+                    />
+                  );
+                })}
+              </ListRows>
+            )
+          ) : (
+            <DataTable<SourceInstance>
+              ariaLabel="Sources"
+              surface="panel"
+              columns={columns}
+              columnState={effectiveColumnState}
+              rows={singlePage ? filteredSorted : pageRows}
+              getRowId={(s) => s.id}
+              sort={sort}
+              onSortChange={setSort}
+              page={singlePage ? undefined : page}
+              pageSize={singlePage ? undefined : pageSize}
+              total={singlePage ? undefined : filteredSorted.length}
+              onPageChange={singlePage ? undefined : setPage}
+              onPageSizeChange={singlePage ? undefined : setPageSize}
+              pageSizeOptions={[10, 25, 50, 100]}
+              selectable={canManage}
+              selected={selected}
+              onSelectedChange={setSelected}
+              isRowSelectable={(s) => !s.demo}
+              getRowSelectionDisabledReason={(s) => (s.demo ? DEMO_MANAGED_REASON : undefined)}
+              loading={firstLoad}
+              loadingRows={6}
+              density="compact"
+              empty={
+                <EmptyState
+                  compact
+                  state="no-results"
+                  icon={Database}
+                  title="No sources match these filters"
+                  description="Clear the search or the filters to see every source."
+                  action={
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      <X className="mr-1.5 size-4" aria-hidden />
+                      Clear filters
+                    </Button>
+                  }
+                />
+              }
+            />
+          )}
         </Panel>
       )}
 
-      {/* Add / Edit editor (Dialog hosting the dynamic SourceEditor) */}
-      <Dialog open={!!editor} onOpenChange={(o) => !o && setEditor(null)}>
-        <DialogContent
-          className="max-h-[90dvh] max-w-2xl overflow-y-auto"
-          onCloseAutoFocus={editorOpener.onCloseAutoFocus}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {editor?.mode === 'edit'
-                ? `Edit ${editor.source.display_name || properName(editor.source.source_type)}`
-                : 'Add a source'}
-            </DialogTitle>
-            <DialogDescription>
-              Configure a system for the agent to read security events from.
-            </DialogDescription>
-          </DialogHeader>
-          {editor ? (
-            <SourceEditor
-              connectors={connectors}
-              existing={editor.mode === 'edit' ? editor.source : undefined}
-              onSaved={onSaved}
-              onCancel={() => setEditor(null)}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      {adding ? (
+        <React.Suspense fallback={null}>
+          <AddSourceFlow
+            open={adding}
+            onOpenChange={setAdding}
+            connectors={connectors}
+            existingIds={sources.map((s) => s.id)}
+            defaultPrimary={sources.length === 0}
+            onSaved={(id) => {
+              setAdding(false);
+              requestTestRun(id, false);
+              void load().then(() => navigate('sources', { sourceId: id }));
+            }}
+          />
+        </React.Suspense>
+      ) : null}
 
-      {/* Per-source logs sheet */}
-      <SourceLogsSheet
-        source={logsSource}
-        onClose={() => setLogsSource(null)}
-        onCloseAutoFocus={logsOpener.onCloseAutoFocus}
-      />
-
-      {/* Make-primary confirm */}
       <ConfirmDialog
         open={!!pendingPrimary}
         onOpenChange={(o) => !o && setPendingPrimary(null)}
         returnFocusRef={primaryOpener.ref}
         onConfirm={() => pendingPrimary && void setPrimary(pendingPrimary)}
         title="Make this the primary source?"
-        description="The agent reads new events from the primary source."
+        description="Chat and Logs read the primary source first."
         confirmLabel="Make primary"
-      >
-        {pendingPrimary ? (
-          <p className="text-sm text-muted-foreground">
-            Switching to{' '}
-            <span className="font-medium text-foreground">
-              {pendingPrimary.display_name || properName(pendingPrimary.source_type)}
-            </span>{' '}
-            repoints ingestion to it; the current primary becomes a non-primary source (it is
-            not deleted).
-          </p>
-        ) : null}
-      </ConfirmDialog>
-
-      {/* Remove confirm (destructive — role=alertdialog, no overlay/Escape dismissal) */}
+      />
       <ConfirmDialog
         open={!!pendingDelete}
         onOpenChange={(o) => !o && setPendingDelete(null)}
@@ -1358,27 +1021,11 @@ function SourcesPage(_props: SourcesProps) {
       >
         {pendingDelete ? (
           <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {pendingDelete.display_name || properName(pendingDelete.source_type)}
-            </span>{' '}
-            will be removed and the agent will stop reading events from it. Existing cases are
-            kept; its stored secrets are discarded. This cannot be undone.
+            <span className="font-medium text-foreground">{sourceLabel(pendingDelete)}</span> will be removed and the agent will stop reading events from
+            it. Existing cases are kept; its stored secrets and its last test are discarded. This cannot be undone.
           </p>
         ) : null}
-        {pendingDelete?.configured_secrets?.length ? (
-          <Alert variant="warning">
-            <KeyRound className="h-4 w-4" aria-hidden />
-            <AlertTitle>Stored secrets will be discarded</AlertTitle>
-            <AlertDescription>
-              {pendingDelete.configured_secrets.length} configured secret
-              {pendingDelete.configured_secrets.length === 1 ? '' : 's'} for this source will be
-              removed.
-            </AlertDescription>
-          </Alert>
-        ) : null}
       </ConfirmDialog>
-
-      {/* Bulk remove confirm (destructive) */}
       <ConfirmDialog
         open={pendingBulkRemove}
         onOpenChange={(o) => !o && setPendingBulkRemove(false)}
@@ -1389,79 +1036,10 @@ function SourcesPage(_props: SourcesProps) {
         confirmLabel="Remove sources"
       >
         <p className="text-sm text-muted-foreground">
-          The selected source{selectedSources.length === 1 ? '' : 's'} will be removed and the
-          agent will stop reading events from{' '}
-          {selectedSources.length === 1 ? 'it' : 'them'}. Existing cases are kept; stored secrets
-          are discarded. This cannot be undone.
+          The agent will stop reading events from {selectedSources.length === 1 ? 'it' : 'them'}. Existing cases are kept; stored secrets are discarded.
+          This cannot be undone.
         </p>
       </ConfirmDialog>
     </PageContainer>
   );
 }
-
-/* ------------------------------------------------------------- sub-parts --- */
-
-/**
- * Ingest coverage: the "am I seeing everything?" KPI strip. Four honest aggregate signals
- * over the connected sources: how many are enabled, the live event throughput, how many
- * alerts were triaged in the last day, and how many enabled sources have gone silent
- * (its numeral turns red only above zero, the hero rule). All values are server-derived
- * aggregates or counts rendered as plain text, advisory only (#3), never a secret (#10).
- */
-function CoverageStrip({
-  total,
-  enabled,
-  silent,
-  eventsPerMin,
-  alertsTriaged,
-}: {
-  total: number;
-  enabled: number;
-  silent: number;
-  eventsPerMin: number;
-  alertsTriaged: number | null;
-}) {
-  return (
-    <KpiStrip label="Ingest coverage" density="compact" data-testid="coverage-banner">
-      <KpiTile
-        testId="coverage-sources"
-        label="Sources enabled"
-        value={`${fmtNumber(enabled)} of ${fmtNumber(total)}`}
-        context={enabled === total ? 'all enabled' : `${fmtNumber(total - enabled)} turned off`}
-      />
-      <KpiTile
-        testId="coverage-events"
-        label="Events per minute"
-        value={fmtNumber(Math.round(eventsPerMin))}
-        context="across enabled sources"
-      />
-      <KpiTile
-        testId="coverage-alerts"
-        label="Alerts triaged"
-        value={alertsTriaged == null ? DASH : fmtNumber(alertsTriaged)}
-        context="last 24 hours"
-      />
-      <KpiTile
-        testId="coverage-silent"
-        label="Silent sources"
-        value={fmtNumber(silent)}
-        countTo={silent}
-        // A number the operator reloads: shown as it is, never rolled.
-        roll={false}
-        format={fmtNumber}
-        accent="critical"
-        context={silent > 0 ? 'need attention' : 'all reporting'}
-      />
-    </KpiStrip>
-  );
-}
-
-/** A plain Yes / No / — cell for an optional derived boolean (never fakes data). */
-const BoolCell: React.FC<{ value: boolean | undefined }> = ({ value }) => {
-  if (value === undefined) return <span className="text-muted-foreground">{DASH}</span>;
-  return value ? (
-    <Badge variant="success">Yes</Badge>
-  ) : (
-    <Badge variant="secondary">No</Badge>
-  );
-};

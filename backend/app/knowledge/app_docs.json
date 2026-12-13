@@ -411,7 +411,7 @@
   },
   "sources/index.md": {
    "title": "Connect sources",
-   "description": "Add, validate, monitor, and safely expand an Agentic SOC 0.2 source.",
+   "description": "Add, test, monitor, and safely expand an Agentic SOC 0.2 source.",
    "nav": [
     "Administer",
     "Connect data sources",
@@ -433,7 +433,7 @@
   },
   "sources/pull.md": {
    "title": "Pull sources",
-   "description": "Configure read-only Elasticsearch, OpenSearch, and Wazuh sources in Agentic SOC 0.2.",
+   "description": "Configure, test and validate a read-only Elasticsearch source in Agentic SOC 0.2.",
    "nav": [
     "Administer",
     "Connect data sources",
@@ -928,7 +928,15 @@
    "page": "getting-started/quickstart.md",
    "anchor": "connect-one-narrow-source",
    "heading": "Connect one narrow source",
-   "text": "1. Open **Sources**, choose **Add source**, and select a connector.\n2. For a pull source, use a credential limited to read and metadata access on one\n   test index or feed. Never use a superuser or service-system account.\n3. Set a narrow data scope and map the source fields.\n4. Use **Test connection** where the connector supports it, then save. Once the source\n   is saved, you can paste a representative non-sensitive record into **Paste a sample\n   record (optional)** and select **Suggest mappings**; the sample is not persisted.\n5. Send or expose one synthetic alert and confirm its timestamp, rule, severity,\n   entities, source identity, and raw provenance in **Logs** and **Cases**.\n6. Widen the scope only after the normalized record and resulting case are correct.\n\nHTTP receivers accept supported JSON, NDJSON, CEF, LEEF, GELF, syslog, or key/value\npayloads at:\n\n```text\nPOST /api/ingest/<source-id>\n```\n\nThis endpoint needs no sign-in, and the Generic Webhook and Splunk HEC receivers\ndefault to no authentication (`none`): set the source's **Authentication** to `bearer`\nor `hmac` before you expose it. The sender must retry non-success responses.\nUI-supplied source secrets are a runtime secret tier and must be re-entered after a\nbackend restart; environment secrets remain the durable deployment tier.",
+   "text": "1. Open **Sources**, choose **Add source**, and select a connector.\n2. For a pull source, use a credential limited to read and metadata access on one\n   test index or feed. Never use a superuser or service-system account: Agentic SOC\n   refuses a key with more access than it allows.\n3. Select **Test connection**. The test checks the connection, the key's identity and\n   privileges, the indices and fields, the data and samples, and what the next poll\n   would read, and says what to do about anything that fails.\n4. Choose a role for the feed (the suggested role is selected), map the source fields\n   (each choice shows how often the field is set and a sample value), then save.\n   **Field mapping** also offers **Suggest from a sample record**, which fills empty\n   mappings from a pasted record; the sample is not persisted.\n5. Send or expose one synthetic alert and confirm its timestamp, rule, severity,\n   entities, source identity, and raw provenance in **Logs** and **Cases**.\n6. Widen the scope only after the normalized record and resulting case are correct.\n\nHTTP receivers accept supported JSON, NDJSON, CEF, LEEF, GELF, syslog, or key/value\npayloads at:\n\n```text\nPOST /api/ingest/<source-id>\n```",
+   "console": []
+  },
+  {
+   "id": "getting-started/quickstart#connect-one-narrow-source:1",
+   "page": "getting-started/quickstart.md",
+   "anchor": "connect-one-narrow-source",
+   "heading": "Connect one narrow source",
+   "text": "This endpoint needs no sign-in, and the Generic Webhook and Splunk HEC receivers\ndefault to no authentication (`none`): set the source's **Authentication** to `bearer`\nor `hmac` before you expose it. The sender must retry non-success responses.\nUI-supplied source secrets are a runtime secret tier and must be re-entered after a\nbackend restart; environment secrets remain the durable deployment tier.",
    "console": []
   },
   {
@@ -1071,47 +1079,31 @@
    "page": "getting-started/first-run.md",
    "anchor": "3-data-sources",
    "heading": "3. Data sources",
-   "text": "The source editor is driven by connector manifests. It renders the connection,\nauthentication, feed, and mapping fields supported by the selected connector.\n\n1. Choose an implemented connector from the support matrix.\n2. Give the source a recognizable display name. The Console derives the source ID from\n   it when you first save, and the ID then stays fixed.\n3. Configure the transport and non-secret fields.\n4. For a pull source, use a credential restricted to read and index-metadata access\n   on the intended patterns. Never use a superuser or service-system account.\n5. Configure one narrow feed first.\n6. Use **Test connection** for Elasticsearch, OpenSearch, or Wazuh. The test uses\n   the current draft without saving it.\n7. Save a push receiver, send a synthetic event, and inspect source health instead;\n   push and broker receivers do not have a meaningful one-shot connection test. For a\n   Generic Webhook or Splunk HEC receiver, set **Authentication** to `bearer` or `hmac`\n   first: the default, `none`, accepts any sender that can reach the backend.\n\nSecret values are not returned to the console. The source record stores only which\nsecret field names are configured. If the source editor is open and you try to move\nto another setup stage or close a re-run, Agentic SOC asks before discarding that\ndraft.",
+   "text": "The Data sources stage embeds the same stepped **Add a source** flow as the Sources page.\nIt renders the connection, authentication, feed and mapping fields the chosen connector\nsupports, tests what the source sees before you save, and saves the source and its key\nin one request.",
    "console": []
   },
   {
-   "id": "getting-started/first-run#walkthrough-an-elasticsearch-source:0",
+   "id": "getting-started/first-run#3-data-sources:1",
    "page": "getting-started/first-run.md",
-   "anchor": "walkthrough-an-elasticsearch-source",
-   "heading": "Walkthrough: an Elasticsearch source",
-   "text": "These screenshots add an Elasticsearch / ELK pull source. Other connectors show their\nown fields in the same editor.\n\nSelect **Add your first source**. The connector picker opens. Type in\n**Search connectors…** (badge 1) to filter the 19 connectors, which are grouped as SIEM\nand log stores, transports and receivers, queues and brokers, object stores, and files.\nSelect the **Elasticsearch / ELK** card (badge 2). Each card's **?** button explains the\nconnector.\n\nChoose and configure a connector.\n\nThe editor opens on the chosen connector (badge 1); **Choose a different connector**\ngoes back to the picker, and **How to add Elasticsearch / ELK** expands a short guide.\nFill in the top of the form:",
+   "anchor": "3-data-sources",
+   "heading": "3. Data sources",
+   "text": "1. **Choose a connector.** Search, or pick a card from the groups (SIEM and log stores,\n   EDR and XDR, Network transports, Message queues, Object stores, Files). Each card says\n   how the connector ingests (Pull, HTTP push, Syslog listener, Queue consumer, Object\n   store). The arrow keys move between cards and Enter chooses. Check the\n   support matrix first.\n2. **Connect.** Give the source a display name; its **Source ID** is derived from the name,\n   is used in links and the API, and cannot be changed later. Enter the connection: for\n   Elasticsearch the **Elasticsearch URL** (on the Compose network use the container name,\n   for example `https://elasticsearch:9200`), the **API key (read-only)** and, for a\n   private CA, the **CA certificate** (paste the PEM text or give a path mounted into the\n   backend container). When this deployment already has an Elasticsearch read key, **Where\n   is the data?** also offers **This deployment's Elasticsearch connection**, which needs\n   no URL or key of its own. **How to create a read-only key** shows the request that\n   creates the key `agentic-soc-read`. Select **Test connection**.\n3. **Test.** The test runs by itself, group by group: Connection, Identity and\n   privileges, Indices and fields, Data and samples, and Poll preview. Each check shows\n   its result in words, what it found and what to do. All passing shows **Continue**,",
    "console": []
   },
   {
-   "id": "getting-started/first-run#walkthrough-an-elasticsearch-source:1",
+   "id": "getting-started/first-run#3-data-sources:2",
    "page": "getting-started/first-run.md",
-   "anchor": "walkthrough-an-elasticsearch-source",
-   "heading": "Walkthrough: an Elasticsearch source",
-   "text": "1. **Display name** (badge 2): a friendly name shown across the Console, for example\n   `Production SIEM`. Leave **Enabled**, **Primary (the agent reads from this)**, and\n   **Auto-Correlate** on for the first source.\n2. **Elasticsearch URL** (badge 3, required): the base URL of the Elasticsearch HTTP\n   API. On the Compose network use the container name, for example\n   `https://elasticsearch:9200`.\n3. **API key (read-only)** (badge 4): a read-only key scoped to the log index pattern\n   only, never `kibana_system` or the `elastic` superuser. It is stored in the secret\n   store and afterwards shown only as configured.\n4. **CA certificate (PEM)**: for a private CA, give the path of the CA file inside the\n   backend container, such as `/certs/ca.crt`, where `deploy/docker-compose.tlsoc.yml`\n   mounts its stack's CA. The reference stack mounts no CA file by default: mount one\n   through a Compose override file that you pass to `./scripts/agentic-soc-compose.sh`\n   with `-f`, not by editing `deploy/docker-compose.agnostic.yml`, whose exact hash\n   supervised updates check. A supervised update does not read your override file, so\n   apply it again afterwards. Leave the field blank for a public CA.\n\nWarning: Give a file path, not pasted certificate text",
+   "anchor": "3-data-sources",
+   "heading": "3. Data sources",
+   "text": "warnings **Continue with warnings**. A key with more access than Agentic SOC allows (an\n   `elastic` or `kibana_system` credential, a superuser, or a key that can write, delete or\n   manage the log indices) stops here: replace the key before continuing. Any other\n   failure offers **Test again** and **Save without a passing test**, which saves the\n   source turned off so you can test it again when the cluster is reachable.\n4. **Choose data.** The pattern you tested becomes the first feed. Every feed needs a\n   role: **Alerts** (every cluster is investigated), **Events** (correlated, investigated\n   on a signal) or **Ignore**. The role the test suggests is selected and says why, for\n   example \"Suggested: Alerts, because 87% of documents are event.kind: alert.\" **Check\n   pattern** counts the indices and events a pattern matches. Add more feeds here.\n5. **Map fields.** The time field and the Source IP, User, Host, Rule, Rule name,\n   Severity and Message fields, each with the fields the test saw as choices, how often\n   each is set and the first sample's value. Declare the severity ladder maximum when the\n   source does not rate severity from 0 to 100.\n6. **Review and save.** The choices and the test result. **Save source** saves the source\n   and its key in one audited request.",
    "console": []
   },
   {
-   "id": "getting-started/first-run#walkthrough-an-elasticsearch-source:2",
+   "id": "getting-started/first-run#3-data-sources:3",
    "page": "getting-started/first-run.md",
-   "anchor": "walkthrough-an-elasticsearch-source",
-   "heading": "Walkthrough: an Elasticsearch source",
-   "text": "The field also takes pasted text, and **Select a .pem / .crt file** pastes a file's\ntext into it. The 0.2.0 backend reads the value only as a file path: with pasted\ntext it cannot build the source's own connection and falls back to the shared one,\nso **Test connection** and polling do not use your source's URL and key. Mount the\nCA file and give its path instead.\n\nThe top of the Elasticsearch / ELK source editor. The URL is an example.\n\nScroll down to the connection's TLS switch and the field mapping:\n\n1. **Verify TLS certificates** (badge 1): keep it on. Disable it only for a throwaway\n   lab with self-signed certificates.\n2. **Log index pattern** (badge 2, required): the index pattern or data view the agent\n   reads, for example `all-logs-*`. Comma-separated patterns are allowed.\n3. Check the mapped fields: **Timestamp field** (`@timestamp`, which drives the durable\n   cursor), **Source IP field** (`source.ip`), **User field** (`user.name`),\n   **Host field** (`host.name`), and **Rule / module field** (`event.module`).\n\nTLS verification and the field mapping.\n\nTip: Type the index pattern yourself",
-   "console": []
-  },
-  {
-   "id": "getting-started/first-run#walkthrough-an-elasticsearch-source:3",
-   "page": "getting-started/first-run.md",
-   "anchor": "walkthrough-an-elasticsearch-source",
-   "heading": "Walkthrough: an Elasticsearch source",
-   "text": "The **Log index pattern** field shows a default such as `all-logs-*`, but the editor\ndoes not count that default as an entry until you edit the field. If **Add source**\nreports \"Please complete required fields: Log index pattern\" while the field shows a\nvalue, clear the field and type your pattern. The OpenSearch and Wazuh index pattern\nfields behave the same way.\n\nAt the bottom of the editor, the **Feeds** block sets each feed's pattern, role (Events,\nAlerts, or Ignore), optional feed query, and poll schedule; **Correlation** sets the\nentity strategy, and **Display** sets the message field. The defaults suit a first\nsource. Then:\n\n1. Select **Test connection** (badge 1) to test the draft without saving it.\n2. Select **Add source** (badge 2) to save it. Only the URL and the index pattern are\n   required to save; you can add the API key later.\n\nTest the draft, then save the source.",
-   "console": []
-  },
-  {
-   "id": "getting-started/first-run#walkthrough-an-elasticsearch-source:4",
-   "page": "getting-started/first-run.md",
-   "anchor": "walkthrough-an-elasticsearch-source",
-   "heading": "Walkthrough: an Elasticsearch source",
-   "text": "The stage now lists the saved source (badge 1) with its **Primary** badge, its connector\nand mode (`Elasticsearch · Pull`), and **Edit** and **Remove**. Another pull source can\nbe made primary with **Make primary**. Make primary appears only on a pull source. While\nDemo Mode is on, the list shows the Demo sources marked **Managed by Demo Mode**, with no\nactions. You can still add a real source: it is saved, and it appears in the list once\nDemo Mode is turned off. The footer button reads **Skip for now** until a source is\nenabled, and **Continue** (badge 2) afterwards.\n\nOne enabled source, ready to continue.",
+   "anchor": "3-data-sources",
+   "heading": "3. Data sources",
+   "text": "For a push receiver (Generic Webhook, Splunk HEC, syslog, a queue or an object store) the\nsteps are Choose, Configure, Field mapping (optional), Review and save, then **Check\ndelivery**: the receiver checks, **Send a test event**, **Listen for the next event** and a\nparse preview of a pasted payload. For a Generic Webhook or Splunk HEC receiver, set\n**Authentication** to `bearer` or `hmac`: the default, `none`, accepts any sender that can\nreach the backend.\n\nSecret values are never returned to the Console. The source record stores only which\nsecret field names are configured. If you move to another setup stage or close a re-run\nwith an unsaved source, Agentic SOC asks before discarding it.\n\nThe stage now lists the saved source (badge 1) with its **Primary** badge, its connector\nand mode (`Elasticsearch · Pull`), and **Edit** and **Remove**. Another pull source can\nbe made primary with **Make primary**. Make primary appears only on a pull source. While\nDemo Mode is on, the list shows the Demo sources marked **Managed by Demo Mode**, with no\nactions. You can still add a real source: it is saved, and it appears in the list once\nDemo Mode is turned off. The footer button reads **Skip for now** until a source is\nenabled, and **Continue** (badge 2) afterwards.\n\nOne enabled source, ready to continue.",
    "console": []
   },
   {
@@ -6423,7 +6415,23 @@
    "page": "sources/index.md",
    "anchor": "safe-onboarding-sequence",
    "heading": "Safe onboarding sequence",
-   "text": "1. Create a stable source ID and descriptive display name.\n2. Configure the smallest useful scope: one test index, alert feed, queue, bucket\n   prefix, or authenticated sender.\n3. Supply secret values through the source secret flow. Agentic SOC persists configured\n   field names, not the values.\n4. Test a pull connector before saving. Save and exercise a push or broker receiver;\n   it has no meaningful generic one-shot connection probe.\n5. Send one synthetic record with a unique native ID.\n6. Verify source health, recent coverage, normalized fields, and provenance.\n7. Verify the resulting candidate or case before widening scope.",
+   "text": "1. In **Sources**, select **Add source** and choose a connector. The flow is a short\n   sequence of steps in a side sheet; the setup wizard embeds the same flow.\n2. Give the source a descriptive display name; its stable source ID is derived from it\n   and cannot be changed later.\n3. Configure the smallest useful scope: one test index, alert feed, queue, bucket\n   prefix, or authenticated sender. Secret values go with the save and are never shown\n   again; the Console shows only whether each is configured.\n4. Test it. A pull source is tested before it is saved, and a key with more access than\n   Agentic SOC allows stops the flow. A push or broker receiver is tested after the save\n   with **Check delivery**: the receiver checks, **Send a test event** and **Listen for\n   the next event**.\n5. Choose each feed's role (Alerts, Events or Ignore) and map the fields. The test's\n   findings suggest both.\n6. Send one synthetic record with a unique native ID.\n7. Verify the source's **Overview**, **Events** and the resulting candidate or case\n   before widening scope.",
+   "console": []
+  },
+  {
+   "id": "sources/index#the-sources-page:0",
+   "page": "sources/index.md",
+   "anchor": "the-sources-page",
+   "heading": "The Sources page",
+   "text": "The list shows one row per source: its status word and the reason, the connector, the\nevents in the last 24 hours with a 24-hour sparkline, the cases it opened, its **Last\ntest** and the newest event. The figures above the list (sources enabled, events in 24\nhours, cases opened, need attention) each explain how they are counted. Two banners\nlist the sources whose key has more access than allowed and the sources whose key was\nlost at a restart. On a phone the list becomes one row per source.\n\nThe status words, worst first:\n\n| Word | Meaning |\n| --- | --- |\n| **Error** | The last poll failed, or the source cannot be read (its key is lost or refused, or the server is not Elasticsearch). The reason says which |\n| **Silent** | No recent events: the source may have stopped sending |\n| **Listening** | A push receiver that is running and has not received anything yet |\n| **Active** | The last poll succeeded, or events arrived in the last 24 hours |\n| **Ready** | A static source with nothing to poll |\n| **Idle** | Enabled, with no poll or event to report yet |\n| **Disabled** | Turned off |\n\nA warning finding (for example a poll window cut short) shows beside the word. **Last\ntest** reads **Ready**, **N warnings**, **N problems**, **Incomplete** or **Not\ntested**, and **changed since** when the source's settings changed after that test.",
+   "console": []
+  },
+  {
+   "id": "sources/index#the-sources-page:1",
+   "page": "sources/index.md",
+   "anchor": "the-sources-page",
+   "heading": "The Sources page",
+   "text": "Select a source to open its page. The tabs are **Overview** (status, findings, the\nfigures for the last 24 hours against the usual band, volume, polls, cases, the last\ntest), **Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the\nnewest 25 events in the last 24 hours), **Test**, **Configuration** and **History** (the\nsource's audit rows and polls). A push receiver has no Feeds or Fields tab. The header\noffers **Test now**, **Open in Logs** and, under **More**, **Make primary**, **Turn\noff** and **Remove source**. **Configuration** edits the source in sections\n(Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the\nsource and its key in one request; **Test changes** tests the unsaved settings first. If\nthe source was changed elsewhere since you opened it, the save is refused (`409\nsource_changed`) and nothing is overwritten.",
    "console": []
   },
   {
@@ -6431,7 +6439,7 @@
    "page": "sources/index.md",
    "anchor": "source-lifecycle",
    "heading": "Source lifecycle",
-   "text": "The Sources page lets authorized operators create, update, enable, disable, and\ndelete sources. A new enabled primary source unsets the previous primary. Only a\npull/search connector can be primary; push receivers still participate fully in\ningestion and cases. The Console offers Make primary only for a pull source, and says it\nworked only when the server confirms it. While Demo Mode is on, the Demo sources are\nread-only: a change to one is refused with `409 source_demo_readonly`.\n\nEditing a source reconciles its background receiver set. Rotating a pull credential\nrebuilds that source's query client for the next operation.\n\nDeleting a source removes its runtime secret values and stops its receiver. It does\nnot delete events from the upstream system. Review reset and retention behavior\nbefore treating source deletion as case-data deletion.",
+   "text": "Authorised operators create, update, enable, disable, and delete sources. A new enabled\nprimary source unsets the previous primary. Only a pull/search connector can be primary;\npush receivers still participate fully in ingestion and cases. The Console offers Make\nprimary only for a pull source, and says it worked only when the server confirms it.\nWhile Demo Mode is on, the Demo sources are read-only: a change to one is refused with\n`409 source_demo_readonly`, and their **Configuration** is a read-only summary. A test of a\nreal source, through the source page or the older one-shot connection test, is refused\nwith `409 source_demo_active` until Demo Mode is off, so no real cluster is read while the\nDemo runs.\n\nEditing a source reconciles its background receiver set. Rotating a pull credential\nrebuilds that source's query client for the next operation. A key belongs to its own\naddress: a source with its own URL never borrows the deployment's key.\n\nDeleting a source removes its runtime secret values, its stored test report and stops\nits receiver. It does not delete events from the upstream system. Review reset and\nretention behaviour before treating source deletion as case-data deletion.",
    "console": []
   },
   {
@@ -6439,7 +6447,7 @@
    "page": "sources/index.md",
    "anchor": "monitor-coverage",
    "heading": "Monitor coverage",
-   "text": "Use source health and coverage to answer:\n\n- Is the source enabled and configured?\n- Did its latest pull succeed?\n- When was its latest event seen?\n- Is the source unexpectedly silent?\n- What is its recent event rate?\n- Are all feeds failing or only one?\n\nThe per-source log view is bounded. Pull sources run a scoped read; push sources show\na recent process-local live tail. Neither replaces the authoritative source archive.",
+   "text": "The source page's **Overview** answers:\n\n- Is the source enabled and configured?\n- Did its latest poll succeed, and how many failed in the last 24 hours?\n- When was its latest event seen, and how far behind is the feed?\n- Is the source unexpectedly silent, or below its usual hourly band?\n- How many events did it send in the last 24 hours, and how many cases did it open?\n- Are all feeds failing or only one?\n\nEvery figure on the page has an explanation of how it was counted. The **Events** tab\nis bounded. Pull sources run a scoped read; push sources show a recent process-local\nlive tail. Neither replaces the authoritative source archive.",
    "console": []
   },
   {
@@ -6447,7 +6455,7 @@
    "page": "sources/index.md",
    "anchor": "agentic-soc-02-boundaries",
    "heading": "Agentic SOC 0.2 boundaries",
-   "text": "Operate one backend replica. Runtime-entered source secrets are memory-only. HTTP\npush has no durable receipt inbox before processing, and several receivers have\ntransport-specific checkpoint or acknowledgment limits. Read the connector's\nboundary in the support matrix.",
+   "text": "Operate one backend replica. Runtime-entered source secrets are memory-only: a source\nwhose key was lost at a restart reads **Error** and asks for the key again. HTTP\npush has no durable receipt inbox before processing, and several receivers have\ntransport-specific checkpoint or acknowledgment limits. Read the connector's\nboundary in the support matrix.",
    "console": []
   },
   {
@@ -6471,7 +6479,15 @@
    "page": "sources/support-matrix.md",
    "anchor": "pull-sources",
    "heading": "Pull sources",
-   "text": "| Source | Mode | Image status | Current capability | Boundary |\n|---|---|---|---|---|\n| Elasticsearch | Pull | Core + full | PIT + `search_after` polling, structured search, fetch by ID, browse, draft connection test | Five-minute late overlap and bounded per-tick page/ID ledger |\n| OpenSearch | Pull | Core + full | Same connector contract with OpenSearch provenance and draft connection test | Validate exact distribution; no-PIT offset fallback is not exactly-once during concurrent refresh |\n| Wazuh indexer | Pull | Core + full | Reads `wazuh-alerts-*` with Wazuh field defaults and draft connection test | Connect to the indexer, not the dashboard; same PIT/fallback bounds apply |\n\nPull sources are read-only consumers. Use a credential limited to `read` and index\nmetadata on the exact log patterns; never use an Elastic superuser,\n`kibana_system`, or an OpenSearch/Wazuh administrator.",
+   "text": "| Source | Mode | Image status | Current capability | Boundary |\n|---|---|---|---|---|\n| Elasticsearch | Pull | Core + full | PIT + `search_after` polling, structured search, fetch by ID, browse, the full Test connection (connection, identity and privileges, indices and fields, data and samples, poll preview) | Five-minute late overlap and bounded per-tick page/ID ledger |\n| OpenSearch | Pull | Core + full | Saves with OpenSearch provenance; the bundled driver cannot read it yet | Reads **Error**: \"this backend reads Elasticsearch only\". Test connection stops at Identity |\n| Wazuh indexer | Pull | Core + full | Saves with Wazuh field defaults (`wazuh-alerts-*`); the bundled driver cannot read it yet | Same as OpenSearch: reads **Error** and its test stops at Identity. Connect to the indexer, not the dashboard |\n\nPull sources are read-only consumers. Use a credential limited to `read` and index\nmetadata on the exact log patterns; never use an Elastic superuser,\n`kibana_system`, or an OpenSearch/Wazuh administrator. Agentic SOC refuses to save a key\nwith more access than that (`422 source_key_too_powerful`), and Test connection stops\nwith \"This key has more access than Agentic SOC allows.\"",
+   "console": []
+  },
+  {
+   "id": "sources/support-matrix#pull-sources:1",
+   "page": "sources/support-matrix.md",
+   "anchor": "pull-sources",
+   "heading": "Pull sources",
+   "text": "The OpenSearch and Wazuh indexer rows describe the bundled driver: it sends an\nElasticsearch product check and API key header, which those servers do not answer as\nElasticsearch does. A read path for them is on the roadmap.",
    "console": []
   },
   {
@@ -6479,7 +6495,15 @@
    "page": "sources/support-matrix.md",
    "anchor": "receivers-available-in-core-and-full-images",
    "heading": "Receivers available in core and full images",
-   "text": "| Receiver | Mode | Formats/protocol | Important boundary |\n|---|---|---|---|\n| Generic webhook | HTTP push | JSON, NDJSON, CEF, LEEF, GELF, key/value | Use bearer or HMAC authentication; `none` is only for a trusted reverse proxy/network |\n| Splunk HEC-compatible | HTTP push | HEC event envelope and token authentication | This is an inbound HEC receiver, not a native Splunk search connector |\n| Syslog | UDP/TCP/TLS listener | RFC 3164, RFC 5424, RFC 6587 TCP framing | UDP is lossy. TLS requires mounted certificate/private-key paths; optional client-CA verification enables mTLS. Selecting TLS fails closed when its material is missing. |\n| Local file/directory | File tail | Auto-detected text formats | Container path must be mounted; byte offsets are process-local in version 0.2 |\n| Redis Streams | Queue | Consumer group via the bundled Redis client | Production replay/claim behaviour and multi-replica ownership are not yet certified |\n\nThe push path normalises and processes inline. HTTP ingestion returns a retryable\nerror, Kafka withholds its offset commit, and S3 notification mode retains the queue\nmessage when processing fails. There is not yet a durable receipt/inbox between the\ntransport and correlation, and not every adapter has equivalent acknowledgement\nsemantics. The sender or broker must retain and retry until that layer ships.",
+   "text": "| Receiver | Mode | Formats/protocol | Important boundary |\n|---|---|---|---|\n| Generic webhook | HTTP push | JSON, NDJSON, CEF, LEEF, GELF, key/value | Use bearer or HMAC authentication; `none` is only for a trusted reverse proxy/network |\n| Splunk HEC-compatible | HTTP push | HEC event envelope and token authentication | This is an inbound HEC receiver, not a native Splunk search connector |\n| Syslog | UDP/TCP/TLS listener | RFC 3164, RFC 5424, RFC 6587 TCP framing | UDP is lossy. TLS requires mounted certificate/private-key paths; optional client-CA verification enables mTLS. Selecting TLS fails closed when its material is missing. |\n| Local file/directory | File tail | Auto-detected text formats | Container path must be mounted; byte offsets are process-local in version 0.2 |\n| Redis Streams | Queue | Consumer group via the bundled Redis client | Production replay/claim behaviour and multi-replica ownership are not yet certified |\n\nEvery push receiver has a **Receiver checks** test on its source page: Endpoint,\nAuthentication, Signed request, Listener, Consumer and Recent deliveries, as they apply\nto the transport. A queue, broker or object-store test stops at the client library, the\nreceiver's state and the deliveries it has seen; it does not send to or read from the\nbroker.",
+   "console": []
+  },
+  {
+   "id": "sources/support-matrix#receivers-available-in-core-and-full-images:1",
+   "page": "sources/support-matrix.md",
+   "anchor": "receivers-available-in-core-and-full-images",
+   "heading": "Receivers available in core and full images",
+   "text": "The push path normalises and processes inline. HTTP ingestion returns a retryable\nerror, Kafka withholds its offset commit, and S3 notification mode retains the queue\nmessage when processing fails. There is not yet a durable receipt/inbox between the\ntransport and correlation, and not every adapter has equivalent acknowledgement\nsemantics. The sender or broker must retain and retry until that layer ships.",
    "console": []
   },
   {
@@ -6535,7 +6559,7 @@
    "page": "sources/pull.md",
    "anchor": "supported-connectors",
    "heading": "Supported connectors",
-   "text": "| Connector | Typical scope | Notes |\n| --- | --- | --- |\n| Elasticsearch | One or more log or alert index patterns | First-class PIT plus `search_after` path |\n| OpenSearch | OpenSearch-compatible patterns | Can fall back to bounded offset paging when PIT is unavailable |\n| Wazuh | `wazuh-alerts-*` or a narrower pattern | Connect to the indexer, not the Wazuh dashboard |\n\nUse the support matrix for exact current limits.",
+   "text": "| Connector | Typical scope | Notes |\n| --- | --- | --- |\n| Elasticsearch | One or more log or alert index patterns | First-class PIT plus `search_after` path |\n| OpenSearch | OpenSearch-compatible patterns | Not readable yet: the bundled driver reads Elasticsearch only, so the source reads **Error** and its test stops at Identity |\n| Wazuh | `wazuh-alerts-*` or a narrower pattern | Not readable yet, as for OpenSearch. Connect to the indexer, not the Wazuh dashboard |\n\nUse the support matrix for exact current limits.",
    "console": []
   },
   {
@@ -6543,7 +6567,15 @@
    "page": "sources/pull.md",
    "anchor": "least-privilege-credential",
    "heading": "Least-privilege credential",
-   "text": "The source credential should have only read and index-metadata access on the exact\npatterns Agentic SOC needs. Never supply an Elastic superuser, `kibana_system`, an\nOpenSearch administrator, or a Wazuh administrator.\n\nWhen the Agentic SOC state backend is Elasticsearch, its application-state management\ncredential is separate from the source read credential. Do not combine them.",
+   "text": "The source credential should have only read and index-metadata access on the exact\npatterns Agentic SOC needs. Never supply an Elastic superuser, `kibana_system`, an\nOpenSearch administrator, or a Wazuh administrator. **How to create a read-only key**,\nunder the key field, shows the request that creates one named `agentic-soc-read` with\n`read` and `view_index_metadata` on the patterns you entered.\n\nAgentic SOC checks the key's identity and privileges and refuses to save a key with more\naccess than it allows: an `elastic` or `kibana_system` credential, a superuser, or a key\nthat can write, delete or manage the log indices (`422 source_key_too_powerful`, with\nwhat was found and what to do). A source already saved with such a key shows a banner on\nthe Sources page until the key is replaced.\n\nA key belongs to its own address. A source with its own URL uses only the key saved for\nthat URL; it never borrows the deployment's key. When this deployment already has an\nElasticsearch read key, **Where is the data?** offers **This deployment's Elasticsearch\nconnection**, which uses that address and key and needs no URL or key of its own.",
+   "console": []
+  },
+  {
+   "id": "sources/pull#least-privilege-credential:1",
+   "page": "sources/pull.md",
+   "anchor": "least-privilege-credential",
+   "heading": "Least-privilege credential",
+   "text": "A saved key never follows its source to a new address. Changing the URL (its scheme, host\nor port) of a source with a saved key needs the key for the new address in the same save;\nwithout it the save is refused (`422 source_key_required`, \"Enter the API key (read-only)\nfor this address. A saved key is never sent to a new address.\") and nothing changes.\nChoosing **This deployment's Elasticsearch connection** clears the saved key instead. A\nsettings write cannot carry a key, so it cannot move a source that has one.\n\nSaving a source never changes this deployment's own connection: a primary source with its\nown URL reads through a client of its own.\n\nWhen the Agentic SOC state backend is Elasticsearch, its application-state management\ncredential is separate from the source read credential. Do not combine them.",
    "console": []
   },
   {
@@ -6551,7 +6583,23 @@
    "page": "sources/pull.md",
    "anchor": "configure-the-source",
    "heading": "Configure the source",
-   "text": "1. In **Sources**, choose Elasticsearch, OpenSearch, or Wazuh.\n2. Enter the cluster/indexer URL and CA verification settings.\n3. Add the narrowest initial pattern or feed.\n4. Set source-level field paths when the records are not ECS-shaped.\n5. Store the read-only credential through the source secret control.\n6. Select **Test connection**.\n\nThe draft connection test uses the supplied configuration and secrets only for that\nrequest. It performs a cheap scoped read as the pass/fail gate. Optional cluster\nmonitoring information may be reported, but cluster-wide monitor permission is not\nrequired for a valid read-only connection.",
+   "text": "1. In **Sources**, select **Add source** and choose Elasticsearch.\n2. **Connect**: enter the cluster URL, the read-only key and, for a private CA, the CA\n   certificate (paste the PEM text or give a path mounted into the backend container).\n   Or choose **This deployment's Elasticsearch connection**.\n3. **Test**: the test runs by itself (see below). Continue when it passes or has only\n   warnings. Any other failure offers **Test again** and **Save without a passing\n   test**, which saves the source turned off.\n4. **Choose data**: the tested pattern becomes the first feed. Choose its role; the\n   suggested role is selected. **Check pattern** counts what a pattern matches.\n5. **Map fields**: set the time, source IP, user, host, rule, rule name, severity and\n   message fields. Each choice shows how often the test saw the field set and a sample\n   value.\n6. **Review and save**: the source and its key are saved in one audited request. The\n   source page opens and runs a test of the saved source.",
+   "console": []
+  },
+  {
+   "id": "sources/pull#test-connection:0",
+   "page": "sources/pull.md",
+   "anchor": "test-connection",
+   "heading": "Test connection",
+   "text": "The test runs in five groups, one request each, and shows each check's result as it\narrives:\n\n| Group | Checks | What they read |\n| --- | --- | --- |\n| Connection | URL, Reach and TLS | The address, DNS, the TCP connection and the certificate. No credential is sent |\n| Identity and privileges | Identity, Privileges, Cluster and version | Who the key is and what it may do. Cluster `monitor` is optional: without it, Cluster and version reads **Not permitted** |\n| Indices and fields | Field capabilities, Time field, Index resolution, Entity coverage, Mapping coverage | The indices each feed pattern matches, the time field's type, and how often each mapped field is set |\n| Data and samples | Freshness, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets | The newest event, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets |\n| Poll preview | Poll preview, Point in time and window, Latency | What the next poll would read, the point-in-time view, and how long the test's requests took |",
+   "console": []
+  },
+  {
+   "id": "sources/pull#test-connection:1",
+   "page": "sources/pull.md",
+   "anchor": "test-connection",
+   "heading": "Test connection",
+   "text": "Every check reads one of **Pass**, **Warning**, **Fail**, **Not permitted**, **Not run**\nor **Info**. Open a check to see what it found, **What to do**, any fix the Console can\napply to the form, the requests it sent (bodies shown, keys never) and **Re-run this\ncheck**. **Sample events** opens a viewer with each sample as fields, raw JSON or the\nnormalised record, and the samples a scope filter excluded. Values from the source are\nshown as plain text.\n\nA failure that makes later checks meaningless stops the test with what to fix: the\nconnection, the key, a key with too much access, no index matching, or a server this\nbackend cannot read yet. Later checks then read **Not run** and say why.\n\n**Options** sets the window (24 hours by default), the sample size, whether the scope\nfilters apply and which feed to test; changing one re-runs only the checks it affects. At\nmost five feeds are tested at once. **Copy report** copies the result as Markdown.\n\nThe report of a saved source tested without unsaved changes is stored: the source's\n**Last test** column and its **Test** tab show it, marked **changed since** when the\nconfiguration has changed. A draft test (in the Add flow or **Test changes** on\n**Configuration**) uses the supplied settings and secrets for that request only and is\nnever stored. Every test request writes one `source.tested` audit row.",
    "console": []
   },
   {
@@ -6567,7 +6615,7 @@
    "page": "sources/pull.md",
    "anchor": "validate",
    "heading": "Validate",
-   "text": "After saving:\n\n- confirm the source reports a successful poll;\n- browse recent rows and verify the selected pattern;\n- confirm the timestamp, rule, severity, entity, and source ID;\n- wait for a second tick and verify the cursor advances; and\n- confirm repeated polling attaches new evidence rather than creating a duplicate\n  open case for the same active signature.",
+   "text": "After saving, the source page's **Overview** shows:\n\n- the status word and its reason (Active, Idle, Silent, Error or Disabled);\n- events in the last 24 hours against the usual band, the newest event and the feed lag;\n- the polls in the last 24 hours and the last one's result; and\n- the cases the source opened and the last test.\n\nThen:\n\n- open **Events** and verify the rows match the selected pattern;\n- confirm the timestamp, rule, severity, entity, and source ID on a row;\n- wait for a second poll and verify the cursor advances (**History** lists the polls);\n  and\n- confirm repeated polling attaches new evidence rather than creating a duplicate\n  open case for the same active signature.",
    "console": []
   },
   {
@@ -6591,7 +6639,7 @@
    "page": "sources/http-syslog.md",
    "anchor": "generic-webhook",
    "heading": "Generic webhook",
-   "text": "Create a source with a stable ID, select a body format or automatic detection, and\nchoose one authentication mode:\n\n| Mode | Use |\n| --- | --- |\n| `bearer` | Sender provides `Authorization: Bearer ` |\n| `hmac` | Sender signs the exact request body with HMAC-SHA256 |\n| `none` | Only behind a trusted authenticating proxy and restricted network |\n\nStore the token or shared secret through the source secret control after saving the\nsource. Post records to:\n\n```text\nPOST /api/ingest/<source-id>\n```\n\nSupported text formats include JSON objects/arrays, NDJSON, CEF, LEEF, GELF, and\nkey/value data. The API caps one request body at 25 MiB.",
+   "text": "In **Sources**, select **Add source** and choose **Generic Webhook**. The steps are\nChoose, Configure, Field mapping (optional), Review and save, then **Check delivery**.\nSelect a body format or automatic detection, and choose one authentication mode:\n\n| Mode | Use |\n| --- | --- |\n| `bearer` | Sender provides `Authorization: Bearer ` |\n| `hmac` | Sender signs the exact request body with HMAC-SHA256 |\n| `none` | Only behind a trusted authenticating proxy and restricted network |\n\nEnter the token or shared secret on **Configure**; it is saved with the source in one\nrequest and never shown again. Post records to:\n\n```text\nPOST /api/ingest/<source-id>\n```\n\nSupported text formats include JSON objects/arrays, NDJSON, CEF, LEEF, GELF, and\nkey/value data. The API caps one request body at 25 MiB.",
    "console": []
   },
   {
@@ -6615,7 +6663,23 @@
    "page": "sources/http-syslog.md",
    "anchor": "syslog",
    "heading": "Syslog",
-   "text": "The syslog receiver parses RFC 3164 and RFC 5424 messages. TCP supports newline and\nRFC 6587 octet-counting framing. Configure:\n\n- bind address;\n- listener port;\n- `udp` or `tcp` protocol;\n- TCP framing; and\n- optional format hint.\n\nUse a high port such as `5514` when the container or process does not have permission\nto bind below 1024. Publish or route that port explicitly; the shared HTTP API port\ndoes not receive syslog datagrams.\n\nDanger: The `tls` selection is not encrypted in 0.2\n\nThe current syslog TLS option does not build a certificate-backed TLS context.\nTreat it as plain TCP. Terminate TLS in a trusted forwarder or proxy, or use an\nauthenticated queue/HTTPS path. Syslog itself has no application authentication,\nso restrict network reachability.\n\nUDP can lose or reorder messages and cannot report a persistence failure to the\nsender. Prefer TCP or a durable queue for loss-sensitive telemetry.",
+   "text": "The syslog receiver parses RFC 3164 and RFC 5424 messages. TCP supports newline and\nRFC 6587 octet-counting framing. Configure:\n\n- bind address;\n- listener port;\n- `udp` or `tcp` protocol;\n- TCP framing; and\n- optional format hint.\n\nUse a high port such as `5514` when the container or process does not have permission\nto bind below 1024. Publish or route that port explicitly; the shared HTTP API port\ndoes not receive syslog datagrams.\n\nFor `tls`, mount the server certificate and private key read-only into the backend\ncontainer and give their paths (and, for client certificates, a client CA). The listener\ndoes not start without them. Syslog itself has no application authentication, so\nrestrict network reachability.\n\nUDP can lose or reorder messages and cannot report a persistence failure to the\nsender. Prefer TCP or a durable queue for loss-sensitive telemetry.",
+   "console": []
+  },
+  {
+   "id": "sources/http-syslog#check-delivery:0",
+   "page": "sources/http-syslog.md",
+   "anchor": "check-delivery",
+   "heading": "Check delivery",
+   "text": "A push receiver is tested after it is saved. The last step of the Add flow, and the\nsource's **Test** tab afterwards, run the **Receiver checks**:\n\n| Check | Applies to | What it says |\n| --- | --- | --- |\n| Endpoint | Webhook, HEC | The address senders post to, or that a turned-off source answers 404 |\n| Authentication | Webhook, HEC | The mode and whether its token or shared secret is saved; `none` is a warning |\n| Signed request | Webhook, HEC | A request signed with the saved credential is accepted and parses into one event. Nothing is ingested |\n| Listener | Syslog | Listening on the protocol, address and port, and a self-check from the backend. A port in use or below 1024 says what to change |\n| Recent deliveries | All | Events received in the last 24 hours and the newest one, or \"Listening, nothing received yet.\" Refused requests for bad credentials are counted |\n\nNothing received is never reported as a failed connection: the source reads\n**Listening** until the first event arrives.\n\n**Check delivery** also offers:",
+   "console": []
+  },
+  {
+   "id": "sources/http-syslog#check-delivery:1",
+   "page": "sources/http-syslog.md",
+   "anchor": "check-delivery",
+   "heading": "Check delivery",
+   "text": "- the address with **Copy** and a `curl` example for a webhook;\n- **Send a test event**, which runs the Signed request check;\n- **Listen for the next event**, which waits up to a minute for a real delivery from\n  your sender and says when it arrives; and\n- **Preview parse**: paste a payload and see the format detected, the normalised\n  record and which fields were filled. The preview never ingests, counts or audits\n  anything. **Use these mappings** copies the field mappings it suggests into the\n  source's Field mapping, and **Save mappings** saves them.",
    "console": []
   },
   {
@@ -6623,7 +6687,7 @@
    "page": "sources/http-syslog.md",
    "anchor": "verify",
    "heading": "Verify",
-   "text": "1. Send one synthetic message with a unique native ID or distinctive rule.\n2. Confirm the source's last-event time changes.\n3. Browse the source live tail and validate field mapping.\n4. Confirm the candidate or case retains the correct source provenance.\n5. Repeat the same HTTP delivery and verify it does not create a second event/case.",
+   "text": "1. Send one synthetic message with a unique native ID or distinctive rule.\n2. Confirm **Recent deliveries** and the source's newest event time change.\n3. Open the source's **Events** tab and validate field mapping.\n4. Confirm the candidate or case retains the correct source provenance.\n5. Repeat the same HTTP delivery and verify it does not create a second event/case.",
    "console": []
   },
   {
@@ -6647,7 +6711,15 @@
    "page": "sources/queues-object-stores.md",
    "anchor": "configure-a-receiver",
    "heading": "Configure a receiver",
-   "text": "1. Create one source per independently owned topic, subscription, stream, bucket\n   prefix, or file path.\n2. Set a stable consumer-group, subscription, shard, prefix, or path identity.\n3. Store credentials through the source secret tier or deployment environment.\n4. Match the parser hint to JSON, NDJSON, CEF, LEEF, GELF, syslog, key/value, or\n   gzip-compressed text where supported.\n5. Set provider visibility, lease, or acknowledgement timeouts longer than the\n   expected processing interval.\n6. Send a synthetic record and inspect source health, normalized fields, and the\n   resulting candidate/case.",
+   "text": "1. In **Sources**, select **Add source** and choose the connector. Create one source per\n   independently owned topic, subscription, stream, bucket prefix, or file path.\n2. Set a stable consumer-group, subscription, shard, prefix, or path identity.\n3. Enter credentials on **Configure**, where they are saved with the source in one\n   request, or set them in the deployment environment.\n4. Match the parser hint to JSON, NDJSON, CEF, LEEF, GELF, syslog, key/value, or\n   gzip-compressed text where supported.\n5. Set provider visibility, lease, or acknowledgement timeouts longer than the\n   expected processing interval.\n6. Save, then use **Check delivery** (below) and send a synthetic record. Inspect the\n   source's **Overview**, its **Events** and the resulting candidate or case.",
+   "console": []
+  },
+  {
+   "id": "sources/queues-object-stores#check-delivery:0",
+   "page": "sources/queues-object-stores.md",
+   "anchor": "check-delivery",
+   "heading": "Check delivery",
+   "text": "The **Receiver checks** for a queue, broker, object store or file are:\n\n- **Consumer**: whether the client package is installed in this backend image (the\n  lean `core` image omits most), and whether the consumer started and has run without\n  failing since. A consumer that keeps failing reads **Fail** with the error, its\n  credentials redacted. For a file receiver: whether the path is readable and how many\n  files match.\n- **Recent deliveries**: events received in the last 24 hours and the newest one, or\n  \"Listening, nothing received yet.\"\n\nThese checks stop at the client library, the receiver's state and the deliveries it has\nseen: the test does not connect to the broker, read a topic, measure consumer lag or\npeek at messages. **Preview parse** on the last step of the Add flow and on the\nsource's **Test** tab shows how a pasted payload would be parsed and normalised, and\nsuggests field mappings, without ingesting anything.",
    "console": []
   },
   {
@@ -6687,7 +6759,15 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "feed-roles",
    "heading": "Feed roles",
-   "text": "One pull source can have multiple feeds. Each feed has its own pattern and cursor.\n\n| Role | Behavior |\n| --- | --- |\n| `alerts` | Source-native detections are prioritized for investigation, subject to global caps and budget |\n| `events` | Records are normalized, correlated, risk-scored, and admitted to investigation through deterministic routing |\n| `ignore` | The feed is muted and excluded from live processing |\n\nAn event-feed severity floor changes automatic forwarding; it does not silently drop\nbelow-floor events. Disabling correlation or auto-investigation can leave a visible\ncandidate for manual review.",
+   "text": "One pull source can have multiple feeds. Each feed has its own pattern and cursor, and\nevery feed needs a role: there is no default. The Console asks for a choice (\"Choose a\nrole for feed N\") before it saves, and offers the role the source's test suggests,\nmarked **(suggested)** with its reason, for example \"Suggested: Alerts, because 87% of\ndocuments are event.kind: alert.\"\n\n| Role | Behavior |\n| --- | --- |\n| **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |\n| **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |\n| **Ignore** (`ignore`) | The feed is dropped at ingest: its events never form cases |\n\nThe Events help on each feed follows the deployment's routing mode. With signal routing\n(the default), a cluster goes to an investigation when a signal fires: an allowlisted\nrule, a detection rule mapped to ATT&CK, a high or critical event, a known bad address, a\nbaseline anomaly, or a critical asset with a sign beyond volume, not on volume. With\nvolume routing, it goes when its routing score reaches the floor.",
+   "console": []
+  },
+  {
+   "id": "sources/feeds-mapping#feed-roles:1",
+   "page": "sources/feeds-mapping.md",
+   "anchor": "feed-roles",
+   "heading": "Feed roles",
+   "text": "An event-feed severity floor changes automatic forwarding; it does not silently drop\nbelow-floor events. Disabling correlation or auto-investigation can leave a visible\ncandidate for manual review.\n\nA feed saved before roles were required, without one, reads as undeclared: the Sources\nlist and the source page show **Role not declared** until a role is chosen and saved.\n\nA source with no feeds reads its whole pattern as one feed, shown as **All data (no\nfeeds configured)**. **Split into feeds** makes two feeds from it: an Alerts feed for\n`event.kind:(alert OR signal)` and an Events feed for the rest. **Add one feed** makes a\nsingle feed you configure yourself.",
    "console": []
   },
   {
@@ -6695,7 +6775,7 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "feed-settings",
    "heading": "Feed settings",
-   "text": "The v0.1 feed model supports:\n\n- stable ID and human label;\n- index pattern;\n- role and enabled state;\n- connector-native query filter;\n- per-feed field mapping and message field;\n- OCSF severity floor;\n- correlation and auto-investigation controls; and\n- optional poll-interval override.\n\nFeed-level mapping wins over source-level mapping, which wins over global defaults.\nKeep connector-native filters operator-authored and reviewable; they are not model\ninstructions.",
+   "text": "Edit feeds on the source page's **Feeds** tab or in the Feeds section of\n**Configuration**. Each feed supports:\n\n- stable ID and human label;\n- index pattern, with **Check pattern** to count the indices and events it matches;\n- role and enabled state;\n- connector-native query filter;\n- per-feed field mapping and message field;\n- OCSF severity floor;\n- correlation and auto-investigation controls; and\n- optional poll-interval override.\n\nFeed-level mapping (under **Feed field mapping** on a feed) wins over source-level\nmapping, which wins over global defaults. **Preview next poll** on the Feeds tab shows\nwhat the next poll would read for each feed.\nKeep connector-native filters operator-authored and reviewable; they are not model\ninstructions.",
    "console": []
   },
   {
@@ -6703,7 +6783,15 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "mapping-priority",
    "heading": "Mapping priority",
-   "text": "Validate at least these source fields:\n\n| Meaning | Common paths |\n| --- | --- |\n| Time | `@timestamp`, `timestamp`, `event.created` |\n| Native ID | `event.id`, `_id`, `uuid` |\n| Rule | `rule.id`, `rule.name`, `alert.signature` |\n| Severity | `event.severity`, `severity`, `risk_score` |\n| User | `user.name`, `username`, `account` |\n| Host | `host.name`, `hostname`, `device.hostname` |\n| Source address | `source.ip`, `src_ip`, `client.ip` |\n| Message | `message`, `event.original`, `description` |\n\nThe OCSF mapper preserves the original record even when a field has no canonical\nhome. Correct mapping is still essential because correlation, risk, filters, and\ncase readability depend on canonical fields.",
+   "text": "Source-level mappings live in one place: the **Field mapping** section of the source's\n**Configuration** (and the Map fields step of the Add flow). Eight fields are mapped:\n\n| Meaning | Field | Common paths |\n| --- | --- | --- |\n| Time | Time field | `@timestamp`, `timestamp`, `event.created` |\n| Source address | Source IP | `source.ip`, `src_ip`, `client.ip` |\n| User | User | `user.name`, `username`, `account` |\n| Host | Host | `host.name`, `hostname`, `device.hostname` |\n| Rule | Rule | `rule.id`, `alert.signature` |\n| Rule name | Rule name | `rule.name` |\n| Severity | Severity | `event.severity`, `severity`, `risk_score` |\n| Message | Message | `message`, `event.original`, `description` |\n\nEach field offers the fields a test of the source saw, with how often each is set and\nthe first sample's value. A mapping that used to sit in **Advanced settings** shows\n\"Moved from Advanced settings. Saving keeps it here.\" and is saved in this section from\nthen on. Push receivers keep their Field mapping too.",
+   "console": []
+  },
+  {
+   "id": "sources/feeds-mapping#mapping-priority:1",
+   "page": "sources/feeds-mapping.md",
+   "anchor": "mapping-priority",
+   "heading": "Mapping priority",
+   "text": "The native ID (`event.id`, `_id`, `uuid`) is not mapped; it is read from the record.\nThe OCSF mapper preserves the original record even when a field has no canonical home.\nCorrect mapping is still essential because correlation, risk, filters, and case\nreadability depend on canonical fields. The test's **Mapping coverage** and **Entity\ncoverage** checks report how often each mapped field is set in the data, and the\nsource page's **Fields** tab shows what the last test saw.",
    "console": []
   },
   {
@@ -6711,7 +6799,7 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "use-the-sample-analyzer",
    "heading": "Use the sample analyzer",
-   "text": "Paste one representative synthetic or redacted record into the source editor. The\nanalyzer flattens its field paths and deterministically suggests mapping overrides.\nIt does not call a model and does not persist the pasted sample.\n\nReview every suggestion, save only field names, then test against a separate record.\nDo not paste credentials, tokens, or unnecessary sensitive values.",
+   "text": "**Field mapping** (on **Configuration** and in the Add flow) offers **Suggest from a\nsample record**: paste one representative synthetic or redacted record as JSON. The\nanalyser flattens its field paths, deterministically suggests mappings and fills only\nthe mappings that are still empty. For a push receiver, **Preview parse**\non **Check delivery** does the same from a pasted payload, with **Use these mappings**.\nNeither calls a model or persists the pasted sample.\n\nReview every suggestion, save only field names, then test against a separate record.\nDo not paste credentials, tokens, or unnecessary sensitive values.",
    "console": []
   },
   {
@@ -8600,7 +8688,7 @@
    "page": "concepts/ocsf.md",
    "anchor": "validate-a-mapping",
    "heading": "Validate a mapping",
-   "text": "For each source, send or select a synthetic record and confirm:\n\n1. `metadata.connector` identifies the expected source;\n2. `metadata.uid` remains stable on delivery retry;\n3. the timestamp resolves to the intended UTC instant;\n4. rule, severity, user, host, and addresses map correctly;\n5. the chosen category and class are reasonable; and\n6. unmapped source fields remain available for review.\n\nThe source editor's sample analyzer is deterministic. It flattens a pasted sample,\nsuggests field names, and does not persist the sample. An operator must review and\nsave the mapping.",
+   "text": "For each source, send or select a synthetic record and confirm:\n\n1. `metadata.connector` identifies the expected source;\n2. `metadata.uid` remains stable on delivery retry;\n3. the timestamp resolves to the intended UTC instant;\n4. rule, severity, user, host, and addresses map correctly;\n5. the chosen category and class are reasonable; and\n6. unmapped source fields remain available for review.\n\nThe sample analyser in a source's Field mapping is deterministic. It flattens a pasted sample,\nsuggests field names, and does not persist the sample. An operator must review and\nsave the mapping.",
    "console": []
   },
   {
@@ -8872,7 +8960,7 @@
    "page": "architecture/ingestion.md",
    "anchor": "normalisation-and-the-mapping-assistant",
    "heading": "Normalisation and the mapping assistant",
-   "text": "The current source editor can inspect a pasted sample and make deterministic field\nsuggestions. A production mapping assistant should extend that safely—it should not\ngenerate executable parser code or silently rewrite a live source.\n\n[diagram omitted]",
+   "text": "A source's Field mapping can inspect a pasted sample and make deterministic field\nsuggestions. A production mapping assistant should extend that safely: it should not\ngenerate executable parser code or silently rewrite a live source.\n\n[diagram omitted]",
    "console": []
   },
   {

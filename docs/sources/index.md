@@ -1,6 +1,6 @@
 ---
 title: Connect sources
-description: Add, validate, monitor, and safely expand an Agentic SOC 0.2 source.
+description: Add, test, monitor, and safely expand an Agentic SOC 0.2 source.
 ---
 
 # Connect sources
@@ -24,50 +24,99 @@ vendor names in the API do not imply a built-in runtime connector.
 
 ## Safe onboarding sequence
 
-1. Create a stable source ID and descriptive display name.
-2. Configure the smallest useful scope: one test index, alert feed, queue, bucket
-   prefix, or authenticated sender.
-3. Supply secret values through the source secret flow. Agentic SOC persists configured
-   field names, not the values.
-4. Test a pull connector before saving. Save and exercise a push or broker receiver;
-   it has no meaningful generic one-shot connection probe.
-5. Send one synthetic record with a unique native ID.
-6. Verify source health, recent coverage, normalized fields, and provenance.
-7. Verify the resulting candidate or case before widening scope.
+1. In **Sources**, select **Add source** and choose a connector. The flow is a short
+   sequence of steps in a side sheet; the setup wizard embeds the same flow.
+2. Give the source a descriptive display name; its stable source ID is derived from it
+   and cannot be changed later.
+3. Configure the smallest useful scope: one test index, alert feed, queue, bucket
+   prefix, or authenticated sender. Secret values go with the save and are never shown
+   again; the Console shows only whether each is configured.
+4. Test it. A pull source is tested before it is saved, and a key with more access than
+   Agentic SOC allows stops the flow. A push or broker receiver is tested after the save
+   with **Check delivery**: the receiver checks, **Send a test event** and **Listen for
+   the next event**.
+5. Choose each feed's role (Alerts, Events or Ignore) and map the fields. The test's
+   findings suggest both.
+6. Send one synthetic record with a unique native ID.
+7. Verify the source's **Overview**, **Events** and the resulting candidate or case
+   before widening scope.
+
+## The Sources page
+
+The list shows one row per source: its status word and the reason, the connector, the
+events in the last 24 hours with a 24-hour sparkline, the cases it opened, its **Last
+test** and the newest event. The figures above the list (sources enabled, events in 24
+hours, cases opened, need attention) each explain how they are counted. Two banners
+list the sources whose key has more access than allowed and the sources whose key was
+lost at a restart. On a phone the list becomes one row per source.
+
+The status words, worst first:
+
+| Word | Meaning |
+| --- | --- |
+| **Error** | The last poll failed, or the source cannot be read (its key is lost or refused, or the server is not Elasticsearch). The reason says which |
+| **Silent** | No recent events: the source may have stopped sending |
+| **Listening** | A push receiver that is running and has not received anything yet |
+| **Active** | The last poll succeeded, or events arrived in the last 24 hours |
+| **Ready** | A static source with nothing to poll |
+| **Idle** | Enabled, with no poll or event to report yet |
+| **Disabled** | Turned off |
+
+A warning finding (for example a poll window cut short) shows beside the word. **Last
+test** reads **Ready**, **N warnings**, **N problems**, **Incomplete** or **Not
+tested**, and **changed since** when the source's settings changed after that test.
+
+Select a source to open its page. The tabs are **Overview** (status, findings, the
+figures for the last 24 hours against the usual band, volume, polls, cases, the last
+test), **Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the
+newest 25 events in the last 24 hours), **Test**, **Configuration** and **History** (the
+source's audit rows and polls). A push receiver has no Feeds or Fields tab. The header
+offers **Test now**, **Open in Logs** and, under **More**, **Make primary**, **Turn
+off** and **Remove source**. **Configuration** edits the source in sections
+(Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the
+source and its key in one request; **Test changes** tests the unsaved settings first. If
+the source was changed elsewhere since you opened it, the save is refused (`409
+source_changed`) and nothing is overwritten.
 
 ## Source lifecycle
 
-The Sources page lets authorized operators create, update, enable, disable, and
-delete sources. A new enabled primary source unsets the previous primary. Only a
-pull/search connector can be primary; push receivers still participate fully in
-ingestion and cases. The Console offers Make primary only for a pull source, and says it
-worked only when the server confirms it. While Demo Mode is on, the Demo sources are
-read-only: a change to one is refused with `409 source_demo_readonly`.
+Authorised operators create, update, enable, disable, and delete sources. A new enabled
+primary source unsets the previous primary. Only a pull/search connector can be primary;
+push receivers still participate fully in ingestion and cases. The Console offers Make
+primary only for a pull source, and says it worked only when the server confirms it.
+While Demo Mode is on, the Demo sources are read-only: a change to one is refused with
+`409 source_demo_readonly`, and their **Configuration** is a read-only summary. A test of a
+real source, through the source page or the older one-shot connection test, is refused
+with `409 source_demo_active` until Demo Mode is off, so no real cluster is read while the
+Demo runs.
 
 Editing a source reconciles its background receiver set. Rotating a pull credential
-rebuilds that source's query client for the next operation.
+rebuilds that source's query client for the next operation. A key belongs to its own
+address: a source with its own URL never borrows the deployment's key.
 
-Deleting a source removes its runtime secret values and stops its receiver. It does
-not delete events from the upstream system. Review reset and retention behavior
-before treating source deletion as case-data deletion.
+Deleting a source removes its runtime secret values, its stored test report and stops
+its receiver. It does not delete events from the upstream system. Review reset and
+retention behaviour before treating source deletion as case-data deletion.
 
 ## Monitor coverage
 
-Use source health and coverage to answer:
+The source page's **Overview** answers:
 
 - Is the source enabled and configured?
-- Did its latest pull succeed?
-- When was its latest event seen?
-- Is the source unexpectedly silent?
-- What is its recent event rate?
+- Did its latest poll succeed, and how many failed in the last 24 hours?
+- When was its latest event seen, and how far behind is the feed?
+- Is the source unexpectedly silent, or below its usual hourly band?
+- How many events did it send in the last 24 hours, and how many cases did it open?
 - Are all feeds failing or only one?
 
-The per-source log view is bounded. Pull sources run a scoped read; push sources show
-a recent process-local live tail. Neither replaces the authoritative source archive.
+Every figure on the page has an explanation of how it was counted. The **Events** tab
+is bounded. Pull sources run a scoped read; push sources show a recent process-local
+live tail. Neither replaces the authoritative source archive.
 
 ## Agentic SOC 0.2 boundaries
 
-Operate one backend replica. Runtime-entered source secrets are memory-only. HTTP
+Operate one backend replica. Runtime-entered source secrets are memory-only: a source
+whose key was lost at a restart reads **Error** and asks for the key again. HTTP
 push has no durable receipt inbox before processing, and several receivers have
 transport-specific checkpoint or acknowledgment limits. Read the connector's
 boundary in the [support matrix](support-matrix.md).

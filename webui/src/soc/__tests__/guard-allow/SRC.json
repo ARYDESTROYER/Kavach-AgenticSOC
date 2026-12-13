@@ -1,16 +1,5 @@
 {
   "package": "SRC",
   "note": "Round 19 UIF ratchet: files the SRC package owns. SRC lowers each entry as it migrates and deletes it at 0.",
-  "entries": [
-    {
-      "rule": "arbitrary-text-size",
-      "file": "soc/components/ConnectorPicker.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/components/ConnectorPicker.tsx",
-      "max": 1
-    }
-  ]
+  "entries": []
 }

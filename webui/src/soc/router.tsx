@@ -179,6 +179,8 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
   dashboards: { board: navId },
   // `new` is reserved, so no runbook can carry it (SPEC §4.10.2).
   runbooks: { id: re(/^[a-z0-9][a-z0-9_-]{0,63}$/) },
+  // Round 19: a source's page and tab (sources SPEC 5.2; the page checks the tab word).
+  sources: { sourceId: navId, tab: navId },
   // Round 16 (SPEC §4.4 WP07): a release (`v`) and one of its highlights (`h`); the page
   // uses only values that name a release and a highlight it ships.
   whats_new: { v: navId, h: navId },
@@ -416,7 +418,7 @@ function replaceHash(hash: string): void {
  * page and changes only these replaces the history entry, so tab clicks never stack Back
  * steps: Back leaves the page.
  */
-const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'] };
+const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'] };
 
 /** True when `to` is `from` with only a {@link VIEW_KEYS} value changed, on `page`. */
 function changesOnlyView(page: PageId, from: string, to: string): boolean {

@@ -54,6 +54,9 @@ class SyslogReceiver(PayloadReceiver):
         self._transport: asyncio.BaseTransport | None = None
         self._server: asyncio.AbstractServer | None = None
         self._running = False
+        #: Round 19 S14: set by ``stop``; ``start`` waits on it so the supervisor does
+        #: not read a return as a stop and rebind the listener with backoff.
+        self._stopped: asyncio.Event | None = None
 
     @classmethod
     def manifest(cls) -> ConnectorManifest:
@@ -154,6 +157,32 @@ class SyslogReceiver(PayloadReceiver):
             )
         else:
             raise ValueError(f"unsupported syslog protocol: {protocol!r}")
+        # Round 19 S14: the listener is bound; stay "started" until stop(). A return
+        # from start() is read by the supervisor as a stop, which used to close the
+        # socket right after it bound and rebind it with backoff up to 60 s.
+        self._stopped = asyncio.Event()
+        try:
+            from ...engine import receiver_status
+
+            if self.connector_id:
+                receiver_status.mark_listening(self.connector_id, f"{protocol.upper()} {host}:{port}")
+        except Exception:  # noqa: BLE001 (status is advisory)
+            pass
+        await self._stopped.wait()
+
+    async def _emit_payload(self, payload: Any, prefs: Preferences, emit: EmitFn) -> int:
+        """Round 19 (R4): this process's listener-check datagram is dropped, never
+        emitted, and marked received; every other payload is parsed as before."""
+        try:
+            from ...engine import receiver_status
+
+            if receiver_status.is_check_datagram(payload):
+                if self.connector_id:
+                    receiver_status.note_check_seen(self.connector_id)
+                return 0
+        except Exception:  # noqa: BLE001
+            pass
+        return await super()._emit_payload(payload, prefs, emit)
 
     def _build_tls_context(self) -> ssl.SSLContext:
         """Build a fail-closed TLS 1.2+ server context from mounted PEM files.
@@ -203,6 +232,8 @@ class SyslogReceiver(PayloadReceiver):
 
     async def stop(self) -> None:
         self._running = False
+        if self._stopped is not None:
+            self._stopped.set()
         if self._transport is not None:
             self._transport.close()
             self._transport = None

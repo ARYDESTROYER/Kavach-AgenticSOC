@@ -3406,19 +3406,37 @@ class AppState:
     def es_client_for_source(self, src) -> tuple[BaseESClient, bool]:
         """Return (es_client, owned) honoring the source's per-source ES connection +
         TLS settings. `owned=True` means a fresh client the CALLER must close; `False`
-        means the shared global `self.es`. Falls back to the shared client when the
-        source has no connection overrides or a real client can't be built."""
-        merged = {**(src.config or {}), **self.secrets.source_secrets(src.id)}
-        overrides = _source_es_overrides(merged)
-        if not overrides:
+        means the shared global `self.es`.
+
+        Round 19 (SRC SPEC 4.1): the one resolver (:mod:`app.es.source_connection`)
+        decides the address and the key, so a key only goes to the address it was saved
+        for (S17), a key lost at restart is never replaced by another (S20), and a
+        source whose settings cannot be used is never silently read from the shared
+        cluster (S3, S16): it gets an :class:`UnbuildableLogClient` whose every read
+        raises with the reason, so the poller records Error and browse answers
+        ``source_unavailable``."""
+        from .es.client import UnbuildableLogClient
+        from .es.source_connection import resolve_source_connection
+
+        conn = resolve_source_connection(
+            deployment=self.secrets, saved=src,
+            saved_secrets=self.secrets.source_secrets(src.id),
+        )
+        if conn.problem is not None:
+            return UnbuildableLogClient(*conn.problem), True
+        if conn.kind == "deployment":
             return self.es, False
-        overrides["es_mgmt_api_key"] = None  # never point a global mgmt key at a source URL
         try:
             from .es.client import RealESClient
-            return RealESClient(self.secrets.model_copy(update=overrides)), True
+            return RealESClient(self.secrets.model_copy(update=conn.overrides)), True
         except Exception as exc:  # noqa: BLE001
-            logger.warning("per-source ES client build failed (%s); using shared client", exc)
-            return self.es, False
+            from .audit.changes import redact_text
+
+            reason, _removed = redact_text(str(exc))
+            logger.warning("per-source ES client build failed for %s (%s)", src.id, reason)
+            return UnbuildableLogClient(
+                "settings_unusable",
+                f"The connection settings cannot be used: {reason[:200]}."), True
 
     def _set_owned_log_client(self, client) -> None:
         prev = getattr(self, "_owned_log_client", None)
@@ -3549,6 +3567,13 @@ class AppState:
             self.poller._primary._event_funnel = self._route_event_feed
         except Exception as exc:  # noqa: BLE001
             logger.debug("re-attaching event-funnel hook after rebuild failed (%s)", exc)
+        # Round 19 (SRC SPEC 4.6): a source change re-checks keys that are due.
+        try:
+            from .engine import source_posture
+
+            source_posture.schedule(self)
+        except Exception as exc:  # noqa: BLE001 (advisory)
+            logger.debug("source key check after rebuild did not start (%s)", exc)
 
     def get_prefs(self) -> Preferences:
         return self.prefs
@@ -3699,6 +3724,14 @@ class AppState:
             self.poller.start()
             self._receivers_enabled = True
             await self._start_receivers()
+            # Round 19 (SRC SPEC 4.6): the saved sources' key check, 60 s after startup
+            # (single flight; at most once per source per six hours).
+            try:
+                from .engine import source_posture
+
+                source_posture.schedule(self, delay_s=source_posture.POSTURE_STARTUP_DELAY_S)
+            except Exception as exc:  # noqa: BLE001 (advisory)
+                logger.warning("Source key check did not start (%s); continuing", exc)
             # Round-4 Wave-4: start the gated background schedulers alongside the poller.
             # Each loop independently honours its feature gate; setup, demo, and the kill
             # switch gate all work, while PULL polling may be disabled for a push-only
@@ -3799,16 +3832,24 @@ class AppState:
         behavior permanently stopped the consumer. Restart the same configured
         receiver until reconciliation/shutdown cancels the task.
         """
+        from .engine import receiver_status
+
         delay = 1.0
         while self._receivers_enabled:
             try:
+                # Round 19 (SRC SPEC 4.5): the receiver's state for its source page and
+                # its test (running, listening, retrying with the redacted error, stopped).
+                receiver_status.mark_running(source_id)
                 await receiver.start(emit, self.prefs)
+                receiver_status.mark_stopped(source_id)
                 if not self._receivers_enabled:
                     return
                 logger.warning("Push receiver %s stopped; restarting", source_id)
             except asyncio.CancelledError:
+                receiver_status.mark_stopped(source_id)
                 raise
             except Exception as exc:  # noqa: BLE001 — supervised transport boundary
+                receiver_status.mark_retrying(source_id, exc)
                 logger.error(
                     "Push receiver %s failed; retrying in %.0fs: %s",
                     source_id,
@@ -4729,6 +4770,14 @@ class AppState:
         except Exception:  # noqa: BLE001
             pass
         self._receivers_enabled = False
+        # Round 19 (SRC SPEC 4.6): the key check refresher stops with the server, before
+        # its loop closes, so no pending check outlives the loop it runs on.
+        try:
+            from .engine import source_posture
+
+            await source_posture.stop(self)
+        except Exception:  # noqa: BLE001
+            pass
         await self._stop_receivers()
         try:
             # Round 19 (EVR, C05): save the event activity references still buffered.

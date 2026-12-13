@@ -207,11 +207,15 @@ for topology, production ingress, and provider options.
 
 1. Open **Sources**, choose **Add source**, and select a connector.
 2. For a pull source, use a credential limited to read and metadata access on one
-   test index or feed. Never use a superuser or service-system account.
-3. Set a narrow data scope and map the source fields.
-4. Use **Test connection** where the connector supports it, then save. Once the source
-   is saved, you can paste a representative non-sensitive record into **Paste a sample
-   record (optional)** and select **Suggest mappings**; the sample is not persisted.
+   test index or feed. Never use a superuser or service-system account: Agentic SOC
+   refuses a key with more access than it allows.
+3. Select **Test connection**. The test checks the connection, the key's identity and
+   privileges, the indices and fields, the data and samples, and what the next poll
+   would read, and says what to do about anything that fails.
+4. Choose a role for the feed (the suggested role is selected), map the source fields
+   (each choice shows how often the field is set and a sample value), then save.
+   **Field mapping** also offers **Suggest from a sample record**, which fills empty
+   mappings from a pasted record; the sample is not persisted.
 5. Send or expose one synthetic alert and confirm its timestamp, rule, severity,
    entities, source identity, and raw provenance in **Logs** and **Cases**.
 6. Widen the scope only after the normalized record and resulting case are correct.
