@@ -94,6 +94,51 @@ Screenshots are under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX
     only; a static import put the time module and `soc/appearance.ts` in the entry chunk (321,661 B). Opening the
     dropdown starts the import beside the inbox read, and each row's time sits in its own `Suspense`.
 
+## Review fixes (the fix round after the two reviews)
+
+Two independent reviews reported 21 findings (UIX-R1 to R9 and UIX-R-1 to R-12). Each was reproduced or confirmed
+in the code; every fix has a test that fails without it.
+
+| Finding | Outcome | Where |
+|---|---|---|
+| R1 | Fixed. The bell's `TimeText` loads through `retryingLoader` and falls back to no time when the chunk cannot load, so the shell never unmounts | `NotificationBell.tsx`, `NotificationBell.lazy.round19.test.tsx` |
+| R2 | Fixed. The release popover is bounded to the space Radix measures and scrolls inside | `AppShell.tsx`, `release-badge.test.tsx` |
+| R3, R-2 | Fixed: Agent health holds a titled panel of its settled height while its first reads are out (never for a viewer who reads neither), the auto-close review's first load holds about its settled body, Roles holds the six built-in rows' height, the Role-based access caption and the "Checking" status hold their settled geometry. Audit at scale mounts a long set in steps (100 rows in the route's commit, 100 a frame after). Re-measured (`MEASURE.md`, "Review fix round"): CLS 0.002 on Agent effectiveness and 0.000 on Roles; Audit at scale's longest task 77 to 89 ms (was 176 to 226). The Cases and Knowledge route figures and the scale column's cold loads stay over budget under the shared load (see "Still open") | `HealthDiagnostics.tsx`, `health-diagnostics-state.ts` (`reads`), `effectiveness/AutoCloseReviewModule.tsx`, `Roles.tsx`, `RbacSwitchPanel.tsx`, `audit/AuditTable.tsx` |
+| R4, R-7 | Fixed. The three Standup "Show all" disclosures have a trailing chevron that turns over when open (`motion-safe:transition-transform`); the shift strip takes `useStripDensity()` | `Standup.tsx`, `standup-report.test.tsx` |
+| R5 | Fixed (tests only): Approvals asks the navigation count to refresh after one approve, one reject and a successful bulk run, never after a bulk run that wholly failed; What's new's Area control keeps one weight | `Approvals.navcounts.round19.test.tsx`, `WhatsNew.test.tsx` |
+| R6 | Not reproduced: the 110 Vitest files that touch the changed pages passed together twice under a load average of 2 to 4, the analytics suites passed in a mixed batch twice, and the fix round's final batch (the package's specs and its page directories) passed once more. No module cycle reaches `soc/prefs.tsx` (checked with an import walk); see "Still open" | (none) |
+| R7 | Kept, for INT: the router's `navTime` line is byte-identical to EVT's, so the merge resolves it; DataTable's sentence-case loading label adds `inSentence`, and no other Round 19 branch asserts a capitalised "Loading <Title>" (checked on `r19/trial`, `r19/src`, `r19/evt` and `r19/evr`); the RouteMotion change is a comment describing the enter-only route | (records) |
+| R8, R-11 | Not fixed in UIX: the open Radix `Select` reads `aria-hidden-focus` everywhere in the Console; the remedy is in the shared `ui/select.tsx` (a UIF file). Recorded as a known limitation against acceptance 7.4 item 3 and an INT request | (records) |
+| R9, R-6 | Fixed. The empty press says "Enter an IP address to investigate.", "Enter a username to investigate." or "Enter a host name to investigate." | `Investigate.tsx`, the two Investigate tests |
+| R-1 | Fixed (option a). A calendar range in the rule sheet is resolved in the viewer's zone, as on the Audit log, and sent as its instants; the sheet names it by its own word ("Yesterday") beside the picker's zone line | `RuleSheet.tsx`, `RuleSheet.window.round19.test.tsx`, `RuleSheet.window.tz.test.ts` |
+| R-3 | Fixed. A failed first load shows no count in the Cases header (never "0 cases · all time") | `Cases.tsx`, `Cases.status.round19.test.tsx` |
+| R-4 | Fixed. "By category" draws its groups as sections of the one Notifications panel, so the Group select stays mounted and keeps focus; after Mark read or Dismiss focus goes to the same row's first action, else the next row's, never the page body | `Inbox.tsx`, `Inbox.render.test.tsx` |
+| R-5 | Fixed. Either answer to the Audit zone Callout moves focus to the Time column's menu (it names the zone now in force), else to the search | `Audit.tsx`, `audit/AuditTable.tsx`, `Audit.range.round19.test.tsx` |
+| R-8 | Fixed for Team: its menu is two columns, the rolling ranges as Quick ranges and Today and Yesterday as Calendar ranges, as on the Audit log, so it lists plain words only; a calendar pick still sends the server's day token. The hint itself is `TimeRangePicker`'s own (a UIF file, outside D43's one granted edit): Entity investigation's single-column Lookback menu still shows it, as every single-column picker did before this round. An INT request | `TeamActivity.tsx`, `team/team-format.ts`, `team-range.round19.test.tsx` |
+| R-9 | Fixed. The Team activity page quotes "Demo mode: Showing Demo work."; the knowledge corpus is regenerated | `docs/analyst/team-activity.md` |
+| R-10 | Fixed. Under reduced motion the routed page starts from a `still` variant with no offset, so even its first frame is at identity; the measurement samples from the frame of the hash change and requires identity on every sample of the route wrapper | `motion/PageTransition.tsx`, `motion/variants.ts`, `measure-smoothness.mjs` |
+| R-12 | Fixed. The Demo inbox's "Demo mode is on" line carries the enable instant and lists first; the case items keep their earlier times | `engine/demo_inbox.py`, `test_round19_demo_inbox.py` |
+
+Deviations this round adds, with reasons:
+
+13. **The Investigate empty press words each type** ("an IP address", "a username", "a host name") instead of SPEC
+    5.8's "Enter a {type} value to investigate.", which read "a ip value".
+14. **The rule sheet resolves calendar ranges in the viewer's zone** (replaces deviation 7 and SPEC 5.13's server
+    period token): the same word now means the same window on the rule sheet and the Audit log, under the zone the
+    picker names. The latest alerts still read the window the summary resolved.
+15. **The Demo inbox's system line is item 1 at age 0, built last** (SPEC 4.4 had it oldest at 1 day 3 hours): it
+    says Demo mode was just turned on, so it reads "just now" and lists first. Ids are unchanged.
+16. **Inbox "By category" is one panel with a section per category** (it was one panel per category): the panel and
+    its title row with the view controls are the same element in both groupings.
+17. **`useHealthDiagnosticsData` returns `reads`** (additive), so the panel holds its place only for a viewer who
+    will be shown it.
+18. **Team's range menu has two columns** (SPEC 5.6 had the four `TEAM_RANGES` as one column): Last 7 days and Last
+    30 days as Quick ranges, Today and Yesterday as Calendar ranges (`TEAM_QUICK_RANGES`, `TEAM_CALENDAR_RANGES`),
+    so the menu never prints date math (UIX-R-8).
+19. **The audit table mounts a long set in steps** (`AUDIT_ROW_STEP`, 100 rows a frame): a keyboard move to a row
+    not mounted yet (End in the first few frames of a 500-row page) sets the tab stop there without moving focus; a
+    Load more page mounts at once, so J past the last row lands on a row that exists.
+
 ## Gates (part 2, on the final tree)
 
 - Entry chunk, built stamped as CI builds it: **315,439 B** (part 1: 314,907 B; base 318,103 B, budget 318,986 B);
@@ -104,6 +149,30 @@ Screenshots are under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX
 - axe on the 23 UIX pages and the overlays, both themes: 0, except the open "Group" select (see `MEASURE.md`,
   "Part 2 (UIX P1): axe"); keyboard and focus, 8 of 8.
 
+## Gates (the fix round, on the final tree)
+
+Measured 2026-12-13 on 4 CPUs shared with other agents (load average 1 to 9 over the session).
+
+- Entry chunk, built stamped as CI builds it (`981a2ce9`): **315,582 B** (part 2: 315,439 B; base 318,103 B, UIX
+  allocation 250 B, budget 318,986 B); `bundle-first-paint` 33 of 33 with `REQUIRE_DIST_BUILD=1`. The 143 B are
+  the bell's `retryingLoader` fallback (UIX-R1).
+- Vitest: every spec the package added or touched plus its page directories (`pages/__tests__`, `pages/team`,
+  `pages/effectiveness`, `components/audit`, `components/motion`, `dashboard` and the page suites under
+  `soc/__tests__`): 225 files, 2,596 passed, under a load average of 3.4 to 9.0. Each review fix's test fails with
+  the fix reverted (21 Vitest tests in 15 files, the Team range test and 7 backend tests).
+- Backend: the 24 test files that cover the package's backend changes (the five `test_round19_*` files, the
+  knowledge, audit catalog, Demo, chat, RAG and runbook suites that import them): 1,068 passed. Ruff fatal set clean.
+- `tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), `npm run gates` (37 tokens, contrast on 270 axes, CVD,
+  365 login composites), `npm run check:types` (no drift), `check_docs.py` (91 pages), the knowledge corpus current
+  (1,188 chunks).
+- The seeded Demo flows (backend 18575, Console 15575, a `vite preview` of the stamped build): each fix checked live
+  in both themes (the 1366x768 release popover scrolls inside; a 404 on the time chunk leaves the bell's rows; the
+  failed Cases load shows no count; the Audit Callout answer focuses the Time menu; the rule sheet's Yesterday sends
+  the viewer's day; Team's menu shows no date math; the Investigate empty press reads "Enter an IP address to
+  investigate."; the Inbox Group select keeps focus across a grouping change). The smoothness run and its reading
+  are in `MEASURE.md`, "Review fix round". Screenshots: `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX-final/`
+  (light and dark, 1440 and 390, 78 files).
+
 ## Still open (for INT, REC or a later round)
 
 - The Overview phone strip hides tiles five and six with CSS below 640px; the disclosure is not remembered (SPEC).
@@ -113,5 +182,19 @@ Screenshots are under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX
 - An open Radix `Select` (the Approvals and Inbox "Group", and every other select in the Console) reads
   `aria-hidden-focus` in axe while its list is open: the shell is `aria-hidden` behind a modal listbox with focus
   trapped, and axe detects dialogs, not listboxes, as modal. The remedy is in the shared `ui/select.tsx` (not a UIX
-  file); see `MEASURE.md`, "Part 2 (UIX P1): axe".
+  file; for example `inert` on the hidden shell while a list is open); see `MEASURE.md`, "Part 2 (UIX P1): axe".
+  Acceptance 7.4 item 3 ("the Approvals queue with Group open" at 0) is not met until INT applies it (UIX-R8,
+  UIX-R-11).
 - Calendar ranges on the `window_hours` pages need the window grammar on those endpoints first (SPEC 11).
+- A single-column range menu (Entity investigation's Lookback, and every single-column picker before this round)
+  prints the date math beside each word (`now-24h`). Hiding it, or showing it only where a page opts in (Logs), is a
+  `TimeRangePicker` change (UIF's file), for INT (UIX-R-8; Team is fixed by its two-column menu).
+- The smoothness budgets still over the line under the shared load (`MEASURE.md`, "Review fix round"): Cases route
+  header (118 to 158 ms against 100), route ready (235 ms light) and INP (120 to 176 ms against 120); Knowledge route
+  header (96 to 138 ms) and cold ready; the Overview cold load; Audit's INP at scale (120 to 128 ms); and the scale
+  column's cold loads (413 to 741 ms), whose 2,000-case and 500-row answers the generator serves inside the measured
+  load. INT re-measures on an idle machine.
+- `DataTable`'s sentence-case loading label (`inSentence`) is a UIF file edited by UIX, and `router.tsx`'s `navTime`
+  line is the one D42 grants to EVT (byte-identical in both branches): INT signs off both (UIX-R7).
+- UIX-R6 (the analytics suites flaking once with "useOptionalPrefs is not a function") was not reproduced in four
+  batch runs; if it returns in CI, mock `@/soc/appearance` in `analytics-consolidation.test.tsx`.

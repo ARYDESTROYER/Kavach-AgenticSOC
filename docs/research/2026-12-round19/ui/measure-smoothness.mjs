@@ -374,12 +374,15 @@ async function installScale(context, args) {
 }
 
 async function setTheme(page, theme) {
-  await page.evaluate(async (t) => {
+  const status = await page.evaluate(async (t) => {
     const csrf = document.cookie.split('; ').find((c) => /csrf/i.test(c.split('=')[0]));
     const headers = { 'Content-Type': 'application/json' };
     if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf.split('=').slice(1).join('='));
-    await fetch('/api/prefs/user', { method: 'PUT', credentials: 'include', headers, body: JSON.stringify({ theme_mode: t }) });
+    const res = await fetch('/api/prefs/user', { method: 'PUT', credentials: 'include', headers, body: JSON.stringify({ theme_mode: t }) });
+    return res.status;
   }, theme);
+  // A theme column measured under the wrong theme would be silently mislabelled.
+  if (status < 200 || status >= 300) throw new Error(`setting the ${theme} theme failed (HTTP ${status})`);
 }
 
 /** Close the What's new welcome with "Got it" (which records it as seen), else Escape. */
@@ -408,7 +411,9 @@ async function signIn(page, args) {
     await pass.waitFor({ timeout: 15_000 });
     await pass.fill(args.password);
     await pass.press('Enter');
-    await shell.waitFor({ timeout: 60_000 });
+    // The sign-in page has its own `main h1`: wait for the shell's release chip, which only
+    // a signed-in Console draws, so the theme write that follows is authenticated.
+    await page.getByTestId('release-badge').waitFor({ timeout: 60_000 });
   }
   await page.waitForTimeout(800);
   await dismissWelcome(page);
