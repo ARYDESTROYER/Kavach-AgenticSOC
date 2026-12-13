@@ -85,7 +85,7 @@ One query language serves Logs today and hunting later. It is close to KQL.
 | `process.name:*` | events that have the field at all |
 | `failed` or `"failed password"` | free text over the message fields |
 
-`AND`, `OR` and `NOT` are written in capitals; a lowercase `and`, `or` or `not` is
+`AND`, `OR` and `NOT` are written in upper case; a lowercase `and`, `or` or `not` is
 searched as a word, and the bar says so. `NOT` binds tightest, then `AND`, then `OR`;
 writing two conditions side by side means `AND`. Use brackets to group.
 
