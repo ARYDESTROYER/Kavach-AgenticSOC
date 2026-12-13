@@ -1,0 +1,621 @@
+{
+  "status": 200,
+  "body": {
+    "rows": [
+      {
+        "id": "demo-es-4655",
+        "index": "logs-demo-ecs-events-2026.12.10",
+        "ts": "2026-12-10T02:29:54.630000+00:00",
+        "ts_ms": 1796869794630,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "low",
+        "severity": 13.0,
+        "rule": "vpn",
+        "source_ip": "192.0.2.150",
+        "dest_ip": "10.41.0.10",
+        "dest_port": 443,
+        "user": "gh.ivanova",
+        "host": "srv-vpn02",
+        "action": "logon-failed",
+        "outcome": "failure",
+        "message": "VPN sign-in failed for gh.ivanova from 192.0.2.150",
+        "matched_as": [
+          "Source"
+        ]
+      },
+      {
+        "id": "demo-es-4654",
+        "index": "logs-demo-ecs-events-2026.12.10",
+        "ts": "2026-12-10T02:29:47.464000+00:00",
+        "ts_ms": 1796869787464,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "low",
+        "severity": 15.0,
+        "rule": "vpn",
+        "source_ip": "192.0.2.150",
+        "dest_ip": "10.41.0.10",
+        "dest_port": 443,
+        "user": "ef.jensen",
+        "host": "srv-vpn02",
+        "action": "logon-failed",
+        "outcome": "failure",
+        "message": "VPN sign-in failed for ef.jensen from 192.0.2.150",
+        "matched_as": [
+          "Source"
+        ]
+      },
+      {
+        "id": "demo-es-4653",
+        "index": "logs-demo-ecs-events-2026.12.10",
+        "ts": "2026-12-10T02:29:42.725000+00:00",
+        "ts_ms": 1796869782725,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "low",
+        "severity": 16.0,
+        "rule": "vpn",
+        "source_ip": "192.0.2.150",
+        "dest_ip": "10.41.0.10",
+        "dest_port": 443,
+        "user": "cd.ahmed",
+        "host": "srv-vpn02",
+        "action": "logon-failed",
+        "outcome": "failure",
+        "message": "VPN sign-in failed for cd.ahmed from 192.0.2.150",
+        "matched_as": [
+          "Source"
+        ]
+      },
+      {
+        "id": "demo-es-4652",
+        "index": "logs-demo-ecs-events-2026.12.10",
+        "ts": "2026-12-10T02:29:35.624000+00:00",
+        "ts_ms": 1796869775624,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "low",
+        "severity": 15.0,
+        "rule": "vpn",
+        "source_ip": "192.0.2.150",
+        "dest_ip": "10.41.0.10",
+        "dest_port": 443,
+        "user": "ab.reyes",
+        "host": "srv-vpn02",
+        "action": "logon-failed",
+        "outcome": "failure",
+        "message": "VPN sign-in failed for ab.reyes from 192.0.2.150",
+        "matched_as": [
+          "Source"
+        ]
+      },
+      {
+        "id": "demo-es-4651",
+        "index": "logs-demo-ecs-events-2026.12.10",
+        "ts": "2026-12-10T02:29:27.252000+00:00",
+        "ts_ms": 1796869767252,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "low",
+        "severity": 16.0,
+        "rule": "vpn",
+        "source_ip": "192.0.2.150",
+        "dest_ip": "10.41.0.10",
+        "dest_port": 443,
+        "user": "x.martin",
+        "host": "srv-vpn02",
+        "action": "logon-failed",
+        "outcome": "failure",
+        "message": "VPN sign-in failed for x.martin from 192.0.2.150",
+        "matched_as": [
+          "Source"
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "ok": true,
+        "error": null,
+        "mode": "native",
+        "has_feeds": true,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 5,
+        "total": {
+          "count": 180,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 324,
+        "warnings": [],
+        "kql": "((source.ip : \"192.0.2.150\" or destination.ip : \"192.0.2.150\" or client.ip : \"192.0.2.150\" or server.ip : \"192.0.2.150\" or host.ip : \"192.0.2.150\" or related.ip : \"192.0.2.150\")) and event.outcome : \"failure\"",
+        "dsl": {
+          "size": 5,
+          "sort": [
+            {
+              "@timestamp": {
+                "order": "desc"
+              }
+            }
+          ],
+          "query": {
+            "bool": {
+              "filter": [
+                {
+                  "range": {
+                    "@timestamp": {
+                      "gte": 1795921440110,
+                      "lte": 1797131040110,
+                      "format": "epoch_millis"
+                    }
+                  }
+                },
+                {
+                  "bool": {
+                    "filter": [
+                      {
+                        "bool": {
+                          "should": [
+                            {
+                              "term": {
+                                "source.ip": "192.0.2.150"
+                              }
+                            },
+                            {
+                              "term": {
+                                "destination.ip": "192.0.2.150"
+                              }
+                            },
+                            {
+                              "term": {
+                                "client.ip": "192.0.2.150"
+                              }
+                            },
+                            {
+                              "term": {
+                                "server.ip": "192.0.2.150"
+                              }
+                            },
+                            {
+                              "term": {
+                                "host.ip": "192.0.2.150"
+                              }
+                            },
+                            {
+                              "term": {
+                                "related.ip": "192.0.2.150"
+                              }
+                            }
+                          ],
+                          "minimum_should_match": 1
+                        }
+                      },
+                      {
+                        "term": {
+                          "event.outcome": "failure"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "_source": {
+            "includes": [
+              "@timestamp",
+              "source.ip",
+              "user.name",
+              "host.name",
+              "event.module",
+              "rule.name",
+              "event.severity",
+              "message",
+              "description",
+              "full_log",
+              "event.original",
+              "log.message",
+              "event.action",
+              "rule.description",
+              "destination.ip",
+              "destination.port",
+              "event.outcome",
+              "rule.id",
+              "client.ip",
+              "server.ip",
+              "host.ip",
+              "related.ip",
+              "src_ip",
+              "srcip",
+              "src",
+              "data.srcip",
+              "src_endpoint.ip",
+              "ipAddress",
+              "dest_ip",
+              "dst_ip",
+              "dstip",
+              "dst",
+              "data.dstip",
+              "dst_endpoint.ip"
+            ]
+          },
+          "track_total_hits": 10000,
+          "timeout": "7500ms"
+        }
+      },
+      {
+        "source_id": "demo-splunk",
+        "source_name": "Splunk Enterprise Security (HEC)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 143,
+        "warnings": [
+          {
+            "code": "field_absent",
+            "message": "\"event.outcome\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+            "start": 20,
+            "end": 33,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          },
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 143,
+        "warnings": [
+          {
+            "code": "field_absent",
+            "message": "\"event.outcome\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+            "start": 20,
+            "end": 33,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          },
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-wazuh",
+        "source_name": "Wazuh Manager (endpoint telemetry)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 143,
+        "warnings": [
+          {
+            "code": "field_absent",
+            "message": "\"event.outcome\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+            "start": 20,
+            "end": 33,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          },
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-syslog",
+        "source_name": "Network & Linux (RFC 5424 Syslog)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 143,
+        "warnings": [
+          {
+            "code": "field_absent",
+            "message": "\"event.outcome\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+            "start": 20,
+            "end": 33,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          },
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-entra-id",
+        "source_name": "Microsoft Entra ID / Active Directory",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 143,
+        "warnings": [
+          {
+            "code": "field_absent",
+            "message": "\"event.outcome\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+            "start": 20,
+            "end": 33,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          },
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      }
+    ],
+    "total": {
+      "count": 180,
+      "relation": "eq"
+    },
+    "first": 1,
+    "last": 5,
+    "more": true,
+    "cursor": "eyJkIjoiZGVtb3J1bi04MTRkZDRlZTJkNWI0NTJiOGVlODBjZWYxZDU2OGU1OCIsImlhdCI6MTc5NzEzMTA0MCwibiI6NSwibnciOjE3OTcxMzEwNDAxMTAsInAiOnsiZGVtby1lbGFzdGljIjp7ImIiOjE3OTY4Njk3NjcyNTIsImQiOmZhbHNlLCJrIjpbImxvZ3MtZGVtby1lY3MtZXZlbnRzLTIwMjYuMTIuMTBcdTAwMWZkZW1vLWVzLTQ2NTEiXSwieCI6ZmFsc2V9fSwicWgiOiJjMGYyYjk5ZjMwYTYwNTIyNjZhMDIwMGE2OWI2ZjJlOTNkZTRlOTljODE5MjcwNWUzN2JmMmM1ODc4ODg5OWE4IiwicyI6ImRlc2MiLCJzcmMiOlsiZGVtby1lbGFzdGljIiwiZGVtby1zcGx1bmsiLCJkZW1vLXFyYWRhciIsImRlbW8td2F6dWgiLCJkZW1vLXN5c2xvZyIsImRlbW8tZW50cmEtaWQiXSwic3ViIjoiYzFjMjI0YjAzY2Q5YmM3YjZhODZkNzdmNWRhY2U0MDE5MTc2NmM0ODVjZDU1ZGM0OGNhZjlhYzg3MzMzNWQ2ZiIsInQiOjE4MCwidHIiOiJlcSIsInYiOjEsInciOlsxNzk1OTIxNDQwMTEwLDE3OTcxMzEwNDAxMTBdfQ.ral0pL3-E-PBKnjq66XuX36RTRD4IiR3OaJb79oMZsE",
+    "position_approximate": false,
+    "newer": null,
+    "window": {
+      "from_ms": 1795921440110,
+      "to_ms": 1797131040110,
+      "from_iso": "2026-11-29T03:04:00.110Z",
+      "to_iso": "2026-12-13T03:04:00.110Z",
+      "now_ms": 1797131040110
+    },
+    "query": {
+      "q": "@ip:192.0.2.150 AND event.outcome:failure",
+      "ok": true,
+      "normalised": "@ip:192.0.2.150 AND event.outcome:failure",
+      "issues": [
+        {
+          "code": "field_absent",
+          "message": "\"event.outcome\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+          "start": 20,
+          "end": 33,
+          "severity": "warning",
+          "source_ids": [
+            "demo-splunk",
+            "demo-qradar",
+            "demo-wazuh",
+            "demo-syslog",
+            "demo-entra-id"
+          ],
+          "suggestions": []
+        },
+        {
+          "code": "python_match",
+          "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+          "start": 0,
+          "end": 0,
+          "severity": "warning",
+          "source_ids": [
+            "demo-splunk",
+            "demo-qradar",
+            "demo-wazuh",
+            "demo-syslog",
+            "demo-entra-id"
+          ],
+          "suggestions": []
+        }
+      ],
+      "tokens": [
+        {
+          "start": 0,
+          "end": 3,
+          "kind": "keyword"
+        },
+        {
+          "start": 4,
+          "end": 15,
+          "kind": "value"
+        },
+        {
+          "start": 16,
+          "end": 19,
+          "kind": "operator"
+        },
+        {
+          "start": 20,
+          "end": 33,
+          "kind": "field"
+        },
+        {
+          "start": 34,
+          "end": 41,
+          "kind": "value"
+        }
+      ],
+      "entity": {
+        "kind": "ip",
+        "value": "192.0.2.150",
+        "role": "any",
+        "start": 0,
+        "end": 15
+      },
+      "fields": [
+        "event.outcome"
+      ],
+      "top_or": false,
+      "conjuncts": [
+        {
+          "start": 0,
+          "end": 15,
+          "negated": false,
+          "field": "@ip",
+          "value": "192.0.2.150"
+        },
+        {
+          "start": 20,
+          "end": 41,
+          "negated": false,
+          "field": "event.outcome",
+          "value": "failure"
+        }
+      ]
+    },
+    "partial": false
+  }
+}

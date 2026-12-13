@@ -1,0 +1,336 @@
+{
+  "status": 200,
+  "body": {
+    "rows": [
+      {
+        "id": "demo-es-4404",
+        "index": "logs-demo-ecs-events-2026.12.12",
+        "ts": "2026-12-12T21:02:20.767000+00:00",
+        "ts_ms": 1797109340767,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "info",
+        "severity": 5.0,
+        "rule": "windows",
+        "source_ip": "10.40.1.52",
+        "dest_ip": "10.41.0.20",
+        "dest_port": 88,
+        "user": "h.kim",
+        "host": "ws-0152",
+        "action": "logged-in",
+        "outcome": "success",
+        "message": "h.kim signed in on ws-0152"
+      },
+      {
+        "id": "demo-es-4403",
+        "index": "logs-demo-ecs-events-2026.12.12",
+        "ts": "2026-12-12T20:59:06.323000+00:00",
+        "ts_ms": 1797109146323,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "info",
+        "severity": 5.0,
+        "rule": "firewall",
+        "source_ip": "10.40.1.7",
+        "dest_ip": "203.0.113.119",
+        "dest_port": 443,
+        "action": "allow",
+        "outcome": "success",
+        "message": "Allowed 10.40.1.7 to 203.0.113.119:443"
+      },
+      {
+        "id": "demo-es-4402",
+        "index": "logs-demo-ecs-events-2026.12.12",
+        "ts": "2026-12-12T20:50:56.550000+00:00",
+        "ts_ms": 1797108656550,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "info",
+        "severity": 4.0,
+        "rule": "windows",
+        "source_ip": "10.40.1.55",
+        "dest_ip": "10.41.0.20",
+        "dest_port": 88,
+        "user": "o.lindqvist",
+        "host": "ws-0155",
+        "action": "logged-in",
+        "outcome": "success",
+        "message": "o.lindqvist signed in on ws-0155"
+      },
+      {
+        "id": "demo-es-4401",
+        "index": "logs-demo-ecs-events-2026.12.12",
+        "ts": "2026-12-12T20:48:38.428000+00:00",
+        "ts_ms": 1797108518428,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "info",
+        "severity": 4.0,
+        "rule": "dns",
+        "source_ip": "10.40.1.44",
+        "dest_ip": "10.41.0.53",
+        "dest_port": 53,
+        "host": "ws-0144",
+        "action": "dns_query",
+        "outcome": "success",
+        "message": "DNS A query for pkg.corp.example answered"
+      },
+      {
+        "id": "demo-es-4400",
+        "index": "logs-demo-ecs-events-2026.12.12",
+        "ts": "2026-12-12T20:40:40.228000+00:00",
+        "ts_ms": 1797108040228,
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "role": "events",
+        "feed_id": "ecs-logs",
+        "feed_label": "ECS event logs",
+        "level": "info",
+        "severity": 6.0,
+        "rule": "endpoint",
+        "source_ip": "10.40.1.55",
+        "user": "o.lindqvist",
+        "host": "srv-file02",
+        "action": "access",
+        "outcome": "success",
+        "message": "o.lindqvist opened budget-2027.xlsx on srv-file02"
+      }
+    ],
+    "sources": [
+      {
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "ok": true,
+        "error": null,
+        "mode": "native",
+        "has_feeds": true,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 200,
+        "total": {
+          "count": 232,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 56,
+        "warnings": [],
+        "kql": "*",
+        "dsl": {
+          "size": 200,
+          "sort": [
+            {
+              "@timestamp": {
+                "order": "desc"
+              }
+            }
+          ],
+          "query": {
+            "bool": {
+              "filter": [
+                {
+                  "range": {
+                    "@timestamp": {
+                      "gte": 1797044640110,
+                      "lte": 1797131040110,
+                      "format": "epoch_millis"
+                    }
+                  }
+                },
+                {
+                  "range": {
+                    "@timestamp": {
+                      "lt": 1797109750614,
+                      "format": "epoch_millis"
+                    }
+                  }
+                }
+              ],
+              "must_not": [
+                {
+                  "bool": {
+                    "filter": [
+                      {
+                        "term": {
+                          "_index": "logs-demo-ecs-events-2026.12.12"
+                        }
+                      },
+                      {
+                        "ids": {
+                          "values": [
+                            "demo-es-4405"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "_source": {
+            "includes": [
+              "@timestamp",
+              "source.ip",
+              "user.name",
+              "host.name",
+              "event.module",
+              "rule.name",
+              "event.severity",
+              "message",
+              "description",
+              "full_log",
+              "event.original",
+              "log.message",
+              "event.action",
+              "rule.description",
+              "destination.ip",
+              "destination.port",
+              "event.outcome",
+              "rule.id"
+            ]
+          },
+          "track_total_hits": 10000,
+          "timeout": "7500ms"
+        }
+      },
+      {
+        "source_id": "demo-splunk",
+        "source_name": "Splunk Enterprise Security (HEC)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 11,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 11,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-wazuh",
+        "source_name": "Wazuh Manager (endpoint telemetry)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 3,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 56,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-syslog",
+        "source_name": "Network & Linux (RFC 5424 Syslog)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 11,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-entra-id",
+        "source_name": "Microsoft Entra ID / Active Directory",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 11,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      }
+    ],
+    "total": {
+      "count": 435,
+      "relation": "eq"
+    },
+    "first": 201,
+    "last": 400,
+    "more": true,
+    "cursor": "eyJkIjoiZGVtb3J1bi04MTRkZDRlZTJkNWI0NTJiOGVlODBjZWYxZDU2OGU1OCIsImlhdCI6MTc5NzEzMTA0MCwibiI6NDAwLCJudyI6MTc5NzEzMTA0MDExMCwicCI6eyJkZW1vLWVsYXN0aWMiOnsiYiI6MTc5NzA1NDMyNzM2NSwiZCI6ZmFsc2UsImsiOlsibG9ncy1kZW1vLWVjcy1ldmVudHMtMjAyNi4xMi4xMlx1MDAxZmRlbW8tZXMtNDIyMSJdLCJ4IjpmYWxzZX0sImRlbW8tZW50cmEtaWQiOnsiYiI6MTc5NzEzMDkxMzc1OCwiZCI6dHJ1ZSwiayI6WyJkZW1vLWVudHJhLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0xNC0wIiwiZGVtby1lbnRyYS1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMTktMCIsImRlbW8tZW50cmEtbmF0aXZlXHUwMDFmZGVtby10dW5lLTI0LTAiLCJkZW1vLWVudHJhLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0yOS0wIiwiZGVtby1lbnRyYS1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtNC0wIiwiZGVtby1lbnRyYS1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtOS0wIl0sIngiOmZhbHNlfSwiZGVtby1xcmFkYXIiOnsiYiI6MTc5NzEyNzE4MjQ2NywiZCI6dHJ1ZSwiayI6WyJkZW1vLXFyYWRhci1uYXRpdmVcdTAwMWZkZW1vLWhpc3QtMS0wIl0sIngiOmZhbHNlfSwiZGVtby1zcGx1bmsiOnsiYiI6MTc5NzEwOTc1ODE1NiwiZCI6dHJ1ZSwiayI6WyJkZW1vLXNwbHVuay1uYXRpdmVcdTAwMWZkZW1vLWhpc3QtMC0wIl0sIngiOmZhbHNlfSwiZGVtby1zeXNsb2ciOnsiYiI6MTc5NzEzMDkxMzc1OCwiZCI6dHJ1ZSwiayI6WyJkZW1vLXN5c2xvZy1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMTMtMCIsImRlbW8tc3lzbG9nLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0xOC0wIiwiZGVtby1zeXNsb2ctbmF0aXZlXHUwMDFmZGVtby10dW5lLTIzLTAiLCJkZW1vLXN5c2xvZy1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMjgtMCIsImRlbW8tc3lzbG9nLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0zLTAiLCJkZW1vLXN5c2xvZy1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtOC0wIl0sIngiOmZhbHNlfSwiZGVtby13YXp1aCI6eyJiIjoxNzk3MTMwOTEzNzU4LCJkIjpmYWxzZSwiayI6WyJkZW1vLXdhenVoLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0xMi0wIiwiZGVtby13YXp1aC1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMTctMCIsImRlbW8td2F6dWgtbmF0aXZlXHUwMDFmZGVtby10dW5lLTItMCIsImRlbW8td2F6dWgtbmF0aXZlXHUwMDFmZGVtby10dW5lLTIyLTAiLCJkZW1vLXdhenVoLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0yNy0wIiwiZGVtby13YXp1aC1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtNy0wIl0sIngiOmZhbHNlfX0sInFoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsInMiOiJkZXNjIiwic3JjIjpbImRlbW8tZWxhc3RpYyIsImRlbW8tc3BsdW5rIiwiZGVtby1xcmFkYXIiLCJkZW1vLXdhenVoIiwiZGVtby1zeXNsb2ciLCJkZW1vLWVudHJhLWlkIl0sInN1YiI6ImMxYzIyNGIwM2NkOWJjN2I2YTg2ZDc3ZjVkYWNlNDAxOTE3NjZjNDg1Y2Q1NWRjNDhjYWY5YWM4NzMzMzVkNmYiLCJ0Ijo0MzUsInRyIjoiZXEiLCJ2IjoxLCJ3IjpbMTc5NzA0NDY0MDExMCwxNzk3MTMxMDQwMTEwXX0.7b0uAnsyCgsJ3_tPd-om3y1Q_QGK3MRDMn-nT9hNUzs",
+    "position_approximate": false,
+    "newer": null,
+    "window": {
+      "from_ms": 1797044640110,
+      "to_ms": 1797131040110,
+      "from_iso": "2026-12-12T03:04:00.110Z",
+      "to_iso": "2026-12-13T03:04:00.110Z",
+      "now_ms": 1797131040110
+    },
+    "query": {
+      "q": "",
+      "ok": true,
+      "normalised": "",
+      "issues": [],
+      "tokens": [],
+      "entity": null,
+      "fields": [],
+      "top_or": false,
+      "conjuncts": []
+    },
+    "partial": false
+  },
+  "_trimmed": {
+    "rows": "5 of 200 kept"
+  }
+}
