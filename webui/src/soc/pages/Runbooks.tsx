@@ -41,6 +41,8 @@ import { DataTable, type DataTableColumn, type SortState } from '@/soc/component
 import { DemoNotice } from '@/soc/components/DemoNotice';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
+// A figure still being read: the one first-load numeral (UIX promoted this page's own shape).
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
 import { LoadError } from '@/soc/components/LoadError';
@@ -319,11 +321,6 @@ function ReviewCell({ r }: { r: RunbookSummary }) {
 }
 
 type CaseFigures = { kind: 'ready'; metrics: RunbookMetrics } | { kind: 'hidden'; why: 'forbidden' | 'scope' } | { kind: 'loading' } | { kind: 'error'; message: string };
-
-/** A figure that is still being read: a quiet placeholder, never a number. */
-function LoadingNumeral() {
-  return <span className="inline-block h-[0.9em] w-12 animate-pulse rounded bg-muted align-middle motion-reduce:animate-none" aria-hidden />;
-}
 
 /** The lower bound a capped ledger leaves on a run figure. */
 const PARTIAL_BOUND = 'At least this many: some runs in this window are not counted.';
