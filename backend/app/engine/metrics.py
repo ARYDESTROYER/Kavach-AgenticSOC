@@ -822,6 +822,11 @@ def timing_trend(cases: list[Case], *, trend_days: int = 14) -> list[dict[str, A
       the response day. NOT the ``dwell`` metric (that counts RESOLVED/CLOSED as a response).
     * ``resolve`` — time-to-resolution (created → terminal), on the RESOLUTION day.
 
+    Round 19 integration review (BE-SEAM-8): ``respond`` and ``resolve`` follow the
+    lifecycle rules of :func:`lifecycle_samples`: a close made while the case was event
+    activity is no response or resolution time, and a case that left event activity starts
+    both clocks when it left, as its SLA reading does. ``mttd`` stays on creation.
+
     A day with NO sample for a given series emits ``null`` for that series (never a
     fabricated 0). Only the most-recent ``trend_days`` populated day buckets are kept."""
     mttd_by_day: dict[str, list[float]] = {}
@@ -832,25 +837,33 @@ def timing_trend(cases: list[Case], *, trend_days: int = 14) -> list[dict[str, A
         bucket.setdefault(day, []).append(value)
 
     for case in cases:
-        created = _parse_iso(case.created_at)
+        # One parse per case; every field reproduces the ad-hoc lookups this loop made
+        # before (``_parse_iso(created_at)``, ``_created_dt``, the ACK clock and
+        # ``_resolved_dt``), so a case that never was event activity reads as it did.
+        timings = _CaseTimings(case)
+        created = timings.created_iso
         fs = getattr(case, "first_seen_millis", 0) or 0
         if created is not None and isinstance(fs, (int, float)) and fs > 0:
             created_ms = created.timestamp() * 1000.0
             if created_ms >= fs:
                 _push(mttd_by_day, created.date().isoformat(), (created_ms - fs) / 60000.0)
 
-        start = _created_dt(case)
+        start = timings.created
         if start is None:
             continue
+        if timings.closed_as_event_activity:
+            continue
+        if timings.sla_start is not None:
+            start = timings.sla_start
 
         # `respond` = the first HUMAN response, so use the ACK clock (human-only). Using
         # dwell/_RESPONSE_STATUSES here would count an AI auto-close as a "response" and
         # fabricate a human-response time — the dashboard's "Mean time to respond" must be honest.
-        ack = _as_dt(case.acknowledged_at) or _first_transition_at(case, _ACK_STATUSES, by_human=True)
+        ack = timings.ack_anchor or timings.ack_human
         if ack and ack >= start:
             _push(resp_by_day, ack.date().isoformat(), (ack - start).total_seconds() / 60.0)
 
-        end = _resolved_dt(case)
+        end = _resolved_dt(case, timings)
         if end and end >= start:
             _push(res_by_day, end.date().isoformat(), (end - start).total_seconds() / 60.0)
 

@@ -159,6 +159,44 @@ def test_lifecycle_clocks_start_when_the_case_left_event_activity() -> None:
     assert lifecycle_samples([legacy])["mtta"] == [pytest.approx(5 * 24 * 60 - 20.0)]
 
 
+def test_the_response_trend_and_team_acknowledgement_start_when_the_case_left_event_activity() -> None:
+    """Round 19 integration review (BE-SEAM-8, repair): the Mean time to respond trend
+    (``timing_trend``) and the Team activity time to acknowledge follow the MTTA rule, so a case
+    picked up after days in Event activity adds its minutes since it left, not the days it
+    waited, and a close made while it was Event activity is no response or resolution time."""
+    from app.engine import team_activity as ta
+    from app.engine.metrics import timing_trend
+    from app.engine.time_windows import resolve_window
+
+    picked = _activity(
+        "p1", assignee="alice", status=CaseStatus.RESOLVED, created_at=_iso(5 * 24 * 60),
+        acknowledged_at=NOW - timedelta(minutes=20),
+        status_history=[
+            StatusHistoryEntry(from_status="open", to_status="investigating", by="alice", at=_iso(20)),
+            StatusHistoryEntry(from_status="investigating", to_status="resolved", by="alice", at=_iso(0)),
+        ],
+        history=[{"ts": _iso(5 * 24 * 60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(30), "event": "assigned", "assignee": "alice"},
+                 {"ts": _iso(20), "event": "analyst_action", "action": "acknowledge", "analyst": "alice"}],
+    )
+    day = NOW.date().isoformat()
+    trend = {row["date"]: row for row in timing_trend([picked])}
+    assert trend[day]["respond"] == pytest.approx(10.0)
+    assert trend[day]["resolve"] == pytest.approx(30.0)
+    # A close made while the case was Event activity is no time on the trend.
+    cleared = _bulk_cleared("p2", created_at=_iso(60))
+    assert all(row["respond"] is None and row["resolve"] is None for row in timing_trend([cleared]))
+    # A case that never was Event activity keeps creation (detection) as its start.
+    legacy = picked.model_copy(deep=True)
+    legacy.origin_role = None
+    trend = {row["date"]: row for row in timing_trend([legacy])}
+    assert trend[day]["respond"] == pytest.approx(5 * 24 * 60 - 20.0)
+
+    window = resolve_window("now-1d", tz="UTC", now=NOW)
+    assert ta.acknowledgement_seconds(picked, window) == ("alice", pytest.approx(600.0))
+    assert ta.acknowledgement_seconds(legacy, window) == ("alice", pytest.approx((5 * 24 * 60 - 20) * 60.0))
+
+
 def test_aging_sla_attention_and_intervals_leave_event_activity_out() -> None:
     prefs = Preferences(sla=_sla())
     active = _activity("a2", origin_role="alert", awaiting_reason="")
