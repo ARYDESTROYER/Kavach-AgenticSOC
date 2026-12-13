@@ -164,7 +164,7 @@ describe('a rule table in an answer', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('names a rule link by what it shows and the rule it opens when the two differ (leftover L11)', () => {
+  it('names a rule link by what it shows and the rule it opens when the two differ (leftover L11)', async () => {
     // WCAG 2.5.3 Label in Name: speech input says what it sees, so the accessible name holds it.
     const base = structuredClone(sample.rules_table);
     base.rows[0][0] = 'SSH brute force';
@@ -175,6 +175,8 @@ describe('a rule table in an answer', () => {
     expect(link.getAttribute('aria-label')).toContain(link.textContent ?? '');
     fireEvent.click(link);
     expect(getRuleSheetRequest()?.rule).toBe('LP-SSH-1001');
+    // Let the sheet it opened settle before the test ends.
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription('From your answer');
     // A link that shows the value itself keeps the plain name.
     expect(answerRuleLabel('web_scan', 'web_scan')).toBeUndefined();
     expect(answerRuleLabel('r-1', 'Port scan')).toBe('Open rule Port scan (r-1)');
