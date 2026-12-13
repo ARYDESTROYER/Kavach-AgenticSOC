@@ -5574,7 +5574,10 @@ class RuleSummaryAlerts(BaseModel):
     #: Round 19 (additive): what the counted records are, so the sheet words the count by
     #: them: ``alerts`` when they all come from alert feeds, ``events`` when all from feeds
     #: that declare the events role, ``records`` when mixed or not known (a source without
-    #: feeds or a feed without a declared role); ``None`` when nothing was counted.
+    #: feeds or a feed without a declared role). ``None`` (absent from an older server) when
+    #: the alert figures were not read (no permission, no source to read or none answered,
+    #: or the section failed); otherwise the word for what was or would be counted, so a
+    #: zero count still reads its feeds' kind.
     record_kind: Literal["alerts", "events", "records"] | None = None
 
 
