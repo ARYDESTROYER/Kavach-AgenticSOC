@@ -520,6 +520,10 @@ class ElasticConnector(PullConnector):
         """
         self._es = es
         super().__init__(config, connector_id)
+        #: Whether the last poll read's frontier stopped at its page bound (Round 19 S1,
+        #: read by the poller as the tick's ``window_truncated``): ``None`` until a read.
+        #: A multi-feed ``poll`` reports True when any feed's frontier was cut.
+        self.last_poll_window_truncated: bool | None = None
 
     # Per-source field-mapping/scope keys that this connector's ``config`` may
     # override on top of the global Preferences (so a source whose schema differs
@@ -1129,8 +1133,15 @@ class ElasticConnector(PullConnector):
         *,
         time_field: str,
         max_pages: int,
+        raise_on_first_page: bool = False,
     ) -> tuple[list[dict[str, Any]], bool]:
         """Drain a bounded search window, preferring PIT + ``search_after``.
+
+        ``raise_on_first_page`` (Round 19 S1, the frontier read only): when the offset
+        fallback fails on its first page (``from=0``, the point in time already failed
+        or was unavailable) the error propagates, so the poller records a feed failure,
+        leaves the cursor untouched and the source reads Error, instead of a silent
+        empty, truncated read. After progress the truncation stays (the audit #6 intent).
 
         PIT supplies the stable per-document ``_shard_doc`` tie-breaker required
         when many records share one timestamp.  Older OpenSearch/Wazuh-compatible
@@ -1214,6 +1225,10 @@ class ElasticConnector(PullConnector):
             try:
                 resp = await self._es.search_logs(index, body)
             except Exception as exc:  # noqa: BLE001 — window/transient error → truncate, don't stall
+                if raise_on_first_page and frm == 0:
+                    # Nothing was read: a broken source must fail the feed, not pass
+                    # as an empty window (S1).
+                    raise
                 logger.warning(
                     "offset paging for %s stopped at from=%d (%s); truncating this tick",
                     index, frm, exc,
@@ -1255,12 +1270,14 @@ class ElasticConnector(PullConnector):
         frontier_body = poll_query(prefs, cursor, from_millis)
         if feed is not None:
             self._apply_feed_query(frontier_body, feed)
-        frontier, _frontier_truncated = await self._drain_pages(
+        frontier, frontier_truncated = await self._drain_pages(
             prefs.data_view_pattern,
             frontier_body,
             time_field=prefs.time_field,
             max_pages=_MAX_FRONTIER_PAGES,
+            raise_on_first_page=True,
         )
+        self.last_poll_window_truncated = bool(frontier_truncated)
 
         late: list[dict[str, Any]] = []
         late_complete = True
@@ -1318,8 +1335,11 @@ class ElasticConnector(PullConnector):
         if not feeds:
             return (await self.poll_scan(prefs, cursor, from_millis)).events
         out: list[RawEvent] = []
+        truncated_any = False
         for feed in feeds:
             out.extend(await self.poll_feed(prefs, feed, cursor, from_millis))
+            truncated_any = truncated_any or bool(self.last_poll_window_truncated)
+        self.last_poll_window_truncated = truncated_any
         return sorted(out, key=lambda event: (event.timestamp_millis, event.index, event.id))
 
     def feeds(self) -> list[IndexPattern]:
