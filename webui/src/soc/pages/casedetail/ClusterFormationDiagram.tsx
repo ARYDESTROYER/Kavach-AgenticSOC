@@ -175,11 +175,13 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   const noun = data.origin_role === 'event' ? 'event' : data.origin_role === 'mixed' ? 'record' : 'alert';
   const inputs = (data.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(data.input_count || 0));
-  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
-  // when it lists fewer than it counts.
-  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
-  const partlyListed = listed !== null && listed > 0 && listed < inputCount ? listed : null;
   const observed = Math.max(0, Number(correlation.observed_count || 0));
+  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
+  // when it lists fewer than it counts, none at all for an older case without member
+  // identities. An older server that does not say (no `input_listed`) keeps the old card.
+  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
+  const counted = inputCount || observed;
+  const partlyListed = listed !== null && listed < counted ? listed : null;
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(data.source_breakdown || {}).filter(([, count]) => count > 0);
   const related = (data.related_cases || []).filter((row) => row.case_id);
@@ -222,7 +224,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
         <NodeCard
           icon={Bell}
           label={`Input ${noun}s`}
-          title={`${fmtNumber(inputCount || observed)} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
+          title={`${fmtNumber(counted)} matched signal${counted === 1 ? '' : 's'}`}
           summary={sources.length ? `${fmtNumber(sources.length)} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
           hover={(
             <>
@@ -255,7 +257,9 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
           ) : null}
           {partlyListed !== null ? (
             <p className="mt-2 text-xs text-muted-foreground" data-testid="cluster-inputs-partly-listed">
-              {`The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(inputCount)} ${noun}s; every one is counted.`}
+              {partlyListed === 0
+                ? `The case lists none of its ${fmtNumber(counted)} ${noun}s; every one is counted.`
+                : `The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(counted)} ${noun}s; every one is counted.`}
             </p>
           ) : null}
         </NodeCard>

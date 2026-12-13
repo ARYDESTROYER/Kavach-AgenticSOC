@@ -120,6 +120,24 @@ describe('ClusterFormationDiagram', () => {
     expect(screen.queryByTestId('cluster-inputs-partly-listed')).toBeNull();
   });
 
+  it('says an older case without member identities lists none of its inputs (verifier P7)', () => {
+    const { unmount } = render(
+      <ClusterFormationDiagram data={{ ...data, input_count: 5, input_listed: 0, input_refs: [] }} />,
+    );
+    const section = screen.getByRole('region', { name: 'How this case was clustered' });
+    expect(within(section).getByText('5 matched signals')).toBeInTheDocument();
+    expect(within(section).getByTestId('cluster-inputs-partly-listed')).toHaveTextContent(
+      'The case lists none of its 5 alerts; every one is counted.',
+    );
+    expect(section.textContent).not.toMatch(/newest 0 of/);
+    unmount();
+    // An older server that does not send input_listed (the fixture has none) keeps the card
+    // without the line.
+    expect(data).not.toHaveProperty('input_listed');
+    render(<ClusterFormationDiagram data={{ ...data, input_count: 5, input_refs: [] }} />);
+    expect(screen.queryByTestId('cluster-inputs-partly-listed')).toBeNull();
+  });
+
   it('formats every count on the card with thousands separators (verifier P6)', async () => {
     // The stored trigger sentence a threshold case records (engine/correlation.py), raw figures
     // and all: the card quotes it verbatim, as the Summary and Evidence do.
