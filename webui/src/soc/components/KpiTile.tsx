@@ -1646,6 +1646,9 @@ const STRIP_COLUMNS: Record<number, { cols: string; oneRow: string }> = {
   },
 };
 
+/** A panel strip's odd last tile spans both phone columns (below 768px). */
+export const ODD_LAST_TILE_SPANS = 'max-md:[&>*:last-child:nth-child(odd)]:col-span-2';
+
 /** The panel-strip column classes for `count` tiles (see `STRIP_COLUMNS`). */
 export function kpiStripColumns(count: number): { cols: string; oneRow: string } {
   const n = Math.max(1, Math.floor(Number.isFinite(count) ? count : 1));
@@ -1692,6 +1695,9 @@ export const KpiTileGrid = React.forwardRef<HTMLDivElement, KpiTileGridProps>(
                 // around it (a hover trend card): `:has()` finds the mark inside a wrapper.
                 '[&>[data-kpi-break]]:border-l-border-strong [&>[data-kpi-break]]:[border-image:none]',
                 '[&>*:has([data-kpi-break])]:border-l-border-strong [&>*:has([data-kpi-break])]:[border-image:none]',
+                // Round 19 (UIX SPEC 5.15): on a phone's two columns an odd last tile spans
+                // both, so a seven-tile strip never ends on one tile beside an empty cell.
+                strip.cols.startsWith('grid-cols-2') && ODD_LAST_TILE_SPANS,
                 className,
               )}
               data-kpi-rows={rowAligned ? 'aligned' : undefined}

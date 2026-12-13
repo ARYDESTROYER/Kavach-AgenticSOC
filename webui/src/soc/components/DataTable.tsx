@@ -522,6 +522,13 @@ export function TruncatedText({ children, fullText, rich = false, className, onP
   );
 }
 
+/** A label read inside a sentence: its first word lower-cased unless it is an acronym. */
+export function inSentence(label: string): string {
+  const first = label.split(/\s+/, 1)[0] ?? '';
+  if (first.length > 1 && first === first.toUpperCase()) return label;
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 /**
  * Resolve the DISPLAYED columns from the full column set + the user's column state:
  * hidden ids dropped, then ordered by `order` (any column missing from `order`
@@ -725,7 +732,9 @@ export function DataTable<T>({
     (pagerHasWork || (selectable && (selected?.length ?? 0) > 0));
   const initialLoading = loading && rows.length === 0;
   const refreshing = loading && rows.length > 0;
-  const loadingLabel = ariaLabel ? `Loading ${ariaLabel}` : 'Loading table';
+  // Sentence case inside the sentence (Round 19 UIX (m)): "Loading cases", never "Loading
+  // Cases"; a leading acronym keeps its capitals ("Loading RBAC roles").
+  const loadingLabel = ariaLabel ? `Loading ${inSentence(ariaLabel)}` : 'Loading table';
   // "Nothing to list at all": an emptied later page (rows closed by bulk work, a stale
   // page in the link) still has records, so it keeps its header, the `empty` row and
   // the pager to go back.

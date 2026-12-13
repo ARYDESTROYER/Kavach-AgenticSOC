@@ -142,6 +142,60 @@ describe('the calendar section', () => {
   });
 });
 
+describe("the Custom range in days mode (Round 19 UIX, custom='days')", () => {
+  function openDays(value: TimeRange = DEFAULT_RANGE) {
+    const onChange = vi.fn();
+    render(<TimeRangePicker value={value} onChange={onChange} custom="days" zone="utc" />);
+    fireEvent.click(screen.getByRole('button', { name: /, time range$/ }));
+    const form = screen.getByRole('form', { name: 'Custom range' });
+    return { onChange, form };
+  }
+  const set = (form: HTMLElement, name: string, value: string) =>
+    fireEvent.change(within(form).getByLabelText(name), { target: { value } });
+
+  it('shows a date per end and no time fields, and says it counts whole days', () => {
+    const { form } = openDays();
+    expect(within(form).getByLabelText('From date')).toBeInTheDocument();
+    expect(within(form).getByLabelText('To date')).toBeInTheDocument();
+    expect(within(form).queryByLabelText('From time')).toBeNull();
+    expect(within(form).queryByLabelText('To time')).toBeNull();
+    expect(within(form).getByTestId('custom-range-zone')).toHaveTextContent('Whole days');
+  });
+  it('emits the start of the From day and the start of the day after the To day', () => {
+    const { onChange, form } = openDays();
+    set(form, 'From date', '2026-11-01');
+    set(form, 'To date', '2026-11-30');
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    expect(onChange).toHaveBeenCalledWith({
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-12-01T00:00:00.000Z',
+      label: '1 Nov to 30 Nov 2026',
+      shortLabel: undefined,
+    });
+  });
+  it('takes one day as the same date at both ends', () => {
+    const { onChange, form } = openDays();
+    set(form, 'From date', '2026-11-30');
+    set(form, 'To date', '2026-11-30');
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    expect(onChange.mock.calls[0][0]).toMatchObject({ from: '2026-11-30T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', label: '30 Nov 2026' });
+  });
+  it('refuses a start after the end with its own sentence', () => {
+    const { onChange, form } = openDays();
+    set(form, 'From date', '2026-11-30');
+    set(form, 'To date', '2026-11-01');
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(within(form).getByText('The start must be on or before the end.')).toBeInTheDocument();
+  });
+  it('shows the last day of a days window in the To field', () => {
+    const { form } = openDays({ from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', label: 'x' });
+    expect(within(form).getByLabelText('From date')).toHaveValue('2026-11-01');
+    expect(within(form).getByLabelText('To date')).toHaveValue('2026-11-30');
+    expect(form).toHaveAttribute('aria-current', 'true');
+  });
+});
+
 describe('the Custom range', () => {
   function openCustom(props: Partial<React.ComponentProps<typeof TimeRangePicker>> = {}) {
     const onChange = vi.fn();

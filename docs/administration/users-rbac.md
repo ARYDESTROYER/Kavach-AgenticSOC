@@ -104,14 +104,20 @@ window of the sign-in it makes.
 
 ## Built-in roles
 
-| Role | Intended use | Default access summary |
-|---|---|---|
-| `super_admin` | Platform owner | Unrestricted; code prevents an override from locking this role out |
-| `soc_manager` | SOC administration | Cases, sources, users, settings, rules, knowledge, audit, team activity, and operational administration |
-| `analyst_tier2` | Senior analyst | Full case investigation and closure; read-only administration |
-| `analyst_tier1` | Analyst | Read, update, assign, and comment on cases; no case closure by default |
-| `responder` | Response operator | Tier-1-style case access plus working runbooks on cases and proposal approval |
-| `auditor` | Independent review | Read/view only, including the audit trail and team activity |
+| Role | Intended use | Default access summary | The roster says "By default:" |
+|---|---|---|---|
+| `super_admin` | Platform owner | Unrestricted; code prevents an override from locking this role out | every permission, including people, roles and the role-based access switch. |
+| `soc_manager` | SOC administration | Cases, sources, users, settings, rules, knowledge, audit, team activity, and operational administration | every case, source, setting, runbook and approval, plus people, the audit log and the team's work. |
+| `analyst_tier2` | Senior analyst | Full case investigation and closure; read-only administration | works and closes cases, reinvestigates, and runs runbooks. |
+| `analyst_tier1` | Analyst | Read, update, assign, and comment on cases; no case closure by default | works cases and runs runbooks; cannot close a case. |
+| `responder` | Response operator | Tier-1-style case access plus working runbooks on cases and proposal approval | works cases, runs runbooks and approves proposed changes; cannot close a case. |
+| `auditor` | Independent review | Read/view only, including the audit trail and team activity | reads cases, sources, settings, the audit log and the team's work, and exports the audit log; changes nothing. |
+
+The roles roster on **Settings → Security & access → Roles & permissions** shows each
+built-in role's "By default:" sentence. A built-in role whose permissions were changed from
+these defaults (through the role overrides in Settings) carries a **Modified** mark; its help
+says "This role's permissions were changed from the defaults. The matrix shows what it can do
+now." The permission matrix is always the authority on what a role can do.
 
 The backend permission vocabulary is resource/action based, for example
 `cases:close`, `sources:manage`, `models:manage`, and `audit:view`. The effective

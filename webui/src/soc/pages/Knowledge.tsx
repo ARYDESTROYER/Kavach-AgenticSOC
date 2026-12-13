@@ -54,7 +54,12 @@ import type {
   RagDocument,
   RagStats,
 } from '@/lib/types';
-import { DASH, fmtNumber, humanizeAge } from '@/lib/format';
+import { DASH, fmtNumber } from '@/lib/format';
+import { formatDay } from '@/lib/time';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { useStripDensity } from '@/soc/components/strip-density';
+import { TimeText } from '@/soc/components/TimeText';
 import { properName } from '@/lib/proper-names';
 import { errorMessage } from '@/lib/errorMessage';
 import { cn } from '@/lib/cn';
@@ -78,7 +83,7 @@ import {
 import { EmptyState } from '@/soc/components/EmptyState';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { CodeBlock } from '@/soc/components/CodeBlock';
-import { LoadingState, Panel } from '@/design-system';
+import { Panel } from '@/design-system';
 import { TagInput, usePendingTagDraft } from '@/soc/components/TagInput';
 import { useDemo } from '@/soc/demo';
 import { DEMO_JOB_REASON } from '@/soc/pages/settings/demo-jobs';
@@ -257,10 +262,12 @@ const ChunkBlock: React.FC<{ chunk: RagChunk; index: number; rank?: number }> = 
 
 const DocumentSheet: React.FC<{
   documentId: string | null;
+  /** The listing's row for this document (Round 19 UIX 5.9): a resolved case's label. */
+  listed?: RagDocument | null;
   onClose: () => void;
   /** Hands focus back to the control that opened the sheet (SPEC §3.3). */
   onCloseAutoFocus?: (event: Event) => void;
-}> = ({ documentId, onClose, onCloseAutoFocus }) => {
+}> = ({ documentId, listed, onClose, onCloseAutoFocus }) => {
   const [doc, setDoc] = React.useState<RagDocument | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<unknown>(null);
@@ -305,8 +312,14 @@ const DocumentSheet: React.FC<{
         <SheetHeader>
           {/* Title is UNTRUSTED — plain text. */}
           <SheetTitle className="pr-8 break-words">
-            {doc?.title || 'Document'}
+            {listed && isResolvedCaseDoc(listed) ? resolvedCaseLabel(listed) : doc?.title || 'Document'}
           </SheetTitle>
+          {listed && isResolvedCaseDoc(listed) ? (
+            // The internal id lives in the reader's details only (Round 19 UIX 5.9).
+            <p className="break-all font-mono text-xs text-muted-foreground" data-testid="knowledge-doc-id">
+              {listed.document_id}
+            </p>
+          ) : null}
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <SourceBadge source={doc?.source} />
             <Badge variant="outline">
@@ -327,7 +340,7 @@ const DocumentSheet: React.FC<{
             ) : null}
             {doc?.added_at ? (
               <span className="text-xs text-muted-foreground">
-                Added {humanizeAge(doc.added_at)}
+                Added <TimeText kind="relative" value={doc.added_at} detail />
               </span>
             ) : null}
           </div>
@@ -982,10 +995,11 @@ const CorpusSourceSection: React.FC<{
   emptyHint: string;
   onOpen: (id: string) => void;
 }> = ({ icon: Icon, title, description, match, documents, loading, emptyHint, onOpen }) => {
-  const rows = React.useMemo(
-    () => documents.filter((d) => match(d.source)),
-    [documents, match],
-  );
+  const rows = React.useMemo(() => {
+    const picked = documents.filter((d) => match(d.source));
+    // Resolved cases read newest closed first (Round 19 UIX 5.9).
+    return picked.length && picked.every(isResolvedCaseDoc) ? orderResolvedCases(picked) : picked;
+  }, [documents, match]);
   // F19: the document count sits in the title row (the panel's count), never beside the
   // description, so it cannot collide with a wrapped line.
   return (
@@ -1014,18 +1028,16 @@ const CorpusSourceSection: React.FC<{
                 type="button"
                 onClick={() => onOpen(d.document_id)}
                 className="min-w-0 flex-1 truncate rounded-sm text-left text-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title={d.title || d.document_id}
+                title={documentLabel(d)}
               >
                 {/* UNTRUSTED title → plain text. */}
-                {d.title || d.document_id}
+                {documentLabel(d)}
               </button>
               <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
                 {fmtNumber(d.chunk_count)} chunk{d.chunk_count === 1 ? '' : 's'}
               </span>
               {d.added_at ? (
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {humanizeAge(d.added_at)}
-                </span>
+                <TimeText kind="relative" value={d.added_at} className="shrink-0 text-xs text-muted-foreground" />
               ) : null}
             </li>
           ))}
@@ -1042,6 +1054,42 @@ const isThreatContextSource = (s?: string): boolean =>
 const isResolvedCaseSource = (s?: string): boolean =>
   (s || '').toLowerCase().includes('resolved_case') ||
   (s || '').toLowerCase().includes('resolved-case');
+
+/** A resolved-case document (`resolved_case:<case_id>`), the kind that carries a case label. */
+export function isResolvedCaseDoc(d: Pick<RagDocument, 'source' | 'document_id'>): boolean {
+  return (d.source || '').toLowerCase() === 'resolved_case' && d.document_id.startsWith('resolved_case:');
+}
+
+/**
+ * A resolved case's words (Round 19 UIX 5.9): "Resolved case CASE-000048" with its number,
+ * "Resolved case, closed 12 Dec 2026" with only its closing day, else "Resolved case". The
+ * internal id is never the row's words (the reader's details show it). Plain text (#9).
+ */
+export function resolvedCaseLabel(d: Pick<RagDocument, 'case_label' | 'case_closed_at'>): string {
+  const label = typeof d.case_label === 'string' ? d.case_label.trim() : '';
+  if (label) return `Resolved case ${label}`;
+  if (d.case_closed_at && formatDay(d.case_closed_at) !== DASH) return `Resolved case, closed ${formatDay(d.case_closed_at)}`;
+  return 'Resolved case';
+}
+
+/** A document's words in a list: a resolved case's label, else its title or id. */
+export function documentLabel(d: RagDocument): string {
+  return isResolvedCaseDoc(d) ? resolvedCaseLabel(d) : d.title || d.document_id;
+}
+
+/** Resolved cases newest closed first (ties by id); those without a date last, by id. */
+export function orderResolvedCases<T extends Pick<RagDocument, 'document_id' | 'case_closed_at'>>(docs: T[]): T[] {
+  const at = (d: T) => (d.case_closed_at ? Date.parse(d.case_closed_at) : Number.NaN);
+  return [...docs].sort((a, b) => {
+    const ta = at(a);
+    const tb = at(b);
+    const da = Number.isNaN(ta);
+    const db = Number.isNaN(tb);
+    if (da !== db) return da ? 1 : -1;
+    if (!da && ta !== tb) return tb - ta;
+    return a.document_id.localeCompare(b.document_id);
+  });
+}
 
 /* ------------------------------------------------------------------- search --- */
 
@@ -1268,7 +1316,7 @@ const DocumentsSection: React.FC<{
               className="text-left font-semibold text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
             >
               {/* UNTRUSTED title → plain text. */}
-              {d.title || d.document_id}
+              {documentLabel(d)}
             </button>
             {!compact && d.tags && d.tags.length ? (
               <div className="mt-1 flex flex-wrap gap-1">
@@ -1345,9 +1393,7 @@ const DocumentsSection: React.FC<{
         header: 'Added',
         sortable: true,
         width: '7rem',
-        cell: (d) => (
-          <span className="text-muted-foreground">{humanizeAge(d.added_at)}</span>
-        ),
+        cell: (d) => <TimeText kind="relative" value={d.added_at} className="text-muted-foreground" />,
       },
       {
         id: 'actions',
@@ -1700,6 +1746,8 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
   );
 
   const showHealthSkeleton = loading && !stats;
+  const stripDensity = useStripDensity();
+  const resolvedCount = React.useMemo(() => documents.filter(isResolvedCaseDoc).length, [documents]);
   const canManageRag = useCan('rag', 'manage');
   const canWriteCases = useCan('cases', 'write');
   // A hard load failure with NO cached data: show one clean LoadError instead of
@@ -1732,8 +1780,45 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
         />
       ) : null}
 
+      {/* ---- corpus health counts ----
+          The strip is there from the first paint (Round 19 UIX 5.9): a loading numeral in
+          each tile until the corpus lands, so nothing moves when it does. */}
+      {hardLoadFail ? null : (
+        <KpiStrip label="Corpus summary" density={stripDensity} data-testid="knowledge-summary">
+          <KpiTile
+            label="Total chunks"
+            {...(showHealthSkeleton
+              ? { value: <LoadingNumeral />, sub: 'Loading' }
+              : {
+                  value: fmtNumber(totalChunks),
+                  context: avgChunks > 0 ? `about ${fmtNumber(avgChunks)} per document` : undefined,
+                })}
+          />
+          <KpiTile
+            label="Documents"
+            {...(showHealthSkeleton
+              ? { value: <LoadingNumeral />, sub: 'Loading' }
+              : {
+                  value: fmtNumber(totalDocs),
+                  context: bySourceItems.length
+                    ? `${fmtNumber(bySourceItems.length)} source${bySourceItems.length === 1 ? '' : 's'}`
+                    : undefined,
+                })}
+          />
+          {/* A raw count of the resolved-case documents listed below; the vector
+              dimensions moved to the embedding model line. */}
+          <KpiTile
+            label="Resolved cases"
+            testId="resolved-cases"
+            {...(showHealthSkeleton || (loading && documents.length === 0)
+              ? { value: <LoadingNumeral />, sub: 'Loading' }
+              : { value: fmtNumber(resolvedCount), context: 'closed cases the agent can recall' })}
+          />
+        </KpiStrip>
+      )}
+
       {showHealthSkeleton ? (
-        <LoadingState
+        <DelayedLoadingState
           layout="panel"
           shape="panel"
           label="Loading knowledge corpus"
@@ -1741,28 +1826,6 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
         />
       ) : hardLoadFail ? null : (
         <>
-      {/* ---- corpus health counts ---- */}
-      <KpiStrip label="Corpus summary" density="compact" data-testid="knowledge-summary">
-        <KpiTile
-          label="Total chunks"
-          value={fmtNumber(totalChunks)}
-          context={avgChunks > 0 ? `about ${fmtNumber(avgChunks)} per document` : undefined}
-        />
-        <KpiTile
-          label="Documents"
-          value={fmtNumber(totalDocs)}
-          context={
-            bySourceItems.length
-              ? `${fmtNumber(bySourceItems.length)} source${bySourceItems.length === 1 ? '' : 's'}`
-              : undefined
-          }
-        />
-        <KpiTile
-          label="Vector dimensions"
-          value={typeof stats?.dim === 'number' ? fmtNumber(stats.dim) : DASH}
-        />
-      </KpiStrip>
-
       {/* ---- corpus by source (with the embedding model as a plain line) ---- */}
       <Panel
         title="Corpus by source"
@@ -1771,6 +1834,7 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           <span data-testid="knowledge-embedding-model">
             Embedding model{' '}
             <span className="font-mono text-foreground">{stats?.embedding_model || DASH}</span>
+            {typeof stats?.dim === 'number' ? `, ${fmtNumber(stats.dim)} dimensions` : ''}
           </span>
         }
         data-testid="knowledge-by-source"
@@ -1850,6 +1914,7 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
 
       <DocumentSheet
         documentId={selectedDoc}
+        listed={selectedDoc ? (documents.find((d) => d.document_id === selectedDoc) ?? null) : null}
         onClose={() => setSelectedDoc(null)}
         onCloseAutoFocus={docOpener.onCloseAutoFocus}
       />

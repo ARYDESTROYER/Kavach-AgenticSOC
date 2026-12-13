@@ -161,7 +161,7 @@ describe('KpiDrilldownPanel copy', () => {
     const dialog = await screen.findByRole('dialog');
 
     // The loading label, while the first page is still being read.
-    expect(within(dialog).getByRole('status', { name: 'Loading Total cases' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('status', { name: 'Loading total cases' })).toBeInTheDocument();
 
     // Three rows of a population of ten, served three at a time, so "Read more" shows.
     resolveFirst({ cases: THREE_CASES, total: 10, limit_applied: 3 });
@@ -193,7 +193,7 @@ describe('KpiDrilldownPanel copy', () => {
     const dialog = await screen.findByRole('dialog');
 
     expect(
-      within(dialog).getByRole('status', { name: 'Loading Awaiting a decision cases' }),
+      within(dialog).getByRole('status', { name: 'Loading awaiting a decision cases' }),
     ).toBeInTheDocument();
 
     resolveFirst({ cases: THREE_CASES, total: 10, limit_applied: 3 });

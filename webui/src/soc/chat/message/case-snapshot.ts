@@ -30,6 +30,7 @@
  */
 import type { ChatCitation } from '@/lib/types';
 import { CASE_COMMENT_MAX_CHARS } from '../chat-api';
+import { formatDayTime } from '@/lib/time';
 
 /** The line that ends a shortened snapshot. */
 export const SNAPSHOT_SHORTENED = '[Shortened to fit the case thread. The full answer stays in chat.]';
@@ -41,10 +42,8 @@ export function defangMentions(text: string): string {
 
 /** "11 Oct 2026, 14:03 UTC" (UTC, so the same snapshot reads the same for everyone). */
 export function snapshotTime(ms: number): string {
-  const date = new Date(Number.isFinite(ms) ? ms : Date.now());
-  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
-  return `${day}, ${time} UTC`;
+  // A shared artefact reads the same for everyone: always UTC (Round 19 UIX 5.16).
+  return formatDayTime(Number.isFinite(ms) ? ms : Date.now(), { zone: 'utc' });
 }
 
 export interface CaseSnapshot {

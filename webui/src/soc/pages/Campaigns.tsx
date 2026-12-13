@@ -29,7 +29,8 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Callout, LoadingState, Panel, PANEL_GAP } from '@/design-system';
-import { humanizeToken, humanizeAge, fmtNumber, DASH } from '@/lib/format';
+import { humanizeToken, fmtNumber, DASH } from '@/lib/format';
+import { TimeText } from '@/soc/components/TimeText';
 import { useNavigateOptional, type Navigate } from '@/soc/router';
 import type { CampaignConfig } from '@/lib/types';
 
@@ -61,6 +62,7 @@ import { LoadError } from '@/soc/components/LoadError';
 import { errorMessage } from '@/lib/errorMessage';
 import { InlineCode } from '@/soc/components/CodeBlock';
 import { SeverityBadge } from '@/soc/components/badges';
+import { SeverityWord } from '@/soc/components/SeverityWord';
 import { ProtectedRoute, useCan } from '@/soc/components/Can';
 import { Field } from '@/soc/components/Field';
 import { StickySaveBar } from '@/soc/components/SettingsGrid';
@@ -246,7 +248,7 @@ export function CampaignsInner({ onNavigate }: CampaignsProps) {
         text: (c) => (c.severity_rollup ? humanizeToken(c.severity_rollup) : 'Not graded'),
         cell: (c) =>
           c.severity_rollup ? (
-            <SeverityBadge severity={c.severity_rollup} className="px-1.5 text-2xs" />
+            <SeverityWord severity={c.severity_rollup} />
           ) : (
             <span className="text-xs text-muted-foreground">{DASH}</span>
           ),
@@ -299,7 +301,7 @@ export function CampaignsInner({ onNavigate }: CampaignsProps) {
         kind: 'time',
         width: '7rem',
         align: 'right',
-        cell: (c) => <span className="text-sm text-muted-foreground">{humanizeAge(c.last_seen)}</span>,
+        cell: (c) => <TimeText kind="relative" value={c.last_seen} className="text-sm text-muted-foreground" />,
       },
     ],
     [],
@@ -601,11 +603,15 @@ function CampaignDetailSheet({
               </div>
               <div>
                 <dt className="font-medium text-foreground">First seen</dt>
-                <dd>{humanizeAge(campaign.first_seen)}</dd>
+                <dd>
+                  <TimeText kind="relative" value={campaign.first_seen} detail />
+                </dd>
               </div>
               <div>
                 <dt className="font-medium text-foreground">Last seen</dt>
-                <dd>{humanizeAge(campaign.last_seen)}</dd>
+                <dd>
+                  <TimeText kind="relative" value={campaign.last_seen} detail />
+                </dd>
               </div>
             </dl>
 

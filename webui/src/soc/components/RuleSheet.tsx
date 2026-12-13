@@ -46,7 +46,7 @@ import * as React from 'react';
 import { ListFilter, Settings2, SlidersHorizontal, Sparkles } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { fmtNumber, fmtPercent, humanizeAge, humanizeToken } from '@/lib/format';
+import { fmtNumber, fmtPercent, humanizeToken } from '@/lib/format';
 import { getRuleSummary } from '@/lib/api-rules';
 import type {
   RuleCaseRow,
@@ -74,12 +74,17 @@ import { CartesianChart, type CartesianKind } from '@/soc/chat/blocks/charts/Car
 import { parseBlocks, type ChartBlock } from '@/soc/chat/blocks/schema';
 
 import { askEntityValue } from './ask-ai';
-import { AiVerdictChip, SeverityBadge, StatusBadge } from './badges';
+import { AiVerdictChip, CaseStatus } from './badges';
+import { SeverityWord } from './SeverityWord';
+import { TimeText } from './TimeText';
 import { KpiStrip } from './KpiStrip';
 import { KpiTile } from './KpiTile';
 import { LoadError } from './LoadError';
-import { PRESETS, type TimeRange, TimeRangePicker } from './TimeRangePicker';
+import { PRESETS, parseDateMath, type TimeRange, TimeRangePicker } from './TimeRangePicker';
 import { keepKeysInSheet, type RuleSheetRequest, type RuleSheetWindow } from './rule-sheet-store';
+import { useRowPad } from '@/soc/hooks/useRowPad';
+import { useViewerZone } from '@/soc/appearance';
+import type { ViewerZone } from '@/lib/time';
 
 /* ------------------------------------------------------------------ helpers -- */
 
@@ -181,7 +186,9 @@ export function windowLabel(range: RuleSheetWindow): string {
  * window in two date formats.
  */
 export function shownWindowLabel(serverLabel: string | null | undefined, range: TimeRange): string {
-  if (!/^now\b/.test(range.from)) return range.label;
+  // A calendar range ("Yesterday") is resolved in the viewer's zone, which the picker names,
+  // and sent as its instants: its own word is the label, not the server's dates.
+  if (!/^now\b/.test(range.from) || isCalendarRange(range)) return range.label;
   return serverLabel || range.label;
 }
 
@@ -195,9 +202,38 @@ export function initialRuleWindow(window: RuleSheetWindow | undefined): TimeRang
  * The `window` query of `GET /api/rules/summary` (the Round 12 window grammar): a relative
  * window ending now is sent as itself (`now-3d`), anything else as a range (`A..B`).
  */
-export function windowParam(range: Pick<TimeRange, 'from' | 'to'>): string {
+export function windowParam(
+  range: Pick<TimeRange, 'from' | 'to'>,
+  nowMs: number = Date.now(),
+  zone: ViewerZone = 'local',
+): string {
   if (range.to === 'now' && /^now-\d{1,5}[mhdwMy]$/.test(range.from)) return range.from;
+  // A calendar range (Round 19 UIX 5.13) is resolved here in the viewer's zone, the zone
+  // the picker names, and sent as its instants (`A..B`, a bound of plain `now` as itself),
+  // as the Audit log does: "Yesterday" is the same day on every page.
+  if (isCalendarRange(range)) {
+    const bound = (b: string) => {
+      if (!b.includes('/')) return b;
+      const ms = parseDateMath(b, nowMs, zone);
+      return ms === null ? b : new Date(ms).toISOString();
+    };
+    return `${bound(range.from)}..${bound(range.to)}`;
+  }
   return `${range.from}..${range.to}`;
+}
+
+/** The picker's calendar ranges (rounded date math, `TimeRangePicker` `CALENDAR_PRESETS`). */
+const CALENDAR_RANGES: ReadonlySet<string> = new Set([
+  'now/d..now',
+  'now-1d/d..now/d',
+  'now/w..now',
+  'now-1w/w..now/w',
+  'now/M..now',
+]);
+
+/** A calendar range (rounded date math), resolved in the viewer's zone before it is sent. */
+export function isCalendarRange(range: Pick<TimeRange, 'from' | 'to'>): boolean {
+  return CALENDAR_RANGES.has(`${range.from}..${range.to}`);
 }
 
 /**
@@ -753,6 +789,8 @@ function LatestAlerts({
   denied: boolean;
   emptyText: string;
 }) {
+  // The viewer's table density on the body cells (Round 19 UIX 5.13).
+  const rowPad = useRowPad();
   if (denied) return <p className={NOTE}>{ACCESS_LINE.sources}</p>;
   if (loading && !rows.length) {
     return <LoadingState layout="inline" label="Loading the latest alerts" />;
@@ -782,16 +820,22 @@ function LatestAlerts({
       <TableBody>
         {rows.map((row, index) => (
           <TableRow key={`${row.source_id}:${row.id}:${index}`}>
-            <TableCell density="compact" numeric className="px-1 align-top text-xs text-muted-foreground">
+            <TableCell density="compact" numeric className={cn('px-1 align-top text-xs text-muted-foreground', rowPad)}>
               {utcDayTime(row.ts) ?? row.ts}
             </TableCell>
-            <TableCell density="compact" className="px-1 align-top">
-              <SeverityBadge severity={row.severity} showValue className="px-1.5 py-0 text-2xs" />
+            <TableCell density="compact" className={cn('px-1 align-top', rowPad)}>
+              <SeverityWord severity={row.severity} />
+              {typeof row.severity === 'number' ? (
+                <>
+                  {' '}
+                  <span className="text-xs tabular-nums text-muted-foreground">({Math.round(row.severity)})</span>
+                </>
+              ) : null}
             </TableCell>
-            <TableCell density="compact" className="truncate px-1 align-top font-mono text-xs text-foreground max-sm:hidden">
+            <TableCell density="compact" className={cn('truncate px-1 align-top font-mono text-xs text-foreground max-sm:hidden', rowPad)}>
               {row.source_ip ?? ''}
             </TableCell>
-            <TableCell density="compact" className="min-w-0 px-1 align-top font-mono text-xs text-foreground">
+            <TableCell density="compact" className={cn('min-w-0 px-1 align-top font-mono text-xs text-foreground', rowPad)}>
               <span className="block truncate" title={row.message}>
                 {row.message}
               </span>
@@ -824,7 +868,7 @@ function CaseList({
               <span className="truncate text-sm text-foreground">{row.title || label}</span>
               <span className="font-mono text-xs text-primary">{label}</span>
             </span>
-            {row.status ? <StatusBadge status={row.status} icon={false} className="shrink-0 px-1.5 py-0 text-2xs" /> : null}
+            {row.status ? <CaseStatus status={row.status} size="sm" className="shrink-0" /> : null}
             {/* The AI verdict, attributed as such (an outline chip with the Bot glyph and
                 "AI verdict"): beside the Analyst outcome tile it must never read as an
                 analyst outcome. A phone keeps the attribution in the glyph, the title and
@@ -888,7 +932,11 @@ function TuningFact({ tuning }: { tuning: RuleSummaryTuning }) {
           `False-positive rate at least ${fmtPercent(tuning.wilson_lower_bound)}, from ${fmtNumber(samples)} analyst-graded case${samples === 1 ? '' : 's'}`
         : 'No analyst-graded cases yet'}
       {change ? <span className="block">{change}</span> : null}
-      {tuning.last_tuned ? <span className="block text-muted-foreground">Last tuned {humanizeAge(tuning.last_tuned)}</span> : null}
+      {tuning.last_tuned ? (
+        <span className="block text-muted-foreground">
+          Last tuned <TimeText kind="relative" value={tuning.last_tuned} detail />
+        </span>
+      ) : null}
     </>
   );
 }
@@ -996,7 +1044,9 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
   const can = usePermission();
   const navigate = useNavigateOptional();
   const demoToken = useDemoSwitchToken();
-  const windowArg = windowParam(range);
+  const zone = useViewerZone();
+  // Resolved once per chosen window (and zone), so a calendar range's instants stay put.
+  const windowArg = React.useMemo(() => windowParam(range, Date.now(), zone), [range, zone]);
 
   const summaryKey = open ? JSON.stringify(['summary', rule, windowArg, sourceId ?? '', demoToken]) : null;
   const summary = useLoad<RuleSummary>(
@@ -1005,14 +1055,24 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
     demoToken,
   );
   const logsAllowed = can('sources', 'read');
-  const latestKey = open && logsAllowed ? JSON.stringify(['latest', rule, range.from, range.to, sourceId ?? '', demoToken]) : null;
+  // A calendar range reads its latest alerts over the window the server resolved for the
+  // summary (the instants sent, in the viewer's zone), so the two never disagree about
+  // where "today" starts.
+  const calendar = isCalendarRange(range);
+  const resolved = calendar && summary.answered === summaryKey && summary.data ? summary.data.window : null;
+  const latestFrom = calendar ? resolved?.from ?? null : range.from;
+  const latestTo = calendar ? resolved?.to ?? null : range.to;
+  const latestKey =
+    open && logsAllowed && latestFrom && latestTo
+      ? JSON.stringify(['latest', rule, latestFrom, latestTo, sourceId ?? '', demoToken])
+      : null;
   const latest = useLoad(
     latestKey,
     () =>
       fetchUnifiedLogs({
         rule,
-        from: range.from,
-        to: range.to,
+        from: latestFrom ?? range.from,
+        to: latestTo ?? range.to,
         limit: 5,
         ...(sourceId ? { source_id: sourceId } : {}),
       }),
@@ -1209,9 +1269,9 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
       <SheetContent
         id={id}
         side="right"
-        size="xl"
+        size="wide"
         style={paneMotion(open)}
-        className="max-w-[46rem] gap-0 overflow-y-auto p-0"
+        className="gap-0 overflow-y-auto p-0"
         data-testid="rule-sheet"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -1263,7 +1323,14 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
               {rule}
             </SheetTitle>
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <TimeRangePicker value={range} onChange={chooseWindow} size="sm" presets={RULE_SHEET_PRESETS} />
+              <TimeRangePicker
+                value={range}
+                onChange={chooseWindow}
+                size="sm"
+                presets={RULE_SHEET_PRESETS}
+                calendar
+                custom
+              />
               {sourceName ? (
                 <Badge variant="outline" className="max-w-full truncate px-2 py-0.5 text-xs font-normal">
                   {sourceName}

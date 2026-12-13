@@ -33,8 +33,8 @@ describe('DataTable — standardized loading state', () => {
 
     const tableCard = container.firstElementChild;
     expect(tableCard).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('status', { name: 'Loading Test table' })).toBeVisible();
-    expect(screen.queryByRole('progressbar', { name: 'Loading Test table' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading test table' })).toBeVisible();
+    expect(screen.queryByRole('progressbar', { name: 'Loading test table' })).not.toBeInTheDocument();
 
     const loadingCell = screen.getByTestId('data-table-initial-loading').closest('td');
     expect(loadingCell).toHaveAttribute('colspan', '2');
@@ -81,7 +81,7 @@ describe('DataTable — standardized loading state', () => {
     expect(screen.getByText('Bravo')).toBeVisible();
     expect(screen.queryByTestId('data-table-initial-loading')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('progressbar', { name: 'Loading Refresh table' }),
+      screen.getByRole('progressbar', { name: 'Loading refresh table' }),
     ).toBeVisible();
   });
 

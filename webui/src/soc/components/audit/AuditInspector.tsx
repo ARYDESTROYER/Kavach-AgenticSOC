@@ -25,7 +25,9 @@ import type { NavOpts } from '@/lib/types';
 import type { AuditChange, AuditRecord } from '@/lib/types-audit';
 import { LoadingState } from '@/design-system';
 import { Button } from '@/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/ui/sheet';
+import { SheetDescription, SheetTitle } from '@/ui/sheet';
+import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
+import { TimeText } from '@/soc/components/TimeText';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
@@ -36,13 +38,10 @@ import {
   ACTOR_KIND_LABEL,
   actorKindKey,
   changeLabels,
-  formatLocalClock,
-  formatRowTime,
   parseUserAgent,
   recordCaseText,
   recordSentence,
   storedRecord,
-  timeOf,
 } from './audit-model';
 import { ActorMark, OutcomeMark } from './parts';
 
@@ -556,7 +555,7 @@ function RecordSection({
             {record.build_sha}
           </Fact>
         ) : null}
-        {record.demo ? <Fact label="Store">Demo (this row lives only while Demo Mode is on)</Fact> : null}
+        {record.demo ? <Fact label="Store">Demo (this row lives only while Demo mode is on)</Fact> : null}
       </dl>
     </Section>
   );
@@ -636,23 +635,23 @@ export function AuditInspector({
   canOpenSource,
   announce,
 }: AuditInspectorProps) {
-  const ms = record ? timeOf(record.ts) : null;
   const copyLink = () => {
     void copyText(shareHref).then((ok) => announce(ok ? 'Copied' : 'Could not copy the link'));
   };
   return (
-    <Sheet open={open} modal={modal} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <SheetContent
-        side="right"
-        size="lg"
-        // Non-modal: a labelled region beside the live list. Modal: Radix's own dialog
-        // role (an explicit `role={undefined}` would erase it).
-        {...(modal ? { 'aria-modal': true } : { role: 'region' })}
+    // Round 19 (UIX SPEC 5.7, CR-07): the shared inspector kind. `SideSheet` decides the
+    // modality (non-modal beside the list from 1280px, the page computes `modal` with the
+    // same `useInspectorBeside`), the region role, an outside click that never closes it and
+    // Escape in a text field beside it; this component keeps its own focus rules.
+    <SideSheet kind="inspector" open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <SideSheetContent
+        width="record"
+        {...(modal ? { 'aria-modal': true } : {})}
         aria-labelledby={INSPECTOR_TITLE_ID}
         data-audit-inspector={modal ? 'modal' : 'region'}
         className={cn(
           'gap-0 overflow-y-auto p-0',
-          phone ? 'max-w-full' : 'max-w-full sm:max-w-[35rem]',
+          phone && 'max-w-full',
           // A 36 px close button (44 px on a phone, where the sheet is the whole screen).
           '[&>button[aria-label=Close]]:right-3 [&>button[aria-label=Close]]:top-3 [&>button[aria-label=Close]]:size-9',
           'max-sm:[&>button[aria-label=Close]]:right-2 max-sm:[&>button[aria-label=Close]]:top-2 max-sm:[&>button[aria-label=Close]]:size-11',
@@ -666,24 +665,6 @@ export function AuditInspector({
           }
         }}
         onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={(event) => {
-          // Non-modal: Radix hears Esc on the whole document, before the field does. Esc
-          // in a text field beside the sheet (the search box resetting its draft) belongs
-          // to that field; a second Esc from the list closes the sheet.
-          const target = event.target as HTMLElement | null;
-          if (
-            !modal &&
-            target?.closest?.('input, textarea, select, [contenteditable="true"]') &&
-            !target.closest('[data-audit-inspector]')
-          ) {
-            event.preventDefault();
-          }
-        }}
-        onInteractOutside={(event) => {
-          // Non-modal: the list stays live beside the sheet; a click on another row
-          // swaps the record instead of closing it.
-          if (!modal) event.preventDefault();
-        }}
       >
         <div className="flex min-h-0 flex-col gap-4 p-5 pt-4">
           <div className="flex flex-col gap-2 pr-12">
@@ -715,10 +696,8 @@ export function AuditInspector({
               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
                 <OutcomeMark record={record} className="font-medium" showDerived />
                 <span aria-hidden>·</span>
-                <time dateTime={record.ts} className="tabular-nums text-foreground">
-                  {formatRowTime(record.ts, 'utc')} UTC
-                </time>
-                {ms !== null ? <span className="tabular-nums">{formatLocalClock(ms)} local</span> : null}
+                {/* Round 19: the viewer's zone, named; the other zone in the shared tooltip. */}
+                <TimeText kind="event" value={record.ts} detail className="text-foreground" />
                 {record.demo ? <span className="rounded-sm border border-border px-1 text-2xs">Demo</span> : null}
               </p>
             ) : null}
@@ -791,7 +770,7 @@ export function AuditInspector({
             </div>
           ) : null}
         </div>
-      </SheetContent>
-    </Sheet>
+      </SideSheetContent>
+    </SideSheet>
   );
 }

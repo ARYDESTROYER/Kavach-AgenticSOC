@@ -127,6 +127,12 @@ describe('AutoCloseReviewModule', () => {
     expect(metricsMock).toHaveBeenCalledWith('now-30d', expect.anything());
   });
 
+  it('holds about its settled height while the first read is out (Round 19 UIX, no jump below)', () => {
+    metricsMock.mockReturnValueOnce(new Promise(() => {}));
+    render(<AutoCloseReviewModule hours={24} />);
+    expect(screen.getByRole('status', { name: 'Loading the auto-close review' })).toHaveClass('min-h-96');
+  });
+
   it('maps hours to tokens and words durations', () => {
     expect(reviewWindowToken(24)).toBe('now-1d');
     expect(reviewWindowToken(12)).toBe('now-12h');

@@ -82,7 +82,7 @@ export const AUDIT_LEGACY_EVENTS: readonly AuditLegacyEventEntry[] = [
   { action_type: 'task_update', surface: '*', category: 'case_work', label: 'Case task updated' },
   { action_type: 'proposal', surface: '*', category: 'case_work', label: 'Approval proposal' },
   { action_type: 'report', surface: '*', category: 'case_work', label: 'Report changed' },
-  { action_type: 'decision', surface: 'demo', category: 'config', label: 'Demo Mode action' },
+  { action_type: 'decision', surface: 'demo', category: 'config', label: 'Demo mode action' },
   { action_type: 'context', surface: 'rag', category: 'config', label: 'Threat context imported' },
   { action_type: 'context', surface: 'rag_document_delete', category: 'config', label: 'Knowledge document deleted' },
   { action_type: 'context', surface: 'rag_precedent_bootstrap', category: 'config', label: 'Precedents bootstrapped' },

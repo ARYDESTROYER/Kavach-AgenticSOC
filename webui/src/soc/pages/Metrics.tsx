@@ -55,7 +55,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 import { Badge } from '@/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { useRowPad } from '@/soc/hooks/useRowPad';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { ChartCard, ChartEmpty } from '@/soc/components/ChartCard';
@@ -136,6 +139,19 @@ const TERMINAL_STATUSES = new Set(['closed', 'resolved']);
 
 /** The panel grid of a tab: one gutter between modules, rows stretch to one height. */
 const MODULE_GRID = cn('grid grid-cols-1 items-stretch md:grid-cols-2 xl:grid-cols-3', PANEL_GAP);
+
+/** The Operational strip's tiles, in order (label, test id): drawn loading on a first load. */
+const OPERATIONAL_TILES: ReadonlyArray<readonly [string, string]> = [
+  ['Total cases', 'total'],
+  ['Needs human', 'needs_human'],
+  ['Resolved or closed', 'closed'],
+  ['MTTR', 'mttr'],
+  ['Agreement rate', 'agreement'],
+  ['Average risk', 'risk'],
+];
+
+/** The Operational module grid's first row, framed while it loads. */
+const OPERATIONAL_FRAMES = ['Verdict mix', 'Disposition mix', 'Persona usage'] as const;
 
 /**
  * One tab's panel, one gutter under the tab list. It carries no display utility: Radix
@@ -683,7 +699,25 @@ function OperationalTab({
   const runbookTitles = useRunbookTitles(data?.runbook_usage);
 
   if (loading) {
-    return <LoadingState label="Loading operational metrics" layout="page" shape="page" />;
+    // The first load (Round 19 UIX 5.5): no page ring. The strip is already there with a
+    // loading numeral in each tile, and the module grid's frames carry their own delayed
+    // loaders, so nothing moves when the figures land.
+    return (
+      <>
+        <KpiStrip label="Operational summary" data-testid="analytics-kpi-strip">
+          {OPERATIONAL_TILES.map(([label, testId]) => (
+            <KpiTile key={testId} label={label} value={<LoadingNumeral />} sub="Loading" testId={testId} />
+          ))}
+        </KpiStrip>
+        <div className={MODULE_GRID} data-testid="analytics-loading-frames">
+          {OPERATIONAL_FRAMES.map((title) => (
+            <Panel key={title}>
+              <DelayedLoadingState label={`Loading ${title.toLowerCase()}`} layout="panel" />
+            </Panel>
+          ))}
+        </div>
+      </>
+    );
   }
   // A load failure already renders the error above; an empty state would contradict it.
   if (failed || !data) return null;
@@ -855,7 +889,7 @@ function OperationalTab({
               <>
                 {/* The one module the range sets on this tab (UI/UX item 7). */}
                 <AnalyticsWindowPicker hours={pickedHours} onChange={onHoursChange} />
-                <RouteTextLink page="cost" onNavigate={onNavigate} className="text-sm">
+                <RouteTextLink page="cost" onNavigate={onNavigate} variant="panel">
                   Open Cost
                 </RouteTextLink>
               </>
@@ -1363,8 +1397,10 @@ function PerformanceTab({
   loading: boolean;
   hours: number;
 }) {
+  // The viewer's table density on the lifecycle table's body cells (Round 19 UIX 5.5).
+  const rowPad = useRowPad();
   if (loading) {
-    return <LoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
+    return <DelayedLoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
   }
   if (!posture) {
     return (
@@ -1466,17 +1502,17 @@ function PerformanceTab({
                 ] as Array<[string, StatBlockShape]>
               ).map(([label, block]) => (
                 <TableRow key={label}>
-                  <TableCell density="compact" className="pl-4 font-medium text-foreground xl:pl-5 3xl:pl-6">
+                  <TableCell density="compact" className={cn('pl-4 font-medium text-foreground xl:pl-5 3xl:pl-6', rowPad)}>
                     {label}
                     {!block.available && block.reason ? (
                       <span className="block text-xs font-normal text-muted-foreground">{block.reason}</span>
                     ) : null}
                   </TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.p50) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.p90) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.mean) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.max) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="pr-4 text-right xl:pr-5 3xl:pr-6">{fmtNumber(block.count)}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.p50) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.p90) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.mean) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.max) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('pr-4 text-right xl:pr-5 3xl:pr-6', rowPad)}>{fmtNumber(block.count)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -1842,7 +1878,7 @@ function PostureTab({
   onNavigate?: Navigate;
 }) {
   if (loading) {
-    return <LoadingState label="Loading posture" layout="panel" shape="panel" />;
+    return <DelayedLoadingState label="Loading posture" layout="panel" shape="panel" />;
   }
   const caption = windowCaption(hours);
   const aging = posture?.aging;

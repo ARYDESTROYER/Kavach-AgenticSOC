@@ -1057,6 +1057,37 @@ class AppState:
             logger.warning("demo runbook trial seeding failed: %s", exc)
             return 0
 
+    async def _seed_demo_inbox(self, demo_stack, cases, seed: int, now_ms: int) -> int:
+        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): four notifications per
+        recipient (a system line, an assignment, a mention and an escalation on seeded
+        cases) in the Demo stack's own inbox, never the real one. Recipients are the
+        accounts (sorted by user name, at most 50) with auth on, else the shared
+        ``default`` bucket. One ``fanout`` call writes them all. Returns the number of
+        notifications written. Never raises."""
+        try:
+            from .engine.demo_inbox import build_demo_notifications
+
+            if self.secrets.auth_enabled:
+                users = await self.users.list()
+                recipients = sorted({
+                    str(u.username).strip().lower() for u in users if str(u.username).strip()
+                })[:50]
+            else:
+                recipients = ["default"]
+            if not recipients:
+                return 0
+            notes = build_demo_notifications(seed, now_ms, list(cases), recipients)
+            if not notes:
+                return 0
+            pending = iter(notes)
+            written = await demo_stack.inbox.fanout(
+                [note.recipient for note in notes], lambda _recipient: next(pending),
+            )
+            return len(written)
+        except Exception as exc:  # noqa: BLE001 - a seeded inbox never blocks enable
+            logger.warning("demo inbox seeding failed: %s", exc)
+            return 0
+
     async def _seed_demo_auto_close_reviews(self, demo_stack, cases, seed: int, now_ms: int) -> int:
         """Seed the Demo auto-close review sample (SPEC D6.13) into ``demo_stack``'s
         ledger, case store and audit, when the review is on. Never raises."""
@@ -4277,6 +4308,8 @@ class AppState:
         # Round 17 (critique 5): the Demo runbook trial, on the Demo stack's own trial
         # store, after the review sample (its blind review joins the same queue).
         await self._seed_demo_runbook_trial(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+        # Round 19 (UIX SPEC 4.4): the Demo inbox, four notifications per recipient.
+        await self._seed_demo_inbox(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
 
         # Round 19 (EVR, SPEC section 6): the Demo Event activity cases, after every other seeded
         # case (their numbers follow), counted in the funnel below like any other seeded case.

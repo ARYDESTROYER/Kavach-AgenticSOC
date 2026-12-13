@@ -104,7 +104,7 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { csvField } from '@/lib/csv';
 import { downloadText, EXPORT_MIME, exportFileName, UTF8_BOM } from '@/lib/download';
-import { DASH, fmtNumber, humanizeAge, humanizeToken } from '@/lib/format';
+import { DASH, fmtNumber, humanizeToken } from '@/lib/format';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
@@ -117,7 +117,10 @@ import {
   SelectValue,
 } from '@/ui/select';
 import { LoadingState } from '@/design-system';
-import { SEVERITY_BAND_ORDER, SeverityBadge, StatusBadge, severityBand } from './badges';
+import { CaseStatus, SEVERITY_BAND_ORDER, severityBand } from './badges';
+import { SeverityWord } from './SeverityWord';
+import { TimeText } from './TimeText';
+import { inSentence } from './DataTable';
 import { EmptyState } from './EmptyState';
 import type { KpiBreakdownRow } from './KpiTile';
 import { LoadError } from './LoadError';
@@ -1838,7 +1841,7 @@ export function KpiDrilldownPanel({
             onRetry={() => void load()}
           />
         ) : loading && rows === null ? (
-          <LoadingState label={`Loading ${casesNoun(spec.title)}`} layout="inline" />
+          <LoadingState label={`Loading ${inSentence(casesNoun(spec.title))}`} layout="inline" />
         ) : visible.length === 0 ? (
           <EmptyState
             compact
@@ -1924,7 +1927,7 @@ export function KpiDrilldownPanel({
                         )}
                       </td>
                       <td className="whitespace-nowrap px-2 py-1.5 align-top text-xs tabular-nums text-muted-foreground">
-                        {humanizeAge(c.created_at)}
+                        <TimeText kind="relative" value={c.created_at} />
                       </td>
                       <td className="px-2 py-1.5 align-top text-sm">
                         <span className="block max-w-[32rem] truncate text-foreground" title={title}>
@@ -1940,16 +1943,10 @@ export function KpiDrilldownPanel({
                         ) : null}
                       </td>
                       <td className="px-2 py-1.5 align-top">
-                        <SeverityBadge
-                          severity={c.severity_band ?? c.risk_score ?? null}
-                          className="rounded-sm px-1.5 py-0.5 text-2xs"
-                        />
+                        <SeverityWord severity={c.severity_band ?? c.risk_score ?? null} />
                       </td>
                       <td className="px-2 py-1.5 align-top">
-                        <StatusBadge
-                          status={c.status}
-                          className="rounded-sm px-1.5 py-0.5 text-2xs"
-                        />
+                        <CaseStatus status={c.status} size="sm" />
                       </td>
                       <td className="px-2 py-1.5 align-top text-xs text-muted-foreground">
                         <span className="block max-w-36 truncate" title={owner || undefined}>

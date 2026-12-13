@@ -17,6 +17,7 @@ import type { Campaign } from '@/soc/pages/Campaigns.api';
 import { useDashboardData, useDashboardRequest } from '../DashboardDataProvider';
 import type { DashboardRequest } from './requests';
 import { WidgetShell, countOf, requestState, resolveTitle, shareText, staleOf, type WidgetProps } from './common';
+import { currentViewerZone, formatDay } from '@/lib/time';
 
 /** "198.51.100.23 · 3 cases": the campaign's own name, else its first shared entity. */
 export function campaignLabel(c: Campaign): string {
@@ -28,8 +29,9 @@ export function campaignLabel(c: Campaign): string {
 
 function since(iso: string | null): string | null {
   if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isFinite(d.getTime()) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
+  const ms = Date.parse(iso);
+  // A day in the viewer's zone (Round 19 UIX 5.14): "12 Dec", the year only when not this one.
+  return Number.isFinite(ms) ? formatDay(ms, { zone: currentViewerZone(), year: 'auto' }) : null;
 }
 
 const CAMPAIGNS_REQ: DashboardRequest = { key: 'campaigns' };

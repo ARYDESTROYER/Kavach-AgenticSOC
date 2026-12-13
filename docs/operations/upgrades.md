@@ -1049,9 +1049,9 @@ browser never contacts GitHub directly. Operators can use **Check now** after sa
 changed repository or branch settings; the manual endpoint has its own short cooldown.
 
 A newer observed SemVer, or a different SHA on the same current version, may produce
-an amber **Source available** notice beside the version badge. The notice links to the
-immutable public commit and explicitly means “source exists upstream,” not “this
-deployment can update.” Older versions are never offered as upgrades. Network/rate-limit
+a **Source available** section in the release badge's popover, marked by a dot on the
+badge. The section links to the immutable public commit and explicitly means “source
+exists upstream,” not “this deployment can update.” Older versions are never offered as upgrades. Network/rate-limit
 failures do not interrupt the Console; a last verified observation may remain visible
 as stale.
 

@@ -330,8 +330,12 @@ the server-saved configuration, so an unsaved repository edit can never be check
 though it were durable. If GitHub is unavailable, the rest of Settings remains usable
 and a previous verified result may be shown as **Last verified**.
 
-The channel cards themselves remain read-only observations. An amber source notice is
-only a review link and changing the saved repository never grants deployment authority.
+The channel cards themselves remain read-only observations. The source notice (a
+**Source available** section in the release badge's popover, marked by a dot on the
+badge) is only a review link, and changing the saved repository never grants deployment
+authority. When system updates are unavailable on a deployment, the same popover names
+why ("Unavailable on this deployment" or "Update status could not be read") and its
+**Why** opens the update panel with the blockers and their remediation.
 
 For the reference standalone Compose/PostgreSQL profile, a separately bootstrapped
 private supervisor adds a guarded **Update to vX.Y.Z** action beside the version badge.

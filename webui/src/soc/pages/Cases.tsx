@@ -39,12 +39,11 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { BackgroundJobKind, Case, CaseLifecycleInput, SavedView } from '@/lib/types';
 import { Can, useCan } from '@/soc/components/Can';
-import { humanizeAge, humanizeToken, DASH } from '@/lib/format';
+import { humanizeToken, DASH } from '@/lib/format';
 import { caseTagError } from '@/lib/tags';
 import { cn } from '@/lib/cn';
 
 import { Button } from '@/ui/button';
-import { Badge } from '@/ui/badge';
 import { Card } from '@/ui/card';
 import { Input } from '@/ui/input';
 import {
@@ -94,15 +93,19 @@ import { CaseHoverCard } from '@/soc/components/CaseHoverCard';
 import { StartDemoButton } from '@/soc/components/StartDemoButton';
 import { useDemo } from '@/soc/demo';
 import { LoadingBar } from '@/soc/components/LoadingBar';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { DemoNotice } from '@/soc/components/DemoNotice';
+import { SeverityWord } from '@/soc/components/SeverityWord';
+import { TimeText } from '@/soc/components/TimeText';
+import { useStripDensity } from '@/soc/components/strip-density';
 import { isDemoCase } from '@/soc/components/DemoBadge';
 import { OwnerMonogram } from '@/soc/components/OwnerMonogram';
 import {
-  StatusBadge,
+  CaseStatus,
   VerdictBadge,
   DispositionBadge,
   OutcomeBadge,
   RiskBadge,
-  SeverityBadge,
   ConfidenceBadge,
   CategoryBadge,
   UrgencyPill,
@@ -912,6 +915,7 @@ export default function Cases({
 
   // Below 768px the list is Case Manager's rows and the filters one sheet (SPEC §4.9.4).
   const isMobile = useIsMobile();
+  const stripDensity = useStripDensity();
   const [phoneLimit, setPhoneLimit] = React.useState(PHONE_PAGE);
 
   // Exact server totals for the lifecycle tiles when only the newest LIST_LIMIT cases are
@@ -1403,7 +1407,7 @@ export default function Cases({
             title={band ? severitySourceTitle(c) : undefined}
             data-severity-source={band ? severityProvenance(c.severity_source) : undefined}
           >
-            <SeverityBadge severity={band} className="px-1.5 text-2xs" />
+            <SeverityWord severity={band} />
             {/* The same fact for assistive technology (a title alone is mouse-only). */}
             {band ? <span className="sr-only">{`, ${severitySourceTitle(c).toLowerCase()}`}</span> : null}
           </span>
@@ -1420,16 +1424,8 @@ export default function Cases({
       // a 280px title; narrower windows scroll the table with its edge fade.
       width: '11.75rem',
       text: (c) => (c.status ? statusBadgeLabel(c.status) : 'Unknown'),
-      cell: (c) => (
-        <StatusBadge
-          status={c.status}
-          className={cn(
-            'px-1.5 text-2xs',
-            // Every status in the tinted style: Investigating was a solid fill.
-            (c.status || '').toLowerCase() === 'investigating' && 'border-info/30 bg-info/10 text-info-text',
-          )}
-        />
-      ),
+      // Round 19 (UIX SPEC 5.3): the one case status grammar, a glyph and the word.
+      cell: (c) => <CaseStatus status={c.status} />,
     },
     {
       // Round 12 (SPEC D15): the OUTCOME of record. Once an analyst classified the case
@@ -1492,7 +1488,7 @@ export default function Cases({
       width: '5.5rem',
       kind: 'time',
       cell: (c) => (
-        <span className="text-sm text-muted-foreground">{humanizeAge(c.updated_at || c.created_at)}</span>
+        <TimeText kind="relative" value={c.updated_at || c.created_at} className="text-sm text-muted-foreground" />
       ),
     },
     {
@@ -1646,17 +1642,39 @@ export default function Cases({
   // that was loaded. "N of M shown" joins it on the queue panel only while a filter narrows
   // the list. Plain text (the rule is untrusted, #9, and only said as "this rule" here).
   const caseNoun = (n: number) => (n === 1 ? 'case' : 'cases');
-  const headerCount = truncated
-    ? `Newest ${cases.length.toLocaleString()} of ${total.toLocaleString()} ${caseNoun(total)}${loadedRule ? ' from this rule' : ''}`
-    : `${total.toLocaleString()} ${caseNoun(total)}${loadedRule ? ' from this rule' : ''} · all time`;
-  const headerCountTitle = truncated
+  // Round 19 (UIX SPEC 5.3): never a number before the data: "Loading cases" until the
+  // first page lands.
+  const firstLoad = loading && cases.length === 0 && !error;
+  // A failed first load has no figure to give: no count at all (never "0 cases · all time"
+  // beside "Couldn't load cases"); the strip reads the dash and the panel says why.
+  const firstLoadFailed = Boolean(error) && cases.length === 0;
+  const headerCount = firstLoad
+    ? 'Loading cases'
+    : firstLoadFailed
+      ? null
+      : truncated
+      ? `Newest ${cases.length.toLocaleString()} of ${total.toLocaleString()} ${caseNoun(total)}${loadedRule ? ' from this rule' : ''}`
+      : `${total.toLocaleString()} ${caseNoun(total)}${loadedRule ? ' from this rule' : ''} · all time`;
+  const headerCountTitle = firstLoadFailed
+    ? undefined
+    : truncated
     ? `${cases.length.toLocaleString()} of ${total.toLocaleString()} cases${ruleScope} loaded`
     : loadedRule
       ? `${total.toLocaleString()} ${caseNoun(total)}${ruleScope}`
       : undefined;
   const narrowed = filteredSorted.length !== cases.length;
-  const demoRows = cases.some(isDemoCase);
-  const pageEmpty = (loading || Boolean(error)) && cases.length === 0;
+  // The Demo line and the filter band hold their places through a first load (Round 19
+  // UIX P0 (g)): mounted only once the rows arrived, they pushed the table 70px down.
+  const demoRows = cases.some(isDemoCase) || (firstLoad && demoActive);
+  // The strip keeps its place through a first load (loading numerals) and a failed one
+  // (each tile reads the dash beside the error), so nothing moves when the data lands.
+  const stripState: 'loading' | 'failed' | 'ready' = firstLoad
+    ? 'loading'
+    : error && cases.length === 0
+      ? 'failed'
+      : 'ready';
+  const tileValue = (count: number) =>
+    stripState === 'loading' ? <LoadingNumeral /> : stripState === 'failed' ? DASH : count.toLocaleString();
 
   // The strip's context lines: a share of the loaded cases ("19% of 77"), or, for a
   // truncated list, what the loaded slice can show.
@@ -2020,19 +2038,25 @@ export default function Cases({
           the loaded set (they do not collapse when a filter is applied); a truncated list
           shows exact server totals on the state tiles and says what the loaded slice can
           show. The hover title states the basis in full. */}
-      {pageEmpty ? null : (
+      {
         // On a phone the strip is two columns of compact tiles, and the strong rule between
         // state and severity is left out: there Critical starts no row, so the rule would
-        // stand between two tiles of one row.
-        <KpiStrip label="Case summary" density={isMobile ? 'compact' : 'comfortable'} data-testid="cases-summary-strip">
+        // stand between two tiles of one row. Round 19: the strip always renders (loading
+        // numerals on a first load, the dash after a failed one).
+        <KpiStrip
+          label="Case summary"
+          density={stripDensity}
+          data-testid="cases-summary-strip"
+        >
           {lifecycleTiles.map(({ id, label, tile, facet, context }) => (
             <div key={id} className="grid min-w-0" title={tile.title} data-testid={`cases-summary-${id}`}>
               <KpiTile
                 label={label}
-                value={tile.count.toLocaleString()}
-                countTo={tile.count}
+                value={tileValue(tile.count)}
+                countTo={stripState === 'ready' ? tile.count : undefined}
                 format={(n) => n.toLocaleString()}
-                context={context}
+                context={stripState === 'ready' ? context : undefined}
+                sub={stripState === 'loading' ? 'Loading' : undefined}
                 testId={`cases-summary-${id}`}
                 pressed={filters.status === facet}
                 onClick={() => setFilter('status', filters.status === facet ? ANY : facet)}
@@ -2043,10 +2067,11 @@ export default function Cases({
             <div key={band} className="grid min-w-0" title={loadedScopeTitle} data-testid={`cases-summary-${band}`}>
               <KpiTile
                 label={label}
-                value={count.toLocaleString()}
-                countTo={count}
+                value={tileValue(count)}
+                countTo={stripState === 'ready' ? count : undefined}
                 format={(n) => n.toLocaleString()}
-                context={context}
+                context={stripState === 'ready' ? context : undefined}
+                sub={stripState === 'loading' ? 'Loading' : undefined}
                 accent={band === 'critical' ? 'critical' : undefined}
                 breakBefore={band === 'critical' && !isMobile}
                 testId={`cases-summary-${band}`}
@@ -2056,17 +2081,7 @@ export default function Cases({
             </div>
           ))}
         </KpiStrip>
-      )}
-
-      {/* A truncated list: filters and tiles act on the loaded cases only. */}
-      {truncated ? (
-        <Callout
-          intent="warning"
-          title={`Showing the newest ${cases.length.toLocaleString()} of ${total.toLocaleString()} cases${loadedRule ? ' from this rule' : ''}`}
-        >
-          Filters work on the loaded cases. Search, or narrow the time range, to find older ones.
-        </Callout>
-      ) : null}
+      }
 
       {bulkError ? (
         <Callout intent="error" title="Some actions failed">
@@ -2075,7 +2090,7 @@ export default function Cases({
       ) : null}
 
       {error ? (
-        <LoadError error={error} title="Could not load cases" onRetry={() => void load()} />
+        <LoadError error={error} title="Couldn't load cases" onRetry={() => void load()} />
       ) : null}
 
       {error && cases.length === 0 ? null : (
@@ -2083,15 +2098,14 @@ export default function Cases({
           title="Case queue"
           padding="none"
           count={narrowed ? `${filteredSorted.length.toLocaleString()} of ${cases.length.toLocaleString()} shown` : undefined}
+          // A truncated list (the header says "Newest N of M"): filters and tiles act on the
+          // loaded cases only. Said in the queue's own title row (Round 19 UIX (i)), never a
+          // callout above it that arrived with the first page and moved the queue 86px.
           caption={
-            demoRows ? (
-              <Badge
-                variant="warning"
-                className="px-1.5 py-0 text-xs font-medium"
-                title="Demo data: these cases are synthetic, not from a real environment"
-              >
-                Demo
-              </Badge>
+            truncated ? (
+              <span role="status" data-testid="cases-truncated-note">
+                Filters work on the loaded cases. Search, or narrow the time range, to find older ones.
+              </span>
             ) : undefined
           }
           actions={
@@ -2109,24 +2123,28 @@ export default function Cases({
           }
           data-testid="cases-queue"
         >
-          {pageEmpty ? null : (
-            <FilterBar
-              aria-label="Case filters"
-              data-testid="cases-filter-band"
-              className="px-4 pb-3 xl:px-5 3xl:px-6"
-              search={{
-                value: filters.search,
-                onChange: (value) => setFilter('search', value),
-                label: 'Search cases',
-                placeholder: 'Search by ID, title, entity, rule or tag',
-                compactPlaceholder: 'Search cases',
-              }}
-              filters={filterControls}
-              chips={filterChips}
-              activeCount={filterChips.length}
-              onClearAll={clearAll}
-            />
-          )}
+          {/* Round 19 (UIX SPEC 5.3, sweep 11): one Demo line, not an amber badge. */}
+          {demoRows ? (
+            <DemoNotice className="px-4 pb-2 xl:px-5 3xl:px-6" data-testid="cases-demo-notice">
+              These cases are synthetic, not from a real environment.
+            </DemoNotice>
+          ) : null}
+          <FilterBar
+            aria-label="Case filters"
+            data-testid="cases-filter-band"
+            className="px-4 pb-3 xl:px-5 3xl:px-6"
+            search={{
+              value: filters.search,
+              onChange: (value) => setFilter('search', value),
+              label: 'Search cases',
+              placeholder: 'Search by ID, title, entity, rule or tag',
+              compactPlaceholder: 'Search cases',
+            }}
+            filters={filterControls}
+            chips={filterChips}
+            activeCount={filterChips.length}
+            onClearAll={clearAll}
+          />
           {isMobile ? (
             <CasePhoneList
               rows={phoneRows}
@@ -2207,7 +2225,7 @@ export default function Cases({
         onReinvestigate={() => setReinvestConfirmOpen(true)}
         onClear={() => setSelected([])}
         unavailableReason={
-          demoActive ? 'Bulk changes are off in Demo Mode. Open a case to change it.' : null
+          demoActive ? 'Bulk changes are off in Demo mode. Open a case to change it.' : null
         }
         onHeightChange={setBulkBarHeight}
       />
@@ -2323,20 +2341,16 @@ function CasePhoneList({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate font-mono text-xs font-medium text-primary">{c.case_number || c.case_id}</span>
-                  <SeverityBadge severity={band} className="px-1.5 text-2xs" />
-                  <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-                    {humanizeAge(c.updated_at || c.created_at)}
-                  </span>
+                  <SeverityWord severity={band} />
+                  <TimeText
+                    kind="relative"
+                    value={c.updated_at || c.created_at}
+                    className="ml-auto shrink-0 text-xs text-muted-foreground"
+                  />
                 </span>
                 <span className="truncate text-sm font-medium text-foreground">{c.title || c.case_id}</span>
                 <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                  <StatusBadge
-                    status={c.status}
-                    className={cn(
-                      'px-1.5 text-2xs',
-                      (c.status || '').toLowerCase() === 'investigating' && 'border-info/30 bg-info/10 text-info-text',
-                    )}
-                  />
+                  <CaseStatus status={c.status} />
                   <span className="truncate">{owner || 'Unassigned'}</span>
                 </span>
               </button>

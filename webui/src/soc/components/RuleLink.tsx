@@ -224,6 +224,12 @@ export interface RuleLinkProps {
   children?: React.ReactNode;
   /** A native tooltip, for a host that truncates the link (the full value). */
   title?: string;
+  /**
+   * Round 19 (UIX SPEC 5.13): `inline` (the default) flows in prose; `block` is for a link
+   * standing alone in a row or list: a block box with 4px above and below, so its own box
+   * is at least 24px tall (WCAG 2.5.8) and a host's `truncate` still ellipsises.
+   */
+  target?: 'inline' | 'block';
   className?: string;
 }
 
@@ -234,12 +240,15 @@ export interface RuleLinkProps {
  * offset (no halo on a panel), and the opened mark while its sheet is open.
  */
 const LINK =
-  'inline min-w-0 cursor-pointer rounded-sm bg-transparent p-0 text-left font-mono ' +
+  'min-w-0 cursor-pointer rounded-sm bg-transparent text-left font-mono ' +
   '[overflow-wrap:anywhere] underline decoration-dotted decoration-muted-foreground underline-offset-2 ' +
   'decoration-from-font hover:decoration-solid hover:decoration-current ' +
   'focus-visible:decoration-solid focus-visible:decoration-current focus-visible:outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-ring ' +
   'aria-[current=true]:bg-primary/10 aria-[current=true]:decoration-solid aria-[current=true]:decoration-current';
+
+/** The box of each target: in prose, or a 24px block standing alone (Round 19). */
+const LINK_TARGET = { inline: 'inline p-0', block: 'block px-0 py-1' } as const;
 
 function RuleLinkButton({
   host,
@@ -249,6 +258,7 @@ function RuleLinkButton({
   origin,
   children,
   title,
+  target = 'inline',
   className,
 }: RuleLinkProps & { host: UseRuleSheet }) {
   const linkId = React.useId();
@@ -267,7 +277,7 @@ function RuleLinkButton({
       data-rule-link=""
       data-rule-host={host.hostId}
       title={title}
-      className={cn(LINK, className)}
+      className={cn(LINK_TARGET[target], LINK, className)}
       onClick={(event) => {
         // A row or card that opens on click must not open too.
         event.stopPropagation();
@@ -297,7 +307,11 @@ function RuleLinkWithOwnSheet(props: RuleLinkProps) {
 export function RuleLink(props: RuleLinkProps) {
   const shared = React.useContext(RuleSheetHostContext);
   if (!isRuleValue(props.rule)) {
-    return <span className={cn('font-mono [overflow-wrap:anywhere]', props.className)}>{props.rule}</span>;
+    return (
+      <span className={cn(props.target === 'block' && 'block', 'font-mono [overflow-wrap:anywhere]', props.className)}>
+        {props.rule}
+      </span>
+    );
   }
   return shared ? <RuleLinkButton {...props} host={shared} /> : <RuleLinkWithOwnSheet {...props} />;
 }

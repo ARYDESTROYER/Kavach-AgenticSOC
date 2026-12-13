@@ -24,6 +24,7 @@ import { firstHumanResponse, millis, statusWords } from '../caseFacts';
 import { caseEventCount } from '../SignalProfile';
 import { epochField, lastSeenAtScoring, summaryTimeline, type TimelineRow } from './model';
 import { durationWords } from './situation-model';
+import { formatDay } from '@/lib/time';
 
 /* ------------------------------------------------------------------ times -- */
 
@@ -39,11 +40,9 @@ export function clockUtc(ms: number): string {
   return new Date(ms).toISOString().slice(11, 16);
 }
 
-/** "Dec 6 06:33" in UTC (the lane's end labels when the lane spans days). */
+/** "6 Dec 06:33" in UTC (the lane's end labels when the lane spans days; `@/lib/time`). */
 export function dayClockUtc(ms: number): string {
-  const d = new Date(ms);
-  const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-  return `${month} ${d.getUTCDate()} ${clockUtc(ms)}`;
+  return `${formatDay(ms, { zone: 'utc', year: 'auto', now: ms })} ${clockUtc(ms)}`;
 }
 
 /** A lane end label: the clock alone when both ends share a UTC day, else the day too. */

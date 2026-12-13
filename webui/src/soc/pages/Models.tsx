@@ -35,6 +35,8 @@ import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
 import { Switch } from '@/ui/switch';
 import { Textarea } from '@/ui/textarea';
+import { FilterBar } from '@/soc/components/FilterBar';
+import { useStripDensity } from '@/soc/components/strip-density';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/ui/tabs';
 import {
   Select,
@@ -109,6 +111,8 @@ export function ModelsInner() {
   const [error, setError] = React.useState<unknown>(null);
   const [providersError, setProvidersError] = React.useState<unknown>(null);
   const [providerFilter, setProviderFilter] = React.useState('all');
+  const [search, setSearch] = React.useState('');
+  const stripDensity = useStripDensity();
 
   // Per-model dialogs.
   const [priceFor, setPriceFor] = React.useState<ModelCatalogRow | null>(null);
@@ -172,8 +176,17 @@ export function ModelsInner() {
   const assignedCount = models.filter((m) => m.assigned_roles.length > 0).length;
   const overrideCount = models.filter((m) => m.price_overridden).length;
   const localModels = models.filter((m) => m.is_custom);
-  const visibleCount =
-    providerFilter === 'all' ? models.length : models.filter((m) => m.provider === providerFilter).length;
+  // The Catalog's filter bar (Round 19 UIX 5.10): the provider, then the search over each
+  // model's id, label and provider. Plain-text matching; nothing is rendered as markup.
+  const shownModels = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return models.filter(
+      (m) =>
+        (providerFilter === 'all' || m.provider === providerFilter) &&
+        (!q || [m.id, m.label, m.provider, providerLabel(m.provider)].some((v) => String(v ?? '').toLowerCase().includes(q))),
+    );
+  }, [models, providerFilter, search]);
+  const visibleCount = shownModels.length;
 
   const removeLocal = React.useCallback(
     async (row: ModelCatalogRow) => {
@@ -218,13 +231,6 @@ export function ModelsInner() {
         <LoadError error={error} title="Could not load models" onRetry={() => void load()} />
       ) : (
       <>
-      <KpiStrip label="Model summary" density="compact" data-testid="models-summary">
-        <KpiTile label="Models" value={models.length} context="in the catalog" />
-        <KpiTile label="Verified pricing" value={exactCount} context="exact rates" />
-        <KpiTile label="Assigned" value={assignedCount} context="to a role" />
-        <KpiTile label="Overrides" value={overrideCount} context="operator prices" />
-      </KpiStrip>
-
       <Tabs defaultValue="catalog">
         <TabsList variant="underline">
           <TabsTrigger value="catalog">Catalog</TabsTrigger>
@@ -234,6 +240,14 @@ export function ModelsInner() {
 
         {/* --- Catalog --- */}
         <TabsContent value="catalog" className={TAB_BODY}>
+          {/* The summary belongs to the catalog it counts (Round 19 UIX 5.10, sweep 21):
+              under the tabs, as on Metrics and Auto-tuning. */}
+          <KpiStrip label="Model summary" density={stripDensity} data-testid="models-summary">
+            <KpiTile label="Models" value={models.length} context="in the catalog" />
+            <KpiTile label="Verified pricing" value={exactCount} context="exact rates" />
+            <KpiTile label="Assigned" value={assignedCount} context="to a role" />
+            <KpiTile label="Overrides" value={overrideCount} context="operator prices" />
+          </KpiStrip>
           <LocalModelsPanel
             rows={localModels}
             canManage={canManage}
@@ -244,40 +258,58 @@ export function ModelsInner() {
           <Panel
             title="Catalog"
             count={
-              providerFilter !== 'all' && visibleCount !== models.length
+              visibleCount !== models.length
                 ? `${visibleCount.toLocaleString()} of ${models.length.toLocaleString()} shown`
                 : models.length
             }
             padding="none"
             data-testid="models-catalog-panel"
             actions={
-              <>
-                <Select value={providerFilter} onValueChange={setProviderFilter}>
-                  <SelectTrigger aria-label="Filter by provider" className="h-8 w-44">
-                    <SelectValue placeholder="All providers" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All providers</SelectItem>
-                    {providerNames.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {providerLabel(p)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {canManage ? (
-                  <Button size="sm" variant="outline" onClick={openAddLocal}>
-                    <Plus className="h-4 w-4" aria-hidden />
-                    Add local model
-                  </Button>
-                ) : null}
-              </>
+              canManage ? (
+                <Button size="sm" variant="outline" onClick={openAddLocal}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add local model
+                </Button>
+              ) : undefined
             }
           >
+            <FilterBar
+              aria-label="Model filters"
+              data-testid="models-filter-bar"
+              className="px-4 pb-3 xl:px-5 3xl:px-6"
+              search={{ value: search, onChange: setSearch, label: 'Search models' }}
+              filters={[
+                {
+                  id: 'provider',
+                  label: 'Provider',
+                  active: providerFilter !== 'all',
+                  control: ({ placement }) => (
+                    <Select value={providerFilter} onValueChange={setProviderFilter}>
+                      <SelectTrigger aria-label="Provider" className={placement === 'bar' ? 'h-8 w-44' : 'h-9 w-full'}>
+                        <SelectValue placeholder="All providers" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All providers</SelectItem>
+                        {providerNames.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {providerLabel(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ),
+                },
+              ]}
+              onClearAll={() => {
+                setSearch('');
+                setProviderFilter('all');
+              }}
+              activeCount={(providerFilter !== 'all' ? 1 : 0) + (search.trim() ? 1 : 0)}
+            />
             <ModelsCatalog
-              rows={models}
+              rows={shownModels}
               loading={loading}
-              providerFilter={providerFilter}
+              providerFilter="all"
               canManage={canManage}
               surface="panel"
               onEditPrice={(r) => {

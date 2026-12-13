@@ -38,11 +38,6 @@
       "max": 1
     },
     {
-      "rule": "direct-date-format",
-      "file": "soc/chat/workspace/HistoryRail.tsx",
-      "max": 4
-    },
-    {
       "rule": "uppercase-tracking",
       "file": "soc/components/BrandingEditor.tsx",
       "max": 2
@@ -65,21 +60,6 @@
     {
       "rule": "arbitrary-text-size",
       "file": "soc/components/NotificationsEditor.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/pages/Sessions.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/pages/casedetail/summary/activity-model.ts",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/pages/settings/case-policy.tsx",
       "max": 1
     }
   ]

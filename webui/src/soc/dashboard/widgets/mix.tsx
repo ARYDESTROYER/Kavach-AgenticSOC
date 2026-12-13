@@ -263,6 +263,9 @@ export function humanVsAiTotals(posture: PostureResponse | null | undefined): Hu
   };
 }
 
+/** Month names for a UTC tick label, in the chart kit's order ("Oct 28"). */
+const TICK_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 /**
  * A bucket's label in the chart kit's one day format, in UTC (the card says so): "Oct 28"
  * for a daily bucket; for a sub-day bucket "Oct 28 06:00", or "Oct 29" alone for the
@@ -274,7 +277,9 @@ export function humanVsAiTotals(posture: PostureResponse | null | undefined): Hu
 export function humanVsAiTick(startMs: number, bucketMinutes: number): string {
   const d = new Date(startMs);
   if (!Number.isFinite(d.getTime())) return '';
-  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  // The server counted these buckets in UTC, so the tick stays in UTC (Round 19 UIX 5.0),
+  // in the chart kit's own "Oct 28" order so the label agrees with the axis ticks.
+  const day = `${TICK_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
   const hour = d.toISOString().slice(11, 16);
   if (bucketMinutes >= 1440) return day;
   return hour === '00:00' ? day : `${day} ${hour}`;

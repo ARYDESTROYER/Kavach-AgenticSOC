@@ -143,7 +143,7 @@ export const SavedViewsBar: React.FC<SavedViewsBarProps> = ({
           {views.length ? (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+              <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
                 Manage
               </DropdownMenuLabel>
               {/* Clone/Delete are real DropdownMenuItems (not raw <button>s) so they
@@ -208,7 +208,7 @@ export const SavedViewsBar: React.FC<SavedViewsBarProps> = ({
               /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
               autoFocus
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               Saves the current filters, sort and columns.
             </p>
             <Button size="sm" className="w-full" disabled={!name.trim() || busy} onClick={() => void handleSave()}>

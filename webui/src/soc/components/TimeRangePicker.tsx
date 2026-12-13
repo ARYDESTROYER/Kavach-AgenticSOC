@@ -457,9 +457,11 @@ export interface TimeRangePickerProps {
   calendar?: boolean | readonly TimeRange[];
   /**
    * Offer a Custom absolute range (Round 19): From and To in the viewer's zone, emitted as
-   * ISO bounds. Off by default: the page must accept absolute bounds.
+   * ISO bounds. Off by default: the page must accept absolute bounds. `'days'` asks for whole
+   * days (Team activity): a date field per end and no time fields; Apply emits the start of the
+   * From day and the start of the day after the To day, both in the form's zone.
    */
-  custom?: boolean;
+  custom?: boolean | 'days';
   /** The zone for rounding, the custom fields and labels; default the viewer's choice. */
   zone?: ViewerZone;
 }
@@ -535,52 +537,66 @@ function RangeButton({
 /**
  * The Custom range form (Round 19): From and To, each a date and a time field in the zone the
  * form names, validated on Apply (a missing field, a reading that does not exist, or From
- * not before To) with the error tied to the fields.
+ * not before To) with the error tied to the fields. In `days` mode each end is a date field
+ * alone: From is the start of its day and To runs to the end of its day (the start of the
+ * next), so a one-day range is a From and To on the same date.
  */
 function CustomRangeForm({
   value,
   zone,
   current,
+  days,
   onApply,
 }: {
   value: TimeRange;
   zone: ViewerZone;
   /** The trigger's range is this form's (an absolute window): marked current. */
   current: boolean;
+  /** Whole days: date fields only. */
+  days: boolean;
   onApply: (range: TimeRange) => void;
 }) {
   const id = React.useId();
   const initial = React.useMemo(() => {
     const { fromMs, toMs } = resolveRange(value, Date.now(), zone);
-    return { from: toZonedParts(fromMs, zone), to: toZonedParts(toMs, zone) };
-  }, [value, zone]);
+    // A days window ends at the start of the day after its last day: the field shows that day.
+    const lastMs = days && toMs > fromMs ? toMs - 1 : toMs;
+    return { from: toZonedParts(fromMs, zone), to: toZonedParts(lastMs, zone) };
+  }, [value, zone, days]);
   const [fromDate, setFromDate] = React.useState(initial.from.date);
   const [fromTime, setFromTime] = React.useState(initial.from.time);
   const [toDate, setToDate] = React.useState(initial.to.date);
   const [toTime, setToTime] = React.useState(initial.to.time);
   const [error, setError] = React.useState<string | null>(null);
   const errorId = `${id}-error`;
-  const zoneLine =
-    zone === 'utc' ? 'Times in UTC' : `Times in ${zoneName('local')} (${zoneLabel('local')})`;
+  // A days form names no zone: the page counting the days names the zone it counts them in.
+  const zoneLine = days
+    ? 'Whole days'
+    : zone === 'utc'
+      ? 'Times in UTC'
+      : `Times in ${zoneName('local')} (${zoneLabel('local')})`;
 
   const apply = (event: React.FormEvent) => {
     event.preventDefault();
-    const fromMs = fromZonedInput(fromDate, fromTime, zone);
-    const toMs = fromZonedInput(toDate, toTime, zone);
+    const fromMs = fromZonedInput(fromDate, days ? '00:00' : fromTime, zone);
+    const lastDayMs = days ? fromZonedInput(toDate, '00:00', zone) : null;
+    const toMs = days ? (lastDayMs === null ? null : addDays(lastDayMs, 1, zone)) : fromZonedInput(toDate, toTime, zone);
     if (fromMs === null || toMs === null) {
-      setError('Enter a valid date and time for both ends.');
+      setError(days ? 'Enter a valid date for both ends.' : 'Enter a valid date and time for both ends.');
       return;
     }
-    if (fromMs >= toMs) {
-      setError('The start must be before the end.');
+    if (days ? lastDayMs !== null && fromMs > lastDayMs : fromMs >= toMs) {
+      setError(days ? 'The start must be on or before the end.' : 'The start must be before the end.');
       return;
     }
     setError(null);
+    const fromIso = new Date(fromMs).toISOString();
+    const toIso = new Date(toMs).toISOString();
     onApply({
-      from: new Date(fromMs).toISOString(),
-      to: new Date(toMs).toISOString(),
-      label: formatRange(fromMs, toMs, { zone }),
-      shortLabel: shortLabelForRange(new Date(fromMs).toISOString(), new Date(toMs).toISOString(), zone),
+      from: fromIso,
+      to: toIso,
+      label: days ? dayRangeLabel(fromMs, toMs - 1, zone) : formatRange(fromMs, toMs, { zone }),
+      shortLabel: days ? undefined : shortLabelForRange(fromIso, toIso, zone),
     });
   };
 
@@ -618,7 +634,12 @@ function CustomRangeForm({
           ['To', toDate, setToDate, toTime, setToTime],
         ] as const
       ).map(([label, date, setDate, time, setTime]) => (
-        <div key={label} role="group" aria-label={label} className="grid grid-cols-[2.5rem_1fr_7.5rem] items-center gap-2">
+        <div
+          key={label}
+          role="group"
+          aria-label={label}
+          className={cn('grid items-center gap-2', days ? 'grid-cols-[2.5rem_1fr]' : 'grid-cols-[2.5rem_1fr_7.5rem]')}
+        >
           <span className="text-sm text-muted-foreground" aria-hidden>
             {label}
           </span>
@@ -630,14 +651,16 @@ function CustomRangeForm({
             className={field}
             {...invalid}
           />
-          <Input
-            type="time"
-            aria-label={`${label} time`}
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            className={field}
-            {...invalid}
-          />
+          {days ? null : (
+            <Input
+              type="time"
+              aria-label={`${label} time`}
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className={field}
+              {...invalid}
+            />
+          )}
         </div>
       ))}
       <div className="flex items-center justify-between gap-2">
@@ -650,6 +673,20 @@ function CustomRangeForm({
       </div>
     </form>
   );
+}
+
+/**
+ * A whole-days window as words, both ends days ("1 Aug to 30 Nov 2026", "30 Nov 2026"); the
+ * first end drops its year when both share it. `lastMs` is any instant on the last day.
+ */
+export function dayRangeLabel(fromMs: number, lastMs: number, zone: ViewerZone = 'local'): string {
+  const a = toZonedParts(fromMs, zone).date;
+  const b = toZonedParts(lastMs, zone).date;
+  const last = formatDay(`${b}T00:00:00Z`, { zone: 'utc' });
+  if (a === b) return last;
+  const sameYear = a.slice(0, 4) === b.slice(0, 4);
+  const first = sameYear ? formatDay(`${a}T00:00:00Z`, { zone: 'utc', year: 'auto', now: Date.parse(`${b}T00:00:00Z`) }) : formatDay(`${a}T00:00:00Z`, { zone: 'utc' });
+  return `${first} to ${last}`;
 }
 
 export function TimeRangePicker({
@@ -798,7 +835,7 @@ export function TimeRangePicker({
           </div>
           {custom ? (
             <div className="border-t border-border pt-3">
-              <CustomRangeForm value={value} zone={zone} current={customActive} onApply={pick} />
+              <CustomRangeForm value={value} zone={zone} current={customActive} days={custom === 'days'} onApply={pick} />
             </div>
           ) : null}
         </PopoverContent>

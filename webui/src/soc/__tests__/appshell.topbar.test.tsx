@@ -154,9 +154,10 @@ describe('AppShell top bar — priority and compaction', () => {
       'min-w-0',
     );
     expect(crumb.className).not.toMatch(/shrink-\[/);
-    const leaf = within(crumb).getByText('Workspace');
+    // Round 19 (sweep 29): the Chat page reads by its own label, not its group's.
+    const leaf = within(crumb).getByText('Chat');
     expect(leaf).toHaveAttribute('aria-current', 'page');
-    expect(leaf).toHaveAttribute('title', 'Workspace');
+    expect(leaf).toHaveAttribute('title', 'Chat');
     expect(leaf).toHaveClass('font-semibold', 'text-foreground');
     // On a phone a long name takes a second line instead of an ellipsis, wrapping only
     // between words: at 360 "Workspace" broke as "Workspac" / "e" (closing pass). A word
@@ -333,9 +334,11 @@ describe('AppShell top bar — priority and compaction', () => {
     expect(health).toHaveClass('group-data-[fold~=health]/topbar:px-2');
     // Chips that need a state this harness does not produce are pinned at the source.
     const shell = read('soc/AppShell.tsx');
-    for (const item of ['account', 'source', 'update'] as const) {
+    for (const item of ['account', 'update'] as const) {
       expect(shell).toContain(`TOP_BAR_FOLD_HIDDEN.${item}`);
     }
+    // Round 19: the source notice left the bar for the release badge's popover.
+    expect(TOP_BAR_FOLD_HIDDEN).not.toHaveProperty('source');
     expect(read('soc/components/DemoIndicator.tsx')).toContain('TOP_BAR_FOLD_HIDDEN.demo');
     expect(read('soc/components/SystemUpdateControl.tsx')).toContain('TOP_BAR_FOLD_HIDDEN.update');
     // jsdom has no layout, so the bar never reports a crowded fold here.

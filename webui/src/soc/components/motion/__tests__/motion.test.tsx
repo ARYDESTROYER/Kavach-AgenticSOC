@@ -64,9 +64,18 @@ describe('motion variant tokens', () => {
     expect(EASE_PREMIUM).toEqual([0.16, 1, 0.3, 1]);
     expect(EASE_STANDARD).toEqual([0.2, 0, 0, 1]);
     // Exits stay short tweens on the fast tempo (MOTION.fast 120ms → 0.12s).
-    const exit = pageVariants.exit as { transition?: { duration?: number; ease?: unknown } };
+    const exit = tabVariants.exit as { transition?: { duration?: number; ease?: unknown } };
     expect(exit.transition?.duration).toBeCloseTo(MOTION.fast / 1000, 5);
     expect(exit.transition?.ease).toEqual(EASE_STANDARD);
+    // Round 19 (UIX SPEC 5.15): the route transition is enter only. Its fade is the same
+    // fast tween; the 4px rise rides the UI spring; there is no exit to wait for.
+    expect(pageVariants.exit).toBeUndefined();
+    expect(pageVariants.hidden).toEqual({ opacity: 0, y: 4 });
+    const show = pageVariants.show as { transition?: Record<string, unknown> };
+    expect(show.transition).toMatchObject({ type: 'spring', bounce: 0, visualDuration: 0.3 });
+    const fade = show.transition?.opacity as { duration?: number; ease?: unknown };
+    expect(fade.duration).toBeCloseTo(MOTION.fast / 1000, 5);
+    expect(fade.ease).toEqual(EASE_STANDARD);
   });
 
   it('has ONE spring vocabulary: critically damped by default, bounce only for momentum', () => {
@@ -80,12 +89,16 @@ describe('motion variant tokens', () => {
     // alias of it, so old click-driven call sites (the Cases bulk bar) stop overshooting.
     expect(HOUSE_TRANSITION).toBe(SPRING_UI);
     expect(HOUSE_SPRING).toBe(SPRING_UI);
-    // Every click-driven enter settles on the critically damped spring.
-    for (const v of [pageVariants, tabVariants, bulkBarVariants, verdictLandVariants]) {
+    // Every click-driven enter settles on the critically damped spring. The route
+    // enter (Round 19) spreads the spring and overrides only the fade.
+    for (const v of [tabVariants, bulkBarVariants, verdictLandVariants]) {
       const show = v.show as { transition?: unknown };
       expect(show.transition).toBe(SPRING_UI);
       expect((show.transition as { bounce: number }).bounce).toBe(0);
     }
+    const page = pageVariants.show as { transition?: { bounce?: number; visualDuration?: number } };
+    expect(page.transition?.bounce).toBe(0);
+    expect(page.transition?.visualDuration).toBe(0.3);
   });
 
   it('every enter variant starts hidden (opacity 0) and settles to opacity 1', () => {
@@ -115,7 +128,7 @@ describe('MotionProvider', () => {
 });
 
 describe('PageTransition', () => {
-  it('renders the routed child under a keyed AnimatePresence', () => {
+  it('renders the routed child in the keyed enter-only wrapper', () => {
     const { getByTestId } = render(
       <MotionProvider>
         <PageTransition routeKey="overview">

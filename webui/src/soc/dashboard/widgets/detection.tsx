@@ -61,6 +61,7 @@ import {
   type WidgetState,
 } from './common';
 import { autoCloseGapReason, sentence } from './kpi-eval';
+import { currentViewerZone, formatDay } from '@/lib/time';
 
 /**
  * The cases-opened note when the window opened more cases than the counters counted
@@ -268,7 +269,7 @@ export function noisyRuleRows(t: TuningRecommendationsResponse, limit = 6): Nois
       const a = applied.get(noise.rule_id);
       if (a) {
         const day = a.applied_at ? new Date(a.applied_at) : null;
-        const when = day && Number.isFinite(day.getTime()) ? ` ${day.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : '';
+        const when = day && Number.isFinite(day.getTime()) ? ` ${formatDay(day, { zone: currentViewerZone(), year: 'auto' })}` : '';
         return { noise, state: 'applied', text: `Applied${when}: ${changeText(a.target, a.before, a.after)}` };
       }
       const p = proposed.get(noise.rule_id);
