@@ -17,6 +17,7 @@
  * as text nodes or inside an InlineCode fence (#9). Read only (#3).
  */
 import { recordedRiskInputs } from '@/lib/explain/risk';
+import { caseMemberCount, caseMembersRetained, memberRetentionText } from '@/lib/case-members';
 import type { Case, CaseEventRow } from '@/lib/types';
 
 import { entityScope, entityTypeLabel, type EntityScope } from '../caseFacts';
@@ -320,6 +321,28 @@ function scopeFlow(
  * else from the case's own record (the primary entity, the rule values recorded at
  * scoring) with the reason the events are not drawn.
  */
+/**
+ * Round 19 (EVR, SPEC 5.3): how many member references a busy case keeps against every
+ * event it attached, when it dropped some ("The case keeps its newest 1,000 of 100,000
+ * events."), else null. `push`: the case's source is a push source, which keeps only its
+ * newest events in memory.
+ */
+export interface ScopeRetention {
+  retained: number;
+  total: number;
+  text: string;
+  push: boolean;
+}
+
+export function scopeRetention(c: Case, read: EventsReadState | null | undefined): ScopeRetention | null {
+  const retained = caseMembersRetained(c);
+  const total = caseMemberCount(c);
+  const text = memberRetentionText(retained, total);
+  if (!text) return null;
+  const push = read?.status === 'unavailable' && read.reason === 'push_source_not_retrievable';
+  return { retained, total, text, push };
+}
+
 export function scopeReading(c: Case, read: EventsReadState | null | undefined): ScopeReading {
   const primary = primaryOf(c);
   if (read?.status === 'ready' && read.rows.length) {

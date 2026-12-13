@@ -25,13 +25,24 @@
 import { ArrowDown, ArrowRight, Globe, ScrollText, Server, Target, User } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { explainMemberRetention } from '@/lib/explain/events-routing';
+import { ExplainTrigger } from '@/design-system/explain';
 
 import { InlineCode } from '@/soc/components/CodeBlock';
 
 import { AskAi } from '../AskAi';
 import { CopyChip } from '../shared';
 import { SrList, TRACK } from './parts';
-import { copyLabel, type ScopeFlow, type ScopeFlowNode, type ScopeReading, type ScopeReputation, type ScopeRole, type ScopeRow } from './scope-model';
+import {
+  copyLabel,
+  type ScopeFlow,
+  type ScopeFlowNode,
+  type ScopeReading,
+  type ScopeReputation,
+  type ScopeRetention,
+  type ScopeRole,
+  type ScopeRow,
+} from './scope-model';
 import { QUIET_LINK, SummaryLink, SummaryModule } from './SummaryModule';
 
 const ROLE_ICON: Record<ScopeRole, typeof Globe> = {
@@ -177,11 +188,13 @@ function CountBar({ row, max }: { row: ScopeRow; max: number }) {
 
 export interface ScopeModuleProps {
   scope: ScopeReading;
+  /** Round 19 (EVR): the references a busy case keeps against every event it attached. */
+  retention?: ScopeRetention | null;
   onOpenEntities?: () => void;
   className?: string;
 }
 
-export function ScopeModule({ scope, onOpenEntities, className }: ScopeModuleProps) {
+export function ScopeModule({ scope, retention = null, onOpenEntities, className }: ScopeModuleProps) {
   // Bars only when the counts differ; without the events read, the primary entity's
   // recorded count keeps its bar (the case's own count).
   const bars = !scope.uniform && scope.rows.some((r) => r.count !== null);
@@ -247,6 +260,20 @@ export function ScopeModule({ scope, onOpenEntities, className }: ScopeModulePro
         {scope.note ? (
           <p className="text-xs text-muted-foreground" data-testid="summary-scope-note">
             {scope.note} Showing what the case recorded.
+          </p>
+        ) : null}
+        {retention ? (
+          <p className="text-xs text-muted-foreground" data-testid="summary-scope-retention">
+            <ExplainTrigger
+              explanation={explainMemberRetention({
+                retained: retention.retained,
+                total: retention.total,
+                push: retention.push,
+              })}
+            >
+              <span data-summary-value="count">{retention.text}</span>
+            </ExplainTrigger>
+            {retention.push ? ' Push sources keep their newest 500 events in memory, so older events of this case cannot be shown.' : null}
           </p>
         ) : null}
         <SrList

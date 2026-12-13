@@ -341,6 +341,19 @@ function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
             {lane.open ? (
               <span aria-hidden data-summary-fill="" className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: onLane(1) }} title="now" />
             ) : null}
+            {/* Round 19 (EVR, C16): an hourly attach row spans its first to its last attach. */}
+            {lane.markers.map((m) =>
+              typeof m.from === 'number' && m.from < m.at ? (
+                <span
+                  key={`span-${m.key}`}
+                  aria-hidden
+                  data-attach-span=""
+                  data-summary-fill=""
+                  className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-info/50"
+                  style={{ left: onLane(m.from), width: `calc((100% - ${2 * LANE_INSET}px) * ${m.at - m.from})` }}
+                />
+              ) : null,
+            )}
             {clusters.map((cluster) => (
               <span
                 key={cluster.key}

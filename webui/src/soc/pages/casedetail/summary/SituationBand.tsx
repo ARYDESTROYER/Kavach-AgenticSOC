@@ -36,6 +36,9 @@ import { FactExplain } from '../explain/FactExplain';
 import { RiskExplain } from '../explain/RiskExplain';
 import type { FpPolicy } from '../shared';
 import { caseRiskFactors } from '../SignalProfile';
+import { NO_SLA_EVENT_ACTIVITY } from '../triageReads';
+import { isEventActivity } from '@/lib/case-members';
+import { explainNoSla } from '@/lib/explain/events-routing';
 import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
 import { aiRunLine } from './AiSummaryModule';
 import { decisionSummary } from './model';
@@ -476,6 +479,26 @@ function ClockBar({ row }: { row: SlaClockRow }) {
   );
 }
 
+/**
+ * Round 19 (EVR, SPEC 5.3, C11): the SLA cell of an Event activity case, which has no SLA
+ * until someone assigns, acknowledges or investigates it.
+ */
+function NoSlaInstrumentView() {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col" data-instrument="sla" data-testid="summary-sla" data-sla-state="not_tracked">
+      <InstrumentLabel provenance="code">SLA</InstrumentLabel>
+      <div className="mt-1">
+        <FactExplain explanation={explainNoSla()}>
+          <span className="text-lg font-semibold text-muted-foreground" data-testid="summary-sla-headline">
+            {NO_SLA_EVENT_ACTIVITY}
+          </span>
+        </FactExplain>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Its clocks start when someone picks it up.</p>
+    </div>
+  );
+}
+
 function SlaInstrumentView({ sla, reading }: { sla: SlaInstrument; reading: SlaReadingWire | null }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col" data-instrument="sla" data-testid="summary-sla" data-sla-state={sla.state}>
@@ -539,7 +562,8 @@ export function SituationBand({
   const now = useMinuteNow();
   const headingId = React.useId();
   const sla = slaInstrument(serverSla, now);
-  const cells = sla ? 3 : 2;
+  const noSla = !sla && isEventActivity(c);
+  const cells = sla || noSla ? 3 : 2;
   return (
     <Panel
       as="section"
@@ -582,6 +606,15 @@ export function SituationBand({
               )}
             >
               <SlaInstrumentView sla={sla} reading={serverSla} />
+            </div>
+          ) : noSla ? (
+            <div
+              className={cn(
+                'flex min-w-0 border-border/60 @[34rem]/band:col-span-2 @[34rem]/band:border-t @[34rem]/band:pt-4',
+                '@[48rem]/band:col-span-1 @[48rem]/band:border-l @[48rem]/band:border-t-0 @[48rem]/band:pl-6 @[48rem]/band:pt-0 @[64rem]/band:pl-8',
+              )}
+            >
+              <NoSlaInstrumentView />
             </div>
           ) : null}
         </div>

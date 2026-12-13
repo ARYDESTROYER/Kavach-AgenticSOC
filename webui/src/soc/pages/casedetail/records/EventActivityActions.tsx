@@ -1,0 +1,205 @@
+/**
+ * Round 19 (EVR, SPEC 5.3 and 4.14): the Event activity tools under a case's waiting card.
+ *
+ * An Event activity case is an open cluster of event records that no signal sent to an
+ * investigation and nobody picked up. Three tools tune what happens to clusters like it,
+ * one case and one rule at a time (review first, never in bulk):
+ *
+ * * **Suppress similar** (`cases:write`): drafts a pending suppression proposal from the
+ *   case's single rule; a person approves it in Approvals before it applies.
+ * * **Send this rule's event clusters to an investigation** (`settings:manage`, a
+ *   single-rule case): puts the rule on the auto-forward allowlist.
+ * * **Set asset criticality**: a link to the Settings asset editor.
+ *
+ * Both writes are audited by the server before anything is saved. The server's refusal
+ * sentences and the rule are rendered as plain text (#9). Nothing here decides anything
+ * (#3). Lazy: loaded only for an Event activity case.
+ */
+import * as React from 'react';
+import { Gauge, ListPlus, ShieldOff } from 'lucide-react';
+
+import {
+  allowlistEventActivityRule,
+  draftEventActivitySuppression,
+  type EventActivityAllowlistResult,
+  type EventActivitySuppressionResult,
+} from '@/lib/api-events-routing';
+import { errorMessage } from '@/lib/errorMessage';
+import type { Case } from '@/lib/types';
+import { Button } from '@/ui/button';
+import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
+import { useAuth } from '@/soc/auth';
+import { useNavigateOptional } from '@/soc/router';
+
+export interface EventActivityActionsProps {
+  caseRecord: Case;
+  /** Injectable for tests. */
+  draftSuppression?: (caseId: string) => Promise<EventActivitySuppressionResult>;
+  allowlistRule?: (caseId: string) => Promise<EventActivityAllowlistResult>;
+}
+
+type Pending = 'suppress' | 'allowlist' | null;
+type Outcome = { kind: 'success' | 'error'; text: string; approvals?: boolean } | null;
+
+/** The case's distinct rules (the server's check, mirrored: blanks dropped). */
+export function caseRules(c: Pick<Case, 'rule_ids'>): string[] {
+  return [...new Set((c.rule_ids ?? []).map((r) => String(r).trim()).filter(Boolean))];
+}
+
+export const ALLOWLIST_CONFIRM =
+  'Clusters of this rule will go to an investigation whatever their signals. You can remove the rule in Settings.';
+
+export function suppressConfirmText(ruleCount: number): string {
+  if (ruleCount === 1) {
+    return 'Draft a suppression proposal from this case\'s rule? It covers the field and value most of its events share. A person approves it in Approvals before it applies.';
+  }
+  return `This case's events come from ${ruleCount.toLocaleString('en-US')} rules. A suppression proposal needs a case whose events come from exactly one rule.`;
+}
+
+export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
+  caseRecord,
+  draftSuppression = draftEventActivitySuppression,
+  allowlistRule = allowlistEventActivityRule,
+}) => {
+  const { hasPermission } = useAuth();
+  const navigate = useNavigateOptional();
+  const rules = caseRules(caseRecord);
+  const singleRule = rules.length === 1;
+  const canSuppress = hasPermission('cases', 'write');
+  const canAllowlist = hasPermission('settings', 'manage') && singleRule;
+  const [pending, setPending] = React.useState<Pending>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [outcome, setOutcome] = React.useState<Outcome>(null);
+  const suppressRef = React.useRef<HTMLButtonElement | null>(null);
+  const allowRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const run = React.useCallback(async () => {
+    const action = pending;
+    if (!action) return;
+    setBusy(true);
+    try {
+      if (action === 'suppress') {
+        await draftSuppression(caseRecord.case_id);
+        setOutcome({ kind: 'success', text: 'Suppression proposal drafted. Review it in Approvals.', approvals: true });
+      } else {
+        const result = await allowlistRule(caseRecord.case_id);
+        setOutcome({
+          kind: 'success',
+          text: result.added
+            ? 'This rule is on the auto-forward allowlist now.'
+            : 'This rule was already on the auto-forward allowlist.',
+        });
+      }
+    } catch (error) {
+      setOutcome({ kind: 'error', text: errorMessage(error, 'That did not work. Try again.') });
+    } finally {
+      setBusy(false);
+      setPending(null);
+    }
+  }, [allowlistRule, caseRecord.case_id, draftSuppression, pending]);
+
+  if (!canSuppress && !canAllowlist) {
+    return (
+      <div className="space-y-1" data-testid="event-activity-actions">
+        <AssetLink onOpen={() => navigate('settings', { section: 'detection', anchor: 'detection-asset' })} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2 border-t border-border/60 pt-2" data-testid="event-activity-actions">
+      <p className="text-xs font-medium text-foreground">Tune event clusters like this</p>
+      <div className="flex flex-col items-start gap-1">
+        {canSuppress ? (
+          <Button
+            ref={suppressRef}
+            variant="ghost"
+            size="sm"
+            className="h-7 justify-start gap-1.5 px-1.5 text-xs"
+            onClick={() => {
+              setOutcome(null);
+              setPending('suppress');
+            }}
+          >
+            <ShieldOff className="size-3.5" aria-hidden />
+            Suppress similar
+          </Button>
+        ) : null}
+        {canAllowlist ? (
+          <Button
+            ref={allowRef}
+            variant="ghost"
+            size="sm"
+            className="h-auto min-h-7 justify-start gap-1.5 whitespace-normal px-1.5 py-1 text-left text-xs"
+            onClick={() => {
+              setOutcome(null);
+              setPending('allowlist');
+            }}
+          >
+            <ListPlus className="size-3.5 shrink-0" aria-hidden />
+            Send this rule&apos;s event clusters to an investigation
+          </Button>
+        ) : null}
+        <AssetLink onOpen={() => navigate('settings', { section: 'detection', anchor: 'detection-asset' })} />
+      </div>
+      {outcome ? (
+        <p
+          role={outcome.kind === 'error' ? 'alert' : 'status'}
+          className={outcome.kind === 'error' ? 'text-xs text-critical-text' : 'text-xs text-muted-foreground'}
+          data-testid="event-activity-outcome"
+        >
+          {outcome.text}
+          {outcome.approvals ? (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => navigate('approvals')}
+              >
+                Open Approvals
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+
+      <ConfirmDialog
+        open={pending === 'suppress'}
+        onOpenChange={(open) => {
+          if (!open && !busy) setPending(null);
+        }}
+        title="Suppress similar event clusters?"
+        description={suppressConfirmText(rules.length)}
+        confirmLabel="Draft proposal"
+        hideConfirm={!singleRule}
+        busy={busy}
+        onConfirm={() => void run()}
+        returnFocusRef={suppressRef}
+      />
+      <ConfirmDialog
+        open={pending === 'allowlist'}
+        onOpenChange={(open) => {
+          if (!open && !busy) setPending(null);
+        }}
+        title="Send this rule's event clusters to an investigation?"
+        description={ALLOWLIST_CONFIRM}
+        confirmLabel="Add to the allowlist"
+        busy={busy}
+        onConfirm={() => void run()}
+        returnFocusRef={allowRef}
+      />
+    </div>
+  );
+};
+
+function AssetLink({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 px-1.5 text-xs" onClick={onOpen}>
+      <Gauge className="size-3.5" aria-hidden />
+      Set asset criticality
+    </Button>
+  );
+}
+
+export default EventActivityActions;

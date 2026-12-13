@@ -314,6 +314,8 @@ export interface ClockMarker extends TimelineRow {
   n: number;
   /** 0 to 1 along the lane: the marker's real time, never moved. */
   at: number;
+  /** Round 19 (EVR, C16): 0 to 1, where an hourly attach row's span starts. */
+  from?: number;
 }
 
 /** A brace over the case clock between two of its times. */
@@ -500,7 +502,11 @@ export function caseClockLane(c: Case, now: number = Date.now(), sla: SlaReading
   // The drawn end only: a lane needs length, so it reaches at least a minute past opening.
   const end = Math.max(open ? Math.max(now, latest) : Math.max(endedAt, latest), opened + 60_000);
   const span = end - opened;
-  const markers: ClockMarker[] = rows.map((r, i) => ({ ...r, n: i + 1, at: Math.max(0, Math.min(1, ((r.ms as number) - opened) / span)) }));
+  const markers: ClockMarker[] = rows.map((r, i) => {
+    const marker: ClockMarker = { ...r, n: i + 1, at: Math.max(0, Math.min(1, ((r.ms as number) - opened) / span)) };
+    if (typeof r.fromMs === 'number') marker.from = Math.max(0, Math.min(1, (r.fromMs - opened) / span));
+    return marker;
+  });
   const instant = !open && endedAt - opened < 60_000;
   const status = String(c.status || '').toLowerCase();
   const endLabel = open ? 'now' : status === 'resolved' ? 'Resolved' : 'Closed';

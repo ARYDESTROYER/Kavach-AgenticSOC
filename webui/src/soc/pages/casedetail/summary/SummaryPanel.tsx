@@ -61,7 +61,7 @@ import { useMinuteNow } from './parts';
 import { relatedReading } from './related-model';
 import { RelatedModule } from './RelatedModule';
 import { ResponseModule } from './ResponseModule';
-import { scopeReading } from './scope-model';
+import { scopeReading, scopeRetention } from './scope-model';
 import { ScopeModule } from './ScopeModule';
 import { SituationBand } from './SituationBand';
 import { useSummaryEvents } from './useSummaryEvents';
@@ -246,7 +246,15 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                   />
                 );
               case 'scope':
-                return <ScopeModule key={id} scope={scope} onOpenEntities={section('evidence', 'entities')} className={spans[id]} />;
+                return (
+                  <ScopeModule
+                    key={id}
+                    scope={scope}
+                    retention={scopeRetention(c, events)}
+                    onOpenEntities={section('evidence', 'entities')}
+                    className={spans[id]}
+                  />
+                );
               case 'related':
                 return (
                   <RelatedModule

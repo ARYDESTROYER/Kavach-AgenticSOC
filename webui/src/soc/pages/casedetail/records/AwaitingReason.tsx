@@ -7,20 +7,37 @@
  * gives the routing score against the floor. The routing score uses only the signals
  * available before enrichment, so it can differ from the case's stored risk.
  *
+ * Round 19 (EVR, SPEC 5.3): a cluster from a feed declared as Events goes to an
+ * investigation on a signal. The popover shows the decision as it was recorded ("At the
+ * time") before today's walk ("With today's settings"), the six signals with their states,
+ * and the events share of the AI budget. An Event activity case gets its tools under the
+ * card (`EventActivityActions`, lazy).
+ *
  * It is also the inspector's hold-reason fact (research data-visibility R6): while a case
  * is on hold, the reason the Hold dialog recorded (`status_reason`), as "On hold: ...".
  *
- * The reason and the gate sentence are the server's own words over configuration and
- * flags, never log text; the hold reason is a person's text. All of them are rendered as
- * text nodes (#9). It only narrates: nothing here decides or changes the case (#3).
+ * The stored reason is machine text that is never printed raw: it is mapped to the
+ * Console's words. The gate and signal sentences are the server's own words over
+ * configuration and numbers, never log text; the hold reason is a person's text. All of
+ * them are rendered as text nodes (#9). It only narrates: nothing here decides or changes
+ * the case (#3).
  */
 import * as React from 'react';
+import { Ban, Check, Clock, Minus } from 'lucide-react';
 
-import { getCaseForwarding, type CaseForwarding } from '@/lib/api-case-records';
+import { getCaseForwarding, type CaseForwarding, type CaseForwardingSignal } from '@/lib/api-case-records';
+import { isEventActivity } from '@/lib/case-members';
 import { errorMessage } from '@/lib/errorMessage';
+import { dailyResetText, eventsShareSentence } from '@/lib/events-share';
+import { explainRoutingSignals } from '@/lib/explain/events-routing';
+import { formatDayTime, type ViewerZone } from '@/lib/time';
 import type { Case } from '@/lib/types';
+import { ExplainTrigger } from '@/design-system/explain';
+import { useViewerZone } from '@/soc/appearance';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
+
+const EventActivityActions = React.lazy(() => import('./EventActivityActions'));
 
 export interface AwaitingReasonProps {
   caseRecord: Case;
@@ -39,10 +56,60 @@ function score(value: number): string {
   return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
+/** The stored reasons Round 19 adds (`engine/events_routing.py`), matched exactly. */
+export const NO_SIGNAL_REASON = 'no routing signal: event clusters go to an investigation on a signal, not on volume';
+export const EVENTS_SHARE_REASON_DAILY = 'deferred: event investigations reached their share of the daily AI budget';
+export const EVENTS_SHARE_REASON_MONTHLY = 'deferred: event investigations reached their share of the 30-day AI budget';
+
+/** The signals, in their order and words (SPEC 4.3). */
+export const SIGNAL_WORDS: Readonly<Record<string, string>> = {
+  allowlist: 'Allowlisted rule',
+  rule: 'Detection rule mapped to ATT&CK',
+  severity: 'High or critical event',
+  reputation: 'Known bad address',
+  anomaly: 'Baseline anomaly',
+  asset: 'Critical asset',
+};
+
+/** A signal state in words (also its screen reader word). */
+export const SIGNAL_STATE_WORDS: Readonly<Record<string, string>> = {
+  fired: 'Fired',
+  not_fired: 'Did not fire',
+  learning: 'Learning',
+  off: 'Off',
+  unavailable: 'Unavailable',
+  not_read: 'Not read',
+  not_applicable: 'Does not apply',
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface AwaitingWordsOptions {
+  /** `Case.routing.decided_at_ms`: when the routing decision was recorded. */
+  decidedAtMs?: number | null;
+  zone?: ViewerZone;
+  now?: number;
+}
+
 /** The reason the ingest pipeline recorded, in plain words. */
-export function awaitingWords(reason: string): string {
+export function awaitingWords(reason: string, opts: AwaitingWordsOptions = {}): string {
   const text = reason.trim();
   if (!text) return '';
+  const now = opts.now ?? Date.now();
+  // Exact matches first (Round 19 EVR): the stored reasons are never shown raw.
+  if (text === NO_SIGNAL_REASON) {
+    return 'No signal sent these events to an investigation. Event clusters are investigated on a signal (an allowlisted rule, a detection rule mapped to ATT&CK, a high or critical event, a known bad address in the reputation cache, a baseline anomaly, or a critical asset with a sign beyond volume), not on volume.';
+  }
+  if (text === EVENTS_SHARE_REASON_DAILY || text === EVENTS_SHARE_REASON_MONTHLY) {
+    const decided = typeof opts.decidedAtMs === 'number' && opts.decidedAtMs > 0 ? opts.decidedAtMs : null;
+    if (decided !== null && now - decided > DAY_MS) {
+      return 'The budget stopped this more than a day ago. Investigate to run it.';
+    }
+    if (text === EVENTS_SHARE_REASON_MONTHLY) {
+      return "Waiting for budget room. The AI spend reached the share of the 30-day budget kept for event clusters, so this starts when the 30-day spend falls below the share or the budget is raised.";
+    }
+    return `Waiting for budget room. The day's AI spend reached the share of the budget kept for event clusters, so this starts when there is room again (after ${dailyResetText(opts.zone ?? 'local', now)} or when the budget is raised).`;
+  }
   if (/^deferred:/i.test(text)) {
     return 'Waiting for a free investigation slot. The cap on automatic investigations per poll was reached, so it starts on a later poll.';
   }
@@ -64,36 +131,135 @@ export const GATE_WORDS: Record<string, string> = {
   background_scan: 'Automatic investigation is turned off.',
   severity_floor: "Every event is below its feed's severity floor.",
   auto_correlate: 'Auto-correlate is off for this source or feed.',
+  no_signal: 'No signal fired, so these events did not go to an investigation.',
   risk_floor: 'The routing score is below the floor for an automatic investigation.',
+  events_share: "The day's AI spend reached the share of the budget kept for event clusters.",
   forwarded: 'With today\'s settings, these events would go to an investigation.',
   unknown: 'The events of this case can no longer be read, so the gates cannot be walked again.',
 };
 
+/** The routing decision as recorded, in plain words (`CaseRouting.gate`). */
+export const RECORDED_GATE_WORDS: Record<string, string> = {
+  alert: 'Sent to an investigation: an alerts-role detection.',
+  allowlist: 'Sent to an investigation: a rule is on the auto-forward allowlist.',
+  signal: 'Sent to an investigation on a signal.',
+  volume: 'Sent to an investigation on the routing score.',
+  no_signal: GATE_WORDS.no_signal,
+  risk_floor: 'The routing score was below the floor for an automatic investigation.',
+  events_share: 'Held: event investigations had reached their share of the AI budget.',
+};
 
-export const ForwardingDetails: React.FC<{ data: CaseForwarding }> = ({ data }) => (
-  <div className="space-y-2 text-xs" data-testid="awaiting-forwarding">
-    <p className="text-foreground">{GATE_WORDS[data.gate] ?? data.sentence}</p>
-    {data.sentence && GATE_WORDS[data.gate] ? <p className="text-muted-foreground">{data.sentence}</p> : null}
-    {typeof data.routing_total === 'number' && typeof data.risk_floor === 'number' ? (
-      <p className="text-muted-foreground" data-testid="awaiting-routing">
-        {`Routing score ${score(data.routing_total)} against a floor of ${score(data.risk_floor)}${
-          data.routing_gate_applied ? '' : ' (the floor does not apply to these events)'
-        }. The routing score uses only the signals known before enrichment, so it can differ from the case's risk.`}
+/** The fired signals in words, in their order ("Critical asset, Baseline anomaly"). */
+export function firedWords(fired: readonly string[]): string {
+  const order = Object.keys(SIGNAL_WORDS);
+  return [...fired]
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    .map((name) => SIGNAL_WORDS[name] ?? name)
+    .join(', ');
+}
+
+function SignalGlyph({ state }: { state: string }) {
+  const cls = 'mt-0.5 size-3.5 shrink-0';
+  if (state === 'fired') return <Check className={`${cls} text-success-text`} aria-hidden />;
+  if (state === 'not_fired') return <Minus className={`${cls} text-muted-foreground`} aria-hidden />;
+  if (state === 'learning') return <Clock className={`${cls} text-muted-foreground`} aria-hidden />;
+  return <Ban className={`${cls} text-muted-foreground`} aria-hidden />;
+}
+
+export const SignalList: React.FC<{ signals: readonly CaseForwardingSignal[] }> = ({ signals }) => {
+  const fired = signals.filter((s) => s.state === 'fired').length;
+  return (
+    <div className="space-y-1" data-testid="awaiting-signals">
+      <p className="font-medium text-foreground">
+        <ExplainTrigger explanation={explainRoutingSignals(fired)}>Signals</ExplainTrigger>
       </p>
-    ) : null}
-    {(data.notes ?? []).length ? (
-      <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
-        {(data.notes ?? []).map((note, index) => (
-          <li key={`${index}-${note}`}>{note}</li>
+      <ul className="space-y-1">
+        {signals.map((s) => (
+          <li key={s.signal} className="flex gap-1.5" data-signal={s.signal} data-signal-state={s.state}>
+            <SignalGlyph state={s.state} />
+            <span className="min-w-0">
+              <span className="text-foreground">{SIGNAL_WORDS[s.signal] ?? s.signal}</span>
+              <span className="sr-only">{`: ${SIGNAL_STATE_WORDS[s.state] ?? s.state}.`}</span>
+              <span className="text-muted-foreground">{` ${s.sentence}`}</span>
+            </span>
+          </li>
         ))}
       </ul>
-    ) : null}
-    <p className="text-muted-foreground">This reading uses today&apos;s settings.</p>
-  </div>
-);
+    </div>
+  );
+};
+
+/** The events share line under today's walk, for an event-born cluster (SPEC 5.5). */
+function shareLine(data: CaseForwarding, zone: ViewerZone): string | null {
+  const share = data.events_share;
+  if (!share || data.origin_role !== 'event') return null;
+  const dailyCap = share.window === 'daily' && share.limit_usd !== null && share.share > 0 ? share.limit_usd / share.share : null;
+  const monthlyCap = share.monthly_limit_usd !== null && share.share > 0 ? share.monthly_limit_usd / share.share : null;
+  return eventsShareSentence({ share: { ...share, reached_at: null }, dailyCap, monthlyCap, zone });
+}
+
+export const ForwardingDetails: React.FC<{ data: CaseForwarding; zone?: ViewerZone }> = ({ data, zone = 'local' }) => {
+  const recorded = data.recorded ?? null;
+  const signals = data.signals ?? [];
+  // In signal mode the routing score belongs to the asset row (its server sentence);
+  // volume mode, and a server before 0.2.1, keep the line.
+  const signalMode = data.routing_mode === 'signal' && signals.length > 0;
+  const share = shareLine(data, zone);
+  const today = (
+    <>
+      <p className="text-foreground">{GATE_WORDS[data.gate] ?? data.sentence}</p>
+      {data.sentence && GATE_WORDS[data.gate] ? <p className="text-muted-foreground">{data.sentence}</p> : null}
+      {!signalMode && typeof data.routing_total === 'number' && typeof data.risk_floor === 'number' ? (
+        <p className="text-muted-foreground" data-testid="awaiting-routing">
+          {`Routing score ${score(data.routing_total)} against a floor of ${score(data.risk_floor)}${
+            data.routing_gate_applied ? '' : ' (the floor does not apply to these events)'
+          }. The routing score uses only the signals known before enrichment, so it can differ from the case's risk.`}
+        </p>
+      ) : null}
+      {signals.length ? <SignalList signals={signals} /> : null}
+      {share ? (
+        <p className="text-muted-foreground" data-testid="awaiting-share">
+          {share}
+        </p>
+      ) : null}
+      {(data.notes ?? []).length ? (
+        <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
+          {(data.notes ?? []).map((note, index) => (
+            <li key={`${index}-${note}`}>{note}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+  if (!recorded) {
+    return (
+      <div className="space-y-2 text-xs" data-testid="awaiting-forwarding">
+        {today}
+        <p className="text-muted-foreground">This reading uses today&apos;s settings.</p>
+      </div>
+    );
+  }
+  const decided = recorded.decided_at ? formatDayTime(recorded.decided_at, { zone }) : null;
+  return (
+    <div className="space-y-3 text-xs" data-testid="awaiting-forwarding">
+      <section className="space-y-1" data-testid="awaiting-recorded" aria-label="At the time">
+        <p className="font-medium text-foreground">{decided ? `At the time (${decided})` : 'At the time'}</p>
+        <p className="text-foreground">{RECORDED_GATE_WORDS[recorded.gate] ?? GATE_WORDS[recorded.gate] ?? 'Recorded.'}</p>
+        {recorded.fired.length ? (
+          <p className="text-muted-foreground">{`Signals that fired: ${firedWords(recorded.fired)}.`}</p>
+        ) : null}
+      </section>
+      <section className="space-y-2 border-t border-border/60 pt-2" data-testid="awaiting-today" aria-label="With today's settings">
+        <p className="font-medium text-foreground">With today&apos;s settings</p>
+        {today}
+      </section>
+    </div>
+  );
+};
 
 export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load = getCaseForwarding }) => {
   const reason = awaitingReasonOf(caseRecord);
+  const zone = useViewerZone();
   const [open, setOpen] = React.useState(false);
   const [state, setState] = React.useState<
     { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: CaseForwarding }
@@ -132,12 +298,13 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load
     </p>
   ) : null;
   if (caseRecord.verdict || !reason) return hold;
+  const activity = isEventActivity(caseRecord);
   return (
     <div className="space-y-1" data-testid="awaiting-reason">
       {hold}
       <p className="text-xs text-muted-foreground">
         <span className="text-foreground">Waiting: </span>
-        {awaitingWords(reason)}
+        {awaitingWords(reason, { decidedAtMs: caseRecord.routing?.decided_at_ms ?? null, zone })}
       </p>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -148,7 +315,11 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load
             Why is this waiting?
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" aria-labelledby={titleId} className="w-[min(92vw,22rem)] space-y-2">
+        <PopoverContent
+          align="start"
+          aria-labelledby={titleId}
+          className="max-h-[min(70vh,32rem)] w-[min(92vw,24rem)] space-y-2 overflow-y-auto"
+        >
           <p id={titleId} className="text-sm font-semibold text-foreground">
             Why this case is waiting
           </p>
@@ -158,9 +329,14 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load
               {state.message}
             </p>
           ) : null}
-          {state.kind === 'ready' ? <ForwardingDetails data={state.data} /> : null}
+          {state.kind === 'ready' ? <ForwardingDetails data={state.data} zone={zone} /> : null}
         </PopoverContent>
       </Popover>
+      {activity ? (
+        <React.Suspense fallback={null}>
+          <EventActivityActions caseRecord={caseRecord} />
+        </React.Suspense>
+      ) : null}
     </div>
   );
 };

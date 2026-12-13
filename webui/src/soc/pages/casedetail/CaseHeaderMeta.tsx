@@ -79,7 +79,9 @@ import { caseDisplayId, riskValue, statusWords } from './caseFacts';
 import { DecisionExplain } from './explain/DecisionExplain';
 import { FactExplain } from './explain/FactExplain';
 import { RiskExplain } from './explain/RiskExplain';
-import { caseSlaReading } from './triageReads';
+import { NO_SLA_EVENT_ACTIVITY, caseSlaReading } from './triageReads';
+import { isEventActivity } from '@/lib/case-members';
+import { explainNoSla } from '@/lib/explain/events-routing';
 import { REVIEW_BAND_TEXT } from './review/review-plan';
 
 const SLA_TONE: Record<string, string> = {
@@ -463,6 +465,8 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const classified = outcome.source === 'analyst' || outcome.source === 'analyst_policy';
   const outcomeFit = classified ? META_OUTCOME.wrapped : META_OUTCOME.badge;
   const sla = outcome.terminal ? null : caseSlaReading(c, slaPolicy, serverSla);
+  // Round 19 (EVR, C11): Event activity has no SLA until someone picks it up.
+  const noSla = !outcome.terminal && sla === null && isEventActivity(c);
   // The SLA's priority is the matrix lookup the triage read explains only when the two
   // name the same level (a case can carry a stored level of its own).
   const priorityExplanation = explainPriority(triage);
@@ -729,6 +733,17 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
           <span aria-hidden>·</span>
           <FactExplain explanation={explainSla(sla.wire)}>
             <span data-testid="case-detail-sla-text">{sla.text}</span>
+          </FactExplain>
+        </span>
+      ) : noSla ? (
+        <span
+          className={cn('shrink-0 items-center gap-1 font-medium text-muted-foreground', META_HIDE.sla, META_RUN_ROOM.sla)}
+          data-meta-item="sla"
+          data-testid="case-detail-sla"
+          data-sla-state="not_tracked"
+        >
+          <FactExplain explanation={explainNoSla()}>
+            <span data-testid="case-detail-sla-text">{NO_SLA_EVENT_ACTIVITY}</span>
           </FactExplain>
         </span>
       ) : null}
