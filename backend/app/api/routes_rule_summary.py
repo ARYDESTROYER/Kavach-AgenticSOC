@@ -254,11 +254,12 @@ class _Figures:
     # Listed counts are exact and nothing left off outranks the last row (a native top
     # list over one shard, or one the store reports no count error for). Missing: False.
     tops_ranked_exact: dict[str, bool] = field(default_factory=dict)
-    # Round 19 leftover L13: what the matched records are. ``roles`` are the roles
-    # (``alerts`` or ``events``) of the records read, every match when ``roles_complete``;
-    # ``possible_roles`` the roles the source's feeds (or a push source's declared role)
-    # allow, ``None`` when the source does not say.
-    roles: set[str] = field(default_factory=set)
+    # Round 19 leftover L13: what the matched records are. ``roles`` are the declared
+    # roles (``alerts``, ``events``, or ``None`` for a record whose source declares none)
+    # of the records read, every match when ``roles_complete``; ``possible_roles`` the
+    # roles the source's feeds (or a push source's declared role) allow, ``None`` when
+    # the source does not say.
+    roles: set[str | None] = field(default_factory=set)
     roles_complete: bool = False
     possible_roles: set[str] | None = None
 
@@ -303,15 +304,27 @@ def _stamp(ev: Any) -> int:
     return int(getattr(ev, "timestamp_millis", 0) or 0)
 
 
-def _event_role(ev: Any) -> str:
-    """A record's role as the connector stamped it from its feed (``alerts`` or ``events``)."""
-    return "alerts" if getattr(ev, "index_role", None) == "alerts" else "events"
+def _event_role(ev: Any, *, simulated: bool = False) -> str | None:
+    """A record's role as its source declares it: ``alerts`` from an alerts feed (or a
+    push source declared alerts), ``events`` from a feed or a push source that declares
+    the events role (``RawEvent.role_declared``). ``None`` when nothing declares it (a
+    source without feeds, a feed without an explicit role, a push source without
+    ``config.role``): its records read as events to the pipeline, but what they are is
+    not known. A Demo simulator (``simulated``) renders each record as a native alert or
+    as telemetry, so a record it does not mark as an alert is an event."""
+    if getattr(ev, "index_role", None) == "alerts":
+        return "alerts"
+    if simulated or bool(getattr(ev, "role_declared", False)):
+        return "events"
+    return None
 
 
 def _feed_roles(conn: Any) -> set[str] | None:
-    """The roles a connector's records can carry: its read feeds' roles, ``events`` for a
-    source without feeds (its records read as events); ``None`` when it has no feeds to
-    say (a Demo simulator sends both)."""
+    """The roles a connector's records can carry when its feeds declare them: each feed's
+    explicit role (an ignore feed's records are dropped). ``None`` when the source does
+    not say: no feeds to read (a Demo simulator, which says per record), no feeds
+    configured (one data view, whose records declare no role), or a feed without an
+    explicit role (its records read as events to the pipeline, undeclared)."""
     reader = getattr(conn, "_index_patterns", None)
     if not callable(reader):
         return None
@@ -319,19 +332,39 @@ def _feed_roles(conn: Any) -> set[str] | None:
         feeds = list(reader())
     except Exception:  # noqa: BLE001
         return None
-    roles = {getattr(f.role, "value", str(f.role)) for f in feeds}
-    roles.discard("ignore")
-    return {"alerts" if r == "alerts" else "events" for r in roles} or {"events"}
+    roles: set[str] = set()
+    for feed in feeds:
+        role = getattr(feed.role, "value", str(feed.role))
+        if role == "ignore":
+            continue
+        if "role" not in getattr(feed, "model_fields_set", set()):
+            return None
+        roles.add("alerts" if role == "alerts" else "events")
+    return roles or None
+
+
+def _push_roles(src: Any) -> set[str] | None:
+    """The role a push source declares wholesale for every record it holds, ``None`` when
+    it declares none (``events_routing.push_role_declared``)."""
+    from ..engine.events_routing import push_role_declared
+    from ..engine.ingest import _push_source_role
+
+    if not push_role_declared(src):
+        return None
+    return {"alerts" if _push_source_role(src) == "alerts" else "events"}
 
 
 def record_kind(answered: list[_Figures]) -> str:
     """What the counted records are (Round 19 leftover L13): ``alerts`` when they all come
     from alert feeds, ``events`` when all from event feeds, ``records`` when mixed or not
     known. A source says from the records it read when it read every match, else from
-    the one role its feeds allow."""
+    the one role its feeds allow; a record or a source that declares no role is not
+    known."""
     kinds: set[str] = set()
     for fig in [f for f in answered if f.count > 0] or answered:
         if fig.roles_complete and fig.roles:
+            if None in fig.roles:
+                return "records"  # a record read declares no role: not known
             kinds |= fig.roles
         elif fig.possible_roles is not None and len(fig.possible_roles) == 1:
             kinds |= fig.possible_roles
@@ -353,7 +386,7 @@ def _answered_in_part(*results: Any) -> bool:
 
 
 def _sample_figures(fig: _Figures, events: list[Any], *, total: int | None, total_exact: bool,
-                    limit: str) -> None:
+                    limit: str, simulated: bool = False) -> None:
     """Fill ``fig`` from a sample of matching events (already filtered).
 
     Every sample read here is the source's NEWEST matching events (a newest-first read,
@@ -363,7 +396,7 @@ def _sample_figures(fig: _Figures, events: list[Any], *, total: int | None, tota
     fig.events = list(events)
     stamps = [s for s in (_stamp(ev) for ev in events) if s > 0]
     complete = total is not None and total_exact and int(total) <= len(events)
-    fig.roles = {_event_role(ev) for ev in events}
+    fig.roles = {_event_role(ev, simulated=simulated) for ev in events}
     fig.roles_complete = bool(complete)
     fig.count = int(total) if total is not None and total_exact else len(events)
     fig.count_exact = bool(total is not None and total_exact)
@@ -463,13 +496,15 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
             fig.ok, fig.error = False, "This Demo source is not running."
             return fig
         fig.possible_roles = _feed_roles(conn)
+        from ..engine.demo_sources import NativeDemoSource
+
         query = StructuredQuery(rule=rule, time_from=time_from, time_to=time_to, size=SAMPLE_PER_SOURCE,
                                 sort_desc=True)
         result = await conn.search(state.prefs, query)
         kept = [ev for ev in result.events if flt.matches_event(ev, scale_max=plan.scale_max)]
         agrees = len(kept) == len(result.events)
         _sample_figures(fig, kept, total=result.total if agrees else None, total_exact=agrees,
-                        limit=_LIMIT_SAMPLE)
+                        limit=_LIMIT_SAMPLE, simulated=isinstance(conn, NativeDemoSource))
         if agrees and not fig.first_exact:
             # The ring holds more matches than one read returns: its first match is read
             # on its own (oldest first), as a pull source's is.
@@ -483,10 +518,8 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
     # same read ``GET /api/logs?rule=`` makes of it (``push_filtered_reader``). The ring
     # holds only recent events, so the count is "at least" and the first match unknown.
     ring = state.ingest_service.recent_events_for_source(plan.source_id, BUFFER_FILTER_SCAN)
-    from ..engine.ingest import _push_source_role
-
-    # A push source declares its role wholesale, so every record it holds has it.
-    fig.possible_roles = {"alerts" if _push_source_role(plan.src) == "alerts" else "events"}
+    # A push source declares its role wholesale (or not at all), for every record it holds.
+    fig.possible_roles = _push_roles(plan.src)
     kept = [
         ev for ev in ring
         if in_ring_window(ev, window_start_ms, window_end_ms)

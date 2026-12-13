@@ -5572,8 +5572,9 @@ class RuleSummaryAlerts(BaseModel):
     series: RuleSeveritySeries | None = None
     sources: list[RuleSummarySource] = Field(default_factory=list)
     #: Round 19 (additive): what the counted records are, so the sheet words the count by
-    #: them: ``alerts`` when they all come from alert feeds, ``events`` when all from event
-    #: feeds, ``records`` when mixed or not known; ``None`` when nothing was counted.
+    #: them: ``alerts`` when they all come from alert feeds, ``events`` when all from feeds
+    #: that declare the events role, ``records`` when mixed or not known (a source without
+    #: feeds or a feed without a declared role); ``None`` when nothing was counted.
     record_kind: Literal["alerts", "events", "records"] | None = None
 
 
