@@ -78,7 +78,7 @@ export function DisplaySection({
         </div>
       </div>
       <p id={`${ids}-primary-help`} className="text-xs text-muted-foreground">
-        {primaryAllowed ? 'The primary source is the one chat and Logs read first.' : 'Only a pull source can be the primary source.'}
+        {primaryAllowed || readOnly ? 'The primary source is the one chat and Logs read first.' : 'Only a pull source can be the primary source.'}
       </p>
     </SectionShell>
   );

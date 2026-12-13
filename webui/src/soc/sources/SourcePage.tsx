@@ -314,7 +314,7 @@ function SourcePageBody({
                   </span>
                   <span>Last event {newest ? t.relative(newest) : 'none yet'}</span>
                   <span>
-                    Last test {lastTest.at ? `${t.relative(lastTest.at)}: ${lastTest.word}` : 'not run'}
+                    {lastTest.at ? `Last test ${t.relative(lastTest.at)}: ${lastTest.word}` : 'Not tested yet'}
                     {lastTest.changed ? ', changed since' : ''}
                   </span>
                 </p>

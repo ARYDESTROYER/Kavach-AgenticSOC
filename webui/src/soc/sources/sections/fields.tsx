@@ -199,7 +199,7 @@ export function FieldRow({
           className={cn('min-h-[6rem] font-mono text-xs', invalid && 'border-critical')}
         />
       );
-      control = isCertField(f) && !f.secret ? (
+      control = isCertField(f) && !f.secret && !disabled ? (
         <div className="space-y-2">
           {area}
           <CertFilePicker id={id} onText={(value) => setConfig(f.key, value)} />
@@ -266,11 +266,11 @@ export function FieldRow({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="flex flex-wrap items-center gap-1.5">
-        <span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Label htmlFor={id}>
           {f.label}
           {f.required && f.default == null ? <RequiredMark /> : null}
-        </span>
+        </Label>
         <ConnectorFieldHelp field={f} />
         {saved ? (
           <span className="inline-flex items-center gap-1 text-xs font-normal text-success-text">
@@ -279,7 +279,7 @@ export function FieldRow({
         ) : lost ? (
           <span className="text-xs font-normal text-critical-text">Enter again (lost at restart)</span>
         ) : null}
-      </Label>
+      </div>
       {control}
       {help}
       {invalid ? <p className="text-xs text-critical-text">{f.label} is required.</p> : null}

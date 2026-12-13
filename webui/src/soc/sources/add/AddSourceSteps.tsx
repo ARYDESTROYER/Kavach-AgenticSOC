@@ -23,6 +23,7 @@ import { cn } from '@/lib/cn';
 import type { ConnectorManifest, SourceInstance } from '@/lib/types';
 import type { ReceiverParseResult } from '@/lib/types-sources';
 import { LoadingGlyph } from '@/design-system/loading';
+import { CodeBlock } from '@/soc/components/CodeBlock';
 import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
@@ -54,6 +55,7 @@ import { FeedsSection, FEEDS_INTRO, type PatternCheckResult } from '../sections/
 import { applyMappingSuggestions, FieldMappingSection } from '../sections/FieldMappingSection';
 import { fieldHintsFrom } from '../sections/hints';
 import { SeveritySection } from '../sections/OtherSections';
+import { SectionLevelContext } from '../sections/SectionShell';
 import { TestPanel, useTestSession } from '../test/TestPanel';
 import { runOverall, type TestRunState } from '../test/useSourceTestRun';
 import { ConnectorPicker } from '@/soc/components/ConnectorPicker';
@@ -322,8 +324,8 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
           type="button"
           variant="outline"
           onClick={() => {
+            // Saved turned off, as entered: no feeds yet, so no role is guessed (D40).
             setForceDisabled(true);
-            toData();
             setStep('review');
           }}
         >
@@ -374,6 +376,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
   }
 
   return (
+    <SectionLevelContext.Provider value={headingLevel === 2 ? 3 : 4}>
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {manifest ? (
@@ -504,6 +507,8 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
               canManage
               compact
               autoRun
+              headingLevel={headingLevel === 2 ? 3 : 4}
+              hideRun
               onStateChange={setRunState}
               onFix={(fix) => {
                 setDraftState((d) => (d ? applyFix(d, fix) : d));
@@ -561,6 +566,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
         </div>
       ) : null}
     </div>
+    </SectionLevelContext.Provider>
   );
 }
 
@@ -721,7 +727,7 @@ function DeliveryStep({
               <Copy className="size-3.5" aria-hidden /> Copy
             </Button>
           </div>
-          <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-2.5 font-mono text-xs">{curl}</pre>
+          <CodeBlock value={curl} caption="Example request (placeholders, no secret)" wrap />
         </div>
       ) : manifest.source_type === 'syslog' ? (
         <p className="text-sm text-foreground">
@@ -729,7 +735,7 @@ function DeliveryStep({
         </p>
       ) : null}
 
-      <TestPanel session={session} target={target} name={draft.displayName} typeLabel={manifest.display_name} sourceType={manifest.source_type} canManage autoRun compact />
+      <TestPanel session={session} target={target} name={draft.displayName} typeLabel={manifest.display_name} sourceType={manifest.source_type} canManage autoRun compact headingLevel={3} />
 
       <div className="flex flex-wrap gap-2">
         {http ? (

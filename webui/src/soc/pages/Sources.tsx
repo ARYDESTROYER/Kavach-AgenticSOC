@@ -475,7 +475,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const statusCell = (s: SourceInstance) => {
     const st = readSourceStatus(s, health[s.id]);
     return (
-      <div className="min-w-0 max-w-[16rem]">
+      <div className={cn('min-w-0', st.reason ? 'w-52 whitespace-normal' : 'whitespace-nowrap')}>
         <StatusDot tone={st.tone} data-testid={`source-status-${s.id}`}>
           {st.word}
         </StatusDot>
@@ -486,7 +486,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const lastTestCell = (s: SourceInstance) => {
     const lt = readLastTest(health[s.id]);
     return (
-      <div className="w-36" data-testid={`source-last-test-${s.id}`}>
+      <div className="w-28 whitespace-nowrap" data-testid={`source-last-test-${s.id}`}>
         {lt.kind === 'none' ? (
           <span className="text-sm text-muted-foreground">Not tested</span>
         ) : (
@@ -626,15 +626,17 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       headerClassName: FIT_COLUMN,
       text: (s) => typeLabel(s),
       cell: (s) => (
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex max-w-[10rem] items-center gap-2">
           <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
             <SourceMark sourceType={s.source_type} decorative className="size-3.5" />
           </span>
-          <span className="text-sm text-foreground">{typeLabel(s)}</span>
+          <span className="truncate text-sm text-foreground" title={typeLabel(s)}>
+            {typeLabel(s)}
+          </span>
         </span>
       ),
     },
-    { id: 'status', header: 'Status', sortable: true, className: 'whitespace-normal', text: (s) => readSourceStatus(s, health[s.id]).word, cell: statusCell },
+    { id: 'status', header: 'Status', sortable: true, className: 'w-px', headerClassName: FIT_COLUMN, text: (s) => readSourceStatus(s, health[s.id]).word, cell: statusCell },
     {
       id: 'enabled',
       header: 'Enabled',
@@ -931,7 +933,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
                           {st.word}
                         </StatusDot>
                       }
-                      description={[typeLabel(s), ms ? `last event ${t.relative(ms)}` : 'no events yet', `test: ${lt.word}`].join(', ')}
+                      description={[typeLabel(s), ms ? t.relative(ms) : 'no events yet', lt.kind === 'none' ? 'not tested' : `test ${lt.word.toLowerCase()}`].join(', ')}
                       actions={rowMenu(s)}
                     />
                   );

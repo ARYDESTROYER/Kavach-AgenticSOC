@@ -49,13 +49,13 @@ import {
   type UseSourceTestRun,
 } from './useSourceTestRun';
 
-const COUNT_ORDER: { key: string; word: string }[] = [
-  { key: 'pass', word: 'passed' },
-  { key: 'warn', word: 'warnings' },
-  { key: 'fail', word: 'failed' },
-  { key: 'not_permitted', word: 'not permitted' },
-  { key: 'skipped', word: 'skipped' },
-  { key: 'info', word: 'info' },
+const COUNT_ORDER: { key: string; one: string; many: string }[] = [
+  { key: 'pass', one: 'passed', many: 'passed' },
+  { key: 'warn', one: 'warning', many: 'warnings' },
+  { key: 'fail', one: 'failed', many: 'failed' },
+  { key: 'not_permitted', one: 'not permitted', many: 'not permitted' },
+  { key: 'skipped', one: 'skipped', many: 'skipped' },
+  { key: 'info', one: 'info', many: 'info' },
 ];
 
 const RECEIVER_ROWS: Record<'http' | 'listener' | 'consumer', string[]> = {
@@ -102,6 +102,10 @@ export interface TestPanelProps {
   onStored?: () => void;
   /** A session the page owns (its Fields tab reads the same run). */
   session?: TestSession;
+  /** The level of the group headings (2 on the source page, 3 or 4 inside a step). */
+  headingLevel?: 2 | 3 | 4;
+  /** Hide Run test (a flow whose footer runs it). */
+  hideRun?: boolean;
   className?: string;
 }
 
@@ -144,7 +148,7 @@ function prefersReducedMotion(): boolean {
 }
 
 export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(function TestPanel(
-  { target, name, typeLabel, sourceType, canManage, stored, storedStale, feeds, autoRun, compact, onFix, onStateChange, onStored, session, className },
+  { target, name, typeLabel, sourceType, canManage, stored, storedStale, feeds, autoRun, compact, onFix, onStateChange, onStored, session, headingLevel = 2, hideRun, className },
   ref,
 ) {
   const t = useTimeFormat();
@@ -350,6 +354,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
   const testedBy = sessionRan ? 'you' : stored?.actor ?? null;
 
   const showStale = !sessionRan && Boolean(stored) && storedStale;
+  const GroupHeading = (`h${headingLevel}` as 'h2' | 'h3' | 'h4');
   const noTest = !sessionRan && !stored;
 
   return (
@@ -382,7 +387,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
             {!running && (sessionRan || stored)
               ? COUNT_ORDER.filter((c) => (counts[c.key] ?? 0) > 0).map((c) => (
                   <Badge key={c.key} size="sm" variant="secondary" className="font-normal tabular-nums">
-                    {counts[c.key]} {c.word}
+                    {counts[c.key]} {counts[c.key] === 1 ? c.one : c.many}
                   </Badge>
                 ))
               : null}
@@ -413,7 +418,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
               <Square className="size-3.5" aria-hidden />
               Stop
             </Button>
-          ) : canManage ? (
+          ) : canManage && !hideRun ? (
             <Button type="button" size="sm" onClick={() => void controller.run()} disabled={!target}>
               <Play className="size-3.5" aria-hidden />
               {sessionRan || stored ? 'Run again' : 'Run test'}
@@ -461,9 +466,9 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
         return (
           <div key={group} className="border-b border-border/70 last:border-b-0" aria-labelledby={headingId} role="group">
             <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 pb-1 pt-3">
-              <h3 id={headingId} className="text-sm font-semibold text-foreground">
+              <GroupHeading id={headingId} className="text-sm font-semibold text-foreground">
                 {GROUP_TITLES[group]}
-              </h3>
+              </GroupHeading>
               {gs?.note ? <p className="text-xs text-muted-foreground">{gs.note}</p> : null}
             </div>
             <ul className="pb-1">
@@ -488,7 +493,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
                     rerunning={state.rerunning.includes(row.id)}
                     onFix={onFix}
                     sampleProps={row.id === 'C18' ? { view: sampleView, onView: onSampleView } : undefined}
-                    notRunNote={gs?.note ?? (phase === 'not_run' ? 'Not run.' : null)}
+                    notRunNote={gs?.note ? null : phase === 'not_run' && sessionRan ? 'This check did not run.' : null}
                     compact={compact}
                   />
                 );

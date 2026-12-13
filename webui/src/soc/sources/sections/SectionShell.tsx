@@ -7,6 +7,9 @@ import * as React from 'react';
 
 import { cn } from '@/lib/cn';
 
+/** The heading level of a section: 2 on the source page, 3 inside an Add flow step. */
+export const SectionLevelContext = React.createContext<2 | 3 | 4>(2);
+
 export function SectionShell({
   id,
   title,
@@ -23,6 +26,8 @@ export function SectionShell({
   className?: string;
 }) {
   const headingId = `section-${id}-title`;
+  const level = React.useContext(SectionLevelContext);
+  const Heading = `h${level}` as 'h2' | 'h3' | 'h4';
   return (
     <section
       id={`source-section-${id}`}
@@ -31,9 +36,9 @@ export function SectionShell({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <h3 id={headingId} className="text-base font-semibold text-foreground">
+          <Heading id={headingId} className="text-base font-semibold text-foreground">
             {title}
-          </h3>
+          </Heading>
           {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

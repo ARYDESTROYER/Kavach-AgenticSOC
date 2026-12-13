@@ -104,12 +104,19 @@ export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function 
   const head = (
     <>
       <span className="mt-0.5 flex w-4 justify-center">{glyph}</span>
-      <span className={cn('w-24 shrink-0 text-xs font-medium', status === 'fail' ? 'text-critical-text' : status === 'warn' ? 'text-warning-text' : 'text-muted-foreground')}>
-        {word}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-foreground">{check?.title ?? title}</span>
-        {summary ? <span className="mt-0.5 block whitespace-pre-wrap break-words text-xs text-muted-foreground">{summary}</span> : null}
+      <span className="min-w-0 flex-1 sm:flex sm:gap-2.5">
+        <span
+          className={cn(
+            'block text-xs font-medium sm:w-24 sm:shrink-0',
+            status === 'fail' ? 'text-critical-text' : status === 'warn' ? 'text-warning-text' : 'text-muted-foreground',
+          )}
+        >
+          {word}
+        </span>
+        <span className="block min-w-0 flex-1">
+          <span className="block text-sm font-medium text-foreground">{check?.title ?? title}</span>
+          {summary ? <span className="mt-0.5 block whitespace-pre-wrap break-words text-xs text-muted-foreground">{summary}</span> : null}
+        </span>
       </span>
       {phase === 'done' && check ? (
         <span className="shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">{durationText(check.duration_ms)}</span>
