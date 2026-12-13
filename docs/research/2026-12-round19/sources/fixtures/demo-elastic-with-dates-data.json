@@ -1,0 +1,2004 @@
+{
+  "checks": [
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 5,
+          "method": "GET",
+          "path": "/logs-demo-ecs-*/_field_caps?fields=@timestamp,host.name,host.name.keyword,event.module,event.module.keyword,rule.name,rule.name.keyword,event.severity,event.severity.keyword,event.ingested,event.kind&include_unmapped=true",
+          "status": 200,
+          "timed_out": false
+        },
+        {
+          "body": {
+            "aggs": {
+              "d7": {
+                "aggs": {
+                  "hosts": {
+                    "aggs": {
+                      "first": {
+                        "min": {
+                          "field": "@timestamp"
+                        }
+                      },
+                      "last": {
+                        "max": {
+                          "field": "@timestamp"
+                        }
+                      }
+                    },
+                    "terms": {
+                      "field": "host.name",
+                      "size": 500
+                    }
+                  },
+                  "hourly": {
+                    "date_histogram": {
+                      "field": "@timestamp",
+                      "fixed_interval": "1h",
+                      "min_doc_count": 0
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "d7": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1796527250367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "max": {
+                  "field": "@timestamp"
+                }
+              },
+              "oldest": {
+                "min": {
+                  "field": "@timestamp"
+                }
+              },
+              "win": {
+                "aggs": {
+                  "category": {
+                    "terms": {
+                      "field": "event.category",
+                      "size": 10
+                    }
+                  },
+                  "dataset": {
+                    "terms": {
+                      "field": "event.dataset",
+                      "size": 10
+                    }
+                  },
+                  "kinds": {
+                    "terms": {
+                      "field": "event.kind",
+                      "size": 10
+                    }
+                  },
+                  "module": {
+                    "terms": {
+                      "field": "event.module",
+                      "size": 10
+                    }
+                  },
+                  "product": {
+                    "terms": {
+                      "field": "observer.product",
+                      "size": 10
+                    }
+                  },
+                  "rule_card": {
+                    "cardinality": {
+                      "field": "event.module"
+                    }
+                  },
+                  "rules": {
+                    "filters": {
+                      "filters": {
+                        "0": {
+                          "exists": {
+                            "field": "event.module"
+                          }
+                        },
+                        "1": {
+                          "exists": {
+                            "field": "rule.name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "win": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797045650367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 1,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "feeds": [
+          {
+            "age_seconds": 5012,
+            "feed_id": "",
+            "newest": "2026-12-13T01:57:17.531000+00:00",
+            "oldest": "2026-12-06T03:38:29.774000+00:00"
+          }
+        ]
+      },
+      "fixes": [],
+      "group": "data",
+      "id": "C8",
+      "remediation": "Check that the shipper is running and writing to 'logs-demo-ecs-*'.",
+      "status": "warn",
+      "summary": "The newest event in 'logs-demo-ecs-*' is 1 hour old.",
+      "title": "Freshness"
+    },
+    {
+      "calls": [],
+      "duration_ms": 9,
+      "evidence": {},
+      "fixes": [],
+      "group": "data",
+      "id": "C9",
+      "remediation": null,
+      "status": "info",
+      "summary": "Lag cannot be measured: this data has no event.ingested field.",
+      "title": "Ingestion lag"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "aggs": {
+              "d7": {
+                "aggs": {
+                  "hosts": {
+                    "aggs": {
+                      "first": {
+                        "min": {
+                          "field": "@timestamp"
+                        }
+                      },
+                      "last": {
+                        "max": {
+                          "field": "@timestamp"
+                        }
+                      }
+                    },
+                    "terms": {
+                      "field": "host.name",
+                      "size": 500
+                    }
+                  },
+                  "hourly": {
+                    "date_histogram": {
+                      "field": "@timestamp",
+                      "fixed_interval": "1h",
+                      "min_doc_count": 0
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "d7": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1796527250367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "max": {
+                  "field": "@timestamp"
+                }
+              },
+              "oldest": {
+                "min": {
+                  "field": "@timestamp"
+                }
+              },
+              "win": {
+                "aggs": {
+                  "category": {
+                    "terms": {
+                      "field": "event.category",
+                      "size": 10
+                    }
+                  },
+                  "dataset": {
+                    "terms": {
+                      "field": "event.dataset",
+                      "size": 10
+                    }
+                  },
+                  "kinds": {
+                    "terms": {
+                      "field": "event.kind",
+                      "size": 10
+                    }
+                  },
+                  "module": {
+                    "terms": {
+                      "field": "event.module",
+                      "size": 10
+                    }
+                  },
+                  "product": {
+                    "terms": {
+                      "field": "observer.product",
+                      "size": 10
+                    }
+                  },
+                  "rule_card": {
+                    "cardinality": {
+                      "field": "event.module"
+                    }
+                  },
+                  "rules": {
+                    "filters": {
+                      "filters": {
+                        "0": {
+                          "exists": {
+                            "field": "event.module"
+                          }
+                        },
+                        "1": {
+                          "exists": {
+                            "field": "rule.name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "win": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797045650367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 1,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "drain_per_hour_offset": 1200000,
+        "drain_per_hour_pit": 3840000,
+        "feeds": [
+          {
+            "feed_id": "",
+            "peak": 5,
+            "total_24h": 21
+          }
+        ],
+        "hourly": [
+          0,
+          2,
+          0,
+          1,
+          1,
+          0,
+          3,
+          3,
+          0,
+          0,
+          0,
+          0,
+          2,
+          1,
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          2,
+          3,
+          1,
+          1,
+          1,
+          1,
+          3,
+          1,
+          0,
+          0,
+          1,
+          1,
+          4,
+          1,
+          2,
+          1,
+          0,
+          2,
+          0,
+          1,
+          1,
+          2,
+          2,
+          1,
+          0,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          2,
+          4,
+          0,
+          0,
+          3,
+          2,
+          1,
+          1,
+          2,
+          0,
+          0,
+          1,
+          2,
+          1,
+          0,
+          7,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          1,
+          2,
+          0,
+          1,
+          2,
+          2,
+          1,
+          0,
+          0,
+          5,
+          2,
+          1,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          0,
+          1,
+          0,
+          2,
+          0,
+          4,
+          0,
+          1,
+          0,
+          1,
+          3,
+          2,
+          0,
+          16,
+          0,
+          0,
+          2,
+          2,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          0,
+          3,
+          1,
+          1,
+          0,
+          2,
+          2,
+          4,
+          3,
+          0,
+          8,
+          1,
+          0,
+          0,
+          0,
+          1,
+          5,
+          1,
+          0,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0,
+          1,
+          2,
+          1,
+          0,
+          2,
+          1,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "interval_s": 30,
+        "peak": {
+          "count": 16,
+          "start": "2026-12-11T01:00:00+00:00"
+        },
+        "per_minute": 0.01,
+        "periods_with_data": 6,
+        "quiet_hours": 12,
+        "total_24h": 21,
+        "total_7d": 200,
+        "usual_24h": 29.5
+      },
+      "fixes": [],
+      "group": "data",
+      "id": "C10",
+      "remediation": null,
+      "status": "pass",
+      "summary": "About 1 event per hour in the last 24 hours (21 in all; the busiest hour held 5).",
+      "title": "Volume"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "aggs": {
+              "d7": {
+                "aggs": {
+                  "hosts": {
+                    "aggs": {
+                      "first": {
+                        "min": {
+                          "field": "@timestamp"
+                        }
+                      },
+                      "last": {
+                        "max": {
+                          "field": "@timestamp"
+                        }
+                      }
+                    },
+                    "terms": {
+                      "field": "host.name",
+                      "size": 500
+                    }
+                  },
+                  "hourly": {
+                    "date_histogram": {
+                      "field": "@timestamp",
+                      "fixed_interval": "1h",
+                      "min_doc_count": 0
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "d7": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1796527250367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "max": {
+                  "field": "@timestamp"
+                }
+              },
+              "oldest": {
+                "min": {
+                  "field": "@timestamp"
+                }
+              },
+              "win": {
+                "aggs": {
+                  "category": {
+                    "terms": {
+                      "field": "event.category",
+                      "size": 10
+                    }
+                  },
+                  "dataset": {
+                    "terms": {
+                      "field": "event.dataset",
+                      "size": 10
+                    }
+                  },
+                  "kinds": {
+                    "terms": {
+                      "field": "event.kind",
+                      "size": 10
+                    }
+                  },
+                  "module": {
+                    "terms": {
+                      "field": "event.module",
+                      "size": 10
+                    }
+                  },
+                  "product": {
+                    "terms": {
+                      "field": "observer.product",
+                      "size": 10
+                    }
+                  },
+                  "rule_card": {
+                    "cardinality": {
+                      "field": "event.module"
+                    }
+                  },
+                  "rules": {
+                    "filters": {
+                      "filters": {
+                        "0": {
+                          "exists": {
+                            "field": "event.module"
+                          }
+                        },
+                        "1": {
+                          "exists": {
+                            "field": "rule.name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "win": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797045650367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 1,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "feeds": [
+          {
+            "alert_share_pct": 5,
+            "feed_id": "",
+            "kinds": {
+              "alert": 1,
+              "event": 20
+            },
+            "role": "legacy",
+            "rule_cardinality": 5,
+            "rule_fields": {
+              "event.module": 21,
+              "rule.name": 1
+            },
+            "suggested_role": "events",
+            "total": 21
+          }
+        ]
+      },
+      "fixes": [
+        {
+          "feed_id": "",
+          "field": null,
+          "kind": "set_feed_role",
+          "label": "Split into feeds",
+          "value": "events"
+        }
+      ],
+      "group": "data",
+      "id": "C14",
+      "remediation": null,
+      "status": "info",
+      "summary": "'logs-demo-ecs-*' is 5% event.kind: alert. Without feeds every cluster is triaged; split the source into an Alerts feed and an Events feed to treat events differently.",
+      "title": "Alerts versus events"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "aggs": {
+              "d7": {
+                "aggs": {
+                  "hosts": {
+                    "aggs": {
+                      "first": {
+                        "min": {
+                          "field": "@timestamp"
+                        }
+                      },
+                      "last": {
+                        "max": {
+                          "field": "@timestamp"
+                        }
+                      }
+                    },
+                    "terms": {
+                      "field": "host.name",
+                      "size": 500
+                    }
+                  },
+                  "hourly": {
+                    "date_histogram": {
+                      "field": "@timestamp",
+                      "fixed_interval": "1h",
+                      "min_doc_count": 0
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "d7": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1796527250367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "max": {
+                  "field": "@timestamp"
+                }
+              },
+              "oldest": {
+                "min": {
+                  "field": "@timestamp"
+                }
+              },
+              "win": {
+                "aggs": {
+                  "category": {
+                    "terms": {
+                      "field": "event.category",
+                      "size": 10
+                    }
+                  },
+                  "dataset": {
+                    "terms": {
+                      "field": "event.dataset",
+                      "size": 10
+                    }
+                  },
+                  "kinds": {
+                    "terms": {
+                      "field": "event.kind",
+                      "size": 10
+                    }
+                  },
+                  "module": {
+                    "terms": {
+                      "field": "event.module",
+                      "size": 10
+                    }
+                  },
+                  "product": {
+                    "terms": {
+                      "field": "observer.product",
+                      "size": 10
+                    }
+                  },
+                  "rule_card": {
+                    "cardinality": {
+                      "field": "event.module"
+                    }
+                  },
+                  "rules": {
+                    "filters": {
+                      "filters": {
+                        "0": {
+                          "exists": {
+                            "field": "event.module"
+                          }
+                        },
+                        "1": {
+                          "exists": {
+                            "field": "rule.name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "win": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797045650367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 1,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "feeds": [
+          {
+            "feed_id": "",
+            "filters": [],
+            "passing": 21,
+            "total": 21
+          }
+        ]
+      },
+      "fixes": [],
+      "group": "data",
+      "id": "C15",
+      "remediation": null,
+      "status": "info",
+      "summary": "No scope filters are set; every event is read.",
+      "title": "Scope filters"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "query": {
+              "bool": {
+                "filter": [
+                  {
+                    "range": {
+                      "@timestamp": {
+                        "format": "epoch_millis",
+                        "gte": 1797045650367,
+                        "lte": 1797132050367
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "size": 5,
+            "sort": [
+              {
+                "@timestamp": {
+                  "order": "desc"
+                }
+              }
+            ],
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 0,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "feeds": 1,
+        "samples": [
+          {
+            "feed_id": "",
+            "fields": [
+              {
+                "family": "date",
+                "path": "@timestamp",
+                "value": "2026-12-13T01:57:17.531000+00:00"
+              },
+              {
+                "family": "keyword",
+                "path": "event.kind",
+                "value": "event"
+              },
+              {
+                "family": "keyword",
+                "path": "event.module",
+                "value": "endpoint"
+              },
+              {
+                "family": null,
+                "path": "event.category",
+                "value": "[\"process\"]"
+              },
+              {
+                "family": null,
+                "path": "event.action",
+                "value": "start"
+              },
+              {
+                "family": null,
+                "path": "event.outcome",
+                "value": "success"
+              },
+              {
+                "family": "number",
+                "path": "event.severity",
+                "value": "12.0"
+              },
+              {
+                "family": null,
+                "path": "message",
+                "value": "python3 started by vpatel on LP-WS-001"
+              },
+              {
+                "family": "keyword",
+                "path": "host.name",
+                "value": "LP-WS-001"
+              },
+              {
+                "family": null,
+                "path": "host.hostname",
+                "value": "LP-WS-001"
+              },
+              {
+                "family": null,
+                "path": "host.ip",
+                "value": "[\"10.20.7.30\"]"
+              },
+              {
+                "family": null,
+                "path": "user.name",
+                "value": "vpatel"
+              },
+              {
+                "family": null,
+                "path": "process.name",
+                "value": "python3"
+              },
+              {
+                "family": null,
+                "path": "process.parent.name",
+                "value": "explorer.exe"
+              },
+              {
+                "family": null,
+                "path": "related.ip",
+                "value": "[\"10.20.7.30\"]"
+              },
+              {
+                "family": null,
+                "path": "related.user",
+                "value": "[\"vpatel\"]"
+              },
+              {
+                "family": null,
+                "path": "related.hosts",
+                "value": "[\"LP-WS-001\"]"
+              }
+            ],
+            "id": "demo-es-0049",
+            "index": "logs-demo-ecs-2026.12.13",
+            "ocsf": {
+              "class_name": null,
+              "filled": [
+                "category_uid",
+                "class_uid",
+                "type_uid",
+                "severity_id",
+                "time",
+                "message",
+                "metadata.version",
+                "metadata.product.name",
+                "metadata.source_type",
+                "metadata.connector",
+                "metadata.uid",
+                "metadata.original_time",
+                "device.hostname",
+                "device.ip",
+                "actor_user.name",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "rule_uid",
+                "count"
+              ],
+              "severity": null,
+              "unmapped_keys": []
+            },
+            "raw_json": "{\"@timestamp\": \"2026-12-13T01:57:17.531000+00:00\", \"event\": {\"action\": \"start\", \"category\": [\"process\"], \"kind\": \"event\", \"module\": \"endpoint\", \"outcome\": \"success\", \"severity\": 12.0}, \"host\": {\"hostname\": \"LP-WS-001\", \"ip\": [\"10.20.7.30\"], \"name\": \"LP-WS-001\"}, \"message\": \"python3 started by vpatel on LP-WS-001\", \"process\": {\"name\": \"python3\", \"parent\": {\"name\": \"explorer.exe\"}}, \"related\": {\"hosts\": [\"LP-WS-001\"], \"ip\": [\"10.20.7.30\"], \"user\": [\"vpatel\"]}, \"user\": {\"name\": \"vpatel\"}}",
+            "raw_truncated": false
+          },
+          {
+            "feed_id": "",
+            "fields": [
+              {
+                "family": "date",
+                "path": "@timestamp",
+                "value": "2026-12-12T22:56:00.695000+00:00"
+              },
+              {
+                "family": "keyword",
+                "path": "event.kind",
+                "value": "event"
+              },
+              {
+                "family": "keyword",
+                "path": "event.module",
+                "value": "dns"
+              },
+              {
+                "family": null,
+                "path": "event.category",
+                "value": "[\"network\"]"
+              },
+              {
+                "family": null,
+                "path": "event.action",
+                "value": "dns_query"
+              },
+              {
+                "family": null,
+                "path": "event.outcome",
+                "value": "success"
+              },
+              {
+                "family": "number",
+                "path": "event.severity",
+                "value": "10.0"
+              },
+              {
+                "family": null,
+                "path": "message",
+                "value": "DNS query for cdn.lumenpay.example answered"
+              },
+              {
+                "family": null,
+                "path": "source.ip",
+                "value": "10.20.7.33"
+              },
+              {
+                "family": null,
+                "path": "source.port",
+                "value": "53134"
+              },
+              {
+                "family": null,
+                "path": "destination.ip",
+                "value": "10.20.0.53"
+              },
+              {
+                "family": null,
+                "path": "destination.port",
+                "value": "53"
+              },
+              {
+                "family": "keyword",
+                "path": "host.name",
+                "value": "LP-WS-004"
+              },
+              {
+                "family": null,
+                "path": "host.hostname",
+                "value": "LP-WS-004"
+              },
+              {
+                "family": null,
+                "path": "host.ip",
+                "value": "[\"10.20.7.33\"]"
+              },
+              {
+                "family": null,
+                "path": "dns.question.name",
+                "value": "cdn.lumenpay.example"
+              },
+              {
+                "family": null,
+                "path": "dns.question.type",
+                "value": "A"
+              },
+              {
+                "family": null,
+                "path": "related.ip",
+                "value": "[\"10.20.7.33\", \"10.20.0.53\"]"
+              },
+              {
+                "family": null,
+                "path": "related.hosts",
+                "value": "[\"LP-WS-004\", \"cdn.lumenpay.example\"]"
+              }
+            ],
+            "id": "demo-es-0176",
+            "index": "logs-demo-ecs-2026.12.12",
+            "ocsf": {
+              "class_name": null,
+              "filled": [
+                "category_uid",
+                "class_uid",
+                "type_uid",
+                "severity_id",
+                "time",
+                "message",
+                "metadata.version",
+                "metadata.product.name",
+                "metadata.source_type",
+                "metadata.connector",
+                "metadata.uid",
+                "metadata.original_time",
+                "src_endpoint.ip",
+                "device.hostname",
+                "device.ip",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "rule_uid",
+                "count"
+              ],
+              "severity": null,
+              "unmapped_keys": []
+            },
+            "raw_json": "{\"@timestamp\": \"2026-12-12T22:56:00.695000+00:00\", \"destination\": {\"ip\": \"10.20.0.53\", \"port\": 53}, \"dns\": {\"question\": {\"name\": \"cdn.lumenpay.example\", \"type\": \"A\"}}, \"event\": {\"action\": \"dns_query\", \"category\": [\"network\"], \"kind\": \"event\", \"module\": \"dns\", \"outcome\": \"success\", \"severity\": 10.0}, \"host\": {\"hostname\": \"LP-WS-004\", \"ip\": [\"10.20.7.33\"], \"name\": \"LP-WS-004\"}, \"message\": \"DNS query for cdn.lumenpay.example answered\", \"related\": {\"hosts\": [\"LP-WS-004\", \"cdn.lumenpay.example\"], \"ip\": [\"10.20.7.33\", \"10.20.0.53\"]}, \"source\": {\"ip\": \"10.20.7.33\", \"port\": 53134}}",
+            "raw_truncated": false
+          },
+          {
+            "feed_id": "",
+            "fields": [
+              {
+                "family": "date",
+                "path": "@timestamp",
+                "value": "2026-12-12T22:44:02.735000+00:00"
+              },
+              {
+                "family": "keyword",
+                "path": "event.kind",
+                "value": "event"
+              },
+              {
+                "family": "keyword",
+                "path": "event.module",
+                "value": "endpoint"
+              },
+              {
+                "family": null,
+                "path": "event.category",
+                "value": "[\"process\"]"
+              },
+              {
+                "family": null,
+                "path": "event.action",
+                "value": "start"
+              },
+              {
+                "family": null,
+                "path": "event.outcome",
+                "value": "success"
+              },
+              {
+                "family": "number",
+                "path": "event.severity",
+                "value": "12.0"
+              },
+              {
+                "family": null,
+                "path": "message",
+                "value": "python3 started by njoshi on LP-WS-002"
+              },
+              {
+                "family": "keyword",
+                "path": "host.name",
+                "value": "LP-WS-002"
+              },
+              {
+                "family": null,
+                "path": "host.hostname",
+                "value": "LP-WS-002"
+              },
+              {
+                "family": null,
+                "path": "host.ip",
+                "value": "[\"10.20.7.31\"]"
+              },
+              {
+                "family": null,
+                "path": "user.name",
+                "value": "njoshi"
+              },
+              {
+                "family": null,
+                "path": "process.name",
+                "value": "python3"
+              },
+              {
+                "family": null,
+                "path": "process.parent.name",
+                "value": "explorer.exe"
+              },
+              {
+                "family": null,
+                "path": "related.ip",
+                "value": "[\"10.20.7.31\"]"
+              },
+              {
+                "family": null,
+                "path": "related.user",
+                "value": "[\"njoshi\"]"
+              },
+              {
+                "family": null,
+                "path": "related.hosts",
+                "value": "[\"LP-WS-002\"]"
+              }
+            ],
+            "id": "demo-es-0085",
+            "index": "logs-demo-ecs-2026.12.12",
+            "ocsf": {
+              "class_name": null,
+              "filled": [
+                "category_uid",
+                "class_uid",
+                "type_uid",
+                "severity_id",
+                "time",
+                "message",
+                "metadata.version",
+                "metadata.product.name",
+                "metadata.source_type",
+                "metadata.connector",
+                "metadata.uid",
+                "metadata.original_time",
+                "device.hostname",
+                "device.ip",
+                "actor_user.name",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "rule_uid",
+                "count"
+              ],
+              "severity": null,
+              "unmapped_keys": []
+            },
+            "raw_json": "{\"@timestamp\": \"2026-12-12T22:44:02.735000+00:00\", \"event\": {\"action\": \"start\", \"category\": [\"process\"], \"kind\": \"event\", \"module\": \"endpoint\", \"outcome\": \"success\", \"severity\": 12.0}, \"host\": {\"hostname\": \"LP-WS-002\", \"ip\": [\"10.20.7.31\"], \"name\": \"LP-WS-002\"}, \"message\": \"python3 started by njoshi on LP-WS-002\", \"process\": {\"name\": \"python3\", \"parent\": {\"name\": \"explorer.exe\"}}, \"related\": {\"hosts\": [\"LP-WS-002\"], \"ip\": [\"10.20.7.31\"], \"user\": [\"njoshi\"]}, \"user\": {\"name\": \"njoshi\"}}",
+            "raw_truncated": false
+          },
+          {
+            "feed_id": "",
+            "fields": [
+              {
+                "family": "date",
+                "path": "@timestamp",
+                "value": "2026-12-12T22:06:36.037000+00:00"
+              },
+              {
+                "family": "keyword",
+                "path": "event.kind",
+                "value": "event"
+              },
+              {
+                "family": "keyword",
+                "path": "event.module",
+                "value": "nginx"
+              },
+              {
+                "family": null,
+                "path": "event.category",
+                "value": "[\"web\"]"
+              },
+              {
+                "family": null,
+                "path": "event.action",
+                "value": "request"
+              },
+              {
+                "family": null,
+                "path": "event.outcome",
+                "value": "success"
+              },
+              {
+                "family": "number",
+                "path": "event.severity",
+                "value": "15.0"
+              },
+              {
+                "family": null,
+                "path": "message",
+                "value": "GET /dashboard 200 for dsingh"
+              },
+              {
+                "family": null,
+                "path": "source.ip",
+                "value": "10.20.1.24"
+              },
+              {
+                "family": null,
+                "path": "source.port",
+                "value": "40060"
+              },
+              {
+                "family": null,
+                "path": "destination.ip",
+                "value": "10.80.0.10"
+              },
+              {
+                "family": null,
+                "path": "destination.port",
+                "value": "443"
+              },
+              {
+                "family": "keyword",
+                "path": "host.name",
+                "value": "web-portal"
+              },
+              {
+                "family": null,
+                "path": "host.hostname",
+                "value": "web-portal"
+              },
+              {
+                "family": null,
+                "path": "host.ip",
+                "value": "[\"10.80.0.10\"]"
+              },
+              {
+                "family": null,
+                "path": "user.name",
+                "value": "dsingh"
+              },
+              {
+                "family": null,
+                "path": "client.ip",
+                "value": "10.20.1.24"
+              },
+              {
+                "family": null,
+                "path": "server.ip",
+                "value": "10.80.0.10"
+              },
+              {
+                "family": null,
+                "path": "url.path",
+                "value": "/dashboard"
+              },
+              {
+                "family": null,
+                "path": "url.domain",
+                "value": "portal.lumenpay.example"
+              },
+              {
+                "family": null,
+                "path": "user_agent.original",
+                "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:115.0) Gecko/20100101 Firefox/115.0"
+              },
+              {
+                "family": null,
+                "path": "related.ip",
+                "value": "[\"10.20.1.24\", \"10.80.0.10\"]"
+              },
+              {
+                "family": null,
+                "path": "related.user",
+                "value": "[\"dsingh\"]"
+              },
+              {
+                "family": null,
+                "path": "related.hosts",
+                "value": "[\"web-portal\"]"
+              }
+            ],
+            "id": "demo-es-0102",
+            "index": "logs-demo-ecs-2026.12.12",
+            "ocsf": {
+              "class_name": null,
+              "filled": [
+                "category_uid",
+                "class_uid",
+                "type_uid",
+                "severity_id",
+                "time",
+                "message",
+                "metadata.version",
+                "metadata.product.name",
+                "metadata.source_type",
+                "metadata.connector",
+                "metadata.uid",
+                "metadata.original_time",
+                "src_endpoint.ip",
+                "device.hostname",
+                "device.ip",
+                "actor_user.name",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "rule_uid",
+                "count"
+              ],
+              "severity": null,
+              "unmapped_keys": []
+            },
+            "raw_json": "{\"@timestamp\": \"2026-12-12T22:06:36.037000+00:00\", \"client\": {\"ip\": \"10.20.1.24\"}, \"destination\": {\"ip\": \"10.80.0.10\", \"port\": 443}, \"event\": {\"action\": \"request\", \"category\": [\"web\"], \"kind\": \"event\", \"module\": \"nginx\", \"outcome\": \"success\", \"severity\": 15.0}, \"host\": {\"hostname\": \"web-portal\", \"ip\": [\"10.80.0.10\"], \"name\": \"web-portal\"}, \"message\": \"GET /dashboard 200 for dsingh\", \"related\": {\"hosts\": [\"web-portal\"], \"ip\": [\"10.20.1.24\", \"10.80.0.10\"], \"user\": [\"dsingh\"]}, \"server\": {\"ip\": \"10.80.0.10\"}, \"source\": {\"ip\": \"10.20.1.24\", \"port\": 40060}, \"url\": {\"domain\": \"portal.lumenpay.example\", \"path\": \"/dashboard\"}, \"user\": {\"name\": \"dsingh\"}, \"user_agent\": {\"original\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:115.0) Gecko/20100101 Firefox/115.0\"}}",
+            "raw_truncated": false
+          },
+          {
+            "feed_id": "",
+            "fields": [
+              {
+                "family": "date",
+                "path": "@timestamp",
+                "value": "2026-12-12T21:27:35.106000+00:00"
+              },
+              {
+                "family": "keyword",
+                "path": "event.kind",
+                "value": "event"
+              },
+              {
+                "family": "keyword",
+                "path": "event.module",
+                "value": "dns"
+              },
+              {
+                "family": null,
+                "path": "event.category",
+                "value": "[\"network\"]"
+              },
+              {
+                "family": null,
+                "path": "event.action",
+                "value": "dns_query"
+              },
+              {
+                "family": null,
+                "path": "event.outcome",
+                "value": "success"
+              },
+              {
+                "family": "number",
+                "path": "event.severity",
+                "value": "10.0"
+              },
+              {
+                "family": null,
+                "path": "message",
+                "value": "DNS query for login.microsoftonline.com answered"
+              },
+              {
+                "family": null,
+                "path": "source.ip",
+                "value": "10.20.7.31"
+              },
+              {
+                "family": null,
+                "path": "source.port",
+                "value": "53066"
+              },
+              {
+                "family": null,
+                "path": "destination.ip",
+                "value": "10.20.0.53"
+              },
+              {
+                "family": null,
+                "path": "destination.port",
+                "value": "53"
+              },
+              {
+                "family": "keyword",
+                "path": "host.name",
+                "value": "LP-WS-002"
+              },
+              {
+                "family": null,
+                "path": "host.hostname",
+                "value": "LP-WS-002"
+              },
+              {
+                "family": null,
+                "path": "host.ip",
+                "value": "[\"10.20.7.31\"]"
+              },
+              {
+                "family": null,
+                "path": "dns.question.name",
+                "value": "login.microsoftonline.com"
+              },
+              {
+                "family": null,
+                "path": "dns.question.type",
+                "value": "A"
+              },
+              {
+                "family": null,
+                "path": "related.ip",
+                "value": "[\"10.20.7.31\", \"10.20.0.53\"]"
+              },
+              {
+                "family": null,
+                "path": "related.hosts",
+                "value": "[\"LP-WS-002\", \"login.microsoftonline.com\"]"
+              }
+            ],
+            "id": "demo-es-0108",
+            "index": "logs-demo-ecs-2026.12.12",
+            "ocsf": {
+              "class_name": null,
+              "filled": [
+                "category_uid",
+                "class_uid",
+                "type_uid",
+                "severity_id",
+                "time",
+                "message",
+                "metadata.version",
+                "metadata.product.name",
+                "metadata.source_type",
+                "metadata.connector",
+                "metadata.uid",
+                "metadata.original_time",
+                "src_endpoint.ip",
+                "device.hostname",
+                "device.ip",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "observables.name",
+                "observables.type",
+                "observables.value",
+                "rule_uid",
+                "count"
+              ],
+              "severity": null,
+              "unmapped_keys": []
+            },
+            "raw_json": "{\"@timestamp\": \"2026-12-12T21:27:35.106000+00:00\", \"destination\": {\"ip\": \"10.20.0.53\", \"port\": 53}, \"dns\": {\"question\": {\"name\": \"login.microsoftonline.com\", \"type\": \"A\"}}, \"event\": {\"action\": \"dns_query\", \"category\": [\"network\"], \"kind\": \"event\", \"module\": \"dns\", \"outcome\": \"success\", \"severity\": 10.0}, \"host\": {\"hostname\": \"LP-WS-002\", \"ip\": [\"10.20.7.31\"], \"name\": \"LP-WS-002\"}, \"message\": \"DNS query for login.microsoftonline.com answered\", \"related\": {\"hosts\": [\"LP-WS-002\", \"login.microsoftonline.com\"], \"ip\": [\"10.20.7.31\", \"10.20.0.53\"]}, \"source\": {\"ip\": \"10.20.7.31\", \"port\": 53066}}",
+            "raw_truncated": false
+          }
+        ],
+        "view": "read"
+      },
+      "fixes": [],
+      "group": "data",
+      "id": "C18",
+      "remediation": null,
+      "status": "warn",
+      "summary": "2 of 5 samples have no user. They correlate by host.",
+      "title": "Sample events"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "aggs": {
+              "d7": {
+                "aggs": {
+                  "hosts": {
+                    "aggs": {
+                      "first": {
+                        "min": {
+                          "field": "@timestamp"
+                        }
+                      },
+                      "last": {
+                        "max": {
+                          "field": "@timestamp"
+                        }
+                      }
+                    },
+                    "terms": {
+                      "field": "host.name",
+                      "size": 500
+                    }
+                  },
+                  "hourly": {
+                    "date_histogram": {
+                      "field": "@timestamp",
+                      "fixed_interval": "1h",
+                      "min_doc_count": 0
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "d7": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1796527250367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "max": {
+                  "field": "@timestamp"
+                }
+              },
+              "oldest": {
+                "min": {
+                  "field": "@timestamp"
+                }
+              },
+              "win": {
+                "aggs": {
+                  "category": {
+                    "terms": {
+                      "field": "event.category",
+                      "size": 10
+                    }
+                  },
+                  "dataset": {
+                    "terms": {
+                      "field": "event.dataset",
+                      "size": 10
+                    }
+                  },
+                  "kinds": {
+                    "terms": {
+                      "field": "event.kind",
+                      "size": 10
+                    }
+                  },
+                  "module": {
+                    "terms": {
+                      "field": "event.module",
+                      "size": 10
+                    }
+                  },
+                  "product": {
+                    "terms": {
+                      "field": "observer.product",
+                      "size": 10
+                    }
+                  },
+                  "rule_card": {
+                    "cardinality": {
+                      "field": "event.module"
+                    }
+                  },
+                  "rules": {
+                    "filters": {
+                      "filters": {
+                        "0": {
+                          "exists": {
+                            "field": "event.module"
+                          }
+                        },
+                        "1": {
+                          "exists": {
+                            "field": "rule.name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "win": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797045650367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 1,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "at_least": false,
+        "field": "host.name",
+        "hosts_24h": 11,
+        "hosts_7d": 24,
+        "new_24h": [
+          "sql01"
+        ],
+        "new_count": 1,
+        "quiet": [
+          "LP-LT-AKULK",
+          "LP-LT-PNAIR",
+          "LP-LT-SGUPTA",
+          "LP-WS-003",
+          "LP-WS-005",
+          "LP-WS-008",
+          "appsrv02",
+          "backup01",
+          "bureau-gw",
+          "sql02",
+          "web-adminops",
+          "web-api",
+          "web-apps"
+        ],
+        "quiet_count": 13
+      },
+      "fixes": [],
+      "group": "data",
+      "id": "C22",
+      "remediation": "Check the shipper or agent on those hosts.",
+      "status": "warn",
+      "summary": "13 hosts that reported in the last 7 days have sent nothing for 24 hours: 'LP-LT-AKULK', 'LP-LT-PNAIR', 'LP-LT-SGUPTA', 'LP-WS-003', 'LP-WS-005' ...",
+      "title": "Reporting hosts"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "aggs": {
+              "d7": {
+                "aggs": {
+                  "hosts": {
+                    "aggs": {
+                      "first": {
+                        "min": {
+                          "field": "@timestamp"
+                        }
+                      },
+                      "last": {
+                        "max": {
+                          "field": "@timestamp"
+                        }
+                      }
+                    },
+                    "terms": {
+                      "field": "host.name",
+                      "size": 500
+                    }
+                  },
+                  "hourly": {
+                    "date_histogram": {
+                      "field": "@timestamp",
+                      "fixed_interval": "1h",
+                      "min_doc_count": 0
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "d7": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1796527250367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "max": {
+                  "field": "@timestamp"
+                }
+              },
+              "oldest": {
+                "min": {
+                  "field": "@timestamp"
+                }
+              },
+              "win": {
+                "aggs": {
+                  "category": {
+                    "terms": {
+                      "field": "event.category",
+                      "size": 10
+                    }
+                  },
+                  "dataset": {
+                    "terms": {
+                      "field": "event.dataset",
+                      "size": 10
+                    }
+                  },
+                  "kinds": {
+                    "terms": {
+                      "field": "event.kind",
+                      "size": 10
+                    }
+                  },
+                  "module": {
+                    "terms": {
+                      "field": "event.module",
+                      "size": 10
+                    }
+                  },
+                  "product": {
+                    "terms": {
+                      "field": "observer.product",
+                      "size": 10
+                    }
+                  },
+                  "rule_card": {
+                    "cardinality": {
+                      "field": "event.module"
+                    }
+                  },
+                  "rules": {
+                    "filters": {
+                      "filters": {
+                        "0": {
+                          "exists": {
+                            "field": "event.module"
+                          }
+                        },
+                        "1": {
+                          "exists": {
+                            "field": "rule.name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "filters": {
+                    "win": {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797045650367,
+                          "lte": 1797132050367
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 1,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "feeds": [
+          {
+            "category": [
+              {
+                "count": 6,
+                "value": "network"
+              },
+              {
+                "count": 6,
+                "value": "process"
+              },
+              {
+                "count": 5,
+                "value": "web"
+              },
+              {
+                "count": 4,
+                "value": "authentication"
+              }
+            ],
+            "dataset": [],
+            "feed_id": "",
+            "module": [
+              {
+                "count": 6,
+                "value": "dns"
+              },
+              {
+                "count": 6,
+                "value": "endpoint"
+              },
+              {
+                "count": 5,
+                "value": "nginx"
+              },
+              {
+                "count": 2,
+                "value": "system"
+              },
+              {
+                "count": 2,
+                "value": "vpn"
+              }
+            ],
+            "product": [],
+            "total": 21
+          }
+        ]
+      },
+      "fixes": [],
+      "group": "data",
+      "id": "C23",
+      "remediation": null,
+      "status": "pass",
+      "summary": "'logs-demo-ecs-*' holds 5 datasets in the last 24 hours; the largest is 'dns' (29%).",
+      "title": "Datasets"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 10,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:20:50.377300+00:00",
+  "group": "data",
+  "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "source_id": "demo-elastic",
+  "source_name": "Elasticsearch (ECS logs)",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:20:50.367679+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": false,
+  "suggestions": {
+    "mappings": {},
+    "patterns": [],
+    "roles": {
+      "": "events"
+    },
+    "severity_scale_max": null,
+    "time_field": null
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "checks": [
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {},
+      "fixes": [],
+      "group": "receiver",
+      "id": "R4",
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode simulates this sender; no listener is bound.",
+      "title": "Listener"
+    },
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {
+        "auth_failures": 0,
+        "events_24h": 12,
+        "last_event_millis": 1797132045201
+      },
+      "fixes": [],
+      "group": "receiver",
+      "id": "R6",
+      "remediation": null,
+      "status": "pass",
+      "summary": "12 events received in the last 24 hours; the last under a minute ago.",
+      "title": "Recent deliveries"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 1,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [],
+  "finished_at": "2026-12-13T03:20:46.434101+00:00",
+  "group": "receiver",
+  "run_id": "2e9bb493ab1a01a5b70ca820c4786639",
+  "source_id": "demo-syslog",
+  "source_name": "Network & Linux (RFC 5424 Syslog)",
+  "source_type": "syslog",
+  "started_at": "2026-12-13T03:20:46.433741+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": true,
+  "suggestions": null
+}

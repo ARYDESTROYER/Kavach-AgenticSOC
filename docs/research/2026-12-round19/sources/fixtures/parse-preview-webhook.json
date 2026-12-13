@@ -1,0 +1,47 @@
+{
+  "error": null,
+  "events": [
+    {
+      "filled": [
+        "category_uid",
+        "class_uid",
+        "type_uid",
+        "severity_id",
+        "message",
+        "metadata.version",
+        "metadata.source_type",
+        "metadata.connector",
+        "metadata.uid",
+        "src_endpoint.ip",
+        "actor_user.name",
+        "observables.name",
+        "observables.type",
+        "observables.value",
+        "observables.name",
+        "observables.type",
+        "observables.value",
+        "count"
+      ],
+      "ocsf": {
+        "class_name": null,
+        "host": null,
+        "message": "login failed",
+        "rule": null,
+        "severity_id": 4,
+        "src_ip": "10.0.0.9",
+        "time": 0,
+        "user": "bob"
+      },
+      "unmapped_keys": []
+    }
+  ],
+  "format": "auto",
+  "records": 1,
+  "suggestions": {
+    "message_field": "message",
+    "severity_field": "event.severity",
+    "source_ip_field": "source.ip",
+    "user_field": "user.name"
+  },
+  "truncated": false
+}

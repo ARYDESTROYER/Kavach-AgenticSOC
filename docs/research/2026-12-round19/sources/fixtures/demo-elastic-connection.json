@@ -1,0 +1,50 @@
+{
+  "checks": [
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {
+        "endpoint": null,
+        "inherited": false
+      },
+      "fixes": [],
+      "group": "connection",
+      "id": "C1",
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode reads an in-memory copy, so there is no address to check.",
+      "title": "URL"
+    },
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {},
+      "fixes": [],
+      "group": "connection",
+      "id": "C2",
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode reads an in-memory copy, so there is no network to reach.",
+      "title": "Reach and TLS"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 1,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:20:46.181286+00:00",
+  "group": "connection",
+  "run_id": "dddddddddddddddddddddddddddddddd",
+  "source_id": "demo-elastic",
+  "source_name": "Elasticsearch (ECS logs)",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:20:46.181026+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": false,
+  "suggestions": null
+}

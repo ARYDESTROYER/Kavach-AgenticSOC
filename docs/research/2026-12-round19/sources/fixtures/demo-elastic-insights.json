@@ -1,0 +1,1625 @@
+{
+  "cases": {
+    "auto_closed_7d": 0,
+    "available": true,
+    "by_origin": null,
+    "by_verdict": {},
+    "event_activity_open": null,
+    "exact": true,
+    "open_now": 0,
+    "opened_7d": 0,
+    "per_day": [
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "7 Dec 2026",
+        "open_now": 0
+      },
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "8 Dec 2026",
+        "open_now": 0
+      },
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "9 Dec 2026",
+        "open_now": 0
+      },
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "10 Dec 2026",
+        "open_now": 0
+      },
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "11 Dec 2026",
+        "open_now": 0
+      },
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "12 Dec 2026",
+        "open_now": 0
+      },
+      {
+        "auto_closed": 0,
+        "count": 0,
+        "day": "13 Dec 2026",
+        "open_now": 0
+      }
+    ],
+    "reason": null,
+    "zone": "UTC"
+  },
+  "demo": true,
+  "feeds": [
+    {
+      "auto_investigate": false,
+      "cursor_key": null,
+      "cursor_millis": null,
+      "enabled": true,
+      "feed_id": "",
+      "interval_s": null,
+      "label": "All data",
+      "lag_seconds": null,
+      "pattern": "logs-demo-ecs-*",
+      "role": "legacy"
+    }
+  ],
+  "generated_at": "2026-12-13T03:20:46.252417+00:00",
+  "key_posture": null,
+  "last_test": {
+    "actor": "Admin",
+    "complete": true,
+    "config_hash": "384fc86de1a6aed8",
+    "counts": {
+      "fail": 1,
+      "info": 3,
+      "not_permitted": 1,
+      "pass": 7,
+      "skipped": 8,
+      "warn": 1
+    },
+    "finished_at": "2026-12-13T03:20:46.227033+00:00",
+    "hosts_24h": null,
+    "hosts_quiet": null,
+    "overall": "problems",
+    "stale": false
+  },
+  "polls": {
+    "available": false,
+    "reason": "demo_never_polled"
+  },
+  "receiver": null,
+  "source_id": "demo-elastic",
+  "volume": {
+    "available": true,
+    "buckets": [
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-06T05:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T06:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-06T07:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-06T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-06T10:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-06T11:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T13:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T15:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-06T16:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-06T17:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-06T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-06T19:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T21:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T22:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-06T23:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-07T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-07T01:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T02:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T03:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T05:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-07T06:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T07:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-07T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-07T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T10:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T11:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 4,
+        "events": null,
+        "start": "2026-12-07T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T13:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-07T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T15:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-07T16:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-07T17:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-07T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T19:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-07T21:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-07T22:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-07T23:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T01:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-08T02:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T03:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T05:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T06:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T07:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-08T10:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 4,
+        "events": null,
+        "start": "2026-12-08T11:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T13:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-08T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-08T15:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T16:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T17:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-08T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T19:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-08T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T21:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-08T22:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-08T23:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 7,
+        "events": null,
+        "start": "2026-12-09T01:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T02:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T03:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T05:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T06:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T07:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T10:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T11:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T13:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T15:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T16:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-09T17:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T19:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-09T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-09T21:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-09T22:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-09T23:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 5,
+        "events": null,
+        "start": "2026-12-10T01:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-10T02:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T03:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T05:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T06:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T07:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T10:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-10T11:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T13:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-10T15:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T16:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 4,
+        "events": null,
+        "start": "2026-12-10T17:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T19:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-10T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-10T21:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-10T22:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-10T23:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 16,
+        "events": null,
+        "start": "2026-12-11T01:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T02:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T03:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-11T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-11T05:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-11T06:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-11T07:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T10:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T11:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-11T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-11T13:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T15:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-11T16:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-11T17:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-11T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-11T19:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-11T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-11T21:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 4,
+        "events": null,
+        "start": "2026-12-11T22:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-11T23:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 8,
+        "events": null,
+        "start": "2026-12-12T01:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T02:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T03:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T04:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T05:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T06:00:00+00:00",
+        "usual_high": 1,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 5,
+        "events": null,
+        "start": "2026-12-12T07:00:00+00:00",
+        "usual_high": 1,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T08:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T09:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T10:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T11:00:00+00:00",
+        "usual_high": 3,
+        "usual_low": 1,
+        "usual_mid": 2
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T12:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-12T13:00:00+00:00",
+        "usual_high": 1,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T14:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T15:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T16:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-12T17:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T18:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T19:00:00+00:00",
+        "usual_high": 1,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 2,
+        "events": null,
+        "start": "2026-12-12T20:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-12T21:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 2
+      },
+      {
+        "alerts": null,
+        "count": 3,
+        "events": null,
+        "start": "2026-12-12T22:00:00+00:00",
+        "usual_high": 3,
+        "usual_low": 2,
+        "usual_mid": 2
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-12T23:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-13T00:00:00+00:00",
+        "usual_high": null,
+        "usual_low": null,
+        "usual_mid": null
+      },
+      {
+        "alerts": null,
+        "count": 1,
+        "events": null,
+        "start": "2026-12-13T01:00:00+00:00",
+        "usual_high": 8,
+        "usual_low": 3,
+        "usual_mid": 5
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-13T02:00:00+00:00",
+        "usual_high": 2,
+        "usual_low": 1,
+        "usual_mid": 1
+      },
+      {
+        "alerts": null,
+        "count": 0,
+        "events": null,
+        "start": "2026-12-13T03:00:00+00:00",
+        "usual_high": 1,
+        "usual_low": 1,
+        "usual_mid": 1
+      }
+    ],
+    "history_days": 7,
+    "reason": null,
+    "role_split": {
+      "available": false,
+      "complete": false
+    },
+    "total_24h": 21,
+    "total_7d": 200,
+    "unit": "held"
+  }
+}

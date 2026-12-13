@@ -32,6 +32,8 @@ from .source_test import (
     GroupOutcome,
     _check,
     config_hash,
+    fmt_n,
+    plural,
     quote,
 )
 
@@ -302,16 +304,24 @@ async def _r6(state: Any, t: ReceiverTarget) -> SourceTestCheck:
     evidence = {"events_24h": events_24h, "last_event_millis": last_ms or None, "auth_failures": failures}
     if failures and t.source_type in HTTP_TYPES:
         return _check("R6", "receiver", "warn",
-                      f"{failures} requests were refused for bad credentials since the backend started.",
+                      f"{plural(failures, 'request was', 'requests were')} refused for bad credentials "
+                      "since the backend started.",
                       remediation="Check the sender's token or signature.", evidence=evidence)
     if events_24h <= 0 and not last_ms:
         return _check("R6", "receiver", "info", "Listening, nothing received yet.", evidence=evidence)
     from ..utils import now_utc, to_millis
 
     minutes = max(0, int((to_millis(now_utc()) - last_ms) / 60_000)) if last_ms else None
-    when = f"; the last {minutes} minutes ago" if minutes is not None else ""
-    return _check("R6", "receiver", "pass", f"{events_24h} events received in the last 24 hours{when}.",
-                  evidence=evidence)
+    if minutes is None:
+        when = ""
+    elif minutes < 1:
+        when = "; the last under a minute ago"
+    elif minutes < 120:
+        when = f"; the last {plural(minutes, 'minute')} ago"
+    else:
+        when = f"; the last {fmt_n(minutes // 60)} hours ago"
+    return _check("R6", "receiver", "pass",
+                  f"{plural(events_24h, 'event')} received in the last 24 hours{when}.", evidence=evidence)
 
 
 async def run_receiver(state: Any, t: ReceiverTarget, *, only: str | None = None) -> GroupOutcome:
