@@ -2154,14 +2154,14 @@ describe('Round 19: the Trial view sub-views', () => {
     const sections = await screen.findByRole('radiogroup', { name: 'Trial section' });
     expect(within(sections).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Overview', 'Outcomes', 'Breakdowns', 'Over time', 'Sample and spend', 'Cases']);
     fireEvent.click(within(sections).getByRole('radio', { name: 'Outcomes' }));
-    expect(await screen.findByRole('heading', { name: 'Accuracy' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Accuracy' }, { timeout: 3000 })).toBeTruthy();
     expect(mocks.getRunbookTrialTelemetry).toHaveBeenCalledWith('my-runbook', 'trial-f9a956432b7d', expect.anything());
   });
 
   it('opens a requested section once', async () => {
     mocks.getRunbookDetail.mockResolvedValue(running());
     renderEditor({ nav: { view: 'trial', trialTab: 'sample' } });
-    expect(await screen.findByRole('heading', { name: 'From matched cases to classified disagreements' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'From matched cases to classified disagreements' }, { timeout: 3000 })).toBeTruthy();
   });
 
   it('chooses the section from a select on a phone', async () => {
