@@ -29,7 +29,7 @@ import { getCaseForwarding, type CaseForwarding, type CaseForwardingSignal } fro
 import { isEventActivity } from '@/lib/case-members';
 import { errorMessage } from '@/lib/errorMessage';
 import { dailyResetText, eventsShareSentence } from '@/lib/events-share';
-import { explainRoutingSignals } from '@/lib/explain/events-routing';
+import { explainRoutingSignals } from '@/lib/explain/events';
 import { formatDayTime, type ViewerZone } from '@/lib/time';
 import type { Case } from '@/lib/types';
 import { ExplainTrigger } from '@/design-system/explain';

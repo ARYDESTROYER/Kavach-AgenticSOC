@@ -38,7 +38,7 @@ import type { FpPolicy } from '../shared';
 import { caseRiskFactors } from '../SignalProfile';
 import { NO_SLA_EVENT_ACTIVITY } from '../triageReads';
 import { EVENT_ACTIVITY_VERDICT_LINE, isEventActivity } from '@/lib/case-members';
-import { explainNoSla } from '@/lib/explain/events-routing';
+import { explainNoSla } from '@/lib/explain/events';
 import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
 import { aiRunLine } from './AiSummaryModule';
 import { decisionSummary } from './model';

@@ -6,11 +6,9 @@
  * Every explanation is plain text over numbers and configuration words (#9): never a rule,
  * an entity value or any other log-derived text. Lazy only (imported by route chunks).
  */
+import { sharePercent } from '../events-share';
+import { count } from './rounding';
 import type { Explanation, ExplanationInput, ExplanationProvenance } from './types';
-
-function count(n: number): string {
-  return n.toLocaleString('en-US');
-}
 
 interface TextExplanationInput {
   metric: string;
@@ -124,15 +122,16 @@ export function explainRoutingSignals(fired: number): Explanation {
 }
 
 /** The Budget card's events share figure (SPEC 5.5). */
-export function explainEventsShare(input: { share: number; display: string; sentence: string }): Explanation {
+export function explainEventsShare(input: { share: number; sentence: string }): Explanation {
+  const display = sharePercent(input.share);
   return textExplanation({
     metric: 'events_share',
     title: 'Event share of the AI budget',
     value: input.share,
-    display: input.display,
+    display,
     summary: `${input.sentence} A run already started finishes, so spend can pass the share by the runs in progress. Chat is outside the budget.`,
     formula: 'event investigations stop when AI spend (chat excluded) >= share x ceiling',
-    inputs: [{ key: 'share', label: 'Share', value: input.display, source: 'budget.events_share' }],
+    inputs: [{ key: 'share', label: 'Share', value: display, source: 'budget.events_share' }],
     caveats: [
       'Alert spend counts toward the share; investigations of alerts keep the rest of the budget.',
       'A person\'s Investigate or Reinvestigate is never stopped by the share.',

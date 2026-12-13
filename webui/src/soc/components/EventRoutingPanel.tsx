@@ -18,7 +18,7 @@ import * as React from 'react';
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { fmtNumber } from '@/lib/format';
-import { explainRoutingFigure } from '@/lib/explain/events-routing';
+import { explainRoutingFigure } from '@/lib/explain/events';
 import { formatDay } from '@/lib/time';
 import type { EventsRoutingSummary, NoiseRoutingDay } from '@/lib/types';
 import { ExplainTrigger } from '@/design-system/explain';

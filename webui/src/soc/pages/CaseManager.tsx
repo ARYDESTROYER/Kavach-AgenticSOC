@@ -83,7 +83,7 @@ import { caseTagError } from '@/lib/tags';
 import type { BackgroundJob, BackgroundJobKind, Case, CaseLifecycleInput } from '@/lib/types';
 import { useEventStream } from '@/lib/useEventStream';
 import { caseMemberCount } from '@/lib/case-members';
-import { explainEventActivityCount } from '@/lib/explain/events-routing';
+import { explainEventActivityCount } from '@/lib/explain/events';
 import { ExplainTrigger } from '@/design-system/explain';
 import { useTableDensity } from '@/soc/appearance';
 

@@ -81,7 +81,7 @@ import { FactExplain } from './explain/FactExplain';
 import { RiskExplain } from './explain/RiskExplain';
 import { NO_SLA_EVENT_ACTIVITY, caseSlaReading } from './triageReads';
 import { isEventActivity } from '@/lib/case-members';
-import { explainNoSla } from '@/lib/explain/events-routing';
+import { explainNoSla } from '@/lib/explain/events';
 import { REVIEW_BAND_TEXT } from './review/review-plan';
 
 const SLA_TONE: Record<string, string> = {

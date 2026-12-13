@@ -13,7 +13,8 @@ vi.mock('@/soc/pages/Models.api', () => ({
   modelsApi: { getBudget: vi.fn(), budgetStatus: vi.fn(), putBudget: vi.fn() },
 }));
 
-import { BudgetCard, EVENTS_SHARE_HELP, sharePct } from '../BudgetCard';
+import { BudgetCard } from '../BudgetCard';
+import { EVENTS_SHARE_HELP, sharePct } from '../BudgetEventsShare';
 import { modelsApi } from '@/soc/pages/Models.api';
 
 expect.extend(toHaveNoViolations);

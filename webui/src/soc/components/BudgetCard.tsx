@@ -36,12 +36,6 @@ import {
   SelectValue,
 } from '@/ui/select';
 import { LoadError } from '@/soc/components/LoadError';
-import { ExplainTrigger } from '@/design-system/explain';
-import { eventsShareSentence, sharePercent } from '@/lib/events-share';
-import { explainEventsShare } from '@/lib/explain/events-routing';
-import { useViewerZone } from '@/soc/appearance';
-import { useNavigateOptional } from '@/soc/router';
-import { NumPref } from '@/soc/pages/settings/primitives';
 import {
   modelsApi,
   type BudgetConfig,
@@ -176,48 +170,12 @@ function WindowRow({ label, w }: { label: string; w: BudgetWindowStatus }) {
   );
 }
 
-/** The events share field's help (SPEC 5.5, C9). */
-export const EVENTS_SHARE_HELP =
-  "Investigations of event clusters stop once the day's AI spend, chat excluded, reaches this share of the daily budget, so alerts keep the rest. Alert spend counts toward it. It applies when the budget only warns, too. 100% turns it off.";
-
-/** The share as the field's whole percentage (0 to 100). */
-export function sharePct(share: number | undefined): number {
-  const value = typeof share === 'number' && Number.isFinite(share) ? share : 0.6;
-  return Math.round(Math.max(0, Math.min(1, value)) * 100);
-}
-
-/** Under the gauge: where the events share stands, one sentence with an Explain. */
-function EventsShareLine({ status }: { status: BudgetStatus }) {
-  const zone = useViewerZone();
-  const navigate = useNavigateOptional();
-  const share = status.events_share;
-  if (!share) return null;
-  const sentence = eventsShareSentence({
-    share,
-    dailyCap: status.daily?.cap ?? null,
-    monthlyCap: status.monthly?.cap ?? null,
-    zone,
-  });
-  return (
-    <p className="text-sm text-muted-foreground" data-testid="budget-events-share" data-share-reached={share.reached ? '' : undefined}>
-      <ExplainTrigger explanation={explainEventsShare({ share: share.share, display: sharePercent(share.share), sentence })}>
-        <span>{sentence}</span>
-      </ExplainTrigger>
-      {share.reached ? (
-        <>
-          {' '}
-          <button
-            type="button"
-            className="rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => navigate('metrics', { tab: 'operational' })}
-          >
-            See event routing
-          </button>
-        </>
-      ) : null}
-    </p>
-  );
-}
+/**
+ * The events share field and its line (Round 19 EVR, SPEC 5.5) load with their own chunk,
+ * so the Models page's preload list in the entry chunk does not grow (D36).
+ */
+const EventsShareField = React.lazy(() => import('./BudgetEventsShare').then((m) => ({ default: m.EventsShareField })));
+const EventsShareLine = React.lazy(() => import('./BudgetEventsShare').then((m) => ({ default: m.EventsShareLine })));
 
 export interface BudgetCardProps {
   canManage?: boolean;
@@ -380,18 +338,13 @@ export function BudgetCard({ canManage = true }: BudgetCardProps) {
             </SelectContent>
           </Select>
         </div>
-        <NumPref
-          label="Stop event investigations at"
-          unit="% of the budget"
-          min={0}
-          max={100}
-          step={5}
-          value={sharePct(config.events_share)}
-          disabled={!canManage || busy}
-          help={EVENTS_SHARE_HELP}
-          onChange={(pct) => patch({ events_share: Math.max(0, Math.min(100, pct)) / 100 })}
-          className="sm:col-span-2"
-        />
+        <React.Suspense fallback={null}>
+          <EventsShareField
+            share={config.events_share}
+            disabled={!canManage || busy}
+            onChange={(events_share) => patch({ events_share })}
+          />
+        </React.Suspense>
       </div>
 
       {config.on_exceed === 'block' && config.enabled ? (
@@ -428,7 +381,9 @@ export function BudgetCard({ canManage = true }: BudgetCardProps) {
             <WindowRow label="Today" w={status.daily} />
             <WindowRow label="This month (30d)" w={status.monthly} />
           </div>
-          <EventsShareLine status={status} />
+          <React.Suspense fallback={null}>
+            <EventsShareLine status={status} />
+          </React.Suspense>
         </div>
       ) : null}
     </div>

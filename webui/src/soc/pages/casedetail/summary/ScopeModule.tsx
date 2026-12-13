@@ -25,7 +25,7 @@
 import { ArrowDown, ArrowRight, Globe, ScrollText, Server, Target, User } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { explainMemberRetention } from '@/lib/explain/events-routing';
+import { explainMemberRetention } from '@/lib/explain/events';
 import { ExplainTrigger } from '@/design-system/explain';
 
 import { InlineCode } from '@/soc/components/CodeBlock';

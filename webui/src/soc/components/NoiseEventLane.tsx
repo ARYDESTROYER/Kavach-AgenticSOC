@@ -10,7 +10,7 @@
  * Every figure is an aggregate count from `GET /api/metrics/noise-reduction` (#7), as text.
  */
 import { fmtNumber } from '@/lib/format';
-import { explainEventLaneFigure } from '@/lib/explain/events-routing';
+import { explainEventLaneFigure } from '@/lib/explain/events';
 import { formatDay } from '@/lib/time';
 import type { NoiseReduction } from '@/lib/types';
 import { ExplainTrigger } from '@/design-system/explain';

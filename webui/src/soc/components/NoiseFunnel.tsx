@@ -56,7 +56,7 @@ import { PARTIAL_COVERAGE_NOTE } from './coverage-notes';
 import { KPI_TOPICS } from './ask-topics';
 import { NoiseLineageView } from './NoiseLineage';
 import { NoiseEventLane } from './NoiseEventLane';
-import { alertReductionBasisText } from '@/lib/explain/events-routing';
+import { alertReductionBasisText } from '@/lib/explain/events';
 import { currentViewerZone, formatDay } from '@/lib/time';
 import { SegmentedControl } from './SegmentedControl';
 import { ExplainTrigger } from '@/design-system/explain';

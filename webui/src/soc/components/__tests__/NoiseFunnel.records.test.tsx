@@ -10,7 +10,7 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import { NoiseFunnel } from '../NoiseFunnel';
 import { roleSplitText } from '../NoiseEventLane';
 import { alertReduction } from '../alert-reduction';
-import { alertReductionBasisText } from '@/lib/explain/events-routing';
+import { alertReductionBasisText } from '@/lib/explain/events';
 import type { NoiseReduction } from '@/lib/types';
 
 expect.extend(toHaveNoViolations);
