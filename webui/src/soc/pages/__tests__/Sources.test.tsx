@@ -10,7 +10,7 @@
  */
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 const {
   listConnectorsMock,
@@ -230,9 +230,14 @@ describe('Sources list (Round 19)', () => {
     let releaseHealth: (v: unknown) => void = () => undefined;
     sourcesHealthMock.mockReturnValue(new Promise((r) => (releaseHealth = r)));
     renderSources();
-    await new Promise((r) => setTimeout(r, 20));
+    // The other reads answer while health waits; let them land inside act.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
     expect(screen.queryByText('Prod ES')).toBeNull();
-    releaseHealth({ sources: HEALTH });
+    await act(async () => {
+      releaseHealth({ sources: HEALTH });
+    });
     await screen.findByText('Prod ES');
     expect(screen.getByTestId('source-status-es-2')).toHaveTextContent('Error');
   });

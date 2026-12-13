@@ -372,7 +372,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
         data-testid="test-summary"
       >
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
             {running ? (
               <span>Testing, {elapsed ?? 0} s</span>
             ) : state.status === 'stopped' ? (
@@ -396,7 +396,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
                   </Badge>
                 ))
               : null}
-          </p>
+          </div>
           {testedAt ? (
             <p className="text-xs text-muted-foreground">
               Tested {t.dayTime(testedAt)}

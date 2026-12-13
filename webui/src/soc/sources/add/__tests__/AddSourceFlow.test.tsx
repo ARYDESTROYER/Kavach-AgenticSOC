@@ -8,7 +8,7 @@
  * and "Use these mappings" from a parse preview.
  */
 import * as React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api';
@@ -199,8 +199,10 @@ describe('AddSourceSteps, pull', () => {
     expect(first.secrets).toEqual({});
   });
 
-  it('refuses an id another source uses', () => {
+  it('refuses an id another source uses', async () => {
     renderFlow();
+    // Let the deployment-key read answer inside act.
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', { name: /Elasticsearch/ }));
     fireEvent.change(screen.getByLabelText('Source ID'), { target: { value: 'taken' } });
     expect(screen.getByText('Another source already uses this ID.')).toBeInTheDocument();

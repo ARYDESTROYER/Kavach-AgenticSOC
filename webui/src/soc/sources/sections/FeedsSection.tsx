@@ -190,7 +190,7 @@ function FeedCard({
   return (
     <li className={cn('space-y-4 rounded-lg border bg-card p-4', ignore ? 'border-dashed border-border' : 'border-border')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-sm font-semibold text-foreground">
+        <div className="min-w-0 truncate text-sm font-semibold text-foreground">
           Feed {index + 1}
           <span className="ml-2 font-normal text-muted-foreground">{label}</span>
           {!row.enabled ? (
@@ -198,7 +198,7 @@ function FeedCard({
               Turned off
             </Badge>
           ) : null}
-        </p>
+        </div>
         {!readOnly ? (
           <div className="flex items-center gap-0.5">
             <Button type="button" variant="ghost" size="icon" className="size-8" disabled={index === 0} aria-label={`Move feed ${index + 1} up`} onClick={() => onMove(-1)}>

@@ -5,7 +5,7 @@
  * data" card with "Split into feeds", and the Overview figures.
  */
 import * as React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api';
@@ -109,10 +109,15 @@ const INSIGHTS: SourceInsights = {
   receiver: null,
 };
 
-function renderPage(props: Partial<React.ComponentProps<typeof SourcePage>> = {}) {
-  return render(
-    <SourcePage sourceId="es-1" sources={[PULL, PUSH]} connectors={[ES, HOOK]} health={HEALTH} reload={vi.fn()} loading={false} {...props} />,
-  );
+/** Renders the page and lets its first reads (insights, the stored report) settle inside act. */
+async function renderPage(props: Partial<React.ComponentProps<typeof SourcePage>> = {}) {
+  let result!: ReturnType<typeof render>;
+  await act(async () => {
+    result = render(
+      <SourcePage sourceId="es-1" sources={[PULL, PUSH]} connectors={[ES, HOOK]} health={HEALTH} reload={vi.fn()} loading={false} {...props} />,
+    );
+  });
+  return result;
 }
 
 beforeEach(() => {
@@ -127,30 +132,30 @@ beforeEach(() => {
 
 describe('SourcePage', () => {
   it('shows seven tabs for a pull source and five for a push source', async () => {
-    const { unmount } = renderPage();
+    const { unmount } = await renderPage();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Feeds', 'Fields', 'Events', 'Test', 'Configuration', 'History']);
     unmount();
-    renderPage({ sourceId: 'wh-1' });
+    await renderPage({ sourceId: 'wh-1' });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Events', 'Test', 'Configuration', 'History']);
   });
 
   it('opens the linked tab, and Overview for a word it does not know', async () => {
-    const { unmount } = renderPage({ tab: 'test' });
+    const { unmount } = await renderPage({ tab: 'test' });
     expect(screen.getByRole('tab', { name: 'Test' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('This source has not been tested yet.')).toBeInTheDocument();
     unmount();
-    renderPage({ tab: 'nonsense' });
+    await renderPage({ tab: 'nonsense' });
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('says an unknown source does not exist', () => {
-    renderPage({ sourceId: 'gone' });
+  it('says an unknown source does not exist', async () => {
+    await renderPage({ sourceId: 'gone' });
     expect(screen.getByText('This source does not exist or was removed.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to sources' })).toBeInTheDocument();
   });
 
   it('draws the Overview figures and marks a source whose role is not declared', async () => {
-    renderPage();
+    await renderPage();
     expect(await screen.findByText('Ingested events')).toBeInTheDocument();
     expect(screen.getByText('Role not declared')).toBeInTheDocument();
     expect(screen.getByText(/Not enough history for a usual range yet \(2 of 4 days\)./)).toBeInTheDocument();
@@ -159,7 +164,7 @@ describe('SourcePage', () => {
   });
 
   it('shows the un-fed source as one All data card with Split into feeds', async () => {
-    renderPage({ tab: 'feeds' });
+    await renderPage({ tab: 'feeds' });
     expect(await screen.findByText('All data (no feeds configured)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Split into feeds' })).toBeInTheDocument();
   });
@@ -168,7 +173,7 @@ describe('SourcePage', () => {
     saveMock.mockRejectedValue(
       new ApiError(409, 'changed', { detail: { code: 'source_changed', message: 'Someone changed this source after you opened it. Reload it to see their changes.', updated_at: 'x' } }),
     );
-    renderPage({ tab: 'configuration' });
+    await renderPage({ tab: 'configuration' });
     const name = screen.getByLabelText('Display name');
     fireEvent.change(name, { target: { value: 'Prod ES renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -189,7 +194,7 @@ describe('SourcePage', () => {
         },
       }),
     );
-    renderPage({ tab: 'configuration' });
+    await renderPage({ tab: 'configuration' });
     fireEvent.change(screen.getByLabelText(/^API key/), { target: { value: 'elastic-key' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const alert = await screen.findByText('This key has more access than Agentic SOC allows.');
@@ -199,29 +204,29 @@ describe('SourcePage', () => {
     expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ secrets: { es_api_key: 'elastic-key' } }));
   });
 
-  it('says a key lost at restart must be entered again', () => {
-    renderPage({ tab: 'configuration' });
+  it('says a key lost at restart must be entered again', async () => {
+    await renderPage({ tab: 'configuration' });
     expect(screen.getByText('Enter again (lost at restart)')).toBeInTheDocument();
   });
 
-  it('is read only in Demo mode, with the notice and no actions menu', () => {
-    renderPage({ tab: 'configuration', sources: [{ ...PULL, demo: true }] });
+  it('is read only in Demo mode, with the notice and no actions menu', async () => {
+    await renderPage({ tab: 'configuration', sources: [{ ...PULL, demo: true }] });
     expect(screen.getByText('This source is managed for you. Its settings cannot be changed.')).toBeInTheDocument();
     expect(screen.getByLabelText('Display name')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
   });
 
-  it('without the manage permission offers no Test now, no save and no fixes', () => {
+  it('without the manage permission offers no Test now, no save and no fixes', async () => {
     perms.current = new Set(['sources:read']);
-    renderPage({ tab: 'configuration' });
+    await renderPage({ tab: 'configuration' });
     expect(screen.queryByRole('button', { name: 'Test now' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.getByText(/needs the Manage sources permission/)).toBeInTheDocument();
   });
 
   it('asks before leaving with unsaved changes through All sources', async () => {
-    renderPage({ tab: 'configuration' });
+    await renderPage({ tab: 'configuration' });
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Changed' } });
     fireEvent.click(screen.getByRole('button', { name: 'All sources' }));
     await waitFor(() => expect(screen.getByText('Leave without saving?')).toBeInTheDocument());
