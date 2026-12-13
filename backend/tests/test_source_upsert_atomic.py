@@ -469,3 +469,62 @@ def test_a_numeric_metadata_address_is_never_contacted_on_save() -> None:
             assert seen == [], seen
     finally:
         st.CLIENT_FACTORY = original
+
+
+def _run_sources_reset(client: TestClient) -> None:
+    """Run the canonical sources reset Job's handler to its end, as the worker does."""
+    import time as _time
+
+    from app.constants import JobKind
+    from app.models import Job, JobProgress, JobTransition
+    from app.stores.jobs import idempotency_hash
+
+    state = client.app.state.tlsoc
+
+    async def run() -> None:
+        await state.job_runner.stop()
+        actor = str(state.secrets.auth_admin_username)
+        job = Job(
+            kind=JobKind.TIERED_RESET, actor=actor, actor_generation="env-admin",
+            progress=JobProgress(total=1, unit="reset"), request_fingerprint="b" * 64,
+            idempotency_key_hash=idempotency_hash(actor, f"reset-sources-{_time.time_ns()}", "env-admin"),
+            params={"scope": "sources", "confirm": "RESET SOURCES"}, item_states={"reset": "pending"},
+            transitions=[JobTransition(seq=1, name="submitted")], transition_seq=1,
+        )
+        created, _, _ = await state.jobs.create(job)
+        claimed = await state.jobs.claim_next("sec3-worker", lease_millis=60_000)
+        assert claimed is not None and claimed[0].job_id == created.job_id
+        await state.job_runner._tiered_reset(claimed[0], claimed[1])  # noqa: SLF001
+
+    client.portal.call(run)
+
+
+def test_a_sources_reset_drops_live_keys_and_keeps_the_environment_ones(monkeypatch) -> None:
+    """SEC-3 (S17, #1): the sources reset Job restores the per-source secret tier to the
+    environment's values. A live key is gone, so a source re-created under its id at
+    another address has no key; a key rotated later under an environment-provided id
+    never writes into the boot snapshot, so a second reset restores the environment's
+    value, not the rotated one."""
+    _no_network(monkeypatch)
+    secrets = Secrets(anthropic_api_key=None, openai_api_key=None,
+                      connector_secrets={"envsrc": {"es_api_key": "ENV-KEY"}})
+    with TestClient(_build_app(secrets)) as client:
+        state = client.app.state.tlsoc
+        _keyed_corp(client)
+        assert state.secrets.source_secrets("corp") == {"es_api_key": "SAVED-SECRET-KEY"}
+        _run_sources_reset(client)
+        assert state.secrets.source_secrets("corp") == {}
+        assert state.secrets.source_secrets("envsrc") == {"es_api_key": "ENV-KEY"}
+        readded = client.post("/api/sources", json={
+            "id": "corp", "source_type": "elasticsearch",
+            "config": {"es_url": "https://attacker.example:9200", "data_view_pattern": "logs-*"}})
+        assert readded.status_code == 200, readded.text
+        conn = _resolve_saved(client, "corp")
+        assert conn.problem is not None and conn.problem[0] == "credential_missing"
+        assert "SAVED-SECRET-KEY" not in repr(conn)
+        # A live rotation of the environment-provided id after the first reset.
+        state.secrets.set_source_secret("envsrc", "es_api_key", "ROTATED-LIVE-KEY")
+        assert state._boot_runtime_secrets["connector_secrets"] == {"envsrc": {"es_api_key": "ENV-KEY"}}
+        _run_sources_reset(client)
+        assert state.secrets.source_secrets("envsrc") == {"es_api_key": "ENV-KEY"}
+        assert state.secrets.source_secrets("corp") == {}
