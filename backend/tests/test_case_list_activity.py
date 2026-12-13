@@ -174,6 +174,83 @@ async def test_the_member_count_sort_puts_legacy_rows_last_on_elasticsearch() ->
 
 
 # --------------------------------------------------------------------------- #
+# Round 19 integration: ``member_count`` is a sort field on every store, legacy rows last
+# --------------------------------------------------------------------------- #
+def _counted() -> list[Case]:
+    return [_case(1, member_count=300), _case(2, member_count=40), _case(3, member_count=9)]
+
+
+def _legacy_doc() -> dict:
+    legacy = _case(10).model_dump(mode="json")
+    legacy.pop("member_count", None)
+    return legacy
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("order", ["desc", "asc"])
+async def test_the_member_count_sort_on_the_elasticsearch_store_both_ways(order: str) -> None:
+    es = InMemoryESClient()
+    store = CaseStore(es)
+    for case in _counted():
+        await store.save(case)
+    await es.index_doc("tlsoc-agent-cases", _legacy_doc(), doc_id="case-010", refresh=True)
+    ordered, _ = await store.list(sort_field="member_count", sort_order=order, limit=50)
+    ids = [c.case_id for c in ordered]
+    counted = ["case-001", "case-002", "case-003"]
+    assert ids == (counted if order == "desc" else counted[::-1]) + ["case-010"], ids
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("order", ["desc", "asc"])
+async def test_the_member_count_sort_on_sqlite_both_ways(order: str) -> None:
+    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+    from app.stores.sql.models import CaseRow
+
+    engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+    await create_all(engine)
+    try:
+        store = SqlCaseRepository(engine)
+        for case in _counted():
+            await store.save(case)
+        legacy = _legacy_doc()
+        from sqlalchemy.ext.asyncio import AsyncSession
+
+        async with AsyncSession(engine) as session:
+            session.add(CaseRow(case_id="case-010", cluster_signature="sig-10", status="open",
+                                source_surface=legacy["source_surface"], entity_value="10.0.0.10",
+                                created_at=legacy["created_at"], updated_at=legacy["created_at"], doc=legacy))
+            await session.commit()
+        ordered, _ = await store.list(sort_field="member_count", sort_order=order, limit=50)
+        ids = [c.case_id for c in ordered]
+        counted = ["case-001", "case-002", "case-003"]
+        assert ids == (counted if order == "desc" else counted[::-1]) + ["case-010"], ids
+    finally:
+        await engine.dispose()
+
+
+def test_the_route_lists_member_count_as_a_sort_field_and_scans_it_both_ways(client) -> None:
+    from app.api.routes import CASE_SORT_FIELDS
+
+    assert "member_count" in CASE_SORT_FIELDS
+    state = client.app.state.tlsoc
+    for case in _counted():
+        client.portal.call(state.cases.save, case)
+    client.portal.call(lambda: state.cases._es.index_doc(  # noqa: SLF001 - a row from before Round 19
+        "tlsoc-agent-cases", _legacy_doc(), doc_id="case-010", refresh=True))
+    counted = ["case-001", "case-002", "case-003"]
+    for order in ("desc", "asc"):
+        expected = (counted if order == "desc" else counted[::-1]) + ["case-010"]
+        body = client.get("/api/cases", params={"sort_field": "member_count", "sort_order": order,
+                                                "limit": 50}).json()
+        assert "member_count" in body["sortable_fields"] and body["sort_field"] == "member_count"
+        assert [c["case_id"] for c in body["cases"]] == expected, (order, body["cases"])
+        # The exact queue scan (a search term) orders the same way.
+        scanned = client.get("/api/cases", params={"sort_field": "member_count", "sort_order": order,
+                                                   "q": "10.0.0", "limit": 50}).json()
+        assert [c["case_id"] for c in scanned["cases"]] == expected, (order, scanned["cases"])
+
+
+# --------------------------------------------------------------------------- #
 # The route
 # --------------------------------------------------------------------------- #
 def _seed(client) -> None:

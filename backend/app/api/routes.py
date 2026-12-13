@@ -7118,8 +7118,10 @@ class CaseListEcho(BaseModel):
 # ``CASES_MAPPING`` AND has a real ORDER BY expression in the SQL repository's
 # ``_case_sort_column`` (``risk_score`` via its numeric JSON extraction). ``severity_band``
 # is deliberately absent: it is derived at READ time after paging and is not stored,
-# mapped or materialised anywhere, so no store can order by it.
-CASE_SORT_FIELDS: tuple[str, ...] = ("created_at", "updated_at", "risk_score")
+# mapped or materialised anywhere, so no store can order by it. Round 19 (EVR 4.10):
+# ``member_count`` (mapped ``long``, a JSON integer in SQL) with rows that never stored it
+# last in both directions on every store and on the queue scan.
+CASE_SORT_FIELDS: tuple[str, ...] = ("created_at", "updated_at", "risk_score", "member_count")
 CASE_SORT_ORDERS: tuple[str, ...] = ("desc", "asc")
 CASE_SORT_FIELD_DEFAULT = CASE_SORT_FIELDS[0]
 CASE_SORT_ORDER_DEFAULT = CASE_SORT_ORDERS[0]
@@ -7402,15 +7404,17 @@ def _queue_is_event_activity(row: Any) -> bool:
     return bool(reason) and not reason.startswith("deferred:")
 
 
-def _queue_sort_key(row: Any, field: str) -> tuple[Any, str]:
+def _queue_sort_key(row: Any, field: str, *, descending: bool = True) -> tuple[Any, str]:
     tiebreak = str(_queue_value(row, "case_id") or "")
     if field == "title":
         return (_queue_title(row), tiebreak)
     if field == CASE_MEMBER_COUNT_SORT:
-        # Round 19 (EVR): every member attached; a legacy row reads its retained list.
+        # Round 19 (EVR 4.10): every member attached. A row that never stored the count sorts
+        # last in both directions, as the stores' ``missing: _last`` and NULLS LAST do.
         raw = _queue_value(row, "member_count")
-        number = int(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else -1
-        return (number, tiebreak)
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            return (int(raw), tiebreak)
+        return (-1 if descending else float("inf"), tiebreak)
     if field == "risk_score":
         risk = _queue_value(row, "risk_score")
         number = float(risk) if isinstance(risk, (int, float)) and not isinstance(risk, bool) else -1.0
@@ -7448,11 +7452,13 @@ def _queue_page_matches(
     rule: str | None = None,
     closed_by: str | None = None,
     activity: str | None = None,
+    descending: bool = True,
 ) -> list[tuple[Any, str]]:
     """The ``(sort key, case id)`` of every row of one scan page that matches the
     queue filters. Pure and synchronous, so a large page runs in a worker thread.
     Only a row that a window or severity filter must judge is validated, and only
-    its projected fields."""
+    its projected fields. ``descending`` is the order the keys are read in (a row
+    without a ``member_count`` keys last either way)."""
     from ..stores.base import case_in_created_window
 
     extra = _queue_rule_closed_by_check(rule, closed_by, prefs)
@@ -7488,7 +7494,7 @@ def _queue_page_matches(
             validated = validated or Case.model_validate(row)
             if _queue_row_severity(validated, prefs) != severity:
                 continue
-        key = _queue_sort_key(row, sort_field)
+        key = _queue_sort_key(row, sort_field, descending=descending)
         out.append((key, key[1]))
     return out
 
@@ -7562,7 +7568,7 @@ async def _scan_case_queue(
         _queue_page_matches, statuses=statuses, surface=surface, entity=entity,
         terms=terms, assignee_key=assignee_key, verdict=verdict, severity=severity,
         lo=lo, hi=hi, sort_field=sort_field, prefs=prefs, rule=rule, closed_by=closed_by,
-        activity=activity,
+        activity=activity, descending=descending,
     )
     try:
         while not started or cursor is not None:
@@ -7657,6 +7663,7 @@ async def _review_case_queue(
         rows, statuses=statuses, surface=surface, entity=entity, terms=terms,
         assignee_key=assignee.casefold(), verdict=verdict, severity=severity, lo=lo, hi=hi,
         sort_field=sort_field, prefs=state.execution_prefs, rule=rule, closed_by=closed_by,
+        descending=sort_order == "desc",
     )
     by_id = {str(row.case_id): row for row in rows}
     ordered = sorted(matched, key=lambda item: item[0], reverse=sort_order == "desc")
@@ -7848,7 +7855,6 @@ async def list_cases(
     applied_sort_field = (
         sort_field
         if sort_field in CASE_SORT_FIELDS or sort_field in CASE_QUEUE_SCAN_SORTS
-        or sort_field == CASE_MEMBER_COUNT_SORT
         else CASE_SORT_FIELD_DEFAULT
     )
     applied_sort_order = (
