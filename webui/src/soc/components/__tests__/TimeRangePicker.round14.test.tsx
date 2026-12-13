@@ -26,13 +26,29 @@ describe('TimeRangePicker presets', () => {
     render(<TimeRangePicker value={ANALYTICS[0]} onChange={onChange} presets={ANALYTICS} />);
     fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours, time range' }));
     const group = screen.getByRole('group', { name: 'Quick ranges' });
+    // Plain words: a page prints the codes only when it opts in (Round 19 INT, UIX 2).
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Last 24 hours',
+      'Last 7 days',
+      'Last 30 days',
+    ]);
+    fireEvent.click(within(group).getByRole('button', { name: /Last 30 days/ }));
+    expect(onChange).toHaveBeenCalledWith({ from: 'now-30d', to: 'now', label: 'Last 30 days' });
+  });
+
+  it('prints each range code beside its words in a one-column menu only when the page opts in', () => {
+    const { unmount } = render(<TimeRangePicker value={ANALYTICS[0]} onChange={vi.fn()} presets={ANALYTICS} showCodes />);
+    fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours, time range' }));
+    expect(within(screen.getByRole('group', { name: 'Quick ranges' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Last 24 hoursnow-24h',
       'Last 7 daysnow-7d',
       'Last 30 daysnow-30d',
     ]);
-    fireEvent.click(within(group).getByRole('button', { name: /Last 30 days/ }));
-    expect(onChange).toHaveBeenCalledWith({ from: 'now-30d', to: 'now', label: 'Last 30 days' });
+    unmount();
+    // A two-column menu (calendar ranges) lists plain words, opted in or not.
+    render(<TimeRangePicker value={ANALYTICS[0]} onChange={vi.fn()} presets={ANALYTICS} calendar showCodes />);
+    fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours, time range' }));
+    expect(screen.getByRole('dialog', { name: 'Time range' }).textContent).not.toMatch(/now[-/]/);
   });
 
   it('accepts a range that is not in the shared list', () => {

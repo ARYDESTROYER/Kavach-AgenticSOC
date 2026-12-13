@@ -464,6 +464,12 @@ export interface TimeRangePickerProps {
   custom?: boolean | 'days';
   /** The zone for rounding, the custom fields and labels; default the viewer's choice. */
   zone?: ViewerZone;
+  /**
+   * Print each quick range's code (`now-24h`) beside its words in a one-column menu
+   * (Round 19 INT, UIX 2). Off by default: a range menu reads in plain words. Logs opts in,
+   * where its query bar reads the same date math; a two-column menu never prints codes.
+   */
+  showCodes?: boolean;
 }
 
 /**
@@ -704,6 +710,7 @@ export function TimeRangePicker({
   calendar = false,
   custom = false,
   zone: zoneProp,
+  showCodes = false,
 }: TimeRangePickerProps) {
   const [open, setOpen] = React.useState(false);
   const viewerZone = useViewerZone();
@@ -814,7 +821,7 @@ export function TimeRangePicker({
                     key={`${p.from}|${p.to}`}
                     range={p}
                     active={isActive(p)}
-                    hint={twoColumns ? undefined : p.from}
+                    hint={showCodes && !twoColumns ? p.from : undefined}
                     onPick={pick}
                   />
                 ))}
