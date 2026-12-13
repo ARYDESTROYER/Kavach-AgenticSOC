@@ -89,7 +89,8 @@ describe('reports route', () => {
     expect(registry).toContain("React.lazy(() => import('./pages/Reports'))");
   });
 
-  it.each(['soc/pages/Reports.tsx', 'soc/pages/UnifiedLogs.tsx'])('%s composes the shared page container and header', (file) => {
+  // Round 19 (EVT): the Logs page draws the explorer, which owns its container and header.
+  it.each(['soc/pages/Reports.tsx', 'soc/components/logs/explorer/LogsExplorer.tsx'])('%s composes the shared page container and header', (file) => {
     const text = readFileSync(path.join(SRC, file), 'utf8');
     expect(text).toContain('<PageContainer');
     expect(text).toContain('<PageHeader');

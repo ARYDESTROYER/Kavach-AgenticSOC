@@ -455,8 +455,15 @@ export function QueryBar({
               <span className="hidden lg:inline">Query syntax</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] p-3" data-testid="logs-cheat-sheet">
-            <p className="mb-2 text-sm font-medium text-foreground">Query syntax</p>
+          <PopoverContent
+            align="end"
+            className="w-[min(34rem,calc(100vw-2rem))] p-3"
+            data-testid="logs-cheat-sheet"
+            aria-labelledby={`${issuesId}-syntax`}
+          >
+            <p id={`${issuesId}-syntax`} className="mb-2 text-sm font-medium text-foreground">
+              Query syntax
+            </p>
             <ul className="space-y-1.5 text-xs">
               {CHEAT_SHEET.map(([code, words]) => (
                 <li key={code} className="grid grid-cols-[minmax(0,15rem)_minmax(0,1fr)] gap-2">

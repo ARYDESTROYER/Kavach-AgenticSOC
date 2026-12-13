@@ -574,7 +574,9 @@ export function EventTable({
   return (
     <div
       ref={wrapperRef}
-      className={cn('relative min-w-0 overflow-x-auto rounded-md border border-border/80 bg-card', className)}
+      // A windowed table contains its layout and paint, so drawing the rows a scroll adds
+      // does not lay out or paint the page around it.
+      className={cn('relative min-w-0 overflow-x-auto rounded-md border border-border/80 bg-card', windowed && '[contain:content]', className)}
       data-density={density}
       data-row-count={rows.length}
       data-windowed={windowed ? '' : undefined}
