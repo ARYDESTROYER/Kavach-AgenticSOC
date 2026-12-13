@@ -397,9 +397,9 @@ the Demo's cases are not built from it.
 On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come
 from its seeded data, not from a fault: the newest event in its Detections feed
 (`logs-demo-ecs-alerts-*`) is about 20 hours old, that feed's last 24 hours hold less than
-its usual 24 hours, and some samples have no user. The source's last day is also quieter
-than the days before it, so its **Overview** volume chart reads below the usual band for
-the last 24 hours.
+its usual 24 hours, some samples have no user, and hosts that reported earlier in the week
+have sent nothing for 24 hours. The source's last day is also quieter than the days before
+it, so its **Overview** volume chart reads below the usual band for the last 24 hours.
 
 **Required change:** none; these are the seeded Demo's expected results.
 

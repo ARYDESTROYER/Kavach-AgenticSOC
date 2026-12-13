@@ -10776,7 +10776,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "the-demo-elasticsearch-sources-test-ends-with-warnings",
    "heading": "The Demo Elasticsearch source's test ends with warnings",
-   "text": "On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come\nfrom its seeded data, not from a fault: the newest event in its Detections feed\n(`logs-demo-ecs-alerts-*`) is about 20 hours old, that feed's last 24 hours hold less than\nits usual 24 hours, and some samples have no user. The source's last day is also quieter\nthan the days before it, so its **Overview** volume chart reads below the usual band for\nthe last 24 hours.\n\n**Required change:** none; these are the seeded Demo's expected results.",
+   "text": "On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come\nfrom its seeded data, not from a fault: the newest event in its Detections feed\n(`logs-demo-ecs-alerts-*`) is about 20 hours old, that feed's last 24 hours hold less than\nits usual 24 hours, some samples have no user, and hosts that reported earlier in the week\nhave sent nothing for 24 hours. The source's last day is also quieter than the days before\nit, so its **Overview** volume chart reads below the usual band for the last 24 hours.\n\n**Required change:** none; these are the seeded Demo's expected results.",
    "console": []
   },
   {
