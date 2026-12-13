@@ -834,6 +834,13 @@ class SourceUpsert(BaseModel):
     # divides without raising, would read every severity from that source as
     # Informational, and would re-serialize as the non-standard token ``Infinity``.
     severity_scale_max: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    # Round 19 (SRC SPEC 4.6): the one atomic save. ``secrets`` are write-only (never
+    # echoed, never stored in the config document): their names are recorded with the
+    # source and their values go to the in-memory tier only after the audited write;
+    # ``None`` or "" clears one. ``expected_updated_at`` is the ``updated_at`` the editor
+    # loaded; a source someone else saved since answers ``409 source_changed``.
+    secrets: dict[str, str | None] | None = None
+    expected_updated_at: str | None = None
 
     @field_validator("severity_scale_max", mode="before")
     @classmethod
@@ -879,9 +886,10 @@ async def get_connector(source_type: str, state: AppState = Depends(get_state)) 
     return manifest.model_dump(mode="json")
 
 
-@router.post("/connectors/test")
+@router.post("/connectors/test", deprecated=True)
 async def test_connector(
     body: ConnectorTestRequest,
+    request: Request,
     state: AppState = Depends(get_state),
     _=Depends(require_permission("sources", "manage")),
 ) -> dict[str, Any]:
@@ -890,9 +898,39 @@ async def test_connector(
     Draft config/secrets are request-scoped and never written to Preferences or the
     secret tier. With an empty body, preserve the legacy primary-source test.
     """
+    from .routes_source_test import write_tested_row
+
+    async def _answer(result: Any, *, source_id: str | None, target_id: str, name: str, source_type: str,
+                      endpoint: str | None, draft: bool, cfg_hash: str) -> dict[str, Any]:
+        # Round 19 (SRC SPEC 4.1, S15): one ``source.tested`` row (group ``legacy``)
+        # before the answer, the empty-body branch included.
+        ok = bool(getattr(result, "ok", result.get("ok") if isinstance(result, dict) else False))
+        statuses = {"legacy": "pass" if ok else "fail"}
+        counts = {"pass": 1 if ok else 0, "warn": 0, "fail": 0 if ok else 1}
+        await write_tested_row(
+            state, request, group="legacy", check=None, source_id=source_id, target_id=target_id, name=name,
+            source_type=source_type, endpoint=endpoint, draft=draft, demo=False, config_hash=cfg_hash,
+            patterns=[], options={}, statuses=statuses, counts=counts, outcome="success",
+            run_id=secrets_mod.token_hex(16), receiver=False)
+        return result.model_dump(mode="json") if hasattr(result, "model_dump") else result
+
+    import secrets as secrets_mod
+
+    from ..engine.source_test import config_hash as _config_hash
+    from ..es.source_connection import resolve_source_connection
+
     if not body.source_id and not body.source_type and not body.config and not body.secrets:
         result = await state.log_source.test_connection(state.prefs)
-        return result.model_dump(mode="json")
+        primary = state.prefs.primary_source()
+        conn = resolve_source_connection(
+            deployment=state.secrets, saved=primary,
+            saved_secrets=(state.secrets.source_secrets(primary.id) if primary is not None else {}))
+        return await _answer(result, source_id=getattr(primary, "id", None),
+                             target_id=getattr(primary, "id", None) or "primary",
+                             name=getattr(primary, "display_name", "") or "Primary source",
+                             source_type=(primary.source_type.value if primary is not None else "elasticsearch"),
+                             endpoint=conn.endpoint, draft=False,
+                             cfg_hash=_config_hash(dict(getattr(primary, "config", {}) or {})))
 
     saved = state.prefs.source_by_id(body.source_id) if body.source_id else None
     source_type_raw = body.source_type or (saved.source_type.value if saved else None)
@@ -918,19 +956,44 @@ async def test_connector(
             "detail": {"supported": False},
         }
 
-    effective_config: dict[str, Any] = {
-        **((saved.config or {}) if saved else {}),
-        **body.config,
-        **(state.secrets.source_secrets(saved.id) if saved else {}),
-        **{k: v for k, v in body.secrets.items() if v not in (None, "")},
-    }
+    # Round 19 (SRC SPEC 4.1): the one resolver decides the address and the key. A
+    # saved key merges only when the draft's endpoint is the saved one; a blank URL on
+    # a draft fails without a network call; a client that cannot be built fails (no
+    # fallback to the shared cluster).
+    conn = resolve_source_connection(
+        deployment=state.secrets, config=body.config, draft_secrets=body.secrets, saved=saved,
+        saved_secrets=(state.secrets.source_secrets(saved.id) if saved else {}),
+        source_type=source_type.value)
+    non_secret = {k: v for k, v in {**((saved.config or {}) if saved else {}), **body.config}.items()
+                  if k != "es_api_key"}
+    pattern = str(non_secret.get("data_view_pattern") or "")
+    target_id = body.source_id or f"draft-{source_type.value}"
+    name = (saved.display_name if saved else "") or "Connection test"
+    cfg_hash = _config_hash({**non_secret, "source_type": source_type.value})
+    if conn.problem is not None:
+        from ..connectors.base import ConnectionTest
+
+        kind, sentence = conn.problem
+        return await _answer(ConnectionTest(ok=False, message=sentence, detail={"data_view": pattern, "error_kind": kind}),
+                             source_id=getattr(saved, "id", None), target_id=target_id, name=name,
+                             source_type=source_type.value, endpoint=conn.endpoint, draft=True, cfg_hash=cfg_hash)
+    resolved_config = dict(non_secret)
+    if conn.kind == "own":
+        for key in ("es_url", "es_api_key", "es_verify_certs", "es_ca_cert"):
+            if key in conn.overrides and conn.overrides[key] is not None:
+                resolved_config[key] = conn.overrides[key]
+            elif key in ("es_ca_cert",):
+                resolved_config.pop(key, None)
+    else:
+        for key in ("es_url", "es_verify_certs", "es_ca_cert"):
+            resolved_config.pop(key, None)
     draft = SourceInstance(
         id=(body.source_id or f"test-{source_type.value}"),
         source_type=source_type,
-        display_name=(saved.display_name if saved else "Connection test"),
+        display_name=name,
         enabled=True,
         ingest_mode=IngestMode.PULL,
-        config=effective_config,
+        config=resolved_config,
     )
     es_client, owned = state.es_client_for_source(draft)
     try:
@@ -949,13 +1012,15 @@ async def test_connector(
                 detail=f"Draft connection testing is not implemented for {source_type.value}",
             )
         connector = connector_cls(
-            es_client, config=effective_config, connector_id=draft.id
+            es_client, config=non_secret, connector_id=draft.id
         )
         result = await connector.test_connection(state.prefs)
-        return result.model_dump(mode="json")
     finally:
         if owned:
             await es_client.close()
+    return await _answer(result, source_id=getattr(saved, "id", None), target_id=target_id, name=name,
+                         source_type=source_type.value, endpoint=conn.endpoint, draft=saved is None or bool(body.config),
+                         cfg_hash=cfg_hash)
 
 
 @router.get("/sources")
@@ -1052,6 +1117,24 @@ async def upsert_source(
     else:
         mode = manifest.ingest_modes[0] if manifest.ingest_modes else IngestMode.PULL
 
+    # Round 19 (SRC SPEC 4.6): a change someone else saved first answers 409, and a key
+    # with more access than Agentic SOC allows is refused before anything is written (D9).
+    from .routes_source_test import check_key_before_save, public_key_check, remember_saved_posture
+
+    stored_source = state.prefs.source_by_id(body.id)
+    if (body.expected_updated_at is not None and stored_source is not None
+            and str(stored_source.updated_at) != str(body.expected_updated_at)):
+        raise HTTPException(status_code=409, detail={
+            "code": "source_changed",
+            "message": "Someone changed this source after you opened it. Reload it to see their changes.",
+            "updated_at": stored_source.updated_at,
+        })
+    secrets_in = dict(body.secrets or {})
+    key_check = await check_key_before_save(
+        state, request, source_id=body.id, source_type=st.value, stored=stored_source,
+        config=dict(body.config or {}), secrets_in=secrets_in,
+        display_name=body.display_name or manifest.display_name)
+
     # Atomic read-modify-write (mutate_prefs): the existing-source read, the upsert, and
     # the save all happen under the prefs write lock against the FRESHEST prefs, so a
     # concurrent full-document writer (e.g. the nightly threshold-tuner) can't clobber
@@ -1085,7 +1168,7 @@ async def upsert_source(
             # and could query the unrelated global data view.
             is_primary=(body.is_primary and mode == IngestMode.PULL and not reg.is_receiver(st)),
             config=body.config,
-            configured_secrets=(list(existing.configured_secrets) if existing else []),
+            configured_secrets=_secret_names_after(existing, secrets_in),
             # Same carry-forward hazard as `configured_secrets` above: the severity-ladder
             # ceiling is set from the source editor, but EVERY enable/disable/make-primary
             # posts a body without it, and a bare rebuild would silently wipe the operator's
@@ -1133,9 +1216,22 @@ async def upsert_source(
                            label=body.display_name or manifest.display_name or body.id),
         secret_fields=_source_secret_paths([{"id": body.id, "source_type": st.value}]),
     )
+    # The values go to the in-memory tier only after the audited write saved their names.
+    for field_name, value in secrets_in.items():
+        state.secrets.set_source_secret(body.id, field_name, value)
+    await remember_saved_posture(state, body.id, key_check)
     state.rebuild_log_source()
     await state.reconcile_receivers()
-    return {"ok": True, "sources": [s.model_dump(mode="json") for s in prefs.sources]}
+    return {"ok": True, "sources": [s.model_dump(mode="json") for s in prefs.sources],
+            "key_check": public_key_check(key_check)}
+
+
+def _secret_names_after(existing: Any, secrets_in: dict[str, Any]) -> list[str]:
+    """The secret NAMES a source records after a save (Round 19 atomic save): the stored
+    ones, plus every name the request sets, minus every name it clears."""
+    names = set(existing.configured_secrets) if existing is not None else set()
+    cleared = {k for k, v in secrets_in.items() if v in (None, "")}
+    return sorted((names | (set(secrets_in) - cleared)) - cleared)
 
 
 @router.delete("/sources/{source_id}")
@@ -1181,11 +1277,26 @@ async def delete_source(
     # stops over-reporting inbound volume from a source that is gone. Advisory only —
     # neither feeds case_manager.decide() (#3) nor recomputes a cluster_signature (#4) —
     # and best-effort, so a counter glitch never fails a delete that already succeeded.
+    #
+    # Round 19 (SRC S19): only THIS source's counters go (EVR's ``clear_source``); before
+    # it lands no counter is cleared, since clearing the whole document wiped every
+    # other source's volume history.
     try:
-        await state.noise_counters.clear()
+        clear_source = getattr(state.noise_counters, "clear_source", None)
+        if callable(clear_source):
+            await clear_source(source_id)
         await state.baseline_store.clear()
     except Exception:  # noqa: BLE001 — advisory counters; never fail the source delete
         logger.warning("noise/baseline clear after source delete failed; continuing", exc_info=True)
+    try:
+        from ..engine import receiver_status, source_posture
+        from .routes_source_test import source_test_store
+
+        await source_test_store(state).delete(source_id)
+        source_posture.forget(state, source_id)
+        receiver_status.forget(source_id)
+    except Exception:  # noqa: BLE001 — the stored test is advisory
+        logger.warning("source test cleanup after source delete failed; continuing", exc_info=True)
     return {"ok": True, "sources": [s.model_dump(mode="json") for s in remaining]}
 
 
@@ -1206,6 +1317,13 @@ async def set_source_secrets(
     src = next((s for s in state.prefs.sources if s.id == source_id), None)
     if src is None:
         raise HTTPException(status_code=404, detail="Source not found")
+    # Round 19 (SRC SPEC 4.6, D9): a rotated key is checked against the saved address
+    # before it is stored; one with more access than Agentic SOC allows is refused.
+    from .routes_source_test import check_key_before_save, public_key_check, remember_saved_posture
+
+    key_check = await check_key_before_save(
+        state, request, source_id=source_id, source_type=src.source_type.value, stored=src,
+        config=dict(src.config or {}), secrets_in=dict(body), display_name=src.display_name or source_id)
     configured: list[str] = []
     # ``set_source_secret`` clears a field for None or "" and sets it otherwise.
     cleared = {field for field, value in body.items() if value in (None, "")}
@@ -1256,7 +1374,8 @@ async def set_source_secrets(
     ):
         state.rebuild_log_source()
     await state.reconcile_receivers()
-    return {"ok": True, "configured_secrets": configured}
+    await remember_saved_posture(state, source_id, key_check)
+    return {"ok": True, "configured_secrets": configured, "key_check": public_key_check(key_check)}
 
 
 class AnalyzeSampleRequest(BaseModel):
@@ -1351,6 +1470,10 @@ async def ingest_push(
     try:
         events = receiver.handle_request(body, headers, state.prefs)
     except PermissionError as exc:
+        # Round 19 (SRC R6): refused credentials are counted for the source page.
+        from ..engine import receiver_status
+
+        receiver_status.note_auth_failure(source_id)
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     from ..engine.ingest import IngestBatchError
 
@@ -1710,9 +1833,17 @@ async def sources_health(
     # READ time only (never persisted), hiding real tenant health just like other active
     # demo stores. They are push-style adapters, not durable pull pollers, so no cursor
     # or wall-clock activity is fabricated.
+    # Round 19 (SRC SPEC 4.8, 4.11): additive findings, lost secret names, the key
+    # posture, the last stored test, the receiver state and the last 24 hours' volume;
+    # the key check refresher starts here (single flight, real stack only).
+    from ..engine import source_insights, source_posture
+
     if state.demo_active:
-        return {"sources": state.demo_source_health_overlay()}
+        return {"sources": await source_insights.enrich_demo_health_rows(
+            state, state.demo_source_health_overlay())}
     out = await _sources_health_rows(state)
+    out = await source_insights.enrich_health_rows(state, out)
+    source_posture.schedule(state)
     return {"sources": out}
 
 
@@ -1765,6 +1896,18 @@ async def sources_coverage(
         "alerts_triaged_24h": int(alerts_triaged),
         "worst_last_event_seconds": rollup["worst_last_event_seconds"],
     }
+    # Round 19 (SRC SPEC 4.8): additive. ``cases_opened_24h`` names what
+    # ``alerts_triaged_24h`` (kept) always counted; ``events_24h`` sums the enabled
+    # sources' ingested events from the durable hourly counters (Demo: held events).
+    try:
+        from ..engine import source_insights
+
+        enriched = (await source_insights.enrich_demo_health_rows(state, rows) if state.demo_active
+                    else await source_insights.enrich_health_rows(state, rows))
+        payload["events_24h"] = int(sum(int(r.get("events_24h") or 0) for r in enriched if r.get("enabled")))
+    except Exception:  # noqa: BLE001 — a counter hiccup degrades to 0, never a 500
+        payload["events_24h"] = 0
+    payload["cases_opened_24h"] = int(alerts_triaged)
     if state.demo_active:
         payload["demo"] = True
     return payload

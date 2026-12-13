@@ -3763,16 +3763,24 @@ class AppState:
         behavior permanently stopped the consumer. Restart the same configured
         receiver until reconciliation/shutdown cancels the task.
         """
+        from .engine import receiver_status
+
         delay = 1.0
         while self._receivers_enabled:
             try:
+                # Round 19 (SRC SPEC 4.5): the receiver's state for its source page and
+                # its test (running, listening, retrying with the redacted error, stopped).
+                receiver_status.mark_running(source_id)
                 await receiver.start(emit, self.prefs)
+                receiver_status.mark_stopped(source_id)
                 if not self._receivers_enabled:
                     return
                 logger.warning("Push receiver %s stopped; restarting", source_id)
             except asyncio.CancelledError:
+                receiver_status.mark_stopped(source_id)
                 raise
             except Exception as exc:  # noqa: BLE001 — supervised transport boundary
+                receiver_status.mark_retrying(source_id, exc)
                 logger.error(
                     "Push receiver %s failed; retrying in %.0fs: %s",
                     source_id,

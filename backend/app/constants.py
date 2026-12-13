@@ -392,6 +392,10 @@ REVIEW_REASONS: tuple[str, ...] = (REVIEW_REASON_RANDOM, REVIEW_REASON_RUNBOOK_T
 # --------------------------------------------------------------------------- #
 CASE_FILES_NS = "case_files"
 AUTO_CLOSE_REVIEW_NS = "auto_close_review"
+# Round 19 (SRC, sources SPEC 4.9, D11): the last test report and key check of each
+# source, one secret-free document per source (``s-<sha256(source_id)>``), at most 48
+# KiB, cleared by deleting the source, the sources reset and the factory reset.
+SOURCE_TESTS_NS = "source_tests"
 
 # Round 15 (SPEC D6.7, D6.9): the one token that marks an auto-close review. It is the
 # ``FeedbackEntry.origin`` of a review grade, the ``event`` of the case history entry

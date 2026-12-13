@@ -2323,51 +2323,49 @@ class ElasticConnector(PullConnector):
         )
 
     async def test_connection(self, prefs: Preferences) -> ConnectionTest:
-        """Validate a READ-ONLY, log-scoped key the right way.
+        """Validate a READ-ONLY, log-scoped key the right way (the legacy one-shot test,
+        kept for ``POST /api/connectors/test``; the stepped test is
+        :mod:`app.engine.source_test`).
 
-        A correctly-scoped read-only key (read on the index pattern, no cluster
-        monitor) CANNOT do HEAD / (ping). So we do NOT gate on ping(): we run the
-        cheap scoped sample read FIRST and treat HTTP 200 (any/zero hits) as success,
-        reporting mode="read_only". ping() is only an EXTRA signal (cluster_monitor
-        true/false), never the pass/fail gate. We return ok=False only when the scoped
-        read itself fails — auth (401/403 on the index) or network/TLS."""
+        The authoritative check is a cheap scoped read that COUNTS (``track_total_hits:
+        10000``, Round 19 S5): zero matching events is said, never reported as logs
+        "ingesting successfully" (S6). Cluster ``monitor`` is read from the READ-ONLY
+        client's ``info_logs`` (S7), never from ``ping`` (which used the management key).
+        A failure is described by the shared classifier (S9), which never echoes the raw
+        error and never names the deployment's environment variable for a source key."""
         prefs = self._effective_prefs(prefs)
         pattern = prefs.data_view_pattern
-        # 1) Authoritative: a cheap, scoped, read-only sample read.
+        quoted = "'" + "".join(ch for ch in str(pattern) if ch.isprintable())[:120] + "'"
         try:
             body = poll_query(prefs, Cursor(), 0, batch_size=1)
+            body["track_total_hits"] = 10_000
             resp = await self._es.search_logs(pattern, body)
         except Exception as exc:  # noqa: BLE001
-            status = _http_status(exc)
-            if status in (401, 403):
-                msg = (f"Read access denied on '{pattern}' (HTTP {status}). The API key "
-                       f"needs the 'read' privilege on that index pattern.")
-            else:
-                msg = (f"Could not reach Elasticsearch (network/TLS) while reading "
-                       f"'{pattern}': {exc}")
-            return ConnectionTest(ok=False, message=msg,
-                                  detail={"data_view": pattern, "error": str(exc)})
+            from ..engine.source_test import classify_error
+
+            kind, sentence = classify_error(exc, source_type=self.source_type.value)
+            return ConnectionTest(ok=False, message=sentence,
+                                  detail={"data_view": pattern, "error_kind": kind})
         total = resp.get("hits", {}).get("total", {})
         count = total.get("value") if isinstance(total, dict) else (
             total if isinstance(total, int) else None)
-        n = count if count is not None else 0
-        # 2) OPTIONAL extra signal: can this key also reach the cluster root (HEAD /)?
-        #    A scoped read-only key cannot — that's expected, NOT a failure.
-        try:
-            cluster_monitor = bool(await self._es.ping())
-        except Exception:  # noqa: BLE001
-            cluster_monitor = False
-        if cluster_monitor:
-            mode = "full"
-            message = (f"Connection verified — {n} event(s) readable in '{pattern}'; "
-                       f"cluster-monitor privilege present.")
+        at_least = bool(isinstance(total, dict) and total.get("relation") == "gte") or (count or 0) > 10_000
+        n = min(int(count or 0), 10_000) if at_least else int(count or 0)
+        cluster_monitor = False
+        info = getattr(self._es, "info_logs", None)
+        if callable(info):
+            try:
+                cluster_monitor = (await info()) is not None
+            except Exception:  # noqa: BLE001 (a read-only key without monitor: expected)
+                cluster_monitor = False
+        if n == 0:
+            message = f"Read access verified, but {quoted} holds no events."
         else:
-            mode = "read_only"
-            message = (f"Read-only access verified — logs are ingesting successfully "
-                       f"({n} events readable in '{pattern}'). Cluster-monitor privilege "
-                       f"not granted (expected for a read-only key).")
-        return ConnectionTest(ok=True, message=message, mode=mode, sample_count=count,
-                              cluster_monitor=cluster_monitor, detail={"data_view": pattern})
+            words = "at least 10,000" if at_least else f"{n:,}"
+            message = f"Read access verified: {words} events readable in {quoted}."
+        return ConnectionTest(ok=True, message=message, mode="full" if cluster_monitor else "read_only",
+                              sample_count=count, cluster_monitor=cluster_monitor,
+                              detail={"data_view": pattern, "at_least": at_least})
 
     def _to_result(
         self,

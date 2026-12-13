@@ -76,6 +76,7 @@ from ..constants import (
     NOISE_NS,
     RUNBOOK_RUNS_NS,
     RUNBOOK_TRIALS_NS,
+    SOURCE_TESTS_NS,
     USAGE_INDEX,
     USAGE_READ_PATTERN,
     ResetScope,
@@ -297,6 +298,15 @@ async def reset_service(
             cleared.append("sources")
         else:
             failed.append("sources")
+        # Round 19 (SRC SPEC 4.9): the sources' last test reports and key checks go with
+        # the sources. Factory is skipped: the wholesale KV purge covers it.
+        if scope == ResetScope.SOURCES:
+            attempted.append("kv:source_tests")
+            removed_tests, tests_ok = await _clear_source_tests(app_state)
+            if tests_ok:
+                cleared.append(f"kv:source_tests:{removed_tests}")
+            else:
+                failed.append("kv:source_tests")
 
     # ---- Tier 3: identity/personalisation KV + branding + prefs→defaults + audit. -
     if scope == ResetScope.FACTORY:
@@ -629,6 +639,57 @@ async def _clear_runbook_trials(app_state: Any) -> tuple[int, bool]:
                 return removed, False
     except Exception as exc:  # noqa: BLE001 - reported; the cases reset continues
         logger.warning("runbook trial clear failed (%s); cleared %d so far", exc, removed)
+        return removed, False
+
+
+async def _clear_source_tests(app_state: Any) -> tuple[int, bool]:
+    """Remove every document of the ``source_tests`` KV namespace (Round 19 SRC,
+    ``stores.source_tests``), the ``runbook_trials`` way: SQL deletes the namespace's KV
+    rows in one statement; Elasticsearch pages the config index for the documents tagged
+    ``source_test_store: source_tests`` and deletes each by id. Returns ``(removed, ok)``."""
+    try:
+        from ..stores.source_tests import source_test_store_for
+
+        source_test_store_for(app_state.kv).invalidate()
+    except Exception:  # noqa: BLE001 (the cache is advisory)
+        pass
+    if _is_sql(app_state):
+        try:
+            removed = await _sql_delete_all(
+                app_state, "kv", where=f"namespace = '{SOURCE_TESTS_NS}'", strict=True,
+            )
+            return removed, True
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("source test clear failed (%s); continuing", exc)
+            return 0, False
+    es = getattr(app_state, "es", None)
+    if es is None:
+        return 0, False
+    query = {"bool": {"should": [
+        {"term": {"source_test_store": SOURCE_TESTS_NS}},
+        {"term": {"source_test_store.keyword": SOURCE_TESTS_NS}},
+    ], "minimum_should_match": 1}}
+    removed = 0
+    try:
+        while True:
+            resp = await es.search(CONFIG_INDEX, {"size": 500, "from": 0, "query": query,
+                                                  "_source": False})
+            hits = resp.get("hits", {}).get("hits", [])
+            if not hits:
+                return removed, True
+            progress = 0
+            for hit in hits:
+                doc_id = hit.get("_id")
+                if not doc_id or not str(doc_id).startswith(f"{SOURCE_TESTS_NS}:"):
+                    continue
+                if await es.delete_doc(CONFIG_INDEX, str(doc_id), refresh=True):
+                    removed += 1
+                    progress += 1
+            if progress == 0:
+                logger.warning("source test clear made no progress on a %d-hit page", len(hits))
+                return removed, False
+    except Exception as exc:  # noqa: BLE001 - reported; the sources reset continues
+        logger.warning("source test clear failed (%s); cleared %d so far", exc, removed)
         return removed, False
 
 

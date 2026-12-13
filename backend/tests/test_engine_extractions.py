@@ -443,6 +443,8 @@ def test_sources_coverage_route_is_the_rollup_plus_the_case_count(client, monkey
     assert list(out) == [
         "sources_total", "sources_enabled", "sources_silent", "events_per_min",
         "alerts_triaged_24h", "worst_last_event_seconds",
+        # Round 19 (SRC SPEC 4.8): additive, after the historical keys.
+        "events_24h", "cases_opened_24h",
     ]
     rollup = source_health.coverage_rollup(rows, to_millis(now_utc()))
     assert {k: out[k] for k in rollup if k != "worst_last_event_seconds"} == {

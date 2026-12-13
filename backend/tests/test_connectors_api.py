@@ -84,7 +84,9 @@ def test_connector_test_uses_exact_draft_without_persisting(client, monkeypatch)
         "/api/connectors/test",
         json={
             "source_type": "elasticsearch",
-            "config": {"data_view_pattern": "draft-events-*"},
+            # Round 19 (SRC S2): a draft names its own address; a draft with a blank URL
+            # no longer tests the shared deployment client (test_connectors_test_legacy).
+            "config": {"data_view_pattern": "draft-events-*", "es_url": "https://draft.example:9200"},
             "secrets": {"es_api_key": "request-only-key"},
         },
     )

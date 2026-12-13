@@ -89,7 +89,8 @@ async def test_test_connection_read_only_mode_when_ping_unavailable():
     assert r.mode == "read_only"
     assert r.cluster_monitor is False
     assert r.sample_count is not None
-    assert "Read-only access verified" in r.message
+    # Round 19 (SRC S6): the sentence states the count; never "ingesting successfully".
+    assert "Read access verified" in r.message
 
 
 # --------------------------------------------------------------------------- #
@@ -97,7 +98,10 @@ async def test_test_connection_read_only_mode_when_ping_unavailable():
 # --------------------------------------------------------------------------- #
 @asyncio
 async def test_test_connection_full_mode_when_ping_works():
-    es = InMemoryESClient()  # plain fake pings True
+    es = InMemoryESClient()
+    # Round 19 (SRC S7): cluster monitor is read from the READ-ONLY client's info call,
+    # never from ping (which used the management key).
+    es.log_cluster_monitor = True
     _seed(es)
     conn = ElasticConnector(es)
     r = await conn.test_connection(_prefs())

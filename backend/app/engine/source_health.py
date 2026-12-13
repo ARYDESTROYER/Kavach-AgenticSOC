@@ -39,7 +39,9 @@ async def cursor_millis(cursor_store: Any, src) -> int:
     than breaking the whole health view."""
     best = 0
     try:
-        feeds = src.feeds()
+        # Round 19 (SRC): the poller's feeds are the configured ``index_patterns`` only;
+        # a source with just a data view is un-fed and polls on the legacy key.
+        feeds = src.feeds() if (src.config or {}).get("index_patterns") else []
         keys: list[str] = []
         if feeds:
             keys = [f"{src.id}:{f.id}" for f in feeds]
@@ -131,6 +133,9 @@ async def sources_health_rows(
             "last_event_millis": 0,
             "events_per_min": 0.0,
             "silent": bool(src.id in silent_set),
+            # Round 19 (SRC SPEC 4.8): the classified reason of a failed poll.
+            "poll_error_kind": None,
+            "status_reason": None,
         }
         if is_receiver:
             if ingest_service is not None:
@@ -157,8 +162,13 @@ async def sources_health_rows(
             if isinstance(snap, dict):
                 row["last_poll_at"] = snap.get("ts")
                 row["last_poll_ok"] = snap.get("ok")
-                # Plain text — a connector error is source-controlled data (#9).
-                row["last_poll_error"] = snap.get("error")
+                # Plain text — a connector error is source-controlled data (#9). Round
+                # 19 S18: redacted (an address's user:password@ or a header) and cut to
+                # 500 before any viewer sees it; the kind and the reason sentence come
+                # from the classifier on the raw text, server side.
+                from .source_insights import poll_error_fields
+
+                row.update(poll_error_fields(snap.get("error"), src.source_type.value))
                 try:
                     row["events_per_min"] = float(snap.get("events_per_min", 0.0) or 0.0)
                 except (TypeError, ValueError):
