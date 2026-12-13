@@ -2,7 +2,8 @@
  * The raw events behind a case (Round 16 SPEC §4.5 WP14, research data-visibility R2):
  * a compact table read from `GET /api/cases/{id}/events`, a page at a time. Since Round 19
  * (EVT SPEC 5.12) the rows are drawn by the one `EventTable` (time, source, role, level,
- * rule, message, and the "Cited by finding" marker) and open the one `EventSheet` with the
+ * rule, message, and the "Cited by finding" marker), under a row naming each day, the first
+ * one too (the time cells print the clock only), and open the one `EventSheet` with the
  * record the case already holds (no read; "Read again from the source" refetches). The
  * table offers an NDJSON download of the loaded rows and "Open in Logs" with the rows'
  * sources and rules as a query over their time window.
@@ -261,7 +262,9 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
             rows={shownRows}
             columns={CASE_EVENT_COLUMNS}
             caption="Events behind this case"
-            dayGroups={false}
+            // A case's events often span days and have no time range around them: every
+            // day is labelled, the first one too, and the rows' names carry their day.
+            leadingDay
             ruleOrigin="this case"
             onOpenEvent={(_row, index) => setOpenRow(shown[index] ?? null)}
             marker={(_row, index) => {

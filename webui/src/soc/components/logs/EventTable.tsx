@@ -19,13 +19,14 @@
  * `aria-rowindex`, and the keyboard and the open row bring a row that is not drawn into
  * view before focusing it.
  *
- * Keyboard: each row's time is its open button ("Open event at 21:12:35 from Splunk"); on
- * a row, `j` or Down and `k` or Up move, `Enter` or `o` opens, Right and Left move between
- * the row's time and its rule, and the move is announced ("Row 3 of 200: 21:12:35, Splunk,
- * web_access"). The table is one tab stop (a roving tab index): only the keyboard's row (the
- * first drawn row until one is chosen) is in the tab order, and a row's rule link is reached
- * with Right, so Tab leaves the table in one press. Every value is untrusted source data
- * (#9): text nodes, never markup.
+ * Keyboard: each row's time is its open button ("Open event at 21:12:35 from Splunk", with
+ * "on 12 Dec 2026" after the time when the rows span more than one day); on a row, `j` or
+ * Down and `k` or Up move, `Enter` or `o` opens, Right and Left move between the row's time
+ * and its rule, and the move is announced ("Row 3 of 200: 21:12:35, Splunk, web_access").
+ * The table is one tab stop (a roving tab index): only the keyboard's row (the first drawn
+ * row until one is chosen) is in the tab order, and a row's rule link is reached with Right,
+ * so Tab leaves the table in one press. Every value is untrusted source data (#9): text
+ * nodes, never markup.
  */
 import * as React from 'react';
 
@@ -68,6 +69,11 @@ export interface EventTableProps {
   marker?: (row: LogExploreRow, index: number) => React.ReactNode;
   /** Day group rows between days (on by default when the time column shows). */
   dayGroups?: boolean;
+  /**
+   * Label the first rows' day too, not only the days after it. For a table with no time
+   * range around it (a case's Evidence), so its first rows are never without a date.
+   */
+  leadingDay?: boolean;
   /** The rule sheet's window and origin for the Rule column. */
   ruleWindow?: RuleSheetWindow;
   ruleOrigin?: string;
@@ -154,6 +160,8 @@ interface EventRowProps {
   tabStop: boolean;
   /** Live just added the row. */
   flash: boolean;
+  /** The table's rows span more than one day, so the row's name says its day. */
+  dayInName: boolean;
   defs: ReturnType<typeof eventColumn>[];
   ctx: EventCellContext;
   heightClass: string;
@@ -173,6 +181,7 @@ const EventRow = React.memo(function EventRow({
   open,
   tabStop,
   flash,
+  dayInName,
   defs,
   ctx,
   heightClass,
@@ -183,6 +192,9 @@ const EventRow = React.memo(function EventRow({
 }: EventRowProps) {
   const { time } = ctx;
   const clock = time.clock(row.ts_ms || row.ts, { seconds: true });
+  // Rows from more than one day: the day is part of the row's name, so a screen reader or
+  // a keyboard user moving row by row can tell 23:44 on one day from 00:20 on the next.
+  const when = dayInName ? `${clock} on ${time.day(row.ts_ms || row.ts)}` : clock;
   const source = row.source_name || ctx.sourceNames?.[row.source_id] || row.source_id;
   const rowRef = React.useRef<HTMLTableRowElement>(null);
   // A row's other controls (its rule link) leave the tab order: Right reaches them.
@@ -229,7 +241,7 @@ const EventRow = React.memo(function EventRow({
               <button
                 type="button"
                 data-event-open={index}
-                aria-label={`Open event at ${clock} from ${source}`}
+                aria-label={`Open event at ${when} from ${source}`}
                 aria-haspopup="dialog"
                 title={`${time.eventTime(row.ts_ms || row.ts)}\n${time.other(row.ts_ms || row.ts)}`}
                 tabIndex={openable && tabStop ? 0 : -1}
@@ -272,6 +284,7 @@ export function EventTable({
   getRowKey = eventRowKey,
   marker,
   dayGroups = true,
+  leadingDay = false,
   ruleWindow,
   ruleOrigin,
   gap = null,
@@ -313,23 +326,28 @@ export function EventTable({
   const showDays = dayGroups && columns.includes('time');
   const gapAfter = gap ? gap.afterIndex : null;
 
-  // The body in drawing order: day rows, event rows and Live's gap row.
-  const { entries, entryOfRow } = React.useMemo(() => {
+  // The body in drawing order: day rows, event rows and Live's gap row. A day row comes
+  // before each new day's rows (and before the first rows' with `leadingDay`).
+  const { entries, entryOfRow, multiDay } = React.useMemo(() => {
     const list: TableEntry[] = [];
     const ofRow: number[] = [];
     let lastDay = '';
+    let firstDay: string | null = null;
+    let spans = false;
     rows.forEach((row, index) => {
+      const day = time.day(row.ts_ms || row.ts);
+      if (firstDay === null) firstDay = day;
+      else if (day !== firstDay) spans = true;
       if (showDays) {
-        const day = time.day(row.ts_ms || row.ts);
-        if (day !== lastDay && index > 0) list.push({ kind: 'day', key: `day-${day}-${index}`, day });
+        if (day !== lastDay && (index > 0 || leadingDay)) list.push({ kind: 'day', key: `day-${day}-${index}`, day });
         lastDay = day;
       }
       ofRow.push(list.length);
       list.push({ kind: 'row', key: getRowKey(row, index), index });
       if (gapAfter === index) list.push({ kind: 'gap', key: `gap-${index}` });
     });
-    return { entries: list, entryOfRow: ofRow };
-  }, [rows, showDays, time, getRowKey, gapAfter]);
+    return { entries: list, entryOfRow: ofRow, multiDay: spans };
+  }, [rows, showDays, leadingDay, time, getRowKey, gapAfter]);
 
   const windowed = rows.length > WINDOW_FROM;
   const [drawAll, setDrawAll] = React.useState(() => rows.length <= FIRST_DRAW);
@@ -460,10 +478,12 @@ export function EventTable({
 
   const rowWords = React.useCallback(
     (row: LogExploreRow, index: number) => {
-      const parts = [time.clock(row.ts_ms || row.ts, { seconds: true }), row.source_name || row.source_id, row.rule || row.message || ''];
+      const clock = time.clock(row.ts_ms || row.ts, { seconds: true });
+      const when = multiDay ? `${clock} on ${time.day(row.ts_ms || row.ts)}` : clock;
+      const parts = [when, row.source_name || row.source_id, row.rule || row.message || ''];
       return `Row ${index + 1} of ${rows.length}: ${parts.filter(Boolean).join(', ')}`;
     },
-    [rows.length, time],
+    [rows.length, time, multiDay],
   );
 
   const pendingFocus = React.useRef<number | null>(null);
@@ -581,6 +601,7 @@ export function EventTable({
         open={openIndex === entry.index}
         tabStop={tabStop === entry.index}
         flash={Boolean(flashKeys?.has(liveRowKey(rows[entry.index])))}
+        dayInName={multiDay}
         defs={defs}
         ctx={ctx}
         heightClass={rowHeight}
