@@ -21,9 +21,9 @@ trial can never be started there. To show the feature, a Demo enable builds:
 Round 19 adds, for the telemetry and the Move back to trial path (SPEC section 6):
 
 * the records spread over the trial's days (each record's day from its place in the
-  population, its time of day from its rank), with the Round 19 record fields (severity,
-  source, entity kind, calls, tokens and tool kinds per arm) and the trial's spend by
-  model and role and its Lookup dry run by step;
+  population, its time of day from its rank, never before its case was created), with
+  the Round 19 record fields (severity, source, entity kind, calls, tokens and tool
+  kinds per arm) and the trial's spend by model and role and its Lookup dry run by step;
 * one day document per day of the trial (matched, sampled, separate investigations,
   benign shortcuts, a few skips and one day the trial's cap was reached) with that
   day's reading snapshot, computed over the records up to that day with today's seeded
@@ -98,6 +98,9 @@ DEMO_ABOVE_RATE_SKIPS = 2
 #: The blind review's record is sampled at most this many hours before Demo start, so
 #: its review waits in the queue (inside the review's expiry) as a real one would.
 DEMO_REVIEW_PICK_HOURS = 6
+#: A record is sampled at least this many minutes after its case was created (a trial
+#: samples a case after its first investigation, never before the case exists).
+DEMO_SAMPLED_AFTER_MINUTES = 3
 DEMO_MODEL = "demo-model"
 #: Round 19: the two display-only operator runbooks (never in the Demo's published
 #: catalog, so they never guide or match a Demo case).
@@ -291,18 +294,22 @@ def _seconds(seed: int, salt: str, case_id: str, low: int, high: int) -> float:
 
 
 def _sampled_moment(index: int, total: int, *, seed: int, case_id: str, started: datetime,
-                    now: datetime) -> datetime:
+                    now: datetime, created: datetime | None = None) -> datetime:
     """Round 19: record ``index`` of ``total`` is spread over the trial's days (its day
     from its place in the population, ``floor(index * DEMO_TRIAL_DAYS / total)`` days
     after the start day), at a time of day from its rank between 08:00 and 20:00 UTC,
-    at most one minute before ``now``."""
+    at most one minute before ``now``. A case is never sampled before it exists: the
+    moment is at least :data:`DEMO_SAMPLED_AFTER_MINUTES` after the case was created
+    (and never before its creation, even for a case created in the last minutes)."""
     start_day = started.astimezone(timezone.utc).date()
     offset = (index * DEMO_TRIAL_DAYS) // max(1, total)
     low, high = DEMO_DAY_HOURS
     minutes = int(_rank(seed, "t", case_id)[:6], 16) % ((high - low) * 60)
     moment = datetime(start_day.year, start_day.month, start_day.day, tzinfo=timezone.utc) + timedelta(
         days=offset, hours=low, minutes=minutes)
-    return max(started, min(moment, now - timedelta(minutes=1)))
+    floor = started if created is None else max(started, created + timedelta(minutes=DEMO_SAMPLED_AFTER_MINUTES))
+    moment = min(max(moment, floor), now - timedelta(minutes=1))
+    return moment if created is None else max(moment, created)
 
 
 def _severity(case: Any, prefs: Any) -> str | None:
@@ -373,7 +380,8 @@ def demo_trial_records(
     total = len(population)
     for index, case in enumerate(population):
         case_id = str(case.case_id)
-        sampled = _sampled_moment(index, total, seed=seed, case_id=case_id, started=started, now=now)
+        sampled = _sampled_moment(index, total, seed=seed, case_id=case_id, started=started, now=now,
+                                  created=_parse(getattr(case, "created_at", None)))
         if case_id == review_pick:
             sampled = max(sampled, now - timedelta(hours=DEMO_REVIEW_PICK_HOURS))
         action = live_action(case)

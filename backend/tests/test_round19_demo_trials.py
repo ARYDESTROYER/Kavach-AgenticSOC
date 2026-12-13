@@ -1,6 +1,6 @@
 """Round 19 TRIAL: the Demo trial data (SPEC section 6).
 
-The Demo trial's records spread over its days, its day documents carry their reading
+The Demo trial's records spread over its days (never before their case was created), its day documents carry their reading
 snapshots, the records carry the Round 19 fields, and two display-only runbooks show the
 Trial a change chooser, the Move back to trial preview and a draft's Start trial, while
 staying out of the Demo's published catalog (no Demo case is guided or matched by them,
@@ -30,12 +30,37 @@ def test_the_records_span_the_trials_days() -> None:
     records = demo_trial.demo_trial_records(meta, cases, seed=SEED, prefs=Preferences(), started=started, now=now)
     again = demo_trial.demo_trial_records(meta, cases, seed=SEED, prefs=Preferences(), started=started, now=now)
     assert [r.model_dump() for r in records] == [r.model_dump() for r in again]
-    assert len({r.day for r in records}) >= 12
+    # Spread over the days its cases exist on (review DEMO-3: never before a case).
+    assert len({r.day for r in records}) >= 3
     for record in records:
         assert meta.started_at <= record.sampled_at <= (now - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
         assert record.entity_kind and record.live.calls == 4 and record.live.tools == {"enrich": 1, "es_query": 2}
         if record.shadow.status == "ok":
             assert record.shadow.tools in ({"enrich": 1, "es_query": 3}, {"es_query": 1})
+
+
+def test_no_record_is_sampled_before_its_case_existed() -> None:
+    """Round 19 review DEMO-3: a record's moment is spread over the trial's days but
+    never before its case was created (at least three minutes after it), and never
+    later than one minute before now."""
+    cases, now_ms = _seeded()
+    now = datetime.fromtimestamp(now_ms / 1000, tz=timezone.utc)
+    meta = demo_trial.demo_trial_meta(seed=SEED, now=now, content_hash="h")
+    started = now - timedelta(days=demo_trial.DEMO_TRIAL_DAYS)
+    records = demo_trial.demo_trial_records(meta, cases, seed=SEED, prefs=Preferences(), started=started, now=now)
+    created = {c.case_id: datetime.fromisoformat(str(c.created_at).replace("Z", "+00:00")) for c in cases}
+    latest = now - timedelta(minutes=1)
+    assert records
+    for record in records:
+        sampled = datetime.fromisoformat(record.sampled_at.replace("Z", "+00:00"))
+        born = created[record.case_id]
+        assert sampled >= born, (record.case_number, record.sampled_at)
+        if born + timedelta(minutes=demo_trial.DEMO_SAMPLED_AFTER_MINUTES) <= latest:
+            assert sampled >= born + timedelta(minutes=demo_trial.DEMO_SAMPLED_AFTER_MINUTES)
+        assert sampled <= latest
+    first_case_day = min(created[r.case_id] for r in records).date().isoformat()
+    days = demo_trial.demo_trial_days(meta, records, now=now, zone="UTC")
+    assert all(doc["sampled"] == 0 for day, doc in days.items() if day < first_case_day)
 
 
 def test_the_day_documents_carry_counts_skips_and_snapshots(demo: TestClient) -> None:
@@ -48,7 +73,7 @@ def test_the_day_documents_carry_counts_skips_and_snapshots(demo: TestClient) ->
     telemetry = demo.get(f"/api/runbooks/{RID}/trial/telemetry").json()
     days = telemetry["days"]
     assert len(days) >= demo_trial.DEMO_TRIAL_DAYS
-    assert sum(1 for d in days if d["recorded"]) >= 12
+    assert sum(1 for d in days if d["recorded"]) >= 3
     assert any(d["cap_reached"] for d in days)
     snaps = [d for d in days if d["reading"] is not None]
     assert snaps and snaps[-1]["reading_paired"] >= 1
