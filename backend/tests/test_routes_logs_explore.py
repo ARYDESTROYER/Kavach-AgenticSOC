@@ -283,6 +283,24 @@ def test_context_checks_its_parameters_and_writes_event_viewed(client) -> None:
     assert missing["available"] is False and missing["reason"] == "not_found"
 
 
+def test_a_turned_off_source_is_searched_when_the_query_names_it(client) -> None:
+    """EVT review RC-06: a source's Browse keeps reading a turned-off source (Round 18
+    ``GET /api/sources/{id}/logs`` did), while a plain search leaves it out."""
+    sources = client.get("/api/sources").json()["sources"]
+    row = next(s for s in sources if s["id"] == "ecs")
+    r = client.post("/api/sources", json={**{k: row[k] for k in ("id", "source_type", "config")}, "enabled": False})
+    assert r.status_code == 200, r.text
+    named = client.post("/api/logs/explore/search", json=_body(q='@source:"ecs"'))
+    assert named.status_code == 200, named.text
+    assert [s["source_id"] for s in named.json()["sources"]] == ["ecs"] and named.json()["rows"]
+    assert client.post("/api/logs/explore/parse", json={"q": '@source:"ecs"'}).json()["ok"] is True
+    assert client.post("/api/logs/explore/search", json=_body()).status_code == 503
+    ctx = client.get("/api/logs/explore/context", params={"source_id": "ecs", "id": "e1", "index": INDEX})
+    assert ctx.status_code == 200 and ctx.json()["available"] is True
+    event = client.get("/api/logs/event", params={"source_id": "ecs", "id": "e1", "index": INDEX})
+    assert event.status_code == 200 and event.json()["available"] is True
+
+
 def test_no_source_is_503() -> None:
     with TestClient(_app()) as c:
         r = c.post("/api/logs/explore/search", json=_body())

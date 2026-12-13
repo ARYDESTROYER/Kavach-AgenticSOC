@@ -185,6 +185,17 @@ def test_events_keep_only_the_case_member_keys(client) -> None:
     assert page["rows"][0]["role"] == "events" and page["rows"][0]["feed_id"] == ""
 
 
+def test_case_event_rows_name_the_level_on_the_source_scale(client) -> None:
+    """Round 19 (EVT review RC-04): a native Wazuh-style 12 of 15 reads Critical."""
+    r = client.post("/api/sources", json={"id": "wz", "source_type": "elasticsearch", "severity_scale_max": 15,
+                                          "config": {"data_view_pattern": "all-logs-*"}})
+    assert r.status_code == 200, r.text
+    key = _seed(client, "ev-w", severity=12)
+    _save(client, _case(source_id="wz", member_event_ids=["ev-w"], member_event_keys=[key]))
+    row = client.get("/api/cases/case-ev-1/events").json()["rows"][0]
+    assert (row["severity"], row["level"], row["scale_max"]) == (12.0, "critical", 15.0)
+
+
 def test_html_looking_values_stay_plain_strings(client) -> None:
     key = _seed(client, "ev-x", rule=HOSTILE, action=HOSTILE)
     _es(client).docs[INDEX]["ev-x"]["message"] = HOSTILE

@@ -115,6 +115,20 @@ def test_an_event_is_read_by_index_and_id(client) -> None:
     assert other["raw"]["source"]["ip"] == "10.0.0.1"
 
 
+def test_the_row_names_its_level_on_the_source_scale(client) -> None:
+    """EVT review RC-04: a native 12 of 15 reads Critical, never Low on the 0 to 100 ladder."""
+    es = _state(client).es
+    doc = make_log_event(ip="203.0.113.7")
+    doc["event"] = {**(doc.get("event") or {}), "severity": 12}
+    es.add_log(INDEX, doc, doc_id="e1")
+    r = client.post("/api/sources", json={"id": "ecs", "source_type": "elasticsearch", "severity_scale_max": 15,
+                                          "config": {"data_view_pattern": "all-logs-*"}})
+    assert r.status_code == 200, r.text
+    body = client.get("/api/logs/event", params={"source_id": "ecs", "id": "e1", "index": INDEX}).json()
+    assert body["row"]["severity"] == 12
+    assert (body["row"]["level"], body["row"]["scale_max"]) == ("critical", 15.0)
+
+
 def test_a_missing_event_is_not_found_and_writes_no_row(client) -> None:
     _source(client)
     body = client.get("/api/logs/event", params={"source_id": "ecs", "id": "nope", "index": INDEX}).json()

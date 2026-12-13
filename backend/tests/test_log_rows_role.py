@@ -30,6 +30,15 @@ def test_log_row_carries_role_and_feed_id() -> None:
     assert list(row)[-1] == "_raw"
 
 
+def test_log_row_names_the_level_only_with_a_ceiling() -> None:
+    """EVT review RC-04: a caller that knows the source's ceiling gets the named level."""
+    ev = RawEvent(id="a", index="i", source={}, severity=12.0)
+    assert "level" not in log_row(ev)
+    row = log_row(ev, scale_max=15)
+    assert (row["level"], row["scale_max"]) == ("critical", 15.0)
+    assert log_row(ev, scale_max=100)["level"] == "low"
+
+
 def test_browse_row_keys_are_unchanged() -> None:
     row = {**log_row(RawEvent(id="a", index="i", source={"message": "m"}, index_role="alerts", feed_id="det")),
            "source_id": "s", "source_name": "S"}

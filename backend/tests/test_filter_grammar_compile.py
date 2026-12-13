@@ -324,3 +324,55 @@ async def test_native_rows_equal_the_python_evaluation_on_the_demo_corpus() -> N
         native = {h["_id"] for h in (await conn._es.search_logs(prefs.data_view_pattern, body))["hits"]["hits"]}
         python = {ev.id for ev in events if fg.evaluate(parsed.ast, ctx, ev)}
         assert native == python, (q, len(native), len(python), sorted(native ^ python)[:5])
+
+
+# --------------------------------------------------------------------------- #
+# Patterns in Python run in linear time (EVT review RC-01: a backtracking regex froze the
+# event loop on log text a sender controls)
+# --------------------------------------------------------------------------- #
+def _pattern(text: str) -> fg.Value:
+    parsed = parse(f"message:{text}")
+    assert parsed.ok, [(i.code, i.message) for i in parsed.issues]
+    cond = fg.conditions(parsed.ast)[0]
+    value = cond.values[0]
+    assert value.pattern
+    return value
+
+
+def test_a_pathological_pattern_over_a_long_value_finishes_at_once() -> None:
+    import time
+
+    value = _pattern("a*a*a*a*a*a*a*a*b")
+    long_text = "a" * 10_000 + "c"
+    started = time.perf_counter()
+    assert fg.glob_fullmatch(value, long_text) is False
+    assert fg.glob_fullmatch(value, "a" * 10_000 + "b") is True
+    assert fg._py_value_match("keyword", value, "a" * 10_000) is False
+    assert time.perf_counter() - started < 0.5
+
+
+def test_the_glob_matcher_agrees_with_a_regex_on_random_cases() -> None:
+    import re
+
+    rng = random.Random(19)
+    for _ in range(3_000):
+        pattern = "".join(rng.choice("ab*?") for _ in range(rng.randint(1, 7)))
+        if pattern[0] in "*?":
+            pattern = "a" + pattern
+        if "*" not in pattern and "?" not in pattern:
+            pattern += "*"
+        value = _pattern(pattern)
+        regex = re.compile("".join(".*" if k == "star" else "." if k == "one" else re.escape(t)
+                                   for k, t in value.parts or ()), re.DOTALL)
+        for _ in range(6):
+            candidate = "".join(rng.choice("ab\n") for _ in range(rng.randint(0, 9)))
+            assert fg.glob_fullmatch(value, candidate) == (regex.fullmatch(candidate) is not None), (pattern, candidate)
+
+
+def test_named_sources_reads_only_the_top_and_level() -> None:
+    assert fg.named_sources(parse('@source:"ecs" AND user.name:a').ast) == ["ecs"]
+    assert fg.named_sources(parse('@source:("a" OR "b")').ast) == ["a", "b"]
+    assert fg.named_sources(parse('NOT @source:"ecs"').ast) == []
+    assert fg.named_sources(parse('@source:"ecs" OR user.name:a').ast) == []
+    assert fg.named_sources(parse("@source:ec*").ast) == []
+    assert fg.named_sources(None) == []

@@ -24,6 +24,7 @@ value in a body, escaped in KQL and quoted in a message, never spliced into quer
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import math
 import re
@@ -1822,11 +1823,71 @@ def _scalars(raw: Any) -> list[Any]:
     return out
 
 
-def _pattern_regex(value: Value, insensitive: bool = False) -> re.Pattern[str]:
-    out: list[str] = []
-    for kind, text in value.parts or ():
-        out.append(".*" if kind == "star" else "." if kind == "one" else re.escape(text))
-    return re.compile("".join(out), re.DOTALL | (re.IGNORECASE if insensitive else 0))
+@functools.lru_cache(maxsize=256)
+def _glob_segments(parts: tuple[tuple[str, str], ...]) -> tuple[tuple[Any, int], ...]:
+    """A pattern split at its stars into fixed-length segments, each a literal string
+    (found with ``str.find``) or, when it holds a ``?``, a regex of literals and ``.``
+    only (no quantifier, so it never backtracks). Each segment carries its length."""
+    segments: list[list[tuple[str, str]]] = [[]]
+    for kind, text in parts:
+        if kind == "star":
+            segments.append([])
+        else:
+            segments[-1].append((kind, text))
+    out: list[tuple[Any, int]] = []
+    for seg in segments:
+        if any(kind == "one" for kind, _ in seg):
+            body = "".join("." if kind == "one" else re.escape(text) for kind, text in seg)
+            length = sum(1 if kind == "one" else len(text) for kind, text in seg)
+            out.append((re.compile(body, re.DOTALL), length))
+        else:
+            lit = "".join(text for _kind, text in seg)
+            out.append((lit, len(lit)))
+    return tuple(out)
+
+
+def _segment_at(segment: Any, candidate: str, pos: int) -> bool:
+    if isinstance(segment, str):
+        return candidate.startswith(segment, pos)
+    return segment.match(candidate, pos) is not None
+
+
+def _segment_find(segment: Any, candidate: str, pos: int, end: int) -> int:
+    if isinstance(segment, str):
+        return candidate.find(segment, pos, end)
+    found = segment.search(candidate, pos, end)
+    return found.start() if found is not None else -1
+
+
+def glob_fullmatch(value: Value, candidate: str) -> bool:
+    """Whether ``candidate`` matches the whole pattern (``*`` any run, ``?`` one
+    character), in time linear in ``len(candidate)`` times the pattern's length.
+
+    A regex of ``.*`` pieces backtracks catastrophically on log text a sender controls
+    (``a*a*a*a*b`` over a long run of ``a``); here each segment between two stars is
+    found leftmost in order, which is exact for globs: the first segment is anchored at
+    the start, the last at the end, and an earlier match never prevents a later one."""
+    segments = _glob_segments(tuple(value.parts or ()))
+    n = len(candidate)
+    if len(segments) == 1:
+        segment, length = segments[0]
+        return length == n and _segment_at(segment, candidate, 0)
+    first, first_len = segments[0]
+    last, last_len = segments[-1]
+    if first_len + last_len > n or not _segment_at(first, candidate, 0):
+        return False
+    tail = n - last_len
+    if not _segment_at(last, candidate, tail):
+        return False
+    pos = first_len
+    for segment, length in segments[1:-1]:
+        if not length:
+            continue
+        found = _segment_find(segment, candidate, pos, tail)
+        if found < 0:
+            return False
+        pos = found + length
+    return pos <= tail
 
 
 def _doc_millis(raw: Any) -> float | None:
@@ -1842,7 +1903,7 @@ def _doc_millis(raw: Any) -> float | None:
 
 def _py_value_match(family: str | None, value: Value, candidate: Any) -> bool:
     if value.pattern:
-        return isinstance(candidate, str) and _pattern_regex(value).fullmatch(candidate) is not None
+        return isinstance(candidate, str) and glob_fullmatch(value, candidate)
     text = value.text
     if family == "ip":
         try:
@@ -1993,6 +2054,19 @@ def names_virtual(ast: Node | None, name: str) -> bool:
     return any(c.field is not None and c.field.name == name for c in conditions(ast))
 
 
+def named_sources(ast: Node | None) -> list[str]:
+    """The source ids or names a query requires at its top AND level
+    (``@source:"id"``, ``@source:("a" OR "b")``); patterns and negations name none.
+    A configured source that is turned off is still searched when the query names it
+    this way (a source's Browse), as the Round 18 source logs route read it."""
+    items = ast.items if isinstance(ast, And) else (ast,) if ast is not None else ()
+    out: list[str] = []
+    for item in items:
+        if isinstance(item, Cond) and item.field.name == "@source" and item.op == "values":
+            out += [v.text for v in item.values if not v.pattern and v.text not in out]
+    return out
+
+
 __all__ = [
     "CONDITION_VALUE_MAX",
     "ENTITY_VIRTUAL",
@@ -2025,6 +2099,7 @@ __all__ = [
     "level_clause",
     "make_issue",
     "names_text",
+    "named_sources",
     "names_virtual",
     "normalise",
     "parse",

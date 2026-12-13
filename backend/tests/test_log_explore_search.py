@@ -171,8 +171,31 @@ async def test_compact_rows_and_their_size_on_the_demo_corpus() -> None:
     assert size <= 120_000 and size / len(rows) <= 600
     assert any("fields" in row and row["fields"]["network.transport"] for row in rows)
     assert set(rows[0]) <= {"id", "index", "ts", "ts_ms", "source_id", "source_name", "role", "feed_id", "feed_label",
-                            "level", "severity", "rule", "source_ip", "dest_ip", "dest_port", "user", "host",
-                            "action", "outcome", "message", "matched_as", "fields"}
+                            "level", "severity", "rule", "rule_kind", "source_ip", "dest_ip", "dest_port", "user",
+                            "host", "action", "outcome", "message", "matched_as", "fields"}
+
+
+async def test_rule_kind_names_where_the_rule_came_from() -> None:
+    """EVT review R7: an event's module (the default rule field) is not a detection rule."""
+    source = DemoElasticSource(1337)
+    target = lx.ExploreTarget(source.source_id, source.display_name, "native", source_type="elasticsearch",
+                              opener=_static(source.connector))
+    now = lx.server_now_ms()
+
+    async def go(q: str) -> list[dict]:
+        result = await run([target], q, frm=now - 14 * 86_400_000, to=now, call=lambda req: lx.search(
+            req, sort="desc", size=100, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1},
+            signing_key=b"k"))
+        return result["rows"]
+
+    alerts = await go("@role:alerts")
+    assert alerts and all(row["rule_kind"] == "name" for row in alerts)
+    events = await go("@role:events AND NOT rule.name:*")
+    assert events and all(row.get("rule_kind") in (None, "module") for row in events)
+    assert any(row.get("rule_kind") == "module" for row in events)
+    ring = await run([ring_target("p", [ring_event("e1", BASE_MS)])], frm=FRM, to=TO, call=lambda req: lx.search(
+        req, sort="desc", size=5, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1}, signing_key=b"k"))
+    assert all(row.get("rule_kind") != "module" for row in ring["rows"])
 
 
 async def test_matched_as_only_with_one_entity_term() -> None:
@@ -241,6 +264,29 @@ async def test_a_push_ring_is_filtered_before_projection() -> None:
     assert result["total"] == {"count": 5, "relation": "gte"}
     assert "index" not in result["rows"][0]
     assert [w["code"] for w in result["query"]["issues"]] == ["python_match"]
+
+
+async def test_the_python_match_note_names_only_the_rings_read() -> None:
+    """EVT review R10: a ring source the query skips is not "searched in Agentic SOC"."""
+    rings = [ring_target("p", [ring_event("e1", BASE_MS, user="alice")], order=0),
+             ring_target("q", [ring_event("e2", BASE_MS, user="bob")], order=1)]
+
+    async def notes(q: str) -> list[dict]:
+        result = await run(rings, q, frm=FRM, to=TO, call=lambda req: lx.search(
+            req, sort="desc", size=5, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1},
+            signing_key=b"k"))
+        return [i for i in result["query"]["issues"] if i["code"] == "python_match"]
+
+    both = await notes("user:alice")
+    assert len(both) == 1 and both[0]["source_ids"] == ["p", "q"]
+    one = await notes('@source:"p" AND user:alice')
+    assert len(one) == 1 and one[0]["source_ids"] == ["p"] and "Q" not in one[0]["message"]
+    client = Recording()
+    client.add_log("n-1", doc(BASE_MS), doc_id="n1")
+    none = await run([native_target("n", client), *rings], '@source:"n"', frm=FRM, to=TO,
+                     call=lambda req: lx.search(req, sort="desc", size=5, columns=[], cursor=None, since_ms=None,
+                                                cursor_base={"v": 1}, signing_key=b"k"))
+    assert [i for i in none["query"]["issues"] if i["code"] == "python_match"] == []
 
 
 async def test_since_returns_only_newer_rows_and_newer() -> None:

@@ -16,7 +16,9 @@ except the audit.
 One read is one route call, held from its arrival to its answer. A call of the same
 viewer, route and ``lane`` supersedes the one in flight (``409 logs_superseded``; its
 source reads stop); beyond 12 calls in flight per viewer or 32 per process the answer is
-``429 logs_busy`` with ``Retry-After: 2``.
+``429 logs_busy`` with ``Retry-After: 2``. The Console ends each lane with its page's own
+id (``rows-k3j9x2``), so a second tab, or a second person while sign-in is off, never
+replaces the first page's read, and a page retries a 409 its own signal did not cause.
 
 Audit (#2, D19): every route that returns event data or values writes one coalesced
 ``logs.searched`` row per viewer, normalised query and set of sources read per ten
@@ -232,7 +234,7 @@ async def explore_parse(
 
     async def work() -> dict[str, Any]:
         parsed = fg.parse(body.q)
-        targets = lx.explore_targets(state)
+        targets = lx.explore_targets(state, fg.named_sources(parsed.ast))
         if parsed.ast is None or not targets:
             return parsed.as_dict()
         now = lx.server_now_ms()
@@ -243,6 +245,8 @@ async def explore_parse(
         # The conditions that parsed are checked even beside a syntax error, so a person
         # sees every problem at once.
         issues = [*parsed.issues, *fg.check_query(parsed, lx.source_infos(prepared), now_ms=window.now_ms)]
+        if parsed.ok:
+            issues = lx.python_match_read(issues, prepared, parsed)
         out = parsed.as_dict()
         out["issues"] = [i.as_dict() for i in sorted(issues, key=lambda i: (i.start, i.end))]
         out["ok"] = not any(i.severity == "error" for i in issues)
@@ -442,7 +446,7 @@ async def explore_context(
     after = max(0, min(int(after), lx.CONTEXT_MAX))
 
     async def work() -> dict[str, Any]:
-        target = next((t for t in lx.explore_targets(state) if t.source_id == source_id), None)
+        target = next((t for t in lx.explore_targets(state, [source_id]) if t.source_id == source_id), None)
         if target is None:
             raise HTTPException(status_code=404, detail="Source not found")
         timeout = lx.clamp_timeout(None, "context")

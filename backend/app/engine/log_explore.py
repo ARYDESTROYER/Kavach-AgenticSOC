@@ -192,8 +192,11 @@ class ExploreTarget:
     order: int = 0
 
 
-def explore_targets(state: Any) -> list[ExploreTarget]:
-    """The sources visible in the active view, as ``GET /api/logs`` lists them."""
+def explore_targets(state: Any, named: Sequence[str] = ()) -> list[ExploreTarget]:
+    """The sources visible in the active view, as ``GET /api/logs`` lists them. A
+    configured source that is turned off joins only when ``named`` holds its id or
+    name (a query that requires it with ``@source``, as a source's Browse sends), so
+    Browse keeps reading a turned-off source as the Round 18 source logs route did."""
     from ..connectors.registry import get_registry
 
     targets: list[ExploreTarget] = []
@@ -216,8 +219,12 @@ def explore_targets(state: Any) -> list[ExploreTarget]:
                 held=_demo_held(conn, state), order=len(targets)))
         return targets
     registry = get_registry()
+    wanted = {str(n) for n in named}
+    wanted_names = {n.casefold() for n in wanted}
     for src in state.prefs.sources:
-        if not src.enabled or not source_can_browse(registry, src) or registry.get(src.source_type) is None:
+        asked = src.id in wanted or bool(src.display_name and src.display_name.casefold() in wanted_names)
+        if (not src.enabled and not asked) or not source_can_browse(registry, src) \
+                or registry.get(src.source_type) is None:
             continue
         name = src.display_name or src.id
         stype = getattr(src.source_type, "value", str(src.source_type))
@@ -484,7 +491,7 @@ async def prepare(
     if not parsed.ok:
         raise ExploreError(400, "logs_query_invalid", "The query has a problem. See the marked part.",
                            issues=[i.as_dict() for i in parsed.issues])
-    targets = explore_targets(state) if targets is None else targets
+    targets = explore_targets(state, fg.named_sources(parsed.ast)) if targets is None else targets
     if not targets:
         raise ExploreError(503, "logs_no_sources", "No source can be searched yet. Add a source in Sources.")
     prepared = await open_all(state, stack, parsed, window=window, timeout_s=timeout_s, targets=targets,
@@ -497,7 +504,28 @@ async def prepare(
     request = Request(parsed, window, prepared, issues, timeout_s, fg.entity_match_of(parsed))
     if compile_query:
         compile_all(request)
+    request.issues = python_match_read(request.issues, prepared, parsed)
     return request
+
+
+def python_match_read(issues: list[fg.Issue], prepared: Sequence[Prepared], parsed: fg.ParsedQuery) -> list[fg.Issue]:
+    """The ``python_match`` note names only the ring sources the query actually reads:
+    one the query skips (it names other sources, lacks a field, has no alerts feed) or
+    that failed to open is not "searched in Agentic SOC". No such source, no note."""
+    if not any(i.code == "python_match" for i in issues):
+        return issues
+    read: list[Prepared] = []
+    for p in prepared:
+        if p.target.mode != "ring" or p.error is not None or p.ctx is None:
+            continue
+        compiled = p.compiled if p.compiled is not None else fg.compile_dsl(parsed.ast, p.ctx)
+        if not compiled.matches_nothing:
+            read.append(p)
+    out = [i for i in issues if i.code != "python_match"]
+    if read:
+        out.append(fg.make_issue("python_match", 0, 0, names=fg.names_text([p.target.source_name for p in read]),
+                                 source_ids=[p.target.source_id for p in read]))
+    return out
 
 
 async def open_all(
@@ -633,10 +661,16 @@ def _cut(text: str, limit: int) -> str:
 def compact_row(
     ev: Any, *, source_id: str, source_name: str, scale_max: float, columns: Sequence[str] = (),
     match: EntityMatch | None = None, entity_fields: Any = None, feed_labels: Mapping[str, str] | None = None,
-    native: bool = True,
+    native: bool = True, rule_field: str | None = None,
 ) -> dict[str, Any]:
     """The explorer row of one event, made after every filter ran (never with ``_raw``).
-    Absent values are left out rather than written as null."""
+    Absent values are left out rather than written as null.
+
+    ``rule_kind`` says where ``rule`` came from: ``name`` (the event's own rule name),
+    ``module`` (a native source whose rule field is the default ``event.module``, so the
+    value names the module that logged the event, not a detection rule) or ``field``
+    (the source's own rule field). The Console draws a ``module`` value on an events
+    row as no rule."""
     doc = getattr(ev, "source", None) or {}
     ts_ms = int(getattr(ev, "timestamp_millis", 0) or 0)
     row: dict[str, Any] = {"id": str(ev.id)}
@@ -656,10 +690,14 @@ def compact_row(
     if severity is not None:
         row["severity"] = severity
     # The rule name first (a detection's own name), else the rule field's value.
-    for key, value in (("rule", getattr(ev, "rule_name", None) or getattr(ev, "rule", None)),
+    rule_name = getattr(ev, "rule_name", None)
+    for key, value in (("rule", rule_name or getattr(ev, "rule", None)),
                        ("source_ip", getattr(ev, "ip", None)), ("dest_ip", _first_text(doc, "destination.ip"))):
         if value not in (None, ""):
             row[key] = str(value)
+    if "rule" in row:
+        row["rule_kind"] = ("name" if rule_name not in (None, "")
+                            else "module" if native and rule_field == DEFAULT_RULE_FIELD else "field")
     port = _scalars(_dotted(doc, "destination.port"))
     if port:
         row["dest_port"] = port[0] if isinstance(port[0], (int, float)) else str(port[0])
@@ -690,6 +728,15 @@ def compact_row(
         if out:
             row["fields"] = out
     return row
+
+
+#: The rule field a source reads when its mapping names none (``Preferences.rule_field``).
+DEFAULT_RULE_FIELD = "event.module"
+
+
+def _rule_field(p: Prepared) -> str | None:
+    value = getattr(p.prefs, "rule_field", None)
+    return value if isinstance(value, str) else None
 
 
 def source_includes(prefs: Any, columns: Sequence[str], match: EntityMatch | None, conn: Any) -> list[str]:
@@ -1016,7 +1063,7 @@ async def search(
         rows.append(compact_row(
             ev, source_id=p.target.source_id, source_name=p.target.source_name, scale_max=p.target.scale_max,
             columns=columns, match=request.entity, entity_fields=_entity_fields_for_row(p, request.entity),
-            feed_labels=p.feed_labels, native=p.target.mode == "native"))
+            feed_labels=p.feed_labels, native=p.target.mode == "native", rule_field=_rule_field(p)))
         contributed.setdefault(p.target.source_id, []).append((ts, ev.event_key()))
     for sid, read in source_reads.items():
         mine = contributed.get(sid, [])
@@ -1725,7 +1772,7 @@ async def context(
 
     def row(ev: Any) -> dict[str, Any]:
         return compact_row(ev, source_id=sid, source_name=name, scale_max=p.target.scale_max, match=match_none,
-                           feed_labels=p.feed_labels, native=p.target.mode == "native")
+                           feed_labels=p.feed_labels, native=p.target.mode == "native", rule_field=_rule_field(p))
 
     if p.target.mode == "ring":
         held = p.held_all or []

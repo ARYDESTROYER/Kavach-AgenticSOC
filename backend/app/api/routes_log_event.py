@@ -36,8 +36,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from ..audit.context import audit_context
 from ..audit.views import ViewRecorder
 from ..connectors.registry import get_registry
-from ..constants import ActionType
+from ..constants import DEFAULT_SEVERITY_SCALE_MAX, ActionType
 from ..engine.log_rows import BUFFER_FILTER_SCAN, log_row, open_pull_connector, source_can_browse
+from ..engine.severity_levels import scale_max_for_source
 from ..models import AuditTarget, LogEventView, RawEvent, make_cursor_event_key
 from ..state import AppState
 from .deps import current_username, get_state, require_permission
@@ -143,11 +144,11 @@ async def _read_connector(conn: Any, prefs: Any, event_id: str, index: str | Non
 
 
 def _view(source_id: str, name: str, event_id: str, index: str | None, ev: RawEvent | None,
-          reason: str | None = None) -> LogEventView:
+          reason: str | None = None, scale_max: float = DEFAULT_SEVERITY_SCALE_MAX) -> LogEventView:
     if ev is None:
         return LogEventView(source_id=source_id, source_name=name, id=event_id, index=index, available=False,
                             reason=reason or "not_found")
-    row = log_row(ev)
+    row = log_row(ev, scale_max=scale_max)
     raw = row.pop("_raw", {}) or {}
     row["source_id"], row["source_name"] = source_id, name
     return LogEventView(source_id=source_id, source_name=name, id=event_id, index=ev.index or index,
@@ -188,12 +189,14 @@ async def _tenant_event(state: AppState, source_id: str, event_id: str, index: s
         raise _not_found()
     name = src.display_name or src.id
     registry = get_registry()
-    if not src.enabled or not source_can_browse(registry, src) or registry.get(src.source_type) is None:
+    # A turned-off source stays readable here, as its Browse is (Round 19, EVT RC-06).
+    if not source_can_browse(registry, src) or registry.get(src.source_type) is None:
         raise _not_found()
+    scale = scale_max_for_source(src)
     if registry.is_receiver(src.source_type):
         ring = state.ingest_service.recent_events_for_source(src.id, BUFFER_FILTER_SCAN)
         ev = _pick(list(ring), event_id, index)
-        return _view(source_id, name, event_id, index, ev, None if ev is not None else "aged_out")
+        return _view(source_id, name, event_id, index, ev, None if ev is not None else "aged_out", scale)
 
     async def read() -> RawEvent | None:
         async with open_pull_connector(src, state.es_client_for_source) as conn:
@@ -203,8 +206,8 @@ async def _tenant_event(state: AppState, source_id: str, event_id: str, index: s
         ev = await asyncio.wait_for(read(), timeout=READ_TIMEOUT_S)
     except Exception as exc:  # noqa: BLE001 (a failed or slow source is reported, not raised)
         logger.info("log event read failed on %s: %s", source_id, exc)
-        return _view(source_id, name, event_id, index, None, "source_unavailable")
-    return _view(source_id, name, event_id, index, ev)
+        return _view(source_id, name, event_id, index, None, "source_unavailable", scale)
+    return _view(source_id, name, event_id, index, ev, scale_max=scale)
 
 
 @router.get("/logs/event", response_model=LogEventView)
