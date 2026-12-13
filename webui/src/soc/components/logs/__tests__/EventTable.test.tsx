@@ -126,6 +126,23 @@ describe('EventTable', () => {
     expect(screen.getByText(/^Row 2 of 2: \d\d:\d\d:09 on 12 Dec 2026, /)).toBeInTheDocument();
   });
 
+  it('never cuts the zone out of the time header: a zone with minutes wraps instead (CON-5)', () => {
+    // A viewer in Asia/Kolkata (UTC+5:30) with the Appearance zone left at Local.
+    const offset = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-330);
+    try {
+      show();
+      const head = screen.getAllByRole('columnheader')[0];
+      expect(head).toHaveTextContent('Time (UTC+5:30)');
+      const label = head.querySelector('span');
+      expect(label?.className).not.toMatch(/\btruncate\b/);
+      expect(head.className).not.toMatch(/\bwhitespace-nowrap\b/);
+      // The other headers still keep to one line.
+      expect(screen.getAllByRole('columnheader')[1].querySelector('span')?.className).toMatch(/\btruncate\b/);
+    } finally {
+      offset.mockRestore();
+    }
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = show({ onOpenEvent: vi.fn() });
     expect(await axe(container)).toHaveNoViolations();

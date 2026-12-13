@@ -36,8 +36,9 @@ export type EventColumnId =
 
 /**
  * Logs' default columns: 104 + 132 + 112 + 152 + 112 + at least 220 = 832px. The time column
- * is 16px wider than the spec's 88 so its header names a zone with an offset whole
- * ("Time (UTC+5:30)"), and the level column 16px wider than its 96 so "Critical" and the
+ * is 16px wider than the spec's 88 so its header names a whole-hour zone on one line
+ * ("Time (UTC+11)"); a zone with minutes ("Time (UTC+5:30)") wraps its zone onto a second
+ * header line, never cut. The level column is 16px wider than its 96 so "Critical" and the
  * alert bell fit whole.
  */
 export const DEFAULT_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'source', 'level', 'rule', 'host', 'message'];

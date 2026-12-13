@@ -668,11 +668,19 @@ export function EventTable({
         </colgroup>
         <TableHeader>
           <TableRow className="hover:bg-transparent" aria-rowindex={1}>
-            {defs.map((def) => (
-              <TableHead key={def.id} density="compact" scope="col" className={cn('whitespace-nowrap px-3', def.id === 'time' && 'pl-4 pr-1')}>
-                <span className="block truncate">{def.header(ctx)}</span>
-              </TableHead>
-            ))}
+            {defs.map((def) =>
+              def.id === 'time' ? (
+                // The time header names the zone and is never cut: a zone with minutes
+                // ("Time (UTC+5:30)") wraps its zone onto a second line (CON-5).
+                <TableHead key={def.id} density="compact" scope="col" className="whitespace-normal py-0.5 pl-4 pr-1" data-time-header="">
+                  <span className="block leading-tight">{def.header(ctx)}</span>
+                </TableHead>
+              ) : (
+                <TableHead key={def.id} density="compact" scope="col" className="whitespace-nowrap px-3">
+                  <span className="block truncate">{def.header(ctx)}</span>
+                </TableHead>
+              ),
+            )}
           </TableRow>
         </TableHeader>
         <TableBody ref={bodyRef} onKeyDown={onKeyDown}>
