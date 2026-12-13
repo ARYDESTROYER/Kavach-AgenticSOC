@@ -177,7 +177,7 @@ export type SemanticKey = SeverityKey | StatusKey | VerdictKey;
 export const SEMANTIC_KEYS: readonly SemanticKey[] = Array.from(
   new Set<SemanticKey>([...SEVERITY_KEYS, ...STATUS_KEYS, ...VERDICT_KEYS]),
 );
-/** A case's stored lifecycle value (the StatusBadge renders all of them). */
+/** A case's stored lifecycle value (CaseStatus renders all of them). */
 export const CASE_STATUS_KEYS = [
   'new',
   'open',
