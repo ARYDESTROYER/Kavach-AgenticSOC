@@ -428,7 +428,7 @@ def _parse_instant(value: Any) -> datetime | None:
 
 
 def counters_coverage_start(counters: Any) -> datetime | None:
-    """When the durable alert counters start covering: the store's retention-bounded
+    """When the durable record counters start covering: the store's retention-bounded
     ``coverage_start``, else (a reader that predates it) the first observation."""
     if not isinstance(counters, dict):
         return None
@@ -944,7 +944,7 @@ class SocMetricsTool(ChatTool):
             # The counters began (or retention now begins) inside the series: earlier
             # periods are null (not measured), and the period it cuts counts from it.
             observation["alerts_from"] = alert_series.coverage_start.isoformat()
-            observation["alerts_note"] = (f"alerts are counted from {alerts_from}; earlier periods were not "
+            observation["alerts_note"] = (f"records are counted from {alerts_from}; earlier periods were not "
                                           "measured (null, not zero)")
             index = alert_series.partial_index
             buckets_obs = observation.get("buckets")
@@ -1278,15 +1278,15 @@ class SocMetricsTool(ChatTool):
         if alerts_unmeasured:
             withheld = "records not measured in this window"
         elif alerts_partial:
-            withheld = (f"alert counters start {alerts_from}" if alerts_from
-                        else "alert counters cover part of the window")
+            withheld = (f"record counters start {alerts_from}" if alerts_from
+                        else "record counters cover part of the window")
         elif page_note:
             withheld = "case counts are partial"
         if withheld and overall is not None:
             overall = None
         if alerts_unmeasured:
             caption = f"{mw.label} · records not measured" + (
-                f", alert counters start {alerts_from}" if alerts_from else "")
+                f", record counters start {alerts_from}" if alerts_from else "")
         else:
             caption = f"{mw.label} · records counted from {alerts_from}" if alerts_from else None
         artifacts = [
@@ -1320,7 +1320,7 @@ class SocMetricsTool(ChatTool):
             observation["alert_stages_not_measured"] = True
             observation["alert_stages_note"] = (
                 f"Records ingested and After clustering are not measured for {mw.label} (null, not zero): "
-                f"the alert counters start {alerts_from or 'after this window ends'}. Cases opened and "
+                f"the record counters start {alerts_from or 'after this window ends'}. Cases opened and "
                 f"Needs a human count every case in {mw.label}, so no reduction across them is given."
             )
         elif alerts_partial:
@@ -1346,14 +1346,14 @@ class SocMetricsTool(ChatTool):
         notes: list[str] = []
         if alerts_unmeasured:
             note = "records not measured in this window" + (
-                f" (alert counters start {alerts_from})" if alerts_from else "")
+                f" (record counters start {alerts_from})" if alerts_from else "")
             if load_ok:
                 note += ", so the overall reduction is not given"
-            summary += f"; alert counters start {alerts_from}" if alerts_from else ""
+            summary += f"; record counters start {alerts_from}" if alerts_from else ""
             notes.append(note)
         elif alerts_partial:
             span = f"only from {alerts_from}" if alerts_from else "only part of the window"
-            note = f"alert counters cover {span}"
+            note = f"record counters cover {span}"
             if load_ok:
                 note += ", so the overall reduction is not given"
             summary += f"; {note}"

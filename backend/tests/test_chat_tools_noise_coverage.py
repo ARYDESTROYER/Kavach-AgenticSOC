@@ -242,16 +242,19 @@ async def test_an_all_time_funnel_never_mixes_all_time_cases_with_newer_alerts()
     assert out.observation["reduction_pct"]["overall"] is None
     assert out.observation["counters"]["incomplete"] is True
     assert out.observation["counters"]["coverage_start"]
-    assert out.observation["overall_reduction_withheld"].startswith("alert counters start ")
+    assert out.observation["overall_reduction_withheld"].startswith("record counters start ")
     assert "different spans" in out.observation["alert_stages_note"]
     overall = _kpi(out, "overall_reduction")
-    assert overall["value"] is None and overall["context"].startswith("alert counters start ")
+    assert overall["value"] is None and overall["context"].startswith("record counters start ")
     # The case-only reduction (both halves from one population) is still given.
     assert _kpi(out, "human_reduction")["value"] is not None
     funnel = next(a for a in out.artifacts if a.kind == "funnel")
     assert "records counted from" in (funnel.window or "")
     assert "overall reduction is not given" in out.summary
-    assert "alert counters cover only from" in (out.coverage or "")
+    assert "record counters cover only from" in (out.coverage or "")
+    # Round 19 integration review BE-SEAM-11: the store counts every record, events included.
+    assert "alert counters" not in out.summary and "alert counters" not in (out.coverage or "")
+    assert "alert counters" not in out.observation["alert_stages_note"]
     assert out.summary.startswith("Noise funnel, all time")
     assert_artifacts_render(out)
 
@@ -263,7 +266,7 @@ async def test_a_six_month_funnel_with_partial_counters_withholds_the_overall_kp
     assert out.ok and out.observation["counters"]["incomplete"] is True
     assert out.observation["reduction_pct"]["overall"] is None
     assert _kpi(out, "overall_reduction")["value"] is None
-    assert "alert counters cover only from" in (out.coverage or "")
+    assert "record counters cover only from" in (out.coverage or "")
 
 
 async def test_a_window_the_counters_fully_cover_keeps_its_overall_reduction() -> None:
@@ -309,7 +312,10 @@ def _assert_alert_half_not_measured(out: Any) -> None:
     assert "count only from" not in out.observation["alert_stages_note"]
     assert out.observation["reduction_pct"]["overall"] is None
     assert "records not measured in this window" in out.summary
-    assert "0 alerts" not in out.summary and "alert counters cover only" not in out.summary
+    assert "0 alerts" not in out.summary and "record counters cover only" not in out.summary
+    assert "alert counters" not in out.summary and "alert counters" not in (out.coverage or "")
+    assert "alert counters" not in (funnel.window or "")
+    assert "alert counters" not in out.observation["alert_stages_note"]
     assert "records not measured in this window" in (out.coverage or "")
     assert_artifacts_render(out)
 
@@ -448,6 +454,8 @@ async def test_trend_buckets_before_the_counters_began_are_not_measured_never_ze
     assert alerts[-1] == 161 and all(v is None for v in alerts[:-1]), alerts
     assert out.observation["alerts_from"]
     assert "not measured" in out.observation["alerts_note"]
+    # Round 19 integration review BE-SEAM-11: the note the model reads names records, as the chart does.
+    assert out.observation["alerts_note"].startswith("records are counted from "), out.observation["alerts_note"]
     assert out.observation["buckets"][-1].get("alerts_from")
     chart = next(a for a in out.artifacts if a.title == "Records ingested over time")
     assert chart.data["series"][0]["values"] == alerts
@@ -548,7 +556,7 @@ def test_demo_noise_answer_leads_with_the_stages_when_the_reduction_is_withheld(
     partial = {**NOISE_OBS, "window": "all time",
                "reduction_pct": {"overall": None, "before_human": 91.0},
                "counters": {"available": True, "incomplete": True},
-               "overall_reduction_withheld": "alert counters start 11 Oct 2026 09:14"}
+               "overall_reduction_withheld": "record counters start 11 Oct 2026 09:14"}
     _header, body = final_of(plan_turn(prompt("Show the noise funnel",
                                               [call("soc_metrics", partial, artifacts=NOISE_ARTS)])))
     assert body.startswith("**Noise reduction** over all time: 500 records ingested"), body
