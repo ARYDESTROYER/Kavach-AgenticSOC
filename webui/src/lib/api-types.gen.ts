@@ -2739,6 +2739,7 @@ export interface paths {
         put?: never;
         /**
          * Test Connector
+         * @deprecated
          * @description Validate the connector instance currently shown in the source editor.
          *
          *     Draft config/secrets are request-scoped and never written to Preferences or the
@@ -6933,6 +6934,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/parse-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Preview
+         * @description A push receiver's parse of a pasted payload: never ingested, no ring, no counter,
+         *     no audit row (SPEC 4.5).
+         */
+        post: operations["parse_preview_api_sources_parse_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Source
+         * @description Run one check group of a saved source or a draft (SPEC 4.3, 4.7).
+         */
+        post: operations["test_source_api_sources_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}": {
         parameters: {
             query?: never;
@@ -7007,6 +7049,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/{source_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source Insights Route */
+        get: operations["source_insights_route_api_sources__source_id__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}/logs": {
         parameters: {
             query?: never;
@@ -7064,6 +7123,26 @@ export interface paths {
          *     (SPEC §3.6): audited before the credentials change, naming the fields only.
          */
         post: operations["set_source_secrets_api_sources__source_id__secrets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Test
+         * @description The source's last stored test report (SPEC 4.7).
+         */
+        get: operations["get_source_test_api_sources__source_id__test_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12702,6 +12781,19 @@ export interface components {
              */
             password: string;
         };
+        /** ReceiverParseRequest */
+        ReceiverParseRequest: {
+            /** Config */
+            config?: Record<string, never>;
+            /** Content Type */
+            content_type?: string | null;
+            /** Payload */
+            payload: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Type */
+            source_type?: string | null;
+        };
         /** RefreshBody */
         RefreshBody: {
             /**
@@ -16087,6 +16179,64 @@ export interface components {
          * @enum {string}
          */
         SourceSurface: "investigate" | "automated_scan" | "chat";
+        /** SourceTestOptions */
+        SourceTestOptions: {
+            /** Feed Id */
+            feed_id?: string | null;
+            /** Patterns */
+            patterns?: string[] | null;
+            /**
+             * Sample Size
+             * @default 5
+             * @enum {integer}
+             */
+            sample_size: 5 | 20 | 50;
+            /**
+             * Sample View
+             * @default read
+             * @enum {string}
+             */
+            sample_view: "read" | "excluded";
+            /**
+             * Scope Filters
+             * @default true
+             */
+            scope_filters: boolean;
+            /**
+             * Use Deployment
+             * @default false
+             */
+            use_deployment: boolean;
+            /**
+             * Window
+             * @default 24h
+             * @enum {string}
+             */
+            window: "15m" | "1h" | "24h" | "7d";
+        };
+        /** SourceTestRequest */
+        SourceTestRequest: {
+            /** Check */
+            check?: string | null;
+            /** Config */
+            config?: Record<string, never>;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "connection" | "identity" | "indices" | "data" | "preview" | "receiver";
+            options?: components["schemas"]["SourceTestOptions"];
+            /** Run Id */
+            run_id?: string | null;
+            /** Secrets */
+            secrets?: {
+                [key: string]: string | null;
+            };
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Type */
+            source_type?: string | null;
+        };
         /**
          * SourceUpsert
          * @description Add or update a configured log source (a connector instance).
@@ -16104,6 +16254,8 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
             /** Id */
             id: string;
             /** Ingest Mode */
@@ -16113,6 +16265,10 @@ export interface components {
              * @default false
              */
             is_primary: boolean;
+            /** Secrets */
+            secrets?: {
+                [key: string]: string | null;
+            } | null;
             /** Severity Scale Max */
             severity_scale_max?: number | null;
             /** Source Type */
@@ -27682,6 +27838,72 @@ export interface operations {
             };
         };
     };
+    parse_preview_api_sources_parse_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiverParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_source_api_sources_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_source_api_sources__source_id__delete: {
         parameters: {
             query?: never;
@@ -27779,6 +28001,37 @@ export interface operations {
             };
         };
     };
+    source_insights_route_api_sources__source_id__insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     source_logs_api_sources__source_id__logs_get: {
         parameters: {
             query?: {
@@ -27831,6 +28084,37 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_test_api_sources__source_id__test_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

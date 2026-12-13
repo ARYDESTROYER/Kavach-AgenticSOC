@@ -10217,6 +10217,61 @@
         "title": "ReauthBody",
         "type": "object"
       },
+      "ReceiverParseRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "title": "Config",
+            "type": "object"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "payload": {
+            "maxLength": 262144,
+            "title": "Payload",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_type": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Type"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "ReceiverParseRequest",
+        "type": "object"
+      },
       "RefreshBody": {
         "properties": {
           "refresh_token": {
@@ -17049,6 +17104,172 @@
         "title": "SourceSurface",
         "type": "string"
       },
+      "SourceTestOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feed Id"
+          },
+          "patterns": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[^\\s\"\\\\/?<>|#]{1,256}$",
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patterns"
+          },
+          "sample_size": {
+            "default": 5,
+            "enum": [
+              5,
+              20,
+              50
+            ],
+            "title": "Sample Size",
+            "type": "integer"
+          },
+          "sample_view": {
+            "default": "read",
+            "enum": [
+              "read",
+              "excluded"
+            ],
+            "title": "Sample View",
+            "type": "string"
+          },
+          "scope_filters": {
+            "default": true,
+            "title": "Scope Filters",
+            "type": "boolean"
+          },
+          "use_deployment": {
+            "default": false,
+            "title": "Use Deployment",
+            "type": "boolean"
+          },
+          "window": {
+            "default": "24h",
+            "enum": [
+              "15m",
+              "1h",
+              "24h",
+              "7d"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "title": "SourceTestOptions",
+        "type": "object"
+      },
+      "SourceTestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "pattern": "^(C(1[0-8]|[1-9]|2[123])|R[1-6])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check"
+          },
+          "config": {
+            "title": "Config",
+            "type": "object"
+          },
+          "group": {
+            "enum": [
+              "connection",
+              "identity",
+              "indices",
+              "data",
+              "preview",
+              "receiver"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/SourceTestOptions"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Secrets",
+            "type": "object"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_type": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Type"
+          }
+        },
+        "required": [
+          "group"
+        ],
+        "title": "SourceTestRequest",
+        "type": "object"
+      },
       "SourceUpsert": {
         "description": "Add or update a configured log source (a connector instance).",
         "properties": {
@@ -17065,6 +17286,17 @@
             "default": true,
             "title": "Enabled",
             "type": "boolean"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           },
           "id": {
             "title": "Id",
@@ -17085,6 +17317,27 @@
             "default": false,
             "title": "Is Primary",
             "type": "boolean"
+          },
+          "secrets": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secrets"
           },
           "severity_scale_max": {
             "anyOf": [
@@ -27243,6 +27496,7 @@
     },
     "/api/connectors/test": {
       "post": {
+        "deprecated": true,
         "description": "Validate the connector instance currently shown in the source editor.\n\nDraft config/secrets are request-scoped and never written to Preferences or the\nsecret tier. With an empty body, preserve the legacy primary-source test.",
         "operationId": "test_connector_api_connectors_test_post",
         "requestBody": {
@@ -35445,6 +35699,86 @@
         "summary": "Sources Health"
       }
     },
+    "/api/sources/parse-preview": {
+      "post": {
+        "description": "A push receiver's parse of a pasted payload: never ingested, no ring, no counter,\nno audit row (SPEC 4.5).",
+        "operationId": "parse_preview_api_sources_parse_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverParseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Parse Preview Api Sources Parse Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Preview"
+      }
+    },
+    "/api/sources/test": {
+      "post": {
+        "description": "Run one check group of a saved source or a draft (SPEC 4.3, 4.7).",
+        "operationId": "test_source_api_sources_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Test Source Api Sources Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Source"
+      }
+    },
     "/api/sources/{source_id}": {
       "delete": {
         "operationId": "delete_source_api_sources__source_id__delete",
@@ -35575,6 +35909,46 @@
           }
         },
         "summary": "Source Feeds"
+      }
+    },
+    "/api/sources/{source_id}/insights": {
+      "get": {
+        "operationId": "source_insights_route_api_sources__source_id__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Source Insights Route Api Sources  Source Id  Insights Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Insights Route"
       }
     },
     "/api/sources/{source_id}/logs": {
@@ -35736,6 +36110,47 @@
           }
         },
         "summary": "Set Source Secrets"
+      }
+    },
+    "/api/sources/{source_id}/test": {
+      "get": {
+        "description": "The source's last stored test report (SPEC 4.7).",
+        "operationId": "get_source_test_api_sources__source_id__test_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Source Test Api Sources  Source Id  Test Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source Test"
       }
     },
     "/api/standup": {

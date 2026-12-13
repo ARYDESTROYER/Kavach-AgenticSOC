@@ -881,6 +881,51 @@ export interface SourceHealthRow {
    * backend truth that replaces the pure-client 24h staleness guess.
    */
   silent?: boolean;
+  // --- Round 19 (SRC, sources SPEC 4.8) — additive; types for the wire in lib/types-sources.ts. //
+  /** The classifier's word for a failed poll (`dns`, `unauthorized`, `credential_lost`...). */
+  poll_error_kind?: string | null;
+  /** The fixed sentence the Console shows under Error (server-authored, plain text). */
+  status_reason?: string | null;
+  /** Error and warning findings: key too powerful, key lost, poll failed, not Elasticsearch,
+   * receiver retrying, window truncated, an Events feed that mostly holds alerts. */
+  findings?: { level: 'error' | 'warning'; code: string; sentence: string }[];
+  /** Secret NAMES whose values were lost at restart (never a value). */
+  secret_lost?: string[];
+  key_posture?: {
+    status: 'ok' | 'too_powerful' | 'unknown';
+    reasons: string[];
+    sentence: string;
+    checked_at?: string | null;
+    via: 'test' | 'check' | 'save';
+  } | null;
+  /** The last stored test (`stale` when the configuration changed since). */
+  last_test?: {
+    finished_at: string;
+    overall: 'ready' | 'warnings' | 'problems' | 'incomplete';
+    counts: Record<string, number>;
+    config_hash: string;
+    stale: boolean;
+    hosts_24h?: number | null;
+    hosts_quiet?: number | null;
+    actor?: string;
+    complete?: boolean;
+  } | null;
+  /** 16 hex over the non-secret configuration, compared with `last_test.config_hash`. */
+  config_hash?: string | null;
+  receiver?: {
+    state: 'not_started' | 'running' | 'listening' | 'retrying' | 'stopped' | 'route';
+    since?: string | null;
+    error?: string | null;
+    restarts: number;
+    bound?: string | null;
+    auth_failures: number;
+  } | null;
+  /** Events ingested in the last 24 hours (durable hourly counters; Demo: held events). */
+  events_24h?: number | null;
+  /** 24 hourly counts, oldest first. */
+  volume_24h?: number[] | null;
+  /** `held` on the Demo Elasticsearch row (events in the Demo copy, never ingested). */
+  volume_unit?: 'held' | 'ingested';
   /** `true` on the Demo-Mode overlay rows (never a real configured source). */
   demo?: boolean;
 }
@@ -913,6 +958,10 @@ export interface SourceCoverage {
   alerts_triaged_24h: number;
   /** Worst (largest) seconds-since-last-event across enabled sources (0 when none seen). */
   worst_last_event_seconds: number;
+  /** Round 19 (SRC): events ingested in the last 24 hours across enabled sources. */
+  events_24h?: number;
+  /** Round 19 (SRC): the same count as `alerts_triaged_24h`, named for what it counts. */
+  cases_opened_24h?: number;
 }
 
 /**
