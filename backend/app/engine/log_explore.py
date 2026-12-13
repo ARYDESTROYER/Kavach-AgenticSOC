@@ -195,8 +195,9 @@ class ExploreTarget:
 def explore_targets(state: Any, named: Sequence[str] = ()) -> list[ExploreTarget]:
     """The sources visible in the active view, as ``GET /api/logs`` lists them. A
     configured source that is turned off joins only when ``named`` holds its id or
-    name (a query that requires it with ``@source``, as a source's Browse sends), so
-    Browse keeps reading a turned-off source as the Round 18 source logs route did."""
+    name (a query that requires it with ``@source``, as a source's Events tab sends),
+    so the Events tab keeps reading a turned-off source as the Round 18 source logs
+    route did."""
     from ..connectors.registry import get_registry
 
     targets: list[ExploreTarget] = []
