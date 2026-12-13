@@ -107,11 +107,13 @@ in **Settings → Advanced → Event routing**; see
 - **A module is not a rule.** On an Elasticsearch source whose rule field is the default
   `event.module`, the case's value names the module that logged the events, not a detection
   rule. The case facts (`]`) then label it **Module** ("Logged by module nginx"), and the
-  allowlist action is not offered. A person who could use it sees a note instead: these
-  events carry no detection rule, so their clusters are not sent to an investigation from
-  here, and a module can be added to the allowlist in **Settings**. The server refuses the
-  same request (`409 rule_is_module`), because allowlisting a module would send every event
-  cluster of that module, from every source, to an investigation. **Suppress similar** still
+  allowlist action is not offered. A person who could use it sees a note instead: "These
+  events carry no detection rule: their rule value names the module that logged them, so
+  their clusters are not sent to an investigation from here. A module can be added to the
+  allowlist in Settings." The server refuses the same request (`409 rule_is_module`),
+  because allowlisting a module would send every event cluster of that module, from every
+  source, to an investigation. Until the case's triage read says whether its value is a
+  module, the allowlist action stays disabled. **Suppress similar** still
   works on one field and value, and its confirm and the drafted proposal name the module.
 - **Leave it.** Investigate, assign, acknowledge or close it as any other case. Once it has
   a verdict, an owner or a person's decision it moves to Active, and its SLA starts from

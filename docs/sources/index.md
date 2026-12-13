@@ -93,7 +93,8 @@ Demo runs.
 Editing a source reconciles its background receiver set. Rotating a pull credential
 rebuilds that source's query client for the next operation. A key belongs to its own
 address: a source with its own URL never borrows the deployment's key, and changing its
-address, with or without its type, asks for the key for the new address.
+address, with or without its type, asks for the key for the new address; a type change at
+the same address does not.
 
 Deleting a source removes its runtime secret values, its stored test report and stops
 its receiver. It does not delete events from the upstream system. Review reset and

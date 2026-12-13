@@ -423,21 +423,24 @@ when Demo Mode starts.
 ### The Demo Elasticsearch source's test ends with warnings
 
 On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come
-from its seeded data and its two feeds, not from a fault:
+from its seeded data, not from a fault:
 
-- **C6**: both feeds match the alerts indices (the event logs pattern `logs-demo-ecs-*`
-  covers `logs-demo-ecs-alerts-*`) by design; the more specific **Detections** feed reads
-  them.
-- **C8**: the newest event in the Detections feed (`logs-demo-ecs-alerts-*`) is about 20
-  hours old.
-- **C10**: the Detections feed's last 24 hours hold less than its usual 24 hours.
-- **C13**: `user.name` is set on about two thirds of the events in the **ECS event logs**
-  feed.
-- **C18** and **C22**, depending on when Demo mode started: some samples have no user, and
-  hosts that reported earlier in the week have sent nothing for 24 hours.
+- **C6** says "Feeds 'Detections' and 'ECS event logs' both match
+  'logs-demo-ecs-alerts-<date>'. The more specific feed reads it." The ECS event logs
+  pattern `logs-demo-ecs-*` always covers the alerts indices, which the Detections feed
+  reads.
+- **C8** says the newest event in `logs-demo-ecs-alerts-*` is about 20 hours old.
+- **C10**, when it fires, says "The 'Detections' feed's last 24 hours hold N% of its usual
+  24 hours (M)."
+- **C13** says "'user.name' is set on N% of events in 'ECS event logs'.", about two thirds
+  (63 to 66%, depending on the hour).
+- **C18**, when it fires, says "N of M samples have no user. They correlate by host."
+- **C22** says "N hosts that reported in the last 7 days have sent nothing for 24 hours:
+  ...".
 
-The source's last day is also quieter than the days before it, so its **Overview** volume
-chart reads below the usual band for the last 24 hours.
+C18 and C22 depend on when Demo mode started. The source's last day is also quieter than
+the days before it, so its **Overview** volume chart reads below the usual band for the
+last 24 hours.
 
 **Required change:** none; these are the seeded Demo's expected results.
 
@@ -593,15 +596,39 @@ queue.
 
 **Required change:** none.
 
-### Chat and dashboard charts still count open Event activity as open
+### Some open case lists and figures still count open Event activity
 
-Chat's `case_stats` open figures (the open status group and `open_now`) and a dashboard
-case breakdown chart over the open cases, among them the SOC operations board's chart by
-status beside its strip's **Open now**, still count open Event activity. They can read
-higher than **Open now** and the Case Manager's **Active** scope by the open Event activity
-count; every other open-case figure leaves it out.
+Every open-case count that stands for open work leaves open Event activity out, as the Case
+Manager's **Active** scope does. A few lists and figures still count it:
 
-**Required change:** none; the Case Manager's **Event activity** scope shows that count.
+- Chat's case search with the open filter lists and counts open Event activity, as the
+  Cases list does without its **Active** filter, and a chat breakdown by open and closed
+  cases counts it in the open row. Chat's case counts with the open filter, its **Open
+  now** and its posture answer leave it out.
+- Asked for the open Event activity count itself, chat's case counts with the open filter
+  count every open case, open Event activity included, and chat is told that this count
+  minus the open Event activity is the Active scope.
+- The open-case column of `GET /api/metrics/breakdown` (`open_now`) counts open Event
+  activity unless the request sends `activity=exclude`. The Console sends it for a
+  dashboard chart over the open cases, but not for the **Top detection rules** table, whose
+  **Open now** column counts it. The rule sheet's **Still open** (`GET /api/rules/summary`)
+  counts it too.
+
+**Required change:** none; the Case Manager's **Event activity** scope shows the open Event
+activity count.
+
+### The rule sheet says records when it cannot tell alerts from events
+
+The rule sheet words a rule's count as records when its records' kind is not declared or
+not known: a source without feeds (one data view, such as an attached `all-logs-*` index),
+a feed or push source without a declared role, or a source whose feeds include both alerts
+and events when the sheet did not read every match (it reads at most 200 per source). A
+rule with more than 200 matches on a source that has both an Alerts and an Events feed
+therefore reads records even when every match is an event.
+
+**Required change:** none. Declaring each feed's role (Alerts or Events) on the source names
+the records of a source or feed that declares none; a source with both alert and event
+feeds and more than 200 matches still reads records.
 
 ### A module is decided for the whole source
 

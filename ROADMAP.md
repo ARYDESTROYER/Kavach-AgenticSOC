@@ -823,12 +823,13 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   action).
 - ☐ **Events routing** (EVR): an estimate in the events share so runs in progress cannot
   overshoot it (S); batched baseline writes (S); per-feed routing overrides (M); a compact row
-  projection for the case list (S); chat's `case_stats` open figures and the dashboards' open
-  case breakdown charts leaving open Event activity out, as every other open figure does
-  since the integration review (S); the module decision carried on the case (rule
-  provenance), so a feed's own rule field is seen (S). The Overview **Open cases** number
-  without Event activity is done (the integration review). Entity activity records and
-  candidate expiry are ACT-01 and ACT-02 above.
+  projection for the case list (S); chat's open case search and status-group breakdown, the
+  **Top detection rules** table's **Open now** and the rule sheet's **Still open** leaving
+  open Event activity out, as the other open figures do (S); the module decision carried on
+  the case (rule provenance), so a feed's own rule field is seen (S). The Overview **Open
+  cases** number without Event activity is done (the integration review), and so are chat's
+  `case_stats` open figures and the dashboards' open case breakdown charts (its leftovers).
+  Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
 - ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); rows with less
   markup if the 2,000-row scroll check fails on a quiet machine (S); a windowed phone list
   (S); `rule_kind` on case event rows read from the log store (S).
@@ -861,12 +862,12 @@ explicit authorization.
   the AI budget so alerts keep the rest.
   The Logs explorer searches every source with one query language (HUNT-04) through one
   event table and one event sheet. Each source has a page and a Test connection of 21
-  checks (receiver checks for push sources), and one resolver sends each key only to its
-  own address. An integration review of the merged tree found 42 problems, all fixed in five
-  groups with five more items (47): the key-address rule on every path, Event activity out of
-  the open figures and the lifecycle clocks, module values never allowlisted as rules, Logs
-  search on push sources, the source Events tab on the one event table, Demo data and time
-  zones. Runbook trials gain an always-present control, Move back to trial, telemetry
+  checks (receiver checks for push sources), and one resolver sends each saved key only to
+  its own address. An integration review of the merged tree found 42 problems, all fixed in
+  five groups with five more items (47): the key-address rule on every path, Event activity
+  out of the open figures and the lifecycle clocks, module values never allowlisted as rules,
+  Logs search on push sources, the source Events tab on the one event table, Demo data and
+  time zones. Runbook trials gain an always-present control, Move back to trial, telemetry
   in six sections, a Trials panel and a Performance view. The UI foundations and the sweep
   bring `@/lib/time`, table density and time zone, one range picker, `CaseStatus`,
   `SeverityWord` and measured smoothness. `decide()`, `engine/risk.py` and

@@ -124,11 +124,12 @@ In a case:
 5. **Threat context**, a section of the Evidence tab (formerly its own tab), adds
    enrichment, ATT&CK, related-case context, and **How this case was clustered**. That read-only diagram uses persisted facts to show Input alerts →
    Correlation cluster → Opened case (Input events for a case built from feeds declared as
-   Events, Input records for one built from both kinds). Focus or hover a node to inspect
-   contributing source counts, grouping, threshold/window, status, verdict, and related
-   links. Alert references are bounded one-way hashes; raw source identifiers and payloads
-   are not returned. Older cases may show limited or no cluster metadata rather than
-   a reconstructed story.
+   Events, Input records for one built from both kinds). For a case that keeps only its
+   newest 1,000 references, the diagram counts every member and says how many it lists.
+   Focus or hover a node to inspect contributing source counts, grouping, threshold/window,
+   status, verdict, and related links. Alert references are bounded one-way hashes; raw
+   source identifiers and payloads are not returned. Older cases may show limited or no
+   cluster metadata rather than a reconstructed story.
 
 Investigation inputs are projected from the **latest investigation run** only. The
 runbook appears as an input only when the investigator actually received its guidance;

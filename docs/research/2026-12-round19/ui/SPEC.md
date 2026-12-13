@@ -216,11 +216,14 @@ Four items, `created_at` at now minus 1 day 3 h, 2 h 10 min, 26 min and 4 min (b
   `tests/test_demo*` and re-pins in the same change if one counts it).
 
 **As built after the Round 19 integration review (DEMO-7).** The table above is the plan. Every item now says what the
-seed holds, and only what the product sends is shown:
+seed holds, and the Demo inbox follows what the product sends:
 
 - The assignment goes only to the account that owns the open case it names, titled "{case_number} was assigned to
-  you" and dated when the owner took the case (the instant its Team activity row records). Nobody is told about a
-  teammate's assignment. The seeded cases are owned by the Demo teammates, so the stock Demo has no assignment item.
+  you" and dated when the owner took the case (the instant its Team activity row records). It follows the meaning of
+  the Inbox's Assignments category ("A case was assigned to you"); a live case assignment writes no Inbox item (the
+  product writes that category when an AI run replaces a close and for an auto-close review disagreement). Nobody is
+  told about a teammate's assignment. The seeded cases are owned by the Demo teammates, so the stock Demo has no
+  assignment item.
 - The mention is a real message on the case's thread by a teammate (the case's owner, else one the seed chooses),
   mentioning the accounts it is sent to and never its own author, titled "{author} mentioned you on
   {case_number}", with `ref` carrying `message_id`. Its words ask about the host only on a host case. The seed writes
