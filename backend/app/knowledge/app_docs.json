@@ -4840,7 +4840,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "review-and-publishing",
    "heading": "Review and publishing",
-   "text": "In **Intelligence → Runbooks**, a runbook moves through four states: **Draft**,\n**In review**, **Published** and **Retired**.\n\n- Editing a published runbook creates a draft; the published version stays live until the\n  draft is published. Cases already working through a version keep that version, and the\n  editor says how many (\"3 open cases stay on v4\").\n- **Send for review** asks someone with `runbooks:publish` to look at it. They can publish it\n  or send it back to draft with a reason. A publisher may also publish a draft directly.\n- **Publish** makes that exact version live: it is bound to the version and its contents as\n  you reviewed them, so a change made in the meantime is refused and you reload first.\n- When separate approval is on (**The publisher must differ from the author** in\n  **Settings → Integrations → Runbooks → Publishing and review**,\n  `runbooks.require_distinct_approver`), nobody who wrote or edited a version can publish\n  it; another person with publish rights must.\n- **Retire** stops a runbook matching new cases. Runs that used it keep working and stay\n  readable. A draft that was never published can be discarded; published history is never\n  deleted.\n- Each runbook has a review cadence (180 days by default). The library shows when a review\n  is due, and **Mark reviewed** records the review without making a new version.",
+   "text": "In **Intelligence → Runbooks**, a runbook moves through five states: **Draft**,\n**In review**, **In trial**, **Published** and **Retired**.\n\nDraft, then In review, then In trial, then Published; Move back to trial takes a published version's text back into trial.\nA trial is optional unless **Require a trial before publishing** is on; see Trials.",
    "console": [
     "page:runbooks",
     "settings:runbooks.runbooks-publishing"
@@ -4848,6 +4848,17 @@
   },
   {
    "id": "intelligence/runbooks#review-and-publishing:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "review-and-publishing",
+   "heading": "Review and publishing",
+   "text": "- Editing a published runbook creates a draft; the published version stays live until the\n  draft is published. Cases already working through a version keep that version, and the\n  editor says how many (\"3 open cases stay on v4\").\n- **Send for review** asks someone with `runbooks:publish` to look at it. They can publish it\n  or send it back to draft with a reason. A publisher may also publish a draft directly.\n- **Publish** makes that exact version live: it is bound to the version and its contents as\n  you reviewed them, so a change made in the meantime is refused and you reload first.\n- When separate approval is on (**The publisher must differ from the author** in\n  **Settings → Integrations → Runbooks → Publishing and review**,\n  `runbooks.require_distinct_approver`), nobody who wrote or edited a version can publish\n  it; another person with publish rights must.\n- **Retire** stops a runbook matching new cases. Runs that used it keep working and stay\n  readable. A draft that was never published can be discarded; published history is never\n  deleted.\n- Each runbook has a review cadence (180 days by default). The library shows when a review\n  is due, and **Mark reviewed** records the review without making a new version.",
+   "console": [
+    "page:runbooks",
+    "settings:runbooks.runbooks-publishing"
+   ]
+  },
+  {
+   "id": "intelligence/runbooks#review-and-publishing:2",
    "page": "intelligence/runbooks.md",
    "anchor": "review-and-publishing",
    "heading": "Review and publishing",
@@ -4870,7 +4881,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "trials",
    "heading": "Trials",
-   "text": "A trial measures what a new version would change before you publish it. It runs the\nversion's guidance in a separate investigation beside the normal one, on a sample of the\nnew cases it would guide once published, and compares what Agentic SOC would do with each.\nIt never changes a case, a verdict or what Agentic SOC decides, and it measures the AI\ninvestigation only: the steps people follow are measured after you publish. A version goes\nfrom **In trial** to **Published**; a trial never publishes anything by itself.",
+   "text": "A trial measures what a new version would change before you publish it. It runs the\nversion's guidance in a separate investigation beside the normal one, on a sample of the\nnew cases it would guide once published, and compares what Agentic SOC would do with each.\nIt never changes a case, a verdict or what Agentic SOC decides, and it measures the AI\ninvestigation only: the steps people follow are measured after you publish, in\nPerformance. A trial never publishes anything by itself. The path with a trial:\n\nDraft, then In review, then In trial, then Published; Move back to trial takes a published version's text back into trial.",
    "console": []
   },
   {
@@ -4878,7 +4889,15 @@
    "page": "intelligence/runbooks.md",
    "anchor": "starting-a-trial",
    "heading": "Starting a trial",
-   "text": "- **Start trial** (`runbooks:publish`) is in the editor header of a version in review, or\n  of a draft, which it sends for review first. A version the investigator would not be\n  given cannot start a trial, and the editor says why under the header before you click: a\n  fallback (**Applies when: always**), a runbook that applies only after the verdict (it\n  names a verdict or a case status), one that names techniques or tags but no rule, one\n  over the investigator guidance limit, or one with problems to fix. Built-ins are trialled\n  through a copy (**Duplicate to customise**).\n- The **Start trial** dialog shows how many of the last 30 days' cases the version would\n  have guided (\"At least\" when the read was capped), the limits that apply (cases per day,\n  the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which\n  no separate investigation starts), and two\n  settings for this trial: the **Target paired cases** (30 to 2,000, 100 by default) and the\n  **Minimum days** (1 to 90, 14 by default). While row-level data scope applies to you, it\n  counts no case and says \"Trial figures are hidden while row-level data scope is on.\"\n  instead.\n- Only first investigations of new cases are sampled, at most a set number a day, and no\n  separate investigation starts once the day's AI spend, the next call included, would reach\n  the budget headroom or the trials' own daily cap. A live run that did not reach its verdict\n  through the investigation (the kill switch, the time cap, a model failure or a budget\n  block) is never sampled. Its model calls appear on the **Runbook trial** line of the Cost\n  page and count inside the daily AI budget.\n- Cases the router closes on its benign shortcut never read a runbook, so the trial cannot\n  change them: they are counted, at no cost, and never take one of the trial's stored cases.",
+   "text": "- A publisher (`runbooks:publish`) always sees a trial control in the editor header, and\n  when it cannot be used, the line under the governance strip says why:\n  - On a draft or a version in review it is **Start trial**, which sends a draft for\n    review first. A version the investigator would not be given cannot start a trial, and\n    the line says why before you click: a fallback (**Applies when: always**), a runbook\n    that applies only after the verdict (it names a verdict or a case status), one that\n    names techniques or tags but no rule, one over the investigator guidance limit, one with\n    problems to fix, or one whose text is the same as the published version's. While the\n    editor holds unsaved changes it reads \"Save or discard your changes to start a trial.\"\n  - On a published runbook with nothing waiting it is **Trial a change**, which offers\n    three ways: **Trial an edit** (edit the steps, save a draft, then start its trial),\n    **Move back to trial** (see below) and **Trial an earlier version** (restore it as a\n    draft from **History**, then start its trial). A way that is not available stays in\n    the list with its reason.\n  - On a built-in, **Start trial** is not available and the line offers **Duplicate to\n    customise**: built-ins are trialled through a copy. On a retired runbook, restore it, or\n    restore a version as a draft, first.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#starting-a-trial:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "starting-a-trial",
+   "heading": "Starting a trial",
+   "text": "- Someone who can manage runbooks but not publish them reads \"A publisher can start a\n    trial of this version.\"\n- The library's row menu (**Actions for** a runbook) offers the same actions: **Open\n  trial**, **Start trial**, **Move back to trial** and **Stop trial**, as far as you may use\n  them.\n- The **Start trial** dialog shows how many of the last 30 days' cases the version would\n  have guided (\"At least\" when the read was capped), the limits that apply (cases per day,\n  the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which\n  no separate investigation starts), and two\n  settings for this trial: the **Target paired cases** (30 to 2,000, 100 by default) and the\n  **Minimum days** (1 to 90, 14 by default). It estimates how long the target takes at\n  the recent pace (never less than the minimum days) and, with `cost:view`, what it would\n  cost at the median cost of a normal investigation of those cases; when no recent case\n  matched it says so instead. While row-level data scope applies to you, it counts no case\n  and says \"Trial figures are hidden while row-level data scope is on.\" instead.\n- Only first investigations of new cases are sampled, at most a set number a day, and no\n  separate investigation starts once the day's AI spend, the next call included, would reach\n  the budget headroom or the trials' own daily cap. A live run that did not reach its verdict\n  through the investigation (the kill switch, the time cap, a model failure or a budget\n  block) is never sampled. Its model calls appear on the **Runbook trial** line of the Cost\n  page and count inside the daily AI budget.\n- Cases the router closes on its benign shortcut never read a runbook, so the trial cannot\n  change them: they are counted, at no cost, and never take one of the trial's stored cases.",
    "console": []
   },
   {
@@ -4886,7 +4905,39 @@
    "page": "intelligence/runbooks.md",
    "anchor": "while-a-trial-runs",
    "heading": "While a trial runs",
-   "text": "- The library shows the runbook as **In trial vN**, and **In trial** in the State filter\n  lists every runbook with a running trial. A published runbook with a trial of its next\n  version keeps **Published v2** with \"v3 in trial\" under it. The governance strip shows an\n  **In trial** stage with the paired cases so far and the reading.\n- Its version cannot be edited. **Stop trial and edit** (or **Stop trial** in **More**)\n  asks for a reason and returns it to In review. The stopped trial stays on the Trial view,\n  marked Stopped, until a new trial starts; it is then listed under **Earlier trials**. It is\n  in **History** from the moment it stops.\n- **Publish vN** opens a dialog with the reading. When it is **Not enough evidence yet** or\n  **Trial behind**, you give a reason (\"Why publish now\"), which the publish row records\n  with the trial's evidence. If a case was classified since the view was read and the\n  reading changed, the dialog asks for the reason then. A publisher under row-level data\n  scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the\n  trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.\n- The person who started the trial gets an Inbox notice when sampling stops, and one the\n  first time the trial would have closed a case people confirmed as a threat. Each follows\n  what that person could open now, checked as the Trial view checks them. When they could\n  not open it (row-level data scope applies, or the account is gone, disabled or without\n  the view's permissions), the first names no figure and does not invite a read of the\n  trial, and the second is not sent, because it would name the reading and a case they may not read. When that\n  cannot be checked right now, the notice waits for the next read of the trial.",
+   "text": "- The library shows the runbook as **In trial vN**, and **In trial** in the State filter\n  lists every runbook with a running trial. A published runbook with a trial of its next\n  version keeps **Published v2** with \"v3 in trial\" under it, and the State column adds the\n  reading, the paired cases and the day under it. The governance strip shows an **In trial**\n  stage with the paired cases so far and the reading; select it to open the Trial view,\n  which is also where the runbook opens while its trial runs (for people who can read\n  cases).\n- Its version cannot be edited. **Stop trial and edit** (or **Stop trial** in **More**)\n  asks for a reason and returns it to In review. The stopped trial stays on the Trial view,\n  marked Stopped, until a new trial starts; it is then listed under **Earlier trials**. It is\n  in **History** from the moment it stops.\n- **Publish vN** opens a dialog with the reading. When it is **Not enough evidence yet** or\n  **Trial behind**, you give a reason (\"Why publish now\"), which the publish row records\n  with the trial's evidence. If a case was classified since the view was read and the\n  reading changed, the dialog asks for the reason then. A publisher under row-level data\n  scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#while-a-trial-runs:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "while-a-trial-runs",
+   "heading": "While a trial runs",
+   "text": "trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.\n- The person who started the trial gets an Inbox notice when sampling stops, and one the\n  first time the trial would have closed a case people confirmed as a threat. Each follows\n  what that person could open now, checked as the Trial view checks them. When they could\n  not open it (row-level data scope applies, or the account is gone, disabled or without\n  the view's permissions), the first names no figure and does not invite a read of the\n  trial, and the second is not sent, because it would name the reading and a case they may not read. When that\n  cannot be checked right now, the notice waits for the next read of the trial.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#moving-a-published-version-back-to-trial:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "moving-a-published-version-back-to-trial",
+   "heading": "Moving a published version back to trial",
+   "text": "**Move back to trial** (`runbooks:publish`, in **Trial a change** and in **More**) takes the\nlive version out of use and trials its text against what new cases get meanwhile. Published\nversions never change, so the live version's text becomes the next version number, in\nreview and in trial: moving v2 back makes v3, a copy of v2's text. The dialog asks:\n\n- **What new cases get meanwhile**: **the previous published version**, which becomes live\n  again (named with when and by whom it was published; not offered when it cannot guide the\n  investigator, for example over the guidance limit), or **no version of this runbook**,\n  in which case another runbook, the fallback or no runbook applies, as for any case this\n  runbook does not match. With no version, people without permission to manage runbooks do\n  not see the runbook until a version is published again.\n- The trial's **Target paired cases** and **Minimum days**, with the same estimates as Start\n  trial.\n- A **reason**, which is required and recorded with the move.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#moving-a-published-version-back-to-trial:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "moving-a-published-version-back-to-trial",
+   "heading": "Moving a published version back to trial",
+   "text": "It says how many open cases stay on the live version: runs already working through it keep\nit, and are never offered the copy as a newer version. The move is audited, and the editor\nopens on the Trial view with a banner naming the version the copy came from and what new\ncases get meanwhile. When the version cannot be moved back (a working version exists, a\ntrial is already running, or the trial limit is reached), the item stays in the menu with the\nreason. If the trial cannot start after the library changed, the change is reverted in the\nsame request and the dialog says \"nothing changed\"; when the revert fails too, it says which\nversion is in review and what is live, so you can start its trial or publish it.\n\nAfter a move back:",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#moving-a-published-version-back-to-trial:2",
+   "page": "intelligence/runbooks.md",
+   "anchor": "moving-a-published-version-back-to-trial",
+   "heading": "Moving a published version back to trial",
+   "text": "- **Publish** the copy as usual; it replaces the version that is live meanwhile.\n- **Stop trial** leaves the copy in review and the meanwhile choice in place. Discarding the\n  copy afterwards, when no version is live, retires the withdrawn version so the runbook can\n  be restored rather than vanish from the lists.\n- **Retire** needs a live version: with no version meanwhile, it is disabled with \"Only a\n  published runbook can be retired.\"\n- **History** names the withdrawn version (\"Moved back to trial {day} by {who}\", with the\n  reason), the version made live again, and the copy (\"Copy of v2's text\"). Restoring the\n  live version's own text as a draft is allowed, but its trial is refused until you edit it.\n- The governance strip reads \"none, v2 moved back to trial on {day}\" instead of \"none yet\".",
    "console": []
   },
   {
@@ -4894,7 +4945,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "reading-a-trial",
    "heading": "Reading a trial",
-   "text": "The editor's **Trial** view (beside Edit and Preview, for people who can read cases) leads\nwith one word: **Trial ahead**, **No clear difference**, **Trial behind** or **Not enough\nevidence yet**, why, and the progress toward the target and the minimum days. A trial's\nfigures and sampled cases come from every case it sampled, so while row-level data scope\napplies to you the Trial view of a running trial reads \"Trial figures are hidden while\nrow-level data scope is on.\" instead, as the runbook figures do, and the library shows the\ntrial's version and stage without its reading. The reading is checked in this order:\n\n1. **Trial behind** at once when the trial would have closed a case the normal\n   investigation did not, and people confirmed it as a threat (the case is named), or when\n   the normal investigation made the right call significantly more often.\n2. **Not enough evidence yet** before 30 paired cases, before the minimum days, while more\n   than a fifth of the disagreements wait for a person's classification, or with fewer than\n   10 classified disagreements before the target.\n3. **Trial ahead** when the trial made the right call significantly more often.\n4. **No clear difference** otherwise.",
+   "text": "The editor's **Trial** view (beside Edit and Preview, for every operator runbook and people\nwho can read cases; it says \"This runbook has not been in a trial.\" until one runs) has six\nsections in a band that stays in view as you scroll: **Overview**, **Outcomes**,\n**Breakdowns**, **Over time**, **Sample and spend** and **Cases** (a select named Section on a\nphone). **Overview** leads with one word: **Trial ahead**, **No clear difference**, **Trial\nbehind** or **Not enough evidence yet**, why, and three progress meters (paired cases against\nthe target, days against the minimum, and classified disagreements against what a reading\nneeds), a projection of when the target is reached at the recent pace, and how many\nclassified disagreements each other reading would still need. A trial's\nfigures and sampled cases come from every case it sampled, so while row-level data scope\napplies to you the Trial view of a running trial reads \"Trial figures are hidden while\nrow-level data scope is on.\" instead, as the runbook figures do, and the library shows the\ntrial's version and stage without its reading. The reading is checked in this order:",
    "console": []
   },
   {
@@ -4902,7 +4953,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "reading-a-trial",
    "heading": "Reading a trial",
-   "text": "\"Significantly\" is an exact McNemar test on the classified disagreements, at 0.01 until the\ntrial reaches its target and 0.05 after, because a reading people look at every day is a\nseries of looks. These thresholds are fixed, not settings.\n\nBelow the reading:",
+   "text": "1. **Trial behind** at once when the trial would have closed a case the normal\n   investigation did not, and people confirmed it as a threat (the case is named), or when\n   the normal investigation made the right call significantly more often.\n2. **Not enough evidence yet** before 30 paired cases, before the minimum days, while more\n   than a fifth of the disagreements wait for a person's classification, or with fewer than\n   10 classified disagreements before the target.\n3. **Trial ahead** when the trial made the right call significantly more often.\n4. **No clear difference** otherwise.\n\n\"Significantly\" is an exact McNemar test on the classified disagreements, at 0.01 until the\ntrial reaches its target and 0.05 after, because a reading people look at every day is a\nseries of looks. These thresholds are fixed, not settings.\n\nBelow the reading:",
    "console": []
   },
   {
@@ -4910,7 +4961,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "reading-a-trial",
    "heading": "Reading a trial",
-   "text": "- **Comparison**: the same paired cases in two columns, the normal investigation and the\n  investigation with this version: would close automatically, would escalate, left for a\n  person, agreed with people, right calls, missed threats, the median cost per case (with\n  `cost:view`) and the median time to a verdict. Below 30 cases a share shows only its\n  counts (\"27 of 27\"); from 30 it adds the rate (\"30 of 31 · 96.8%\"), and its explanation\n  gives the 95% interval.\n- **Where they differ**: the disagreements, how many people have classified, how many wait\n  for a classification, the blind reviews asked, and the paired test, which reads **Nothing\n  to test yet**, **No significant difference yet** or **Significant difference** (one input\n  of the reading, never a reading of its own).\n- **People**: on the cases the normal investigation sent to a person, how people classified\n  them and how often each AI path matched their call, labelled **Comparison, not cause**:\n  people saw the case after the normal investigation, so this is not a randomised human arm.\n- **Compared with what the normal investigation had**: the same figures by the guidance the\n  normal investigation was given (no runbook, an earlier version of this runbook, or another\n  runbook), and **By rule**.\n- **Sampled cases**: each case with both answers and people's classification. While a",
+   "text": "- **Comparison**: the same paired cases in two columns, the normal investigation and the\n  investigation with this version: would close automatically, would escalate, left for a\n  person, agreed with people, right calls, missed threats, the median cost per case (with\n  `cost:view`) and the median time to a verdict. Below 30 cases a share shows only its\n  counts (\"27 of 27\"); from 30 it adds the rate (\"30 of 31 · 96.8%\"), and its explanation\n  gives the 95% interval.\n- **Where they differ**: the disagreements, how many people have classified, how many wait\n  for a classification, the blind reviews asked, and the paired test, which reads **Nothing\n  to test yet**, **No significant difference yet** or **Significant difference** (one input\n  of the reading, never a reading of its own).\n- **People**: on the cases the normal investigation sent to a person, how people classified\n  them and how often each AI path matched their call, labelled **Comparison, not cause**:\n  people saw the case after the normal investigation, so this is not a randomised human arm.\n- **Compared with what the normal investigation had**: the same figures by the guidance the\n  normal investigation was given (no runbook, an earlier version of this runbook, or another\n  runbook), and **By rule**.\n- **Sampled cases**: how many cases were sampled and paired, with **Open the sampled",
    "console": []
   },
   {
@@ -4918,7 +4969,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "reading-a-trial",
    "heading": "Reading a trial",
-   "text": "classification can still arrive (the case is open, or it was closed and a review of it is\n  pending), both answers read \"Hidden while the case is open or in review\" and the Review\n  column reads Hidden, for every viewer: nobody working or reviewing the case learns either\n  answer, or why it was picked, here. They show once the case is classified, or closed with\n  no review pending. While the review queue or a sampled case cannot be read, the case\n  stays hidden and counts as waiting, and the Trial view says it cannot be read right now\n  rather than show a reading built without it.\n- **Not in the comparison**: cases the router closed on its benign shortcut before any\n  runbook is read (the same by construction, counted at no cost), investigations that never\n  read the runbook or are still running, cases left out and why (among them a real\n  investigation Demo Mode paused), the Lookup dry run counts per lookup, and the spend so\n  far. Each lookup of the dry run is also written to the Audit log, without its results.\n- **Earlier trials** of this runbook, each with its paired cases and reading.",
+   "text": "cases**, which opens the **Cases** section. While a classification can still arrive (the\n  case is open, or it was closed and a review of it is pending), a case's answers are hidden\n  for every viewer: nobody working or reviewing the case learns either answer, or why it was\n  picked, here. They show once the case is classified, or closed with no review pending.\n  While the review queue or a sampled case cannot be read, the case stays hidden and counts\n  as waiting, and the Trial view says it cannot be read right now rather than show a reading\n  built without it.\n- **Not in the comparison**: cases the router closed on its benign shortcut before any\n  runbook is read (the same by construction, counted at no cost), investigations that never\n  read the runbook or are still running, cases left out and why (among them a real\n  investigation Demo Mode paused), the Lookup dry run counts per lookup, and the spend so\n  far. Each lookup of the dry run is also written to the Audit log, without its results.\n- **Earlier trials** of this runbook, each with its paired cases and reading.",
    "console": []
   },
   {
@@ -4926,7 +4977,39 @@
    "page": "intelligence/runbooks.md",
    "anchor": "reading-a-trial",
    "heading": "Reading a trial",
-   "text": "Every figure in the reading, the comparison, Where they differ, People, the two breakdown\ntables and \"Not in the comparison\" explains itself: hover for the sentence, or select it for\nthe inputs, the steps and **Copy calculation**. (The sampled cases table lists each case's\nrecorded answers and cost as they are.) A share's explanation names its measure and its column, for\nexample \"Would close automatically, normal investigation: 32 of 33 paired cases\".",
+   "text": "Every figure in every section explains itself: hover for the sentence, or select it for the\ninputs, the steps and **Copy calculation**. (The Cases list shows each case's recorded\nanswers and cost as they are.) A share's explanation names its measure and its column, for\nexample \"Would close automatically, normal investigation: 32 of 33 paired cases\".",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#reading-the-telemetry:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "reading-the-telemetry",
+   "heading": "Reading the telemetry",
+   "text": "The other five sections measure the trial in detail. They read the same cases as the\nOverview, refresh every minute while the page is open, and each chart has **Show as table**.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#reading-the-telemetry:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "reading-the-telemetry",
+   "heading": "Reading the telemetry",
+   "text": "- **Outcomes**: right calls and agreement with people, side by side with their intervals;\n  for the cases people classified, what each would do with the false positives and the\n  threats (would close, would not close, missed threats, extra work for people); how often\n  the verdicts and the decisions differed; the two agreement grids (on the action and on the\n  verdict), where a cell opens the matching cases; how the two compare on time to a verdict,\n  cost per case (with `cost:view`), confidence, risk score, model calls, tokens and tool\n  steps; and how often each was right at each confidence.\n- **Breakdowns**: the same paired cases by rule, severity, source, entity kind, match tier\n  and the guidance the normal investigation had, 25 rows at a time, where a row opens its\n  cases; **Step use** (whether the trial used the kind of tool each Lookup step names) and\n  **Lookups by step** (what the dry run of each lookup returned).\n- **Over time**: matched, sampled and paired cases per day, the paired test by day, and the\n  days the reading changed. Days are the operator's days, the ones the case caps count; the\n  spend cap counts the UTC day.\n- **Sample and spend**: the funnel from matched cases to classified disagreements, with the\n  reason each skipped case was not sampled; the limits in force; the spend so far, per paired\n  case and projected to the target, by model and by role (with `cost:view`); the blind\n  reviews; and how long people took to resolve the cases sent to them.\n- **Cases**: every sampled case, newest first, with filters (the day, rule, severity,\n  source, entity kind, match tier, guidance, people's classification, whether the two\n  disagreed, what each would do, the two verdicts, and whether it was left out), a sort, and\n  **Download CSV** (at most 2,000 cases). Selecting a case opens it beside the list with the\n  two investigations side by side: verdict, what each would do, status, confidence, risk\n  score, time, model calls, tokens, tool steps and tools by kind, cost with `cost:view`, and\n  the case's facts, with **Open case**.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#reading-the-telemetry:2",
+   "page": "intelligence/runbooks.md",
+   "anchor": "reading-the-telemetry",
+   "heading": "Reading the telemetry",
+   "text": "The blinding rules, in plain words:\n\n- A case's answers are hidden while a classification can still arrive: while it is open, or\n  closed with a review pending. Hidden means both answers, people's classification and\n  whether a review was asked, in the list, the side by side and the CSV. The day, rule,\n  severity, source, entity kind and match tier still show: they are not answers.\n- Every count, grid, chart and breakdown counts only the cases whose answers can be shown,\n  and says how many it leaves out (\"1 hidden while open or in review\"). Each breakdown has a\n  **Hidden** column, and its answer columns count only cases that are classified, or closed\n  with no review pending.\n- A filter on an answer cannot see a hidden case, so the Cases list says how many cases\n  matching the other filters it could not consider.\n- Without `cost:view` every cost is left out: the cost column and chart, the spend and its\n  projection.\n- Below 30 cases a share shows only its counts; from 30 it adds the rate and its interval.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#all-trials:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "all-trials",
+   "heading": "All trials",
+   "text": "The Runbooks library shows a **Trials** panel above the library for people who can read\ncases: every running trial and every trial ended in the last 90 days, newest first, with\nits runbook, version (and \"Moved back from Published\" for a trial of a withdrawn text), the\nstored reading or how it ended, the paired cases against the target, the days against the\nminimum, the spend (with `cost:view`) and who started it. Selecting a runbook opens it on its\nTrial view. **Agent effectiveness** links to this panel (**Open runbook trials**).",
    "console": []
   },
   {
@@ -4934,7 +5017,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "trial-settings",
    "heading": "Trial settings",
-   "text": "**Settings → Integrations → Runbooks → Trials** (`runbooks.trial`) holds the switch for all\ntrials (off pauses every running trial), the sample (automatic, or a fixed share of the\nmatching cases), cases per trial per day, separate investigations per day for all trials,\nthe daily trial spend cap, the share of the daily budget at which trials stop, how many\ntrials may run at once, the defaults a new trial starts with (target paired cases, minimum\ndays), the days after which a trial stops sampling, the Lookup dry run, the disagreement\nreviews and how many a day, and **Require a trial before publishing**. Trials need runbooks\nand **Guide the agent with the matching runbook** on. The sample, the cases per trial per day,\nthe target, the minimum days, the days after which sampling stops, the Lookup dry run and the\ndisagreement reviews are copied onto a trial when it starts, so a change to them applies to\nnew trials. The switch, the separate investigations per day, the spend cap, the budget share,\nthe reviews per day, the trials at once and **Require a trial before publishing** apply at\nonce. See Configuration.",
+   "text": "**Settings → Integrations → Runbooks → Trials** (`runbooks.trial`) groups its settings under\n**Each trial** and **All trials**. It holds the switch for all trials (off pauses every\nrunning trial), the sample (automatic, or a fixed share of the\nmatching cases), cases per trial per day, separate investigations per day for all trials,\nthe **Daily trial spend cap (UTC day)**, the share of the daily budget at which trials stop, how many\ntrials may run at once, the defaults a new trial starts with (target paired cases, minimum\ndays), the days after which a trial stops sampling, the Lookup dry run, the disagreement\nreviews and how many a day, and **Require a trial before publishing**. Trials need runbooks\nand **Guide the agent with the matching runbook** on. The sample, the cases per trial per day,\nthe target, the minimum days, the days after which sampling stops, the Lookup dry run and the\ndisagreement reviews are copied onto a trial when it starts, so a change to them applies to\nnew trials. The switch, the separate investigations per day, the spend cap, the budget share,\nthe reviews per day, the trials at once and **Require a trial before publishing** apply at\nonce. See Configuration.",
    "console": [
     "settings:runbooks.runbooks-trials"
    ]
@@ -4944,7 +5027,15 @@
    "page": "intelligence/runbooks.md",
    "anchor": "demo-mode",
    "heading": "Demo Mode",
-   "text": "A seeded Demo starts with one runbook in trial, **Scanner triage with the approved scanner\nlist** (a copy of the built-in Scanning and reconnaissance runbook), with about 30 paired\ncases over 18 days and a reading of Not enough evidence yet. Real trials are paused while\nDemo Mode is on, and Start trial and Stop trial are refused, as every runbook write is.",
+   "text": "A seeded Demo starts with one runbook in trial, **Scanner triage with the approved scanner\nlist** (a copy of the built-in Scanning and reconnaissance runbook), with about 30 paired\ncases over 18 days and a reading of Not enough evidence yet, and every section of its Trial\nview filled. Real trials are paused while Demo Mode is on. The trial controls, the chooser\nand the dialogs open with their previews so you can see what each would do, but Start\ntrial, Move back to trial and Stop trial are held back, as every runbook write is.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#performance:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "performance",
+   "heading": "Performance",
+   "text": "The editor's **Performance** view (for any runbook with a version that was ever published,\nbuilt-ins included; its figures need permission to read cases) measures how a runbook is used once\npublished, over the last 7, 30 or 90 days, this month or last month:\n\n- **Runs**: started, completed and abandoned, the median time to complete, and the time\n  within which nine in ten complete (from 10 completed runs), with the same by version.\n- **Steps** and **Phases**: the median minutes each step and each phase takes, in step\n  order, and how often a step was not applicable.\n- **How runs were attached**: by a rule match, the fallback, a person or a suggestion.\n- **Cases it guided**: the cases this runbook guided, how many the AI agent closed,\n  escalated or left for a person, people's confirmed outcomes, automatically closed cases\n  later confirmed a threat, how often the AI's verdict matched people's, and the median time\n  to resolve.\n- **With and without a completed run**: the median time to resolve of the guided cases\n  people handled, with and without a completed run, labelled **Comparison, not cause**.\n\nThe library adds **Completed** and **Median to complete** beside **Runs (30 days)**, both\nsortable, so runbooks can be compared. Every figure explains itself. While row-level data\nscope applies to you, the figures read \"Runbook figures are hidden while row-level data\nscope is on.\"",
    "console": []
   },
   {
