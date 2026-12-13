@@ -1368,7 +1368,7 @@
    "page": "analyst/overview.md",
    "anchor": "read-the-page-from-top-to-bottom",
    "heading": "Read the page from top to bottom",
-   "text": "   On very wide screens each row gains a narrower rail on the right: Human vs AI sits\n   above Latest cases beside the main column.\n4. **Inspect Noise Reduction.** Follow the horizontal ribbon from alerts ingested\n   through clustering and cases opened. Opened cases then split into\n   AI auto-cleared and escalated work; human closure is an overlapping analyst-owned\n   subset of escalated work, not newly created volume. The restored fan places those\n   operational views beside one another for scanability; the aligned labels carry the\n   authoritative relationship. Each stage\n   retains its count and percentage without decorative icon noise; those labels are\n   authoritative when the curves are visually compressed. Hover or focus a stage to\n   inspect severity detail. Selecting an outcome opens the matching selected-window\n   Cases cohort; earlier stages open the selected-window Cases context. Choose\n   **Full screen** for a near-fullscreen, horizontally scrollable view. Beneath the aggregate\n   flow, inspect a lazy bounded sample of newest case-forming paths from one-way alert\n   references through the persisted deterministic cluster and opened case to its current\n   or terminal outcome. Coverage, store-page, and sample notices identify every bound\n   instead of presenting partial data as complete.\n5. **Check response timing.** Look for changes in MTTD, MTTA, MTTR, or dwell, then\n   open **Deeper analytics**. It is one disclosure: **Efficiency and cost** (MTTA, MTTR,\n   Dwell, and LLM spend for the window) and **What's driving volume** (ingest coverage,\n   case volume, workload state, case outcomes, top signatures, and top entities). While\n   it is closed, its header summarizes what it holds, for example the timing figures,\n   spend, silent sources, and the top signature. Whether it is open is remembered for\n   your account, on every device. For opened-versus-resolved backlog growth, open\n   **Analytics → Metrics** and read **Closure vs arrival** on the Posture tab.",
+   "text": "   On very wide screens each row gains a narrower rail on the right: Human vs AI sits\n   above Latest cases beside the main column.\n4. **Inspect Noise Reduction.** Follow the horizontal ribbon from records ingested\n   through clustering and cases opened. Opened cases then split into\n   AI auto-cleared and escalated work; human closure is an overlapping analyst-owned\n   subset of escalated work, not newly created volume. The restored fan places those\n   operational views beside one another for scanability; the aligned labels carry the\n   authoritative relationship. Each stage\n   retains its count and percentage without decorative icon noise; those labels are\n   authoritative when the curves are visually compressed. Hover or focus a stage to\n   inspect severity detail. Selecting an outcome opens the matching selected-window\n   Cases cohort; earlier stages open the selected-window Cases context. Choose\n   **Full screen** for a near-fullscreen, horizontally scrollable view. Beneath the aggregate\n   flow, inspect a lazy bounded sample of newest case-forming paths from one-way alert\n   references through the persisted deterministic cluster and opened case to its current\n   or terminal outcome. Coverage, store-page, and sample notices identify every bound\n   instead of presenting partial data as complete.\n5. **Check response timing.** Look for changes in MTTD, MTTA, MTTR, or dwell, then\n   open **Deeper analytics**. It is one disclosure: **Efficiency and cost** (MTTA, MTTR,\n   Dwell, and LLM spend for the window) and **What's driving volume** (ingest coverage,\n   case volume, workload state, case outcomes, top signatures, and top entities). While\n   it is closed, its header summarizes what it holds, for example the timing figures,\n   spend, silent sources, and the top signature. Whether it is open is remembered for\n   your account, on every device. For opened-versus-resolved backlog growth, open\n   **Analytics → Metrics** and read **Closure vs arrival** on the Posture tab.",
    "console": [
     "page:metrics"
    ]
@@ -1523,7 +1523,7 @@
    "page": "analyst/dashboards.md",
    "anchor": "detection-and-data-health",
    "heading": "Detection and data health",
-   "text": "| Module | What it shows | Leads to |\n|---|---|---|\n| Headline strip | Sources reporting, Silent sources, Events per minute, Alerts ingested, Alert reduction, Techniques seen | |\n| Alerts and cases over time | Raw alerts and the cases they became, on one day axis | View logs |\n| Noise reduction | Raw alerts reduced to cases and outcomes over the window | Open the flow |\n| Top detection rules | The rules behind the most cases in the window. A rule can count for several cases and a case for several rules, so the rows do not add up to the case total. Select a rule name to open its picture. | View cases |\n| Noisiest rules | Rules above the false-positive target, with their tuning state. The FP rate is the lower end of the 95% range for the analyst-graded cases | Open Auto-tuning |\n| Connector health | Each source with its events per minute, its last event and its state | View sources |\n| Cases by source | The window's cases by the source that raised them | View cases |\n| Techniques seen in cases | ATT&CK tactic by technique for the cases in the window. This is what the cases showed, not detection coverage. | View coverage |\n| Top techniques | The techniques seen on the most cases | View coverage |\n| Auto-close health | How many cases the agent closed on its first decision, against the window before | View effectiveness |\n| Telemetry gaps | Data the detections asked for that no source sent, from query evidence | Open Auto-tuning |",
+   "text": "| Module | What it shows | Leads to |\n|---|---|---|\n| Headline strip | Sources reporting, Silent sources, Events per minute, Records ingested, Alert reduction, Techniques seen | |\n| Alerts and cases over time | Raw alerts and the cases they became, on one day axis | View logs |\n| Noise reduction | Raw alerts reduced to cases and outcomes over the window | Open the flow |\n| Top detection rules | The rules behind the most cases in the window. A rule can count for several cases and a case for several rules, so the rows do not add up to the case total. Select a rule name to open its picture. | View cases |\n| Noisiest rules | Rules above the false-positive target, with their tuning state. The FP rate is the lower end of the 95% range for the analyst-graded cases | Open Auto-tuning |\n| Connector health | Each source with its events per minute, its last event and its state | View sources |\n| Cases by source | The window's cases by the source that raised them | View cases |\n| Techniques seen in cases | ATT&CK tactic by technique for the cases in the window. This is what the cases showed, not detection coverage. | View coverage |\n| Top techniques | The techniques seen on the most cases | View coverage |\n| Auto-close health | How many cases the agent closed on its first decision, against the window before | View effectiveness |\n| Telemetry gaps | Data the detections asked for that no source sent, from query evidence | Open Auto-tuning |",
    "console": []
   },
   {
@@ -1547,7 +1547,7 @@
    "page": "analyst/dashboards.md",
    "anchor": "headline-figures",
    "heading": "Headline figures",
-   "text": "| Board | Figure | What it counts |\n|---|---|---|\n| SOC operations | Open now | Cases not closed or resolved right now. |\n| | Awaiting a decision | Open cases whose AI verdict is Needs human. |\n| | Unassigned | Open cases with no assignee. |\n| | SLA breached | Open cases past their response target. |\n| | New cases | Cases created in the window. |\n| | Closed | Cases created in the window that are now closed or resolved, not counting closes by an analyst policy. |\n| Detection and data health | Sources reporting | Enabled sources that sent at least one event in the window. |\n| | Silent sources | Enabled sources the silent-source detector flags. |\n| | Events per minute | Mean events per minute over the measured part of the window, from the poller's tallies. |\n| | Alerts ingested | Raw alerts counted in the window. |\n| | Alert reduction | Share of raw alerts that did not become a case. |\n| | Techniques seen | ATT&CK techniques on at least one case in the window (never detection coverage). |\n| Executive summary | Cases | Cases created in the window. |\n| | Confirmed threats | Cases an analyst confirmed as true positives. Closes by an analyst policy are left out, and the AI verdict is never used. |\n| | MTTD p50 | Median time from the first event to case creation. |\n| | MTTR p50 | Median time from case creation to resolution. |\n| | Closed by the AI agent | Cases whose first terminal decision was the agent's automatic close. A later human acknowledgement does not move it. |\n| | SLA attainment | Share of scored cases that met their targets; \"Not measured\", with the reason, when nothing was scored. |",
+   "text": "| Board | Figure | What it counts |\n|---|---|---|\n| SOC operations | Open now | Cases not closed or resolved right now. |\n| | Awaiting a decision | Open cases whose AI verdict is Needs human. |\n| | Unassigned | Open cases with no assignee. |\n| | SLA breached | Open cases past their response target. |\n| | New cases | Cases created in the window. |\n| | Closed | Cases created in the window that are now closed or resolved, not counting closes by an analyst policy. |\n| Detection and data health | Sources reporting | Enabled sources that sent at least one event in the window. |\n| | Silent sources | Enabled sources the silent-source detector flags. |\n| | Events per minute | Mean events per minute over the measured part of the window, from the poller's tallies. |\n| | Records ingested | Raw records counted in the window, from every feed. |\n| | Alert reduction | Share of raw alerts that did not become a case. |\n| | Techniques seen | ATT&CK techniques on at least one case in the window (never detection coverage). |\n| Executive summary | Cases | Cases created in the window. |\n| | Confirmed threats | Cases an analyst confirmed as true positives. Closes by an analyst policy are left out, and the AI verdict is never used. |\n| | MTTD p50 | Median time from the first event to case creation. |\n| | MTTR p50 | Median time from case creation to resolution. |\n| | Closed by the AI agent | Cases whose first terminal decision was the agent's automatic close. A later human acknowledgement does not move it. |\n| | SLA attainment | Share of scored cases that met their targets; \"Not measured\", with the reason, when nothing was scored. |",
    "console": []
   },
   {
@@ -1775,40 +1775,78 @@
    "page": "analyst/case-manager.md",
    "anchor": "queue-scope-and-ordering",
    "heading": "Queue scope and ordering",
-   "text": "Choose **Active** for non-terminal work, **Mine** for active cases assigned to you,\n**Review** for the cases the AI agent closed that were picked for an\nauto-close review, and **All** to include resolved\nand closed records. **Review** shows how many reviews are waiting and is offered while the\nreview is on or while reviews are still waiting; it lists the waiting reviews, and **Show\ncompleted reviews** at the foot of the list switches to the recorded ones. A link can open it on one queue:\n`#/case_manager?review=pending`, `completed`, `disagreed` or `expired`. Scope, status, severity, search, and\nsort are answered by the server over every matching case, not by filtering a loaded\npage in the browser, so an old open case is never missing from Active. The scope line at\nthe foot of the list always states how many cases are loaded out of the exact total, for\nexample \"1 of 68 active · 50 loaded\", and **Load more** beside it pages through the rest,\n50 at a time.",
+   "text": "Choose **Active** for non-terminal work, **Mine** for active cases assigned to you,\n**Event activity** for open clusters of event records that no signal sent to an\ninvestigation (see Event activity below),\n**Review** for the cases the AI agent closed that were picked for an\nauto-close review, and **All** to include resolved\nand closed records. **Review** shows how many reviews are waiting and is offered while the\nreview is on or while reviews are still waiting; it lists the waiting reviews, and **Show\ncompleted reviews** at the foot of the list switches to the recorded ones. A link can open it on one queue:\n`#/case_manager?review=pending`, `completed`, `disagreed` or `expired`. Scope, status, severity, search, and\nsort are answered by the server over every matching case, not by filtering a loaded\npage in the browser, so an old open case is never missing from Active. The scope line at\nthe foot of the list always states how many cases are loaded out of the exact total, for\nexample \"1 of 68 active · 50 loaded\", and **Load more** beside it pages through the rest,\n50 at a time.",
    "console": []
   },
   {
-   "id": "analyst/case-manager#queue-scope-and-ordering:1",
+   "id": "analyst/case-manager#event-activity:0",
    "page": "analyst/case-manager.md",
-   "anchor": "queue-scope-and-ordering",
-   "heading": "Queue scope and ordering",
+   "anchor": "event-activity",
+   "heading": "Event activity",
+   "text": "A feed declared as **Events** sends raw logs. Its records are correlated into clusters and\nscored like any other, but a cluster goes to a paid investigation only when a routing\nsignal fires (an allowlisted rule, a detection rule mapped to ATT&CK, a high or critical\nevent, a known bad address in the reputation cache, a baseline anomaly, or a critical asset\nthat is busy and shows a sign beyond volume), never on volume alone. Every other cluster is\nstill a case: it waits in **Event activity** until someone picks it up. The routing is set\nin **Settings → Advanced → Event routing**; see\nEvent routing.",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "analyst/case-manager#event-activity:1",
+   "page": "analyst/case-manager.md",
+   "anchor": "event-activity",
+   "heading": "Event activity",
+   "text": "- **Offered when there is something there.** The scope appears beside Active and Mine\n  while it holds cases, with a badge counting them (up to 99, then \"99+\"). In a narrow\n  queue it shows a dashed circle and the badge; its name always reads \"Event activity, 12\n  not investigated\". A link from Settings or the Metrics page can open it; a reload opens\n  Active.\n- **What counts.** An open case built only from event records, with no AI verdict, no\n  decision, no owner and a hold reason that is not a budget or slot wait. Event activity is\n  not in Active, the SLA, aging or the backlog figures. The scope line, for example \"312\n  event clusters · 50 loaded\", explains its count when you point at it. A cluster a signal\n  sent that waits for budget room or a free investigation slot stays in Active and reads\n  **Waiting for budget room** or **Waiting for a free slot**.\n- **The rows.** Each row reads **Event activity · 312 events**. The scope sorts by **Most\n  events** by default, or **Latest**. A row that gains events updates in place and does\n  not move; the order refreshes on **N new cases · Show**, Refresh or a sort change.\n- **Open one.** The case says \"No signal sent these events to an investigation\", and **Why\n  is this waiting?** shows the decision **At the time** it was made, then the six signals",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "analyst/case-manager#event-activity:2",
+   "page": "analyst/case-manager.md",
+   "anchor": "event-activity",
+   "heading": "Event activity",
+   "text": "**With today's settings**. Under it, three tools tune clusters like it, one case and one\n  rule at a time: **Suppress similar** drafts a pending suppression proposal for Approvals,\n  **Send this rule's event clusters to an investigation** puts the case's rule on the\n  auto-forward allowlist (`settings:manage`), and **Set asset criticality** opens the asset\n  editor. Each asks you to confirm.\n- **Leave it.** Investigate, assign, acknowledge or close it as any other case. Once it has\n  a verdict, an owner or a person's decision it moves to Active, and its SLA starts from\n  that moment (\"No SLA: event activity\" until then). A case closed while it was Event\n  activity is left out of the analyst-confirmed outcomes the tuner and Agent effectiveness\n  learn from; Team activity still counts the close.\n- **Bulk work.** Close, assign and set status work as anywhere. **Reinvestigate** takes up\n  to 25 event clusters at a time, and its confirmation says where the events share of the\n  AI budget stands: investigations of event clusters stop at that share, so some may not\n  run.\n- **Busy cases.** A case keeps references to its newest 1,000 events and counts all of\n  them; the Summary's Scope says \"The case keeps its newest 1,000 of 100,000 events.\" Its\n  history keeps one attach entry per hour, for example \"312 new events attached (12 times,\n  14:02 to 14:58)\".",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "analyst/case-manager#event-activity:3",
+   "page": "analyst/case-manager.md",
+   "anchor": "event-activity",
+   "heading": "Event activity",
    "text": "Above the list, the queue has two rows of controls. The first holds the scope, **Live**,\n**Refresh case queue**, a view menu (the sort order, **Compact rows**, **Hide queue** and\nthe keyboard shortcuts) and **About Case Manager**; in a queue narrower than 400 px,\nRefresh and About move into the view menu. The second holds **Select visible** (for a\nrole that may do bulk work), the search, and one **Filters** control. The queue provides:",
-   "console": []
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
   },
   {
-   "id": "analyst/case-manager#queue-scope-and-ordering:2",
+   "id": "analyst/case-manager#event-activity:4",
    "page": "analyst/case-manager.md",
-   "anchor": "queue-scope-and-ordering",
-   "heading": "Queue scope and ordering",
+   "anchor": "event-activity",
+   "heading": "Event activity",
    "text": "- search across the case ID and number, title, summary, status, AI verdict, entity,\n  source, and assignee (every word you type must match);\n- severity, status and **Closed by** filters behind **Filters**, each shown as a\n  removable chip under the search while it is set, with **Clear all**; the status filter\n  lists every lifecycle state, with needs-human cases shown as **Open · awaiting\n  analyst**;\n- **Closed by** for terminal cases (\"Closed by the AI agent\", \"Closed by an analyst\",\n  \"Closed by an analyst policy\", \"Closed by the system\"). Choosing one shows **All**. It\n  lives in the address as `closedBy` (`#/case_manager?closedBy=agent`), so a link keeps\n  it, and the server answers it over every matching case;\n- latest-updated, highest-risk, newest-created, and title ordering in the view menu;\n- **Refresh case queue** in the queue's controls, plus live updates: a case that changes\n  elsewhere updates its row, and a case that no longer matches the view leaves it.",
-   "console": []
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
   },
   {
-   "id": "analyst/case-manager#queue-scope-and-ordering:3",
+   "id": "analyst/case-manager#event-activity:5",
    "page": "analyst/case-manager.md",
-   "anchor": "queue-scope-and-ordering",
-   "heading": "Queue scope and ordering",
+   "anchor": "event-activity",
+   "heading": "Event activity",
    "text": "A link can also open a case on one of its tabs, for example\n`#/case_manager?caseId=&tab=investigation`. `tab` is one of `overview` (Summary),\n`evidence`, `investigation` (AI investigation), `runbook` (Response), `collab`\n(Activity) or `chat`; `tab=summary` opens the Summary too, and the address is rewritten\nto `overview`. `investigation` also opens the case's trace. Every tab opens for\neveryone who can read the case. An older link still opens the case on the tab that\nholds its content now: the retired `timeline` tab lands on Evidence's **What happened**\nsection, the retired `threat` tab on Evidence's **Threat context** section, and the\naddress is rewritten to the new tab. `section=entities` opens Evidence on its\n**Entities** section. A link with any other `tab` value, opened in a new\ntab or from another page, opens Case Manager without the case; followed while Case\nManager is already open, it opens the case and keeps the tab you are on (the Summary\nwhen no case was open).",
-   "console": []
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
   },
   {
-   "id": "analyst/case-manager#queue-scope-and-ordering:4",
+   "id": "analyst/case-manager#event-activity:6",
    "page": "analyst/case-manager.md",
-   "anchor": "queue-scope-and-ordering",
-   "heading": "Queue scope and ordering",
+   "anchor": "event-activity",
+   "heading": "Event activity",
    "text": "Each row has two lines: the title and its age, then the severity, the risk (\"Risk 72\"),\nthe status of an open case or the outcome of one that ended (never both), and the case\nnumber, with the owner's initial at the end. In a queue narrower than about 416 px the\ncase number shows its sequence only (\"000046\"), so the status keeps its whole word; the\nfull number is in the row's hover title and on the case header. The shorter form is used\nonly when every case number in the queue starts the same way (\"CASE-\"); when your case\nnumber template puts a date after the sequence, or the numbers in the queue start\ndifferently, each row keeps its whole number. A small severity mark leads the row. For a\nrole that may do bulk work it turns into the row's checkbox when you point at or focus\nthe row, and it stays a checkbox while any case is selected, while a bulk job runs, and\non a touch screen. The runbook's progress is on the case's Response tab, and its next\nstep is on the Summary's **Response** module.\nSelecting a row opens the case in the workspace without leaving the queue, and switching\ncases never blanks the pane: the new case shows at once from its row and fills in as the\nfull record arrives. In a window wide enough for the split (1280 px and wider) the newest\ncase opens on arrival. In a narrower window, a phone included, the queue is the complete\nfirst screen: no case opens until you choose one (a link that names a case still opens\nit), and the case workspace then replaces the queue, with **Back** to return. With no case\nopen, the case pane says **No case\nopen** and offers up to three counted shortcuts into the queue, such as \"4 critical\ncases\", \"2 cases awaiting an analyst\" or \"1 review waiting\".",
-   "console": []
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
   },
   {
    "id": "analyst/case-manager#keyboard:0",
@@ -2005,7 +2043,7 @@
    "page": "analyst/case-manager.md",
    "anchor": "every-record-of-a-case",
    "heading": "Every record of a case",
-   "text": "model family, the default price for a model not in the price table, an\n  administrator's override, or no charge. If a call's recorded cost differs from what\n  its rates give, the call says so. Case chat spend and runbook AI help spend are each\n  shown on their own line and are not part of the investigation cost. You need\n  `cases:read` and `cost:view`; without `cost:view`, cost figures in step text read\n  \"hidden\".\n- **All fields.** **View all fields** in the Record section shows every stored field of\n  the case. Search by field or value, copy the record as JSON, or download it.\n- **Findings.** **More** shows a finding's full text. **Cites N events** opens the\n  event table filtered to those events.\n- **Waiting and on hold.** A case still waiting for an investigation says why, and\n  **Why is this waiting?** lists the gates that decided it, using today's settings. A\n  case on hold shows the reason given when it was put on hold.\n- **Trace details.** On the AI investigation tab, open a trace step's **Details** to see\n  the model, latency, tokens, cost and how the cost was found, plus the tool input,\n  query and output. Values that come from logs are marked untrusted. The decision step\n  says \"No model call. Code made this decision.\", because code decides and no ledger\n  row exists for it. Runbook AI help a person asked for on a runbook step is its own\n  step, named after the person who asked, with the cost of that one call; the **Runbook**\n  filter shows only those steps.\n- **AI drafts.** A runbook step whose note started from an AI draft says so, for example\n  \"Started from an AI draft (gpt-5.6-luna, 11:37 UTC).\", and **Show the AI draft** shows\n  the draft as the AI wrote it.\n- **Gradings and reputation.** **Full record** on a grading shows its three scores, the\n  AI verdict it graded and whether it came from the auto-close review. On an indicator,\n  **Providers** lists each provider's answer and how the scores were combined.",
+   "text": "model family, the default price for a model not in the price table, an\n  administrator's override, or no charge. If a call's recorded cost differs from what\n  its rates give, the call says so. Case chat spend and runbook AI help spend are each\n  shown on their own line and are not part of the investigation cost. You need\n  `cases:read` and `cost:view`; without `cost:view`, cost figures in step text read\n  \"hidden\".\n- **All fields.** **View all fields** in the Record section shows every stored field of\n  the case. Search by field or value, copy the record as JSON, or download it.\n- **Findings.** **More** shows a finding's full text. **Cites N events** opens the\n  event table filtered to those events.\n- **Waiting and on hold.** A case still waiting for an investigation says why, and\n  **Why is this waiting?** lists the gates that decided it, using today's settings; a case\n  routed since version 0.2.1 first shows the decision as it was recorded. A\n  case on hold shows the reason given when it was put on hold.\n- **Trace details.** On the AI investigation tab, open a trace step's **Details** to see\n  the model, latency, tokens, cost and how the cost was found, plus the tool input,\n  query and output. Values that come from logs are marked untrusted. The decision step\n  says \"No model call. Code made this decision.\", because code decides and no ledger\n  row exists for it. Runbook AI help a person asked for on a runbook step is its own\n  step, named after the person who asked, with the cost of that one call; the **Runbook**\n  filter shows only those steps.\n- **AI drafts.** A runbook step whose note started from an AI draft says so, for example\n  \"Started from an AI draft (gpt-5.6-luna, 11:37 UTC).\", and **Show the AI draft** shows\n  the draft as the AI wrote it.\n- **Gradings and reputation.** **Full record** on a grading shows its three scores, the\n  AI verdict it graded and whether it came from the auto-close review. On an indicator,\n  **Providers** lists each provider's answer and how the scores were combined.",
    "console": []
   },
   {
@@ -3987,7 +4025,7 @@
    "page": "analyst/kpi-glossary.md",
    "anchor": "noise-reduction-funnel",
    "heading": "Noise reduction funnel",
-   "text": "The **Noise Reduction** funnel shows how raw alert volume becomes a small number of\ncases. Alerts, clusters, and cases are different units, so read each stage's count and\nits share of the stage it came from.\n\n| Stage | Meaning |\n| --- | --- |\n| Alerts ingested | Every raw alert pulled from your connected sources, before any triage |\n| After clustering | Related alerts grouped into deduplicated clusters by the correlation engine |\n| Awaiting review | Clusters that were risk-scored but kept below the auto-investigate floor; seen and tracked as $0 candidates, not yet reasoned over by the AI |\n| Cases opened | Clusters the agent promoted into investigable cases |\n| Auto-cleared by AI | Cases the agent auto-closed as false positives under the auto-close policy |\n| Escalated | Every opened case not auto-cleared, including analyst-owned, needs-human, and confirmed cases |\n| Closed by human | Cases an analyst drove to a terminal state; a subset of Escalated, not a third split |\n| Closed by analyst policy | Cases closed by an operator \"declared benign\" declaration, with no model call; excluded from agent performance |",
+   "text": "The **Noise Reduction** funnel shows how raw record volume becomes a small number of\ncases. Records, clusters, and cases are different units, so read each stage's count and\nits share of the stage it came from. Since version 0.2.1 the first stage counts every\nrecord, alerts and event logs alike, so it reads **Records ingested**.\n\n| Stage | Meaning |\n| --- | --- |\n| Records ingested | Every raw record pulled from your connected sources, alerts and event logs alike, before any triage. When feeds declared as Events sent records, the stage adds \"of which N from event feeds\" |\n| After clustering | Related alerts grouped into deduplicated clusters by the correlation engine |\n| Awaiting review | Clusters that were risk-scored but kept below the auto-investigate floor; seen and tracked as $0 candidates, not yet reasoned over by the AI |\n| Cases opened | Clusters the agent promoted into investigable cases |\n| Auto-cleared by AI | Cases the agent auto-closed as false positives under the auto-close policy |\n| Escalated | Every opened case not auto-cleared, including analyst-owned, needs-human, and confirmed cases |\n| Closed by human | Cases an analyst drove to a terminal state; a subset of Escalated, not a third split |\n| Closed by analyst policy | Cases closed by an operator \"declared benign\" declaration, with no model call; excluded from agent performance |",
    "console": []
   },
   {
@@ -3995,8 +4033,26 @@
    "page": "analyst/kpi-glossary.md",
    "anchor": "noise-reduction-funnel",
    "heading": "Noise reduction funnel",
-   "text": "Alerts ingested and After clustering come from durable hourly counters kept for 90 days.\nA window, or a trend bucket, that ends before the counters began or lies beyond their\nretention shows those two stages as not measured (never 0), and no overall reduction is\ngiven. A window the counters cover only in part says from when they count.\n\nAuto-cleared, analyst-policy closes, and Escalated partition the opened cases. The\nfunnel does not mean every raw event received a model call: deterministic processing\nhandles the broad event stream before a smaller set is admitted to investigation. See\nAnalytics for the drill-down rules.",
+   "text": "Records ingested and After clustering come from durable hourly counters kept for 90 days.\nA window, or a trend bucket, that ends before the counters began or lies beyond their\nretention shows those two stages as not measured (never 0), and no overall reduction is\ngiven. A window the counters cover only in part says from when they count.\n\nAuto-cleared, analyst-policy closes, and Escalated partition the opened cases. The\nfunnel does not mean every raw event received a model call: deterministic processing\nhandles the broad event stream before a smaller set is admitted to investigation. See\nAnalytics for the drill-down rules.\n\n**Alert reduction** is `1 - cases opened / records ingested` over one fully measured\nwindow, and it states its basis. When feeds declared as Events sent records in the window,\nit counts the records of every other feed and the cases they opened, so event volume never\ninflates it; otherwise it counts every record. Its explanation names the basis.\n\nWhen event feeds sent records, an **Event activity** lane follows the flow:",
    "console": []
+  },
+  {
+   "id": "analyst/kpi-glossary#noise-reduction-funnel:2",
+   "page": "analyst/kpi-glossary.md",
+   "anchor": "noise-reduction-funnel",
+   "heading": "Noise reduction funnel",
+   "text": "| Figure | Meaning |\n| --- | --- |\n| Records from event feeds | Records ingested from feeds declared as Events in the window |\n| Event clusters | Clusters whose records all came from event feeds |\n| Open Event activity | Open cases built from event records that no signal sent to an investigation and that nobody picked up, counted now |\n| Sent on a signal | Event clusters a routing signal sent to an investigation, counted once per routing decision |\n\nHours counted before the upgrade to 0.2.1 carry no split between alert and event feeds, so\nthe lane and the \"from event feeds\" figure start from the upgrade.",
+   "console": []
+  },
+  {
+   "id": "analyst/kpi-glossary#event-routing:0",
+   "page": "analyst/kpi-glossary.md",
+   "anchor": "event-routing",
+   "heading": "Event routing",
+   "text": "On **Analytics → Metrics**, the **Operational** tab's **Event routing** panel shows, for each UTC day of the window, the event\nclusters sent to an investigation stacked by the signal that sent each (its highest-ranked\none), a line of new Event activity, and the clusters held by the events share of the AI\nbudget or by the per-poll cap. Each count is one routing decision; a re-evaluation of the\nsame cluster is never counted twice. See Event routing.",
+   "console": [
+    "page:metrics"
+   ]
   },
   {
    "id": "analyst/kpi-glossary#llm-spend:0",
@@ -4027,7 +4083,15 @@
    "page": "analyst/explainable-numbers.md",
    "anchor": "where-to-see-a-calculation",
    "heading": "Where to see a calculation",
-   "text": "On the **Cyber Defence Center** and on a dashboard, the KPI figures and the cells of a KPI\nstrip show their formula on hover, and so do the change chips beside them, the **Human\nvs AI** counts and shares, and the donut snapshots. On **Analytics**, many figures do,\nsuch as MTTR, the agreement rate, the FP rate, Average risk, Incident yield, Escalation\nrate, Containment, the Posture SLA strip and the change chip of each. The response times\n(MTTD, Respond, MTTA, MTTR and dwell) also read the cases behind the median. The **Cost**\npage explains its totals, its change chip and its averages the same way, and **Team\nactivity** explains its median time to acknowledge, overall and for each person. The\n**Standup** explains every figure, and on **Agent effectiveness** each outcome tile and each\ncomparison figure works its calculation when the server sends its counts.\nDashboard figures below lists what each one prints.\n\nOn the **Noise Reduction** flow, the Detailed view's **Reduced by** figure is\n`1 - cases that needed a human / alerts ingested`, and its explanation names both counts.\nIt is not shown while the counters cover only part of the window.",
+   "text": "On the **Cyber Defence Center** and on a dashboard, the KPI figures and the cells of a KPI\nstrip show their formula on hover, and so do the change chips beside them, the **Human\nvs AI** counts and shares, and the donut snapshots. On **Analytics**, many figures do,\nsuch as MTTR, the agreement rate, the FP rate, Average risk, Incident yield, Escalation\nrate, Containment, the Posture SLA strip and the change chip of each. The response times\n(MTTD, Respond, MTTA, MTTR and dwell) also read the cases behind the median. The **Cost**\npage explains its totals, its change chip and its averages the same way, and **Team\nactivity** explains its median time to acknowledge, overall and for each person. The\n**Standup** explains every figure, and on **Agent effectiveness** each outcome tile and each\ncomparison figure works its calculation when the server sends its counts.\nDashboard figures below lists what each one prints.\n\nOn the **Noise Reduction** flow, the Detailed view's **Reduced by** figure is\n`1 - cases that needed a human / records ingested`, and its explanation names both counts.\nIt is not shown while the counters cover only part of the window. The Simple view's **Alert\nreduction** says which records it counts: those of every feed except feeds declared as\nEvents when event feeds sent records in the window, else every record.",
+   "console": []
+  },
+  {
+   "id": "analyst/explainable-numbers#where-to-see-a-calculation:2",
+   "page": "analyst/explainable-numbers.md",
+   "anchor": "where-to-see-a-calculation",
+   "heading": "Where to see a calculation",
+   "text": "Events routing figures explain themselves too: the Case Manager's **Event activity** count\n(what it counts and that it is left out of Active and the SLA), \"The case keeps its newest\n1,000 of 100,000 events.\" on a busy case, \"No SLA: event activity\", the routing signals in\n**Why is this waiting?**, the Budget card's events share sentence, the noise flow's Event\nactivity lane and the Metrics **Event routing** panel (each names its counter, and that a\nre-evaluation is never counted twice).",
    "console": []
   },
   {
@@ -4243,7 +4307,7 @@
    "heading": "Event routing",
    "text": "**Settings → Advanced → Event routing** chooses how clusters from feeds declared as\nEvents reach a paid investigation. Alert feeds, and feeds that do not declare a role,\nare not affected.\n\n- **On a signal** (the default). One of these must fire:\n    - a rule on the auto-forward allowlist;\n    - a detection rule mapped to ATT&CK, or a bundled ModSecurity detection;\n    - a high or critical event, banded on the source's own severity scale;\n    - a known bad address in the reputation cache (read only, never a new provider\n      call);\n    - a baseline anomaly for the hour of the week, once that hour's baseline has\n      learnt (about three weeks of observations); or\n    - a critical asset that is busy and shows a sign beyond volume: an event at medium\n      or above, or three or more rules. After an asset-signal investigation the same\n      cluster waits 24 hours unless another signal fires.\n\n    Volume alone never starts an investigation.\n- **On the routing score**: the behaviour before version 0.2.1. The score rises with\n  volume, so busy, healthy machines are investigated too.\n\nAn upgrade that finds a declared Events feed switches to On a signal and says so in\nSettings until an admin saves the mode. A source whose feeds declare no role keeps\nthe routing score, and Settings names it; set each feed's role on its source page to\nuse signal routing for its events.",
    "console": [
-    "settings:advanced"
+    "settings:advanced.advanced-event-routing"
    ]
   },
   {
@@ -4253,7 +4317,7 @@
    "heading": "Event routing",
    "text": "Each routing decision is recorded on the case when it is made. **Why is this\nwaiting?** shows that record beside a reading with today's settings. An Event activity\ncase keeps its newest 1,000 event references and counts every event it attached. It\nleaves Event activity once it has a verdict, an assignee, or a person's decision, and\nits response clock starts then. From an Event activity case with one rule a person\ncan draft a pending suppression proposal (approved in Approvals) or\nput the rule on the auto-forward allowlist.\n\nRouting never changes how a case is scored or decided: the close or escalate decision\nstays with the deterministic case manager.",
    "console": [
-    "settings:advanced"
+    "settings:advanced.advanced-event-routing"
    ]
   },
   {
@@ -6065,17 +6129,36 @@
    "page": "administration/models-spend.md",
    "anchor": "budget-gate",
    "heading": "Budget gate",
-   "text": "The default balanced configuration enables a **$10 daily** LLM backstop, warns at\n80%, and blocks new calls at the ceiling. Monthly limits are optional. When blocking\nis selected, a denied investigation fails safe to `NEEDS_HUMAN`; the alert/case is not\ndropped and the decision code does not auto-close it.\n\nThe budget check is a preflight comparison rather than an atomic reservation. Calls\nalready in flight may complete slightly beyond the configured limit. Configure\nprovider-side budgets and alerts as the final financial backstop.\n\nWorkspace and Case Manager chat are **outside** this budget, both the daily ceiling and\nthe optional monthly one. A chat model call is never blocked by either, and chat spend\nis not counted toward either, so asking questions can never pause investigations or\nroute them to a human. Every chat call is still metered:\nit writes one usage row with its tokens and cost, and **Analytics → Cost** shows chat\nspend with everything else. `GET /api/budget/status` reports the figures the budget\nenforces, without chat, and states chat's share for today separately. When the budget\nis close or used up, the chat composer shows one alert about what happens to automatic\ninvestigations; chat keeps answering.",
+   "text": "The default balanced configuration enables a **$10 daily** LLM backstop, warns at\n80%, and blocks new calls at the ceiling. Monthly limits are optional. When blocking\nis selected, a denied investigation fails safe to `NEEDS_HUMAN`; the alert/case is not\ndropped and the decision code does not auto-close it.\n\nThe budget check is a preflight comparison rather than an atomic reservation. Calls\nalready in flight may complete slightly beyond the configured limit. Configure\nprovider-side budgets and alerts as the final financial backstop.",
+   "console": []
+  },
+  {
+   "id": "administration/models-spend#the-events-share:0",
+   "page": "administration/models-spend.md",
+   "anchor": "the-events-share",
+   "heading": "The events share",
+   "text": "Investigations of clusters from feeds declared as Events stop once the day's AI spend,\nchat excluded and alert spend included, reaches a share of the daily budget: **Stop event\ninvestigations at** on the Budget card, 60% by default (`budget.events_share`, 0 to 1;\n100% turns it off). Alerts keep the rest. It also applies to the 30-day budget when one is\nset, and it applies when the budget only warns. A stopped cluster stays a deferred\ncandidate in Active (\"Waiting for budget room\"), never `NEEDS_HUMAN`, and starts when there\nis room again: after midnight UTC, with a higher budget, or as older spend leaves the\n30-day window. A person's Investigate or Reinvestigate is never stopped by the share. Under\nthe gauge the card says where the share stands, for example \"Event investigations stopped\nat 14:32 UTC at 60% of today's budget ($6.00). New ones wait until 00:00 UTC or a higher\nbudget.\"; the amounts show only to a viewer with `cost:view`. The first stop of each UTC day\nwrites one audit row, **Event investigations stopped at their budget share**.\n`GET /api/budget/status` carries it as `events_share`. See\nEvent routing.",
    "console": [
     "page:cost",
     "settings:chat_agent"
    ]
   },
   {
-   "id": "administration/models-spend#budget-gate:1",
+   "id": "administration/models-spend#the-events-share:1",
    "page": "administration/models-spend.md",
-   "anchor": "budget-gate",
-   "heading": "Budget gate",
+   "anchor": "the-events-share",
+   "heading": "The events share",
+   "text": "Workspace and Case Manager chat are **outside** this budget, both the daily ceiling and\nthe optional monthly one. A chat model call is never blocked by either, and chat spend\nis not counted toward either, so asking questions can never pause investigations or\nroute them to a human. Every chat call is still metered:\nit writes one usage row with its tokens and cost, and **Analytics → Cost** shows chat\nspend with everything else. `GET /api/budget/status` reports the figures the budget\nenforces, without chat, and states chat's share for today separately. When the budget\nis close or used up, the chat composer shows one alert about what happens to automatic\ninvestigations; chat keeps answering.",
+   "console": [
+    "page:cost",
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "administration/models-spend#the-events-share:2",
+   "page": "administration/models-spend.md",
+   "anchor": "the-events-share",
+   "heading": "The events share",
    "text": "To bound chat spend, set the optional **Daily chat spending limit** under\n**Settings → General → Chat assistant** (off by default). It is chat's only spending\nlimit; there is no monthly chat limit, so a monthly budget does not cap chat. Once today's chat spend\n(since 00:00 UTC) reaches it, chat starts no new model calls until midnight UTC: a new\nquestion gets a notice instead, and a product question is still answered from the Help\nCenter at no cost. Chat questions otherwise have no per-question limit by default; an\nadministrator can switch chat to **Bounded** limits (model calls, lookups, tokens, and\ntime) in the same section. Report summaries are not chat questions: each is one\nmetered call that counts against the daily AI budget, limited to 10 an hour per user.",
    "console": [
     "page:cost",

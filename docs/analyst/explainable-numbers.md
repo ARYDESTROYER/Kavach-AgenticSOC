@@ -43,8 +43,17 @@ comparison figure works its calculation when the server sends its counts.
 [Dashboard figures](#dashboard-figures) below lists what each one prints.
 
 On the **Noise Reduction** flow, the Detailed view's **Reduced by** figure is
-`1 - cases that needed a human / alerts ingested`, and its explanation names both counts.
-It is not shown while the counters cover only part of the window.
+`1 - cases that needed a human / records ingested`, and its explanation names both counts.
+It is not shown while the counters cover only part of the window. The Simple view's **Alert
+reduction** says which records it counts: those of every feed except feeds declared as
+Events when event feeds sent records in the window, else every record.
+
+Events routing figures explain themselves too: the Case Manager's **Event activity** count
+(what it counts and that it is left out of Active and the SLA), "The case keeps its newest
+1,000 of 100,000 events." on a busy case, "No SLA: event activity", the routing signals in
+**Why is this waiting?**, the Budget card's events share sentence, the noise flow's Event
+activity lane and the Metrics **Event routing** panel (each names its counter, and that a
+re-evaluation is never counted twice).
 
 ## Read the hover line
 

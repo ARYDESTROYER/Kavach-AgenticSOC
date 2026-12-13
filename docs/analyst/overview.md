@@ -86,7 +86,7 @@ and recent outcomes without changing any case or detection policy.
 
    On very wide screens each row gains a narrower rail on the right: Human vs AI sits
    above Latest cases beside the main column.
-4. **Inspect Noise Reduction.** Follow the horizontal ribbon from alerts ingested
+4. **Inspect Noise Reduction.** Follow the horizontal ribbon from records ingested
    through clustering and cases opened. Opened cases then split into
    AI auto-cleared and escalated work; human closure is an overlapping analyst-owned
    subset of escalated work, not newly created volume. The restored fan places those

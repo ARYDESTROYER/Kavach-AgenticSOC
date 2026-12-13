@@ -111,7 +111,7 @@ For detection engineers and platform admins, over the last 7 days.
 
 | Module | What it shows | Leads to |
 |---|---|---|
-| Headline strip | Sources reporting, Silent sources, Events per minute, Alerts ingested, Alert reduction, Techniques seen | |
+| Headline strip | Sources reporting, Silent sources, Events per minute, Records ingested, Alert reduction, Techniques seen | |
 | Alerts and cases over time | Raw alerts and the cases they became, on one day axis | View logs |
 | Noise reduction | Raw alerts reduced to cases and outcomes over the window | Open the flow |
 | Top detection rules | The rules behind the most cases in the window. A rule can count for several cases and a case for several rules, so the rows do not add up to the case total. Select a rule name to open its picture. | View cases |
@@ -165,7 +165,7 @@ calculation**. See [Explainable numbers](explainable-numbers.md).
 | Detection and data health | Sources reporting | Enabled sources that sent at least one event in the window. |
 | | Silent sources | Enabled sources the silent-source detector flags. |
 | | Events per minute | Mean events per minute over the measured part of the window, from the poller's tallies. |
-| | Alerts ingested | Raw alerts counted in the window. |
+| | Records ingested | Raw records counted in the window, from every feed. |
 | | Alert reduction | Share of raw alerts that did not become a case. |
 | | Techniques seen | ATT&CK techniques on at least one case in the window (never detection coverage). |
 | Executive summary | Cases | Cases created in the window. |

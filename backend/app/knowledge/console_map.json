@@ -1529,7 +1529,7 @@
         "section": "advanced"
       },
       "requires": "settings:manage",
-      "blurb": "Per-case caps, the kill switch, background scans, the auto-forward allowlist and the settings lock.",
+      "blurb": "Per-case caps, the kill switch, background scans, event routing, the auto-forward allowlist and the settings lock.",
       "keywords": [
         "advanced",
         "caps",
@@ -1539,12 +1539,14 @@
         "read-only",
         "lock",
         "budget",
-        "allowlist"
+        "allowlist",
+        "event routing"
       ],
       "owned_keys": [
         "caps",
         "auto_forward_allowlist",
         "background_scan_enabled",
+        "events_routing",
         "rag",
         "read_only_settings_mode"
       ]
@@ -2287,6 +2289,34 @@
         "scans",
         "automated scans",
         "comprehensive ingestion"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:advanced.advanced-event-routing",
+      "kind": "settings_card",
+      "label": "Event routing",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Advanced",
+        "Event routing"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "advanced",
+        "anchor": "advanced-event-routing"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "events",
+        "event routing",
+        "signal",
+        "volume",
+        "routing score",
+        "event activity",
+        "role"
       ],
       "owned_keys": []
     },

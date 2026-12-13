@@ -149,7 +149,7 @@ opens a drill-down whose action (**Open in Cases**, or **Open in Analytics** for
 AI-verdict FP rate) applies the matching scope; Total critical's opens the window's cases
 filtered to the top severity band.
 
-The **Noise Reduction** ribbon presents alerts ingested → after clustering → cases
+The **Noise Reduction** ribbon presents records ingested (alerts and event logs alike) → after clustering → cases
 opened → {auto-cleared by AI | escalated | closed by human}, with the six text labels
 and values aligned below the larger flow. The labels are authoritative: Auto-cleared
 and Escalated partition opened cases, while Closed by human is an analyst-owned subset
@@ -161,7 +161,7 @@ as **Closure vs arrival**, beside the aging series it is read against. The page 
 **LIVE** refresh every five seconds; choose Off, 5 seconds, 30 seconds, 1 minute, or
 5 minutes when another cadence is appropriate. **Full screen** opens Noise Reduction in a
 near-fullscreen, horizontally scrollable view: the aggregate funnel remains the complete
-volume view, and a lazy bounded section shows the newest persisted redacted alert →
+volume view, and a lazy bounded section shows the newest persisted redacted record →
 deterministic cluster → opened case → current/terminal-outcome lineages. Coverage, store-
 page, and sample truncation notices remain visible. Raw alert identifiers and payloads are
 not exposed; alerts that never formed a case remain aggregate counts only. The Cases
@@ -2525,6 +2525,8 @@ and **Organization → Advanced** (the rest, incl. the Round-10 autopilot knobs,
 | Auto-forward risk floor | `auto_investigate_risk_floor` | **70** (Round 10) | the deterministic risk gate for `events`-role clusters — §33 |
 | Autopilot profile | `autopilot_profile` | `"balanced"` (Round 10) | `conservative` \| `balanced` \| `aggressive` — moves the risk floor + daily budget + per-tick cap together, §33 |
 | Auto-forward allowlist | `auto_forward_allowlist` | `[]` | comma-separated rule values; `*` = all; forwards regardless of risk |
+| Event routing | `events_routing.mode` | `"signal"` (Round 19) | `signal`: a cluster from a feed declared as Events goes to an investigation only on a signal; `volume`: the routing score gate above. Feeds that declare no role keep the routing score gate in both modes. Settings → Advanced → Event routing |
+| Events share of the budget | `budget.events_share` | **0.6** (Round 19) | event investigations stop at this share of the daily (and 30-day) AI budget, so alerts keep the rest; 1.0 turns it off. Budget card on Models |
 
 ### Case evidence fields
 

@@ -51,6 +51,8 @@ makes every automatic close or escalate decision.
 ## Queue scope and ordering
 
 Choose **Active** for non-terminal work, **Mine** for active cases assigned to you,
+**Event activity** for open clusters of event records that no signal sent to an
+investigation (see [Event activity](#event-activity) below),
 **Review** for the cases the AI agent closed that were picked for an
 [auto-close review](../automation/auto-close-review.md), and **All** to include resolved
 and closed records. **Review** shows how many reviews are waiting and is offered while the
@@ -62,6 +64,52 @@ page in the browser, so an old open case is never missing from Active. The scope
 the foot of the list always states how many cases are loaded out of the exact total, for
 example "1 of 68 active · 50 loaded", and **Load more** beside it pages through the rest,
 50 at a time.
+
+### Event activity
+
+A feed declared as **Events** sends raw logs. Its records are correlated into clusters and
+scored like any other, but a cluster goes to a paid investigation only when a routing
+signal fires (an allowlisted rule, a detection rule mapped to ATT&CK, a high or critical
+event, a known bad address in the reputation cache, a baseline anomaly, or a critical asset
+that is busy and shows a sign beyond volume), never on volume alone. Every other cluster is
+still a case: it waits in **Event activity** until someone picks it up. The routing is set
+in **Settings → Advanced → Event routing**; see
+[Event routing](../automation/index.md#event-routing).
+
+- **Offered when there is something there.** The scope appears beside Active and Mine
+  while it holds cases, with a badge counting them (up to 99, then "99+"). In a narrow
+  queue it shows a dashed circle and the badge; its name always reads "Event activity, 12
+  not investigated". A link from Settings or the Metrics page can open it; a reload opens
+  Active.
+- **What counts.** An open case built only from event records, with no AI verdict, no
+  decision, no owner and a hold reason that is not a budget or slot wait. Event activity is
+  not in Active, the SLA, aging or the backlog figures. The scope line, for example "312
+  event clusters · 50 loaded", explains its count when you point at it. A cluster a signal
+  sent that waits for budget room or a free investigation slot stays in Active and reads
+  **Waiting for budget room** or **Waiting for a free slot**.
+- **The rows.** Each row reads **Event activity · 312 events**. The scope sorts by **Most
+  events** by default, or **Latest**. A row that gains events updates in place and does
+  not move; the order refreshes on **N new cases · Show**, Refresh or a sort change.
+- **Open one.** The case says "No signal sent these events to an investigation", and **Why
+  is this waiting?** shows the decision **At the time** it was made, then the six signals
+  **With today's settings**. Under it, three tools tune clusters like it, one case and one
+  rule at a time: **Suppress similar** drafts a pending suppression proposal for Approvals,
+  **Send this rule's event clusters to an investigation** puts the case's rule on the
+  auto-forward allowlist (`settings:manage`), and **Set asset criticality** opens the asset
+  editor. Each asks you to confirm.
+- **Leave it.** Investigate, assign, acknowledge or close it as any other case. Once it has
+  a verdict, an owner or a person's decision it moves to Active, and its SLA starts from
+  that moment ("No SLA: event activity" until then). A case closed while it was Event
+  activity is left out of the analyst-confirmed outcomes the tuner and Agent effectiveness
+  learn from; Team activity still counts the close.
+- **Bulk work.** Close, assign and set status work as anywhere. **Reinvestigate** takes up
+  to 25 event clusters at a time, and its confirmation says where the events share of the
+  AI budget stands: investigations of event clusters stop at that share, so some may not
+  run.
+- **Busy cases.** A case keeps references to its newest 1,000 events and counts all of
+  them; the Summary's Scope says "The case keeps its newest 1,000 of 100,000 events." Its
+  history keeps one attach entry per hour, for example "312 new events attached (12 times,
+  14:02 to 14:58)".
 
 Above the list, the queue has two rows of controls. The first holds the scope, **Live**,
 **Refresh case queue**, a view menu (the sort order, **Compact rows**, **Hide queue** and
@@ -376,7 +424,8 @@ Every record a case keeps can be reached from the case:
 - **Findings.** **More** shows a finding's full text. **Cites N events** opens the
   event table filtered to those events.
 - **Waiting and on hold.** A case still waiting for an investigation says why, and
-  **Why is this waiting?** lists the gates that decided it, using today's settings. A
+  **Why is this waiting?** lists the gates that decided it, using today's settings; a case
+  routed since version 0.2.1 first shows the decision as it was recorded. A
   case on hold shows the reason given when it was put on hold.
 - **Trace details.** On the AI investigation tab, open a trace step's **Details** to see
   the model, latency, tokens, cost and how the cost was found, plus the tool input,
