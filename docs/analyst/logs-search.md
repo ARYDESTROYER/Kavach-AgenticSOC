@@ -265,8 +265,10 @@ events of the last 24 hours in the same event table, with how many events it hol
 time. Select a row to open the event sheet. **Open in Logs**, on the tab or in the source's
 row menu on the Sources list, opens the explorer on that source. A source that is turned off
 still shows its events: the tab says that nothing new arrives from it and shows the events
-it still holds. An empty result can mean a quiet source, a mapping mismatch or a source that
-has not received data; check source health before concluding that the pipeline is broken.
+it still holds. A source whose connector cannot list events is not read; the tab says "This
+source cannot list its events." An empty result can mean a quiet source, a mapping mismatch
+or a source that has not received data; check source health before concluding that the
+pipeline is broken.
 
 A case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the
 last 7 days with every event that holds the value in any role (`@ip:"203.0.113.9"`).

@@ -12,7 +12,7 @@ import { ArrowUpRight, Eye, Split } from 'lucide-react';
 
 import { listAuditPage } from '@/lib/api-audit';
 import type { LogEventRef } from '@/lib/api-log-event';
-import { isDroppedLogsError, searchLogs } from '@/lib/api-logs';
+import { isDroppedLogsError, logsErrorDetail, searchLogs } from '@/lib/api-logs';
 import { runSourceTestGroup } from '@/lib/api-sources';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errorMessage';
@@ -233,13 +233,33 @@ const SOURCE_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'level', 'rule',
 type EventsRead =
   | { state: 'loading'; previous: LogExploreResult | null }
   | { state: 'ready'; result: LogExploreResult }
-  | { state: 'error'; message: string };
+  | { state: 'error'; message: string }
+  | { state: 'unlisted' };
+
+/** What the tab says when the source cannot list its events (nothing to try again). */
+export const SOURCE_EVENTS_UNLISTED = 'This source cannot list its events.';
+
+/**
+ * The explorer could not search this source at all: it names no searchable source
+ * (`400 logs_query_invalid` with `unknown_source`, for a connector without `browse` or one
+ * the explorer does not read here) or no source can be searched (`503 logs_no_sources`).
+ * Trying again cannot change either answer.
+ */
+function cannotListEvents(error: unknown): boolean {
+  const detail = logsErrorDetail(error);
+  if (!detail) return false;
+  if (detail.code === 'logs_no_sources') return true;
+  if (detail.code !== 'logs_query_invalid' || !Array.isArray(detail.issues)) return false;
+  return detail.issues.some((issue: unknown) => Boolean(issue) && (issue as { code?: unknown }).code === 'unknown_source');
+}
 
 /**
  * The newest events of the last 24 hours, read through the Logs explorer's search with
  * `@source:"<id>"` (so a turned-off source is still read, a push source reads its ring, and
  * the read is audited as `logs.searched`) and drawn by the one `EventTable`, so an event reads
- * here as it does in Logs (a module that logged an event is never shown as its rule).
+ * here as it does in Logs (a module that logged an event is never shown as its rule). A
+ * source the explorer cannot search (no `browse` capability) is not read: the tab says it
+ * cannot list its events, with nothing to try again.
  */
 export function EventsTab({
   source,
@@ -255,10 +275,17 @@ export function EventsTab({
 }) {
   const name = source.display_name || source.id;
   const query = conditionText('@source', source.id) ?? '';
-  const [read, setRead] = React.useState<EventsRead>({ state: 'loading', previous: null });
+  // The server-authoritative `can_browse`: a connector without the `browse` capability is
+  // never read, so the tab says so instead of showing an error it cannot recover from.
+  const listable = source.can_browse !== false || Boolean(health?.can_browse);
+  const [read, setRead] = React.useState<EventsRead>(listable ? { state: 'loading', previous: null } : { state: 'unlisted' });
   const [reload, setReload] = React.useState(0);
   const [open, setOpen] = React.useState<LogEventRef | null>(null);
   React.useEffect(() => {
+    if (!listable) {
+      setRead({ state: 'unlisted' });
+      return undefined;
+    }
     const controller = new AbortController();
     setRead((prev) => ({ state: 'loading', previous: prev.state === 'ready' ? prev.result : null }));
     const now = Date.now();
@@ -279,10 +306,14 @@ export function EventsTab({
       })
       .catch((error: unknown) => {
         if (isDroppedLogsError(error, controller.signal)) return;
+        if (cannotListEvents(error)) {
+          setRead({ state: 'unlisted' });
+          return;
+        }
         setRead({ state: 'error', message: errorMessage(error, 'The events could not be loaded.') });
       });
     return () => controller.abort();
-  }, [query, reload, search]);
+  }, [query, reload, search, listable]);
   const result = read.state === 'ready' ? read.result : read.state === 'loading' ? read.previous : null;
   const rows = result?.rows ?? [];
   const status = result?.sources?.find((s) => s.source_id === source.id);
@@ -301,7 +332,12 @@ export function EventsTab({
       padding="none"
       data-testid="source-events"
     >
-      {source.enabled === false ? (
+      {read.state === 'unlisted' ? (
+        <p className="px-4 py-3 text-sm text-muted-foreground" data-testid="source-events-unlisted">
+          {SOURCE_EVENTS_UNLISTED}
+        </p>
+      ) : null}
+      {source.enabled === false && read.state !== 'unlisted' ? (
         <p className="px-4 pt-3 text-sm text-muted-foreground" data-testid="source-events-off">
           This source is turned off, so nothing new arrives from it. These are the events it still holds.
         </p>

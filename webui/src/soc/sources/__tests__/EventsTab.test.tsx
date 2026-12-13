@@ -21,13 +21,14 @@ vi.mock('@/soc/components/logs/EventSheet', () => {
   return { EventSheet, default: EventSheet };
 });
 
+import { ApiError } from '@/lib/api';
 import type { SourceInstance } from '@/lib/types';
 import type { LogExploreResult, LogExploreRow } from '@/lib/types-logs';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import { eventRowKey } from '@/soc/components/logs/EventTable';
 
-import { EventsTab, SOURCE_EVENTS_ROWS } from '../page/tabs';
+import { EventsTab, SOURCE_EVENTS_ROWS, SOURCE_EVENTS_UNLISTED } from '../page/tabs';
 
 expect.extend(toHaveNoViolations);
 
@@ -117,6 +118,63 @@ describe('EventsTab', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findAllByTestId('event-row');
     expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('never reads a source that cannot list its events, and says so without Try again', async () => {
+    const search = vi.fn(async () => RESULT);
+    show(search, { ...SOURCE, source_type: 'plugin-siem', can_browse: false, enabled: false } as SourceInstance);
+    expect(screen.getByTestId('source-events-unlisted')).toHaveTextContent(SOURCE_EVENTS_UNLISTED);
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open in Logs' })).toBeNull();
+    // A turned-off source that holds nothing readable is not told "these are the events it still holds".
+    expect(screen.queryByTestId('source-events-off')).toBeNull();
+  });
+
+  it('says the source cannot list its events when the explorer does not search it (unknown_source)', async () => {
+    const unknown = new ApiError(400, 'The query has a problem. See the marked part.', {
+      detail: {
+        code: 'logs_query_invalid',
+        message: 'The query has a problem. See the marked part.',
+        issues: [{ code: 'unknown_source', message: 'No source in this search is named "demo-elastic".', severity: 'error', start: 8, end: 22 }],
+      },
+    });
+    const search = vi.fn(async () => {
+      throw unknown;
+    });
+    show(search);
+    expect(await screen.findByTestId('source-events-unlisted')).toHaveTextContent(SOURCE_EVENTS_UNLISTED);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText('The query has a problem. See the marked part.')).toBeNull();
+  });
+
+  it('says the source cannot list its events when no source can be searched (logs_no_sources)', async () => {
+    const none = new ApiError(503, 'No source can be searched yet. Add a source in Sources.', {
+      detail: { code: 'logs_no_sources', message: 'No source can be searched yet. Add a source in Sources.' },
+    });
+    const search = vi.fn(async () => {
+      throw none;
+    });
+    show(search);
+    expect(await screen.findByTestId('source-events-unlisted')).toHaveTextContent(SOURCE_EVENTS_UNLISTED);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('still shows another query error with Try again', async () => {
+    const other = new ApiError(400, 'The time range is not valid.', {
+      detail: { code: 'logs_window_invalid', message: 'The time range is not valid.' },
+    });
+    show(
+      vi.fn(async () => {
+        throw other;
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('The time range is not valid.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByTestId('source-events-unlisted')).toBeNull();
   });
 
   it('says when the source is turned off, and still reads what it holds', async () => {
