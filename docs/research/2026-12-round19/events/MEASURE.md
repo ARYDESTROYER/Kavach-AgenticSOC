@@ -18,8 +18,9 @@ shared, so each run records its load average.
    It writes `measure-results.json` and the block below, and exits 1 when a budget fails.
 
 Playwright Chromium at 1440 x 900, unthrottled, signed in as Admin. It measures twenty
-cold loads of `#/logs?from=now-24h&to=now` by a viewer who has opened Logs before in this
-browser (three first visits are reported apart), ten refinements typed in the query bar,
+cold loads of `#/logs?from=now-24h&to=now`, each a first visit (signed in, with nothing of
+Logs remembered in the browser: since the review fix, the budgeted loads use clean storage;
+three loads by a returning viewer are reported apart), ten refinements typed in the query bar,
 nine "Load 200 more" clicks on the 14-day window to 2,000 rows with 30 scrolls of 600 px,
 and 60 seconds of Live. Zero requests while the tab is hidden is held by Vitest
 (`LogsExplorer.test.tsx`, "reads nothing while the tab is hidden").
@@ -38,6 +39,8 @@ end is the last one, on the shipped code):
 | 05:21 | plus focus return, refinements typed | 1.69, 8.20 | 33.4 ms | 0.007 | 159 ms | 444.6 ms | none |
 | 05:30 | same | 1.99, 3.14 | 33.3 ms | 0.007 | 139 ms | 322.1 ms | none |
 | 05:50 | shipped (layout and paint contained) | 1.93, 0.69 | 33.3 ms | 0.007 | 151 ms | 310.1 ms | none |
+| 07:48 | review fix: plain row cells, one wrapper less; budgeted loads now first visits | 2.04, 1.56 | 16.8 ms | 0.237 | 215 ms | 373.7 ms | first rows, CLS (found below) and the longest task |
+| 07:56 | plus the field lists wait for the field names as one line | 2.62, 1.00 | 16.7 ms | 0.032 | 145 ms | 278.0 ms | none |
 
 - **Scroll.** With 2,000 plain rows in the table, scrolling held about 30 frames a second
   (frame p50 33.4 ms, p95 66.6 ms in a separate probe), while 200 plain rows scrolled at
@@ -58,17 +61,29 @@ end is the last one, on the shipped code):
   it worse and were dropped: adding the margin a few rows a frame (37 to 56 of about 90
   frames dropped) and a composited layer for the table; replacing the row's `:has()` focus
   rule with `:focus-within` changed nothing. This budget is an open issue for the
-  integration measurement on a quiet machine; the next step, if it still fails there, is
-  rows with less markup (about 22 elements and 4 KB of markup a row today).
+  integration measurement on a quiet machine. The review fix took the next step: each event
+  cell is now a plain `td` (the table primitive's cell carried two checkbox selectors, one a
+  `:has()`, on every cell a scroll mounts) and an events row draws its level without a
+  wrapper, so a row is about 20 elements and 3.3 KB of markup. The scroll p95 then read
+  16.7 and 16.8 ms in the two runs that followed (loads 2.0 to 2.6). The orchestrator's
+  quiet-machine run is still the one that counts.
 - **Layout shift on a cold load.** The source strip arrived with the first answer and
   pushed the chart and the rows down (two lines of chips and the Queries sent toggle in
   the Demo: about 108 px), and the chart's legend line appeared with its data (22 px). The
   chart now keeps its legend line while it loads, and Logs keeps the strip's height from
   the viewer's last visit (one line at first, remembered per browser in
   `soc.logs.strip-height.wide` and `.phone`) from the very first draw until the first
-  answer names the sources: 0.007 in every run since. A first visit in a browser can
-  still move the rows once by the difference (0.237 in the Demo, reported apart in the
-  block, not budgeted).
+  answer names the sources: 0.007 in every run since for a returning viewer.
+  **First visits (review RC-07).** The 0.237 a first visit measured came from two shifts in
+  one frame, not from the strip alone: the strip grew by 68 px when the first answer landed
+  (0.027 by itself), and in the same frame the field sidebar's Other fields section, drawn
+  at y = 392 under an empty Common list, was pushed about 500 px down when the field names
+  arrived. A layout shift's score multiplies the moved area by the largest distance any
+  node moved in that frame, so the two together read 0.23. The field lists now wait as one
+  line ("Loading the fields") until the field names land, and a Common field keeps its row
+  while its share is counted. A first visit now reads 0.031 to 0.032 in every run (eight
+  traced, twenty measured), well inside the 0.1 budget; the rest is the strip's one move by
+  the difference between one line and its real height.
 - **Long task.** The first page of 200 rows rendered as one task of 100 to 190 ms under
   load. A table that mounts with more than 60 rows now draws 60 first and the rest in a
   React transition just after, so the first rows paint sooner and the rest render in
@@ -97,25 +112,25 @@ Two corrections to the script itself, made while reading its first results:
 ## Results
 
 <!-- measure-explorer:start -->
-Measured 2026-12-13T05:50:40.439Z on http://127.0.0.1:15552; load average 1.93, 4.04, 4.2 on 4 CPUs (indicative).
+Measured 2026-12-13T07:55:58.278Z on http://127.0.0.1:15555; load average 2.62, 3.22, 3.19 on 4 CPUs (indicative).
 
 | Measure | Value | Budget | Result |
 |---|---|---|---|
-| First rows p95 (ms) | 804.8 | 1000 | pass |
-| Request to paint p95 (ms) | 310.1 | 400 | pass |
-| Chart ready p95 (ms) | 1008.1 | 1500 | pass |
-| CLS during load, max | 0.007 | 0.1 | pass |
-| Longest task during load (ms) | 151 | 200 | pass |
-| Field shares p95 (ms) | 1095.7 | 2000 | pass |
-| First page bytes | 93952 | 120000 | pass |
-| Mean row bytes | 470 | 600 | pass |
-| Refinement INP max (ms) | 64 | 200 | pass |
+| First rows p95 (ms) | 890.5 | 1000 | pass |
+| Request to paint p95 (ms) | 278 | 400 | pass |
+| Chart ready p95 (ms) | 922 | 1500 | pass |
+| CLS during load, max | 0.032 | 0.1 | pass |
+| Longest task during load (ms) | 145 | 200 | pass |
+| Field shares p95 (ms) | 1123.4 | 2000 | pass |
+| First page bytes | 97950 | 120000 | pass |
+| Mean row bytes | 490 | 600 | pass |
+| Refinement INP max (ms) | 56 | 200 | pass |
 | Refinement CLS max | 0 | 0.02 | pass |
 | Blank frames | 0 | 0 | pass |
-| Load more INP max (ms) | 104 | 200 | pass |
-| Scroll frame p95 (ms) | 33.3 | 16.7 | fail |
+| Load more INP max (ms) | 88 | 200 | pass |
+| Scroll frame p95 (ms) | 16.7 | 16.7 | pass |
 | Longest task while scrolling (ms) | 0 | 200 | pass |
 | Live requests in 60 s | 12 | 13 | pass |
 
-Request to paint p50 245 ms; the browser's share (answer received to first row painted) p95 199.1 ms. CLS on a first visit in a browser (the strip's height not yet remembered), max of 3: 0.237. Rows after Load more: 2000; windowed, 64 rows drawn.
+Request to paint p50 221.3 ms; the browser's share (answer received to first row painted) p95 136.5 ms. CLS for a returning viewer (the strip's height remembered), max of 3: 0.004. Rows after Load more: 2000; windowed, 64 rows drawn.
 <!-- measure-explorer:end -->

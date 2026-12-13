@@ -157,13 +157,16 @@ export function FieldSidebar({
   const statOf = (path: string): LogFieldStat | undefined => shownStats[path] ?? otherStats[path]?.stat;
   // Nothing matched: every field is empty in these events.
   const noEvents = Boolean(total && total.relation !== 'gte' && (total.count ?? 0) === 0);
-  const visible = (path: string) => {
+  // `pending`: a field whose presence is not counted yet. A Common field keeps its row
+  // while it is counted (the short list most events share, so the list does not jump when
+  // the counts land); an Other field waits and its section says it is counting.
+  const visible = (path: string, pending: 'show' | 'wait' = 'wait') => {
     if (needle && !path.toLowerCase().includes(needle)) return false;
     if (!hideEmpty || selected.includes(path)) return true;
     if (noEvents) return false;
-    // A field whose presence is not counted yet waits (the section says it is counting).
     const stat = statOf(path);
-    return stat !== undefined && (stat.present ?? 0) > 0;
+    if (stat === undefined) return pending === 'show';
+    return (stat.present ?? 0) > 0;
   };
   const counting = (paths: readonly string[]) =>
     hideEmpty && !noEvents && Boolean(base) && paths.some((p) => (!needle || p.toLowerCase().includes(needle)) && !statOf(p) && !selected.includes(p));
@@ -281,9 +284,9 @@ export function FieldSidebar({
     );
   };
 
-  const selectedRows = selected.filter(visible);
-  const commonRows = common.filter(visible);
-  const otherRows = otherShown.map((r) => r.path).filter(visible);
+  const selectedRows = selected.filter((p) => visible(p));
+  const commonRows = common.filter((p) => visible(p, 'show'));
+  const otherRows = otherShown.map((r) => r.path).filter((p) => visible(p));
 
   return (
     <nav aria-label="Fields" className="flex min-h-0 min-w-0 flex-col gap-2" data-testid="logs-field-sidebar">
@@ -312,27 +315,37 @@ export function FieldSidebar({
           No event matches, so every field is empty. Turn off Hide empty fields to list them.
         </p>
       ) : null}
-      <section aria-label="Common fields">
-        <h3 className="mb-1 text-xs font-medium text-muted-foreground">Common fields</h3>
-        <ul className="space-y-0.5">{commonRows.map(row)}</ul>
-        {counting(common) ? (
-          <p className="text-xs text-muted-foreground" data-testid="logs-fields-counting">
-            Counting the fields
-          </p>
-        ) : !commonRows.length ? (
-          <p className="text-xs text-muted-foreground">No common field matches.</p>
-        ) : null}
-      </section>
-      <section aria-label="Other fields">
-        <h3 className="mb-1 text-xs font-medium text-muted-foreground">Other fields</h3>
-        <ul className="space-y-0.5">{otherRows.map(row)}</ul>
-        {counting(otherShown.map((r) => r.path)) ? <p className="text-xs text-muted-foreground">Counting the fields</p> : null}
-        {other.length > otherCount ? (
-          <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs" onClick={() => setOtherCount((n) => n + OTHER_BATCH)}>
-            Show 40 more
-          </Button>
-        ) : null}
-      </section>
+      {/* Until the field names land, the lists wait as one line: a list drawn empty and then
+          filled would push Other fields far down in the same frame as the first answer. */}
+      {!catalog && !catalogFailed ? (
+        <p className="text-xs text-muted-foreground" data-testid="logs-fields-loading">
+          Loading the fields
+        </p>
+      ) : (
+        <>
+          <section aria-label="Common fields">
+            <h3 className="mb-1 text-xs font-medium text-muted-foreground">Common fields</h3>
+            <ul className="space-y-0.5">{commonRows.map(row)}</ul>
+            {!commonRows.length && !(noEvents && hideEmpty) ? (
+              <p className="text-xs text-muted-foreground">No common field matches.</p>
+            ) : null}
+          </section>
+          <section aria-label="Other fields">
+            <h3 className="mb-1 text-xs font-medium text-muted-foreground">Other fields</h3>
+            <ul className="space-y-0.5">{otherRows.map(row)}</ul>
+            {counting(otherShown.map((r) => r.path)) ? (
+              <p className="text-xs text-muted-foreground" data-testid="logs-fields-counting">
+                Counting the fields
+              </p>
+            ) : null}
+            {other.length > otherCount && !(noEvents && hideEmpty) ? (
+              <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs" onClick={() => setOtherCount((n) => n + OTHER_BATCH)}>
+                Show 40 more
+              </Button>
+            ) : null}
+          </section>
+        </>
+      )}
     </nav>
   );
 }

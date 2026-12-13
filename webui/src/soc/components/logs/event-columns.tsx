@@ -174,17 +174,19 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     header: () => 'Level',
     width: 112,
     text: (row, ctx) => `${row.level ?? ''}${row.role === 'alerts' && !ctx.roleShown ? ', alert' : ''}`,
-    cell: (row, ctx) => (
-      <span className="flex min-w-0 items-center gap-1">
-        <LogLevelBadge level={row.level} severity={row.severity} scaleMax={ctx.scaleMax(row)} />
-        {row.role === 'alerts' && !ctx.roleShown ? (
+    // An events row draws the badge alone (one element less in every row of a long table).
+    cell: (row, ctx) =>
+      row.role === 'alerts' && !ctx.roleShown ? (
+        <span className="flex min-w-0 items-center gap-1">
+          <LogLevelBadge level={row.level} severity={row.severity} scaleMax={ctx.scaleMax(row)} />
           <span className="inline-flex shrink-0 text-foreground" title={roleTooltip(row)} data-testid="event-alert-glyph">
             <BellRing className="size-3.5" aria-hidden />
             <span className="sr-only">, alert</span>
           </span>
-        ) : null}
-      </span>
-    ),
+        </span>
+      ) : (
+        <LogLevelBadge level={row.level} severity={row.severity} scaleMax={ctx.scaleMax(row)} />
+      ),
   },
   rule: {
     id: 'rule',

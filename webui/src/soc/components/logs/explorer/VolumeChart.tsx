@@ -293,7 +293,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
             ))}
           </div>
           {/* The scale names the tallest bar: none over the skeleton, which has no data. */}
-          {result && !firstLoad ? (
+          {result && !firstLoad && !empty ? (
             <span className="pointer-events-none absolute left-1 top-0 text-2xs tabular-nums text-muted-foreground" data-testid="logs-volume-max">
               {max.toLocaleString('en-US')}
             </span>

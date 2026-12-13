@@ -156,9 +156,16 @@ and message, then the record:
   **Copy value**; an entity value also offers **Ask AI**.
 - **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.
 
-The footer has **Copy link** (a Logs link that opens this event), **Surrounding events**,
-and **Previous event** and **Next event** when the list allows. When the source no longer
-holds the event, the sheet says why, with **Try again** when the source did not answer.
+The footer has **Copy link** (a Logs link that opens this event with your columns and
+sort), **Surrounding events**, and **Previous event** and **Next event** when the list
+allows. Moving to the next event keeps the current one on screen, dimmed, until the next
+one arrives. While the sheet is open beside the list, the list keeps its time, level, host
+and message columns clear of the sheet. When the source no longer holds the event, the
+sheet says why, with **Try again** when the source did not answer.
+
+The **Rule** of an event is its detection rule. An ordinary event whose source names no
+rule shows the module that logged it as **Module** instead, and the table leaves its Rule
+cell empty, so a routine DNS or web event never reads as a rule.
 
 The same sheet opens from a source's **Browse logs**, a case's **Evidence** and a chat
 answer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on
@@ -170,25 +177,33 @@ the event's source around the event's time.
 marked **This event**. **Around** picks the **Same source**, **Same host** or **Same
 user**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100
 each side). An event with no host or user says so and shows the source's events instead.
-**Back to the event** returns.
+**Back to the event** returns. Selecting one of the surrounding events opens it: on Logs
+it becomes the open row; in a case's Evidence, a source's Browse or a chat answer it
+opens in the same sheet, with **Back to the first event**.
 
 ## Live
 
 Set the time range's refresh to **Live** to follow new events: every 5 seconds, while the
-tab is visible and the window ends now, new events appear at the top. Live pauses while
-the pointer is on the rows, an event or a rule is open, and says so. When more new events
-arrived than one refresh shows, a row between the new and the older events says how many
-are not shown, with **Show them**, which searches exactly that gap. After three failed
-refreshes Live stops and says so. A window that ends in the past cannot change, so Live
-is off for it.
+tab is visible and the window ends now, new events appear at the top and are briefly
+highlighted (not with reduced motion). The rate line ("about 2.4 events a second") explains
+how it was worked out. Live pauses while the pointer is on the rows, a row has keyboard
+focus, or an event or a rule is open; while it waits it counts the new events ("Live paused
+while you read. 12 new events.") and **Resume** carries on. When more new events arrived
+than one refresh shows, a row between the new and the older events says how many are not
+shown, with **Show them**, which searches exactly that gap. After three failed refreshes
+Live stops and says so. Live follows the newest events, so it runs with **Newest first**
+and on a window that ends now; picking it with **Oldest first** or a window fixed in the
+past says why it stays off.
 
 ## Keyboard
 
 | Key | Where | Does |
 |---|---|---|
 | `/` | Logs | focus the query |
+| `g` | Logs | go to the results (the row you last used, or the first) |
 | `?` | Logs | list these keys |
 | `j` or Down, `k` or Up | the table | next or previous row |
+| Right, Left | a row | move between the row's time and its rule |
 | Enter or `o` | the table | open the event |
 | `[` and `]` | the event sheet | previous or next event |
 | `f`, `F` | a field row of the sheet | filter for, filter out the value |
@@ -196,6 +211,8 @@ is off for it.
 | Escape | anywhere | close the innermost layer |
 | Shift+L | Logs | turn Live on or off |
 
+The table is one stop for Tab: Tab reaches the row you last used and the next Tab leaves the
+table. **Skip to the results**, the first stop after the query, goes there directly.
 Keys never fire while you type in a field, or with Ctrl, Alt or Cmd held. Inside a case,
 the event sheet's keys stay in the sheet and the Case Manager's own keys keep their
 meaning.
@@ -245,9 +262,13 @@ asks chat about it.
 From **Platform → Sources**, choose **Browse logs** on a source: a sheet with its newest
 events of the last 24 hours (50 rows) in the same event table. Select a row to read the
 event in place of the list, and **Back to recent events** to return. **Open in Logs**
-opens the explorer on that source. An empty result can mean a quiet source, a mapping
-mismatch or a source that has not received data; check source health before concluding
-that the pipeline is broken.
+opens the explorer on that source. A source that is turned off can still be browsed: the
+sheet says that nothing new arrives from it and shows the events it still holds. An empty
+result can mean a quiet source, a mapping mismatch or a source that has not received data;
+check source health before concluding that the pipeline is broken.
+
+A case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the
+last 7 days with every event that holds the value in any role (`@ip:"203.0.113.9"`).
 
 ## Global search and command palette
 

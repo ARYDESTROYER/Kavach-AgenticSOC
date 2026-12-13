@@ -223,7 +223,9 @@ const EventRow = React.memo(function EventRow({
       {defs.map((def) => {
         if (def.id === 'time') {
           return (
-            <TableCell key={def.id} density="compact" className="whitespace-nowrap py-0 pl-4 pr-1">
+            // Plain cells (the table primitive's classes without its checkbox selectors): a
+            // windowed scroll mounts these rows often, so each carries as little as it can.
+            <td key={def.id} className="whitespace-nowrap py-0 pl-4 pr-1 align-middle text-foreground">
               <button
                 type="button"
                 data-event-open={index}
@@ -236,16 +238,12 @@ const EventRow = React.memo(function EventRow({
               >
                 {clock}
               </button>
-            </TableCell>
+            </td>
           );
         }
         const content = def.cell(row, ctx);
         return (
-          <TableCell
-            key={def.id}
-            density="compact"
-            className={cn('overflow-hidden whitespace-nowrap text-xs', 'px-3 py-0', def.mono && 'tabular-nums')}
-          >
+          <td key={def.id} className={cn('overflow-hidden whitespace-nowrap px-3 py-0 align-middle text-xs text-foreground', def.mono && 'tabular-nums')}>
             {def.id === 'message' && marker ? (
               <span className="flex min-w-0 items-center gap-1.5">
                 {marker(row, index)}
@@ -254,7 +252,7 @@ const EventRow = React.memo(function EventRow({
             ) : (
               content
             )}
-          </TableCell>
+          </td>
         );
       })}
     </TableRow>

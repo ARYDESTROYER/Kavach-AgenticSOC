@@ -15,8 +15,9 @@
  * Playwright Chromium, 1440 x 900, unthrottled, signed in as Admin. It measures, each
  * reported apart:
  *
- * 1. Twenty cold loads of `#/logs?from=now-24h&to=now` by a viewer who has opened Logs before
- *    in this browser (three more without that memory are reported apart): navigation to the explorer chunk
+ * 1. Twenty cold loads of `#/logs?from=now-24h&to=now`, each a first visit (signed in, with
+ *    nothing of Logs remembered in the browser; three loads by a returning viewer, whose strip
+ *    height is remembered, are reported apart): navigation to the explorer chunk
  *    evaluated (`[data-testid="logs-explorer"]`), request to paint (the Resource Timing
  *    start of the first `/api/logs/explore/search` to the first `[data-testid="event-row"]`
  *    painted), navigation to the first row, to the chart (`[data-testid="logs-volume"]
@@ -307,7 +308,7 @@ async function live(page) {
   await page.waitForTimeout(2000);
   let count = 0;
   const onRequest = (req) => {
-    if (req.url().includes('/api/logs/explore/search') && (req.postData() ?? '').includes('"lane":"live"')) count += 1;
+    if (req.url().includes('/api/logs/explore/search') && /"lane":"live(-[a-z0-9]+)?"/.test(req.postData() ?? '')) count += 1;
   };
   page.on('request', onRequest);
   await page.getByRole('combobox', { name: /Auto-refresh interval/ }).click();
@@ -330,14 +331,16 @@ await setupPage.locator('[data-testid="event-row"]').first().waitFor({ timeout: 
 await setupPage.waitForTimeout(1000);
 const storage = await setup.storageState();
 await setup.close();
-// The same viewer's first visit, without that memory (reported apart, not budgeted).
+// The cold loads (budgeted) are first visits: signed in, but nothing of Logs remembered in
+// this browser (no strip height, no sidebar choice). A returning viewer's loads, with the
+// strip's height remembered, are reported apart.
 const firstVisitStorage = {
   ...storage,
-  origins: storage.origins.map((o) => ({ ...o, localStorage: o.localStorage.filter((e) => !e.name.startsWith('soc.logs.strip-height')) })),
+  origins: storage.origins.map((o) => ({ ...o, localStorage: o.localStorage.filter((e) => !e.name.startsWith('soc.logs.')) })),
 };
 
-const cold = await coldLoads(browser, storage);
-const firstVisit = await coldLoads(browser, firstVisitStorage, 3);
+const cold = await coldLoads(browser, firstVisitStorage);
+const firstVisit = await coldLoads(browser, storage, 3);
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, storageState: storage });
 await ctx.addInitScript(OBSERVERS);
 const page = await ctx.newPage();
@@ -421,7 +424,7 @@ const start = '<!-- measure-explorer:start -->';
 const end = '<!-- measure-explorer:end -->';
 const notes = [
   `Request to paint p50 ${summary.requestToPaintP50} ms; the browser's share (answer received to first row painted) p95 ${summary.responseToPaintP95} ms.`,
-  `CLS on a first visit in a browser (the strip's height not yet remembered), max of 3: ${summary.firstVisitClsMax}.`,
+  `CLS for a returning viewer (the strip's height remembered), max of 3: ${summary.firstVisitClsMax}.`,
   `Rows after Load more: ${summary.rowsAfterPaging}; ${summary.windowed ? `windowed, ${summary.drawnRowsAtEnd} rows drawn` : 'plain rows, every row drawn'}.`,
 ].join(' ');
 const block = `${start}\nMeasured ${started} on ${URL}; load average ${load.join(', ')} on ${os.cpus().length} CPUs (indicative).\n\n${table}\n\n${notes}\n${end}`;

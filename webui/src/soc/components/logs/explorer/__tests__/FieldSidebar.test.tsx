@@ -111,9 +111,11 @@ describe('FieldSidebar', () => {
         onExists={vi.fn()}
       />,
     );
-    // Presence not counted yet: the rows wait, and the section says it is counting.
+    // Presence not counted yet: an Other field waits and its section says it is counting;
+    // a Common field keeps its row, so the list does not jump when the counts land.
     expect(screen.queryByText('process.name')).toBeNull();
-    expect(screen.getAllByText('Counting the fields').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('logs-fields-counting')).toHaveTextContent('Counting the fields');
+    expect(screen.getByText('event.outcome')).toBeInTheDocument();
     rerender(
       <FieldSidebar
         catalog={CATALOG}
@@ -132,6 +134,25 @@ describe('FieldSidebar', () => {
     expect(screen.queryByText('process.name')).toBeNull();
     // A selected field stays listed.
     expect(screen.getByText('empty.field')).toBeInTheDocument();
+  });
+
+  it('waits for the field names as one line, so the lists never jump on the first load (RC-07)', () => {
+    render(
+      <FieldSidebar
+        catalog={null}
+        shown={null}
+        total={null}
+        selected={[]}
+        base={null}
+        onAddColumn={vi.fn()}
+        onRemoveColumn={vi.fn()}
+        onFilter={vi.fn()}
+        onExists={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('logs-fields-loading')).toHaveTextContent('Loading the fields');
+    expect(screen.queryByRole('region', { name: 'Other fields' })).toBeNull();
+    expect(screen.queryByText('Other fields')).toBeNull();
   });
 });
 

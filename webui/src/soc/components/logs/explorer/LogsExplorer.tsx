@@ -166,6 +166,9 @@ export function visibleColumns(state: ColumnState | undefined, view: EventColumn
   // Optional fixed columns appear only when the person turned them on (they are in order).
   out = out.filter((id) => DEFAULT_EVENT_COLUMNS.includes(id) || order.includes(id));
   if (entity && !out.includes('matched_as')) {
+    // Matched as takes the default Rule column's room, so Message stays in view; a Rule
+    // column the person placed stays.
+    if (!order.includes('rule')) out = out.filter((id) => id !== 'rule');
     const at = Math.max(0, out.indexOf('message'));
     out = [...out.slice(0, at), 'matched_as', ...out.slice(at)];
   }
@@ -919,7 +922,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   return (
     <PageContainer variant="wide">
       <RuleSheetScope host={ruleSheet}>
-        <div className="flex min-w-0 flex-col gap-3" data-testid="logs-explorer">
+        {/* With an event open beside the list (wide screens), the page keeps clear of the sheet. */}
+        <div className={cn('flex min-w-0 flex-col gap-3', sheetBeside && BESIDE_SHEET_PAD)} data-testid="logs-explorer">
           {header}
           {demo.active ? (
             <DemoNotice>
@@ -987,7 +991,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             ) : null}
             <div
               ref={tableRegion}
-              className={cn('relative flex min-w-0 flex-1 flex-col gap-3', sheetBeside && BESIDE_SHEET_PAD)}
+              className="relative flex min-w-0 flex-1 flex-col gap-3"
               aria-busy={refining || firstLoad}
               onPointerEnter={() => live && setLivePaused(true)}
               onPointerLeave={() => setLivePaused(false)}

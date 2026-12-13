@@ -3336,7 +3336,15 @@
    "page": "analyst/logs-search.md",
    "anchor": "the-event-sheet",
    "heading": "The event sheet",
-   "text": "Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels\nwide; full screen on a phone). The sheet reads the event again from its source and shows\nits time in your time zone (the other zone in the tooltip), source, index, event id, role\nand feed (\"Alert, Detections feed\"), level, rule, addresses, user, host, action, outcome\nand message, then the record:\n\n- **Table** lists every field and value; **Find a field or value** narrows it. Each row's\n  menu offers **Filter for this value**, **Filter out this value**, **Add as column**,\n  **Search this IP in any role** (on address, user, host, domain, hash and URL fields) and\n  **Copy value**; an entity value also offers **Ask AI**.\n- **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.\n\nThe footer has **Copy link** (a Logs link that opens this event), **Surrounding events**,\nand **Previous event** and **Next event** when the list allows. When the source no longer\nholds the event, the sheet says why, with **Try again** when the source did not answer.\n\nThe same sheet opens from a source's **Browse logs**, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
+   "text": "Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels\nwide; full screen on a phone). The sheet reads the event again from its source and shows\nits time in your time zone (the other zone in the tooltip), source, index, event id, role\nand feed (\"Alert, Detections feed\"), level, rule, addresses, user, host, action, outcome\nand message, then the record:\n\n- **Table** lists every field and value; **Find a field or value** narrows it. Each row's\n  menu offers **Filter for this value**, **Filter out this value**, **Add as column**,\n  **Search this IP in any role** (on address, user, host, domain, hash and URL fields) and\n  **Copy value**; an entity value also offers **Ask AI**.\n- **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.\n\nThe footer has **Copy link** (a Logs link that opens this event with your columns and\nsort), **Surrounding events**, and **Previous event** and **Next event** when the list\nallows. Moving to the next event keeps the current one on screen, dimmed, until the next\none arrives. While the sheet is open beside the list, the list keeps its time, level, host\nand message columns clear of the sheet. When the source no longer holds the event, the\nsheet says why, with **Try again** when the source did not answer.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-event-sheet:1",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-event-sheet",
+   "heading": "The event sheet",
+   "text": "The **Rule** of an event is its detection rule. An ordinary event whose source names no\nrule shows the module that logged it as **Module** instead, and the table leaves its Rule\ncell empty, so a routine DNS or web event never reads as a rule.\n\nThe same sheet opens from a source's **Browse logs**, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
    "console": []
   },
   {
@@ -3344,7 +3352,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "surrounding-events",
    "heading": "Surrounding events",
-   "text": "**Surrounding events** shows the events just before and after this one, with the event\nmarked **This event**. **Around** picks the **Same source**, **Same host** or **Same\nuser**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100\neach side). An event with no host or user says so and shows the source's events instead.\n**Back to the event** returns.",
+   "text": "**Surrounding events** shows the events just before and after this one, with the event\nmarked **This event**. **Around** picks the **Same source**, **Same host** or **Same\nuser**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100\neach side). An event with no host or user says so and shows the source's events instead.\n**Back to the event** returns. Selecting one of the surrounding events opens it: on Logs\nit becomes the open row; in a case's Evidence, a source's Browse or a chat answer it\nopens in the same sheet, with **Back to the first event**.",
    "console": []
   },
   {
@@ -3352,7 +3360,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "live",
    "heading": "Live",
-   "text": "Set the time range's refresh to **Live** to follow new events: every 5 seconds, while the\ntab is visible and the window ends now, new events appear at the top. Live pauses while\nthe pointer is on the rows, an event or a rule is open, and says so. When more new events\narrived than one refresh shows, a row between the new and the older events says how many\nare not shown, with **Show them**, which searches exactly that gap. After three failed\nrefreshes Live stops and says so. A window that ends in the past cannot change, so Live\nis off for it.",
+   "text": "Set the time range's refresh to **Live** to follow new events: every 5 seconds, while the\ntab is visible and the window ends now, new events appear at the top and are briefly\nhighlighted (not with reduced motion). The rate line (\"about 2.4 events a second\") explains\nhow it was worked out. Live pauses while the pointer is on the rows, a row has keyboard\nfocus, or an event or a rule is open; while it waits it counts the new events (\"Live paused\nwhile you read. 12 new events.\") and **Resume** carries on. When more new events arrived\nthan one refresh shows, a row between the new and the older events says how many are not\nshown, with **Show them**, which searches exactly that gap. After three failed refreshes\nLive stops and says so. Live follows the newest events, so it runs with **Newest first**\nand on a window that ends now; picking it with **Oldest first** or a window fixed in the\npast says why it stays off.",
    "console": []
   },
   {
@@ -3360,7 +3368,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "keyboard",
    "heading": "Keyboard",
-   "text": "| Key | Where | Does |\n|---|---|---|\n| `/` | Logs | focus the query |\n| `?` | Logs | list these keys |\n| `j` or Down, `k` or Up | the table | next or previous row |\n| Enter or `o` | the table | open the event |\n| `[` and `]` | the event sheet | previous or next event |\n| `f`, `F` | a field row of the sheet | filter for, filter out the value |\n| `c` | a field row of the sheet | add the field as a column |\n| Escape | anywhere | close the innermost layer |\n| Shift+L | Logs | turn Live on or off |\n\nKeys never fire while you type in a field, or with Ctrl, Alt or Cmd held. Inside a case,\nthe event sheet's keys stay in the sheet and the Case Manager's own keys keep their\nmeaning.",
+   "text": "| Key | Where | Does |\n|---|---|---|\n| `/` | Logs | focus the query |\n| `g` | Logs | go to the results (the row you last used, or the first) |\n| `?` | Logs | list these keys |\n| `j` or Down, `k` or Up | the table | next or previous row |\n| Right, Left | a row | move between the row's time and its rule |\n| Enter or `o` | the table | open the event |\n| `[` and `]` | the event sheet | previous or next event |\n| `f`, `F` | a field row of the sheet | filter for, filter out the value |\n| `c` | a field row of the sheet | add the field as a column |\n| Escape | anywhere | close the innermost layer |\n| Shift+L | Logs | turn Live on or off |\n\nThe table is one stop for Tab: Tab reaches the row you last used and the next Tab leaves the\ntable. **Skip to the results**, the first stop after the query, goes there directly.\nKeys never fire while you type in a field, or with Ctrl, Alt or Cmd held. Inside a case,\nthe event sheet's keys stay in the sheet and the Case Manager's own keys keep their\nmeaning.",
    "console": []
   },
   {
@@ -3392,7 +3400,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "browse-one-source",
    "heading": "Browse one source",
-   "text": "From **Platform → Sources**, choose **Browse logs** on a source: a sheet with its newest\nevents of the last 24 hours (50 rows) in the same event table. Select a row to read the\nevent in place of the list, and **Back to recent events** to return. **Open in Logs**\nopens the explorer on that source. An empty result can mean a quiet source, a mapping\nmismatch or a source that has not received data; check source health before concluding\nthat the pipeline is broken.",
+   "text": "From **Platform → Sources**, choose **Browse logs** on a source: a sheet with its newest\nevents of the last 24 hours (50 rows) in the same event table. Select a row to read the\nevent in place of the list, and **Back to recent events** to return. **Open in Logs**\nopens the explorer on that source. A source that is turned off can still be browsed: the\nsheet says that nothing new arrives from it and shows the events it still holds. An empty\nresult can mean a quiet source, a mapping mismatch or a source that has not received data;\ncheck source health before concluding that the pipeline is broken.\n\nA case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the\nlast 7 days with every event that holds the value in any role (`@ip:\"203.0.113.9\"`).",
    "console": [
     "page:sources"
    ]

@@ -82,9 +82,13 @@ describe('VolumeChart', () => {
     expect(seriesColour('role', 'events', 0)).toBe('hsl(var(--chart-1))');
   });
 
-  it('prints no scale over the skeleton of a first load (R16)', () => {
-    show({ result: null, phase: 'loading' });
+  it('prints no scale over the skeleton of a first load, nor over an empty answer (R16)', () => {
+    const { unmount } = render(<VolumeChart result={null} phase="loading" split="level" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
     expect(screen.queryByTestId('logs-volume-max')).toBeNull();
+    unmount();
+    show({ result: { ...RESULT, buckets: RESULT.buckets.map((b) => ({ ...b, counts: {} })), total: { count: 0, relation: 'eq' } } });
+    expect(screen.queryByTestId('logs-volume-max')).toBeNull();
+    expect(screen.getByText('No events in this range')).toBeInTheDocument();
   });
 });
 

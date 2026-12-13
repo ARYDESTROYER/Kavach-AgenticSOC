@@ -345,7 +345,9 @@ describe('LogsExplorer: Demo, composition, columns', () => {
   });
 
   it('shows Matched as with an entity term, and the copied view for the visit', () => {
-    expect(visibleColumns(undefined, null, true)).toEqual(['time', 'source', 'level', 'rule', 'host', 'matched_as', 'message']);
+    // Matched as takes the default Rule's room so Message stays in view (EVT review R17).
+    expect(visibleColumns(undefined, null, true)).toEqual(['time', 'source', 'level', 'host', 'matched_as', 'message']);
+    expect(visibleColumns({ order: ['time', 'rule', 'message'] }, null, true)).toContain('rule');
     expect(visibleColumns({ order: ['time', 'message', 'field:event.code'], hidden: [] }, null, false)).toEqual([
       'time',
       'message',
