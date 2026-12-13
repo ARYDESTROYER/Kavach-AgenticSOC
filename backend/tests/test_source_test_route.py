@@ -349,14 +349,18 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
         client.post("/api/demo/disable")
 
 
-# Sources SPEC section 6: the seeded Demo's pins, with EVT's date line on the Demo client
-# (R-EVT-1, wired at integration) set here the same way. Exact where the spec pins a
-# status, set membership where EVT's feeds may move it (C6 warns once the patterns overlap).
+# Sources SPEC section 6: the seeded Demo's pins. The Demo client knows its date fields (D34,
+# R-EVT-1: ``DemoElasticSource`` sets them), so C7 passes and the data group runs. Exact where
+# the result does not follow the clock: C8 warns because the newest detection is a storyline
+# alert about 20 hours old (the corpus's own detections are two days old or more); C11, C12, C14,
+# C15 and C18 read the mappings, the feeds and the samples. Set membership where EVT's feeds or
+# the corpus's day and business hours may move it (C6 stays {pass, warn}).
 DEMO_EXACT = {"C1": "info", "C2": "info", "C3": "pass", "C4": "pass", "C5": "not_permitted",
-              "C7": "pass", "C9": "info", "C16": "info", "C17": "pass", "C21": "pass"}
+              "C7": "pass", "C8": "warn", "C9": "info", "C11": "pass", "C12": "pass", "C14": "info",
+              "C15": "info", "C16": "info", "C17": "pass", "C18": "pass", "C21": "pass"}
 DEMO_SETS = {
     "C6": {"pass", "warn"},
-    **{k: {"pass", "warn", "info"} for k in ("C11", "C12", "C13", "C14", "C15", "C18", "C22", "C23", "C8", "C10")},
+    **{k: {"pass", "warn", "info"} for k in ("C10", "C13", "C22", "C23")},
 }
 
 
@@ -364,7 +368,7 @@ def test_demo_elastic_pinned_statuses_and_receivers(client) -> None:
     assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
     try:
         state = client.app.state.tlsoc
-        state._demo.elastic.client.log_date_fields = {"@timestamp", "event.created", "event.ingested"}
+        assert state._demo.elastic.client.log_date_fields == {"@timestamp", "event.created", "event.ingested"}
         run = "d" * 32
         seen: dict[str, str] = {}
         for group in st.GROUP_ORDER:
