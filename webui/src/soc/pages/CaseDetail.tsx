@@ -955,8 +955,9 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   const [assetRange, setAssetRange] = React.useState<AssetRangeReading | null>(null);
   // Round 19 (the integration review DEMO-2): whether the case's rule values name a module (the
   // triage read's `rule_kind`), so the inspector labels them and the Event activity tools do not
-  // offer the allowlist action for a module.
-  const [ruleKind, setRuleKind] = React.useState<TriageRuleKind | null>(null);
+  // offer the allowlist action for a module. `undefined` while the read is pending (the action
+  // waits for it), null when it does not say (an older server) or could not be read.
+  const [ruleKind, setRuleKind] = React.useState<TriageRuleKind | null | undefined>(undefined);
   // SLA policy for the header's advisory SLA reading (best-effort, #3-safe).
   const [slaPolicy, setSlaPolicy] = React.useState<SlaPolicy | null>(null);
   // Header popovers + the narrow-pane inspector sheet (keyboard shortcuts open them).
@@ -1086,7 +1087,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     setTriageRelated(null);
     setServerSla(null);
     setAssetRange(null);
-    setRuleKind(null);
+    setRuleKind(undefined);
     setEventFilter(null);
     // A review and the Summary's sheets belong to the case they were opened on (J and K,
     // a queue click); the Files count is read again.
@@ -1117,7 +1118,11 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       setTriageMitre(readTriageMitre(res));
       setTriageRelated(readTriageRelated(res, id));
     } catch {
-      if (activeIdRef.current === id) setTriage(null);
+      if (activeIdRef.current === id) {
+        setTriage(null);
+        // Not known: the action is offered and the server still refuses a module (409).
+        setRuleKind(null);
+      }
     }
   }, [id]);
 
@@ -2223,7 +2228,8 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
         slaPolicy={slaPolicy}
         serverSla={serverSla}
         assetRange={assetRange}
-        ruleKind={ruleKind}
+        ruleKind={ruleKind ?? null}
+        ruleKindPending={ruleKind === undefined}
         policy={verdictPolicy}
         canViewCost={canViewCost}
         onCaseChange={commitCase}
