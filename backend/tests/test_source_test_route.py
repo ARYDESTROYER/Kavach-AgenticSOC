@@ -355,16 +355,20 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
 # alert about 20 hours old (the corpus's own detections are two days old or more), and C10 may
 # warn that the same quiet Detections feed holds few of its usual alerts today, naming that feed
 # (review DEMO-13); both are expected Demo warnings; C11, C12, C14
-# and C15 read the mappings, the feeds and the settings. Set membership where EVT's feeds or the
-# corpus's day and business hours may move it: C18 samples the newest events, which carry a user,
-# a source address and a host or not by the hour (C6 stays {pass, warn}).
+# and C15 read the mappings, the feeds and the settings. Two more expected warnings are exact
+# (Round 19 leftover L9, so the documented list cannot drift): C6, because the ECS event logs
+# feed's pattern (logs-demo-ecs-*) always covers the alerts indices the more specific Detections
+# feed reads, and C13, because user.name is set on about two thirds of the ECS event logs (64 to
+# 66% of the last 24 hours at every hour of the day, under the 80% bar; source.ip, checked
+# before it, stays near 84%). Set membership where EVT's feeds or the corpus's day and business
+# hours may move it: C18 samples the newest events, which carry a user, a source address and a
+# host or not by the hour.
 DEMO_EXACT = {"C1": "info", "C2": "info", "C3": "pass", "C4": "pass", "C5": "not_permitted",
-              "C7": "pass", "C8": "warn", "C9": "info", "C11": "pass", "C12": "pass", "C14": "info",
-              "C15": "info", "C16": "info", "C17": "pass", "C21": "pass"}
+              "C6": "warn", "C7": "pass", "C8": "warn", "C9": "info", "C11": "pass", "C12": "pass",
+              "C13": "warn", "C14": "info", "C15": "info", "C16": "info", "C17": "pass", "C21": "pass"}
 DEMO_SETS = {
-    "C6": {"pass", "warn"},
     "C18": {"pass", "warn"},
-    **{k: {"pass", "warn", "info"} for k in ("C10", "C13", "C22", "C23")},
+    **{k: {"pass", "warn", "info"} for k in ("C10", "C22", "C23")},
 }
 
 
@@ -387,6 +391,10 @@ def test_demo_elastic_pinned_statuses_and_receivers(client) -> None:
         # Review DEMO-13: the expected Demo warnings name the feed they are about, the quiet
         # Detections feed, never the whole source (its event logs feed is busy).
         assert said["C8"].startswith("The newest event in 'logs-demo-ecs-alerts-*' is "), said["C8"]
+        # Leftover L9: the two structural warnings, word for word but the dated index and the share.
+        assert re.fullmatch(r"Feeds 'Detections' and 'ECS event logs' both match 'logs-demo-ecs-alerts-"
+                            r"\d{4}\.\d{2}\.\d{2}'\. The more specific feed reads it\.", said["C6"]), said["C6"]
+        assert re.fullmatch(r"'user\.name' is set on \d+% of events in 'ECS event logs'\.", said["C13"]), said["C13"]
         if seen["C10"] == "warn":
             assert said["C10"].startswith("The 'Detections' feed's "), said["C10"]
         preview = client.post("/api/sources/test", json={"group": "preview", "source_id": "demo-elastic"})
