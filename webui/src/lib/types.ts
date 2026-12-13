@@ -937,6 +937,10 @@ export interface SourceLogRow {
    * can be opened again by index and id together (`GET /api/logs/event`).
    */
   index?: string;
+  /** Round 19 (EVT, additive): the role of the feed the event came from. */
+  role?: 'events' | 'alerts';
+  /** Round 19 (EVT, additive): the id of that feed (`''` for a source without feeds). */
+  feed_id?: string;
 }
 
 /**

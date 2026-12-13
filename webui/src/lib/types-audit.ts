@@ -28,7 +28,9 @@ export type AuditTargetType =
   | 'rule'
   | 'runbook'
   | 'dashboard'
-  | 'export';
+  | 'export'
+  /** Round 19 (EVT): the Logs explorer, the target of a `logs.searched` row. */
+  | 'logs';
 
 /** The page's scope control (D4: People and settings is the default). */
 export type AuditScope = 'people' | 'agent' | 'all';

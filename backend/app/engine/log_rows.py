@@ -97,7 +97,7 @@ def log_message(src: dict[str, Any]) -> str:
 
 def log_row(ev) -> dict[str, Any]:
     """Project a RawEvent → the browse-logs row contract. _raw is the full log
-    document (log data, never secrets)."""
+    document (log data, never secrets). Round 19 adds ``role`` and ``feed_id``."""
     import datetime as _dt
     ts_iso = ""
     if getattr(ev, "timestamp_millis", 0):
@@ -111,6 +111,10 @@ def log_row(ev) -> dict[str, Any]:
         "rule": ev.rule or ev.rule_name,
         "severity": ev.severity,
         "message": log_message(ev.source or {}),
+        # Round 19 (EVT SPEC 4.3, additive): the role of the feed the event came from
+        # (``events`` or ``alerts``) and the feed's id (``""`` for a source without feeds).
+        "role": getattr(ev, "index_role", None) or "events",
+        "feed_id": getattr(ev, "feed_id", None) or "",
         "_raw": ev.source or {},
     }
     index = getattr(ev, "index", "")

@@ -265,6 +265,7 @@ export const AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   { action: 'case.review_request_failed', category: 'system', label: 'Auto-close review request failed' },
   { action: 'case.close_replaced', category: 'case_work', label: 'Close replaced by an AI investigation' },
   { action: 'case.events_viewed', category: 'case_work', label: 'Case events viewed' },
+  { action: 'logs.searched', category: 'access', label: 'Logs searched' },
   { action: 'team.viewed', category: 'access', label: 'Team activity viewed' },
   { action: 'logs.event_viewed', category: 'access', label: 'Log event viewed' },
 ];

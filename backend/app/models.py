@@ -2292,6 +2292,8 @@ AuditActorType = Literal["human", "agent", "system", "service"]
 AUDIT_ACTOR_TYPES: tuple[str, ...] = get_args(AuditActorType)
 AuditTargetType = Literal[
     "case", "user", "role", "source", "setting", "job", "rule", "runbook", "dashboard", "export",
+    # Round 19 (EVT SPEC 4.9): the Logs explorer, the target of a ``logs.searched`` row.
+    "logs",
 ]
 AUDIT_TARGET_TYPES: tuple[str, ...] = get_args(AuditTargetType)
 #: ``AuditDoc.action``: ``<resource>.<verb>`` (``auth.login``, ``runbook.publish_failed``).
@@ -2801,6 +2803,215 @@ class LogEventView(BaseModel):
     ts: str | None = None
     row: dict[str, Any] = Field(default_factory=dict)
     raw: dict[str, Any] = Field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------- #
+# Round 19 (EVT SPEC 4.8): the Logs explorer (``api/routes_logs_explore.py``). The query
+# is the HUNT-04 filter grammar (``connectors/filter_grammar.py``); every row, value,
+# field name and server sentence below is source-controlled UNTRUSTED data, rendered as
+# text (#9) and never sent to a model (#7).
+# --------------------------------------------------------------------------- #
+LOG_QUERY_MAX_CHARS = 2_000            # the grammar's limit (too_long)
+LOG_QUERY_MODEL_MAX_CHARS = 8_192      # the request bound, so the grammar answers first
+LogTotalRelation = Literal["eq", "gte"]
+_LANE = r"^[a-z][a-z0-9-]{0,23}$"
+
+
+class LogQueryIssue(BaseModel):
+    """One problem (``error``) or note (``warning``) of a query; ``start`` and ``end``
+    are UTF-16 code units of the query, ``end`` exclusive."""
+
+    code: str
+    message: str
+    start: int = 0
+    end: int = 0
+    severity: Literal["error", "warning"] = "error"
+    source_ids: list[str] = Field(default_factory=list)                  # at most 32
+    suggestions: list[str] = Field(default_factory=list)                 # at most 3
+
+
+class LogQueryToken(BaseModel):
+    start: int
+    end: int
+    kind: Literal["field", "keyword", "operator", "value", "text", "paren", "comparator"]
+
+
+class LogQueryConjunct(BaseModel):
+    """A top-level AND term: its span (a leading NOT or ``-`` included), and the field
+    and value (unescaped) when it is one ``field:value`` condition."""
+
+    start: int
+    end: int
+    negated: bool = False
+    field: str | None = None
+    value: str | None = None
+
+
+class LogQueryParse(BaseModel):
+    q: str
+    ok: bool
+    normalised: str = ""
+    issues: list[LogQueryIssue] = Field(default_factory=list)
+    tokens: list[LogQueryToken] = Field(default_factory=list)
+    entity: dict[str, Any] | None = None        # {kind, value, role, start, end}: the one top-level entity term
+    fields: list[str] = Field(default_factory=list)                      # real fields the query names
+    top_or: bool = False
+    conjuncts: list[LogQueryConjunct] = Field(default_factory=list)
+
+
+class LogTotal(BaseModel):
+    count: int = 0
+    relation: LogTotalRelation = "eq"
+
+
+class LogWindow(BaseModel):
+    from_ms: int
+    to_ms: int
+    from_iso: str
+    to_iso: str
+    now_ms: int
+
+
+class LogExploreSourceStatus(BaseModel):
+    """One source of a Logs read: ``skipped`` (not read, the query cannot match it, a
+    fixed sentence in ``skipped_reason``), ``error`` (``timeout``, ``error``,
+    ``unavailable`` or ``refused``: the cluster does not allow patterns),
+    ``left_out_after`` (failed after the first page; its rows stop at that row)."""
+
+    source_id: str
+    source_name: str = ""
+    ok: bool = True
+    error: Literal["timeout", "error", "unavailable", "refused"] | None = None
+    mode: Literal["native", "ring"] = "native"
+    has_feeds: bool = False
+    skipped: bool = False
+    skipped_reason: str | None = None
+    left_out_after: int | None = None
+    returned: int = 0
+    total: LogTotal | None = None
+    scale_max: float = 100.0
+    took_ms: int = 0
+    warnings: list[LogQueryIssue] = Field(default_factory=list)
+    kql: str | None = None
+    dsl: dict[str, Any] | None = None           # the body sent (native), left out past 32 KB
+
+
+class LogParseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    q: str = Field("", max_length=LOG_QUERY_MODEL_MAX_CHARS)
+
+
+class LogExploreBase(LogParseRequest):
+    from_: str = Field("now-1h", alias="from", max_length=64)
+    to: str = Field("now", max_length=64)
+    now_ms: int | None = None
+    timeout_s: float | None = None               # clamped 0.5 to 30; the route's default when absent
+    lane: str | None = Field(None, pattern=_LANE)   # default the route name
+
+
+class LogExploreRequest(LogExploreBase):
+    sort: Literal["desc", "asc"] = "desc"
+    size: int = 200                              # clamped 1 to 200
+    columns: list[str] = Field(default_factory=list, max_length=30)
+    cursor: str | None = Field(None, max_length=16_384)
+    since: str | None = Field(None, max_length=64)
+
+
+class LogHistogramRequest(LogExploreBase):
+    split: Literal["level", "role", "source", "matched_as"] = "level"
+    zone: str = Field("UTC", max_length=64)      # IANA; an unknown name reads UTC
+
+
+class LogFieldsRequest(LogExploreBase):
+    paths: list[str] = Field(default_factory=list, max_length=40)
+    top: list[str] = Field(default_factory=list, max_length=12)
+
+
+class LogValuesRequest(LogExploreBase):
+    field: str = Field(max_length=200)
+    prefix: str = Field("", max_length=128)
+
+
+class LogExploreResult(BaseModel):
+    rows: list[dict[str, Any]] = Field(default_factory=list)            # compact rows (EVT SPEC 4.3)
+    sources: list[LogExploreSourceStatus] = Field(default_factory=list)
+    total: LogTotal = Field(default_factory=LogTotal)
+    first: int = 0                               # 1-based positions of the page
+    last: int = 0
+    more: bool = False
+    cursor: str | None = None
+    position_approximate: bool = False
+    newer: LogTotal | None = None                # live reads only
+    window: LogWindow
+    query: LogQueryParse
+    partial: bool = False
+
+
+class LogHistogramBucket(BaseModel):
+    start_ms: int
+    counts: dict[str, int] = Field(default_factory=dict)
+
+
+class LogHistogramResult(BaseModel):
+    interval: str
+    interval_ms: int
+    calendar: bool = False
+    series: list[dict[str, str]] = Field(default_factory=list)          # [{key, label}] in stack order
+    buckets: list[LogHistogramBucket] = Field(default_factory=list)
+    total: LogTotal = Field(default_factory=LogTotal)
+    first_ms: int | None = None
+    last_ms: int | None = None
+    sources: list[LogExploreSourceStatus] = Field(default_factory=list)
+    window: LogWindow
+    partial: bool = False
+
+
+class LogFieldStat(BaseModel):
+    path: str
+    family: str = "other"
+    present: int = 0
+    present_relation: LogTotalRelation = "eq"
+    top: list[dict[str, Any]] = Field(default_factory=list)             # [{value: str, count: int}]
+    other_count: int | None = None              # sum_other_doc_count, when the store sends it
+    distinct: int | None = None
+    basis: Literal["exact", "sample", "partial", "ring"] = "exact"
+    sample_size: int | None = None
+    sources: list[str] = Field(default_factory=list)                    # where present
+
+
+class LogFieldsResult(BaseModel):
+    total: LogTotal = Field(default_factory=LogTotal)
+    fields: list[LogFieldStat] = Field(default_factory=list)
+    sources: list[LogExploreSourceStatus] = Field(default_factory=list)
+    window: LogWindow
+
+
+class LogValuesResult(BaseModel):
+    values: list[dict[str, Any]] = Field(default_factory=list)          # [{value: str, count: int}], at most 10
+    basis: Literal["exact", "partial", "ring", "fixed"] = "exact"
+
+
+class LogFieldCatalog(BaseModel):
+    fields: list[dict[str, Any]] = Field(default_factory=list)  # [{path, family, searchable, aggregatable, conflict, sources}]
+    virtual: list[dict[str, str]] = Field(default_factory=list)          # [{name, hint}]
+    truncated: bool = False
+    common: list[str] = Field(default_factory=list)
+
+
+class LogContextResult(BaseModel):
+    source_id: str
+    source_name: str = ""
+    available: bool = False
+    reason: Literal["not_found", "aged_out", "source_unavailable"] | None = None
+    anchor: dict[str, Any] | None = None
+    before: list[dict[str, Any]] = Field(default_factory=list)
+    after: list[dict[str, Any]] = Field(default_factory=list)
+    before_more: bool = False
+    after_more: bool = False
+    same: Literal["source", "host", "user"] = "source"
+    same_value: str | None = None
+    same_unavailable: bool = False
 
 
 # --------------------------------------------------------------------------- #
