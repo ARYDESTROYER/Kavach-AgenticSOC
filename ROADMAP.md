@@ -19,8 +19,8 @@ from Round 17; chat log investigations on Elasticsearch (`investigate_entity`, V
 per-source Query DSL and audit rows), the visual case Summary and a round of interface fixes
 from Round 18, which folds into the same untagged candidate; event logs beside alerts with
 signal routing, Event activity and an events share of the AI budget, the Logs explorer with
-one query language, a page and Test connection for each source with every key bound to its
-address, runbook trial telemetry, Move back to trial and a Performance view, and a
+one query language, a page and Test connection for each source with every saved key bound to
+its address, runbook trial telemetry, Move back to trial and a Performance view, and a
 standardisation sweep from Round 19, which folds in too. See the Round 17, 18 and 19 entries
 in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a Testing candidate on top
 of 0.2.0.
@@ -591,8 +591,8 @@ free agentic SOC, and §8.3 for the known limitations):**
   OpenSearch Security Analytics, Graylog, Wazuh push, Suricata EVE, Zeek, osquery), the Wazuh
   Integrator push script, an inverted severity ladder, and a "free SOC stack in an afternoon"
   guide (high, M).
-- ☐ **4. Restart-safe per-source secrets**: document and forward `CONNECTOR_SECRETS` with a
-  missing-secret banner, bind each environment key to an address as saved keys are (Round 19
+- ☐ **4. Restart-safe per-source secrets**: forward `CONNECTOR_SECRETS` from the bundled
+  Compose file with a missing-secret banner, bind each environment key to an address as saved keys are (Round 19
   binds them to a source id only), move the other connector secret fields an API client sends
   in a config into the secret tier, then opt-in sealed KV persistence after a security review
   (high, S then M).

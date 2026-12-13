@@ -718,8 +718,9 @@ backend/app/
                    entity role fields and the clause typed per field from `_field_caps`) ·
                    filter_grammar (Round 19: the Logs query language) · demo.py · receivers/
   es/              base · client (two keys) · fake · querybuilder · indices · Round 19
-                   source_connection (the one resolver: a key goes only to its own address,
-                   the client is built from the address the checks compared)
+                   source_connection (the one resolver: a saved key goes only to its own
+                   address, an environment CONNECTOR_SECRETS key to its source id; the client
+                   is built from the address the checks compared)
   engine/          correlation · risk · case_manager (decide()/apply() — #3) · case_id · poller ·
                    poller_manager (Round-4 — fans out over EVERY enabled PULL source) · ingest ·
                    metrics (+ Round-3 posture + evidence-qualified case-level knowledge-reference

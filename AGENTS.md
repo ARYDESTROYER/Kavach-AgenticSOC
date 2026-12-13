@@ -1226,8 +1226,8 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
   choosing the deployment's connection clears the source's own key, and saving the primary
   source never rewrites the deployment's own Elasticsearch connection. Moving the
   deployment's `es_url` through `POST /api/setup/secrets` needs its keys in the same request
-  (`422 deployment_key_required`), a key sent in a source's config goes to the in-memory
-  tier (`PUT /api/settings` refuses one, `422 source_secret_in_settings`), and an
+  (`422 deployment_key_required`), a new or changed key sent in a source's config goes to the
+  in-memory tier (`PUT /api/settings` refuses one, `422 source_secret_in_settings`), and an
   environment `CONNECTOR_SECRETS` key is bound to its source id, not an address.
 
 ## 7. Build / run / test cheatsheet
@@ -1419,7 +1419,8 @@ the same untagged **0.2.1** Testing candidate
 activity in Case Manager and an events share of the AI budget (EVR); a Logs explorer with one
 query language and one event table and sheet (EVT); a page for each source and a Test connection
 of 21 checks for an Elasticsearch source (receiver checks R1 to R6 for a push source), with
-every key bound to its own address (SRC); runbook trial telemetry, Move back to trial and a
+every saved key bound to its own address (SRC; an environment `CONNECTOR_SECRETS` key is bound
+to its source id); runbook trial telemetry, Move back to trial and a
 Performance view (TRIAL); and a standardisation sweep with measured smoothness (UIF and UIX);
 plus the plan for investigator log access and a daily event review
 (`docs/research/2026-12-round19/hunting/PLAN.md`). See the Round 19 bullet in the round summary
@@ -2065,7 +2066,8 @@ a retelling — do not re-derive round detail from here.
   R6 with a parse preview, its last report kept in the new KV namespace `source_tests`; a
   stepped Add a source flow replaces the retired `SourceEditor`; `GET
   /api/sources/{id}/insights` (`api/routes_source_insights.py`); one connection resolver binds
-  every key to its address (`es/source_connection.py`, D38, a #1 fix), a too-powerful key is
+  every saved key to its address (`es/source_connection.py`, D38, a #1 fix; an environment
+  `CONNECTOR_SECRETS` key to its source id), a too-powerful key is
   refused at save (D9) and re-checked once its last check is over six hours old (at startup,
   after a source change or on the next health read); OpenSearch and Wazuh read an honest "this
   backend reads Elasticsearch only" (D37). New audit actions `source.tested`,
@@ -2091,7 +2093,7 @@ a retelling — do not re-derive round detail from here.
   integration review of the merged tree from four lenses (42 of 43 findings confirmed) was
   fixed in five groups, with five more items found on the way (47 in all): the key-address rule
   holds on every path (one address for the check and the client, link-local in any written
-  form, the legacy test, type changes, settings removals and resets, no key kept in a source's
+  form, the legacy test, type changes, settings removals and resets, no new key kept in a source's
   config with `422 source_secret_in_settings`, and the deployment's keys kept at its address
   with `422 deployment_key_required`); open Event activity is left out of every open figure but
   chat's `case_stats` and the open breakdown charts, and MTTA, dwell, MTTR, the response trend
