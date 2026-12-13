@@ -106,9 +106,9 @@ History is reconstructed from `git log`.
   rows show a dashed circle and the event count, and a held row reads "Budget wait" or
   "Slot wait". A case shows "No SLA: event activity", says why it waits, and **Why is this
   waiting?** shows the decision as recorded (**At the time**) beside a reading with today's
-  settings. On a case built from event records, the Summary's Activity reads "Every
-  occurrence is clustered", never "investigated", since a signal, not the rule's mode, sends
-  it to an investigation. From an Event activity case with one rule a person can **Suppress similar**
+  settings. On a case built from event records whose rule clusters every occurrence, the
+  Summary's Activity reads "Every occurrence is clustered", not "investigated", since a
+  signal, not the rule's mode, sends it to an investigation. From an Event activity case with one rule a person can **Suppress similar**
   (a pending suppression proposal from a sample of the case's own events, read from its own
   source), **Send this rule's event clusters to an investigation** (the auto-forward
   allowlist; not offered when the case's value is a module, see the integration review
