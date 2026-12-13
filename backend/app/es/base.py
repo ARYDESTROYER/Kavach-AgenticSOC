@@ -59,11 +59,40 @@ class BaseESClient(ABC):
         """
         return None
 
-    async def field_caps_logs(self, index: str, fields: list[str] | None = None) -> dict[str, Any] | None:
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None,
+                              include_unmapped: bool = False) -> dict[str, Any] | None:
         """The ``_field_caps`` response for ``fields`` (every field when ``None``) over the
         log ``index`` pattern, on the READ-ONLY log key only (Round 18, LOGQ SPEC §3).
         Optional: a client without it answers ``None`` and callers compile the untyped
-        exact form instead. Needs only ``read`` or ``view_index_metadata``."""
+        exact form instead. Needs only ``read`` or ``view_index_metadata``. Round 19:
+        ``include_unmapped`` adds an ``unmapped`` type naming the indices without it."""
+        return None
+
+    # --- Round 19 (SRC SPEC 4.2): the read-only checks of a source test. Each runs on
+    # the READ-ONLY log key only (#1). The defaults answer ``None``, which a check
+    # reports as skipped ("This client cannot run this check."). ---
+    async def info_logs(self) -> dict[str, Any] | None:
+        """``GET /`` (cluster name and version; needs cluster ``monitor``)."""
+        return None
+
+    async def authenticate_logs(self) -> dict[str, Any] | None:
+        """``GET /_security/_authenticate``: the key's own identity."""
+        return None
+
+    async def authinfo_logs(self) -> dict[str, Any] | None:
+        """``GET /_plugins/_security/authinfo``: OpenSearch's identity answer."""
+        return None
+
+    async def has_privileges_logs(self, cluster: list[str], index: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """``_has_privileges`` for the key's own privileges (never a write probe)."""
+        return None
+
+    async def resolve_index_logs(self, pattern: str) -> dict[str, Any] | None:
+        """``_resolve/index`` over ``pattern`` with every wildcard state."""
+        return None
+
+    async def index_settings_logs(self, pattern: str, names: list[str]) -> dict[str, Any] | None:
+        """Index settings ``names`` (with defaults) over ``pattern``."""
         return None
 
     def log_identity(self) -> str:

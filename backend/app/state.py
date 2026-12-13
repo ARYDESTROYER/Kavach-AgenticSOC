@@ -3352,19 +3352,37 @@ class AppState:
     def es_client_for_source(self, src) -> tuple[BaseESClient, bool]:
         """Return (es_client, owned) honoring the source's per-source ES connection +
         TLS settings. `owned=True` means a fresh client the CALLER must close; `False`
-        means the shared global `self.es`. Falls back to the shared client when the
-        source has no connection overrides or a real client can't be built."""
-        merged = {**(src.config or {}), **self.secrets.source_secrets(src.id)}
-        overrides = _source_es_overrides(merged)
-        if not overrides:
+        means the shared global `self.es`.
+
+        Round 19 (SRC SPEC 4.1): the one resolver (:mod:`app.es.source_connection`)
+        decides the address and the key, so a key only goes to the address it was saved
+        for (S17), a key lost at restart is never replaced by another (S20), and a
+        source whose settings cannot be used is never silently read from the shared
+        cluster (S3, S16): it gets an :class:`UnbuildableLogClient` whose every read
+        raises with the reason, so the poller records Error and browse answers
+        ``source_unavailable``."""
+        from .es.client import UnbuildableLogClient
+        from .es.source_connection import resolve_source_connection
+
+        conn = resolve_source_connection(
+            deployment=self.secrets, saved=src,
+            saved_secrets=self.secrets.source_secrets(src.id),
+        )
+        if conn.problem is not None:
+            return UnbuildableLogClient(*conn.problem), True
+        if conn.kind == "deployment":
             return self.es, False
-        overrides["es_mgmt_api_key"] = None  # never point a global mgmt key at a source URL
         try:
             from .es.client import RealESClient
-            return RealESClient(self.secrets.model_copy(update=overrides)), True
+            return RealESClient(self.secrets.model_copy(update=conn.overrides)), True
         except Exception as exc:  # noqa: BLE001
-            logger.warning("per-source ES client build failed (%s); using shared client", exc)
-            return self.es, False
+            from .audit.changes import redact_text
+
+            reason, _removed = redact_text(str(exc))
+            logger.warning("per-source ES client build failed for %s (%s)", src.id, reason)
+            return UnbuildableLogClient(
+                "settings_unusable",
+                f"The connection settings cannot be used: {reason[:200]}."), True
 
     def _set_owned_log_client(self, client) -> None:
         prev = getattr(self, "_owned_log_client", None)
