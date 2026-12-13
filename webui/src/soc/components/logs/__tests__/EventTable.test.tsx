@@ -4,14 +4,14 @@
  * with `data-testid="event-row"` and `aria-rowindex`, values as text, row keys (j, k, Enter,
  * o) announced, and the open row marked.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 import type { LogExploreRow } from '@/lib/types-logs';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import { EventTable } from '../EventTable';
+import { EventTable, WINDOW_FROM } from '../EventTable';
 import { DEFAULT_EVENT_COLUMNS, eventColumn, eventTableMinWidth, roleTooltip } from '../event-columns';
 import { LogLevelBadge, levelTooltip } from '../LogLevelBadge';
 
@@ -75,7 +75,7 @@ describe('EventTable', () => {
     show({ onOpenEvent: onOpen });
     const first = screen.getAllByRole('button', { name: /^Open event at \d\d:58:04 from Elasticsearch \(ECS logs\)$/ })[0];
     expect(screen.getAllByRole('button', { name: /^Open event at / })).toHaveLength(2);
-    first.focus();
+    act(() => first.focus());
     fireEvent.keyDown(first, { key: 'j' });
     const second = screen.getAllByRole('button', { name: /^Open event at / })[1];
     expect(document.activeElement).toBe(second);
@@ -107,6 +107,80 @@ describe('EventTable', () => {
   it('has no accessibility violations', async () => {
     const { container } = show({ onOpenEvent: vi.fn() });
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('EventTable windowing (D18)', () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      row(`r${i}`, { ts_ms: Date.parse('2026-12-13T02:58:04Z') - i * 1000, message: `event ${i}` }),
+    );
+
+  it('draws every row up to the limit, and a window with spacers above it', () => {
+    const { unmount } = show({ rows: many(WINDOW_FROM) });
+    expect(screen.getAllByTestId('event-row')).toHaveLength(WINDOW_FROM);
+    unmount();
+
+    render(
+      <TooltipProvider>
+        <EventTable rows={many(2000)} caption="Events" data-testid="win" />
+      </TooltipProvider>,
+    );
+    const box = screen.getByTestId('win');
+    expect(box).toHaveAttribute('data-windowed');
+    expect(box).toHaveAttribute('data-row-count', '2000');
+    expect(screen.getByRole('table', { name: 'Events' })).toHaveAttribute('aria-rowcount', '2001');
+    const drawn = screen.getAllByTestId('event-row');
+    expect(drawn.length).toBeGreaterThan(20);
+    expect(drawn.length).toBeLessThan(120);
+    expect(drawn[0]).toHaveAttribute('aria-rowindex', '2');
+    // The rows not drawn are held by a spacer, hidden from assistive technology.
+    const spacers = box.querySelectorAll('tr[data-spacer]');
+    expect(spacers).toHaveLength(1);
+    expect(spacers[0]).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('draws the rows the viewport reaches when the page scrolls', () => {
+    render(
+      <TooltipProvider>
+        <EventTable rows={many(2000)} caption="Events" dayGroups={false} data-testid="win" />
+      </TooltipProvider>,
+    );
+    const body = screen.getByTestId('win').querySelector('tbody') as HTMLElement;
+    // The body's top is 30,400px above the viewport: row 800 (38px rows) is at the top.
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: -30_400, bottom: 0, left: 0, right: 0, height: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) });
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    frames.mockRestore();
+    const indexes = screen.getAllByTestId('event-row').map((tr) => Number(tr.getAttribute('data-row-index')));
+    expect(indexes).toContain(800);
+    expect(indexes[0]).toBe(780);
+    expect(screen.getByTestId('win').querySelectorAll('tr[data-spacer]')).toHaveLength(2);
+  });
+
+  it('moves the keyboard to a row that is not drawn yet and focuses it', () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    render(
+      <TooltipProvider>
+        <EventTable rows={many(2000)} caption="Events" dayGroups={false} onOpenEvent={() => {}} data-testid="win" />
+      </TooltipProvider>,
+    );
+    const drawn = screen.getAllByTestId('event-row');
+    const last = drawn[drawn.length - 1];
+    const index = Number(last.getAttribute('data-row-index'));
+    const button = within(last).getByRole('button', { name: /^Open event at/ });
+    act(() => button.focus());
+    fireEvent.keyDown(button, { key: 'j' });
+    const next = document.querySelector(`[data-event-open="${index + 1}"]`);
+    expect(next).not.toBeNull();
+    expect(document.activeElement).toBe(next);
+    expect(scroll).toHaveBeenCalled();
+    scroll.mockRestore();
   });
 });
 

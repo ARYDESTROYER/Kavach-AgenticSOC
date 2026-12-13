@@ -314,24 +314,27 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
           Left and Right move between bars, Enter reads that time, Shift with an arrow selects a span.
         </p>
       </div>
-      {series.length && !firstLoad ? (
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-label="Legend">
-          {series.map((s, si) => {
-            const Icon = split === 'level' ? SEMANTIC_ICON[s.key] : null;
-            return (
-              <li key={s.key} className="inline-flex items-center gap-1.5">
-                {Icon ? (
-                  <Icon className="size-3" style={{ color: seriesColour(split, s.key, si) }} aria-hidden />
-                ) : (
-                  <span className="inline-block size-2.5 rounded-sm" style={{ background: seriesColour(split, s.key, si) }} aria-hidden />
-                )}
-                <span className="text-muted-foreground">{s.label}</span>
-                <span className="tabular-nums text-foreground">{(totals[s.key] ?? 0).toLocaleString('en-US')}</span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {/* The legend's line is kept while the chart loads, so the rows below never move. */}
+      <div className="min-h-4" data-testid="logs-volume-legend">
+        {series.length && !firstLoad ? (
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-label="Legend">
+            {series.map((s, si) => {
+              const Icon = split === 'level' ? SEMANTIC_ICON[s.key] : null;
+              return (
+                <li key={s.key} className="inline-flex items-center gap-1.5">
+                  {Icon ? (
+                    <Icon className="size-3" style={{ color: seriesColour(split, s.key, si) }} aria-hidden />
+                  ) : (
+                    <span className="inline-block size-2.5 rounded-sm" style={{ background: seriesColour(split, s.key, si) }} aria-hidden />
+                  )}
+                  <span className="text-muted-foreground">{s.label}</span>
+                  <span className="tabular-nums text-foreground">{(totals[s.key] ?? 0).toLocaleString('en-US')}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
       {phase === 'error' && result ? (
         <p className="text-xs text-muted-foreground">
           {error ?? 'The chart could not be drawn.'}{' '}

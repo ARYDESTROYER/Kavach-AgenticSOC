@@ -11,6 +11,14 @@
  * `aria-rowindex` on each row, day group rows, a marked active row and row keys. Rows have
  * a fixed height (38px, 30px compact), so loading, dimming or a swap never moves them.
  *
+ * Windowing (D18): up to `WINDOW_FROM` rows every row is drawn. Above it (Logs reaches
+ * 2,000 rows with Load more) only the rows in the viewport plus 20 above and below are
+ * drawn between two spacer rows, because 2,000 plain rows held scrolling at 30 frames a
+ * second in the measurement (`docs/research/2026-12-round19/events/MEASURE.md`). The
+ * heights are measured from a drawn row, the table keeps `aria-rowcount` and each row its
+ * `aria-rowindex`, and the keyboard and the open row bring a row that is not drawn into
+ * view before focusing it.
+ *
  * Keyboard: each row's time is its open button ("Open event at 21:12:35 from Splunk"); on
  * a row, `j` or Down and `k` or Up move, `Enter` or `o` opens, and the move is announced
  * ("Row 3 of 200: 21:12:35, Splunk, web_access"). Every value is untrusted source data
@@ -74,6 +82,157 @@ export function eventRowKey(row: LogExploreRow, index: number): string {
 
 const ROW_HEIGHT = { default: 'h-[2.375rem]', compact: 'h-[1.875rem]' } as const;
 
+/** Every row is drawn up to this many rows; above it the table draws a window (D18). */
+export const WINDOW_FROM = 400;
+/** Rows drawn above and below the viewport while windowed. */
+export const WINDOW_OVERSCAN = 20;
+/**
+ * A table that mounts with more rows than this draws these first and the rest in a
+ * transition just after, so the first screen paints sooner and no single task runs long
+ * (MEASURE.md). A table already on screen draws a new answer whole.
+ */
+export const FIRST_DRAW = 60;
+
+type TableEntry =
+  | { kind: 'day'; key: string; day: string }
+  | { kind: 'row'; key: string; index: number }
+  | { kind: 'gap'; key: string };
+
+interface EntryHeights {
+  row: number;
+  day: number;
+  gap: number;
+}
+
+/** The nearest ancestor that scrolls vertically, else the window. */
+function scrollParentOf(element: HTMLElement | null): HTMLElement | Window {
+  let node = element?.parentElement ?? null;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const overflow = window.getComputedStyle(node).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight + 1) return node;
+    node = node.parentElement;
+  }
+  return window;
+}
+
+/** The viewport's top and bottom in client coordinates. */
+function viewportOf(scroller: HTMLElement | Window): { top: number; bottom: number } {
+  if (scroller === window) return { top: 0, bottom: window.innerHeight };
+  const rect = (scroller as HTMLElement).getBoundingClientRect();
+  return { top: rect.top, bottom: rect.bottom };
+}
+
+/** The first entry whose end is past `y` (entry starts are ascending, `starts[n]` the total). */
+function entryAt(starts: readonly number[], y: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid + 1] <= y) lo = mid + 1;
+    else hi = mid;
+  }
+  return Math.min(lo, Math.max(0, starts.length - 2));
+}
+
+interface EventRowProps {
+  row: LogExploreRow;
+  index: number;
+  active: boolean;
+  open: boolean;
+  defs: ReturnType<typeof eventColumn>[];
+  ctx: EventCellContext;
+  heightClass: string;
+  openable: boolean;
+  marker?: (row: LogExploreRow, index: number) => React.ReactNode;
+  /** Stable: opens the row's event (and makes it the keyboard's row). */
+  onOpen: (index: number) => void;
+  /** Stable: the keyboard's row. */
+  onActivate: (index: number) => void;
+}
+
+/** One event row. Memoised, so a windowed scroll draws only the rows it adds. */
+const EventRow = React.memo(function EventRow({
+  row,
+  index,
+  active,
+  open,
+  defs,
+  ctx,
+  heightClass,
+  openable,
+  marker,
+  onOpen,
+  onActivate,
+}: EventRowProps) {
+  const { time } = ctx;
+  const clock = time.clock(row.ts_ms || row.ts, { seconds: true });
+  const source = row.source_name || row.source_id;
+  return (
+    <TableRow
+      data-testid="event-row"
+      data-row-index={index}
+      data-active={active ? '' : undefined}
+      data-open={open ? '' : undefined}
+      aria-rowindex={index + 2}
+      data-state={open ? 'selected' : undefined}
+      className={cn(
+        heightClass,
+        openable && 'cursor-pointer',
+        // The keyboard's row: the 3:1 leading rule in the ring colour, kept in
+        // forced colours by the outline fallback.
+        'has-[:focus-visible]:bg-accent/60 has-[:focus-visible]:shadow-[inset_2px_0_0_0_hsl(var(--ring))]',
+        open && 'shadow-[inset_2px_0_0_0_hsl(var(--ring))]',
+      )}
+      onClick={(event) => {
+        if (!openable) return;
+        const target = event.target as Element;
+        if (target.closest('a, input, select, textarea, [role="menuitem"]')) return;
+        const button = target.closest('button');
+        if (button && !button.hasAttribute('data-event-open')) return;
+        onOpen(index);
+      }}
+    >
+      {defs.map((def) => {
+        if (def.id === 'time') {
+          return (
+            <TableCell key={def.id} density="compact" className="whitespace-nowrap py-0 pl-4 pr-1">
+              <button
+                type="button"
+                data-event-open={index}
+                aria-label={`Open event at ${clock} from ${source}`}
+                aria-haspopup="dialog"
+                title={`${time.eventTime(row.ts_ms || row.ts)}\n${time.other(row.ts_ms || row.ts)}`}
+                tabIndex={openable ? 0 : -1}
+                onFocus={() => onActivate(index)}
+                className="rounded-sm font-mono text-xs tabular-nums text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {clock}
+              </button>
+            </TableCell>
+          );
+        }
+        const content = def.cell(row, ctx);
+        return (
+          <TableCell
+            key={def.id}
+            density="compact"
+            className={cn('overflow-hidden whitespace-nowrap text-xs', 'px-3 py-0', def.mono && 'tabular-nums')}
+          >
+            {def.id === 'message' && marker ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                {marker(row, index)}
+                <span className="min-w-0 flex-1">{content}</span>
+              </span>
+            ) : (
+              content
+            )}
+          </TableCell>
+        );
+      })}
+    </TableRow>
+  );
+});
+
 export function EventTable({
   rows,
   columns = DEFAULT_EVENT_COLUMNS,
@@ -106,6 +265,7 @@ export function EventTable({
     [onActiveIndexChange],
   );
   const [announce, setAnnounce] = React.useState('');
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
   const bodyRef = React.useRef<HTMLTableSectionElement>(null);
 
   const ctx = React.useMemo<EventCellContext>(
@@ -121,6 +281,152 @@ export function EventTable({
   const defs = React.useMemo(() => columns.map(eventColumn), [columns]);
   const minWidth = eventTableMinWidth(columns);
   const showDays = dayGroups && columns.includes('time');
+  const gapAfter = gap ? gap.afterIndex : null;
+
+  // The body in drawing order: day rows, event rows and Live's gap row.
+  const { entries, entryOfRow } = React.useMemo(() => {
+    const list: TableEntry[] = [];
+    const ofRow: number[] = [];
+    let lastDay = '';
+    rows.forEach((row, index) => {
+      if (showDays) {
+        const day = time.day(row.ts_ms || row.ts);
+        if (day !== lastDay && index > 0) list.push({ kind: 'day', key: `day-${day}-${index}`, day });
+        lastDay = day;
+      }
+      ofRow.push(list.length);
+      list.push({ kind: 'row', key: getRowKey(row, index), index });
+      if (gapAfter === index) list.push({ kind: 'gap', key: `gap-${index}` });
+    });
+    return { entries: list, entryOfRow: ofRow };
+  }, [rows, showDays, time, getRowKey, gapAfter]);
+
+  const windowed = rows.length > WINDOW_FROM;
+  const [drawAll, setDrawAll] = React.useState(() => rows.length <= FIRST_DRAW);
+  React.useEffect(() => {
+    if (drawAll) return;
+    React.startTransition(() => setDrawAll(true));
+  }, [drawAll]);
+  const compact = density === 'compact';
+  const heights = React.useRef<EntryHeights>({ row: compact ? 30 : 38, day: 28, gap: 30 });
+  const [heightsVersion, setHeightsVersion] = React.useState(0);
+  const starts = React.useMemo(() => {
+    if (!windowed) return [] as number[];
+    const h = heights.current;
+    const out = new Array<number>(entries.length + 1);
+    out[0] = 0;
+    entries.forEach((entry, i) => {
+      out[i + 1] = out[i] + (entry.kind === 'row' ? h.row : entry.kind === 'day' ? h.day : h.gap);
+    });
+    return out;
+    // `heightsVersion` re-reads the measured heights.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [windowed, entries, heightsVersion]);
+
+  const [range, setRange] = React.useState<[number, number]>([0, 0]);
+  const rangeRef = React.useRef(range);
+  rangeRef.current = range;
+
+  // The element that scrolls the table, found once each time windowing starts.
+  const scrollerRef = React.useRef<HTMLElement | Window | null>(null);
+  const scroller = () => {
+    if (!scrollerRef.current) scrollerRef.current = scrollParentOf(wrapperRef.current);
+    return scrollerRef.current;
+  };
+
+  const computeRange = React.useCallback(() => {
+    const body = bodyRef.current;
+    if (!windowed || !body || starts.length < 2) return;
+    const n = entries.length;
+    const view = viewportOf(scrollerRef.current ?? window);
+    const top = body.getBoundingClientRect().top;
+    const first = entryAt(starts, Math.max(0, view.top - top));
+    const last = entryAt(starts, Math.max(0, view.bottom - top));
+    const [start, end] = rangeRef.current;
+    // Keep the drawn window while the viewport is well inside it, so a scroll redraws the
+    // rows about once every 15 rows instead of every frame.
+    const slack = 5;
+    if (end > start && start <= Math.max(0, first - slack) && end >= Math.min(n, last + 1 + slack)) return;
+    const next: [number, number] = [Math.max(0, first - WINDOW_OVERSCAN), Math.min(n, last + 1 + WINDOW_OVERSCAN)];
+    if (next[0] !== start || next[1] !== end) setRange(next);
+  }, [windowed, starts, entries.length]);
+
+  // Measure a drawn row, day row and gap row the first time each is drawn (again when the
+  // density changes), so the spacers match the rows without a layout read on every draw.
+  const measured = React.useRef({ density: '', row: false, day: false, gap: false });
+  React.useLayoutEffect(() => {
+    if (!windowed) return;
+    const body = bodyRef.current;
+    if (!body) return;
+    const done = measured.current;
+    if (done.density !== density) {
+      measured.current = { density, row: false, day: false, gap: false };
+      heights.current = { ...heights.current, row: compact ? 30 : 38 };
+    }
+    const flags = measured.current;
+    if (flags.row && flags.day && flags.gap) return;
+    const h = heights.current;
+    const next = { ...h };
+    const measure = (kind: 'row' | 'day' | 'gap', selector: string) => {
+      if (flags[kind]) return;
+      const height = body.querySelector<HTMLElement>(selector)?.getBoundingClientRect().height ?? 0;
+      if (height > 0) {
+        next[kind] = height;
+        flags[kind] = true;
+      }
+    };
+    measure('row', 'tr[data-testid="event-row"]');
+    measure('day', 'tr[data-day-row]');
+    measure('gap', 'tr[data-gap-row]');
+    if (Math.abs(next.row - h.row) > 0.01 || Math.abs(next.day - h.day) > 0.01 || Math.abs(next.gap - h.gap) > 0.01) {
+      heights.current = next;
+      setHeightsVersion((v) => v + 1);
+    }
+  }, [windowed, density, compact, entries, range]);
+
+  // Follow the scroll and the viewport while windowed.
+  React.useLayoutEffect(() => {
+    if (!windowed) return undefined;
+    scrollerRef.current = scrollParentOf(wrapperRef.current);
+    const target = scrollerRef.current;
+    computeRange();
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        computeRange();
+      });
+    };
+    target.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      target.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [windowed, computeRange]);
+
+  /** Scroll a row that may not be drawn into view and draw the window around it. */
+  const revealRow = React.useCallback(
+    (index: number) => {
+      const body = bodyRef.current;
+      const entry = entryOfRow[index];
+      if (!windowed || !body || entry === undefined || starts.length < 2) return;
+      const target = scroller();
+      const view = viewportOf(target);
+      const top = body.getBoundingClientRect().top + starts[entry];
+      const height = view.bottom - view.top;
+      if (top < view.top || top + heights.current.row > view.bottom) {
+        const delta = top - view.top - height / 3;
+        if (target === window) window.scrollBy(0, delta);
+        else (target as HTMLElement).scrollTop += delta;
+      }
+      const visible = Math.ceil(height / Math.max(1, heights.current.row));
+      setRange([Math.max(0, entry - WINDOW_OVERSCAN - visible), Math.min(entries.length, entry + WINDOW_OVERSCAN + visible)]);
+    },
+    [windowed, entryOfRow, starts, entries.length],
+  );
 
   const rowWords = React.useCallback(
     (row: LogExploreRow, index: number) => {
@@ -130,24 +436,41 @@ export function EventTable({
     [rows.length, time],
   );
 
+  const pendingFocus = React.useRef<number | null>(null);
   const focusRow = React.useCallback(
     (index: number) => {
       const button = bodyRef.current?.querySelector<HTMLButtonElement>(`[data-event-open="${index}"]`);
-      if (!button) return;
+      if (!button) {
+        // A windowed row that is not drawn: bring it into view, then focus it once drawn.
+        pendingFocus.current = index;
+        revealRow(index);
+        return;
+      }
       button.focus();
       button.closest('tr')?.scrollIntoView?.({ block: 'nearest' });
       setActive(index);
       const row = rows[index];
       if (row) setAnnounce(rowWords(row, index));
     },
-    [rowWords, rows, setActive],
+    [revealRow, rowWords, rows, setActive],
   );
+
+  React.useLayoutEffect(() => {
+    const index = pendingFocus.current;
+    if (index === null) return;
+    if (!bodyRef.current?.querySelector(`[data-event-open="${index}"]`)) return;
+    pendingFocus.current = null;
+    focusRow(index);
+  });
 
   // The open row stays in view while the sheet is open beside the list.
   React.useEffect(() => {
     if (openIndex === null || openIndex === undefined) return;
     const button = bodyRef.current?.querySelector<HTMLElement>(`[data-event-open="${openIndex}"]`);
-    button?.closest('tr')?.scrollIntoView?.({ block: 'nearest' });
+    if (button) button.closest('tr')?.scrollIntoView?.({ block: 'nearest' });
+    else revealRow(openIndex);
+    // Only a change of the open row moves the list, never a redraw of the window.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openIndex]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTableSectionElement>) => {
@@ -174,19 +497,99 @@ export function EventTable({
     }
   };
 
-  const rowHeight = ROW_HEIGHT[density === 'compact' ? 'compact' : 'default'];
-  let lastDay = '';
+  const rowHeight = ROW_HEIGHT[compact ? 'compact' : 'default'];
+
+  // Stable handlers for the memoised rows: the latest rows and open callback are read
+  // through refs, so a parent's new function never redraws every row.
+  const latest = React.useRef({ rows, onOpenEvent });
+  latest.current = { rows, onOpenEvent };
+  const openAt = React.useCallback(
+    (index: number) => {
+      const { rows: list, onOpenEvent: open } = latest.current;
+      const row = list[index];
+      if (!open || !row) return;
+      setActive(index);
+      open(row, index);
+    },
+    [setActive],
+  );
+
+  const renderEntry = (entry: TableEntry) => {
+    if (entry.kind === 'day') {
+      return (
+        <TableRow key={entry.key} className="hover:bg-transparent" data-day-row="">
+          <TableCell colSpan={defs.length} className="h-7 bg-muted/40 px-4 py-0 text-xs font-medium text-muted-foreground">
+            {entry.day}
+          </TableCell>
+        </TableRow>
+      );
+    }
+    if (entry.kind === 'gap') {
+      return (
+        <TableRow key={entry.key} className="hover:bg-transparent" data-gap-row="">
+          <TableCell colSpan={defs.length} className="bg-warning/10 px-4 py-1.5 text-xs text-foreground">
+            {gap?.content}
+          </TableCell>
+        </TableRow>
+      );
+    }
+    return (
+      <EventRow
+        key={entry.key}
+        row={rows[entry.index]}
+        index={entry.index}
+        active={active === entry.index}
+        open={openIndex === entry.index}
+        defs={defs}
+        ctx={ctx}
+        heightClass={rowHeight}
+        openable={Boolean(onOpenEvent)}
+        marker={marker}
+        onOpen={openAt}
+        onActivate={setActive}
+      />
+    );
+  };
+
+  const [start, end] = windowed ? [Math.min(range[0], entries.length), Math.min(Math.max(range[1], range[0]), entries.length)] : [0, entries.length];
+  // Before the first measurement a windowed table draws its first screen; a table that
+  // mounted with many rows draws its first rows, then the rest.
+  const drawEnd = windowed
+    ? end === 0
+      ? Math.min(entries.length, 2 * WINDOW_OVERSCAN + 20)
+      : end
+    : drawAll || rows.length <= FIRST_DRAW
+      ? end
+      : entryOfRow[FIRST_DRAW] ?? end;
+  const topPad = windowed ? starts[start] ?? 0 : 0;
+  const bottomPad = windowed ? (starts[entries.length] ?? 0) - (starts[drawEnd] ?? 0) : 0;
+  const spacer = (height: number, key: string) =>
+    height > 0 ? (
+      // eslint-disable-next-line jsx-a11y/no-aria-hidden-on-focusable -- a spacer row has no tab stop; it only holds the height of the rows not drawn
+      <tr key={key} aria-hidden="true" data-spacer="">
+        <td colSpan={defs.length} style={{ height, padding: 0, border: 0 }} />
+      </tr>
+    ) : null;
 
   return (
     <div
+      ref={wrapperRef}
       className={cn('relative min-w-0 overflow-x-auto rounded-md border border-border/80 bg-card', className)}
       data-density={density}
+      data-row-count={rows.length}
+      data-windowed={windowed ? '' : undefined}
       data-testid={testId}
     >
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {announce}
       </p>
-      <Table unwrapped layout="fixed" aria-label={caption} style={{ minWidth }}>
+      <Table
+        unwrapped
+        layout="fixed"
+        aria-label={caption}
+        aria-rowcount={windowed ? rows.length + 1 : undefined}
+        style={{ minWidth }}
+      >
         <colgroup>
           {defs.map((def) => (
             <col key={def.id} style={def.width ? { width: def.width } : { minWidth: MESSAGE_MIN_WIDTH }} />
@@ -209,97 +612,9 @@ export function EventTable({
               </TableCell>
             </TableRow>
           ) : null}
-          {rows.map((row, index) => {
-            const day = showDays ? time.day(row.ts_ms || row.ts) : '';
-            const dayRow =
-              showDays && day !== lastDay && index > 0 ? (
-                <TableRow key={`day-${day}-${index}`} className="hover:bg-transparent" data-day-row="">
-                  <TableCell colSpan={defs.length} className="h-7 bg-muted/40 px-4 py-0 text-xs font-medium text-muted-foreground">
-                    {day}
-                  </TableCell>
-                </TableRow>
-              ) : null;
-            if (showDays) lastDay = day;
-            const isActive = active === index;
-            const isOpen = openIndex === index;
-            const instant = time.eventTime(row.ts_ms || row.ts);
-            const source = row.source_name || row.source_id;
-            return (
-              <React.Fragment key={getRowKey(row, index)}>
-                {dayRow}
-                <TableRow
-                  data-testid="event-row"
-                  data-row-index={index}
-                  data-active={isActive ? '' : undefined}
-                  data-open={isOpen ? '' : undefined}
-                  aria-rowindex={index + 2}
-                  data-state={isOpen ? 'selected' : undefined}
-                  className={cn(
-                    rowHeight,
-                    onOpenEvent && 'cursor-pointer',
-                    // The keyboard's row: the 3:1 leading rule in the ring colour, kept in
-                    // forced colours by the outline fallback.
-                    'has-[:focus-visible]:bg-accent/60 has-[:focus-visible]:shadow-[inset_2px_0_0_0_hsl(var(--ring))]',
-                    isOpen && 'shadow-[inset_2px_0_0_0_hsl(var(--ring))]',
-                  )}
-                  onClick={(event) => {
-                    if (!onOpenEvent) return;
-                    const target = event.target as Element;
-                    if (target.closest('a, input, select, textarea, [role="menuitem"]')) return;
-                    const button = target.closest('button');
-                    if (button && !button.hasAttribute('data-event-open')) return;
-                    setActive(index);
-                    onOpenEvent(row, index);
-                  }}
-                >
-                  {defs.map((def) => {
-                    if (def.id === 'time') {
-                      return (
-                        <TableCell key={def.id} density="compact" className="whitespace-nowrap py-0 pl-4 pr-1">
-                          <button
-                            type="button"
-                            data-event-open={index}
-                            aria-label={`Open event at ${time.clock(row.ts_ms || row.ts, { seconds: true })} from ${source}`}
-                            aria-haspopup="dialog"
-                            title={`${instant}\n${time.other(row.ts_ms || row.ts)}`}
-                            tabIndex={onOpenEvent ? 0 : -1}
-                            onFocus={() => setActive(index)}
-                            className="rounded-sm font-mono text-xs tabular-nums text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            {time.clock(row.ts_ms || row.ts, { seconds: true })}
-                          </button>
-                        </TableCell>
-                      );
-                    }
-                    const content = def.cell(row, ctx);
-                    return (
-                      <TableCell
-                        key={def.id}
-                        density="compact"
-                        className={cn('overflow-hidden whitespace-nowrap text-xs', 'px-3 py-0', def.mono && 'tabular-nums')}
-                      >
-                        {def.id === 'message' && marker ? (
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            {marker(row, index)}
-                            <span className="min-w-0 flex-1">{content}</span>
-                          </span>
-                        ) : (
-                          content
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-                {gap && gap.afterIndex === index ? (
-                  <TableRow className="hover:bg-transparent" data-gap-row="">
-                    <TableCell colSpan={defs.length} className="bg-warning/10 px-4 py-1.5 text-xs text-foreground">
-                      {gap.content}
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-              </React.Fragment>
-            );
-          })}
+          {spacer(topPad, 'spacer-top')}
+          {entries.slice(start, drawEnd).map(renderEntry)}
+          {spacer(bottomPad, 'spacer-bottom')}
         </TableBody>
       </Table>
     </div>

@@ -7,7 +7,7 @@
  * The Round 18 `LogEventSheet` cases (loading, unavailable reasons, Try again) moved here.
  */
 import * as React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -186,7 +186,7 @@ describe('EventSheet', () => {
     show({ initial: { row: { ...VIEW.row, ts: VIEW.ts }, raw: VIEW.raw } });
     const sheet = await screen.findByTestId('event-sheet-body');
     const segment = within(sheet).getByRole('radio', { name: 'Table' });
-    segment.focus();
+    act(() => segment.focus());
     for (const key of ['[', '/', '?', 'j', 'k']) fireEvent.keyDown(segment, { key });
     // Typing in the sheet's own search box stays there too.
     fireEvent.keyDown(within(sheet).getByRole('searchbox', { name: 'Find a field or value' }), { key: '/' });

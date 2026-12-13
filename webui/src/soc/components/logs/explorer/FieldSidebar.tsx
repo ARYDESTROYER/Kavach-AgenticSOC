@@ -192,7 +192,7 @@ export function FieldSidebar({
           </button>
           {stat ? (
             <ExplainTrigger explanation={explainPresence(stat, total)} className="shrink-0 whitespace-nowrap text-right text-2xs tabular-nums text-muted-foreground">
-              {pct}
+              <span data-field-share="">{pct}</span>
             </ExplainTrigger>
           ) : null}
           <span className="absolute bottom-0.5 left-7 right-1 h-0.5 overflow-hidden rounded-full bg-border/60" aria-hidden>

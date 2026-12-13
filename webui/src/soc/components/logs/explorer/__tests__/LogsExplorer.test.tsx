@@ -219,7 +219,7 @@ describe('LogsExplorer: states', () => {
     expect(screen.getByText('Nothing in the last 1 hour matches this query.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Widen to the last 24 hours' }));
     await waitFor(() => expect(Date.parse(h.searchLogs.mock.lastCall![0].to) - Date.parse(h.searchLogs.mock.lastCall![0].from)).toBe(86_400_000));
-    expect(within(screen.getByText('No events match').closest('div')!.parentElement!).getByRole('button', { name: 'Clear query' })).toBeInTheDocument();
+    expect(within((await screen.findByText('No events match')).closest('div')!.parentElement!).getByRole('button', { name: 'Clear query' })).toBeInTheDocument();
   });
 
   it('says there is no source to search', async () => {
@@ -284,7 +284,10 @@ describe('LogsExplorer: paging', () => {
   it('stops at 2,000 rows and says how to reach the rest', { timeout: 30_000 }, async () => {
     h.searchLogs.mockResolvedValue(result({ rows: rows(2000), more: false }));
     show();
-    await waitFor(() => expect(screen.getAllByTestId('event-row')).toHaveLength(2000));
+    // Above 400 rows the table draws a window of them and names the count (D18).
+    await waitFor(() => expect(screen.getByTestId('logs-table')).toHaveAttribute('data-row-count', '2000'));
+    expect(screen.getByTestId('logs-table')).toHaveAttribute('data-windowed');
+    expect(screen.getAllByTestId('event-row').length).toBeLessThan(200);
     expect(screen.getByText('Showing the first 2,000 rows. Narrow the time range or the query to reach the rest.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load 200 more' })).toBeNull();
   });

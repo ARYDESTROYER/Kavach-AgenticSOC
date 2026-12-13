@@ -118,6 +118,27 @@ function writeSidebarChoice(shown: boolean): void {
   }
 }
 
+/** The height the source strip's chips took last time (per browser, wide and phone apart). */
+const STRIP_HEIGHT_KEY = 'soc.logs.strip-height';
+/** One line of chips. */
+const STRIP_LINE_PX = 28;
+export function readStripHeight(phone: boolean): number {
+  try {
+    const raw = window.localStorage.getItem(`${STRIP_HEIGHT_KEY}.${phone ? 'phone' : 'wide'}`);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) && value >= STRIP_LINE_PX && value <= 240 ? value : STRIP_LINE_PX;
+  } catch {
+    return STRIP_LINE_PX;
+  }
+}
+function writeStripHeight(phone: boolean, height: number): void {
+  try {
+    window.localStorage.setItem(`${STRIP_HEIGHT_KEY}.${phone ? 'phone' : 'wide'}`, String(Math.round(height)));
+  } catch {
+    /* a private window: the first answer may move the rows once */
+  }
+}
+
 /** "the last 24 hours" or the range's own words. */
 export function windowWords(from: string, to: string, zone: 'local' | 'utc'): string {
   const label = labelForRange(from, to, LOGS_PRESETS, zone);
@@ -175,6 +196,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const prefs = useOptionalPrefs();
   const [localColumns, setLocalColumns] = React.useState<ColumnState | undefined>(undefined);
   const isPhone = useIsMobile();
+  const stripRef = React.useRef<HTMLDivElement>(null);
+  const stripReserve = React.useMemo(() => readStripHeight(isPhone), [isPhone]);
   const wide = useMediaQuery('(min-width: 1400px)');
   const sourceTypes = useSourceTypes();
   const ruleSheet = useRuleSheet();
@@ -240,6 +263,13 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     ranQuery?.entity && typeof (ranQuery.entity as LogQueryEntity).value === 'string' ? (ranQuery.entity as LogQueryEntity) : null;
   const columns = React.useMemo(() => visibleColumns(columnState, viewOverride, Boolean(entity)), [columnState, viewOverride, entity]);
   const sources = React.useMemo(() => search.data?.sources ?? [], [search.data]);
+  // Remember the chips' height for the next visit's first draw.
+  React.useEffect(() => {
+    if (!sources.length) return;
+    const chips = stripRef.current?.querySelector('ul[aria-label="Sources searched"]');
+    const height = chips?.getBoundingClientRect().height ?? 0;
+    if (height > 0) writeStripHeight(isPhone, height);
+  }, [sources, isPhone]);
   const scaleMaxBySource = React.useMemo(() => {
     const out: Record<string, number> = {};
     for (const s of sources) out[s.source_id] = s.scale_max ?? 100;
@@ -458,6 +488,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const failed = searched.filter((s) => s.ok === false || s.error || s.left_out_after);
   const allFailed = search.phase === 'ready' && searched.length > 0 && failed.length === searched.length;
   const firstLoad = search.data === null && search.phase === 'loading';
+  // Held from the very first draw (before the search starts), never after an error.
+  const stripPending = search.data === null && search.phase !== 'error';
   const refining = reads.refining;
   const total = search.data?.total ?? null;
   const chartTotal = chart.data?.total ?? null;
@@ -758,7 +790,16 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             {note}
           </p>
           {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
-          <SourceStrip sources={sources} running={search.phase === 'loading'} sourceTypes={sourceTypes} onRetry={tryAgain} />
+          {/* Until the first answer names the sources, the strip's height from the last visit
+              (one line at first) is kept for them, so the chart and the rows below do not
+              jump when the chips arrive. */}
+          <div ref={stripRef} className={cn(!sources.length && !stripPending && 'hidden')}>
+            {!sources.length && stripPending ? (
+              <div aria-hidden style={{ height: stripReserve }} data-testid="logs-source-strip-pending" />
+            ) : (
+              <SourceStrip sources={sources} running={search.phase === 'loading'} sourceTypes={sourceTypes} onRetry={tryAgain} />
+            )}
+          </div>
           {failed.length && !allFailed ? (
             <Callout
               intent="warning"
