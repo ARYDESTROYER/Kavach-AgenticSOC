@@ -6,8 +6,42 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-09
-- **Round 18 (newest, 2026-12):** three packages on `claude/round18` (from `d1533adc`, Round
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-13
+- **Round 19 (newest, 2026-12):** a UI foundations package and five packages on
+  `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each reviewed twice
+  and fixed (UIF built first in one part, the five packages each in two parts), then merged
+  with two integration agents fixing the seams, folding into the same untagged **0.2.1**
+  Testing candidate (no version change); an integration review of the merged tree (42
+  confirmed findings) went to five fix groups. **EVR**, event logs beside alerts: a cluster
+  from a feed declared as Events goes to an investigation only on a signal
+  (`backend/app/engine/events_routing.py`, `events_routing.mode`, default `signal`; feeds
+  that declare no role keep the Round 10 routing score), the rest wait in Case Manager's
+  **Event activity** scope outside Active and the SLA clock (`api/routes_event_activity.py`,
+  `engine/case_members.py`), and `budget.events_share` (0.6) stops event investigations at
+  that share of the AI budget. **EVT**, the Logs explorer: one query language
+  (`connectors/filter_grammar.py`, ROADMAP HUNT-04), seven routes under `/api/logs/explore`
+  (`api/routes_logs_explore.py`, `engine/log_explore.py`), one `EventTable` for Logs and case
+  Evidence and one `EventSheet` that also opens events from a source's Events tab and chat
+  (`webui/src/soc/components/logs/`), and a Demo corpus of about 5,000 ECS documents
+  (`engine/demo_event_logs.py`). **SRC**, sources: a lazy page per source
+  (`webui/src/soc/sources/**`), a 21-check Test connection in five groups and receiver checks
+  (`engine/source_test.py`, `api/routes_source_test.py`, the KV namespace `source_tests`),
+  `GET /api/sources/{id}/insights` (`api/routes_source_insights.py`), a stepped Add a source
+  flow (the `SourceEditor` dialog is retired), and one connection resolver that sends a key
+  only to its own address (`es/source_connection.py`); OpenSearch and Wazuh read "this
+  backend reads Elasticsearch only". **TRIAL**: the trial control is always present with its
+  reason, **Move back to trial**, trial telemetry, a Trials panel and a Performance view
+  (`engine/runbook_performance.py`). **UIF and UIX**: `@/lib/time`, the Appearance group
+  (table density, time zone), the range picker with calendar and custom ranges, side sheet
+  kinds, `CaseStatus`, `SeverityWord`, `DemoNotice`, the Approvals rail count
+  (`api/routes_nav.py`) and a sweep measured by
+  `docs/research/2026-12-round19/ui/measure-smoothness.mjs`. The plan for investigator log
+  access and a daily event review is `docs/research/2026-12-round19/hunting/PLAN.md` (ROADMAP
+  section L); nothing of it ships yet. See [Agentic SOC 0.2.1](releases/0.2.1.md), the
+  changelog's upgrade notes (a source key goes only to its own address; event routing on a
+  signal; Audit times follow the Appearance time zone; storage: the `source_tests` namespace
+  and the `member_count` mapping) and the Round 19 bullet in `AGENTS.md`.
+- **Round 18 (2026-12):** three packages on `claude/round18` (from `d1533adc`, Round
   17's merge into `Testing`), each independently reviewed, then merged, reviewed again as one
   tree (24 confirmed findings, fixed) and gated together, folding into the same untagged
   **0.2.1** Testing candidate (no version change). **LOGQ**, chat log querying on
@@ -277,7 +311,8 @@
   manual upgrade required. PostgreSQL and Redis infrastructure stay operator-managed.
   The existing same-origin coherent-pair check remains only as an activation fallback when
   an external deployment already installed both application components.
-  A separate amber source notice may come from the cached, authenticated
+  A separate **Source available** section of the release badge's popover (since Round 19,
+  marked by a dot on the badge) may come from the cached, authenticated
   `/api/releases/upstream` observation. Fresh preferences watch the public Agentic SOC
   repository at Stable `main` and Testing `Testing`; forks can change that repository
   and either branch in Settings. Stable branch HEAD is review metadata; an update
@@ -566,7 +601,7 @@ backend/app/
                    /account/me, /demo/*, /proposals, /settings/schema, `/chat`, and
                    per-user `/chat/conversations` list/detail/rename/delete).
                    api/deps.py =
-                   auth/RBAC gates (+ custom-role union). **48 feature routers total**,
+                   auth/RBAC gates (+ custom-role union). **53 feature routers total**,
                    ALL auto-discovered at boot
                    (`main.py::discover_feature_routers()` walks `app.api.routes_*`, needs
                    only a top-level `router: APIRouter` — no manual registration):
@@ -622,7 +657,13 @@ backend/app/
                    routes_case_usage (a case's model usage rows); Round 17 added
                    routes_runbook_trials (runbook trials: start, stop, the reading and
                    the sampled cases); Round 18 added routes_log_event (one raw log event
-                   for the View event sheet, read-only client, coalesced audit row).
+                   for the View event sheet, read-only client, coalesced audit row);
+                   Round 19 added routes_event_activity (the event routing summary and
+                   the Event activity suppression and allowlist actions),
+                   routes_logs_explore (the Logs explorer's seven routes),
+                   routes_source_test (Test connection, the stored report and the parse
+                   preview), routes_source_insights (a source page's figures) and
+                   routes_nav (the Approvals navigation count).
                    Direct reset mutation also returns 410;
                    canonical tiered reset is a Job.
   auth/            passwords (PBKDF2) · tokens (stdlib HS256 JWT, sid/tv claims) · service ·
@@ -648,7 +689,9 @@ backend/app/
                    (detection-rule version ledger + rollback); NO new index/table needed +
                    Round 15: case_files (case screenshots: per-case index, write-once
                    image and thumbnail documents, usage total) · auto_close_review (the
-                   strict-CAS review ledger: a ring of 2,000 picks and 90 days of counts)
+                   strict-CAS review ledger: a ring of 2,000 picks and 90 days of counts) +
+                   Round 19: source_tests (each source's last Test connection report,
+                   secret-free; cleared by the sources and factory resets)
   notifications/   channel SPI · email (SMTP+SES) · resend · webhook/slack/teams · templates · dispatch ·
                    InAppChannel (Round 3 — fan-out to InboxStore, no network) · jobs
                    (one strict-CAS bounded registry, renewable leases, intent
@@ -666,7 +709,9 @@ backend/app/
   realtime.py      Round 3 — multiplexed SSE EventBus (GET /api/events, default ON, polling fallback)
   connectors/      SPI + registry · elastic/opensearch/wazuh · entity_fields (Round 18: the
                    entity role fields and the clause typed per field from `_field_caps`) ·
-                   demo.py · receivers/
+                   filter_grammar (Round 19: the Logs query language) · demo.py · receivers/
+  es/              base · client (two keys) · fake · querybuilder · indices · Round 19
+                   source_connection (the one resolver: a key goes only to its own address)
   engine/          correlation · risk · case_manager (decide()/apply() — #3) · case_id · poller ·
                    poller_manager (Round-4 — fans out over EVERY enabled PULL source) · ingest ·
                    metrics (+ Round-3 posture + evidence-qualified case-level knowledge-reference
@@ -693,7 +738,14 @@ backend/app/
                    pixel decode) · auto_close_review (seeded, capped sampler of automatic
                    closes, run after `apply()`; summary and metrics folds) · review_origin
                    (`is_review_grade`, the rollback-safe review-grade marker) +
-                   Round 18: demo_elastic (the read-only Demo Elasticsearch source)
+                   Round 18: demo_elastic (the read-only Demo Elasticsearch source) +
+                   Round 19: events_routing (signal routing for feeds declared as Events,
+                   Event activity, the events share) · case_members (the newest 1,000
+                   member references and `member_count`) · demo_event_activity ·
+                   log_explore (the Logs explorer) · demo_event_logs (the Demo events
+                   corpus) · source_test, receiver_test, receiver_status, source_insights
+                   and source_posture (Test connection, the receiver checks, a source's
+                   figures and the key check) · runbook_performance · demo_inbox
   llm/             gateway (the one cost-ledger choke point) · providers · pricing · batch ·
                    readiness (Round 15: whether the router and investigator models can be
                    called with the credentials held; the wizard's `ai_runtime_ready`)
@@ -760,16 +812,21 @@ webui/src/
   soc/dashboard/   Round-5 — custom dashboards: WidgetGrid/EditableGrid (LAZY react-grid-layout) ·
                    WidgetGallery/WidgetConfigSheet · registry (reuses existing tiles/charts) ·
                    DashboardBuilder/DashboardDataProvider
+  soc/sources/     Round 19: the lazy source page (seven tabs), the Test panel, the stepped
+                   Add a source flow (also embedded in the first-run wizard), draft and save
   soc/registry.tsx Round-5 — the SINGLE FEATURES[] registry that DERIVES nav + routes + the command
                    palette (one source of truth; useNavigate() replaced the onNavigate prop-drill)
   soc/hooks/       Round-5 — useAsync · useDirtyDraft · usePosture · useLiveAnnouncer (a11y) ·
                    usePrefersReducedMotion · useMediaQuery
   soc/components/  RiskGauge, QRCode, CommandPalette, SavedViewsBar, DataTable, NotificationsEditor,
-                   SourceEditor (feeds), DemoIndicator, badges, charts, HelpTip + Round-3 NavSidebar,
+                   DemoIndicator, badges, charts, HelpTip + Round-3 NavSidebar,
                    NotificationBell, GlassSurface, SettingsGrid/Card, theme-tokens resolver,
                    MitreHeatmap, CaseThread, EnrichmentProvidersEditor, BrandingEditor +
                    Round 14 RuleLink/RuleSheet, KpiStrip, Panel/SectionTitle/ListRow/RowActions/
-                   StatusDot/Callout (`@/design-system`) +
+                   StatusDot/Callout (`@/design-system`) + Round 19: logs/ (EventTable,
+                   EventSheet, LogLevelBadge, SurroundingEvents, SearchInLogs and the
+                   explorer/ Logs page), SeverityWord, DemoNotice, TimeText,
+                   DelayedLoadingState and LoadingNumeral +
                    Round-5 ~15 shared primitives (Field, SegmentedControl, ConfirmDialog, NumberField,
                    LabeledSlider, SecretField, TagInput, IconButton, PageContainer, TimeRangePicker,
                    DashboardGroup, collapsible, typography) + shared ComparisonMetric/
@@ -893,7 +950,7 @@ what-shipped: `docs/research/2026-07-round4/`.
   Flex routing + `stores/batch_jobs.py`;
   corrected pricing + cache/batch columns in the Models catalog.
 - **Unified logs** — `GET /api/logs` scatter-gather across browse-capable sources + a
-  webui `UnifiedLogsSheet`.
+  webui `UnifiedLogsSheet` (the Round 19 Logs explorer replaced the sheet).
 - **Reset + OOBE** — `engine/reset.py` (tiered cases / sources / factory reset that **never**
   wipes env secrets) + `routes_reset.py` (deprecated direct mutation returns 410;
   canonical reset is a Job); `routes_setup.py` OOBE first-admin (strong-pw, self-locking).
@@ -1118,6 +1175,7 @@ hunting/query builder, case linking/merge, and an integrations marketplace.
 | Round 12 design + as built (chat without limits, Overview, Case Manager) | `docs/research/2026-10-round12/SPEC.md` §7 |
 | Round 13 chat design + as built (starters, follow-ups, titles) | `docs/research/2026-10-round13/SPEC-chat.md` §10 |
 | Round 14 design + as built (dashboards library, audit log, rule sheet, Runbooks, console grammar) | `docs/research/2026-10-round14/SPEC.md` §11 |
+| Round 19 specs + as built (events routing, Logs explorer, sources, runbook trials, UI) and the hunting plan | `docs/research/2026-12-round19/` (each package's `SPEC.md`; the critiques and `HANDOFF-part2.md` of all but ui-foundations; `ui/AS-BUILT.md`; the measurement notes of events, events-routing, sources and ui; `hunting/PLAN.md`) |
 | Audit findings + dispositions | `docs/research/2026-06-round2/ROUND2_AUDIT.md` · `docs/research/2026-07-round5/AUDIT_FINDINGS.md` |
 | What's next | `ROADMAP.md` · `ROUND2_BEST_OF_BEST.md` |
 

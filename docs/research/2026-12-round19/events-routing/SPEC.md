@@ -1005,7 +1005,7 @@ reason constants, gate and signal names, sentence formats, list echo keys, the r
 
 **Part 2, Console and docs** (must ship: 5.1 to 5.3 and 5.5; then 5.4, 5.6, 5.7, the event activity tools): the webui tests, the
 remaining docs, console map and knowledge regeneration, the phone-fit script, screenshots at 1440x900 and 390 wide in both themes
-from the seeded Demo under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/evr/`: Case Manager Event activity with the intro,
+from the seeded Demo under the session scratchpad's `round19/shots/evr/`: Case Manager Event activity with the intro,
 an event activity case with "Why is this waiting?" open (At the time and today), Settings Event routing with a role Callout, the
 Budget card reached, the noise flow with the Event activity lane, the Event routing panel. What is cut becomes a named limitation.
 

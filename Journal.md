@@ -14329,3 +14329,143 @@
 - Tests: UIF on its branch: Vitest 10,506 passed in the full run before its last two fixes, then the touched suites green; tsc clean; eslint 0 errors, 0 warnings; `npm run gates` pass; `check:types` no drift; the stamped entry chunk 318,103 B (318,986 B budget, 883 B margin); bundle-first-paint 33 of 33; `check_docs` 91 pages; knowledge corpus 1,186 chunks; 249 targeted backend tests. `SeverityWord`: 11 tests, the console grammar guard 30 tests.
 - Status: in progress; `claude/round19` at `c7088cbd` pushed; the Wave 1 builds started in two parallel lanes.
 - Next: each Wave 1 package builds part 1 and part 2 from its specification, gets two independent reviews and a fix pass; then the integration merge in the order EVR, SRC, EVT, TRIAL, UIX, an integration review, the full gates, the records and a pull request into `Testing`.
+
+### 2026-12-13 03:40Z, SRC part 1 implementer (backend), sources and Test connection
+- Context: Round 19 package SRC, part 1 of 2 (sources SPEC section 4, the 7.1 tests, the probe script, fixtures and the backend side of D40), on `r19/src` from `c7088cbd`.
+- Did: one connection resolver (`es/source_connection.py`) that sends a key only to the address it was saved for and never falls back to the shared client (S2, S3, S16, S17, S20, S21); the first-page poll failure fix and `last_poll_window_truncated` (S1); read-only client methods on `_ro` and a richer fake; the stepped test (`engine/source_test.py`, `models_sources.py`: C1 to C18 and C21 to C23 in five groups, the classifier, stop rules, deadlines, the run registry); receiver checks R1 to R6 and the parse preview, with the syslog listener kept bound (S14); the D9 key check at save with an atomic save (`secrets`, `expected_updated_at`, `409 source_changed`) and a six-hour posture refresher; the KV namespace `source_tests`; audit rows `source.tested`, `source.key_refused`, `source.key_checked`; routers `routes_source_test` and `routes_source_insights`; health findings, redacted errors (S18) and volume; `scripts/probe_source_test.py`; fixtures and the part 2 hand-off.
+- Tests: 906 and 1,898 passed in two targeted batches; ruff fatal clean; `check:types` no drift; `decide()`, `risk.py` and `signatures.py` byte-identical.
+- Status: done (part 1).
+- Next: part 2 builds the Console; INT adds the Demo date fields (D34) and the audit catalog comment.
+
+### 2026-12-13 03:45Z, EVT part 1 implementer (backend), the Logs explorer backend
+- Context: Round 19 package EVT, part 1 of 2 (events SPEC section 10 part 1), on `r19/evt` from `c7088cbd`.
+- Did: the HUNT-04 filter grammar (`connectors/filter_grammar.py`, pure, with the golden value-to-text table `webui/src/lib/query-text.contract.json`); the explorer engine (`engine/log_explore.py`: targets, merged paging with a signed cursor, compact rows, the histogram, field statistics, catalog, values, context); seven routes in `api/routes_logs_explore.py` (`sources:read`) with supersede per viewer, route and lane and bounds of 12 calls per viewer and 32 per process; the coalesced `logs.searched` audit row and the audit target type `logs`; `role` and `feed_id` on log rows; the Demo events corpus (`engine/demo_event_logs.py`, 5,059 documents over 14 days at the tests' fixed start time, five storylines, 42 detections in `logs-demo-ecs-alerts-*` with the Round 18 ids unchanged, two feeds, `@timestamp` as a date, `log_date_fields`); `scripts/probe_log_explore.py`; samples and the hand-off.
+- Tests: 2,449 passed across the EVT files, the re-pinned files, every importer and the Demo suites; ruff fatal clean; `check:types` no drift; a 200-row Demo first page measured 95,512 B.
+- Status: done (part 1).
+- Next: part 2 builds the Console, the Help Center page and the measurement.
+
+### 2026-12-13 03:58Z, EVR part 1 implementer (backend), events routing, Event activity, events share
+- Context: Round 19 package EVR, part 1 of 2 (events-routing SPEC sections 4.1 to 4.15, the volume test, section 6), on `r19/evr` from `c7088cbd`.
+- Did: signal routing for feeds declared as Events (`engine/events_routing.py`, six signals), with undeclared feeds on the Round 10 gate (D41) and `RawEvent.role_declared`; the events share (`budget.events_share`, 0.6) with `routing.events_share_reached` once per UTC day and `routing.forwarded` before a run; bounded case members (`engine/case_members.py`, newest 1,000, `member_count`, the attach buffer) and the Case fields `origin_role`, `member_count`, `member_event_millis`, `member_floor_millis`, `routing`; Event activity left out of SLA, aging, attention, lifecycle and outcomes; the nine-gate forwarding explainer; the two-pass drain; `GET /api/cases` `activity`, `compact` and the `member_count` sort pushed down to the stores; noise counters with the role split, routing counters and `clear_source`, and the "Records ingested" label; the router `routes_event_activity` (`GET /api/events-routing`, the suppression draft and the allowlist action, audit first); the Demo builder and `DemoRoutingContext`; `docs/automation/index.md`.
+- Tests: 8,254 passed, 17 skipped and 1 failed (import purity, then fixed) over 199 affected files; the Demo files 1,401 and 2,811 passed; ruff fatal clean; `check:types` no drift; `decide()`, `risk.py` and `signatures.py` byte-identical.
+- Status: done (part 1); the seeded Demo had no Event activity until EVT's corpus merged.
+- Next: part 2 builds the Console; INT pins the Demo Event activity and the `member_count` mapping.
+
+### 2026-12-13 04:00Z, TRIAL part 1 implementer (backend), Move back to trial, telemetry, Performance
+- Context: Round 19 package TRIAL, part 1 of 2 (runbook-trials SPEC section 10 part 1, decisions D28 to D31), on `r19/trial` from `c7088cbd`.
+- Did: `same_as_live` on Start trial and a return eligibility; Move back to trial (`POST /api/runbooks/{id}/return-to-trial`: the live text copied to the next version in review and trial, D28; the library written first, then the trial, with an audited revert) and four audit actions; runs on the old version not offered the identical copy (D30); blinding and cost withholding, with the Round 17 `per_rule` and `incumbents` rows counting only cases that can be shown (D31); new record fields, the live arm's calls and tokens from a ledger join by surface, roles and time window (D29); records filters with a keyset cursor; `GET .../trial/telemetry`; preview estimates; `GET /api/runbook-trials` with a one-time backfill; `GET /api/runbooks/{id}/performance` (`engine/runbook_performance.py`); Demo trial data with two display-only runbooks; types and samples.
+- Tests: 534, 914 and 200 passed in three targeted batches; ruff fatal clean; `check:types` no drift.
+- Status: done (part 1).
+- Next: part 2 builds the Console views and the docs.
+
+### 2026-12-13 05:10Z, TRIAL part 2 implementer (Console and docs), trial control, telemetry views, Trials panel, Performance
+- Context: Round 19 package TRIAL, part 2 of 2, on part 1's backend.
+- Did: the trial control always present with its reason (`trialAffordance`), the Trial a change chooser, the Move back to trial dialog, History and governance strip lines; a Trial view in six sections with a progress card, Outcomes, Breakdowns (with a Hidden column), Over time, Sample and spend and Cases with filters, a CSV and the side-by-side case inspector, every figure with an Explain; the library's Trials panel, row menu and Completed and Median columns; the Performance view; the Agent effectiveness link row; the Settings Trials group regrouped; `docs/intelligence/runbooks.md`.
+- Tests: strict Vitest 139 files, 1,792 passed, no stderr; tsc, lint, gates and `check:types` clean; stamped entry 318,110 B (7 B of TRIAL's 40 B); bundle-first-paint 33 of 33; axe 0 on every trial surface in both themes outside an open Radix menu.
+- Status: done.
+- Next: two reviews and a fix round.
+
+### 2026-12-13 05:40Z, UIX part 1 implementer, backend and the P0 sweep
+- Context: Round 19 package UIX, part 1 of 2 (ui SPEC section 10: the backend and P0 items a to g), on `r19/uix` from `c7088cbd`.
+- Did: `GET /api/nav/counts` (`routes_nav.py`, `proposals:read`, never audited), Knowledge case labels on `GET /api/rag/documents`, sentence-case persona labels, `modified_builtin_roles` on `GET /api/roles`, the Demo Inbox seed; `measure-smoothness.mjs` and its before run; solid accent bars and an enter-only route transition; a neutral release chip with the source notice and "Updates unavailable" in a lazy release popover, the Approvals rail count; Cases and Standup on `CaseStatus` and `SeverityWord` with stable loading; Audit and Entity investigation on the shared range picker, Audit's time zone and inspector; 24px rule links on Auto-tuning.
+- Tests: backend 392 passed on the touched files; Vitest 508 passed and 1 skipped on the touched files; tsc, eslint, `check:types` and gates clean; stamped entry 314,907 B; bundle-first-paint 33 of 33; axe 0 on every page in both themes.
+- Status: done (part 1).
+- Next: part 2 takes P1 items h to n.
+
+### 2026-12-13 05:55Z, SRC part 2 implementer (Console and docs), Sources page, Test panel, Add a source flow
+- Context: Round 19 package SRC, part 2 of 2 (sources SPEC section 5, the 7.2 tests, docs and the smoothness measurement), on part 1's backend.
+- Did: the Sources list rewritten (status words with reasons, Last test, a 24-hour sparkline, events and cases opened in 24 hours, key banners, "Role not declared", phone rows); a lazy source page with seven tabs; the Test panel (groups under one `run_id`, evidence, fixes, Options, Copy report, a sample viewer); the stepped Add a source flow with the feed role as a required choice (D40); the wizard embeds it; `SourceEditor` retired and `ConnectorPicker` rewritten; the six sources Help Center pages, first-run and quickstart steps and troubleshooting entries; `measure-sources.mjs` and `MEASURE.md`.
+- Tests: strict Vitest 121 files, 1,314 passed, no stderr; tsc, eslint, gates and `check:types` clean; stamped entry 318,139 B (36 B of SRC's 100 B); bundle-first-paint 33 of 33; axe 0 live in both themes at 1440 and 390; route ready from What's new to Sources 209 to 253 ms against 200 (the shell's route swap).
+- Status: done.
+- Next: two reviews and a fix round; INT points the source page at EVT's event sheet.
+
+### 2026-12-13 06:10Z, EVT part 2 implementer (Console and docs), the Logs explorer on one event table and sheet
+- Context: Round 19 package EVT, part 2 of 2, on part 1's backend.
+- Did: `lib/types-logs.ts`, `lib/api-logs.ts` and `lib/query-text.ts` (held to the golden table); `EventTable` (column registry, day rows, row keys, windowed above 400 rows), `EventSheet` (Table and JSON, Surrounding events, Previous and Next) and `LogLevelBadge`; `UnifiedLogsSheet` deleted; source Browse, case Evidence and chat on the one table and sheet; the `LogsExplorer` (query bar, autocomplete, source strip with Queries sent, status with Explain, Load more to 2,000, URL state with legacy rewrites, volume chart with splits and zoom, field sidebar, entity band, Live, keys, phone list); the router's `navTime` widened; `docs/analyst/logs-search.md`; `measure-explorer.mjs`.
+- Tests: tsc, eslint, gates and `check:types` clean; stamped entry 318,088 B; bundle-first-paint 33 of 33; targeted Vitest batches all passed; axe 0 on every touched surface; 14 of 15 budgets passed (the 2,000-row scroll frame p95 open).
+- Status: done.
+- Next: two reviews and a fix round; INT re-measures on a quiet machine.
+
+### 2026-12-13 06:40Z, TRIAL fixer, review findings on trials and runbook telemetry
+- Context: two reviews of TRIAL reported 20 findings (R1 to R6, X1 to X14).
+- Did: 17 fixed in one commit: operator days print as the calendar dates they name in any zone (`formatCalendarDay`, pinned by a Los Angeles test), focus returns to the chooser, the governance strip names the newest withdrawal, the Overview uses the funnel's terms and Cases became Recorded cases, Over time gains whole-number ticks and its zone (`day_zone`), the distributions name what they leave out, true empty states, Limits uses the Settings names, the Trials panel caption and `returned_from_version`, one money format and "Differed". R5 (5 ended trials kept at the worst case; no `tool_input` on the outer failure row) and R6 (the contract pins file) went to INT, which accepted them.
+- Tests: backend 226 and 222 passed; Vitest 36 files, 695 passed, no stderr; tsc, lint, gates, `check:types`, `check_docs` and the knowledge check pass; stamped entry 318,110 B.
+- Status: done.
+- Next: INT merges TRIAL after EVT.
+
+### 2026-12-13 07:30Z, UIX part 2 implementer, the P1 sweep
+- Context: Round 19 package UIX, part 2 of 2 (P1 items h to n), on `r19/uix`.
+- Did: Team activity on the shared picker with whole days and a 92-day bound; `DelayedLoadingState`, no page-wide loading ring on Overview and Metrics, the Overview phone strip; Knowledge labels, Memory, Models and Auto-tuning filter bars; What's new, Inbox and Approvals Group selects, Roles "By default" descriptions with Modified badges; rule sheet calendar and custom ranges; dates through `@/lib/time`; the guard ratchet down to four entries with new copy-spelling and relative-time guards; three Help Center pages; the bell loading its times lazily to keep `@/lib/time` off the entry chunk.
+- Tests: tsc, lint, gates, `check:types` and ruff fatal clean; stamped entry 315,439 B; bundle-first-paint 33 of 33; targeted Vitest all passing; axe 0 on 23 pages in both themes except an open Radix Select.
+- Status: done.
+- Next: two reviews and a fix round; INT fixes the shared select.
+
+### 2026-12-13 07:40Z, EVR part 2 implementer (Console and docs), Event activity Console, events share, Event routing
+- Context: Round 19 package EVR, part 2 of 2 (SPEC 5.1 to 5.7 and the Event activity tools), on part 1's backend.
+- Did: the helpers (`lib/case-members.ts`, `lib/api-events-routing.ts`, `lib/events-share.ts`, `lib/explain/events.ts`); the Event activity scope in Case Manager with a live count, intro, footer, Most events sort and bulk Reinvestigate up to 25; the waiting words and Why is this waiting?; the lazy Suppress similar, allowlist and asset criticality tools; Settings → Advanced → Event routing; the Budget card's events share; "Records ingested" labels, the noise flow's Event activity lane and the Metrics Event routing panel; Help Center pages; `measure-phone-fit.mjs`.
+- Tests: tsc, lint, gates and `check:types` clean; stamped entry 318,140 B (37 B of EVR's 40 B); bundle-first-paint 33 of 33; Vitest batches all passed; phone fit passes at four widths in both themes; axe 0 on every touched page.
+- Status: done; the Demo screenshots are simulated until EVT's corpus merges.
+- Next: two reviews and a fix round.
+
+### 2026-12-13 08:05Z, EVT fixer, review fixes for the Logs explorer
+- Context: two reviews of EVT reported 31 findings (EVT-RC-01 to 13, EVT-R1 to R18).
+- Did: all fixed, none rejected, in three commits: a linear-time Python pattern match in `filter_grammar` (the blocker: a crafted query could stall the backend), per-page lanes with a retry on a `409` the page did not cause, surrounding events opened in place, levels on the source's scale on case rows and `/api/logs/event`, a turned-off source searchable when named with `@source`, first-visit layout and slimmer rows, Search in Logs on a case entity, Live pausing on a focused row with a waiting count, a roving tab stop with Skip to the results and `g`, `rule_kind` so Logs rows mark a module instead of drawing it as a rule (case event rows still lack it), and copy fixes.
+- Tests: backend 498 and 389 passed; Vitest 94 files, 1,071 passed; tsc, lint, gates and `check:types` clean; stamped entry 318,088 B; every measurement budget passed in one run (indicative on a shared machine); axe 0 in both themes.
+- Status: done.
+- Next: INT checks the out-of-list edits and re-measures.
+
+### 2026-12-13 10:10Z, UIX package (build, two reviews, fix round), standardisation sweep and measured smoothness
+- Context: Round 19 package UIX fix round (21 findings), resumed after a container restart interrupted the fixer.
+- Did: 17 fixed: the bell's lazy time chunk with a fallback, a bounded release popover, no layout shift on Agent effectiveness and Roles, a 500-row Audit page added in steps, Standup chevrons, the Investigate message per type, the rule sheet's calendar ranges in the viewer's zone, no count after a failed Cases load, Inbox and Audit focus, Team's two-column range menu, reduced motion still from the first frame, the Demo inbox enable time. R6 was not reproduced; R7, R8 and R-11 went to INT (the shared select and the DataTable label).
+- Tests: backend 24 files, 1,068 passed; Vitest 225 files, 2,596 passed; with the source fixes reverted, 21 Vitest tests in 15 files and 7 backend tests fail (the two tests-only files still pass); tsc, lint, gates and `check:types` clean; stamped entry 315,582 B; bundle-first-paint 33 of 33; some smoothness budgets still over under shared load.
+- Status: done.
+- Next: INT fixes the select, makes the range codes opt-in and re-measures.
+
+### 2026-12-13 10:20Z, EVR fixer, the two reviews' findings
+- Context: two reviews of EVR reported 28 findings (RC-1 to RC-8, X1 to X20; 1 blocker).
+- Did: 27 fixed: the SQL Event activity predicate made two-valued so Active keeps legacy candidates on SQLite and PostgreSQL (the blocker); the attach buffer counts a re-read event once and saves quiet cases on time; the Budget card's stop time; Demo isolation of the share and the bulk job; `CaseRouting.held`; Suppress similar reads the case's own source (`422 events_not_readable`); `routing.forwarded` only for declared feeds; `start_source` on the SLA reading; the `changed_on_upgrade` rule and Keep On a signal; `unknown_reason` for push sources; the Event activity segment and links. X19 (the Overview and navigation open counts) went to INT.
+- Tests: backend 45 files, 1,156 passed, 2 skipped; Vitest batches 3,704, 1,492 and 1,860 passed; tsc, lint, gates and `check:types` clean; stamped entry 318,140 B; phone fit passes at seven layouts; axe 0.
+- Status: done.
+- Next: INT re-takes the simulated screenshots and pins the Demo Event activity.
+
+### 2026-12-13 10:25Z, SRC verifier and reporter, review fixes and two merged-tree failures
+- Context: Round 19 package SRC fix round (29 findings), verified after a container restart stopped the fixer just after it committed.
+- Did: all 29 dealt with (27 fixed, X12 recorded as not met, X16 fixed but for Close staying the sheet's last stop): a saved key never follows its source to a new address (`422 source_key_required`, also on `PUT /api/settings`), a source save never re-points the deployment's connection, a rotated secret audited by name, pattern checks coalesced per endpoint, the legacy test refused in Demo, a stopped run not stored, Demo push figures agreeing, the refused-connection classifier, the connector picker one tab stop. The verifier fixed the key-check refresher across closed and other event loops with a stop at shutdown, and dated the check fixtures when built.
+- Tests: backend 31 package files, 1,089 passed, the check file clean in 15 repeats; Vitest 22 files, 213 passed; tsc, lint, gates and `check:types` clean; stamped entry 318,139 B; bundle-first-paint 33 of 33.
+- Status: done.
+- Next: INT adds the Demo date fields, the event sheet adapter, the routing read dedupe and re-measures.
+
+### 2026-12-13 11:40Z, INT Console agent, Round 19 cross-package seams (Console)
+- Context: the Round 19 integration requests for the Console on the merged tree.
+- Did: the source page opens events in the one `EventSheet` and `LogEventSheet` is deleted; case Evidence prints EVR's retention line; one events-routing read; Models opens the tab a link names; the Cases Active tile and filter and the Overview Open cases drill-down leave Event activity out; Team keeps its range in the address; an open select makes the rest of the page inert; range codes only where a page opts in; the trial funnel says Differed; chat tables and the AI investigation tab's Why panel on `CaseStatus`; the Budget card heading; Search in Logs among the entity chips; the unused `lib/connectors.ts` removed; Runbooks on the shared `LoadingNumeral`; ui-standard and the catalog updated; the header no longer shifts on the Demo status; the merged tree's guard failures fixed; knowledge regenerated.
+- Tests: `npm run test:strict` 902 files, 11,062 passed, 1 skipped, zero stderr; lint, gates and `check:types` clean; stamped entry 316,580 B; bundle-first-paint 33 of 33; axe 0 with a Group select open in both themes.
+- Status: done; the Overview Open cases number itself was requested from the backend agent.
+- Next: merge with the backend agent's branch; records.
+
+### 2026-12-13 12:35Z, INT backend agent, Round 19 cross-package seams (backend and Demo)
+- Context: the backend seams the five packages left to integration.
+- Did: the Demo client's date fields confirmed and its Test connection pins made exact (D34); the Demo feeds' roles and the three seeded Event activity cases pinned (D41), created at seeding with their trigger reason (`correlation.cluster_for_entity`); the Active Risk Index leaves out open Event activity; the chat starter population reads the fields the Event activity rule needs; source insights read `event_activity_open`; `member_count` a case sort field with the additive `long` mapping and the deploy template; the Round 19 audit catalog comment; TRIAL R5 and R6 accepted.
+- Tests: full backend suite 15,428 passed, 31 skipped, 4 failed (the records-only docs tests); ruff fatal clean; knowledge corpus current.
+- Status: done.
+- Next: the records package fixes the four docs tests and records the seams.
+
+### 2026-12-13 12:45Z, orchestrator, Round 19 integration: merge and the integration review
+- Context: merge the five packages and the two integration branches on `claude/round19`, then review the merged tree independently.
+- Did: merged EVR, SRC, EVT, TRIAL and UIX in that order (textual conflicts only in the generated knowledge manifest) and the two integration branches (`7824c12f`). An independent review of the merged tree read it through four lenses (backend seams, security, Console, Demo) and reported 43 findings: 42 confirmed (7 major and 35 minor once verified; the reviewers first rated one a blocker and twelve major) and 1 refuted. Among them: a crafted URL that could bypass the key-address rule, the legacy test's second resolution, keys left behind on a type change, Event activity actions treating a module name as a detection rule, Case Evidence rows without a date, the source page's Events tab not on the one event table, and Demo figures that disagree. They are being fixed in five groups.
+- Tests: the two integration agents' runs (above).
+- Status: in progress.
+- Next: the five fix groups, then the records fold-in, What's new with screenshots, the full gates and a pull request into `Testing`.
+
+### 2026-12-13 13:15Z, records drafter, Round 19 records (draft before the fix groups)
+- Context: draft the durable records of Round 19 on `r19/rec` from the integrated tree `7824c12f`, except the What's new entry, the screenshots and the final gate figures.
+- Did: CHANGELOG `[Unreleased]` gains the Round 19 lines for every package and the integration seams, with new Deprecated, Removed, Security and Upgrade notes groups (D38 key addresses, event routing on upgrade, the case list contract); the 0.2.1 release page, known limitations (32 new entries under Version 0.2.1, the resolved ones left out) and the upgrade guide; AGENTS.md (Round 19 newest, its round bullet, 53 feature routers, the new modules, store, namespace and Console areas, #10 and the Round 10 wording, the `member_count` mapping, the source notice, a baseline marker); HANDOFF; ROADMAP section L from the hunting plan with HUNT-04 done and the Round 19 follow-ups; USAGE, INGESTION, COMPATIBILITY and the API reference (331 paths); relative scratchpad paths in the research notes; these Journal entries.
+- Tests: the records-reading backend files (50 files) 2,184 passed; `check_docs` 91 pages; `check_version` passes; `build_app_knowledge --check` reports the Help Center pages this change edited, for the orchestrator's regeneration.
+- Status: done (draft).
+- Next: the orchestrator folds in the five fix groups' records needs, regenerates the knowledge corpus, writes What's new `0.2.1.2026-12-r19` with screenshots and fills the Round 19 baseline at the marker.
+
+### 2026-12-13 14:10Z, records corrector, Round 19 records: corrections from the records review
+- Context: four reviewers checked the Round 19 records draft against the code and the package reports; re-check each correction and apply the ones that hold, add the real omissions, and leave the items that depend on the integration fix groups to the orchestrator.
+- Did: corrected the CHANGELOG (the explorer's 12 calls in flight, which reads write `logs.searched`, the Demo corpus count at the tests' start time, `rule_kind` on Logs rows only, the trial control for publishers, the Trials panel's 25 ended trials and its `cases:read`, the step names of Add a source, the key refresher, the Round 18 `LogEventSheet` and the Browse logs action under Removed, the review-fix entries marked as this round's new code, the Event activity refusal codes, the upgrade notes on the primary source and the deployment connection); the release page (a fuller Test connection, three upgrade behaviours, the new refusals, the trial reasons and fields, the probes); known limitations (four weeks of baseline, the 30-day share, the noise counter size, OpenSearch wording, Trial an edit opening Edit, the Demo previews, a Round 19 rollback entry, candidates from before the upgrade, the bundled-store push-down); the upgrade guide; AGENTS (`NavCounts` in `routes_nav.py`, the pooled role split, the posture refresher, `compute_routing_risk`, UIF built in one part, the D38 key rules in section 6b, the new audit actions, the Event activity refusals, the cases template); HANDOFF and ROADMAP (Round 19 in the current candidate and the progress list); USAGE (Event activity, signal routing, trials, Test connection details, sections 2a to 2c in order); INGESTION section 9; COMPATIBILITY (the driver note and the save-time key checks); the API reference (refusals, recorded-first writes, Event routing settings, source deletes and resets); configuration (the Event routing and events share rows); and this Journal's earlier Round 19 entries (severities, the Why panel, the UIX reverted-fix figures, the drafter's time).
+- Tests: the 53 backend test files that read these records, 2,244 passed; `check_docs` 91 pages; `check_version` passes. `build_app_knowledge --check` will report the Help Center pages edited here, for the orchestrator's regeneration.
+- Status: done; the What's new entry, the Round 19 baseline and the records that depend on the fix groups remain with the orchestrator.
+- Next: fold in the five fix groups' records, then the What's new entry, the final gates and the baseline.

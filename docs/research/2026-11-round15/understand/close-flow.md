@@ -4,7 +4,7 @@ Reader: close-flow. Read-only map of `claude/round15` at `b49780c` ("Journal: Ro
 Every claim cites file:line. Two claims were confirmed with throwaway probes run from the
 scratchpad against the repo's own `tests/conftest.py` fixtures (fake ES + mock LLM); no
 repository file was written. Probe sources:
-`/tmp/claude-0/-home-user-Kavach-AgenticSOC/2fc24c44-3228-5bc2-8fb3-56e1bc548beb/scratchpad/round15/probe/`.
+the session scratchpad's `round15/probe/`.
 
 ---
 
