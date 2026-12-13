@@ -23,6 +23,7 @@ import { Download, ExternalLink, X } from 'lucide-react';
 
 import { ApiError } from '@/lib/api';
 import { CASE_EVENTS_PAGE, getCaseEvents } from '@/lib/api-case-records';
+import { memberRetentionText } from '@/lib/case-members';
 import { downloadBlob } from '@/lib/download-blob';
 import { errorMessage } from '@/lib/errorMessage';
 import type { CaseEventRow, CaseEventsPage, CaseEventsUnavailableReason } from '@/lib/types';
@@ -100,16 +101,6 @@ export function logsHrefFor(rows: readonly CaseEventRow[]): string | null {
   });
 }
 
-/**
- * EVR's retention line until INT swaps it for `memberRetentionText` (`lib/case-members.ts`):
- * "The case keeps its newest 500 of 2,340 events." Nothing when the total is absent or not
- * larger than the events kept.
- */
-export function retentionLine(expected: number, total: number | null | undefined): string | null {
-  if (typeof total !== 'number' || !Number.isFinite(total) || total <= expected) return null;
-  return `The case keeps its newest ${expected.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} events.`;
-}
-
 const CASE_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'source', 'role', 'level', 'rule', 'message'];
 
 interface LoadedEvents {
@@ -180,7 +171,10 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
   const missingCited = filter ? Math.max(0, filter.size - shown.length) : 0;
   const logsHref = logsHrefFor(shown);
   const shownRows = React.useMemo<LogExploreRow[]>(() => shown.map((row) => eventRowFromLogRow(row)), [shown]);
-  const retention = retentionLine(expected, (data?.last as { member_total?: number | null } | undefined)?.member_total);
+  // EVR's one retention line (`lib/case-members.ts`): "The case keeps its newest 500 of 2,340
+  // events." Nothing when the total is absent or not larger than the events kept.
+  const memberTotal = data?.last.member_total;
+  const retention = typeof memberTotal === 'number' ? memberRetentionText(expected, memberTotal) : null;
 
   const downloadPage = () => {
     const text = shown.map((row) => JSON.stringify(row)).join('\n');
