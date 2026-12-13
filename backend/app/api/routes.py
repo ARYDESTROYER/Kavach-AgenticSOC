@@ -9286,6 +9286,7 @@ async def case_rationale(
 async def case_forwarding(
     case_id: str,
     state: AppState = Depends(get_state),
+    request: Request = None,  # type: ignore[assignment]
     _=Depends(require_permission("cases", "read")),
 ) -> dict[str, Any]:
     """Explain, READ-ONLY, WHY this case's cluster did/didn't auto-forward to the LLM
@@ -9324,9 +9325,57 @@ async def case_forwarding(
             "routing_total": None,
             "risk_floor": None,
             "routing_gate_applied": False,
+            # Round 19 (EVR, 4.5): the routing keys, and the decision as recorded.
+            "routing_mode": state.prefs.events_routing.mode,
+            "role_declared": False,
+            "forwarded_by": None,
+            "signals": [],
+            "origin_role": case.origin_role,
+            "events_share": None,
+            "recorded": _recorded_routing(case),
         }
-    explanation = explain_forwarding(cluster, state.prefs)
-    return {"case_id": case_id, **explanation.to_dict()}
+    # Round 19 (EVR, 4.5): today's readings and share from the pipeline's routing context
+    # (Demo: the Demo context), the stored origin in place of the case, the cooldown. The
+    # share's amounts need cost:view; ``reached`` is returned to every caller (the stored
+    # reason already tells a cases:read reader).
+    ctx = getattr(state.pipeline, "routing_signals", None)
+    readings = None
+    share = None
+    cooldown = None
+    if ctx is not None:
+        try:
+            readings = await ctx.readings(cluster, state.prefs)
+            share = await ctx.share_tracker(state.prefs).state()
+            cooldown = ctx.cooldown_for(state.prefs)
+        except Exception as exc:  # noqa: BLE001 - an explanation never fails on a reading
+            logger.debug("forwarding readings failed for %s: %s", case_id, exc)
+    explanation = explain_forwarding(
+        cluster, state.prefs, readings=readings, share=share,
+        existing_origin=case.origin_role, asset_cooldown=cooldown,
+    )
+    out = {"case_id": case_id, **explanation.to_dict(), "recorded": _recorded_routing(case)}
+    if share is not None:
+        out["events_share"] = share.to_dict(amounts=await _case_spend_visible(request))
+    return out
+
+
+def _recorded_routing(case: Case) -> dict[str, Any] | None:
+    """Round 19 (EVR, C08): ``case.routing`` as the forwarding route returns it ("At the time"):
+    ``{mode, gate, fired, signals, rank, decided_at}`` (ISO from ``decided_at_ms``), or None."""
+    record = getattr(case, "routing", None)
+    if record is None:
+        return None
+    at = int(getattr(record, "decided_at_ms", 0) or 0)
+    return {
+        "mode": record.mode,
+        "gate": record.gate,
+        "forwarded_by": record.forwarded_by,
+        "fired": list(record.fired),
+        "signals": [dict(sig) for sig in record.signals],
+        "rank": int(record.rank),
+        "role_declared": bool(record.role_declared),
+        "decided_at": _millis_to_iso(at) if at > 0 else None,
+    }
 
 
 # --------------------------------------------------------------------------- #

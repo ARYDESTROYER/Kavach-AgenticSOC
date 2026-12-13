@@ -1774,6 +1774,15 @@ class AppState:
             runbook_catalog=self._runbook_catalog,
             runbook_attacher=self._attach_runbook_to_real_case,
         )
+        # Round 19 (EVR, 4.4): what the events routing gate reads (the realtime baseline when
+        # learning is on, the enrichment cache, the budget gate for the events share, the audit
+        # for its once-a-day row). Read only; never a provider or model call.
+        from .engine.events_routing import EventRoutingContext
+
+        self._real_pipeline.routing_signals = EventRoutingContext(
+            baseline=self._routing_baseline, cache=self.cache,
+            budget_gate=lambda: self.budget_gate, audit=self._real_audit,
+        )
         self._real_chat_engine = ChatEngine(
             es, self.gateway, self._real_audit, self._real_cases, self.rag,
             source=self.log_source, memory=self._real_memory, threads=self._real_case_threads,
@@ -2613,6 +2622,13 @@ class AppState:
                 logger.debug("realtime baseline warm-from-store failed (%s); cold start", exc)
             self._realtime_baseline = engine
         return self._realtime_baseline
+
+    async def _routing_baseline(self):
+        """Round 19 (EVR): the realtime baseline engine for the events routing anomaly signal, or
+        None when baseline learning is off (or Demo data is shown). Read only: routing never folds."""
+        if not self._baseline_learning_on():
+            return None
+        return await self._ensure_realtime_baseline()
 
     def _baseline_learning_on(self) -> bool:
         """Whether the baseline PRODUCER should observe this tick: baseline learning is
@@ -4666,6 +4682,14 @@ class AppState:
             pass
         self._receivers_enabled = False
         await self._stop_receivers()
+        try:
+            # Round 19 (EVR, C05): save the event activity references still buffered.
+            pipeline = getattr(self, "_real_pipeline", None)
+            buffer = getattr(pipeline, "event_attach_buffer", None)
+            if buffer is not None:
+                await buffer.flush_all(self._real_cases, pipeline)
+        except Exception:  # noqa: BLE001
+            pass
         await self.cancel_mutation_tasks()
         await self.gateway.aclose()
         await self.cache.aclose()
