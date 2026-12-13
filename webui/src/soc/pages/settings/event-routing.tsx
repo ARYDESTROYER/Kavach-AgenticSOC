@@ -234,7 +234,7 @@ export function EventRoutingGroup({ prefs, persistedPrefs, update, onNavigate, l
         }
         action={
           onNavigate ? (
-            <Button variant="outline" size="sm" onClick={() => onNavigate('models')}>
+            <Button variant="outline" size="sm" onClick={() => onNavigate('models', { tab: 'cost' })}>
               Change on Models
             </Button>
           ) : undefined

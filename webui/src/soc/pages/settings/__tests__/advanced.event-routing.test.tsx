@@ -126,7 +126,7 @@ describe('Event routing settings', () => {
     await settle();
     expect(screen.getByTestId('event-routing-share')).toHaveTextContent('45%');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Change on Models' }));
-    expect(onNavigate).toHaveBeenCalledWith('models');
+    expect(onNavigate).toHaveBeenCalledWith('models', { tab: 'cost' });
   });
 
   it('is found by Settings search and owns events_routing', () => {
