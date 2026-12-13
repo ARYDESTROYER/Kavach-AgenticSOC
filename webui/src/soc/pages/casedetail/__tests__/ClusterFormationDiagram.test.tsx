@@ -120,6 +120,29 @@ describe('ClusterFormationDiagram', () => {
     expect(screen.queryByTestId('cluster-inputs-partly-listed')).toBeNull();
   });
 
+  it('formats every count on the card with thousands separators (verifier P6)', async () => {
+    const big: ClusterExplanation = {
+      ...data,
+      input_count: 1_520,
+      input_listed: 1_000,
+      source_breakdown: { wazuh: 1_234, splunk: 286 },
+      correlation: {
+        mode: 'threshold', window_seconds: 86_400, group_by: 'source.ip', observed_count: 1_520, threshold: 1_500,
+      },
+    };
+    render(<ClusterFormationDiagram data={big} />);
+    const section = screen.getByRole('region', { name: 'How this case was clustered' });
+    expect(within(section).getByText('threshold 1,500')).toBeInTheDocument();
+    expect(within(section).getAllByText('1,440 min window').length).toBeGreaterThan(0);
+    // No raw run of four or more digits anywhere on the card (the case and cluster ids aside).
+    const visible = (section.textContent ?? '').replace('CASE-000048', '').replace('cluster-abcdef012345', '');
+    expect(visible).not.toMatch(/(^|[^\d,])\d{4,}/);
+    // The input node's hover lists each source's count the same way.
+    fireEvent.focus(within(section).getAllByRole('button')[0]);
+    expect(await screen.findByText('1,234')).toBeInTheDocument();
+    expect(screen.queryByText('1234')).toBeNull();
+  });
+
   it('keeps the visible flow free of dashes used as punctuation', () => {
     const { container } = render(<ClusterFormationDiagram data={data} />);
     expect(container.textContent ?? '').not.toMatch(/[\u2013\u2014]/);

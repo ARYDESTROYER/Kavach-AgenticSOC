@@ -98,8 +98,8 @@ function RelatedCaseLink({ row }: { row: RelatedClusterCase }) {
 
 function secondsLabel(seconds: number): string {
   if (seconds <= 0) return 'No persisted window';
-  if (seconds % 60 === 0) return `${seconds / 60} min window`;
-  return `${seconds} sec window`;
+  if (seconds % 60 === 0) return `${fmtNumber(seconds / 60)} min window`;
+  return `${fmtNumber(seconds)} sec window`;
 }
 
 function NodeCard({
@@ -222,7 +222,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
           icon={Bell}
           label={`Input ${noun}s`}
           title={`${fmtNumber(inputCount || observed)} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
-          summary={sources.length ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
+          summary={sources.length ? `${fmtNumber(sources.length)} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
           hover={(
             <>
               <p className="text-sm font-semibold text-foreground">Persisted cluster inputs</p>
@@ -234,7 +234,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
                   {sources.map(([source, count]) => (
                     <li key={source} className="flex justify-between gap-3">
                       <span className="min-w-0 truncate font-mono text-muted-foreground">{source}</span>
-                      <span className="font-mono text-foreground">{count}</span>
+                      <span className="font-mono text-foreground">{fmtNumber(count)}</span>
                     </li>
                   ))}
                 </ul>
@@ -286,7 +286,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
         >
           <div className="mt-3 flex flex-wrap gap-1.5">
             {correlation.window_seconds ? <Badge variant="outline">{secondsLabel(correlation.window_seconds)}</Badge> : null}
-            {threshold ? <Badge variant="outline">threshold {threshold}</Badge> : null}
+            {threshold ? <Badge variant="outline">threshold {fmtNumber(threshold)}</Badge> : null}
           </div>
         </NodeCard>
 
