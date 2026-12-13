@@ -156,3 +156,24 @@ async def test_the_basis_comes_from_the_sources_that_hold_the_field() -> None:
     values = await run([native_target("a", client, order=0), ring_target("p", events, order=1)], frm=FRM, to=TO,
                        call=lambda req: lx.values(req, field_name="user.name", prefix=""))
     assert values["basis"] == "exact"
+
+
+async def test_the_catalog_lists_a_wazuh_style_sources_mapped_fields_as_common() -> None:
+    import contextlib
+
+    from tests.explore_support import state
+
+    client = Recording()
+    client.add_log("wazuh-alerts-1", {"@timestamp": "2026-12-12T09:30:00Z", "data": {"srcip": "10.0.0.9",
+                                                                                     "srcuser": "root"},
+                                      "agent": {"name": "web-01"}, "rule": {"description": "sshd"}},
+                   doc_id="w1")
+    target = native_target("wazuh", client, config={"data_view_pattern": "wazuh-alerts-*", "field_mappings_extra": {
+        "source_ip_field": "data.srcip", "user_field": "data.srcuser", "host_field": "agent.name",
+        "rule_name_field": "rule.description"}})
+    async with contextlib.AsyncExitStack() as stack:
+        result = await lx.catalog(state(), stack, timeout_s=5, targets=[target])
+    assert {"data.srcip", "data.srcuser", "agent.name", "rule.description"} <= set(result["common"])
+    assert "source.ip" not in result["common"]
+    assert {f["path"] for f in result["fields"]} >= {"data.srcip", "agent.name", "@timestamp"}
+    assert any(v["name"] == "@ip" for v in result["virtual"]) and result["truncated"] is False
