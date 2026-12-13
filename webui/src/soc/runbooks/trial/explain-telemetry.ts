@@ -610,7 +610,9 @@ export const FUNNEL_WORDS: Readonly<Record<RunbookTrialFunnelStep['key'], string
   running: 'still running',
   not_consulted: 'never read the runbook',
   paired: 'paired',
-  disagreed: 'disagreed',
+  // The Overview and Breakdowns name these cases Differed (where the two would act
+  // differently); the funnel reads the same word.
+  disagreed: 'differed',
   classified: 'classified',
 };
 
