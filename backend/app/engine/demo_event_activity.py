@@ -13,8 +13,11 @@ corpus says which records are event activity, the builder never decides it. Host
 data, never hard-coded here, and stay untrusted log values (#9).
 
 Each case is open with no verdict, ``origin_role="event"``, ``awaiting_reason=NO_SIGNAL_REASON``,
-the ``entered`` history mark and the routing record :func:`route_decision` gives with the Demo
-readings below. An entity the route would send to an investigation (a signal fired) is not built:
+the ``entered`` history mark, the trigger reason correlation records for the entity's events
+(:func:`correlation.cluster_for_entity`) and the routing record :func:`route_decision` gives with
+the Demo readings below. It is created at ``now_millis``, as the pipeline stamps a new case with
+the instant it makes it, so it is numbered after the other seeded cases in creation order; its
+first event's time is ``first_seen_millis``. An entity the route would send to an investigation (a signal fired) is not built:
 a case that claims no signal must be one. Risk is ``compute_risk`` over the members with its
 recorded inputs, as the pipeline records a candidate. ``decide()`` is never involved (#3).
 
@@ -150,6 +153,24 @@ def _case_id(signature: str) -> str:
     return "demo-evt-" + hashlib.sha256(f"demo-event-activity|{signature}".encode()).hexdigest()[:20]
 
 
+def connector_reader(connector: Any, prefs: Preferences) -> ReadEvents:
+    """The ``read_events`` the Demo seeds with: the Demo Elasticsearch connector's own poll read
+    from ``start_ms`` (every feed, or the source's union scan without feeds), read only."""
+    from ..models import Cursor
+
+    async def _read(start_ms: int, _end_ms: int) -> list[RawEvent]:
+        cursor = Cursor(timestamp_millis=int(start_ms))
+        feeds = connector.feeds()
+        if not feeds:
+            return list((await connector.poll_scan(prefs, cursor, int(start_ms))).events)
+        out: list[RawEvent] = []
+        for feed in feeds:
+            out.extend((await connector.poll_feed_scan(prefs, feed, cursor, int(start_ms))).events)
+        return out
+
+    return _read
+
+
 def choose_hosts(events: list[RawEvent]) -> list[tuple[str, str]]:
     """``[(label, host)]`` for the busy server, the workstation and the quiet host (pure). A role with no
     qualifying host is left out. Ties break on the host name."""
@@ -191,13 +212,15 @@ async def build_demo_event_activity(
         return []
     events = [ev for ev in read or [] if _declared_event(ev) and start <= int(ev.timestamp_millis or 0) <= now_millis]
     ctx = context or DemoRoutingContext()
-    from .correlation import cluster_from_events
+    from .correlation import cluster_for_entity
 
     out: list[Case] = []
     for label, host in choose_hosts(events):
         members = sorted((ev for ev in events if _host_of(ev) == host),
                          key=lambda ev: (int(ev.timestamp_millis or 0), ev.index, ev.id))
-        cluster = cluster_from_events(EntityType.HOST, host, members)
+        # The trigger reason correlation records for this entity's events (the primary rule's count,
+        # window and severity range), as on a case the pipeline correlated.
+        cluster = cluster_for_entity(EntityType.HOST, host, members, prefs)
         try:
             readings = await ctx.readings(cluster, prefs)
             score = compute_routing_risk(cluster, prefs, reputation=None).total
@@ -211,17 +234,21 @@ async def build_demo_event_activity(
             logger.info("Demo event activity: the %s entity routes to %s; not seeded", label, decision.gate)
             continue
         breakdown = compute_risk(cluster, prefs, 0.0)
-        created_ms = int(cluster.first_seen_millis or members[0].timestamp_millis or now_millis)
-        updated_ms = int(cluster.last_seen_millis or created_ms)
+        # Created when the Demo builds it (the pipeline stamps a new case with the instant it creates
+        # it, never its first event's time): after every other seeded case, so the case numbers the
+        # second ``number_seeded_cases`` call gives still read in creation order. The first event's
+        # time stays ``first_seen_millis``.
+        created_ms = int(now_millis)
+        first_ms = int(cluster.first_seen_millis or members[0].timestamp_millis or created_ms)
         breakdown.inputs = explain_risk(cluster, prefs, 0.0, reputation_source="not_looked_up",
-                                        scored_at=_iso(updated_ms))
+                                        scored_at=_iso(created_ms))
         merge = merge_members(None, cluster)
         created = _iso(created_ms)
         case = Case(
             case_id=_case_id(cluster.signature),
             cluster_signature=cluster.signature,
             created_at=created,
-            updated_at=_iso(updated_ms),
+            updated_at=created,
             source_surface=SourceSurface.AUTOMATED_SCAN,
             origin_surface=SourceSurface.AUTOMATED_SCAN,
             rule_ids=sorted(set(cluster.rule_values)),
@@ -231,7 +258,7 @@ async def build_demo_event_activity(
             **member_fields(merge),
             origin_role="event",
             routing=routing_record(decision, now_ms=int(now_millis)),
-            first_seen_millis=int(cluster.first_seen_millis or created_ms),
+            first_seen_millis=first_ms,
             risk_score=breakdown.total,
             risk_breakdown=breakdown,
             verdict=None,

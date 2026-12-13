@@ -1407,9 +1407,28 @@ def test_the_takeaway_check_reads_label_and_value_as_one_clause() -> None:
     assert not _t15_violations(change, signed)
     assert not _t15_violations(change.replace("+50%", "−50%"), signed)
     assert _t15_violations(change + "\nTrue-positive rate: **50%**.", signed)
+    # A case row states its own risk and status, never a key figure: "risk 22, open" and
+    # "risk 24" beside "Still open 22" and "Average risk 24.3" name neither (Round 19).
+    figures = [{"type": "kpi_group", "title": "Key figures", "items": [
+        {"label": "Matching cases", "value": 98, "unit": "count"},
+        {"label": "Still open", "value": 22, "unit": "count"},
+        {"label": "Average risk", "value": 24.3, "unit": "score"}]}]
+    rows = ("**98 cases** since 1 Mar 2026: 61 closed and 3 open.\n\n"
+            "- `CASE-000097` · `dns` on host `ws-0102` (info, risk 22, open)\n"
+            "- `CASE-000098` · `endpoint` on host `srv-file02` (info, risk 24, open)")
+    assert not _t15_violations(rows, figures)
+    assert _t15_violations(rows + "\n\n22 are still open, at an average risk of 24.", figures)
+
+
+# A case row ("- `CASE-000097` · `dns` on host `ws-0102` (info, risk 22, open)") states that one
+# case's own figures, never a key figure: its "risk 22, open" beside a "Still open 22" tile or an
+# "Average risk 22" tile is a coincidence (Round 19 integration: the seeded Event activity cases'
+# risks follow the time of day, so such a coincidence came and went with the clock).
+_T15_CASE_ROW = re.compile(r"^\s*(?:- |\d+\. )?(?:\*\*)?`CASE-\d+`")
 
 
 def _t15_violations(answer: str, blocks: Any) -> list[tuple[Any, list[Any]]]:
+    answer = "\n".join(line for line in (answer or "").splitlines() if not _T15_CASE_ROW.match(line))
     text = re.sub(r"`[^`]*`", " ", answer or "")  # inline code: ids and entity values, never a figure
     # Clock times and dates are bucket labels ("17 Oct 19:00", "W41 2026"), never a figure.
     text = re.sub(r"\b\d{1,2}:\d{2}\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\bW\d{1,2}\b|"
