@@ -408,6 +408,24 @@ describe('Metrics page header', () => {
 });
 
 describe('Metrics Operational tab (§4.9.4)', () => {
+  it('draws the strip with loading numerals and framed modules on a first load, never a page ring (Round 19 UIX 5.5)', async () => {
+    apiMock.getMetrics.mockReset().mockReturnValue(new Promise(() => {}));
+    render(<Metrics />);
+    const strip = await screen.findByTestId('analytics-kpi-strip');
+    expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(6);
+    expect(within(strip).getAllByText('Loading').length).toBe(6);
+    expect(within(strip).getByTestId('kpi-needs_human')).toHaveTextContent('Needs human');
+    expect(document.querySelector('[data-loading-layout="page"]')).toBeNull();
+    expect(screen.getByTestId('analytics-loading-frames').querySelectorAll('[data-loading-layout="panel"]').length).toBe(3);
+  });
+
+  it('links LLM spend to Cost with the panel link grammar (Round 19 UIX 5.5, sweep 10)', async () => {
+    render(<Metrics />);
+    const link = await screen.findByRole('link', { name: 'Open Cost' });
+    expect(link).toHaveAttribute('data-panel-link', '');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('captions every summary tile with its window and counts from the server split', async () => {
     render(<Metrics />);
     const strip = await screen.findByTestId('analytics-kpi-strip');

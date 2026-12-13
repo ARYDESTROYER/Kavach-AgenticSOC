@@ -168,12 +168,17 @@ describe('StripPanel', () => {
 });
 
 describe('UpdatedStamp', () => {
-  it('says when the figures were read, with the exact time in the tooltip', () => {
+  it('says when the figures were read, with the full instant for screen readers and the tooltip (Round 19)', () => {
     const at = new Date(Date.now() - 4 * 60_000).toISOString();
     render(<UpdatedStamp at={at} />);
     const stamp = screen.getByTestId('analytics-updated');
-    expect(stamp).toHaveTextContent(/^Updated /);
-    expect(stamp.getAttribute('title')).toBeTruthy();
+    expect(stamp).toHaveTextContent(/^Updated 4m ago, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/);
+    // A relative time carries its full instant as screen reader text and is a tooltip
+    // trigger reachable by keyboard; never a native title.
+    const time = stamp.querySelector('time');
+    expect(time).toHaveAttribute('data-time-kind', 'relative');
+    expect(time).toHaveAttribute('tabindex', '0');
+    expect(stamp.getAttribute('title')).toBeNull();
   });
 
   it('renders nothing before the first read', () => {

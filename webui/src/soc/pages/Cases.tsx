@@ -2076,16 +2076,6 @@ export default function Cases({
         </KpiStrip>
       }
 
-      {/* A truncated list: filters and tiles act on the loaded cases only. */}
-      {truncated ? (
-        <Callout
-          intent="warning"
-          title={`Showing the newest ${cases.length.toLocaleString()} of ${total.toLocaleString()} cases${loadedRule ? ' from this rule' : ''}`}
-        >
-          Filters work on the loaded cases. Search, or narrow the time range, to find older ones.
-        </Callout>
-      ) : null}
-
       {bulkError ? (
         <Callout intent="error" title="Some actions failed">
           {bulkError}
@@ -2101,6 +2091,16 @@ export default function Cases({
           title="Case queue"
           padding="none"
           count={narrowed ? `${filteredSorted.length.toLocaleString()} of ${cases.length.toLocaleString()} shown` : undefined}
+          // A truncated list (the header says "Newest N of M"): filters and tiles act on the
+          // loaded cases only. Said in the queue's own title row (Round 19 UIX (i)), never a
+          // callout above it that arrived with the first page and moved the queue 86px.
+          caption={
+            truncated ? (
+              <span role="status" data-testid="cases-truncated-note">
+                Filters work on the loaded cases. Search, or narrow the time range, to find older ones.
+              </span>
+            ) : undefined
+          }
           actions={
             isMobile ? undefined : (
               <>

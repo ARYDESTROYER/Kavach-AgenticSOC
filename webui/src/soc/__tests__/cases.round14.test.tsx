@@ -273,16 +273,19 @@ describe('Cases: the Case queue panel', () => {
     expect(screen.queryByText('SAMPLE')).toBeNull();
   });
 
-  it('says when only the newest cases are loaded, in a warning', async () => {
+  it('says when only the newest cases are loaded, in the queue title row', async () => {
     listCasesMock.mockImplementation(async (query: Record<string, unknown> = {}) =>
       query.limit === 1 ? { cases: [], total: 10 } : { cases: CASES, total: 300 },
     );
     renderCases();
     await screen.findByText('Brute force on vpn');
     expect(screen.getByTestId('cases-count-total')).toHaveTextContent('Newest 3 of 300 cases');
-    // A live condition: the warning callout (a polite status), not a permanent box.
-    const title = screen.getByText('Showing the newest 3 of 300 cases');
-    expect(title.closest('[role="status"]')).toHaveTextContent('Filters work on the loaded cases.');
+    // A live condition, said in the queue's title row (a polite status), so it never
+    // arrives above the queue with the first page and moves it (Round 19 UIX (i)).
+    const note = screen.getByTestId('cases-truncated-note');
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveTextContent('Filters work on the loaded cases.');
+    expect(screen.getByTestId('cases-queue')).toContainElement(note);
   });
 
   it('keeps the Ask AI chip clear of the case number, the row\'s open target', async () => {
