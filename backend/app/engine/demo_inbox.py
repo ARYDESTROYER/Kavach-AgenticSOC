@@ -1,23 +1,26 @@
 """The Demo inbox (Round 19 UIX SPEC 4.4).
 
 :func:`build_demo_notifications` builds the in-app notifications every Demo recipient finds
-in their inbox after Demo Mode is turned on: a system line that says what is demo data, an
-assignment, a mention and an escalation on seeded cases. Pure and deterministic: the same
-seed, clock, cases and recipients give the same notifications.
+in their inbox after Demo Mode is turned on: a system line that says what is demo data and,
+when the seed holds them, an assignment, a mention and an escalation on seeded cases. Pure and
+deterministic: the same seed, clock, cases and recipients give the same notifications.
 
 Every item says what the seeded data holds (Round 19 integration review DEMO-7):
 
-* the assignment names the case's owner (``you`` only for the recipient who owns it) and is
-  dated when the owner took the case, the instant its Team activity row records;
+* the assignment goes only to the account that owns the open case it names ("was assigned to
+  you", as the Inbox's Assignments category reads), dated when the owner took the case, the
+  instant its Team activity row records. Nobody is told about a teammate's assignment; the
+  seeded cases are owned by the Demo teammates, so the stock Demo has no assignment item;
 * the mention is a real message on the case's thread (:func:`demo_mention_message`, which the
-  Demo seed writes with its audit row before the notification goes out), by a teammate,
-  naming the accounts it mentions, on a host case when the seed has one (its words ask about
-  the host). With auth off there is no account to mention, so there is no mention;
+  Demo seed writes with its audit rows and activity entry before the notification goes out),
+  by a teammate, naming the accounts it mentions (never its own author), on a host case when
+  the seed has one (its words ask about the host). With auth off there is no account to
+  mention, so there is no mention;
 * the escalation is dated when the case was escalated.
 
 Only what the product sends is shown: no ``approval`` item (no code path emits
-``NotificationCategory.APPROVAL``). An item whose case does not exist in the seed is left out,
-never a placeholder. Titles and bodies are plain text (#9); ``url`` stays ``None`` (the Inbox
+``NotificationCategory.APPROVAL``) and no notice of someone else's assignment. An item whose
+case does not exist in the seed is left out, never a placeholder. Titles and bodies are plain text (#9); ``url`` stays ``None`` (the Inbox
 opens a case by ``case_id`` and never uses ``url`` as an href).
 
 The notifications are written into the Demo stack's own inbox only (``state.py``
@@ -106,10 +109,18 @@ def _eligible(cases: list[Case]) -> list[Case]:
     return sorted(out, key=lambda c: (str(c.case_number), str(c.case_id)))
 
 
-def _mentionable(recipients: list[str]) -> list[str]:
-    """The accounts a teammate can mention: every recipient but the shared no-auth bucket."""
-    out = [r for r in recipients if r and r != USER_PREFS_DEFAULT_BUCKET]
-    return out[:DEMO_MENTIONS_MAX]
+def _accounts(recipients: list[str]) -> list[str]:
+    """The recipients that are accounts: every recipient but the shared no-auth bucket."""
+    return [r for r in recipients if r and r != USER_PREFS_DEFAULT_BUCKET]
+
+
+def _mention_author(seed: int, case: Case, team: dict[str, str]) -> str:
+    """Who writes the mention on ``case``: its owner when a Demo teammate owns it, else one the
+    seed chooses."""
+    from .demo_generator import DEMO_SOC_ANALYSTS
+
+    owner = team.get(str(getattr(case, "assignee", "") or "").strip().lower())
+    return owner or DEMO_SOC_ANALYSTS[int(seed) % len(DEMO_SOC_ANALYSTS)]
 
 
 def _is_host(case: Case) -> bool:
@@ -137,37 +148,39 @@ def _plan(seed: int, now_millis: int, cases: list[Case], recipients: list[str]) 
     team = _team()
     ordered = _eligible(cases)
     escalated = [c for c in ordered if _status(c) == CaseStatus.ESCALATED.value]
-    recipient_set = {r.lower() for r in recipients}
+    accounts = _accounts(recipients)
+    by_name = {r.lower(): r for r in accounts}
 
     def _owner(case: Case) -> str:
-        """The case's owner when it is a person the seed knows: a Demo teammate or a recipient."""
-        name = str(getattr(case, "assignee", "") or "").strip()
-        return name if name and (name.lower() in team or name.lower() in recipient_set) else ""
+        """The account that owns the case, spelt as the recipient list spells it, else ``""``."""
+        name = str(getattr(case, "assignee", "") or "").strip().lower()
+        return by_name.get(name, "") if name else ""
 
     assigned = next((c for c in ordered if _status(c) in OPEN_CASE_STATUSES and _owner(c)), None)
     used = {assigned.case_id} if assigned is not None else set()
     mentioned = None
-    mentioned_accounts = _mentionable(recipients)
-    if mentioned_accounts:
+    mentioned_accounts: list[str] = []
+    if accounts:
         pool = [c for c in escalated if c.case_id not in used]
         mentioned = next((c for c in pool if _is_host(c)), None) or (pool[0] if pool else None)
+    if mentioned is not None:
+        # Never the author's own account (the thread route drops a self-mention).
+        author = _mention_author(seed, mentioned, team).lower()
+        mentioned_accounts = [a for a in accounts if a.lower() != author][:DEMO_MENTIONS_MAX]
+        if not mentioned_accounts:
+            mentioned = None
     if mentioned is not None:
         used.add(mentioned.case_id)
     escalation = next((c for c in escalated if c.case_id not in used), None)
 
     items: list[dict[str, Any]] = []
     if assigned is not None:
-        owner = _owner(assigned)
         at = int(demo_assignment_moment(assigned, now_millis=now_millis).timestamp() * 1000)
-
-        def _assigned_title(recipient: str, _n=assigned.case_number, _o=owner) -> str:
-            who = "you" if recipient.lower() == _o.lower() else _o
-            return f"{_n} was assigned to {who}"
-
         items.append({
-            "n": 2, "category": NotificationCategory.ASSIGNMENT.value, "title": _assigned_title,
+            "n": 2, "category": NotificationCategory.ASSIGNMENT.value,
+            "title": (lambda _r, _n=assigned.case_number: f"{_n} was assigned to you"),
             "body": _cut(assigned.title), "case": assigned, "state": "seen", "at": at,
-            "to": list(recipients),
+            "to": [_owner(assigned)],
         })
     if mentioned is not None:
         message = _mention_message(seed, now_millis, mentioned, mentioned_accounts, team)
@@ -198,10 +211,7 @@ def _plan(seed: int, now_millis: int, cases: list[Case], recipients: list[str]) 
 def _mention_message(seed: int, now_millis: int, case: Case, accounts: list[str],
                      team: dict[str, str]) -> CaseMessage:
     """The teammate's thread message on ``case`` that mentions ``accounts`` (pure)."""
-    from .demo_generator import DEMO_SOC_ANALYSTS
-
-    owner = team.get(str(getattr(case, "assignee", "") or "").strip().lower())
-    author = owner or DEMO_SOC_ANALYSTS[int(seed) % len(DEMO_SOC_ANALYSTS)]
+    author = _mention_author(seed, case, team)
     words = DEMO_MENTION_BODY if _is_host(case) else DEMO_MENTION_BODY_OTHER
     created = _ms(getattr(case, "created_at", None), now_millis)
     at = min(max(int(now_millis) - DEMO_MENTION_AGE_MS, created + _MINUTE_MS), int(now_millis))
@@ -219,8 +229,8 @@ def _mention_message(seed: int, now_millis: int, case: Case, accounts: list[str]
 
 def demo_mention_message(seed: int, now_millis: int, cases: list[Case], recipients: list[str]) -> CaseMessage | None:
     """The thread message the mention notification is about, or None when there is no mention
-    (no escalated case, or no account to mention). The Demo seed writes it, with its audit row,
-    before the notifications. Pure and deterministic."""
+    (no escalated case, or no account to mention but its author). The Demo seed writes it, with
+    its audit row and activity entry, before the notifications. Pure and deterministic."""
     for item in _plan(seed, now_millis, cases, recipients):
         if item.get("message") is not None:
             return item["message"]
@@ -232,8 +242,8 @@ def build_demo_notifications(
 ) -> list[InAppNotification]:
     """The Demo inbox items for every recipient, item-major and oldest item first (the order
     one ``InboxStore.fanout`` call appends them in, so the newest, the system line, lists
-    first). The mention goes only to the accounts its message mentions. Pure and
-    deterministic."""
+    first). The mention goes only to the accounts its message mentions, the assignment only to
+    the account that owns the case. Pure and deterministic."""
     out: list[InAppNotification] = []
     for item in _plan(seed, now_millis, cases, recipients):
         n = int(item["n"])

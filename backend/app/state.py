@@ -1055,12 +1055,16 @@ class AppState:
         cases) in the Demo stack's own inbox, never the real one. Recipients are the
         accounts (sorted by user name, at most 50) with auth on, else the shared
         ``default`` bucket. The mention is a real message on the case's thread, written
-        first with its audit row as the thread route writes them; without it there is no
-        mention notification. One ``fanout`` call writes the notifications. Returns the
-        number of notifications written. Never raises."""
+        first with what the thread route writes beside it (the post's audit row and the
+        case's "commented" activity entry); without the message there is no mention
+        notification. One ``fanout`` call writes the notifications, then one delivery
+        row per mention notice written, as the route's mention fan-out audits them.
+        Returns the number of notifications written. Never raises."""
         try:
-            from .constants import ActionType, NotificationCategory
+            from .constants import ActionType, AuthorType, NotificationCategory
             from .engine.demo_inbox import build_demo_notifications, demo_mention_message
+            from .models import CaseActivity
+            from .utils import truncate
 
             if self.secrets.auth_enabled:
                 users = await self.users.list()
@@ -1089,12 +1093,33 @@ class AppState:
                         )
                     except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
                         logger.warning("demo inbox mention audit row not written: %s", exc)
+                    try:
+                        await demo_stack.case_activity.append(CaseActivity(
+                            case_id=message.case_id, kind="commented", actor=message.author,
+                            ts=message.created_at, summary=truncate(message.body, 200),
+                            ref={"message_id": message.id, "author_type": AuthorType.HUMAN.value},
+                        ))
+                    except Exception as exc:  # noqa: BLE001 - the entry is best effort, as on the route
+                        logger.warning("demo inbox mention activity entry not written: %s", exc)
             if not notes:
                 return 0
             pending = iter(notes)
             written = await demo_stack.inbox.fanout(
                 [note.recipient for note in notes], lambda _recipient: next(pending),
             )
+            if message is not None:
+                # Each mention delivery is the system's, made for the poster, as on the route.
+                for note in written:
+                    if note.category != NotificationCategory.MENTION.value:
+                        continue
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.INAPP_NOTIFY, ts=note.created_at, surface="case",
+                            actor=message.author, actor_type="system", outcome="success",
+                            case_id=message.case_id, result_summary=f"mention -> {note.recipient}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention delivery row not written: %s", exc)
             return len(written)
         except Exception as exc:  # noqa: BLE001 - a seeded inbox never blocks enable
             logger.warning("demo inbox seeding failed: %s", exc)
