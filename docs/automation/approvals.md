@@ -41,8 +41,14 @@ those approvals never appear on this page. See [Runbooks](../intelligence/runboo
 ## Review the queue
 
 The queue shows **Pending** proposals by default; choose **All** to see the decided ones as
-well. **Group by source or rule** gathers proposals that share a suppression field, a memory
-category, a tuning rule or an automation rule. Each card shows the proposed change, the case
+well. **Group**, set to **By source or rule**, gathers proposals that share a suppression
+field, a memory category, a tuning rule or an automation rule; **None** lists them as one
+queue. With nothing to decide the queue reads "No approvals waiting".
+
+The **Approvals** item in the navigation rail shows how many proposals wait for a decision
+(pending or being applied), for anyone who can read approvals. The count refreshes every
+minute while the tab is visible and straight after you approve or reject; it shows nothing
+at zero. Each card shows the proposed change, the case
 and evidence it came from, the confidence and rationale, and when it expires, and opens the
 source case when you can read cases. Only proposals an agent scored show a confidence. The
 explanation reads "Why the agent drafted this" only when the AI agent drafted the

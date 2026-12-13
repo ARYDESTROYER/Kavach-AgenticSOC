@@ -45,11 +45,18 @@ the page and its change is written to the audit log.
 
 ## Read the page
 
-The header holds the range: **Today**, **Yesterday**, **Last 7 days** or **Last 30
-days**, or a **Custom range** of whole days, at most 92 of them. A day is a calendar day
-in the operator time zone (the time zone of the SLA policy, set in Settings); the help
-tip beside the title names it. Last 7 and 30 days count today and the days before it
-from local midnight.
+The header holds the range, the same range menu as the rest of the Console: **Today**,
+**Yesterday**, **Last 7 days** or **Last 30 days**, or a **Custom range** of whole days,
+entered as a From and a To date with no times. A day is a calendar day in the operator time
+zone (the time zone of the SLA policy, set in Settings); the help tip beside the title names
+it, and a custom range names it on the range button ("1 Sep to 30 Nov 2026, days in
+Asia/Kolkata"). When that zone differs from your own time zone (Settings, Account,
+Appearance), a line under the header says "Days are counted in ..., the SLA time zone." Last
+7 and 30 days count today and the days before it from local midnight.
+
+A custom range longer than 92 days keeps its last 92 days: the page relabels the range and
+says "Team activity reads at most 92 days, so it shows the last 92 days of the range you
+picked."
 
 Below the header:
 
@@ -158,7 +165,7 @@ nothing here changes a case or the automatic close or escalate decision.
 
 ## Limits
 
-- A range holds at most 92 days.
+- A range holds at most 92 days; a longer custom range keeps its last 92.
 - One read counts at most 250,000 audit rows. A busier range shows "Counts are lower
   bounds" and the counts are at least the figures shown; choose a shorter range for exact
   counts. The same caveat appears when the audit store can only be read in part. A median
