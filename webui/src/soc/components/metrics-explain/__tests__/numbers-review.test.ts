@@ -72,7 +72,7 @@ describe('the Detailed noise reduction headline', () => {
   it('prints 1 - needs human / ingested with the real counts', () => {
     const exp = explainNeverReachedPerson({ ingested: 167, needsHuman: 4, escalated: 7, shownPct: 97.6, window: 'the last 24 hours' })!;
     expect(exp.display).toBe('97.6%');
-    expect(exp.summary).toBe('1 - 4 needed a human / 167 alerts ingested = 97.6%, the last 24 hours.');
+    expect(exp.summary).toBe('1 - 4 needed a human / 167 records ingested = 97.6%, the last 24 hours.');
     expect(exp.steps.map((s) => [s.expression, s.result])).toEqual([
       ['4 / 167', '0.024'],
       ['100 x (1 - 4 / 167)', '97.6%'],

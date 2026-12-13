@@ -1,21 +1,23 @@
 /**
  * Advanced settings section (Round-5 Sett-A decomposition; Round 14 grouped panels).
  *
- * Power-user controls: per-case caps, the kill switch, background scans, the
- * auto-forward allowlist, suppression rules in retrieval, and the Console settings
- * lock.
+ * Power-user controls: per-case caps, the kill switch, background scans, event routing
+ * (Round 19), the auto-forward allowlist, suppression rules in retrieval, and the
+ * Console settings lock.
  *
  * Operator-entered rule values render as PLAIN TEXT (#9).
  */
 import { Callout } from '@/design-system';
 import { TagInput } from '@/soc/components/TagInput';
 
+import { EventRoutingGroup } from './event-routing';
 import { NumPref, SettingRow, SettingsGroup, SettingsSection, type NavigateFn, type SecProps } from './primitives';
 
 export function AdvancedSection({
   prefs,
   persistedPrefs,
   update,
+  onNavigate,
 }: SecProps & {
   /**
    * The last saved settings. The kill-switch warning states what the server does now, so
@@ -82,6 +84,9 @@ export function AdvancedSection({
           onCheckedChange={(v) => update({ background_scan_enabled: v })}
         />
       </SettingsGroup>
+
+      {/* Round 19 (EVR, SPEC 5.4): how event clusters reach a paid investigation. */}
+      <EventRoutingGroup prefs={prefs} persistedPrefs={persistedPrefs} update={update} onNavigate={onNavigate} />
 
       <SettingsGroup
         id="advanced-allowlist"

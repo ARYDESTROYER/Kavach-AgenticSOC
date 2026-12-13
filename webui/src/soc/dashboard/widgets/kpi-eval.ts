@@ -148,8 +148,8 @@ const KNOWN_REASON_FIELDS: Readonly<Record<string, string>> = {
 /** The cell's own words when the source names no reason. */
 const DEFAULT_REASONS: Readonly<Record<string, string>> = {
   'operations.sla_breached': 'No SLA policy is turned on.',
-  'detection.events_per_minute': 'The alert counters have not measured this window yet.',
-  'detection.alerts_ingested': 'The alert counters are still warming up.',
+  'detection.events_per_minute': 'The record counters have not measured this window yet.',
+  'detection.alerts_ingested': 'The record counters are still warming up.',
   'executive.sla_attainment': 'No case in the window was scored against a target.',
 };
 
@@ -158,7 +158,7 @@ const PARTIAL_REASON = 'Part of the window could not be read.';
 
 /** Why a flag makes a value partial, where the source states no reason beside it. */
 const FLAG_REASONS: Readonly<Record<string, string>> = {
-  'counters.incomplete': 'The alert counters cover only part of this window.',
+  'counters.incomplete': 'The record counters cover only part of this window.',
   truncated: 'Counted from part of the cases in the window.',
 };
 

@@ -227,6 +227,9 @@ export function outcomeWindowCaption(
 }
 
 /** A UTC day (`2026-07-21`) as a date, or null when it does not parse. */
+/** The month names the day ranges print (fixed English, never the browser's locale). */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 function utcDay(value: string): Date | null {
   const parsed = new Date(`${value}T00:00:00Z`);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -241,8 +244,7 @@ export function utcDayRange(windowValue: { start: string; end_exclusive: string 
   const end = utcDay(windowValue.end_exclusive);
   if (!start || !end) return `${windowValue.start} to ${windowValue.end_exclusive}`;
   end.setUTCDate(end.getUTCDate() - 1);
-  const month = (value: Date) =>
-    new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(value);
+  const month = (value: Date) => MONTHS[value.getUTCMonth()];
   if (start.getUTCFullYear() !== end.getUTCFullYear()) {
     return `${month(start)} ${start.getUTCDate()}, ${start.getUTCFullYear()} to ${month(end)} ${end.getUTCDate()}, ${end.getUTCFullYear()}`;
   }
@@ -463,7 +465,7 @@ function OutcomeStrip({
           status={volume.status}
           statusReason={volume.reason || undefined}
           sample={volume.current.ingested_alerts ?? 0}
-          sampleLabel="ingested alerts"
+          sampleLabel="ingested records"
           definition={volume.definition}
           testId="outcome-alert_volume"
         />
@@ -689,7 +691,7 @@ function OutcomeDetail({ outcomes }: { outcomes: AgentOperationalOutcomesContrac
     <DetailSection
       id={`outcome-basis-${id.replace(/:/g, '')}`}
       title="What supports these movements"
-      caption="Case truth, elapsed closure timing, alert counters and spend keep their own units and evidence limits."
+      caption="Case truth, elapsed closure timing, record counters and spend keep their own units and evidence limits."
     >
       <div className="mt-3 grid gap-x-8 gap-y-5 md:grid-cols-2 2xl:grid-cols-4">
         <DetailGroup title="Case outcomes">
@@ -715,7 +717,7 @@ function OutcomeDetail({ outcomes }: { outcomes: AgentOperationalOutcomesContrac
         </DetailGroup>
 
         <DetailGroup title="Alert path">
-          <DetailValue label="Ingested alerts / day" value={formatCount(volume.current.ingested_per_day, ' / day')} />
+          <DetailValue label="Records ingested / day" value={formatCount(volume.current.ingested_per_day, ' / day')} />
           <DetailValue
             label="After clustering / day"
             value={formatCount(volume.current.after_clustering_per_day, ' / day')}

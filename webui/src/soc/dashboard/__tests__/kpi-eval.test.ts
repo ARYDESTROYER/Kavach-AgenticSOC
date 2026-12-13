@@ -101,7 +101,7 @@ describe('rule 2: partial flags', () => {
     const r = evaluateBinding(binding('detection', 'alerts_ingested'), reader({
       noise: noise({ counters: { available: true, incomplete: true } as never }),
     }), CTX);
-    expect(r).toMatchObject({ value: 1670, qualifier: 'at least', reason: 'The alert counters cover only part of this window.' });
+    expect(r).toMatchObject({ value: 1670, qualifier: 'at least', reason: 'The record counters cover only part of this window.' });
   });
 
   it('the open stock is a lower bound when the fetch was incomplete', () => {
@@ -237,7 +237,7 @@ describe('rule 5: the shared Alert reduction rule', () => {
 
   it('withholds with a plain reason', () => {
     expect(alertReduction(null).reason).toBeTruthy();
-    expect(alertReduction(noise({ counters: { available: false } as never })).reason).toBe('alert counters are still warming up');
+    expect(alertReduction(noise({ counters: { available: false } as never })).reason).toBe('record counters are still warming up');
     expect(alertReduction(noise({ counters: { available: true, incomplete: true } as never })).reason).toBe('partial coverage');
   });
 });

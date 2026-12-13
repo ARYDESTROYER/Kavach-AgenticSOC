@@ -1,16 +1,5 @@
 {
   "package": "EVR",
-  "note": "Round 19 UIF ratchet: files the EVR package owns (copy only). EVR lowers each entry as it migrates and deletes it at 0.",
-  "entries": [
-    {
-      "rule": "direct-date-format",
-      "file": "soc/components/AgentOperationalOutcomes.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/components/NoiseLineage.tsx",
-      "max": 1
-    }
-  ]
+  "note": "Round 19 UIF ratchet: files the EVR package owns (copy only). EVR cleared both entries (AgentOperationalOutcomes month names, NoiseLineage eyebrow) in its Console part.",
+  "entries": []
 }

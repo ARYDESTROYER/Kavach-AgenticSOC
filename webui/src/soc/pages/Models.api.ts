@@ -18,6 +18,7 @@
  * fenced CodeBlock — never HTML, never a prompt input.
  */
 import { api } from '@/lib/api';
+import type { EventsShareStatus } from '@/lib/types';
 import { humanizeToken } from '@/lib/format';
 
 export type PricingSource = 'exact' | 'heuristic' | 'zero' | 'default';
@@ -189,6 +190,11 @@ export interface BudgetConfig {
   monthly_usd: number | null;
   soft_warn_pct: number;
   on_exceed: 'warn' | 'block';
+  /**
+   * Round 19 (EVR): investigations of event clusters stop at this share of a ceiling
+   * (0 to 1, default 0.6; 1 turns it off). A body without it keeps the stored share.
+   */
+  events_share?: number;
 }
 
 /** One window's status in GET /api/budget/status. */
@@ -212,6 +218,8 @@ export interface BudgetStatus {
   excluded_surfaces?: string[];
   /** Today's spend on those surfaces; `null` for a caller without `cost:view`. */
   excluded_today?: number | null;
+  /** Round 19 (EVR): the events share now (absent on a server before 0.2.1). */
+  events_share?: EventsShareStatus | null;
 }
 
 /** Body for POST /api/llm/models/custom (register a self-hosted / LiteLLM model). */

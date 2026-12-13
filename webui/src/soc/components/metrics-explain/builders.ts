@@ -178,7 +178,7 @@ export function nounFor(n: number, plural: string): string {
 }
 
 /**
- * Alert reduction: one minus cases opened over alerts ingested (research R11).
+ * Alert reduction: one minus cases opened over records ingested (research R11).
  *
  * `tileText` is the figure a tile shows beside the explanation (`alertReduction`'s
  * whole percent, or "<1%" and ">99%"). With it, the explanation ends on that figure: a
@@ -214,9 +214,9 @@ export function explainAlertReduction(
     value: reduction,
     display: percentOf(reduction),
     summary: `1 - ${count(cases)} cases / ${count(ingested)} alerts = ${percentOf(reduction)}, ${window}.`,
-    formula: '1 - cases opened / alerts ingested',
+    formula: '1 - cases opened / records ingested',
     inputs: [
-      { key: 'ingested', label: 'Alerts ingested', value: count(ingested), source: 'Alert counters' },
+      { key: 'ingested', label: 'Records ingested', value: count(ingested), source: 'Record counters' },
       { key: 'cases', label: 'Cases opened', value: count(cases), source: 'Case count' },
       { key: 'window', label: 'Window', value: window, source: 'The time range above' },
     ],
@@ -236,7 +236,7 @@ export function explainAlertReduction(
 
 /**
  * The noise flow's Detailed "Reduced by" figure (`reduction.overall_pct`): the share of
- * ingested alerts that did not end in a Needs a human case, `1 - needs human / ingested`.
+ * ingested records that did not end in a Needs a human case, `1 - needs human / ingested`.
  * Not Alert reduction (`1 - cases / ingested`): the numerator is the Needs a human stage,
  * which is narrower than Escalated, so it never claims to count every case a person
  * touched. Null when it cannot be computed from the counts.
@@ -261,7 +261,7 @@ export function explainNeverReachedPerson(input: {
   if (typeof input.escalated === 'number') {
     caveats.push(`Escalated (${count(input.escalated)}) is a different stage, so 1 - ${count(input.escalated)} / ${count(ingested)} is not this figure.`);
   }
-  caveats.push('Alert reduction in the Simple view is a different measure: 1 - cases opened / alerts ingested.');
+  caveats.push('Alert reduction in the Simple view is a different measure: 1 - cases opened / records ingested.');
   if (fromCounts !== shown) {
     caveats.unshift(`These counts give ${fromCounts}, not the ${shown} the server returned.`);
   }
@@ -270,10 +270,10 @@ export function explainNeverReachedPerson(input: {
     title: 'Reduced by',
     value: input.shownPct / 100,
     display: shown,
-    summary: `1 - ${count(needsHuman)} needed a human / ${count(ingested)} alerts ingested = ${fromCounts}, ${input.window}.`,
-    formula: '1 - cases that needed a human / alerts ingested',
+    summary: `1 - ${count(needsHuman)} needed a human / ${count(ingested)} records ingested = ${fromCounts}, ${input.window}.`,
+    formula: '1 - cases that needed a human / records ingested',
     inputs: [
-      { key: 'ingested', label: 'Alerts ingested', value: count(ingested), source: 'Alert counters' },
+      { key: 'ingested', label: 'Records ingested', value: count(ingested), source: 'Record counters' },
       { key: 'needs_human', label: 'Needed a human', value: count(needsHuman), source: 'Case count (Needs a human stage)' },
       { key: 'window', label: 'Window', value: input.window, source: 'The time range above' },
     ],
@@ -283,7 +283,7 @@ export function explainNeverReachedPerson(input: {
     ],
     rounding: 'The server rounds the percentage to one decimal.',
     provenance: 'server_computed',
-    provenanceNote: 'Computed by the server from the alert counters and the case tally for this window.',
+    provenanceNote: 'Computed by the server from the record counters and the case tally for this window.',
     caveats,
   };
 }

@@ -201,7 +201,7 @@ describe('KPI strip', () => {
     // is in the cell's help popover, which a keyboard reaches.
     expect(within(el).getByTestId('kpi-strip-alert_reduction').textContent).not.toContain('warming up');
     fireEvent.click(within(el).getByRole('button', { name: 'About Alert reduction' }));
-    expect(await screen.findByText(/Not measured\. Alert counters are still warming up\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Not measured\. Record counters are still warming up\./)).toBeInTheDocument();
     fireEvent.click(within(el).getByRole('button', { name: 'About Events per minute' }));
     expect(await screen.findByText(/Not measured\. The counters started recently\./)).toBeInTheDocument();
     expect(within(el).getByTestId('kpi-strip-sources_reporting').textContent).toContain('1');
@@ -318,7 +318,7 @@ describe('detection and executive modules', () => {
   it('the noise funnel reports the shared Alert reduction', async () => {
     board([w('chart.noise_funnel')]);
     const el = cell('chart.noise_funnel');
-    await waitFor(() => expect(el.textContent).toContain('Alerts ingested'));
+    await waitFor(() => expect(el.textContent).toContain('Records ingested'));
     expect(el.textContent).toContain('97%');
   });
 

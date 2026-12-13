@@ -329,7 +329,7 @@ describe('HumanVsAiCard', () => {
     //    bare count beside a case cohort reads as part of it; the clause that says which
     //    population moved to the help.
     const alerts = within(card).getByTestId('human-vs-ai-alerts');
-    expect(alerts).toHaveTextContent('125 alerts ingested');
+    expect(alerts).toHaveTextContent('125 records ingested');
     expect(alerts).not.toHaveTextContent(/ingest-hour tally/i);
     expect(HUMAN_VS_AI_HELP).toMatch(/ingest-hour tally, not this case cohort/i);
 
@@ -608,7 +608,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     expect(tipText('fp-value')).toBe('33%');
     expect(tipText('fp-label')).toBe('false positive rate');
     expect(tipText('alerts-value')).toBe('55');
-    expect(tipText('alerts-label')).toBe('alerts ingested (not cases)');
+    expect(tipText('alerts-label')).toBe('records ingested (not cases)');
     // A bounded window makes every count a lower bound, and the tooltip says so.
     expect(tipText('bound')).toMatch(/lower bounds/i);
 
@@ -773,7 +773,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
       'Arrived, incl. policy-closed',
       'Sent to human',
       'False positive rate',
-      'Alerts ingested (not cases)',
+      'Records ingested (not cases)',
     ]);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(RICH.length);
