@@ -3714,6 +3714,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/logs/explore/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Catalog
+         * @description Field names and types only: not audited.
+         */
+        get: operations["explore_catalog_api_logs_explore_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Context
+         * @description The events around one event, checked as ``GET /api/logs/event`` checks its
+         *     parameters; writes ``logs.event_viewed``.
+         */
+        get: operations["explore_context_api_logs_explore_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explore Fields */
+        post: operations["explore_fields_api_logs_explore_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/histogram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explore Histogram */
+        post: operations["explore_histogram_api_logs_explore_histogram_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explore Parse
+         * @description The query parsed and checked against the sources' field capabilities (cached);
+         *     no event data is read and nothing is audited.
+         */
+        post: operations["explore_parse_api_logs_explore_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explore Search
+         * @description Rows, totals and the cursor of the next page (EVT SPEC 4.6). With ``since`` the
+         *     rows at or after it and ``newer`` (Live), with no cursor.
+         */
+        post: operations["explore_search_api_logs_explore_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explore Values */
+        post: operations["explore_values_api_logs_explore_values_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/avatar": {
         parameters: {
             query?: never;
@@ -8222,7 +8356,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export";
+            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export" | "logs";
         };
         /**
          * AutoClosePolicy
@@ -11617,6 +11751,52 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** LogContextResult */
+        LogContextResult: {
+            /** After */
+            after?: Record<string, never>[];
+            /**
+             * After More
+             * @default false
+             */
+            after_more: boolean;
+            /** Anchor */
+            anchor?: Record<string, never> | null;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Before */
+            before?: Record<string, never>[];
+            /**
+             * Before More
+             * @default false
+             */
+            before_more: boolean;
+            /** Reason */
+            reason?: ("not_found" | "aged_out" | "source_unavailable") | null;
+            /**
+             * Same
+             * @default source
+             * @enum {string}
+             */
+            same: "source" | "host" | "user";
+            /**
+             * Same Unavailable
+             * @default false
+             */
+            same_unavailable: boolean;
+            /** Same Value */
+            same_value?: string | null;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+        };
         /**
          * LogEventView
          * @description ``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again
@@ -11654,6 +11834,482 @@ export interface components {
             source_name: string;
             /** Ts */
             ts?: string | null;
+        };
+        /** LogExploreRequest */
+        LogExploreRequest: {
+            /** Columns */
+            columns?: string[];
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Since */
+            since?: string | null;
+            /**
+             * Size
+             * @default 200
+             */
+            size: number;
+            /**
+             * Sort
+             * @default desc
+             * @enum {string}
+             */
+            sort: "desc" | "asc";
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+        };
+        /** LogExploreResult */
+        LogExploreResult: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * First
+             * @default 0
+             */
+            first: number;
+            /**
+             * Last
+             * @default 0
+             */
+            last: number;
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+            newer?: components["schemas"]["LogTotal"] | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Position Approximate
+             * @default false
+             */
+            position_approximate: boolean;
+            query: components["schemas"]["LogQueryParse"];
+            /** Rows */
+            rows?: Record<string, never>[];
+            /** Sources */
+            sources?: components["schemas"]["LogExploreSourceStatus"][];
+            total?: components["schemas"]["LogTotal"];
+            window: components["schemas"]["LogWindow"];
+        };
+        /**
+         * LogExploreSourceStatus
+         * @description One source of a Logs read: ``skipped`` (not read, the query cannot match it, a
+         *     fixed sentence in ``skipped_reason``), ``error`` (``timeout``, ``error``,
+         *     ``unavailable`` or ``refused``: the cluster does not allow patterns),
+         *     ``left_out_after`` (failed after the first page; its rows stop at that row).
+         */
+        LogExploreSourceStatus: {
+            /** Dsl */
+            dsl?: Record<string, never> | null;
+            /** Error */
+            error?: ("timeout" | "error" | "unavailable" | "refused") | null;
+            /**
+             * Has Feeds
+             * @default false
+             */
+            has_feeds: boolean;
+            /** Kql */
+            kql?: string | null;
+            /** Left Out After */
+            left_out_after?: number | null;
+            /**
+             * Mode
+             * @default native
+             * @enum {string}
+             */
+            mode: "native" | "ring";
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /**
+             * Returned
+             * @default 0
+             */
+            returned: number;
+            /**
+             * Scale Max
+             * @default 100
+             */
+            scale_max: number;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
+            /** Skipped Reason */
+            skipped_reason?: string | null;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /**
+             * Took Ms
+             * @default 0
+             */
+            took_ms: number;
+            total?: components["schemas"]["LogTotal"] | null;
+            /** Warnings */
+            warnings?: components["schemas"]["LogQueryIssue"][];
+        };
+        /** LogFieldCatalog */
+        LogFieldCatalog: {
+            /** Common */
+            common?: string[];
+            /** Fields */
+            fields?: Record<string, never>[];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Virtual */
+            virtual?: {
+                [key: string]: string;
+            }[];
+        };
+        /** LogFieldStat */
+        LogFieldStat: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "sample" | "partial" | "ring";
+            /** Distinct */
+            distinct?: number | null;
+            /**
+             * Family
+             * @default other
+             */
+            family: string;
+            /** Other Count */
+            other_count?: number | null;
+            /** Path */
+            path: string;
+            /**
+             * Present
+             * @default 0
+             */
+            present: number;
+            /**
+             * Present Relation
+             * @default eq
+             * @enum {string}
+             */
+            present_relation: "eq" | "gte";
+            /** Sample Size */
+            sample_size?: number | null;
+            /** Sources */
+            sources?: string[];
+            /** Top */
+            top?: Record<string, never>[];
+        };
+        /** LogFieldsRequest */
+        LogFieldsRequest: {
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /** Paths */
+            paths?: string[];
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+            /** Top */
+            top?: string[];
+        };
+        /** LogFieldsResult */
+        LogFieldsResult: {
+            /** Fields */
+            fields?: components["schemas"]["LogFieldStat"][];
+            /** Sources */
+            sources?: components["schemas"]["LogExploreSourceStatus"][];
+            total?: components["schemas"]["LogTotal"];
+            window: components["schemas"]["LogWindow"];
+        };
+        /** LogHistogramBucket */
+        LogHistogramBucket: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /** Start Ms */
+            start_ms: number;
+        };
+        /** LogHistogramRequest */
+        LogHistogramRequest: {
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Split
+             * @default level
+             * @enum {string}
+             */
+            split: "level" | "role" | "source" | "matched_as";
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+            /**
+             * Zone
+             * @default UTC
+             */
+            zone: string;
+        };
+        /** LogHistogramResult */
+        LogHistogramResult: {
+            /** Buckets */
+            buckets?: components["schemas"]["LogHistogramBucket"][];
+            /**
+             * Calendar
+             * @default false
+             */
+            calendar: boolean;
+            /** First Ms */
+            first_ms?: number | null;
+            /** Interval */
+            interval: string;
+            /** Interval Ms */
+            interval_ms: number;
+            /** Last Ms */
+            last_ms?: number | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Series */
+            series?: {
+                [key: string]: string;
+            }[];
+            /** Sources */
+            sources?: components["schemas"]["LogExploreSourceStatus"][];
+            total?: components["schemas"]["LogTotal"];
+            window: components["schemas"]["LogWindow"];
+        };
+        /** LogParseRequest */
+        LogParseRequest: {
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+        };
+        /**
+         * LogQueryConjunct
+         * @description A top-level AND term: its span (a leading NOT or ``-`` included), and the field
+         *     and value (unescaped) when it is one ``field:value`` condition.
+         */
+        LogQueryConjunct: {
+            /** End */
+            end: number;
+            /** Field */
+            field?: string | null;
+            /**
+             * Negated
+             * @default false
+             */
+            negated: boolean;
+            /** Start */
+            start: number;
+            /** Value */
+            value?: string | null;
+        };
+        /**
+         * LogQueryIssue
+         * @description One problem (``error``) or note (``warning``) of a query; ``start`` and ``end``
+         *     are UTF-16 code units of the query, ``end`` exclusive.
+         */
+        LogQueryIssue: {
+            /** Code */
+            code: string;
+            /**
+             * End
+             * @default 0
+             */
+            end: number;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @default error
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+            /** Source Ids */
+            source_ids?: string[];
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Suggestions */
+            suggestions?: string[];
+        };
+        /** LogQueryParse */
+        LogQueryParse: {
+            /** Conjuncts */
+            conjuncts?: components["schemas"]["LogQueryConjunct"][];
+            /** Entity */
+            entity?: Record<string, never> | null;
+            /** Fields */
+            fields?: string[];
+            /** Issues */
+            issues?: components["schemas"]["LogQueryIssue"][];
+            /**
+             * Normalised
+             * @default
+             */
+            normalised: string;
+            /** Ok */
+            ok: boolean;
+            /** Q */
+            q: string;
+            /** Tokens */
+            tokens?: components["schemas"]["LogQueryToken"][];
+            /**
+             * Top Or
+             * @default false
+             */
+            top_or: boolean;
+        };
+        /** LogQueryToken */
+        LogQueryToken: {
+            /** End */
+            end: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "field" | "keyword" | "operator" | "value" | "text" | "paren" | "comparator";
+            /** Start */
+            start: number;
+        };
+        /** LogTotal */
+        LogTotal: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Relation
+             * @default eq
+             * @enum {string}
+             */
+            relation: "eq" | "gte";
+        };
+        /** LogValuesRequest */
+        LogValuesRequest: {
+            /** Field */
+            field: string;
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /**
+             * Prefix
+             * @default
+             */
+            prefix: string;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+        };
+        /** LogValuesResult */
+        LogValuesResult: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "partial" | "ring" | "fixed";
+            /** Values */
+            values?: Record<string, never>[];
+        };
+        /** LogWindow */
+        LogWindow: {
+            /** From Iso */
+            from_iso: string;
+            /** From Ms */
+            from_ms: number;
+            /** Now Ms */
+            now_ms: number;
+            /** To Iso */
+            to_iso: string;
+            /** To Ms */
+            to_ms: number;
         };
         /** LoginBody */
         LoginBody: {
@@ -23151,6 +23807,239 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogEventView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_catalog_api_logs_explore_catalog_get: {
+        parameters: {
+            query?: {
+                lane?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogFieldCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_context_api_logs_explore_context_get: {
+        parameters: {
+            query: {
+                source_id: string;
+                id: string;
+                index?: string | null;
+                before?: number;
+                after?: number;
+                same?: string;
+                lane?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogContextResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_fields_api_logs_explore_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogFieldsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogFieldsResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_histogram_api_logs_explore_histogram_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogHistogramRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogHistogramResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_parse_api_logs_explore_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogQueryParse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_search_api_logs_explore_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogExploreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogExploreResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_values_api_logs_explore_values_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogValuesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogValuesResult"];
                 };
             };
             /** @description Validation Error */
