@@ -182,14 +182,14 @@ status response.
 **Symptom.** Back, a progress-stage link, or Close on a setup re-run asks whether to
 discard a source draft.
 
-**Likely cause.** The manifest-driven source editor is still open. This is a data-
-loss guard, not a setup error.
+**Likely cause.** The Add a source flow is still open with an unsaved source. This is
+a data-loss guard, not a setup error.
 
 **Fix.** Choose **Cancel** to keep editing, save the source, or choose **Discard and
 continue** when abandoning the draft is intentional.
 
-**How to confirm.** Cancel keeps the editor and its current values; discard closes
-the editor and completes the requested navigation.
+**How to confirm.** Cancel keeps the flow and its current values; discard closes the
+flow and completes the requested navigation.
 
 ---
 

@@ -19,7 +19,7 @@ documents are event.kind: alert."
 | Role | Behavior |
 | --- | --- |
 | **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |
-| **Events** (`events`) | Raw logs, normalized, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |
+| **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |
 | **Ignore** (`ignore`) | The feed is dropped at ingest: its events never form cases |
 
 The Events help on each feed follows the deployment's routing mode. With signal routing
@@ -92,7 +92,7 @@ source page's **Fields** tab shows what the last test saw.
 
 **Field mapping** (on **Configuration** and in the Add flow) offers **Suggest from a
 sample record**: paste one representative synthetic or redacted record as JSON. The
-analyzer flattens its field paths, deterministically suggests mappings and fills only
+analyser flattens its field paths, deterministically suggests mappings and fills only
 the mappings that are still empty. For a push receiver, **Preview parse**
 on **Check delivery** does the same from a pasted payload, with **Use these mappings**.
 Neither calls a model or persists the pasted sample.

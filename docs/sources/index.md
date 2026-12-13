@@ -80,7 +80,7 @@ source_changed`) and nothing is overwritten.
 
 ## Source lifecycle
 
-Authorized operators create, update, enable, disable, and delete sources. A new enabled
+Authorised operators create, update, enable, disable, and delete sources. A new enabled
 primary source unsets the previous primary. Only a pull/search connector can be primary;
 push receivers still participate fully in ingestion and cases. The Console offers Make
 primary only for a pull source, and says it worked only when the server confirms it.
@@ -93,7 +93,7 @@ address: a source with its own URL never borrows the deployment's key.
 
 Deleting a source removes its runtime secret values, its stored test report and stops
 its receiver. It does not delete events from the upstream system. Review reset and
-retention behavior before treating source deletion as case-data deletion.
+retention behaviour before treating source deletion as case-data deletion.
 
 ## Monitor coverage
 
