@@ -83,6 +83,26 @@ describe('ClusterFormationDiagram', () => {
     ).toHaveTextContent(/^legacy-id-without-number$/);
   });
 
+  it('names the inputs by the case origin (Round 19 integration review CON-4)', () => {
+    const cases: Array<[ClusterExplanation['origin_role'], string]> = [
+      ['event', 'event'],
+      ['mixed', 'record'],
+      ['alert', 'alert'],
+      [null, 'alert'],
+      [undefined, 'alert'],
+    ];
+    for (const [origin, noun] of cases) {
+      const { unmount } = render(<ClusterFormationDiagram data={{ ...data, origin_role: origin }} />);
+      const section = screen.getByRole('region', { name: 'How this case was clustered' });
+      expect(within(section).getByText(`Input ${noun}s`)).toBeInTheDocument();
+      expect(section.textContent).toContain(`A redacted view of the persisted ${noun} inputs`);
+      for (const other of ['alert', 'event', 'record'].filter((word) => word !== noun)) {
+        expect(within(section).queryByText(`Input ${other}s`)).toBeNull();
+      }
+      unmount();
+    }
+  });
+
   it('keeps the visible flow free of dashes used as punctuation', () => {
     const { container } = render(<ClusterFormationDiagram data={data} />);
     expect(container.textContent ?? '').not.toMatch(/[\u2013\u2014]/);
