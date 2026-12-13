@@ -464,7 +464,7 @@ describe('KPI_STRIP_BINDINGS', () => {
       'Sources reporting',
       'Silent sources',
       'Events per minute',
-      'Alerts ingested',
+      'Records ingested',
       'Alert reduction',
       'Techniques seen',
     ]);

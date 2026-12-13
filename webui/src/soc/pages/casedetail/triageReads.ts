@@ -12,6 +12,7 @@
  * caller to render as text (#9).
  */
 import type { AssetRangeReading, SlaClockWire, SlaReadingWire } from '@/lib/explain/builders';
+import { isEventActivity } from '@/lib/case-members';
 import type { Case, SlaPolicy, TriageRelatedCase, TriageRelationship } from '@/lib/types';
 
 import { serverSlaReading, slaReading, type SlaReading } from './caseFacts';
@@ -62,6 +63,7 @@ export function triageSla(response: unknown): SlaReadingWire | null {
   return {
     clock: typeof sla.clock === 'string' ? sla.clock : 'response',
     start_at: str(sla.start_at),
+    start_source: str(sla.start_source),
     anchor: typeof sla.anchor === 'string' ? sla.anchor : 'created',
     responded_at: str(sla.responded_at),
     target_minutes: num(sla.target_minutes) ?? null,
@@ -194,5 +196,11 @@ export function caseSlaReading(
 ): SlaReading | null {
   const server = slaFromServer(serverSla, now);
   if (server || terminal) return server;
+  // Round 19 (EVR, C11): Event activity has no SLA (the triage read says
+  // `sla_not_tracked`), so the policy is not read for it either.
+  if (isEventActivity(c)) return null;
   return slaPolicy ? slaReading(c, slaPolicy, now) : null;
 }
+
+/** Round 19 (EVR, SPEC 5.3): the words where an Event activity case's SLA would be. */
+export const NO_SLA_EVENT_ACTIVITY = 'No SLA: event activity';

@@ -188,7 +188,7 @@ const COST_VIEW: KpiGrant = { resource: 'cost', action: 'view' };
 const POSTURE_WINDOW_PARTIAL: readonly KpiFlag[] = [
   { field: 'window_covered', when: false, reasonField: 'window_coverage_reason' },
 ];
-/** The durable alert counters cover only part of W (the Overview's "Partial coverage"). */
+/** The durable record counters cover only part of W (the Overview's "Partial coverage"). */
 const COUNTERS_PARTIAL: readonly KpiFlag[] = [{ field: 'counters.incomplete', when: true }];
 
 /**
@@ -348,8 +348,8 @@ export const KPI_STRIP_BINDINGS: readonly KpiStripBinding[] = [
   {
     group: 'detection',
     cell: 'alerts_ingested',
-    label: 'Alerts ingested',
-    definition: 'Raw alerts counted in the window.',
+    label: 'Records ingested',
+    definition: 'Raw records counted in the window, from every feed.',
     provider: 'noise',
     window: 'board',
     source: {

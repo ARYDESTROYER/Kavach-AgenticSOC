@@ -42,6 +42,15 @@ from ..constants import (
 from ..engine.analyst_outcomes import standing_analyst_disposition
 from ..engine.case_manager import CaseManager, _entry_for
 from ..engine.cost_gate import CaseBudget
+from ..engine.case_members import EventAttachBuffer, member_fields, merge_members
+from ..engine.events_routing import (
+    candidate_summary,
+    event_activity_entry,
+    in_event_activity_history,
+    is_event_activity,
+    merge_origin_role,
+    origin_inferred,
+)
 from ..engine.ingest import attach_cluster, is_attach_only
 # Read-time classification of an ALREADY-persisted decision, shared with the metrics
 # reader so the audit trail and the analysis cannot use two different vocabularies.
@@ -162,6 +171,12 @@ def detach_run_context() -> None:
 # here reads the registry to decide anything (#3), and a registry error never reaches
 # a run (each registry method swallows its own errors).
 # --------------------------------------------------------------------------- #
+#: Round 19 (EVR, C08): the events routing record of the run in progress (set by
+#: ``investigate_cluster(routing=...)`` and read where ``_assemble_case`` builds the case).
+#: None: a forced run or a caller that passed none, which records nothing new.
+_ROUTING_RECORD: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "tlsoc_routing_record", default=None,
+)
 _CURRENT_INVESTIGATION: contextvars.ContextVar[Any] = contextvars.ContextVar(
     "current_investigation", default=None,
 )
@@ -618,6 +633,11 @@ class InvestigationPipeline:
         self._sig_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = (
             weakref.WeakValueDictionary()
         )
+        # Round 19 (EVR, 4.4): the events routing context (``engine/events_routing``:
+        # readings, the events share, the asset cooldown), wired by ``state.py``; None
+        # gives no readings and no share. The attach buffer of event activity cases.
+        self.routing_signals: Any = None
+        self.event_attach_buffer = EventAttachBuffer()
 
     def signature_lock(self, signature: str) -> asyncio.Lock:
         """Return the shared :class:`asyncio.Lock` for ``signature`` (created lazily).
@@ -1129,6 +1149,7 @@ class InvestigationPipeline:
         known_case_id: str | None = None,
         target_case_id: str | None = None,
         run_id: str | None = None,
+        routing: dict[str, Any] | None = None,
     ) -> Case:
         """Investigate a cluster into a case. The ``find_open_by_signature → save``
         critical section is serialized PER SIGNATURE (:meth:`signature_lock`) so two
@@ -1148,10 +1169,39 @@ class InvestigationPipeline:
                 query_source=query_source,
                 investigation_priority=investigation_priority,
                 trigger=trigger, requested_by=requested_by, known_case_id=known_case_id,
-                target_case_id=target_case_id, run_id=run_id,
+                target_case_id=target_case_id, run_id=run_id, routing=routing,
             )
 
     async def _investigate_cluster_locked(
+        self,
+        cluster: Cluster,
+        source_surface: SourceSurface,
+        prefs: Preferences,
+        *,
+        force: bool = False,
+        query_source: PullConnector | None | object = _DEFAULT_QUERY_SOURCE,
+        investigation_priority: str = "ingest",
+        trigger: str = "automatic",
+        requested_by: str | None = None,
+        known_case_id: str | None = None,
+        target_case_id: str | None = None,
+        run_id: str | None = None,
+        routing: dict[str, Any] | None = None,
+    ) -> Case:
+        # Round 19 (EVR, C08): the routing record this run was forwarded with, read where the
+        # case is assembled. A forced run (or a caller with none) records nothing new.
+        routing_token = _ROUTING_RECORD.set(None if force else routing)
+        try:
+            return await self._investigate_cluster_gated(
+                cluster, source_surface, prefs, force=force, query_source=query_source,
+                investigation_priority=investigation_priority, trigger=trigger,
+                requested_by=requested_by, known_case_id=known_case_id,
+                target_case_id=target_case_id, run_id=run_id,
+            )
+        finally:
+            _ROUTING_RECORD.reset(routing_token)
+
+    async def _investigate_cluster_gated(
         self,
         cluster: Cluster,
         source_surface: SourceSurface,
@@ -1379,20 +1429,9 @@ class InvestigationPipeline:
             # Re-investigate only when force=True, the case is an un-investigated
             # candidate (verdict is None), or new events were added.
             if existing and existing.verdict is not None and not force:
-                if existing.member_event_keys:
-                    new_keys = set(_cluster_event_keys(cluster)) - set(
-                        _case_event_keys(existing)
-                    )
-                else:
-                    prior_ids = set(existing.member_event_ids)
-                    new_keys = {
-                        key
-                        for key, event_id in zip(
-                            _cluster_event_keys(cluster), cluster.member_event_ids
-                        )
-                        if event_id not in prior_ids
-                    }
-                if not new_keys:
+                # Round 19 (EVR, D16): the bounded merge's rule of "new" (a re-read of an
+                # evicted reference is not new; a case stored without keys compares ids).
+                if not merge_members(existing, cluster).added:
                     await self._audit.record(
                         action_type=ActionType.DECISION, surface=source_surface.value,
                         actor="pipeline", case_id=case_id,
@@ -1697,6 +1736,7 @@ class InvestigationPipeline:
                 retrieval_measured=retrieval_measured,
                 precedent_signal=procedure_provenance.get("precedent"),
                 error=timeout_error,
+                routing=_ROUTING_RECORD.get(),
             )
             # ``Case.token_cost`` is a rounded cumulative presentation field. Adding
             # a new raw run cost to the previously rounded value can drift by a
@@ -1841,6 +1881,7 @@ class InvestigationPipeline:
                 redact_text(str(exc))[0],
                 existing,
                 prefs,
+                members=_members_for(existing, cluster, self.event_attach_buffer, case_id),
                 knowledge_used=(
                     list(procedure_provenance.get("knowledge", []) or [])
                     if retrieval_measured
@@ -2070,10 +2111,12 @@ class InvestigationPipeline:
             entity=cluster.entity,
             source_id=_source_id(existing, cluster),
             source_name=_source_name(existing, cluster),
-            member_event_ids=list(dict.fromkeys(
-                (existing.member_event_ids if existing else []) + cluster.member_event_ids
-            )),
-            member_event_keys=_merge_event_keys(existing, cluster),
+            # Round 19 (EVR, D16): bounded members, the origin and the routing record.
+            **_member_case_fields(
+                existing, cluster, _members_for(existing, cluster, self.event_attach_buffer, case_id),
+                history,
+            ),
+            routing=(existing.routing if existing else None),
             first_seen_millis=_first_seen(existing, cluster),
             risk_score=cluster.risk_score,
             risk_breakdown=cluster.risk_breakdown,
@@ -2138,7 +2181,7 @@ class InvestigationPipeline:
 
     async def register_candidate(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences,
-        *, awaiting_reason: str = "",
+        *, awaiting_reason: str = "", routing: dict[str, Any] | None = None,
     ) -> Case:
         """Create/refresh an OPEN candidate case with NO LLM cost (deterministic
         risk only). Every correlated cluster becomes a visible case so nothing is
@@ -2155,12 +2198,12 @@ class InvestigationPipeline:
         registering the SAME signature never both mint a candidate case (#4)."""
         async with self.signature_lock(cluster.signature):
             return await self._register_candidate_locked(
-                cluster, source_surface, prefs, awaiting_reason=awaiting_reason
+                cluster, source_surface, prefs, awaiting_reason=awaiting_reason, routing=routing,
             )
 
     async def _register_candidate_locked(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences,
-        *, awaiting_reason: str = "",
+        *, awaiting_reason: str = "", routing: dict[str, Any] | None = None,
     ) -> Case:
         existing = await find_open_case_for_cluster(self._cases, cluster)
         case_id = existing.case_id if existing else new_id("case-")
@@ -2173,7 +2216,7 @@ class InvestigationPipeline:
         try:
             return await self._register_candidate_held(
                 cluster, source_surface, prefs, existing=existing, case_id=case_id,
-                hold=hold, awaiting_reason=awaiting_reason,
+                hold=hold, awaiting_reason=awaiting_reason, routing=routing,
             )
         finally:
             hold.release()
@@ -2181,6 +2224,7 @@ class InvestigationPipeline:
     async def _register_candidate_held(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences, *,
         existing: Case | None, case_id: str, hold: "_CaseWriteHold", awaiting_reason: str,
+        routing: dict[str, Any] | None = None,
     ) -> Case:
         # A declared-benign cluster is CLOSED here too, not parked as a candidate: the
         # operator answered this at the rule level, so leaving it open would put work
@@ -2199,7 +2243,7 @@ class InvestigationPipeline:
         # decision and escalation and hand it back to a run that could re-decide it.
         if existing is not None and is_attach_only(existing):
             hold.release()  # the attach takes the case lock itself
-            await attach_cluster(self._cases, existing, cluster, pipeline=self)
+            await attach_cluster(self._cases, existing, cluster, pipeline=self, prefs=prefs)
             return existing
         breakdown = compute_risk(cluster, prefs, 0.0)
         # Round 16 (B13): what the score was computed from, recorded beside it.
@@ -2208,10 +2252,11 @@ class InvestigationPipeline:
         )
         cluster.risk_score = breakdown.total
         cluster.risk_breakdown = breakdown
-        member_ids = list(dict.fromkeys(
-            (existing.member_event_ids if existing else []) + cluster.member_event_ids
-        ))
-        member_keys = _merge_event_keys(existing, cluster)
+        candidate_history = list(existing.history) if existing else []
+        member_args = _member_case_fields(
+            existing, cluster, _members_for(existing, cluster, self.event_attach_buffer, case_id),
+            candidate_history,
+        )
         case_number = await self._allocate_case_number(existing, cluster, prefs)
         case = Case(
             case_id=case_id,
@@ -2226,8 +2271,9 @@ class InvestigationPipeline:
             entity=cluster.entity,
             source_id=_source_id(existing, cluster),
             source_name=_source_name(existing, cluster),
-            member_event_ids=member_ids,
-            member_event_keys=member_keys,
+            **member_args,
+            # Round 19 (EVR, C08): the routing decision as recorded (a new one, else the stored).
+            routing=(routing if routing is not None else (existing.routing if existing else None)),
             first_seen_millis=_first_seen(existing, cluster),
             risk_score=cluster.risk_score,
             risk_breakdown=cluster.risk_breakdown,
@@ -2235,11 +2281,10 @@ class InvestigationPipeline:
             status=CaseStatus.OPEN,
             title=truncate(machine_case_title(cluster), 200),
             # No em dash on screen (T36); summaries stored earlier keep their text.
-            summary=truncate(
-                f"Candidate awaiting analysis: {awaiting_reason}." if awaiting_reason
-                else "Candidate cluster awaiting investigation.", 300),
+            # Round 19 (EVR, C33): the two events routing reasons read in their own words.
+            summary=truncate(candidate_summary(awaiting_reason), 300),
             awaiting_reason=awaiting_reason,
-            history=(existing.history if existing else []),
+            history=candidate_history,
             verdict_history=(existing.verdict_history if existing else []),
             trigger_reason=_trigger(existing, cluster),
             knowledge_used=list(existing.knowledge_used) if existing is not None else [],
@@ -2260,12 +2305,18 @@ class InvestigationPipeline:
         # the timeline names the real previous status if the candidate moved it.
         _carry_case_work(existing, case)
         _record_rebuild_transition(existing, case, reason=case.summary)
+        # Round 19 (EVR, 4.3): the case enters Event activity (one mark, read by the SLA rules).
+        if is_event_activity(case) and not in_event_activity_history(case.history):
+            case.history.append(event_activity_entry(case.updated_at, "entered"))
         await self._cases.save(case)
+        if self.event_attach_buffer is not None:
+            self.event_attach_buffer.mark_saved(case_id)
         hold.release()
         await self._audit.record(
             action_type=ActionType.POLL, surface=source_surface.value, actor="poller",
             case_id=case_id,
             result_summary=f"registered candidate risk={case.risk_score} rules={cluster.rule_values}",
+            tool_input=({"routing": routing} if routing is not None else None),
         )
         return case
 
@@ -2285,13 +2336,15 @@ class InvestigationPipeline:
         retrieval_measured: bool = False,
         precedent_signal: dict[str, Any] | None = None,
         error: str | None = None,
+        routing: dict[str, Any] | None = None,
     ) -> Case:
-        member_ids = list(dict.fromkeys(
-            (existing.member_event_ids if existing else []) + cluster.member_event_ids
-        ))
-        member_keys = _merge_event_keys(existing, cluster)
         created_at = existing.created_at if existing else iso_now()
         history = existing.history if existing else []
+        # Round 19 (EVR, D16): bounded members (with any buffered references), the origin.
+        member_args = _member_case_fields(
+            existing, cluster, _members_for(existing, cluster, self.event_attach_buffer, case_id),
+            history,
+        )
         token_cost = (existing.token_cost if existing else 0.0) + cost
         title = machine_case_title(cluster)
         # P1 provenance: keep the original creating surface; never overwrite it with
@@ -2341,8 +2394,9 @@ class InvestigationPipeline:
             entity=cluster.entity,
             source_id=_source_id(existing, cluster),
             source_name=_source_name(existing, cluster),
-            member_event_ids=member_ids,
-            member_event_keys=member_keys,
+            **member_args,
+            # Round 19 (EVR, C08): the record this run was forwarded with; None keeps the stored.
+            routing=(routing if routing is not None else (existing.routing if existing else None)),
             first_seen_millis=_first_seen(existing, cluster),
             risk_score=cluster.risk_score,
             risk_breakdown=cluster.risk_breakdown,
@@ -2495,27 +2549,29 @@ def _source_id(existing: Case | None, cluster: Cluster) -> str | None:
     return cluster.source_id or (existing.source_id if existing else None)
 
 
-def _case_event_keys(case: Case | None) -> list[str]:
-    if case is None:
-        return []
-    return list(case.member_event_keys or case.member_event_ids)
+def _members_for(existing: Case | None, cluster: Cluster, buffer: Any, case_id: str | None) -> Any:
+    """Round 19 (EVR, D16): the bounded member merge of a builder, with any references the event
+    activity attach buffer holds for this case (taken, so they are saved with this build)."""
+    pending: list[Any] = []
+    overflow = 0
+    floor = 0
+    if buffer is not None and case_id:
+        try:
+            pending, overflow, floor = buffer.take(case_id)
+        except Exception:  # noqa: BLE001 - a buffer glitch never breaks a build
+            pending, overflow, floor = [], 0, 0
+    return merge_members(existing, cluster, extra=pending, extra_count=overflow, extra_floor_millis=floor)
 
 
-def _cluster_event_keys(cluster: Cluster) -> list[str]:
-    return list(cluster.member_event_keys or cluster.member_event_ids)
-
-
-def _merge_event_keys(existing: Case | None, cluster: Cluster) -> list[str]:
-    prior = _case_event_keys(existing)
-    incoming = _cluster_event_keys(cluster)
-    if existing is not None and not existing.member_event_keys:
-        prior_ids = set(existing.member_event_ids)
-        incoming = [
-            key
-            for key, event_id in zip(incoming, cluster.member_event_ids)
-            if event_id not in prior_ids
-        ]
-    return list(dict.fromkeys(prior + incoming))
+def _member_case_fields(
+    existing: Case | None, cluster: Cluster, members: Any, history: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Round 19 (EVR, D14, D16): the ``Case(...)`` member and origin keywords of a builder. An origin
+    inferred for a legacy candidate (C37) appends its history entry to ``history`` (when given)."""
+    origin = merge_origin_role(existing, cluster)
+    if history is not None and origin_inferred(existing, origin):
+        history.append({"ts": iso_now(), "event": "origin_inferred", "origin_role": "event"})
+    return {**member_fields(members), "origin_role": origin}
 
 
 def _source_name(existing: Case | None, cluster: Cluster) -> str | None:
@@ -2542,6 +2598,7 @@ def _fail_to_human_case(
     *,
     knowledge_used: list[dict[str, Any]] | None = None,
     retrieval_measured: bool = False,
+    members: Any = None,
 ) -> Case:
     # Preserve any prior measured references, but do not promote partial/unavailable
     # context from this failed run into the Case-level measurement history.
@@ -2564,10 +2621,13 @@ def _fail_to_human_case(
         entity=cluster.entity,
         source_id=_source_id(existing, cluster),
         source_name=_source_name(existing, cluster),
-        member_event_ids=list(dict.fromkeys(
-            (existing.member_event_ids if existing else []) + cluster.member_event_ids
-        )),
-        member_event_keys=_merge_event_keys(existing, cluster),
+        # Round 19 (EVR, D16): bounded members, the origin and the stored routing record.
+        **_member_case_fields(
+            existing, cluster,
+            members if members is not None else merge_members(existing, cluster),
+            existing.history if existing else None,
+        ),
+        routing=(existing.routing if existing else None),
         first_seen_millis=_first_seen(existing, cluster),
         risk_score=cluster.risk_score,
         risk_breakdown=cluster.risk_breakdown,

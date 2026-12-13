@@ -730,6 +730,8 @@ class ElasticConnector(PullConnector):
                     continue
                 ev.feed_id = f.id
                 ev.index_role = f.role.value if f.role != IndexRole.IGNORE else "events"
+                # Round 19 (EVR, D41): only a stored feed entry with an explicit role declares it.
+                ev.role_declared = "role" in f.model_fields_set
                 floor = f.severity_floor
                 # ``severity_floor`` is advertised as OCSF severity_id (1-6), so map the
                 # RAW source severity to its OCSF severity_id before comparing (a 0..100

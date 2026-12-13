@@ -585,6 +585,12 @@ TERMINAL_CASE_STATUSES: tuple[str, ...] = (
     CaseStatus.RESOLVED.value,
     CaseStatus.CLOSED.value,
 )
+#: Round 19 (EVR, D16): a case keeps at most this many member keys, ids and times (the newest);
+#: ``Case.member_count`` counts all.
+CASE_MEMBER_KEYS_MAX = 1000
+#: Round 19 (EVR, C16): at most this many hourly ``attach`` history entries; older ones fold into one
+#: rolled-up entry.
+CASE_ATTACH_HOURS_MAX = 168
 
 
 class Disposition(str, Enum):
@@ -914,6 +920,21 @@ class IndexRole(str, Enum):
     EVENTS = "events"
     ALERTS = "alerts"
     IGNORE = "ignore"
+
+
+#: Round 19 (EVR): ``Case.origin_role`` values. Absent (None): created before 0.2.1, or members from a
+#: feed with no declared role.
+ORIGIN_ROLES: tuple[str, ...] = ("alert", "event", "mixed")
+#: Round 19 (EVR, D13): ``events_routing.mode`` and ``events_routing.severity_signal`` values.
+EVENTS_ROUTING_MODES: tuple[str, ...] = ("signal", "volume")
+EVENTS_SEVERITY_SIGNALS: tuple[str, ...] = ("high", "critical", "off")
+#: Round 19 (EVR): signals in evaluation and display order, and the deferred-drain rank of each
+#: (higher drains first).
+ROUTING_SIGNALS: tuple[str, ...] = ("allowlist", "rule", "severity", "reputation", "anomaly", "asset")
+ROUTING_SIGNAL_RANK: dict[str, int] = {
+    "allowlist": 7, "reputation": 6, "severity_critical": 5, "anomaly": 4, "rule": 3,
+    "severity_high": 2, "asset": 1,
+}
 
 
 class UsageOutcome(str, Enum):

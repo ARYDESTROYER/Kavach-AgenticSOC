@@ -121,6 +121,9 @@ class RawEvent(BaseModel):
     # "alerts" for SIEM-generated detections that auto-forward). ``source_id`` records
     # which configured source emitted it. Both default to back-compat values.
     index_role: str = "events"
+    # Round 19 (EVR, D13, D41): True only when the connector resolved this event's feed from a stored
+    # entry with an explicit ``role`` (or a push source that declares one). False keeps Round 10 routing.
+    role_declared: bool = False
     source_id: str | None = None
     source_name: str | None = None
     # Per-FEED provenance (Wave 6 — multi-feed sources). ``feed_id`` is the id of the
@@ -2068,6 +2071,28 @@ class DetectionRule(BaseModel):
 # --------------------------------------------------------------------------- #
 # Section 7.1 — tlsoc-agent-cases-*
 # --------------------------------------------------------------------------- #
+class CaseRouting(BaseModel):
+    """Round 19 (EVR, C08): the events routing decision as recorded when it was made.
+
+    Written by the ingest gate and the candidate registration (``engine/events_routing.routing_record``),
+    read by the forwarding route ("At the time") and the deferred drain (``rank``). Numbers and fixed
+    words only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six
+    ``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)
+    so a dynamic mapping is float from the first document. ``held`` names what held a cluster the gate
+    would have sent (``share``: the events share of the AI budget; ``cap``: the per-tick investigation
+    cap); None when nothing held it (or a record written before the field)."""
+
+    mode: str = ""
+    gate: str = ""
+    forwarded_by: str | None = None
+    fired: list[str] = Field(default_factory=list)
+    rank: int = 0
+    role_declared: bool = True
+    decided_at_ms: int = 0
+    signals: list[dict[str, Any]] = Field(default_factory=list)
+    held: Literal["share", "cap"] | None = None
+
+
 class Case(BaseModel):
     case_id: str
     cluster_signature: str
@@ -2092,6 +2117,16 @@ class Case(BaseModel):
     source_name: str | None = None
     member_event_ids: list[str] = Field(default_factory=list)
     member_event_keys: list[str] = Field(default_factory=list)
+    # Round 19 (EVR, D14, D16): the roles of the member events since creation (None: created before
+    # 0.2.1 or members from a feed with no declared role; reads "unknown"); every distinct member event
+    # attached (the lists keep the newest CASE_MEMBER_KEYS_MAX); each retained member's event time
+    # (parallel to the keys, 0 when unknown); the newest EVICTED event time (0: nothing evicted); the
+    # routing decision as recorded. Reporting and routing only, never read by decide() (#3).
+    origin_role: Literal["alert", "event", "mixed"] | None = None
+    member_count: int = 0
+    member_event_millis: list[int] = Field(default_factory=list)
+    member_floor_millis: int = 0
+    routing: CaseRouting | None = None
     risk_score: float = 0.0
     verdict: Verdict | None = None
     confidence: float = 0.0
@@ -2269,6 +2304,18 @@ class Case(BaseModel):
         null to an empty array cannot fabricate a measured zero.
         """
         return [] if value is None else value
+
+    @model_validator(mode="after")
+    def _member_count_covers_lists(self) -> "Case":
+        """Round 19 (EVR, D16): ``member_count`` never reads below the retained list, and the
+        event times never outnumber the keys (a hand-written or legacy row stays consistent)."""
+        retained = len(self.member_event_keys or self.member_event_ids)
+        if self.member_count < retained:
+            object.__setattr__(self, "member_count", retained)
+        keys = len(self.member_event_keys or self.member_event_ids)
+        if len(self.member_event_millis) > keys:
+            object.__setattr__(self, "member_event_millis", list(self.member_event_millis[:keys]))
+        return self
 
 
 # --------------------------------------------------------------------------- #
@@ -2775,6 +2822,9 @@ class CaseEventsPage(BaseModel):
     reason: Literal["aged_out", "push_source_not_retrievable", "source_unavailable"] | None = None
     returned: int = 0
     expected: int = 0
+    # Round 19 (EVR, C15): every member event attached (``Case.member_count``); ``expected`` stays
+    # the retained count the page can read.
+    member_total: int = 0
     truncated: bool = False
     limit: int = 50
     next_cursor: str | None = None

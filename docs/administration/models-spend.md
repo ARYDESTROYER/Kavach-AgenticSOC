@@ -150,6 +150,23 @@ The budget check is a preflight comparison rather than an atomic reservation. Ca
 already in flight may complete slightly beyond the configured limit. Configure
 provider-side budgets and alerts as the final financial backstop.
 
+### The events share
+
+Investigations of clusters from feeds declared as Events stop once the day's AI spend,
+chat excluded and alert spend included, reaches a share of the daily budget: **Stop event
+investigations at** on the Budget card, 60% by default (`budget.events_share`, 0 to 1;
+100% turns it off). Alerts keep the rest. It also applies to the 30-day budget when one is
+set, and it applies when the budget only warns. A stopped cluster stays a deferred
+candidate in Active ("Waiting for budget room"), never `NEEDS_HUMAN`, and starts when there
+is room again: after midnight UTC, with a higher budget, or as older spend leaves the
+30-day window. A person's Investigate or Reinvestigate is never stopped by the share. Under
+the gauge the card says where the share stands, for example "Event investigations stopped
+at 14:32 UTC at 60% of today's budget ($6.00). New ones wait until 00:00 UTC or a higher
+budget."; the amounts show only to a viewer with `cost:view`. The first stop of each UTC day
+writes one audit row, **Event investigations stopped at their budget share**.
+`GET /api/budget/status` carries it as `events_share`. See
+[Event routing](../automation/index.md#event-routing).
+
 Workspace and Case Manager chat are **outside** this budget, both the daily ceiling and
 the optional monthly one. A chat model call is never blocked by either, and chat spend
 is not counted toward either, so asking questions can never pause investigations or

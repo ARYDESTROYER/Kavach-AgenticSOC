@@ -347,7 +347,7 @@ describe('Overview — Cyber Defence Center', () => {
       'true',
     );
     // Conversion context and the conserved terminal path render in the compact graph.
-    expect(within(funnel).getAllByText('Alerts ingested').length).toBeGreaterThan(0);
+    expect(within(funnel).getAllByText('Records ingested').length).toBeGreaterThan(0);
     expect(within(funnel).getAllByText('After clustering').length).toBeGreaterThan(0);
     expect(within(funnel).getAllByText('Closed by human').length).toBeGreaterThan(0);
     expect(within(funnel).getAllByText('Auto-cleared by AI').length).toBeGreaterThan(0);

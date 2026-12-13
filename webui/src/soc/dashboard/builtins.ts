@@ -333,7 +333,7 @@ const SOC_OPERATIONS = board({
 /**
  * Detection and data health, the last 7 days (SPEC §4.4.4):
  *
- *   [ KPI strip: Sources reporting | Silent sources | Events per minute | Alerts ingested | Alert reduction | Techniques seen ]
+ *   [ KPI strip: Sources reporting | Silent sources | Events per minute | Records ingested | Alert reduction | Techniques seen ]
  *   [ Alerts and cases over time (8)             ][ Noise reduction (4)       ]
  *   [ Top detection rules (6)          ][ Noisiest rules (6)                   ]
  *   [ Connector health (6)             ][ Cases by source (6)                  ]

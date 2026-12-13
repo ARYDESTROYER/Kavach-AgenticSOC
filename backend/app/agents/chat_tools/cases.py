@@ -25,6 +25,7 @@ from typing import Any, ClassVar, Literal, NamedTuple
 from pydantic import Field, PrivateAttr, field_validator
 
 from ...constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, CaseStatus, Verdict
+from ...engine.case_members import case_member_count
 from ...models import PHASE_LABELS, Citation, humanise_relative_window
 from ...utils import parse_es_timestamp
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
@@ -875,7 +876,8 @@ class GetCaseTool(ChatTool):
                 "campaign_id": opt_text(case.campaign_id, 128),
                 "detection_source": opt_text(case.detection_source, 40),
                 "evidence_items": len(case.evidence or []),
-                "member_events": len(case.member_event_ids or []),
+                # Round 19 (EVR, C15): every member attached, not only the retained ones.
+                "member_events": case_member_count(case),
             })
         if "evidence" in include:
             observation["evidence"] = [
@@ -1166,7 +1168,7 @@ class GetCaseTool(ChatTool):
             kpi("risk", "Risk score", case.risk_score, "score", display="gauge"),
             kpi("confidence", "Confidence", (finite(case.confidence) or 0) * 100 if finite(case.confidence) is not None else None, "percent"),
             kpi("evidence", "Evidence items", len(case.evidence or [])),
-            kpi("events", "Member events", len(case.member_event_ids or [])),
+            kpi("events", "Member events", case_member_count(case)),
         ]
         if ctx.has("cost", "view"):
             items.append(kpi("token_cost", "AI cost", finite(case.token_cost), "usd"))

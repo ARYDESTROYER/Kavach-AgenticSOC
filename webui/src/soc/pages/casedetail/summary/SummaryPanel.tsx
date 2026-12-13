@@ -61,7 +61,7 @@ import { useMinuteNow } from './parts';
 import { relatedReading } from './related-model';
 import { RelatedModule } from './RelatedModule';
 import { ResponseModule } from './ResponseModule';
-import { scopeReading } from './scope-model';
+import { scopeReading, scopeRetention } from './scope-model';
 import { ScopeModule } from './ScopeModule';
 import { SituationBand } from './SituationBand';
 import { useSummaryEvents } from './useSummaryEvents';
@@ -108,6 +108,8 @@ export interface SummaryPanelProps {
   onOpenDecisionRecord?: (opener: HTMLElement | null) => void;
   /** Open "How this case was built" beside the case; the opener gets focus back. */
   onOpenBuildStory?: (opener: HTMLElement | null) => void;
+  /** Round 19 (EVR, X12): open the case facts inspector (an Event activity case's waiting card and tools). */
+  onOpenFacts?: () => void;
 }
 
 /** The related cases correlation linked to this one (never itself). */
@@ -138,6 +140,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
   onOpenCampaign,
   onOpenDecisionRecord,
   onOpenBuildStory,
+  onOpenFacts,
 }) => {
   const terminal = isTerminalStatus(c.status);
   const now = useMinuteNow();
@@ -204,6 +207,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                     assetRange={assetRange}
                     aiRun={aiRun}
                     onOpenDecisionRecord={onOpenDecisionRecord}
+                    onOpenFacts={onOpenFacts}
                     className={spans[id]}
                   />
                 );
@@ -246,7 +250,15 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                   />
                 );
               case 'scope':
-                return <ScopeModule key={id} scope={scope} onOpenEntities={section('evidence', 'entities')} className={spans[id]} />;
+                return (
+                  <ScopeModule
+                    key={id}
+                    scope={scope}
+                    retention={scopeRetention(c, events)}
+                    onOpenEntities={section('evidence', 'entities')}
+                    className={spans[id]}
+                  />
+                );
               case 'related':
                 return (
                   <RelatedModule

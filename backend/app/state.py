@@ -977,6 +977,44 @@ class AppState:
 
         return DemoRunbookLibraryView(self.runbook_library, getattr(demo_stack, "demo_runbooks", None) or {})
 
+    async def _seed_demo_event_activity(self, demo_stack, now_ms: int) -> list:
+        """Round 19 (EVR, SPEC section 6): the Demo Event activity cases, built directly from the Demo
+        Elasticsearch source's records from feeds declared as Events (read only, through the
+        connector's own poll read), numbered after the other seeded cases and saved in the Demo
+        store. A corpus without such records seeds none. Never raises."""
+        try:
+            from .engine.demo_event_activity import DemoRoutingContext, build_demo_event_activity
+            from .models import Cursor
+
+            elastic = getattr(demo_stack, "elastic", None)
+            if elastic is None:
+                return []
+            dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
+            connector = elastic.connector
+
+            async def _read(start_ms: int, _end_ms: int) -> list:
+                cursor = Cursor(timestamp_millis=int(start_ms))
+                feeds = connector.feeds()
+                if not feeds:
+                    return list((await connector.poll_scan(dprefs, cursor, int(start_ms))).events)
+                out: list = []
+                for feed in feeds:
+                    out.extend((await connector.poll_feed_scan(dprefs, feed, cursor, int(start_ms))).events)
+                return out
+
+            context = getattr(demo_stack.pipeline, "routing_signals", None) or DemoRoutingContext()
+            cases = await build_demo_event_activity(_read, now_ms, dprefs, context=context)
+            if not cases:
+                return []
+            await demo_stack.number_seeded_cases(cases)
+            for case in cases:
+                self._write_guard(case, demo=True)
+                await demo_stack.cases.save(case)
+            return cases
+        except Exception as exc:  # noqa: BLE001 - Demo Event activity never blocks enable
+            logger.warning("demo event activity seeding failed: %s", exc)
+            return []
+
     async def _seed_demo_runbook_trial(self, demo_stack, cases, seed: int, now_ms: int) -> int:
         """Seed the Demo runbook trial (Round 17, critique 5): the Demo copy of the
         scanning runbook held in memory on ``demo_stack``, and its trial and records in
@@ -1773,6 +1811,15 @@ class AppState:
             # attachment of the matching runbook to a case that needs a person.
             runbook_catalog=self._runbook_catalog,
             runbook_attacher=self._attach_runbook_to_real_case,
+        )
+        # Round 19 (EVR, 4.4): what the events routing gate reads (the realtime baseline when
+        # learning is on, the enrichment cache, the budget gate for the events share, the audit
+        # for its once-a-day row). Read only; never a provider or model call.
+        from .engine.events_routing import EventRoutingContext
+
+        self._real_pipeline.routing_signals = EventRoutingContext(
+            baseline=self._routing_baseline, cache=self.cache,
+            budget_gate=lambda: self.budget_gate, audit=self._real_audit,
         )
         self._real_chat_engine = ChatEngine(
             es, self.gateway, self._real_audit, self._real_cases, self.rag,
@@ -2613,6 +2660,13 @@ class AppState:
                 logger.debug("realtime baseline warm-from-store failed (%s); cold start", exc)
             self._realtime_baseline = engine
         return self._realtime_baseline
+
+    async def _routing_baseline(self):
+        """Round 19 (EVR): the realtime baseline engine for the events routing anomaly signal, or
+        None when baseline learning is off (or Demo data is shown). Read only: routing never folds."""
+        if not self._baseline_learning_on():
+            return None
+        return await self._ensure_realtime_baseline()
 
     def _baseline_learning_on(self) -> bool:
         """Whether the baseline PRODUCER should observe this tick: baseline learning is
@@ -4042,6 +4096,10 @@ class AppState:
         # mock model; the real service pauses while this stack is the active one.
         demo_stack.trial_shadows = self._demo_trial_shadows(demo_stack)
         demo_stack.pipeline.trial_shadow = demo_stack.trial_shadows
+        # Round 19 (EVR, C38): deterministic $0 routing readings on the Demo pipeline.
+        from .engine.demo_event_activity import DemoRoutingContext
+
+        demo_stack.pipeline.routing_signals = DemoRoutingContext()
 
         # Pre-generate the backdated historical spread so "old" cases exist instantly.
         # Round 16 (B62): each seeded case's risk is computed from its own inputs, with
@@ -4178,6 +4236,10 @@ class AppState:
         # store, after the review sample (its blind review joins the same queue).
         await self._seed_demo_runbook_trial(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
 
+        # Round 19 (EVR, SPEC section 6): the Demo Event activity cases, after every other seeded
+        # case (their numbers follow), counted in the funnel below like any other seeded case.
+        event_activity_cases = await self._seed_demo_event_activity(demo_stack, now_ms)
+
         # Seed one coherent, deterministic 24h funnel delta. The transient benign batch
         # contributes inbound volume only. Every seeded case in the current dashboard
         # window contributes one correlated cluster plus at least one source event (or
@@ -4198,7 +4260,7 @@ class AppState:
                 band_prefs = demo_stack._demo_prefs()  # noqa: SLF001 — same module owner
             except Exception:  # noqa: BLE001 — banding degrades, never blocks demo enable
                 band_prefs = None
-            for case in seeded_counter_cases:
+            for case in (*seeded_counter_cases, *event_activity_cases):
                 created = parse_es_timestamp(case.created_at)
                 if created is None or to_millis(created) < cutoff_ms:
                     continue
@@ -4208,7 +4270,9 @@ class AppState:
                 band = band_of_case(case, band_prefs)
                 clustered[band] += 1
                 members = case.member_event_keys or case.member_event_ids
-                case_events[band] += max(1, len(members))
+                # Round 19 (EVR): an Event activity case counts every member it attached.
+                count = int(case.member_count or 0) if case.origin_role == "event" else 0
+                case_events[band] += max(1, len(members), count)
             ingested = nc.merge_bands(ingested, case_events)
             await demo_stack.noise_counters.record({
                 "ingested": ingested,
@@ -4666,6 +4730,14 @@ class AppState:
             pass
         self._receivers_enabled = False
         await self._stop_receivers()
+        try:
+            # Round 19 (EVR, C05): save the event activity references still buffered.
+            pipeline = getattr(self, "_real_pipeline", None)
+            buffer = getattr(pipeline, "event_attach_buffer", None)
+            if buffer is not None:
+                await buffer.flush_all(self._real_cases, pipeline)
+        except Exception:  # noqa: BLE001
+            pass
         await self.cancel_mutation_tasks()
         await self.gateway.aclose()
         await self.cache.aclose()

@@ -253,13 +253,14 @@ case page and Posture all count it with this one rule.
 
 ## Noise reduction funnel
 
-The **Noise Reduction** funnel shows how raw alert volume becomes a small number of
-cases. Alerts, clusters, and cases are different units, so read each stage's count and
-its share of the stage it came from.
+The **Noise Reduction** funnel shows how raw record volume becomes a small number of
+cases. Records, clusters, and cases are different units, so read each stage's count and
+its share of the stage it came from. Since version 0.2.1 the first stage counts every
+record, alerts and event logs alike, so it reads **Records ingested**.
 
 | Stage | Meaning |
 | --- | --- |
-| Alerts ingested | Every raw alert pulled from your connected sources, before any triage |
+| Records ingested | Every raw record pulled from your connected sources, alerts and event logs alike, before any triage. When feeds declared as Events sent records, the stage adds "of which N from event feeds" |
 | After clustering | Related alerts grouped into deduplicated clusters by the correlation engine |
 | Awaiting review | Clusters that were risk-scored but kept below the auto-investigate floor; seen and tracked as $0 candidates, not yet reasoned over by the AI |
 | Cases opened | Clusters the agent promoted into investigable cases |
@@ -268,7 +269,7 @@ its share of the stage it came from.
 | Closed by human | Cases an analyst drove to a terminal state; a subset of Escalated, not a third split |
 | Closed by analyst policy | Cases closed by an operator "declared benign" declaration, with no model call; excluded from agent performance |
 
-Alerts ingested and After clustering come from durable hourly counters kept for 90 days.
+Records ingested and After clustering come from durable hourly counters kept for 90 days.
 A window, or a trend bucket, that ends before the counters began or lies beyond their
 retention shows those two stages as not measured (never 0), and no overall reduction is
 given. A window the counters cover only in part says from when they count.
@@ -277,6 +278,32 @@ Auto-cleared, analyst-policy closes, and Escalated partition the opened cases. T
 funnel does not mean every raw event received a model call: deterministic processing
 handles the broad event stream before a smaller set is admitted to investigation. See
 [Analytics](analytics.md#noise-reduction) for the drill-down rules.
+
+**Alert reduction** is `1 - cases opened / records ingested` over one fully measured
+window, and it states its basis. When feeds declared as Events sent records in the window,
+it counts the records of every other feed and the cases they opened, so event volume never
+inflates it; otherwise it counts every record. Its explanation names the basis.
+
+When event feeds sent records, an **Event activity** lane follows the flow:
+
+| Figure | Meaning |
+| --- | --- |
+| Records from event feeds | Records ingested from feeds declared as Events in the window |
+| Event clusters | Clusters whose records all came from event feeds |
+| Open Event activity | Open cases built from event records that no signal sent to an investigation and that nobody picked up, counted now |
+| Sent on a signal | Event clusters a routing signal sent to an investigation, counted once per routing decision |
+
+Hours counted before the upgrade to 0.2.1 carry no split between alert and event feeds, so
+the lane and the "from event feeds" figure start from the upgrade.
+
+## Event routing
+
+On **Analytics → Metrics**, the **Operational** tab's **Event routing** panel shows, for each UTC day of the window, the event
+clusters sent to an investigation stacked by the signal that sent each (its highest-ranked
+one), under it a line of new Event activity on its own scale (most event clusters become
+activity, so one scale would flatten the bars), and the clusters held by the events share of the AI
+budget or by the per-poll cap. Each count is one routing decision; a re-evaluation of the
+same cluster is never counted twice. See [Event routing](../automation/index.md#event-routing).
 
 ## LLM spend
 

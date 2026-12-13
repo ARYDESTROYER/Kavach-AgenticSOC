@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import collections
 import logging
+import time
 from typing import TYPE_CHECKING, Any, Callable
 
 from ..audit.audit_log import AuditLogger
@@ -178,6 +179,52 @@ def advance_cursor_to(
         recent_event_millis=recent_event_millis,
         overlap_backfill_complete=overlap_backfill_complete,
     )
+
+
+def _window_truncated(source: Any, window_events: list[RawEvent], prefs: Preferences) -> bool:
+    """Round 19 (EVR, 4.6): whether the window read stopped at its page bound. The connector's own
+    flag (``last_poll_window_truncated``) wins when it sets one; otherwise a feed (grouped by
+    ``feed_id``) whose window events reach ``_MAX_FRONTIER_PAGES * poll_batch_size`` reads truncated."""
+    flag = getattr(source, "last_poll_window_truncated", None)
+    if isinstance(flag, bool):
+        return flag
+    from ..connectors.elastic import _MAX_FRONTIER_PAGES
+
+    bound = int(_MAX_FRONTIER_PAGES) * max(1, int(getattr(prefs, "poll_batch_size", 500) or 500))
+    counts: dict[str, int] = {}
+    for ev in window_events:
+        key = getattr(ev, "feed_id", "") or ""
+        counts[key] = counts.get(key, 0) + 1
+    return any(n >= bound for n in counts.values())
+
+
+def _role_split_delta(events: list[RawEvent], clusters: list[Any], scale: Any,
+                      routing: Any) -> dict[str, Any]:
+    """Round 19 (EVR, 4.8): the noise delta's role split: ``events_ingested`` (records from feeds
+    declared as Events, banded), ``events_clustered`` (clusters whose origin is ``event``) and the
+    ``routing`` counters of this tick. Fail-open: an error gives an empty split."""
+    try:
+        from .events_routing import cluster_origin_role
+        from .noise_counters import band_for_cluster, band_for_severity
+
+        scale = scale if scale is not None else 100.0
+        ingested: dict[str, int] = {}
+        for ev in events or []:
+            if getattr(ev, "index_role", "events") != "alerts" and getattr(ev, "role_declared", False):
+                band = band_for_severity(getattr(ev, "severity", None), scale)
+                ingested[band] = ingested.get(band, 0) + 1
+        clustered: dict[str, int] = {}
+        for cl in clusters or []:
+            if cluster_origin_role(cl) == "event":
+                band = band_for_cluster(cl, scale)
+                clustered[band] = clustered.get(band, 0) + 1
+        out: dict[str, Any] = {"events_ingested": ingested, "events_clustered": clustered}
+        if isinstance(routing, dict):
+            out["routing"] = routing
+        return out
+    except Exception as exc:  # noqa: BLE001 - counters never break a poll
+        logger.debug("role split delta failed: %s", exc)
+        return {}
 
 
 class Poller:
@@ -450,6 +497,10 @@ class Poller:
     ) -> dict[str, Any]:
         prefs = prefs or self._get_prefs()
         cold_from = to_millis(now_utc()) - prefs.cold_start_lookback_minutes * 60 * 1000
+        # Round 19 (EVR, 4.6): per-stage wall time of this tick (logs and the volume test).
+        stage_ms: dict[str, float] = {"read": 0.0, "correlate": 0.0, "handle": 0.0,
+                                      "noise": 0.0, "baseline": 0.0}
+        _stage_start = time.perf_counter()
 
         # Wave 6: read each FEED on its OWN durable cursor (so a fast alerts feed and a
         # slow events feed never share/skip a cursor, #4). A legacy/un-fed source has
@@ -586,6 +637,7 @@ class Poller:
         stats = {"polled": len(fetched), "new": len(new_events),
                  "clusters": 0, "investigated": 0, "candidates": 0, "attached": 0,
                  "window_events": 0, "funnel_routed": 0}
+        stage_ms["read"] += (time.perf_counter() - _stage_start) * 1000.0
 
         # Hand routed EVENT-feed events to the detection funnel.  ``None`` remains an
         # accepted return for backwards-compatible hooks; the production hook returns
@@ -632,9 +684,12 @@ class Poller:
         noise_suppressed = 0
         noise_ignored = 0
         cluster_volumes: dict[str, int] = {}
+        tick_clusters_for_noise: list[Any] = []
+        window_truncated = False
         if new_events:
             from ..engine.correlation import correlate  # local import avoids cycle at import time
 
+            _stage_start = time.perf_counter()
             lookback_ms = self._correlation_lookback_seconds(prefs) * 1000
             window_from = to_millis(now_utc()) - lookback_ms
             # Never look back further than a cold start would; the cursor still bounds
@@ -664,6 +719,12 @@ class Poller:
                         )
                     ]
             stats["window_events"] = len(window_events)
+            # Round 19 (EVR, 4.6): whether the window read stopped at its page bound. The
+            # connector says so when it can (``last_poll_window_truncated``, SRC); otherwise it is
+            # inferred from a feed whose window events reach the bound.
+            window_truncated = _window_truncated(self._source, window_events, prefs)
+            stage_ms["read"] += (time.perf_counter() - _stage_start) * 1000.0
+            _stage_start = time.perf_counter()
 
             # Honour THIS source's per-source entity strategy (entity-agnostic
             # correlation; default ``auto`` keeps today's behaviour byte-for-byte).
@@ -695,6 +756,9 @@ class Poller:
                 cl for cl in clusters
                 if _new_ids.intersection(cl.member_event_keys or cl.member_event_ids)
             ]
+            tick_clusters_for_noise = tick_clusters
+            stage_ms["correlate"] += (time.perf_counter() - _stage_start) * 1000.0
+            _stage_start = time.perf_counter()
             # Attach/investigate/register is the SHARED ingest path (identical for
             # push receivers): see app/engine/ingest.handle_clusters.
             cluster_stats = await handle_clusters(
@@ -704,6 +768,8 @@ class Poller:
                 investigation_budget=investigation_budget,
             )
             stats.update(cluster_stats)
+            stage_ms["handle"] += (time.perf_counter() - _stage_start) * 1000.0
+            _stage_start = time.perf_counter()
             # Round-7: band THIS tick's clusters + record the drops, INSIDE the block where
             # ``clusters``/``cluster_stats``/``own_source`` are in scope. Only when a counter
             # sink is wired (byte-identical poll path otherwise); best-effort, never raises.
@@ -733,6 +799,7 @@ class Poller:
                     noise_ignored = _tick_ignored
                 except Exception:  # noqa: BLE001 — counters are advisory, never break a poll
                     pass
+            stage_ms["noise"] += (time.perf_counter() - _stage_start) * 1000.0
             # Opt-in cross-source correlation (Wave 5 / F6): link open cases sharing an
             # entity across sources as RELATED (never merged). No-op when disabled.
             if prefs.cross_source_correlation.enabled:
@@ -754,6 +821,7 @@ class Poller:
         # scope — an events-only feed (new_events empty, funnel_events non-empty) still tallies
         # its ingested volume. Then fan the assembled delta to the noise sink UNCONDITIONALLY:
         # fail-open, using ONLY the pre-computed dict (never the if-block locals).
+        _stage_start = time.perf_counter()
         if self._noise_sink is not None:
             noise_ingested = zero_bands()
             noise_scale_max = None
@@ -766,8 +834,17 @@ class Poller:
                 )
             except Exception:  # noqa: BLE001 — counters are advisory, never break a poll
                 pass
+            # Round 19 (EVR, 4.8): the declared event feeds' share of the records and clusters,
+            # and this tick's routing counters (one per new routing record).
+            role_split = _role_split_delta(
+                new_events + accepted_funnel_events, tick_clusters_for_noise, noise_scale_max,
+                stats.get("routing"),
+            )
+            stage_ms["noise"] += (time.perf_counter() - _stage_start) * 1000.0
+            _stage_start = time.perf_counter()
             try:
                 await self._noise_sink({
+                    **role_split,
                     "ingested": noise_ingested,
                     "clustered": noise_clustered,
                     "suppressed": noise_suppressed,
@@ -788,6 +865,10 @@ class Poller:
                 })
             except Exception as exc:  # noqa: BLE001 — the sink must never break a poll cycle
                 logger.debug("noise-counter sink failed: %s", exc)
+            # The wired sink records the counters and folds the realtime baseline.
+            stage_ms["baseline"] += (time.perf_counter() - _stage_start) * 1000.0
+        stats["window_truncated"] = bool(window_truncated)
+        stats["stage_ms"] = {k: round(v, 1) for k, v in stage_ms.items()}
 
         # Persist EACH feed's advanced cursor durably + independently (#4 — a slow
         # feed's cursor is never dragged forward by a fast feed's events). The advanced
@@ -818,7 +899,11 @@ class Poller:
             result_summary=(f"polled={stats['polled']} new={stats['new']} "
                             f"clusters={stats['clusters']} investigated={stats['investigated']} "
                             f"candidates={stats['candidates']} attached={stats['attached']}"
-                            + (f" failed={len(feed_failures)}" if feed_failures else "")),
+                            + (f" failed={len(feed_failures)}" if feed_failures else "")
+                            # Round 19 (EVR, 4.4 and 4.6): appended only when they apply.
+                            + (f" deferred_events_share={stats['deferred_events_share']}"
+                               if stats.get("deferred_events_share") else "")
+                            + (" window_truncated=1" if stats.get("window_truncated") else "")),
         )
         # Coverage observability (A5.1): record this tick's in-memory snapshot AFTER the
         # durable audit write, so the "last poll attempt" wall-clock + ok/error + events/min

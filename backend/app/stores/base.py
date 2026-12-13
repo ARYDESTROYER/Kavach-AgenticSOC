@@ -410,8 +410,13 @@ class CaseRepository(ABC):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int]:
-        """Filtered, sorted, paged listing → (cases, total_matching)."""
+        """Filtered, sorted, paged listing → (cases, total_matching).
+
+        ``activity`` (Round 19 EVR, optional): ``only`` or ``exclude`` Event activity
+        (:func:`app.engine.events_routing.is_event_activity`). A third-party store whose
+        signature lacks it is never sent it: the case list takes its queue scan."""
 
     @abstractmethod
     async def list_scans(self, limit: int = 50) -> tuple[list[Case], int]:
@@ -627,8 +632,25 @@ class CaseRepository(ABC):
             return
         await self.close_export_cursor(cursor)
 
+    async def list_event_deferred_candidates(
+        self, *, older_than: str, decided_after_ms: int, limit: int,
+    ) -> list[Case]:
+        """Round 19 (EVR, C21): event-born deferred candidates for the drain's second pass,
+        ``routing.rank`` then ``routing.decided_at_ms`` descending, then ``case_id``. This default
+        reads the deferred queue and filters and sorts in Python (the bundled stores push it down)."""
+        if limit <= 0:
+            return []
+        page = await self.list_deferred_candidates(older_than=older_than, limit=max(limit * 4, 200))
+        rows = [
+            c for c in page
+            if c.origin_role == "event" and c.routing is not None
+            and int(c.routing.decided_at_ms or 0) >= int(decided_after_ms)
+        ]
+        rows.sort(key=lambda c: (-int(c.routing.rank or 0), -int(c.routing.decided_at_ms or 0), c.case_id))
+        return rows[: int(limit)]
+
     async def list_deferred_candidates(
-        self, *, older_than: str, limit: int, after: Any = None,
+        self, *, older_than: str, limit: int, after: Any = None, exclude_origin: str | None = None,
     ) -> list[Case]:
         """The cap-deferred candidates the deferred drain may investigate, oldest
         created first, at most ``limit`` (Round 16 SPEC WP15B, B11).
@@ -668,6 +690,8 @@ class CaseRepository(ABC):
             examined = 0
             for case in page:
                 examined += 1
+                if exclude_origin and getattr(case, "origin_role", None) == exclude_origin:
+                    continue
                 if is_deferred_candidate(case, older_than=older_than):
                     out.append(case)
                     if len(out) >= limit:

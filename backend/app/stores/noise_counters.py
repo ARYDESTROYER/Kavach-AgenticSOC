@@ -154,6 +154,61 @@ def _norm_counts(raw: Any, *, with_scale: bool = False) -> dict[str, Any]:
     return out
 
 
+#: Round 19 (EVR, 4.8): the routing counter keys of a pooled hour (besides ``by_signal``).
+ROUTING_COUNTER_KEYS: tuple[str, ...] = ("no_signal", "deferred_share", "deferred_cap", "undeclared_volume")
+
+
+def _sparse_bands(raw: Any) -> dict[str, int]:
+    """A band map kept SPARSE (Round 19 EVR, C28): only known bands with a positive count."""
+    out: dict[str, int] = {}
+    if isinstance(raw, dict):
+        for band, n in raw.items():
+            value = max(0, _safe_int(n) or 0)
+            if band in SEVERITY_BANDS and value > 0:
+                out[band] = value
+    return out
+
+
+def _sparse_routing(raw: Any) -> dict[str, Any]:
+    """A routing counter block kept SPARSE: ``{by_signal: {signal: n}, no_signal, deferred_share,
+    deferred_cap, undeclared_volume}`` with zero counters (and an empty ``by_signal``) omitted."""
+    out: dict[str, Any] = {}
+    if not isinstance(raw, dict):
+        return out
+    by_signal: dict[str, int] = {}
+    if isinstance(raw.get("by_signal"), dict):
+        for name, n in raw["by_signal"].items():
+            value = max(0, _safe_int(n) or 0)
+            if value > 0 and isinstance(name, str) and len(name) <= 32:
+                by_signal[name] = value
+    if by_signal:
+        out["by_signal"] = by_signal
+    for key in ROUTING_COUNTER_KEYS:
+        value = max(0, _safe_int(raw.get(key)) or 0)
+        if value > 0:
+            out[key] = value
+    return out
+
+
+def _add_sparse(into: dict[str, int], more: dict[str, int]) -> dict[str, int]:
+    out = dict(into)
+    for key, n in more.items():
+        out[key] = out.get(key, 0) + int(n)
+    return {k: v for k, v in out.items() if v > 0}
+
+
+def _add_routing(into: dict[str, Any], more: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    by_signal = _add_sparse(into.get("by_signal") or {}, more.get("by_signal") or {})
+    if by_signal:
+        out["by_signal"] = by_signal
+    for key in ROUTING_COUNTER_KEYS:
+        value = int(into.get(key, 0) or 0) + int(more.get(key, 0) or 0)
+        if value > 0:
+            out[key] = value
+    return out
+
+
 def _norm_bucket(raw: Any) -> dict[str, Any]:
     """Parse one stored bucket into a well-formed ``{ingested, clustered, suppressed,
     ignored, by_source}`` dict, coercing every band count to a non-negative int and
@@ -171,6 +226,18 @@ def _norm_bucket(raw: Any) -> dict[str, Any]:
                 if sid is None:
                     continue
                 by_source[str(sid)] = _norm_counts(sub, with_scale=True)
+                # Round 19 (EVR, 4.8): the source's records from feeds declared as Events.
+                total = max(0, _safe_int(sub.get("events_ingested_total")) or 0) if isinstance(sub, dict) else 0
+                if total > 0:
+                    by_source[str(sid)]["events_ingested_total"] = total
+        # Round 19 (EVR, 4.8, C28): the role split and routing counters, kept sparse. The presence
+        # of ``events_ingested`` (possibly ``{}``) marks an hour written with the split.
+        if "events_ingested" in raw:
+            out["events_ingested"] = _sparse_bands(raw.get("events_ingested"))
+            out["events_clustered"] = _sparse_bands(raw.get("events_clustered"))
+            routing = _sparse_routing(raw.get("routing"))
+            if routing:
+                out["routing"] = routing
     out["by_source"] = by_source
     return out
 
@@ -236,6 +303,18 @@ def _merge_delta(bucket: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any
     :func:`_merge_scale_max`); the pooled totals never carry it."""
     out = _norm_bucket(bucket)
     _fold_counts(out, delta)
+    # Round 19 (EVR, 4.8): a writer that sends the role split marks the hour as split (even an
+    # empty map), and folds its sparse event bands and routing counters.
+    if isinstance(delta, dict) and "events_ingested" in delta:
+        out["events_ingested"] = _add_sparse(out.get("events_ingested") or {},
+                                             _sparse_bands(delta.get("events_ingested")))
+        out["events_clustered"] = _add_sparse(out.get("events_clustered") or {},
+                                              _sparse_bands(delta.get("events_clustered")))
+        routing = _add_routing(out.get("routing") or {}, _sparse_routing(delta.get("routing")))
+        if routing:
+            out["routing"] = routing
+        else:
+            out.pop("routing", None)
     sid = delta.get("source_id")
     if sid is not None and str(sid):
         key = str(sid)
@@ -247,6 +326,9 @@ def _merge_delta(bucket: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any
             _safe_scale_max(delta.get("severity_scale_max")),
             had_counts=had_counts,
         )
+        events_total = sum(_sparse_bands(delta.get("events_ingested")).values())
+        if events_total > 0:
+            sub["events_ingested_total"] = int(sub.get("events_ingested_total", 0) or 0) + events_total
         out["by_source"][key] = sub
     return out
 
@@ -452,6 +534,12 @@ class NoiseCounterStore:
         suppressed = 0
         ignored = 0
         by_source: dict[str, dict[str, Any]] = {}
+        # Round 19 (EVR, 4.8): the role split over the hours written with it.
+        events_ingested = _zero_bands()
+        events_clustered = _zero_bands()
+        routing: dict[str, Any] = {}
+        split_hours: list[int] = []
+        active_hours: list[int] = []
         for k, raw in buckets.items():
             h = _safe_int(k)
             if h is None:
@@ -466,6 +554,14 @@ class NoiseCounterStore:
                 clustered[band] += nb["clustered"][band]
             suppressed += nb["suppressed"]
             ignored += nb["ignored"]
+            active_hours.append(h)
+            if "events_ingested" in nb:
+                split_hours.append(h)
+                for band, n in nb["events_ingested"].items():
+                    events_ingested[band] += n
+                for band, n in nb.get("events_clustered", {}).items():
+                    events_clustered[band] += n
+                routing = _add_routing(routing, nb.get("routing") or {})
             # Per-source breakdown (A5.4): sum each source's sub-bucket over the window.
             for sid, sub in (nb.get("by_source") or {}).items():
                 agg = by_source.get(sid)
@@ -488,6 +584,8 @@ class NoiseCounterStore:
                     agg["clustered"][band] += sub["clustered"][band]
                 agg["suppressed"] += sub["suppressed"]
                 agg["ignored"] += sub["ignored"]
+                agg["events_ingested_total"] = int(agg.get("events_ingested_total", 0) or 0) + int(
+                    sub.get("events_ingested_total", 0) or 0)
 
         incomplete = False
         # ``since`` is intentionally the first-ever observation and survives retention
@@ -523,6 +621,17 @@ class NoiseCounterStore:
             # split mixes ladders (or predates the stamp). It is the only evidence a
             # reader has that two windows' band splits are comparable at all.
             "by_source": by_source,
+            # Round 19 (EVR, 4.8): records from feeds declared as Events, their clusters and the
+            # routing counters, summed over the hours written with the split; ``role_split.from``
+            # is the first such hour in the window and ``complete`` says every hour with counts has
+            # the split (hours before the upgrade have none).
+            "events_ingested": events_ingested,
+            "events_clustered": events_clustered,
+            "routing": routing,
+            "role_split": {
+                "from": _iso_ts(min(split_hours) * 3600.0) if split_hours else None,
+                "complete": bool(split_hours) and len(split_hours) == len(active_hours),
+            },
         }
 
     async def read_hourly_ingested(
@@ -570,6 +679,66 @@ class NoiseCounterStore:
             "coverage_start": _iso_ts(_coverage_start_ts(since, buckets)) if available else None,
             "hours": out,
         }
+
+    async def read_routing_by_day(self, hours: int, now: datetime | None = None) -> list[dict[str, Any]]:
+        """Round 19 (EVR, 4.8): the routing counters per UTC day over the trailing ``hours`` (oldest
+        first): ``[{day, by_signal, no_signal, deferred_share, deferred_cap, undeclared_volume,
+        event_clusters}]``, only days with a split hour. Never raises (a load glitch reads [])."""
+        moment = now or now_utc()
+        doc = await self._load()
+        raw_buckets = doc.get("buckets")
+        buckets = raw_buckets if isinstance(raw_buckets, dict) else {}
+        now_hour = int(moment.timestamp() // 3600)
+        from_hour = now_hour - max(1, int(hours or 24)) + 1
+        days: dict[str, dict[str, Any]] = {}
+        for key, raw in buckets.items():
+            hour = _safe_int(key)
+            if hour is None or hour < from_hour or hour > now_hour:
+                continue
+            nb = _norm_bucket(raw)
+            if "events_ingested" not in nb:
+                continue
+            day = datetime.fromtimestamp(hour * 3600, tz=timezone.utc).strftime("%Y-%m-%d")
+            row = days.setdefault(day, {"day": day, "routing": {}, "event_clusters": 0})
+            row["routing"] = _add_routing(row["routing"], nb.get("routing") or {})
+            row["event_clusters"] += sum(nb.get("events_clustered", {}).values())
+        out: list[dict[str, Any]] = []
+        for day in sorted(days):
+            row = days[day]
+            routing = row["routing"]
+            out.append({
+                "day": day,
+                "by_signal": dict(routing.get("by_signal") or {}),
+                **{key: int(routing.get(key, 0) or 0) for key in ROUTING_COUNTER_KEYS},
+                "event_clusters": int(row["event_clusters"]),
+            })
+        return out
+
+    async def clear_source(self, source_id: str) -> None:
+        """Round 19 (EVR, C26, SRC's R-EVR-1): remove ``source_id``'s ``by_source`` sub-blocks from
+        every hour (a deleted source). The pooled totals stay: they were real ingest. Never raises."""
+        sid = str(source_id or "")
+        if not sid:
+            return
+
+        def _change(current: dict | None) -> dict:
+            doc = dict(current) if isinstance(current, dict) else {}
+            raw_buckets = doc.get("buckets")
+            buckets = dict(raw_buckets) if isinstance(raw_buckets, dict) else {}
+            for key, raw in list(buckets.items()):
+                if isinstance(raw, dict) and isinstance(raw.get("by_source"), dict) and sid in raw["by_source"]:
+                    bucket = dict(raw)
+                    by_source = dict(bucket["by_source"])
+                    by_source.pop(sid, None)
+                    bucket["by_source"] = by_source
+                    buckets[key] = bucket
+            doc["buckets"] = buckets
+            return doc
+
+        try:
+            await kv_mutate(self._kv, NOISE_NS, NOISE_KEY, _change, lock=self._lock)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Clearing a source's noise counters failed (%s); continuing", exc)
 
     async def clear(self) -> None:
         """Drop ALL counters (a cases/logs-tier reset). Never raises."""

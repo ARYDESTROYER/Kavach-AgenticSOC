@@ -10,6 +10,11 @@
  * #3: a budget governs ONLY whether an LLM call RUNS (enforced in the gateway, which
  * fails to NEEDS_HUMAN) — it never alters case_manager.decide(). #9: all values here are
  * numeric / controlled labels, rendered as plain text.
+ *
+ * Round 19 (EVR, SPEC 5.5): the events share. Investigations of event clusters stop once
+ * the AI spend (chat excluded, alert spend included) reaches `events_share` of a ceiling,
+ * so alerts keep the rest; one sentence under the gauge says where it stands, with an
+ * Explain, and amounts only for a viewer with `cost:view` (the server withholds them).
  */
 import * as React from 'react';
 import { Gauge, Loader2, Save, AlertTriangle } from 'lucide-react';
@@ -164,6 +169,13 @@ function WindowRow({ label, w }: { label: string; w: BudgetWindowStatus }) {
     </div>
   );
 }
+
+/**
+ * The events share field and its line (Round 19 EVR, SPEC 5.5) load with their own chunk,
+ * so the Models page's preload list in the entry chunk does not grow (D36).
+ */
+const EventsShareField = React.lazy(() => import('./BudgetEventsShare').then((m) => ({ default: m.EventsShareField })));
+const EventsShareLine = React.lazy(() => import('./BudgetEventsShare').then((m) => ({ default: m.EventsShareLine })));
 
 export interface BudgetCardProps {
   canManage?: boolean;
@@ -326,6 +338,13 @@ export function BudgetCard({ canManage = true }: BudgetCardProps) {
             </SelectContent>
           </Select>
         </div>
+        <React.Suspense fallback={null}>
+          <EventsShareField
+            share={config.events_share}
+            disabled={!canManage || busy}
+            onChange={(events_share) => patch({ events_share })}
+          />
+        </React.Suspense>
       </div>
 
       {config.on_exceed === 'block' && config.enabled ? (
@@ -362,6 +381,9 @@ export function BudgetCard({ canManage = true }: BudgetCardProps) {
             <WindowRow label="Today" w={status.daily} />
             <WindowRow label="This month (30d)" w={status.monthly} />
           </div>
+          <React.Suspense fallback={null}>
+            <EventsShareLine status={status} />
+          </React.Suspense>
         </div>
       ) : null}
     </div>

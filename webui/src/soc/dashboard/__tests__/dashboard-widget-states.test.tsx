@@ -168,9 +168,9 @@ describe('lower bounds and withheld shares', () => {
     apiMocks.noiseReduction.mockResolvedValue(noise({ counters: { available: true, incomplete: true, since: null, coverage_start: null } } as never));
     board([w('chart.noise_funnel')]);
     const el = cell('chart.noise_funnel');
-    await waitFor(() => expect(el.textContent).toContain('Alerts ingested'));
+    await waitFor(() => expect(el.textContent).toContain('Records ingested'));
     expect(el.querySelectorAll('[data-bound="floor"]').length).toBe(2);
-    expect(el.textContent).toContain('The alert counters cover only part of this window, so alert counts are lower bounds.');
+    expect(el.textContent).toContain('The record counters cover only part of this window, so record counts are lower bounds.');
     // No reduction headline from part of the window.
     expect(el.querySelector('[data-widget-caption]')!.textContent).toBe('Last 24 hours');
   });
@@ -195,7 +195,7 @@ describe('lower bounds and withheld shares', () => {
     board([w('chart.case_trend', { series: 'alerts' })]);
     const el = cell('chart.case_trend');
     await waitFor(() => expect(el.textContent).toMatch(/At least [\d,]+ alerts and \d+ cases in the last 24 hours\./));
-    expect(el.textContent).toContain('Hatched hours were not measured: the alert counters started later.');
+    expect(el.textContent).toContain('Hatched hours were not measured: the record counters started later.');
   });
 
   it('the risk gauge says there is nothing to score rather than drawing a 0', async () => {

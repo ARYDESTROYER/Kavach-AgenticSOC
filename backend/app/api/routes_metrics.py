@@ -1899,6 +1899,13 @@ async def metrics_noise_reduction(
     payload["events_per_min"] = rate.per_min
     payload["events_per_min_since"] = rate.since
     payload["events_per_min_reason"] = rate.reason
+    # Round 19 (EVR, 4.8): the routing counters per UTC day of the window (the Event routing
+    # panel); [] when the store cannot answer or no hour carries the split.
+    try:
+        payload["routing_by_day"] = await state.noise_counters.read_routing_by_day(wh or 24 * 90, now=now)
+    except Exception as exc:  # noqa: BLE001 - advisory
+        logger.warning("noise-reduction routing read soft-failed: %s", exc)
+        payload["routing_by_day"] = []
     return _stamp_read_time(payload, population) if not wh else payload
 
 

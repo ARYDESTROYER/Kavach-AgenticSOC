@@ -28,10 +28,13 @@ const base = { search: '', severity: null, status: null, sort: 'updated_desc' as
 
 describe('queueQuery', () => {
   it('Active asks the server for the whole active lifecycle group', () => {
+    // Round 19 (EVR): Active leaves Event activity out, and every queue read is compact.
     expect(queueQuery({ ...base, scope: 'active' })).toEqual({
       sort_field: 'updated_at',
       sort_order: 'desc',
       status_group: 'active',
+      activity: 'exclude',
+      compact: 'true',
     });
   });
 
@@ -235,6 +238,7 @@ describe('the Review scope (Round 15, SPEC D6.12; WP7)', () => {
       sort_field: 'updated_at',
       sort_order: 'desc',
       review: 'pending',
+      compact: 'true',
     });
     const completed = queueQuery({ ...base, scope: 'review', review: 'completed', status: 'closed' });
     expect(completed).toMatchObject({ review: 'completed', status: 'closed' });

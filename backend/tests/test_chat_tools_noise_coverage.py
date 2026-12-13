@@ -377,9 +377,9 @@ def test_demo_noise_answer_never_narrates_unmeasured_alerts_as_zero() -> None:
                   "overall_reduction_withheld": "alerts not measured in this window"}
     _header, body = final_of(plan_turn(prompt("Show the noise funnel",
                                               [call("soc_metrics", unmeasured, artifacts=NOISE_ARTS)])))
-    assert "alerts were not measured; 5 cases opened, and **2 needed a human**" in body, body
+    assert "records were not measured; 5 cases opened, and **2 needed a human**" in body, body
     assert "0 alerts" not in body and "lower bound" not in body
-    assert "so its alerts were not counted and no overall reduction is given" in body
+    assert "so its records were not counted and no overall reduction is given" in body
 
 
 # --------------------------------------------------------------------------- #
@@ -449,7 +449,7 @@ async def test_trend_buckets_before_the_counters_began_are_not_measured_never_ze
     assert out.observation["alerts_from"]
     assert "not measured" in out.observation["alerts_note"]
     assert out.observation["buckets"][-1].get("alerts_from")
-    chart = next(a for a in out.artifacts if a.title == "Alerts ingested over time")
+    chart = next(a for a in out.artifacts if a.title == "Records ingested over time")
     assert chart.data["series"][0]["values"] == alerts
     assert (chart.window or "").startswith("alerts counted from ")
     assert out.summary.startswith("Trends by month, all time")
@@ -487,7 +487,7 @@ async def test_a_window_wholly_before_the_counters_has_no_alert_chart() -> None:
                                      bucket="day")
     assert out.ok
     assert all(v is None for v in out.observation["alerts"])
-    assert not any(a.title == "Alerts ingested over time" for a in out.artifacts)
+    assert not any(a.title == "Records ingested over time" for a in out.artifacts)
 
 
 # --------------------------------------------------------------------------- #
@@ -549,9 +549,9 @@ def test_demo_noise_answer_leads_with_the_stages_when_the_reduction_is_withheld(
                "overall_reduction_withheld": "alert counters start 11 Oct 2026 09:14"}
     _header, body = final_of(plan_turn(prompt("Show the noise funnel",
                                               [call("soc_metrics", partial, artifacts=NOISE_ARTS)])))
-    assert body.startswith("**Noise reduction** over all time: 500 alerts ingested"), body
+    assert body.startswith("**Noise reduction** over all time: 500 records ingested"), body
     assert "not measured noise reduction" not in body
-    assert "no overall reduction is given (alerts and cases cover different spans)" in body
+    assert "no overall reduction is given (records and cases cover different spans)" in body
 
     sampled = {**NOISE_OBS, "reduction_pct": {"overall": None, "before_human": 91.0},
                "overall_reduction_withheld": "case counts are partial"}

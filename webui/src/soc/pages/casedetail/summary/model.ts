@@ -356,6 +356,11 @@ export interface TimelineRow {
   kind: Extract<Provenance, 'source' | 'code' | 'analyst'>;
   /** A sentence after the title (the replaced close). */
   note: string;
+  /**
+   * Round 19 (EVR, C16): where an hourly `attach` row starts (its `first_ts`), so the case
+   * clock draws it as a span to `ms`. Absent for every other row.
+   */
+  fromMs?: number | null;
 }
 
 /** Where folded rows sit: after `after` shown rows, `count` rows are in Activity. */
@@ -445,6 +450,9 @@ export function summaryTimeline(c: Case, max = TIMELINE_MAX): SummaryTimeline {
     if (event === 'attach') {
       const added = Number(raw?.added_events);
       const count = Number.isFinite(added) && added > 0 ? Math.round(added) : 0;
+      // Round 19 (EVR, C16): an hourly entry spans `first_ts` to `ts`.
+      const firstMs = typeof raw?.first_ts === 'string' ? epochField(raw.first_ts) : null;
+      const from = firstMs !== null && ms !== null && firstMs < ms ? firstMs : null;
       if (attachRun) {
         attachRun.added += count;
         attachRun.known = attachRun.known && count > 0;
@@ -455,6 +463,7 @@ export function summaryTimeline(c: Case, max = TIMELINE_MAX): SummaryTimeline {
         continue;
       }
       const row: TimelineRow = { key: item.key, ms, title: item.title, who: '', kind: 'source', note: '' };
+      if (from !== null) row.fromMs = from;
       attachRun = { row, added: count, known: count > 0 };
       rows.push(row);
       continue;

@@ -51,6 +51,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from ..audit.context import audit_context
 from ..audit.views import ViewRecorder
 from ..connectors.registry import get_registry
+from ..engine.case_members import case_member_count
 from ..engine.log_rows import log_row
 from ..models import (
     CASE_EVENTS_MAX_LIMIT,
@@ -288,6 +289,8 @@ async def case_events(
     envelope: dict[str, Any] = {
         "case_id": case_id, "expected": len(members), "limit": limit,
         "truncated": more, "next_cursor": str(offset + limit) if more else None,
+        # Round 19 (EVR, C15): every member attached; ``expected`` stays the retained count.
+        "member_total": case_member_count(case),
     }
     if not page:
         return CaseEventsPage(**envelope, available=True)

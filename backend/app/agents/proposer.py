@@ -146,18 +146,23 @@ def _derive_selector(
 
 
 async def draft_suppression_proposal(
-    case: Case, *, source, prefs: Preferences
+    case: Case, *, source, prefs: Preferences, event_activity: bool = False,
+    created_by: str = "agent",
 ) -> Proposal | None:
     """Draft a pending suppression Proposal for a freshly-closed FALSE_POSITIVE.
 
     Returns ``None`` (propose nothing) unless ALL hold: the case verdict is
     FALSE_POSITIVE; its member events share ONE rule id; a safe, literally-present,
     prevalent ``field==value`` selector is derivable (allowlist + denylist). NEVER
-    raises — any error degrades to ``None``."""
+    raises: any error degrades to ``None``.
+
+    Round 19 (EVR, 4.14): ``event_activity=True`` (a person asked from an Event activity case,
+    which has no verdict) waives the verdict requirement ONLY; every other guard holds. The
+    caller checks the case is Event activity; ``created_by`` names that person."""
     try:
         # Only false positives motivate a suppression rule. A NEEDS_HUMAN / TP / unknown
         # verdict is NEVER auto-suppressed (would silence genuine activity).
-        if case.verdict != Verdict.FALSE_POSITIVE:
+        if not event_activity and case.verdict != Verdict.FALSE_POSITIVE:
             return None
         # Single-rule scope: a multi-rule cluster's selector would be over-broad.
         rule_ids = [r for r in (case.rule_ids or []) if str(r).strip()]
@@ -188,22 +193,32 @@ async def draft_suppression_proposal(
         confidence = round(min(0.95, 0.5 + 0.45 * prevalence), 2)
 
         entity = f"{case.entity.type.value}:{case.entity.value}"
-        rationale = (
-            f"Closed FALSE_POSITIVE case {case.case_id} ({entity}, rule "
-            f"{rule_ids[0]}): {field}=={value} appeared in {int(prevalence * 100)}% "
-            f"of its {n} member event(s). Suppressing this exact field==value would "
-            f"keep this benign detection out of investigation. Review before approving."
-        )
+        if event_activity:
+            rationale = (
+                f"Event activity case {case.case_id} ({entity}, rule {rule_ids[0]}): "
+                f"{field}=={value} appeared in {int(prevalence * 100)}% of its {n} member "
+                f"event(s). Suppressing this exact field==value would keep these events out "
+                f"of new cases. Review before approving."
+            )
+        else:
+            rationale = (
+                f"Closed FALSE_POSITIVE case {case.case_id} ({entity}, rule "
+                f"{rule_ids[0]}): {field}=={value} appeared in {int(prevalence * 100)}% "
+                f"of its {n} member event(s). Suppressing this exact field==value would "
+                f"keep this benign detection out of investigation. Review before approving."
+            )
+        author = (created_by or "agent")[:128]
         expires = (now_utc() + timedelta(days=DEFAULT_EXPIRY_DAYS)).isoformat()
         # The payload is a SuppressionRule-shaped dict the approve path materialises.
         payload = {
             "field": field,
             "value": value,
-            "reason": f"Auto-proposed from FP case {case.case_id}",
+            "reason": (f"Proposed from event activity case {case.case_id}" if event_activity
+                       else f"Auto-proposed from FP case {case.case_id}"),
             "confidence": confidence,
             "rationale": rationale,
             "source_case_ids": [case.case_id],
-            "created_by": "agent",
+            "created_by": author,
             "expires_at": expires,
             "enabled": True,
         }
@@ -213,7 +228,7 @@ async def draft_suppression_proposal(
             rationale=rationale,
             confidence=confidence,
             source_case_ids=[case.case_id],
-            created_by="agent",
+            created_by=author,
             expires_at=expires,
         )
     except Exception as exc:  # noqa: BLE001 — proposing must NEVER break the close path

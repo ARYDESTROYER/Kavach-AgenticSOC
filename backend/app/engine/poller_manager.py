@@ -141,6 +141,9 @@ class PollerManager:
         # the queue. Process-local and opaque (the store's own marker); a restart
         # starts at the head again.
         self._drain_resume_after: Any = None
+        # Round 19 (EVR, C21): event-born deferred candidates the last drain skipped because the
+        # events share was reached (read by logs and tests).
+        self.last_drain_skipped_events_share: int = 0
         self.rebuild()
 
     # ------------------------------------------------------------------ #
@@ -427,6 +430,7 @@ class PollerManager:
                 result["drained"] = await self._drain_deferred(
                     prefs, older_than=tick_started_at, limit=remaining
                 )
+                await self._flush_due_attaches(prefs)
                 return result
             except Exception as exc:  # noqa: BLE001 — capture then propagate (loop shields)
                 self._safe_record_fail(self._primary, exc)
@@ -468,7 +472,23 @@ class PollerManager:
             older_than=tick_started_at,
             limit=total_headroom,
         )
+        await self._flush_due_attaches(prefs)
         return agg
+
+    async def _flush_due_attaches(self, prefs: Preferences) -> int:
+        """Round 19 (EVR, C05): save every Event activity case whose buffered events came due while no
+        new event arrived for it (a quiet case never holds them past ``attach_save_seconds``). Once per
+        tick, after the drain; never raises."""
+        pipeline = getattr(self._state, "real_pipeline", None)
+        buffer = getattr(pipeline, "event_attach_buffer", None)
+        if buffer is None or not len(buffer):
+            return 0
+        seconds = int(getattr(getattr(prefs, "events_routing", None), "attach_save_seconds", 120) or 120)
+        try:
+            return await buffer.flush_due(self._state.real_cases, pipeline, save_seconds=seconds)
+        except Exception as exc:  # noqa: BLE001 - a flush never breaks a tick
+            logger.warning("attach buffer: due flush failed: %s", exc)
+            return 0
 
     async def _drain_deferred(
         self,
@@ -503,6 +523,7 @@ class PollerManager:
         parameter) gives the old single page.
         """
         if not prefs.background_scan_enabled or prefs.caps.kill_switch or limit <= 0:
+            self.last_drain_skipped_events_share = 0
             return 0
         from ..stores.base import is_deferred_candidate
 
@@ -512,15 +533,22 @@ class PollerManager:
         seen: set[str] = set()
         drained = 0
         pages = 0
+        # Round 19 (EVR, C22): the first pass leaves event-born candidates out (in the store when
+        # it can), so none takes an alert's place or a rebuild read ahead of an alert.
+        origin_kw = (
+            {"exclude_origin": "event"}
+            if "exclude_origin" in inspect.signature(store.list_deferred_candidates).parameters
+            else {}
+        )
         while drained < limit and pages < DRAIN_PAGES_PER_TICK:
             try:
                 if after is None:
                     page = await store.list_deferred_candidates(
-                        older_than=older_than, limit=page_size,
+                        older_than=older_than, limit=page_size, **origin_kw,
                     )
                 else:
                     page = await store.list_deferred_candidates(
-                        older_than=older_than, limit=page_size, after=after,
+                        older_than=older_than, limit=page_size, after=after, **origin_kw,
                     )
             except Exception as exc:  # noqa: BLE001 - a continuation only; see below
                 if after is None:
@@ -548,34 +576,91 @@ class PollerManager:
                 # not a candidate a person acted on (it is theirs).
                 if not is_deferred_candidate(case, older_than=older_than):
                     continue
-                try:
-                    cluster = await self._state.cluster_for_case(case)
-                except Exception as exc:  # noqa: BLE001 - skip; never block the rest
-                    logger.warning(
-                        "Deferred candidate %s could not be rebuilt; skipped this tick: %s",
-                        case.case_id, exc,
-                    )
-                    continue
-                if cluster is None:
-                    continue
-                query_source = self.source_for_id(case.source_id)
-                # Round 16 (SPEC D10, WP08): the run re-reads this candidate inside its
-                # signature lock and skips it when a person closed or moved it meanwhile.
-                await self._state.real_pipeline.investigate_cluster(
-                    cluster,
-                    case.source_surface,
-                    prefs,
-                    query_source=query_source,
-                    trigger="drain",
-                    known_case_id=case.case_id,
-                )
-                drained += 1
+                if getattr(case, "origin_role", None) == "event":
+                    continue  # the second pass takes event-born candidates (C21)
+                if await self._drain_one(case, prefs):
+                    drained += 1
             after = getattr(page, "next_after", None)
             if after is None:
                 break  # the end of the queue, or a store that does not page
         # Every page read and the allowance still free: the rows read so far could not
         # be drained, so the next tick resumes after them. Otherwise the head.
         self._drain_resume_after = after if drained < limit else None
+        self.last_drain_skipped_events_share = 0
+        # The second pass shares the tick's read bound: it runs only when the first pass left a
+        # page read unspent (at most DRAIN_PAGES_PER_TICK case reads a tick in all).
+        if drained < limit and pages < DRAIN_PAGES_PER_TICK:
+            drained += await self._drain_event_deferred(
+                prefs, older_than=older_than, left=limit - drained,
+            )
+        return drained
+
+    async def _drain_one(self, case: Any, prefs: Preferences) -> bool:
+        """Rebuild one deferred candidate and run it (True when a run started)."""
+        try:
+            cluster = await self._state.cluster_for_case(case)
+        except Exception as exc:  # noqa: BLE001 - skip; never block the rest
+            logger.warning(
+                "Deferred candidate %s could not be rebuilt; skipped this tick: %s",
+                case.case_id, exc,
+            )
+            return False
+        if cluster is None:
+            return False
+        query_source = self.source_for_id(case.source_id)
+        # Round 16 (SPEC D10, WP08): the run re-reads this candidate inside its
+        # signature lock and skips it when a person closed or moved it meanwhile.
+        await self._state.real_pipeline.investigate_cluster(
+            cluster,
+            case.source_surface,
+            prefs,
+            query_source=query_source,
+            trigger="drain",
+            known_case_id=case.case_id,
+        )
+        return True
+
+    async def _drain_event_deferred(self, prefs: Preferences, *, older_than: str, left: int) -> int:
+        """Round 19 (EVR, C21): the drain's second pass over event-born deferred candidates, while
+        allowance remains and the events share is not reached: one page decided in the last 24 hours,
+        by signal strength (``routing.rank``) then newest, the share re-checked after each run. A
+        candidate the budget stopped more than a day ago is not drained on its own; a later tick
+        where its signal fires again re-arms it. Skips are counted in
+        ``last_drain_skipped_events_share``."""
+        self.last_drain_skipped_events_share = 0
+        if left <= 0:
+            return 0
+        store = self._state.real_cases
+        lister = getattr(store, "list_event_deferred_candidates", None)
+        if lister is None:
+            return 0
+        ctx = getattr(self._state.real_pipeline, "routing_signals", None)
+        tracker = ctx.share_tracker(prefs) if ctx is not None else None
+        if tracker is not None and (await tracker.state()).reached:
+            return 0
+        from ..utils import now_utc, to_millis
+
+        decided_after = to_millis(now_utc()) - 24 * 3600 * 1000
+        try:
+            page = await lister(
+                older_than=older_than, decided_after_ms=decided_after,
+                limit=min(DRAIN_PAGE_MAX, max(50, 2 * left)),
+            )
+        except Exception as exc:  # noqa: BLE001 - the second pass never blocks a tick
+            logger.warning("Event-born deferred queue read failed: %s", exc)
+            return 0
+        drained = 0
+        rows = list(page)
+        for index, case in enumerate(rows):
+            if drained >= left:
+                break
+            if tracker is not None:
+                tracker.invalidate()
+                if (await tracker.state()).reached:
+                    self.last_drain_skipped_events_share = len(rows) - index
+                    break
+            if await self._drain_one(case, prefs):
+                drained += 1
         return drained
 
     # ------------------------------------------------------------------ #

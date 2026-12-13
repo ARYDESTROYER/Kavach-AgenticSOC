@@ -1175,7 +1175,7 @@ def _alert_volume(
         "after_clustering_direction": clustered_direction,
         "definition": {
             "formula": "durable ingested and after-clustering counter totals / labelled days",
-            "numerator": "Raw alerts recorded at ingest and alerts remaining after clustering.",
+            "numerator": "Raw records recorded at ingest and records remaining after clustering.",
             "denominator": "The labelled window, normalized per day for comparison.",
             "eligibility": "The retained counter horizon must span both comparison windows.",
             "caveats": (

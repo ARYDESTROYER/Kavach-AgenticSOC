@@ -96,6 +96,7 @@ import {
   slaAttainmentInitial,
 } from '@/soc/components/metrics-explain/builders';
 import { MetricExplain } from '@/soc/components/metrics-explain/MetricExplain';
+import { EventRoutingPanelLazy } from '@/soc/components/EventRoutingPanel.lazy';
 import { TimingExplain } from '@/soc/components/metrics-explain/TimingExplain';
 import {
   AnalyticsWindowPicker,
@@ -895,6 +896,7 @@ function OperationalTab({
         </ChartCard>
       </div>
 
+      <EventRoutingPanelLazy hours={hours} />
       {knowledge}
     </>
   );

@@ -1,0 +1,192 @@
+"""Round 19 EVR (4.3, 4.11, C11, C12, C13): Event activity and what leaves it out.
+
+``is_event_activity`` and ``event_activity_span`` over every mark; no SLA for event activity and the
+clocks starting when it left; aging, SLA, attention and lifecycle intervals leave it out; an analyst
+outcome is never learned from a close made while the case was event activity; legacy outputs are
+byte-identical; the ``origin_role`` aggregate group and the ``event_activity_open`` metric. Pure."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.config import Preferences, SlaPolicy
+from app.constants import CaseStatus, DecisionBy, Disposition, EntityType, SourceSurface, Verdict
+from app.engine.analyst_outcomes import analyst_confirmed_outcome
+from app.engine.events_routing import (
+    EVENTS_SHARE_REASON_DAILY,
+    NO_SIGNAL_REASON,
+    closed_as_event_activity,
+    event_activity_span,
+    is_event_activity,
+)
+from app.engine.metrics import aging, lifecycle_samples, sla_case_reading, sla_metrics
+from app.engine.shift_report import sla_aging
+from app.engine.sla_reading import case_sla_reading, sla_not_tracked
+from app.models import Case, Entity, StatusHistoryEntry
+
+NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+
+
+def _iso(minutes_ago: float) -> str:
+    return (NOW - timedelta(minutes=minutes_ago)).isoformat()
+
+
+def _activity(case_id: str = "c1", **kw) -> Case:
+    base = dict(
+        case_id=case_id, cluster_signature=f"sig-{case_id}", source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value="10.0.0.1"), status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, created_at=_iso(600),
+        priority_level="P2",
+        history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"}],
+    )
+    base.update(kw)
+    return Case(**base)
+
+
+def _sla() -> SlaPolicy:
+    from app.config import SlaTarget
+
+    return SlaPolicy(enabled=True, targets={"P2": SlaTarget(response_minutes=60, resolve_minutes=240)})
+
+
+def test_is_event_activity_rules() -> None:
+    assert is_event_activity(_activity())
+    assert not is_event_activity(_activity(origin_role=None))
+    assert not is_event_activity(_activity(origin_role="mixed"))
+    assert not is_event_activity(_activity(verdict=Verdict.NEEDS_HUMAN))
+    assert not is_event_activity(_activity(decision_by=DecisionBy.ANALYST))
+    assert not is_event_activity(_activity(assignee="alice"))
+    assert is_event_activity(_activity(assignee="  "))
+    assert not is_event_activity(_activity(awaiting_reason=""))
+    assert not is_event_activity(_activity(awaiting_reason=EVENTS_SHARE_REASON_DAILY))  # C02
+    assert not is_event_activity(_activity(status=CaseStatus.CLOSED))
+
+
+def test_event_activity_span_over_every_mark() -> None:
+    assert event_activity_span(_activity()) == (_iso(600), None, None)
+    assert event_activity_span(_activity(history=[])) == (None, None, None)
+    routed = _activity(history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"},
+                                {"ts": _iso(300), "event": "event_activity", "state": "left"}])
+    assert event_activity_span(routed)[1:] == (_iso(300), "routing")
+    assigned = _activity(history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"},
+                                  {"ts": _iso(200), "event": "assigned", "assignee": "a"}])
+    assert event_activity_span(assigned)[2] == "person"
+    run = _activity(history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"},
+                             {"ts": _iso(100), "event": "decision"}])
+    assert event_activity_span(run)[2] == "run"
+    acked = _activity(acknowledged_at=NOW - timedelta(minutes=50))
+    assert event_activity_span(acked)[2] == "person"
+    closed = _activity(
+        status=CaseStatus.CLOSED,
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(30))],
+        history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(30), "event": "analyst_action", "action": "close"}],
+    )
+    assert event_activity_span(closed)[1:] == (_iso(30), "close")
+    assert closed_as_event_activity(closed)
+    # The earliest mark wins: assigned before the close reads ``person``.
+    worked = _activity(
+        status=CaseStatus.CLOSED,
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(30))],
+        history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(200), "event": "assigned", "assignee": "bob"}],
+    )
+    assert event_activity_span(worked)[2] == "person" and not closed_as_event_activity(worked)
+
+
+def test_no_sla_for_event_activity_and_clocks_start_when_it_left() -> None:
+    prefs = Preferences(sla=_sla())
+    case = _activity()
+    assert case_sla_reading(case, prefs, now=NOW) is None
+    assert sla_not_tracked(case) == "event_activity"
+    # A person assigned it 30 minutes ago: it left Event activity and its clocks start then.
+    left = _activity(assignee="alice", history=[
+        {"ts": _iso(600), "event": "event_activity", "state": "entered"},
+        {"ts": _iso(30), "event": "assigned", "assignee": "alice"},
+    ])
+    assert sla_not_tracked(left) is None
+    reading = sla_case_reading(left, prefs.sla.targets["P2"], None, now=NOW)
+    assert reading.start == NOW - timedelta(minutes=30)
+    assert reading.start_source == "event_activity_left"
+    assert reading.response.state == "ok"  # 30 of 60 minutes, not 600
+    assert case_sla_reading(left, prefs, now=NOW)["state"] == "ok"
+    # X11: the triage reading names what started the clock, so the Explain does not say "opened".
+    assert case_sla_reading(left, prefs, now=NOW)["start_source"] == "event_activity_left"
+    legacy = _activity(origin_role=None)
+    assert sla_not_tracked(legacy) is None and case_sla_reading(legacy, prefs, now=NOW) is not None
+
+
+def test_aging_sla_attention_and_intervals_leave_event_activity_out() -> None:
+    prefs = Preferences(sla=_sla())
+    active = _activity("a2", origin_role="alert", awaiting_reason="")
+    cases = [_activity("a1"), active]
+    report = aging(cases, now=NOW)
+    assert report["queue_depth"] == 1 and report["event_activity_excluded"] == 1
+    sla = sla_metrics(cases, prefs.sla, now=NOW, prefs=prefs)
+    assert sla["evaluated"] == 1 and sla["event_activity_excluded"] == 1
+    standup = sla_aging(cases, prefs.sla, now=NOW, prefs=prefs)
+    assert standup["totals"]["open"] == 1 and standup["event_activity_excluded"] == 1
+    bulk_closed = _activity(
+        "a3", status=CaseStatus.CLOSED, disposition=Disposition.FALSE_POSITIVE,
+        decision_by=DecisionBy.ANALYST, acknowledged_at=NOW - timedelta(minutes=10),
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(10))],
+        history=[{"ts": _iso(600), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(10), "event": "analyst_action", "action": "close", "disposition_declared": True,
+                  "classified_disposition": "false_positive"}],
+    )
+    samples = lifecycle_samples([bulk_closed])
+    assert samples["mtta"] == [] and samples["mttr"] == [] and samples["dwell"] == []
+    assert sla_metrics([bulk_closed], prefs.sla, now=NOW, prefs=prefs)["event_activity_excluded"] == 1
+
+
+def test_legacy_outputs_are_byte_identical() -> None:
+    """A case without an event origin is never left out, and no new key appears."""
+    prefs = Preferences(sla=_sla())
+    legacy = [_activity("l1", origin_role=None), _activity("l2", origin_role="alert")]
+    assert "event_activity_excluded" not in aging(legacy, now=NOW)
+    assert "event_activity_excluded" not in sla_metrics(legacy, prefs.sla, now=NOW, prefs=prefs)
+    assert "event_activity_excluded" not in sla_aging(legacy, prefs.sla, now=NOW, prefs=prefs)
+    assert aging(legacy, now=NOW)["queue_depth"] == 2
+
+
+def test_no_outcome_is_learned_from_a_close_made_while_it_was_event_activity() -> None:
+    closed = Case(
+        case_id="c", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value="10.0.0.1"), status=CaseStatus.CLOSED,
+        origin_role="event", decision_by=DecisionBy.ANALYST, disposition=Disposition.FALSE_POSITIVE,
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(5))],
+        history=[{"ts": _iso(60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                  "disposition_declared": True, "classified_disposition": "false_positive"}],
+    )
+    assert closed_as_event_activity(closed)
+    assert analyst_confirmed_outcome(closed) == (None, None)
+    worked = closed.model_copy(deep=True)
+    worked.origin_role = None
+    assert analyst_confirmed_outcome(worked)[0] == "false_positive"
+
+
+@pytest.mark.asyncio
+async def test_case_aggregate_origin_group_and_event_activity_metric() -> None:
+    from app.engine.case_aggregate import CaseAggregateSpec, aggregate_cases
+    from app.engine.time_windows import resolve_window
+    from app.es.fake import InMemoryESClient
+    from app.stores.cases import CaseStore
+
+    store = CaseStore(InMemoryESClient())
+    for case in (_activity("x1"), _activity("x2", assignee="alice"), _activity("x3", origin_role="alert"),
+                 _activity("x4", origin_role=None)):
+        case.created_at = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        await store.save(case)
+    spec = CaseAggregateSpec(window=resolve_window("all"), group_by=("origin_role",),
+                             metrics=("count", "event_activity_open"))
+    result = await aggregate_cases(store, spec)
+    rows = {row["key"]["origin_role"]: row["metrics"] for row in result.groups}
+    assert rows["event"]["count"] == 2 and rows["alert"]["count"] == 1 and rows["unknown"]["count"] == 1
+    assert rows["event"]["event_activity_open"] == 1 and rows["alert"]["event_activity_open"] == 0
+    assert result.totals["event_activity_open"] == 1
+    filtered = await aggregate_cases(store, CaseAggregateSpec(
+        window=resolve_window("all"), filters={"origin_role": "event"}))
+    assert filtered.total == 2

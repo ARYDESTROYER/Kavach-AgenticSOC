@@ -89,6 +89,8 @@ AGGREGATE_TOOL_TIMEOUT_S = 600
 GROUP_FIELDS: tuple[str, ...] = (
     "verdict", "status", "status_group", "severity", "priority", "rule", "assignee", "source",
     "surface", "disposition", "mitre_tactic", "mitre_technique", "decided_by", "closed_by",
+    # Round 19 (EVR): the case's origin role (alert, event, mixed or unknown).
+    "origin_role",
 )
 BUCKETS: tuple[str, ...] = ("hour", "day", "week", "month", "quarter", "year")
 METRICS: tuple[str, ...] = (
@@ -98,6 +100,8 @@ METRICS: tuple[str, ...] = (
     # ``engine.case_aggregate.CASE_METRICS`` the dashboards' breakdown endpoint reads, so
     # chat and the dashboards agree on every number.
     "verdicted", "verdict_tp", "verdict_fp", "verdict_needs_human", "analyst_tp", "analyst_ungraded",
+    # Round 19 (EVR): open Event activity (the same ``CASE_METRICS``).
+    "event_activity_open",
 )
 MAX_GROUP_BY = 2
 MAX_METRICS = 6
@@ -117,6 +121,8 @@ _GROUP_ALIASES = {
     "source_name": "source", "source_id": "source", "data_source": "source", "source_surface": "surface",
     "state": "status", "lifecycle": "status", "open_closed": "status_group", "outcome": "disposition",
     "classification": "disposition", "band": "severity",
+    # Round 19 (EVR): "origin" groups by the case's origin role.
+    "origin": "origin_role", "origin_roles": "origin_role",
 }
 # A grouping by creation time is a bucket, not a field.
 _BUCKET_ALIASES = {
@@ -149,6 +155,7 @@ _METRIC_LABELS = {
     "verdicted": "With an AI verdict", "verdict_tp": "AI verdict: true positive",
     "verdict_fp": "AI verdict: false positive", "verdict_needs_human": "AI verdict: needs human",
     "analyst_tp": "Confirmed true positives", "analyst_ungraded": "Not graded by an analyst",
+    "event_activity_open": "Open event activity",
 }
 # ``open_now`` is a STOCK in totals and in un-bucketed rows (every matching case open
 # now, whenever it was created, not limited to the window) and a cohort figure in a
@@ -169,6 +176,7 @@ _METRIC_UNITS = {
     "mttd_p50": "minutes", "mttd_p90": "minutes",
     "verdicted": "count", "verdict_tp": "count", "verdict_fp": "count",
     "verdict_needs_human": "count", "analyst_tp": "count", "analyst_ungraded": "count",
+    "event_activity_open": "count",
 }
 _GOOD = {"fp_rate": "down", "mtta_p50": "down", "mtta_p90": "down", "mttr_p50": "down",
          "mttr_p90": "down", "mttd_p50": "down", "mttd_p90": "down", "open_now": "down",
@@ -180,12 +188,14 @@ _GROUP_TITLES = {
     "disposition": "Cases by disposition", "mitre_tactic": "Cases by ATT&CK tactic",
     "mitre_technique": "Cases by ATT&CK technique", "decided_by": "Cases by decision maker",
     "closed_by": "Cases by who closed them",
+    "origin_role": "Cases by origin",
 }
 _GROUP_DIMENSIONS = {
     "verdict": "Verdict", "status": "Status", "status_group": "Open or closed", "severity": "Severity",
     "priority": "Priority", "rule": "Rule", "assignee": "Assignee", "source": "Source",
     "surface": "Surface", "disposition": "Disposition", "mitre_tactic": "Tactic",
     "mitre_technique": "Technique", "decided_by": "Decided by", "closed_by": "Closed by",
+    "origin_role": "Origin",
 }
 _BUCKET_TITLES = {
     "hour": "Cases by hour", "day": "Cases by day", "week": "Cases by week",
@@ -911,7 +921,8 @@ class CaseStatsTool(ChatTool):
     timeout_s: ClassVar[float] = AGGREGATE_TOOL_TIMEOUT_S
     signature: ClassVar[str] = (
         "case_stats(group_by?=[<=2 of verdict|status|status_group|severity|priority|rule|assignee|source|"
-        "surface|disposition|mitre_tactic|mitre_technique|decided_by|closed_by], bucket?=hour|day|week|month|"
+        "surface|disposition|mitre_tactic|mitre_technique|decided_by|closed_by|origin_role], "
+        "bucket?=hour|day|week|month|"
         "quarter|year|auto (creation time), metrics?=[count] (<=6 of count,fp_rate,tp_rate,auto_closed,"
         "human_closed,analyst_fp,mtta_p50,mttr_p50,mttd_p50,..._p90,mean_risk,open_now), top_n?<=50, window?, "
         "compare?, and the search_cases filters) -- EXACT counts, breakdowns, trends and rates over every case"

@@ -71,7 +71,7 @@ function FlowNode({
           <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <span className="block text-xs font-medium text-muted-foreground">
             {eyebrow}
           </span>
           <span className="mt-1 block truncate text-sm font-semibold text-foreground" title={title}>
@@ -162,7 +162,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
         <div className="grid min-w-[1180px] grid-cols-[minmax(245px,1.05fr)_40px_minmax(285px,1.2fr)_40px_minmax(230px,1fr)_40px_minmax(230px,0.95fr)] items-center gap-2">
           <FlowNode
             icon={Bell}
-            eyebrow="Redacted alert inputs"
+            eyebrow="Redacted record inputs"
             title={`${inputCount || observed} persisted signal${(inputCount || observed) === 1 ? '' : 's'}`}
             summary={
               sources.length
@@ -276,7 +276,7 @@ export function NoiseLineageView({ data, loading, error, onRetry }: NoiseLineage
             Inspectable case lineages
           </h3>
           <p className="mt-1 max-w-4xl text-xs leading-relaxed text-muted-foreground">
-            Newest selected-window paths from persisted redacted alerts through the deterministic cluster and opened case to its current or terminal outcome.
+            Newest selected-window paths from persisted redacted records through the deterministic cluster and opened case to its current or terminal outcome.
           </p>
         </div>
         {meta ? (
@@ -289,7 +289,7 @@ export function NoiseLineageView({ data, loading, error, onRetry }: NoiseLineage
       {loading ? (
         <LoadingState
           label="Loading case lineages"
-          description="Tracing persisted alert inputs through clustering and case outcomes."
+          description="Tracing persisted record inputs through clustering and case outcomes."
           layout="panel"
           shape="rows"
           shapeRows={3}
@@ -307,7 +307,7 @@ export function NoiseLineageView({ data, loading, error, onRetry }: NoiseLineage
           compact
           icon={GitMerge}
           title="No case-forming lineages in this window"
-          description="Ingested alerts remain represented by the aggregate counters above."
+          description="Ingested records remain represented by the aggregate counters above."
         />
       ) : null}
       {!loading && !error && rows.length ? (
