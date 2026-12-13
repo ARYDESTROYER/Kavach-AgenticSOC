@@ -599,7 +599,8 @@ queue.
 ### Some open case lists and figures still count open Event activity
 
 Every open-case count that stands for open work leaves open Event activity out, as the Case
-Manager's **Active** scope does. A few lists and figures still count it:
+Manager's **Active** scope does, and a case list with the open filter never lists or counts
+it. A few lists and figures still count it:
 
 - A chat breakdown by open and closed cases counts open Event activity in the open row, and
   a chat case search without the open filter counts it in its **Still open** figure (every

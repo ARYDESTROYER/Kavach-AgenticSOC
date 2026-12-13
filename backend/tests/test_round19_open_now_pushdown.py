@@ -286,3 +286,32 @@ async def test_search_cases_open_filter_lists_and_counts_the_active_scope(backen
     assert plain.observation["count"] == len(cases)
     assert plain.observation["open"] == sum(1 for c in cases if c.status.value in _ACTIVE) > truth
     assert plain.observation["open_note"] == SEARCH_OPEN_SPLIT_NOTE
+
+
+@pytest.mark.parametrize("backend", ["es", "sql", "third_party"])
+async def test_search_cases_open_filter_leaves_the_newest_event_activity_out_of_the_rows(backend) -> None:
+    """The listing itself leaves open Event activity out, not only the counts: here the
+    newest open cases are all open Event activity, so a listing that did not push
+    ``activity=exclude`` down (or filter it in memory) would return them first."""
+    from app.agents.chat_tools.cases import SearchCasesTool
+
+    cases = []
+    for i in range(6):  # the newest six: open Event activity
+        cases.append(_case(
+            f"ea{i}", status=CaseStatus.OPEN, origin_role="event", awaiting_reason=NO_SIGNAL_REASON,
+            created_at=(NOW - timedelta(minutes=i + 1)).isoformat(),
+        ))
+    for i in range(4):  # older open work in the Active scope
+        cases.append(_case(
+            f"ac{i}", status=CaseStatus.OPEN, origin_role="alert",
+            created_at=(NOW - timedelta(hours=i + 2)).isoformat(),
+        ))
+    assert sum(1 for c in cases if is_event_activity(c)) == 6
+    store = await _store_for(backend, cases)
+    ctx = make_ctx(cases=store)
+
+    listed = await SearchCasesTool().run(ctx, status_group="open", limit=5)
+    assert listed.ok, listed.error
+    rows = listed.artifacts[0].data["items"]
+    assert sorted(row["case_id"] for row in rows) == ["ac0", "ac1", "ac2", "ac3"]
+    assert listed.observation["count"] == 4
