@@ -12,8 +12,14 @@ const SOURCES = [
   ['components', 'NavSidebar.tsx'],
   ['pages', 'Login.tsx'],
   ['pages', 'Roles.tsx'],
-  ['pages', 'Sources.tsx'],
 ];
+
+/**
+ * Pages with no viewport-sized surface of their own, which still never size anything to a
+ * fixed screen height. Sources lost its editor dialog (its `max-h-[90dvh]`) in Round 19: a
+ * source opens as its own page and Add source is a task sheet, both sized by the shell.
+ */
+const NO_VIEWPORT_SURFACE = [['pages', 'Sources.tsx']];
 
 describe('dynamic viewport shell contract', () => {
   it.each(SOURCES)('%s avoids fixed screen/100vh sizing', (...segments) => {
@@ -26,6 +32,12 @@ describe('dynamic viewport shell contract', () => {
     }
 
     expect(source).toContain('dvh');
+    expect(source).not.toMatch(/\b(?:h|min-h|max-h)-screen\b/);
+    expect(source).not.toContain('100vh');
+  });
+
+  it.each(NO_VIEWPORT_SURFACE)('%s uses no fixed screen/100vh sizing', (...segments) => {
+    const source = readFileSync(path.resolve(__dirname, '..', ...segments), 'utf8');
     expect(source).not.toMatch(/\b(?:h|min-h|max-h)-screen\b/);
     expect(source).not.toContain('100vh');
   });
