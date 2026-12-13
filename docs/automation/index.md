@@ -33,15 +33,70 @@ checklist and never decides a case.
 
 ## Admission, spend, and caps
 
-Alert-role feeds enter investigation without the event-feed risk gate. Event-role
-clusters are still recorded, correlated, and risk-scored; the balanced default sends
-clusters at risk 70 or higher to investigation. A per-source tick admits at most 25
-automatic investigations and drains cap-deferred candidates on later ticks.
+Alert-role feeds enter investigation without a routing gate. Every other record is
+still recorded, correlated, and risk-scored, and how its cluster reaches an
+investigation depends on whether its feed declares a role:
+
+- a feed declared as **Events** sends a cluster to an investigation only when a
+  signal fires (see [Event routing](#event-routing)). A cluster no signal sent waits
+  as **Event activity**: open, visible in Case Manager, never dropped, and outside the
+  response clock until a person picks it up;
+- a feed that declares no role keeps the routing score gate: the balanced default
+  sends clusters at a routing score of 70 or higher, as before version 0.2.1.
+
+A per-source tick admits at most 25 automatic investigations and drains cap-deferred
+candidates on later ticks, the strongest signal first.
 
 The default budget is enabled at USD 10 per day, warns at 80%, and blocks a new
 provider call at the ceiling. A blocked call routes to `NEEDS_HUMAN`; it is not
 dropped or closed. Calls already in flight are not an atomic spend reservation, so
 provider-side budgets remain necessary.
+
+Investigations of event clusters also stop once the day's AI spend, chat excluded,
+reaches 60% of the daily budget (the **events share**, set on the Budget card of the
+Models page), so alerts keep the rest. Alert spend counts toward it, and it applies
+when the budget only warns, too. An event cluster held this way waits in Active as
+"Waiting for budget room" and drains when the share frees: the next UTC day, a higher
+budget, or older spend leaving the 30-day window. One audit row per UTC day records
+the stop, without amounts.
+
+## Event routing
+
+**Settings → Advanced → Event routing** chooses how clusters from feeds declared as
+Events reach a paid investigation. Alert feeds, and feeds that do not declare a role,
+are not affected.
+
+- **On a signal** (the default). One of these must fire:
+    - a rule on the auto-forward allowlist;
+    - a detection rule mapped to ATT&CK, or a bundled ModSecurity detection;
+    - a high or critical event, banded on the source's own severity scale;
+    - a known bad address in the reputation cache (read only, never a new provider
+      call);
+    - a baseline anomaly for the hour of the week, once that hour's baseline has
+      learnt (about three weeks of observations); or
+    - a critical asset that is busy and shows a sign beyond volume: an event at medium
+      or above, or three or more rules. After an asset-signal investigation the same
+      cluster waits 24 hours unless another signal fires.
+
+    Volume alone never starts an investigation.
+- **On the routing score**: the behaviour before version 0.2.1. The score rises with
+  volume, so busy, healthy machines are investigated too.
+
+An upgrade that finds a declared Events feed switches to On a signal and says so in
+Settings until an admin saves the mode. A source whose feeds declare no role keeps
+the routing score, and Settings names it; set each feed's role on its source page to
+use signal routing for its events.
+
+Each routing decision is recorded on the case when it is made. **Why is this
+waiting?** shows that record beside a reading with today's settings. An Event activity
+case keeps its newest 1,000 event references and counts every event it attached. It
+leaves Event activity once it has a verdict, an assignee, or a person's decision, and
+its response clock starts then. From an Event activity case with one rule a person
+can draft a pending suppression proposal (approved in [Approvals](approvals.md)) or
+put the rule on the auto-forward allowlist.
+
+Routing never changes how a case is scored or decided: the close or escalate decision
+stays with the deterministic case manager.
 
 ## The decision boundary
 
