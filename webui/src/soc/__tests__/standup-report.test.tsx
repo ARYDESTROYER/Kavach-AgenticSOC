@@ -255,6 +255,17 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     expect(onNavigate).toHaveBeenCalledWith('case_manager', { caseId: 'case-aaa' });
   });
 
+  it('reads each queued case status and severity in the one row grammar (Round 19)', async () => {
+    render(<Standup onNavigate={vi.fn()} />);
+    const queue = await screen.findByRole('list', { name: 'Attention queue' });
+    const rows = within(queue).getAllByRole('listitem');
+    // UIX SPEC 5.4: CaseStatus (glyph and word) and SeverityWord, no tinted chips.
+    expect(rows[0].querySelector('[data-case-status="needs_human"]')).not.toBeNull();
+    expect(rows[1].querySelector('[data-case-status="escalated"]')).toHaveTextContent('Escalated');
+    expect(rows[0].querySelector('[data-severity="critical"]')).toHaveTextContent('Critical');
+    expect(rows[1].querySelector('[data-severity="high"]')).toHaveTextContent('High');
+  });
+
   it('shows the first eight queued cases and the rest behind Show all', async () => {
     const attention = Array.from({ length: 11 }, (_, i) => queueRow(i + 1));
     fetchReportMock.mockResolvedValue({ ...REPORT, attention_queue: attention });

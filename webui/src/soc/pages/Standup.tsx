@@ -47,7 +47,8 @@ import { KpiStrip } from '@/soc/components/KpiStrip';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
 import { followLink } from '@/soc/components/nav-shared';
-import { RiskBadge, SeverityBadge, StatusBadge } from '@/soc/components/badges';
+import { CaseStatus, RiskBadge } from '@/soc/components/badges';
+import { SeverityWord } from '@/soc/components/SeverityWord';
 import { ProvenanceTag, severityProvenance } from '@/soc/components/ProvenanceTag';
 import { Can } from '@/soc/components/Can';
 import { isSafeCaseId } from '@/soc/case-result-route';
@@ -701,14 +702,15 @@ function AttentionRowItem({
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:w-full max-sm:pl-9">
         {row.severity_band ? (
           <span className="inline-flex items-center gap-1">
-            <SeverityBadge severity={row.severity_band} />
+            <SeverityWord severity={row.severity_band} />
             {/* Severity provenance flips per row, so the tag lives beside the badge: the
                 queue never shows a band derived from the risk score as if it were the
                 source's own severity, next to that very risk badge. */}
             <ProvenanceTag kind={severityProvenance(row.severity_source)} variant="icon" />
           </span>
         ) : null}
-        <StatusBadge status={row.status} />
+        {/* Round 19 (UIX SPEC 5.4): the one case status grammar, a glyph and the word. */}
+        <CaseStatus status={row.status} />
         {/* The risk chip opens the case's own risk calculation (the recorded inputs when
             the server sends the breakdown, else today's reconstruction on first open). */}
         <RiskExplain caseId={row.case_id} score={row.risk_score} breakdown={row.risk_breakdown ?? null}>

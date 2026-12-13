@@ -151,6 +151,13 @@ export const PANEL_SEPARATION = 1.08;
  */
 export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
 /**
+ * Round 19 (UIX SPEC 5.3, D43): `SeverityWord`, the one severity grammar in a table row,
+ * draws the band word in its `-text` token with no fill. Inside a panel those tokens are
+ * re-pointed (`--critical-text` becomes `--panel-critical-text`), so each word is measured
+ * on the panel's hovered row and on its selected wash (bar 4, AA text).
+ */
+export const SEVERITY_WORD_AXES = ['critical', 'high', 'medium', 'low', 'info'];
+/**
  * Round 18: every fill the case Summary's graphics use as a cue on the panel, each at 3:1
  * (WCAG 1.4.11): the confidence and a home tactic (`--primary`), a runbook step done and a
  * met clock (`--success`), a missed due time, the overdue stretch and critical event ticks
@@ -342,6 +349,12 @@ export function checkContrast() {
           wash,
         );
       }
+    }
+    // Round 19: the severity word on a hovered row and on the selected wash (bar 4).
+    for (const axis of SEVERITY_WORD_AXES) {
+      const word = resolveTokenRgb(`--panel-${axis}-text`, map);
+      push(results, theme, `panel-${axis}-text (severity word) on panel-hover`, 'severity-word', AA_TEXT, word, panelHover);
+      push(results, theme, `panel-${axis}-text (severity word) on panel-accent`, 'severity-word', AA_TEXT, word, panelAccent);
     }
     // Round 17: the provenance icon tags on the case Summary's panels (bar 4, 3:1).
     for (const t of PANEL_ICON_AXES) {
