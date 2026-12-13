@@ -44,9 +44,10 @@ History is reconstructed from `git log`.
   minutes (new audit target type `logs`); nothing reaches a model. See
   [Logs and search](docs/analyst/logs-search.md).
 
-- **One event table and one event sheet** (Round 19, EVT). `EventTable` and `EventSheet`
-  (`webui/src/soc/components/logs/`) draw events everywhere: Logs, a source's Events tab,
-  case Evidence and the chat answers. The table has a column registry and a **Columns** menu
+- **One event table and one event sheet** (Round 19, EVT). `EventTable`
+  (`webui/src/soc/components/logs/`) draws the events of Logs and of case Evidence, and
+  `EventSheet` opens an event from Logs, case Evidence, a source's Events tab and the chat
+  answers. The table has a column registry and a **Columns** menu
   that follows you to other devices, day rows, fixed-height rows windowed above 400 rows,
   one tab stop with roving keys, and a level badge (`LogLevelBadge`, drawn with
   `SeverityWord`). The sheet reads an event as a table of fields or as JSON, filters from any

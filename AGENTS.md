@@ -2018,8 +2018,8 @@ a retelling — do not re-derive round detail from here.
   one query language (`connectors/filter_grammar.py`, ROADMAP HUNT-04) compiled to the Query
   DSL with bound values and to a linear-time Python match, seven `/api/logs/explore` routes
   (`api/routes_logs_explore.py`, `engine/log_explore.py`, coalesced `logs.searched` rows),
-  one `EventTable` and one `EventSheet` for Logs, a source's Events tab, case Evidence and
-  chat, Surrounding events, Live, the field sidebar, the entity band, autocomplete, keys and a
+  one `EventTable` (Logs and case Evidence) and one `EventSheet` (those, a source's Events tab
+  and chat), Surrounding events, Live, the field sidebar, the entity band, autocomplete, keys and a
   phone list, and a Demo corpus of about 5,000 ECS documents over 14 days
   (`engine/demo_event_logs.py`). **Sources** (SRC): the operator asked for a detailed source
   page and a Test connection that tests everything and shows what it sees. Each source has a

@@ -20,9 +20,9 @@
   `budget.events_share` (0.6) stops event investigations at that share of the AI budget.
   **EVT**, the Logs explorer: one query language (`connectors/filter_grammar.py`, ROADMAP
   HUNT-04), seven routes under `/api/logs/explore` (`api/routes_logs_explore.py`,
-  `engine/log_explore.py`), one `EventTable` and one `EventSheet`
-  (`webui/src/soc/components/logs/`) for Logs, a source's Events tab, case Evidence and chat,
-  and a Demo corpus of about 5,000 ECS documents (`engine/demo_event_logs.py`). **SRC**,
+  `engine/log_explore.py`), one `EventTable` for Logs and case Evidence and one `EventSheet`
+  that also opens events from a source's Events tab and chat
+  (`webui/src/soc/components/logs/`), and a Demo corpus of about 5,000 ECS documents (`engine/demo_event_logs.py`). **SRC**,
   sources: a lazy page per source (`webui/src/soc/sources/**`), a 21-check Test connection in
   five groups and receiver checks (`engine/source_test.py`, `api/routes_source_test.py`, the
   KV namespace `source_tests`), `GET /api/sources/{id}/insights`
