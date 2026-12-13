@@ -4,7 +4,7 @@
       "calls": [
         {
           "body": null,
-          "duration_ms": 5,
+          "duration_ms": 10,
           "method": "GET",
           "path": "/logs-demo-ecs-*/_field_caps?fields=@timestamp,host.name,host.name.keyword,event.module,event.module.keyword,rule.name,rule.name.keyword,event.severity,event.severity.keyword,event.ingested,event.kind&include_unmapped=true",
           "status": 200,
@@ -47,8 +47,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1796527250367,
-                          "lte": 1797132050367
+                          "gte": 1796527336539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -125,8 +125,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1797045650367,
-                          "lte": 1797132050367
+                          "gte": 1797045736539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -143,21 +143,21 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 9,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "feeds": [
           {
             "age_seconds": 5012,
             "feed_id": "",
-            "newest": "2026-12-13T01:57:17.531000+00:00",
-            "oldest": "2026-12-06T03:38:29.774000+00:00"
+            "newest": "2026-12-13T01:58:43.806000+00:00",
+            "oldest": "2026-12-06T03:39:56.049000+00:00"
           }
         ]
       },
@@ -171,7 +171,7 @@
     },
     {
       "calls": [],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {},
       "fixes": [],
       "group": "data",
@@ -220,8 +220,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1796527250367,
-                          "lte": 1797132050367
+                          "gte": 1796527336539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -298,8 +298,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1797045650367,
-                          "lte": 1797132050367
+                          "gte": 1797045736539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -316,14 +316,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 9,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "drain_per_hour_offset": 1200000,
         "drain_per_hour_pit": 3840000,
@@ -355,8 +355,8 @@
           0,
           0,
           0,
-          2,
-          3,
+          1,
+          4,
           1,
           1,
           1,
@@ -368,15 +368,15 @@
           1,
           1,
           4,
-          1,
-          2,
+          0,
+          3,
           1,
           0,
           2,
           0,
           1,
-          1,
-          2,
+          0,
+          3,
           2,
           1,
           0,
@@ -389,8 +389,8 @@
           0,
           0,
           0,
-          2,
-          4,
+          1,
+          5,
           0,
           0,
           3,
@@ -418,8 +418,8 @@
           0,
           1,
           0,
-          1,
-          1,
+          0,
+          2,
           2,
           0,
           1,
@@ -455,8 +455,8 @@
           16,
           0,
           0,
-          2,
-          2,
+          1,
+          3,
           1,
           3,
           0,
@@ -563,8 +563,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1796527250367,
-                          "lte": 1797132050367
+                          "gte": 1796527336539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -641,8 +641,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1797045650367,
-                          "lte": 1797132050367
+                          "gte": 1797045736539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -659,14 +659,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 9,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "feeds": [
           {
@@ -742,8 +742,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1796527250367,
-                          "lte": 1797132050367
+                          "gte": 1796527336539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -820,8 +820,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1797045650367,
-                          "lte": 1797132050367
+                          "gte": 1797045736539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -838,14 +838,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 9,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "feeds": [
           {
@@ -875,8 +875,8 @@
                     "range": {
                       "@timestamp": {
                         "format": "epoch_millis",
-                        "gte": 1797045650367,
-                        "lte": 1797132050367
+                        "gte": 1797045736539,
+                        "lte": 1797132136539
                       }
                     }
                   }
@@ -894,14 +894,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 0,
+          "duration_ms": 6,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "feeds": 1,
         "samples": [
@@ -911,7 +911,7 @@
               {
                 "family": "date",
                 "path": "@timestamp",
-                "value": "2026-12-13T01:57:17.531000+00:00"
+                "value": "2026-12-13T01:58:43.806000+00:00"
               },
               {
                 "family": "keyword",
@@ -1026,7 +1026,7 @@
               "severity": null,
               "unmapped_keys": []
             },
-            "raw_json": "{\"@timestamp\": \"2026-12-13T01:57:17.531000+00:00\", \"event\": {\"action\": \"start\", \"category\": [\"process\"], \"kind\": \"event\", \"module\": \"endpoint\", \"outcome\": \"success\", \"severity\": 12.0}, \"host\": {\"hostname\": \"LP-WS-001\", \"ip\": [\"10.20.7.30\"], \"name\": \"LP-WS-001\"}, \"message\": \"python3 started by vpatel on LP-WS-001\", \"process\": {\"name\": \"python3\", \"parent\": {\"name\": \"explorer.exe\"}}, \"related\": {\"hosts\": [\"LP-WS-001\"], \"ip\": [\"10.20.7.30\"], \"user\": [\"vpatel\"]}, \"user\": {\"name\": \"vpatel\"}}",
+            "raw_json": "{\"@timestamp\": \"2026-12-13T01:58:43.806000+00:00\", \"event\": {\"action\": \"start\", \"category\": [\"process\"], \"kind\": \"event\", \"module\": \"endpoint\", \"outcome\": \"success\", \"severity\": 12.0}, \"host\": {\"hostname\": \"LP-WS-001\", \"ip\": [\"10.20.7.30\"], \"name\": \"LP-WS-001\"}, \"message\": \"python3 started by vpatel on LP-WS-001\", \"process\": {\"name\": \"python3\", \"parent\": {\"name\": \"explorer.exe\"}}, \"related\": {\"hosts\": [\"LP-WS-001\"], \"ip\": [\"10.20.7.30\"], \"user\": [\"vpatel\"]}, \"user\": {\"name\": \"vpatel\"}}",
             "raw_truncated": false
           },
           {
@@ -1035,7 +1035,7 @@
               {
                 "family": "date",
                 "path": "@timestamp",
-                "value": "2026-12-12T22:56:00.695000+00:00"
+                "value": "2026-12-12T22:57:26.970000+00:00"
               },
               {
                 "family": "keyword",
@@ -1160,7 +1160,7 @@
               "severity": null,
               "unmapped_keys": []
             },
-            "raw_json": "{\"@timestamp\": \"2026-12-12T22:56:00.695000+00:00\", \"destination\": {\"ip\": \"10.20.0.53\", \"port\": 53}, \"dns\": {\"question\": {\"name\": \"cdn.lumenpay.example\", \"type\": \"A\"}}, \"event\": {\"action\": \"dns_query\", \"category\": [\"network\"], \"kind\": \"event\", \"module\": \"dns\", \"outcome\": \"success\", \"severity\": 10.0}, \"host\": {\"hostname\": \"LP-WS-004\", \"ip\": [\"10.20.7.33\"], \"name\": \"LP-WS-004\"}, \"message\": \"DNS query for cdn.lumenpay.example answered\", \"related\": {\"hosts\": [\"LP-WS-004\", \"cdn.lumenpay.example\"], \"ip\": [\"10.20.7.33\", \"10.20.0.53\"]}, \"source\": {\"ip\": \"10.20.7.33\", \"port\": 53134}}",
+            "raw_json": "{\"@timestamp\": \"2026-12-12T22:57:26.970000+00:00\", \"destination\": {\"ip\": \"10.20.0.53\", \"port\": 53}, \"dns\": {\"question\": {\"name\": \"cdn.lumenpay.example\", \"type\": \"A\"}}, \"event\": {\"action\": \"dns_query\", \"category\": [\"network\"], \"kind\": \"event\", \"module\": \"dns\", \"outcome\": \"success\", \"severity\": 10.0}, \"host\": {\"hostname\": \"LP-WS-004\", \"ip\": [\"10.20.7.33\"], \"name\": \"LP-WS-004\"}, \"message\": \"DNS query for cdn.lumenpay.example answered\", \"related\": {\"hosts\": [\"LP-WS-004\", \"cdn.lumenpay.example\"], \"ip\": [\"10.20.7.33\", \"10.20.0.53\"]}, \"source\": {\"ip\": \"10.20.7.33\", \"port\": 53134}}",
             "raw_truncated": false
           },
           {
@@ -1169,7 +1169,7 @@
               {
                 "family": "date",
                 "path": "@timestamp",
-                "value": "2026-12-12T22:44:02.735000+00:00"
+                "value": "2026-12-12T22:45:29.010000+00:00"
               },
               {
                 "family": "keyword",
@@ -1284,7 +1284,7 @@
               "severity": null,
               "unmapped_keys": []
             },
-            "raw_json": "{\"@timestamp\": \"2026-12-12T22:44:02.735000+00:00\", \"event\": {\"action\": \"start\", \"category\": [\"process\"], \"kind\": \"event\", \"module\": \"endpoint\", \"outcome\": \"success\", \"severity\": 12.0}, \"host\": {\"hostname\": \"LP-WS-002\", \"ip\": [\"10.20.7.31\"], \"name\": \"LP-WS-002\"}, \"message\": \"python3 started by njoshi on LP-WS-002\", \"process\": {\"name\": \"python3\", \"parent\": {\"name\": \"explorer.exe\"}}, \"related\": {\"hosts\": [\"LP-WS-002\"], \"ip\": [\"10.20.7.31\"], \"user\": [\"njoshi\"]}, \"user\": {\"name\": \"njoshi\"}}",
+            "raw_json": "{\"@timestamp\": \"2026-12-12T22:45:29.010000+00:00\", \"event\": {\"action\": \"start\", \"category\": [\"process\"], \"kind\": \"event\", \"module\": \"endpoint\", \"outcome\": \"success\", \"severity\": 12.0}, \"host\": {\"hostname\": \"LP-WS-002\", \"ip\": [\"10.20.7.31\"], \"name\": \"LP-WS-002\"}, \"message\": \"python3 started by njoshi on LP-WS-002\", \"process\": {\"name\": \"python3\", \"parent\": {\"name\": \"explorer.exe\"}}, \"related\": {\"hosts\": [\"LP-WS-002\"], \"ip\": [\"10.20.7.31\"], \"user\": [\"njoshi\"]}, \"user\": {\"name\": \"njoshi\"}}",
             "raw_truncated": false
           },
           {
@@ -1293,7 +1293,7 @@
               {
                 "family": "date",
                 "path": "@timestamp",
-                "value": "2026-12-12T22:06:36.037000+00:00"
+                "value": "2026-12-12T22:08:02.312000+00:00"
               },
               {
                 "family": "keyword",
@@ -1447,7 +1447,7 @@
               "severity": null,
               "unmapped_keys": []
             },
-            "raw_json": "{\"@timestamp\": \"2026-12-12T22:06:36.037000+00:00\", \"client\": {\"ip\": \"10.20.1.24\"}, \"destination\": {\"ip\": \"10.80.0.10\", \"port\": 443}, \"event\": {\"action\": \"request\", \"category\": [\"web\"], \"kind\": \"event\", \"module\": \"nginx\", \"outcome\": \"success\", \"severity\": 15.0}, \"host\": {\"hostname\": \"web-portal\", \"ip\": [\"10.80.0.10\"], \"name\": \"web-portal\"}, \"message\": \"GET /dashboard 200 for dsingh\", \"related\": {\"hosts\": [\"web-portal\"], \"ip\": [\"10.20.1.24\", \"10.80.0.10\"], \"user\": [\"dsingh\"]}, \"server\": {\"ip\": \"10.80.0.10\"}, \"source\": {\"ip\": \"10.20.1.24\", \"port\": 40060}, \"url\": {\"domain\": \"portal.lumenpay.example\", \"path\": \"/dashboard\"}, \"user\": {\"name\": \"dsingh\"}, \"user_agent\": {\"original\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:115.0) Gecko/20100101 Firefox/115.0\"}}",
+            "raw_json": "{\"@timestamp\": \"2026-12-12T22:08:02.312000+00:00\", \"client\": {\"ip\": \"10.20.1.24\"}, \"destination\": {\"ip\": \"10.80.0.10\", \"port\": 443}, \"event\": {\"action\": \"request\", \"category\": [\"web\"], \"kind\": \"event\", \"module\": \"nginx\", \"outcome\": \"success\", \"severity\": 15.0}, \"host\": {\"hostname\": \"web-portal\", \"ip\": [\"10.80.0.10\"], \"name\": \"web-portal\"}, \"message\": \"GET /dashboard 200 for dsingh\", \"related\": {\"hosts\": [\"web-portal\"], \"ip\": [\"10.20.1.24\", \"10.80.0.10\"], \"user\": [\"dsingh\"]}, \"server\": {\"ip\": \"10.80.0.10\"}, \"source\": {\"ip\": \"10.20.1.24\", \"port\": 40060}, \"url\": {\"domain\": \"portal.lumenpay.example\", \"path\": \"/dashboard\"}, \"user\": {\"name\": \"dsingh\"}, \"user_agent\": {\"original\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:115.0) Gecko/20100101 Firefox/115.0\"}}",
             "raw_truncated": false
           },
           {
@@ -1456,7 +1456,7 @@
               {
                 "family": "date",
                 "path": "@timestamp",
-                "value": "2026-12-12T21:27:35.106000+00:00"
+                "value": "2026-12-12T21:29:01.381000+00:00"
               },
               {
                 "family": "keyword",
@@ -1581,7 +1581,7 @@
               "severity": null,
               "unmapped_keys": []
             },
-            "raw_json": "{\"@timestamp\": \"2026-12-12T21:27:35.106000+00:00\", \"destination\": {\"ip\": \"10.20.0.53\", \"port\": 53}, \"dns\": {\"question\": {\"name\": \"login.microsoftonline.com\", \"type\": \"A\"}}, \"event\": {\"action\": \"dns_query\", \"category\": [\"network\"], \"kind\": \"event\", \"module\": \"dns\", \"outcome\": \"success\", \"severity\": 10.0}, \"host\": {\"hostname\": \"LP-WS-002\", \"ip\": [\"10.20.7.31\"], \"name\": \"LP-WS-002\"}, \"message\": \"DNS query for login.microsoftonline.com answered\", \"related\": {\"hosts\": [\"LP-WS-002\", \"login.microsoftonline.com\"], \"ip\": [\"10.20.7.31\", \"10.20.0.53\"]}, \"source\": {\"ip\": \"10.20.7.31\", \"port\": 53066}}",
+            "raw_json": "{\"@timestamp\": \"2026-12-12T21:29:01.381000+00:00\", \"destination\": {\"ip\": \"10.20.0.53\", \"port\": 53}, \"dns\": {\"question\": {\"name\": \"login.microsoftonline.com\", \"type\": \"A\"}}, \"event\": {\"action\": \"dns_query\", \"category\": [\"network\"], \"kind\": \"event\", \"module\": \"dns\", \"outcome\": \"success\", \"severity\": 10.0}, \"host\": {\"hostname\": \"LP-WS-002\", \"ip\": [\"10.20.7.31\"], \"name\": \"LP-WS-002\"}, \"message\": \"DNS query for login.microsoftonline.com answered\", \"related\": {\"hosts\": [\"LP-WS-002\", \"login.microsoftonline.com\"], \"ip\": [\"10.20.7.31\", \"10.20.0.53\"]}, \"source\": {\"ip\": \"10.20.7.31\", \"port\": 53066}}",
             "raw_truncated": false
           }
         ],
@@ -1634,8 +1634,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1796527250367,
-                          "lte": 1797132050367
+                          "gte": 1796527336539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -1712,8 +1712,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1797045650367,
-                          "lte": 1797132050367
+                          "gte": 1797045736539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -1730,14 +1730,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 9,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "at_least": false,
         "field": "host.name",
@@ -1811,8 +1811,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1796527250367,
-                          "lte": 1797132050367
+                          "gte": 1796527336539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -1889,8 +1889,8 @@
                       "range": {
                         "@timestamp": {
                           "format": "epoch_millis",
-                          "gte": 1797045650367,
-                          "lte": 1797132050367
+                          "gte": 1797045736539,
+                          "lte": 1797132136539
                         }
                       }
                     }
@@ -1907,14 +1907,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 9,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 9,
+      "duration_ms": 27,
       "evidence": {
         "feeds": [
           {
@@ -1976,19 +1976,19 @@
   ],
   "demo": true,
   "draft": false,
-  "duration_ms": 10,
+  "duration_ms": 28,
   "endpoint": null,
   "feeds_more": 0,
   "feeds_tested": [
     ""
   ],
-  "finished_at": "2026-12-13T03:20:50.377300+00:00",
+  "finished_at": "2026-12-13T03:22:16.566916+00:00",
   "group": "data",
   "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   "source_id": "demo-elastic",
   "source_name": "Elasticsearch (ECS logs)",
   "source_type": "elasticsearch",
-  "started_at": "2026-12-13T03:20:50.367679+00:00",
+  "started_at": "2026-12-13T03:22:16.539648+00:00",
   "stop": false,
   "stop_reason": null,
   "stored": false,

@@ -25,7 +25,7 @@
       "title": "Reach and TLS"
     },
     {
-      "duration_ms": 0,
+      "duration_ms": 12,
       "group": "identity",
       "id": "C3",
       "metrics": {},
@@ -35,7 +35,7 @@
       "title": "Identity"
     },
     {
-      "duration_ms": 0,
+      "duration_ms": 6,
       "group": "identity",
       "id": "C4",
       "metrics": {},
@@ -45,7 +45,7 @@
       "title": "Privileges"
     },
     {
-      "duration_ms": 0,
+      "duration_ms": 5,
       "group": "identity",
       "id": "C5",
       "metrics": {},
@@ -55,7 +55,7 @@
       "title": "Cluster and version"
     },
     {
-      "duration_ms": 6,
+      "duration_ms": 14,
       "group": "indices",
       "id": "C11",
       "metrics": {
@@ -69,7 +69,7 @@
       "title": "Field capabilities"
     },
     {
-      "duration_ms": 5,
+      "duration_ms": 10,
       "group": "indices",
       "id": "C7",
       "metrics": {
@@ -82,7 +82,7 @@
       "title": "Time field"
     },
     {
-      "duration_ms": 2,
+      "duration_ms": 9,
       "group": "indices",
       "id": "C6",
       "metrics": {},
@@ -92,7 +92,7 @@
       "title": "Index resolution"
     },
     {
-      "duration_ms": 1,
+      "duration_ms": 6,
       "group": "indices",
       "id": "C12",
       "metrics": {
@@ -104,7 +104,7 @@
       "title": "Entity coverage"
     },
     {
-      "duration_ms": 2,
+      "duration_ms": 9,
       "group": "indices",
       "id": "C13",
       "metrics": {},
@@ -114,7 +114,7 @@
       "title": "Mapping coverage"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C8",
       "metrics": {},
@@ -124,7 +124,7 @@
       "title": "Freshness"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C9",
       "metrics": {},
@@ -134,7 +134,7 @@
       "title": "Ingestion lag"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C10",
       "metrics": {
@@ -154,7 +154,7 @@
       "title": "Volume"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C14",
       "metrics": {},
@@ -164,7 +164,7 @@
       "title": "Alerts versus events"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C15",
       "metrics": {},
@@ -174,7 +174,7 @@
       "title": "Scope filters"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C18",
       "metrics": {
@@ -186,7 +186,7 @@
       "title": "Sample events"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C22",
       "metrics": {
@@ -202,7 +202,7 @@
       "title": "Reporting hosts"
     },
     {
-      "duration_ms": 9,
+      "duration_ms": 27,
       "group": "data",
       "id": "C23",
       "metrics": {},
@@ -212,7 +212,7 @@
       "title": "Datasets"
     },
     {
-      "duration_ms": 0,
+      "duration_ms": 6,
       "group": "preview",
       "id": "C16",
       "metrics": {},
@@ -222,7 +222,7 @@
       "title": "Poll preview"
     },
     {
-      "duration_ms": 0,
+      "duration_ms": 11,
       "group": "preview",
       "id": "C17",
       "metrics": {
@@ -244,7 +244,7 @@
       },
       "remediation": null,
       "status": "pass",
-      "summary": "Every call answered within 2 seconds (slowest: field capabilities, 5 ms).",
+      "summary": "Every call answered within 2 seconds (slowest: field capabilities, 13 ms).",
       "title": "Latency"
     }
   ],
@@ -259,12 +259,12 @@
     "warn": 4
   },
   "endpoint": null,
-  "finished_at": "2026-12-13T03:20:50.391763+00:00",
+  "finished_at": "2026-12-13T03:22:16.610669+00:00",
   "last_rerun": null,
   "overall": "warnings",
   "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   "schema_version": 1,
   "source_id": "demo-elastic",
   "source_type": "elasticsearch",
-  "started_at": "2026-12-13T03:20:50.340208+00:00"
+  "started_at": "2026-12-13T03:22:16.423051+00:00"
 }

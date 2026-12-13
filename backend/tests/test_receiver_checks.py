@@ -181,6 +181,8 @@ def test_parse_preview_never_ingests_and_mapping_changes_output() -> None:
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["records"] == 1 and body["events"][0]["ocsf"]["user"] == "bob"
+        filled = body["events"][0]["filled"]
+        assert len(filled) == len(set(filled))
         assert isinstance(body["suggestions"], dict)
         mapped = client.post("/api/sources/parse-preview", json={
             "source_id": "wh", "payload": payload, "config": {"user_field": "actor.login"}})

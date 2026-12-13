@@ -407,8 +407,10 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
         event = generic_to_ocsf(record, effective, source_type=source_type, connector_id=receiver.connector_id,
                                 record_index=ordinal)
         dumped = event.model_dump(mode="json", exclude_none=True)
-        filled = [p for p, v in _flatten_fields({k: v for k, v in dumped.items() if k not in ("unmapped", "raw_data")})
-                  if v not in (None, "", [], {}, 0)]
+        # One entry per field path: list members (observables) repeat a path.
+        filled = list(dict.fromkeys(
+            p for p, v in _flatten_fields({k: v for k, v in dumped.items() if k not in ("unmapped", "raw_data")})
+            if v not in (None, "", [], {}, 0)))
         events.append({
             "ocsf": {"class_name": event.class_name, "severity_id": event.severity_id, "time": event.time,
                      "message": plain(event.message or "", 512), "src_ip": dumped.get("src_endpoint", {}).get("ip"),

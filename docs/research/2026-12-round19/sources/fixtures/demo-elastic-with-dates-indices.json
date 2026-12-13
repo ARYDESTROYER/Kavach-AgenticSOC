@@ -4,14 +4,14 @@
       "calls": [
         {
           "body": null,
-          "duration_ms": 5,
+          "duration_ms": 13,
           "method": "GET",
           "path": "/logs-demo-ecs-*/_field_caps?fields=*",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 6,
+      "duration_ms": 14,
       "evidence": {
         "by_family": {
           "date": 1,
@@ -37,14 +37,14 @@
       "calls": [
         {
           "body": null,
-          "duration_ms": 5,
+          "duration_ms": 10,
           "method": "GET",
           "path": "/logs-demo-ecs-*/_field_caps?fields=@timestamp&include_unmapped=true",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 5,
+      "duration_ms": 10,
       "evidence": {
         "configured": "@timestamp",
         "date_fields": [
@@ -72,7 +72,7 @@
       "calls": [
         {
           "body": null,
-          "duration_ms": 0,
+          "duration_ms": 3,
           "method": "GET",
           "path": "/_resolve/index/logs-demo-ecs-*?expand_wildcards=all",
           "status": 200,
@@ -203,8 +203,8 @@
                     "range": {
                       "@timestamp": {
                         "format": "epoch_millis",
-                        "gte": 1797045650360,
-                        "lte": 1797132050360
+                        "gte": 1797045736507,
+                        "lte": 1797132136507
                       }
                     }
                   }
@@ -215,14 +215,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 6,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 2,
+      "duration_ms": 9,
       "evidence": {
         "data_stream_fields": {},
         "feeds": [
@@ -284,16 +284,16 @@
                 "data_stream": null,
                 "events": 20,
                 "name": "logs-demo-ecs-2026.12.12",
-                "newest": "2026-12-12T22:56:00.695000+00:00",
-                "oldest": "2026-12-12T06:09:51.651000+00:00",
+                "newest": "2026-12-12T22:57:26.970000+00:00",
+                "oldest": "2026-12-12T06:11:17.926000+00:00",
                 "state": "open"
               },
               {
                 "data_stream": null,
                 "events": 1,
                 "name": "logs-demo-ecs-2026.12.13",
-                "newest": "2026-12-13T01:57:17.531000+00:00",
-                "oldest": "2026-12-13T01:57:17.531000+00:00",
+                "newest": "2026-12-13T01:58:43.806000+00:00",
+                "oldest": "2026-12-13T01:58:43.806000+00:00",
                 "state": "open"
               }
             ],
@@ -413,8 +413,8 @@
                     "range": {
                       "@timestamp": {
                         "format": "epoch_millis",
-                        "gte": 1797045650362,
-                        "lte": 1797132050362
+                        "gte": 1797045736517,
+                        "lte": 1797132136517
                       }
                     }
                   }
@@ -425,14 +425,14 @@
             "timeout": "3s",
             "track_total_hits": false
           },
-          "duration_ms": 1,
+          "duration_ms": 5,
           "method": "POST",
           "path": "/logs-demo-ecs-*/_search",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 1,
+      "duration_ms": 6,
       "evidence": {
         "kinds": {
           "domain": [
@@ -668,7 +668,7 @@
     },
     {
       "calls": [],
-      "duration_ms": 2,
+      "duration_ms": 9,
       "evidence": {
         "feeds": [
           {
@@ -871,19 +871,19 @@
   ],
   "demo": true,
   "draft": false,
-  "duration_ms": 14,
+  "duration_ms": 40,
   "endpoint": null,
   "feeds_more": 0,
   "feeds_tested": [
     ""
   ],
-  "finished_at": "2026-12-13T03:20:50.363457+00:00",
+  "finished_at": "2026-12-13T03:22:16.523156+00:00",
   "group": "indices",
   "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   "source_id": "demo-elastic",
   "source_name": "Elasticsearch (ECS logs)",
   "source_type": "elasticsearch",
-  "started_at": "2026-12-13T03:20:50.349744+00:00",
+  "started_at": "2026-12-13T03:22:16.483456+00:00",
   "stop": false,
   "stop_reason": null,
   "stored": false,

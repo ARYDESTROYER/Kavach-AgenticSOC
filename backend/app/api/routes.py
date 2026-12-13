@@ -1295,7 +1295,7 @@ async def delete_source(
         await source_test_store(state).delete(source_id)
         source_posture.forget(state, source_id)
         receiver_status.forget(source_id)
-    except Exception:  # noqa: BLE001 — the stored test is advisory
+    except Exception:  # noqa: BLE001 (the stored test is advisory)
         logger.warning("source test cleanup after source delete failed; continuing", exc_info=True)
     return {"ok": True, "sources": [s.model_dump(mode="json") for s in remaining]}
 
@@ -1905,7 +1905,7 @@ async def sources_coverage(
         enriched = (await source_insights.enrich_demo_health_rows(state, rows) if state.demo_active
                     else await source_insights.enrich_health_rows(state, rows))
         payload["events_24h"] = int(sum(int(r.get("events_24h") or 0) for r in enriched if r.get("enabled")))
-    except Exception:  # noqa: BLE001 — a counter hiccup degrades to 0, never a 500
+    except Exception:  # noqa: BLE001 (a counter hiccup degrades to 0, never a 500)
         payload["events_24h"] = 0
     payload["cases_opened_24h"] = int(alerts_triaged)
     if state.demo_active:

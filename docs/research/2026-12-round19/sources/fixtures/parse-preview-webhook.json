@@ -17,9 +17,6 @@
         "observables.name",
         "observables.type",
         "observables.value",
-        "observables.name",
-        "observables.type",
-        "observables.value",
         "count"
       ],
       "ocsf": {

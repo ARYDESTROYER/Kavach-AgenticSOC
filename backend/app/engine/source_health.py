@@ -162,7 +162,7 @@ async def sources_health_rows(
             if isinstance(snap, dict):
                 row["last_poll_at"] = snap.get("ts")
                 row["last_poll_ok"] = snap.get("ok")
-                # Plain text — a connector error is source-controlled data (#9). Round
+                # Plain text: a connector error is source-controlled data (#9). Round
                 # 19 S18: redacted (an address's user:password@ or a header) and cut to
                 # 500 before any viewer sees it; the kind and the reason sentence come
                 # from the classifier on the raw text, server side.

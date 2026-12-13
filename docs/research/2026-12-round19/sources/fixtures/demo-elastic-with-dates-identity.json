@@ -4,14 +4,14 @@
       "calls": [
         {
           "body": null,
-          "duration_ms": 0,
+          "duration_ms": 12,
           "method": "GET",
           "path": "/_security/_authenticate",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 0,
+      "duration_ms": 12,
       "evidence": {
         "api_key_name": "agentic-soc-read",
         "authentication_type": "api_key",
@@ -72,14 +72,14 @@
               }
             ]
           },
-          "duration_ms": 0,
+          "duration_ms": 6,
           "method": "GET",
           "path": "/_security/user/_has_privileges",
           "status": 200,
           "timed_out": false
         }
       ],
-      "duration_ms": 0,
+      "duration_ms": 6,
       "evidence": {
         "cluster": {
           "all": false,
@@ -130,14 +130,14 @@
       "calls": [
         {
           "body": null,
-          "duration_ms": 0,
+          "duration_ms": 5,
           "method": "GET",
           "path": "/",
           "status": 403,
           "timed_out": false
         }
       ],
-      "duration_ms": 0,
+      "duration_ms": 5,
       "evidence": {},
       "fixes": [],
       "group": "identity",
@@ -150,19 +150,19 @@
   ],
   "demo": true,
   "draft": false,
-  "duration_ms": 1,
+  "duration_ms": 24,
   "endpoint": null,
   "feeds_more": 0,
   "feeds_tested": [
     ""
   ],
-  "finished_at": "2026-12-13T03:20:50.345963+00:00",
+  "finished_at": "2026-12-13T03:22:16.465516+00:00",
   "group": "identity",
   "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   "source_id": "demo-elastic",
   "source_name": "Elasticsearch (ECS logs)",
   "source_type": "elasticsearch",
-  "started_at": "2026-12-13T03:20:50.345372+00:00",
+  "started_at": "2026-12-13T03:22:16.441688+00:00",
   "stop": false,
   "stop_reason": null,
   "stored": false,

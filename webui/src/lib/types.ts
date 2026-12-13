@@ -881,7 +881,7 @@ export interface SourceHealthRow {
    * backend truth that replaces the pure-client 24h staleness guess.
    */
   silent?: boolean;
-  // --- Round 19 (SRC, sources SPEC 4.8) — additive; types for the wire in lib/types-sources.ts. //
+  // --- Round 19 (SRC, sources SPEC 4.8): additive; types for the wire in lib/types-sources.ts. //
   /** The classifier's word for a failed poll (`dns`, `unauthorized`, `credential_lost`...). */
   poll_error_kind?: string | null;
   /** The fixed sentence the Console shows under Error (server-authored, plain text). */

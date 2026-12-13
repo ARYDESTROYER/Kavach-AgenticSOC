@@ -36,13 +36,13 @@
   "feeds_tested": [
     ""
   ],
-  "finished_at": "2026-12-13T03:20:50.340488+00:00",
+  "finished_at": "2026-12-13T03:22:16.423269+00:00",
   "group": "connection",
   "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   "source_id": "demo-elastic",
   "source_name": "Elasticsearch (ECS logs)",
   "source_type": "elasticsearch",
-  "started_at": "2026-12-13T03:20:50.340208+00:00",
+  "started_at": "2026-12-13T03:22:16.423051+00:00",
   "stop": false,
   "stop_reason": null,
   "stored": false,
