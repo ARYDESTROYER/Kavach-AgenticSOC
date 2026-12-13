@@ -234,6 +234,20 @@ describe('SourcePage', () => {
     expect(screen.queryByLabelText(/Elasticsearch URL|API key/)).toBeNull();
   });
 
+  it('says which kind of Demo source it is, never that a simulated sender is never polled (SRC-X7)', async () => {
+    insightsMock.mockResolvedValue({ ...INSIGHTS, demo: true });
+    const { unmount } = await renderPage({ sources: [{ ...PULL, demo: true }, PUSH] });
+    await screen.findByText('Ingested events');
+    expect(screen.getByText('This source holds a fixed copy of events. Demo mode never polls it into cases.')).toBeInTheDocument();
+    expect(screen.queryByText(/its events become cases/)).toBeNull();
+    unmount();
+    await renderPage({ sourceId: 'wh-1', sources: [PULL, { ...PUSH, demo: true }] });
+    await screen.findByText('This sender is simulated; its events become cases.');
+    expect(screen.queryByText(/never polls it into cases/)).toBeNull();
+    // The notice's own label says Demo mode; the sentence does not repeat it.
+    expect(screen.queryByText(/^Demo mode simulates/)).toBeNull();
+  });
+
   it('says the reason once, words verdicts and counts hosts honestly (SRC-X9, X11, C9)', async () => {
     const failing = {
       ...HEALTH,

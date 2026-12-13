@@ -164,3 +164,141 @@ def test_refresher_starts_only_on_a_served_backend(client) -> None:
 
 async def _schedule_none(state: Any) -> Any:
     return source_posture.schedule(state)
+
+
+# --------------------------------------------------------------------------- #
+# The refresher across event loops (INT, Round 19 merged suite): a refresher left on
+# another loop, or on a loop that has closed, never breaks reset() or schedule().
+# --------------------------------------------------------------------------- #
+class _Store:
+    """Any store object: the refresher keys its bookkeeping by the store."""
+
+
+def _bare_state() -> Any:
+    from types import SimpleNamespace
+
+    return SimpleNamespace(kv=_Store(), prefs=SimpleNamespace(sources=[]), demo_active=False)
+
+
+async def _start(state: Any, delay_s: float) -> Any:
+    task = source_posture.schedule(state, delay_s=delay_s)
+    await asyncio.sleep(0)  # the task starts and waits on its delay
+    return task
+
+
+def test_reset_never_touches_a_closed_loop(monkeypatch) -> None:
+    """``RuntimeError: Event loop is closed`` at setup in the merged suite: reset() cancelled
+    a refresher whose loop had closed. Now it forgets it."""
+    source_posture.reset()
+    monkeypatch.setattr(source_posture, "FORCE_REFRESH", True)
+    state = _bare_state()
+    loop = asyncio.new_event_loop()
+    task = loop.run_until_complete(_start(state, 3600))
+    task._log_destroy_pending = False  # the loop closes under it on purpose
+    loop.close()
+    assert not task.done()
+    source_posture.reset()
+    assert source_posture._TASKS == {}
+
+
+def test_schedule_on_a_new_loop_replaces_one_left_on_another(monkeypatch) -> None:
+    """A refresher left by an earlier server on another loop is cancelled there and a new
+    one runs on this loop (before, schedule() handed back the stale task)."""
+    source_posture.reset()
+    monkeypatch.setattr(source_posture, "FORCE_REFRESH", True)
+    state = _bare_state()
+    first, second = asyncio.new_event_loop(), asyncio.new_event_loop()
+    try:
+        old = first.run_until_complete(_start(state, 3600))
+
+        async def again() -> Any:
+            new = source_posture.schedule(state)
+            assert new is not old and new.get_loop() is asyncio.get_running_loop()
+            await asyncio.wait({new}, timeout=5)
+            return new
+
+        new = second.run_until_complete(again())
+        assert new.done() and not new.cancelled()
+        first.run_until_complete(asyncio.sleep(0))  # the old loop runs once: its task ends
+        assert old.cancelled()
+        assert source_posture._TASKS == {}  # a finished refresher is not kept
+    finally:
+        first.close()
+        second.close()
+        source_posture.reset()
+
+
+def test_reset_cancels_a_refresher_running_on_another_thread(monkeypatch) -> None:
+    """The test client serves on its own thread's loop: reset() from the test's thread
+    cancels through that loop's thread-safe queue, at once."""
+    import threading
+
+    source_posture.reset()
+    monkeypatch.setattr(source_posture, "FORCE_REFRESH", True)
+    state = _bare_state()
+    loop = asyncio.new_event_loop()
+    started = threading.Event()
+    holder: dict[str, Any] = {}
+
+    def serve() -> None:
+        async def main() -> None:
+            holder["task"] = source_posture.schedule(state, delay_s=3600)
+            started.set()
+            await asyncio.wait({holder["task"]}, timeout=30)
+
+        loop.run_until_complete(main())
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        assert started.wait(5)
+        source_posture.reset()
+        thread.join(5)
+        assert not thread.is_alive() and holder["task"].cancelled()
+    finally:
+        thread.join(30)
+        loop.close()
+
+
+def test_shutdown_stops_the_refresher(monkeypatch) -> None:
+    """A server's shutdown cancels its refresher before its loop closes ("Task was
+    destroyed but it is pending" in the merged suite)."""
+    source_posture.reset()
+    monkeypatch.setattr(source_posture, "FORCE_REFRESH", True)
+    with TestClient(_build_app(Secrets(anthropic_api_key=None, openai_api_key=None))) as c:
+        state = c.app.state.tlsoc
+
+        async def start() -> Any:
+            return source_posture.schedule(state, delay_s=3600)
+
+        task = c.portal.call(start)
+        assert not task.done()
+    assert task.cancelled()
+    assert source_posture._TASKS == {}
+
+
+def test_a_store_under_a_reused_id_inherits_nothing() -> None:
+    """The bookkeeping is keyed by the store's id, which Python reuses once a store is
+    gone: a new store under that id starts with no posture, attempt or seed mark."""
+    import weakref
+
+    from app.models_sources import SourceKeyPosture
+
+    source_posture.reset()
+    state = _bare_state()
+    stack = id(state.kv)
+    gone = _Store()
+    source_posture._STORES[stack] = weakref.ref(gone)  # the id named another store
+    source_posture.POSTURE_CACHE[(stack, "corp")] = SourceKeyPosture(
+        status="too_powerful", reasons=["x"], sentence="Its key has more access than Agentic SOC allows.",
+        checked_at="2026-12-13T00:00:00+00:00", via="test")
+    source_posture._ATTEMPTED[(stack, "corp")] = 1.0
+    source_posture._SEEDED.add(stack)
+    del gone  # that store is gone and the new one took its id
+    assert source_posture.cached(state, "corp") is None
+    assert (stack, "corp") not in source_posture._ATTEMPTED and stack not in source_posture._SEEDED
+    # The new store's own entries stay its own.
+    source_posture.POSTURE_CACHE[(stack, "corp")] = SourceKeyPosture(
+        status="ok", checked_at="2026-12-13T00:00:00+00:00", via="test")
+    assert source_posture.cached(state, "corp") is not None
+    source_posture.reset()

@@ -25,23 +25,30 @@ from app.models import Cursor
 from app.models_sources import SourceTestOptions
 from app.utils import now_utc, to_millis
 
-NOW = now_utc()
+def _now() -> datetime:
+    """The clock when a fixture document is built, never a module constant: a full suite
+    reaches this file tens of minutes after collection, and the checks read ages against
+    the real clock (C8 passes within 5 minutes, C9 measures recent events only). Whole
+    seconds, so the newest event is never later than a window that ends in the same
+    millisecond (the checks' ranges end at the run's whole millisecond)."""
+    return now_utc().replace(microsecond=0)
 
 
-def _iso(minutes_ago: float) -> str:
-    return (NOW - timedelta(minutes=minutes_ago)).astimezone(timezone.utc).isoformat()
+def _iso(minutes_ago: float, *, at: datetime | None = None) -> str:
+    return ((at or _now()) - timedelta(minutes=minutes_ago)).astimezone(timezone.utc).isoformat()
 
 
 def _doc(minutes_ago: float, *, kind: str = "event", user: str | None = "alice", host: str | None = "web01",
          ip: str | None = "10.0.0.1", severity: int = 30, module: str = "auth", ingested_lag_s: float | None = None,
          dataset: str | None = "auth.log", rule: str | None = "rule-a") -> dict[str, Any]:
-    doc: dict[str, Any] = {"@timestamp": _iso(minutes_ago), "event": {"kind": kind, "module": module,
-                                                                    "severity": severity},
+    now = _now()
+    doc: dict[str, Any] = {"@timestamp": _iso(minutes_ago, at=now), "event": {"kind": kind, "module": module,
+                                                                            "severity": severity},
                            "message": "hello"}
     if dataset:
         doc["event"]["dataset"] = dataset
     if ingested_lag_s is not None:
-        doc["event"]["ingested"] = (NOW - timedelta(minutes=minutes_ago) + timedelta(seconds=ingested_lag_s)).isoformat()
+        doc["event"]["ingested"] = (now - timedelta(minutes=minutes_ago) + timedelta(seconds=ingested_lag_s)).isoformat()
     if user:
         doc["user"] = {"name": user}
     if host:
@@ -456,6 +463,18 @@ async def test_c12_warnings(es) -> None:
 # --------------------------------------------------------------------------- #
 # data: C8, C9, C10, C14, C15, C18, C22, C23
 # --------------------------------------------------------------------------- #
+def test_fixture_documents_are_dated_when_built(monkeypatch) -> None:
+    """INT (Round 19 merged suite): dated at import, the fixture events were 40 minutes
+    old by the time a full run reached this file, so C8 read 'info' instead of 'pass' and
+    C9 found no recent events. They are dated when built."""
+    later = now_utc() + timedelta(minutes=45)
+    monkeypatch.setitem(globals(), "now_utc", lambda: later)
+    doc = _doc(0, ingested_lag_s=10)
+    built = later.replace(microsecond=0)
+    assert doc["@timestamp"] == built.astimezone(timezone.utc).isoformat()
+    assert datetime.fromisoformat(doc["event"]["ingested"]) == built + timedelta(seconds=10)
+
+
 async def test_data_group_pass(es) -> None:
     r = await _run(_target(es, _saved()), "data")
     assert _c(r, "C8").status == "pass" and _c(r, "C8").summary.startswith("Newest event")
@@ -659,7 +678,7 @@ async def test_c16_not_polled_and_polled(es) -> None:
     r = await _run(_target(es, _saved()), "preview")
     c16 = _c(r, "C16")
     assert c16.summary.startswith("The first poll starts 60 minutes back") or "has not been polled" in c16.summary
-    cursors = _Cursors({"s1:primary": Cursor(timestamp_millis=to_millis(NOW - timedelta(minutes=10)))})
+    cursors = _Cursors({"s1:primary": Cursor(timestamp_millis=to_millis(_now() - timedelta(minutes=10)))})
     r2 = await _run(_target(es, _saved(), cursor_store=cursors), "preview")
     assert _c(r2, "C16").status == "pass" and "reads 4 events newer than" in _c(r2, "C16").summary
     assert cursors.read == ["s1:primary"]

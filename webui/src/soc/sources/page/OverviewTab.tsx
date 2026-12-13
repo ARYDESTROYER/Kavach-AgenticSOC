@@ -358,7 +358,7 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
   return (
     <div className="space-y-5" data-testid="source-overview">
       {demoHeld ? <DemoNotice>This source holds a fixed copy of events. Demo mode never polls it into cases.</DemoNotice> : null}
-      {demoPush ? <DemoNotice>Demo mode simulates this sender; its events become cases.</DemoNotice> : null}
+      {demoPush ? <DemoNotice>This sender is simulated; its events become cases.</DemoNotice> : null}
 
       <Panel title="Status">
         <div className="space-y-3">

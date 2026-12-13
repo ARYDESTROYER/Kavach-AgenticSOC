@@ -4706,6 +4706,14 @@ class AppState:
         except Exception:  # noqa: BLE001
             pass
         self._receivers_enabled = False
+        # Round 19 (SRC SPEC 4.6): the key check refresher stops with the server, before
+        # its loop closes, so no pending check outlives the loop it runs on.
+        try:
+            from .engine import source_posture
+
+            await source_posture.stop(self)
+        except Exception:  # noqa: BLE001
+            pass
         await self._stop_receivers()
         await self.cancel_mutation_tasks()
         await self.gateway.aclose()
