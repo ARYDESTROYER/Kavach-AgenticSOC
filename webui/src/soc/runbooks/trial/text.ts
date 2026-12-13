@@ -21,6 +21,7 @@ import type {
   RunbookTrialSummary,
 } from '@/lib/types-runbooks';
 import type { StatusTone } from '@/design-system';
+import { percentOf, trimmed } from '@/lib/explain/rounding';
 
 import { ENTITY_TYPE_LABEL } from '../shared/labels';
 
@@ -142,8 +143,8 @@ export function shareText(share: RunbookTrialShare): string {
 
 /** A 0..1 rate with at most one decimal. */
 export function percent(rate: number): string {
-  const value = Math.round(rate * 1000) / 10;
-  return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+  // The Explain kit's one rounding (round half up to one decimal, no trailing zeros).
+  return percentOf(rate, 1);
 }
 
 /** Seconds as "55s", "1m 5s", "2h 3m"; null is "Not recorded". */
@@ -408,7 +409,7 @@ export function projectionSentence(
 /** A small decimal: whole numbers as they are, else one decimal ("1.7"). */
 export function decimal(value: number): string {
   if (!Number.isFinite(value)) return '0';
-  return value.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+  return trimmed(value, 1);
 }
 
 /** A cost the shared money way (SPEC §5.2): "$0", "< $0.01", else two decimals. */
