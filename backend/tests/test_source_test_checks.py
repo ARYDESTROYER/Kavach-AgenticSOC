@@ -221,6 +221,29 @@ async def test_c1_warnings_and_failures(es) -> None:
     assert _c(bad, "C1").summary == "The URL cannot be used: it must start with https:// or http://."
 
 
+async def test_c1_refuses_an_address_read_two_ways(es, monkeypatch) -> None:
+    """SEC-1: a backslash before ``@`` names one host to ``urlsplit`` and another to the
+    driver, so C1 fails with no name lookup, no connection and no key sent; SEC-4: a
+    link-local address written as IPv4-mapped IPv6 is refused as link-local."""
+    lookups: list[str] = []
+
+    async def resolve(host: str, port: int) -> list[str]:
+        lookups.append(host)
+        return ["10.1.1.1"]
+
+    monkeypatch.setattr(st, "RESOLVE", resolve)
+    target = _target(es, None, draft_config={"es_url": "https://attacker.example\\@es.corp:9200"},
+                     draft_secrets={"es_api_key": "K"})
+    assert not target.connection.sends_key and target.client is None
+    out = await _run(target, "connection")
+    assert _c(out, "C1").status == "fail" and not lookups
+    assert _c(out, "C1").summary == ("The URL cannot be used: its address can be read more than one way. "
+                                     "Remove any backslash, space or unusual character from it.")
+    mapped = await _run(_target(es, None, draft_config={"es_url": "https://[::ffff:169.254.169.254]:80"},
+                                draft_secrets={"es_api_key": "K"}), "connection")
+    assert _c(mapped, "C1").status == "fail" and "link-local" in _c(mapped, "C1").summary
+
+
 async def test_c2_refused_and_timeout(es, monkeypatch) -> None:
     refused = await _run(_target(es, _saved({"es_url": "https://es.corp:9999"})), "connection")
     assert _c(refused, "C2").status == "fail"

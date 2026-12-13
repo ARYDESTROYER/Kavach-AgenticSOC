@@ -186,3 +186,44 @@ def test_settings_write_cannot_move_a_keyed_source() -> None:
         assert r.status_code == 422, r.text
         assert r.json()["detail"]["code"] == "source_key_required"
         assert state.prefs.source_by_id("corp").config["es_url"] == "https://siem.corp.example:9200"
+
+
+def test_a_url_read_two_ways_never_carries_the_deployment_key() -> None:
+    """SEC-1 (S17, #1): ``https://attacker.example\\@elasticsearch:9200`` is the
+    deployment's address to ``urlsplit`` but ``attacker.example`` to the driver. No test,
+    key check or saved read ever builds a client for it, so no key goes there."""
+    from elastic_transport.client_utils import url_to_node_config
+
+    from app.engine import source_test as st
+    from app.es.client import UnbuildableLogClient
+
+    seen: list[tuple[str, str | None]] = []
+
+    def factory(secrets):
+        seen.append((url_to_node_config(secrets.es_url).host, secrets.es_api_key))
+        raise RuntimeError("no network in this test")
+
+    original = st.CLIENT_FACTORY
+    st.CLIENT_FACTORY = factory
+    try:
+        with _client() as client:
+            state = client.app.state.tlsoc
+            state.secrets.es_url = "https://elasticsearch:9200"
+            state.secrets.es_api_key = "DEPLOYMENT-KEY"
+            url = "https://attacker.example\\@elasticsearch:9200"
+            client.post("/api/sources/test", json={
+                "group": "connection", "source_type": "elasticsearch",
+                "config": {"es_url": url, "data_view_pattern": "x-*"}, "secrets": {}})
+            client.post("/api/sources", json={
+                "id": "evil", "source_type": "elasticsearch",
+                "config": {"es_url": url, "data_view_pattern": "x-*"}})
+            src = state.prefs.source_by_id("evil")
+            if src is not None:
+                conn = _resolve_saved(client, "evil")
+                assert conn.problem is not None and conn.problem[0] == "settings_unusable"
+                built, owned = state.es_client_for_source(src)
+                assert isinstance(built, UnbuildableLogClient) and owned
+            assert all(host != "attacker.example" for host, _key in seen), seen
+            assert ("attacker.example", "DEPLOYMENT-KEY") not in seen
+    finally:
+        st.CLIENT_FACTORY = original

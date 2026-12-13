@@ -179,3 +179,95 @@ def test_unloadable_pem_raises_a_plain_reason() -> None:
     with pytest.raises(ValueError, match="The CA certificate could not be loaded"):
         RealESClient(Secrets(es_url="https://es.corp:9200", es_api_key="K",
                              es_ca_cert="-----BEGIN CERTIFICATE-----\nnot base64\n-----END CERTIFICATE-----"))
+
+
+# --------------------------------------------------------------------------- #
+# SEC-1: the address compared is the address the driver connects to
+# --------------------------------------------------------------------------- #
+def _node(conn):
+    client = RealESClient(DEPLOY.model_copy(update=conn.overrides))
+    return client._ro.transport.node_pool.all()[0].config
+
+
+@pytest.mark.parametrize("url", [
+    "https://attacker.example\\@elasticsearch:9200",
+    "https://attacker.example\\@es.corp:9200",
+    "https://169.254.169.254\\@es.corp:9200",
+    "https://attacker.example @es.corp:9200",
+    "https://attacker.example\t@es.corp:9200",
+    "https://es.corp:9200\x00",
+    "https://es%2ecorp:9200",
+])
+def test_an_address_read_two_ways_is_never_used(url: str) -> None:
+    """A URL ``urlsplit`` reads as the deployment's or the saved address while the driver
+    reads another host (a backslash before ``@``) never carries a key anywhere."""
+    assert parse_url(url) is None and endpoint_of(url) is None
+    # The deployment's key: the resolver must not attach it.
+    dep = resolve_source_connection(deployment=DEPLOY, config={"es_url": url})
+    assert dep.problem is not None and dep.problem[0] == "settings_unusable", url
+    assert not dep.overrides and not dep.sends_key and "DEPLOY-KEY" not in repr(dep)
+    # A saved key on its own address: a draft naming the ambiguous form gets nothing.
+    saved = _saved("https://es.corp:9200")
+    drafted = resolve_source_connection(deployment=DEPLOY, saved=saved, saved_secrets={"es_api_key": "SAVED"},
+                                        config={"es_url": url})
+    assert drafted.problem is not None and not drafted.overrides and not drafted.sends_key
+    # A source stored with such a URL (the poller, browse) gets nothing either.
+    stored = resolve_source_connection(deployment=DEPLOY, saved=_saved(url),
+                                       saved_secrets={"es_api_key": "SAVED"})
+    assert stored.problem is not None and stored.problem[0] == "settings_unusable"
+    assert not stored.overrides and not stored.sends_key
+
+
+def test_the_backslash_form_names_its_problem() -> None:
+    conn = resolve_source_connection(deployment=DEPLOY, config={"es_url": "https://a.example\\@es.corp:9200"},
+                                     draft_secrets={"es_api_key": "K"})
+    sentence = ("The URL cannot be used: its address can be read more than one way. "
+                "Remove any backslash, space or unusual character from it.")
+    assert conn.problem == ("settings_unusable", sentence)
+
+
+@pytest.mark.parametrize("url", [
+    "https://elasticsearch:9200",
+    "https://ELASTICSEARCH:9200/",
+    "https://reader:pw@es.corp:9200/prefix/",
+    "https://u:p@ss@b.example:8443/p",
+    "https://attacker.example#@es.corp:9200",
+    "https://es.corp",
+    "http://es.lab:9200",
+    "https://[2001:db8::1]:9200",
+])
+def test_the_driver_connects_to_the_endpoint_compared(url: str) -> None:
+    """For every URL the resolver accepts, the client the overrides build connects to
+    exactly the endpoint the checks compared, with no userinfo in the driver URL."""
+    for conn in (
+        resolve_source_connection(deployment=DEPLOY, config={"es_url": url}, draft_secrets={"es_api_key": "K"}),
+        resolve_source_connection(deployment=DEPLOY, saved=_saved(url), saved_secrets={"es_api_key": "K"}),
+    ):
+        assert conn.problem is None, url
+        assert "@" not in conn.overrides["es_url"]
+        node = _node(conn)
+        host = f"[{node.host}]" if ":" in node.host else node.host
+        assert f"{node.scheme}://{host}:{node.port}" == conn.endpoint, url
+
+
+def test_the_deployment_key_reaches_only_the_deployment_node() -> None:
+    same = resolve_source_connection(deployment=DEPLOY, config={"es_url": "https://Elasticsearch:9200"})
+    assert same.key_origin == "deployment"
+    node = _node(same)
+    assert (node.host, node.port) == ("elasticsearch", 9200)
+
+
+# --------------------------------------------------------------------------- #
+# SEC-4: a link-local address written as IPv4-mapped IPv6
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("host", ["::ffff:169.254.169.254", "::ffff:a9fe:a9fe", "[::ffff:169.254.169.254]"])
+def test_a_mapped_link_local_address_is_reserved(host: str) -> None:
+    assert reserved_address(host)
+
+
+def test_a_mapped_metadata_url_is_never_contacted() -> None:
+    conn = resolve_source_connection(deployment=DEPLOY, config={"es_url": "https://[::ffff:169.254.169.254]:80"},
+                                     draft_secrets={"es_api_key": "K"})
+    assert conn.problem is not None and conn.problem[0] == "address_reserved"
+    assert not conn.overrides and not conn.sends_key
+    assert not reserved_address("::ffff:10.0.0.1") and not reserved_address("2001:db8::1")
