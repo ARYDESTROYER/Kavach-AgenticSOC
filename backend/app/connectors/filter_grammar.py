@@ -1424,6 +1424,10 @@ class CompileContext:
     feed_roles: Mapping[str, str] = field(default_factory=dict)
     #: Python evaluation: ``(kind, role) -> entity fields`` (the source's own list).
     entity_fields: Callable[[str, str], Any] | None = None
+    #: The source is matched in Python (a push ring): ``@role`` and the entity keywords
+    #: are decided per row by :func:`evaluate`, never refused here, since a ring has no
+    #: feeds and no entity clauses but its rows carry a role and the entity fields.
+    python_eval: bool = False
 
 
 @dataclass
@@ -1667,6 +1671,12 @@ def _index_terms(indices: list[str]) -> _Out:
     return _Out({"terms": {"_index": list(indices)}}, kql)
 
 
+def _per_row(name: str) -> _Out:
+    """A condition a Python-matched source decides per row: neither everything nor
+    nothing, so a negation stays a negation. The clause is never sent anywhere."""
+    return _Out({"python": {"field": name}}, None)
+
+
 def _virtual_out(cond: Cond, ctx: CompileContext) -> _Out:
     name = cond.field.name
     if name == "@level":
@@ -1680,7 +1690,9 @@ def _virtual_out(cond: Cond, ctx: CompileContext) -> _Out:
             outs.append(_Out(MATCH_ALL, "*") if ok else _Out(_None("The query names other sources."), None))
         elif name == "@role":
             role = text.strip().lower()
-            if not ctx.has_feeds:
+            if ctx.python_eval:
+                outs.append(_per_row(name))
+            elif not ctx.has_feeds:
                 outs.append(_Out(MATCH_ALL, "*") if role == "events"
                             else _Out(_None("This source has no alerts feed."), None))
             elif role == "alerts" and "alerts" not in set(ctx.feed_roles.values()):
@@ -1702,6 +1714,9 @@ def _virtual_out(cond: Cond, ctx: CompileContext) -> _Out:
             match = validate_entity(kind, text, role)
             if isinstance(match, str):
                 outs.append(_Out(_None(), None))
+                continue
+            if ctx.python_eval:
+                outs.append(_per_row(name))
                 continue
             compiled = ctx.entities.get(match)
             if compiled is None or compiled.matches_nothing:

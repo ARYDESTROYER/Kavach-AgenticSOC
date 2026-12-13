@@ -940,10 +940,18 @@ budget headroom, trials running at once, require a trial before publishing); no 
    record `i` the day `started_day + floor(i x DEMO_TRIAL_DAYS / n)` with a time of day from `_rank(seed, "t",
    case_id)` within 08:00 to 20:00 UTC, clamped to at most one minute before now. Records then span at least 12
    distinct days of the 18. The linked cases keep their own creation times (limitation 11).
+   As built (integration review DEMO-3): a record is never sampled before its case existed. Its moment is at least three
+   minutes after the case was created and at most one minute before now (a case created within the last minute is
+   sampled at its creation), so the records sit on their cases' days: most on the Demo's last day, about 5 distinct days
+   in the seeded Demo, not 12.
 2. **Day docs.** For each day of the trial, seed `day:<slot>` entries with `population`, `sampled`, `shadows`,
    `identical` from the records of that day, two `above_rate` skips on every third day, one `cap_trial` skip with
    `cap_reached` on day 9, and a `snap` computed by `stats.figures` over the records up to that day with today's seeded
    labels (limitation 11).
+   As built (integration review DEMO-3): the skips fall only on days that have records, so no day matches a case before
+   the Demo's cases existed: two `above_rate` skips on every third such day from the first, and the `cap_trial` skip
+   with `cap_reached` on the day with the most separate investigations (the latest of a tie). The seed sets the Demo
+   trial's `max_cases_per_day` to that day's separate investigations, so that day holds exactly the cap.
 3. **New record fields** on every Demo record: severity from the case, source id from the case, entity kind from the
    case entity; live calls 4, tokens 7,200 to 9,800 (rank), tools `{"es_query": 2, "enrich": 1}`; trial calls 4,
    tokens 7,800, tools `{"es_query": 3, "enrich": 1}` (one rank-chosen fifth with `{"es_query": 1}`); meta `models
@@ -1176,6 +1184,8 @@ Demo screenshots, axe, gates and the stamped entry measurement.
     matched-but-not-given counts are not shown.
 11. Demo trial records are spread over the trial's 18 days for the charts; the seeded cases they link to were created
     at Demo start, and the Demo's daily snapshots use today's seeded labels, not the labels known on each day.
+    As built (integration review DEMO-3): the records sit on the days their cases were created, most on the Demo's last
+    day, and are never sampled before their case existed; the daily snapshots still use today's seeded labels.
 12. Whole-trial totals (Round 17's spend, disagreements and reviews, and all trials' spend today) can be compared with
     the visible records to learn the summed cost or count of the hidden cases; never a single hidden case's answer
     while more than one case is hidden.

@@ -157,9 +157,16 @@ export function eventRowFromLogRow(
   // The detection's own name first, as Logs' rows read it (the explorer's compact row);
   // a log read's `rule` is the source's rule field, which defaults to the module.
   const ruleName = text(dottedGet(raw, 'rule.name'));
+  const ruleValue = text(row.rule);
   const kind = row.rule_kind === 'name' || row.rule_kind === 'field' || row.rule_kind === 'module' ? row.rule_kind : undefined;
-  assign('rule', ruleName ?? text(row.rule));
+  assign('rule', ruleName ?? ruleValue);
   assign('rule_kind', ruleName ? 'name' : (kind as LogExploreRow['rule_kind']));
+  // Review DEMO-8: a shown rule name links the rule identity the case counts by (the
+  // read's `rule`), unless that value is only the module that logged the event.
+  const identity =
+    text(row.rule_id) ??
+    (ruleName && ruleValue && ruleValue !== ruleName && ruleValue !== text(dottedGet(raw, 'event.module')) ? ruleValue : undefined);
+  assign('rule_id', identity);
   assign('source_ip', text(row.source_ip));
   assign('dest_ip', text(row.dest_ip) ?? text(dottedGet(raw, 'destination.ip')));
   assign('dest_port', text(row.dest_port) ?? text(dottedGet(raw, 'destination.port')));

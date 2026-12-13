@@ -21,9 +21,9 @@ trial can never be started there. To show the feature, a Demo enable builds:
 Round 19 adds, for the telemetry and the Move back to trial path (SPEC section 6):
 
 * the records spread over the trial's days (each record's day from its place in the
-  population, its time of day from its rank), with the Round 19 record fields (severity,
-  source, entity kind, calls, tokens and tool kinds per arm) and the trial's spend by
-  model and role and its Lookup dry run by step;
+  population, its time of day from its rank, never before its case was created), with
+  the Round 19 record fields (severity, source, entity kind, calls, tokens and tool
+  kinds per arm) and the trial's spend by model and role and its Lookup dry run by step;
 * one day document per day of the trial (matched, sampled, separate investigations,
   benign shortcuts, a few skips and one day the trial's cap was reached) with that
   day's reading snapshot, computed over the records up to that day with today's seeded
@@ -83,21 +83,26 @@ DEMO_TRIAL_AUTHOR = "meera.pillai"
 DEMO_TRIAL_STARTER = "asha.iyer"
 #: How long ago the Demo trial started (past the default 14 day minimum).
 DEMO_TRIAL_DAYS = 18
-#: The Demo trial's own cap on cases a day, so the seeded burst of scanner cases is
-#: sampled whole (an operator can choose up to 1,000 in Settings).
+#: The Demo trial's cap on cases a day before its records are laid out (an operator can
+#: choose up to 1,000 in Settings). The seed then sets the trial's cap to the separate
+#: investigations of the day the Demo shows it reached (:func:`demo_trial_cap`), so the
+#: seeded burst of scanner cases is sampled whole and that day holds exactly the cap.
 DEMO_TRIAL_MAX_CASES_PER_DAY = 60
 #: How many of the seeded cases the router would have closed on its benign shortcut
 #: (a pair the runbook cannot change: shown apart, at no cost).
 DEMO_IDENTICAL = 4
-#: Round 19: the hours of the day (UTC) the Demo records are spread over, the day of the
-#: trial its daily cap was reached on (day 9), and the skips seeded every third day.
+#: Round 19: the hours of the day (UTC) the Demo records are spread over, and the skips
+#: seeded on every third day that has records (review DEMO-3: never on a day before the
+#: Demo's cases existed).
 DEMO_DAY_HOURS = (8, 20)
-DEMO_CAP_DAY = 8
 DEMO_ABOVE_RATE_EVERY = 3
 DEMO_ABOVE_RATE_SKIPS = 2
 #: The blind review's record is sampled at most this many hours before Demo start, so
 #: its review waits in the queue (inside the review's expiry) as a real one would.
 DEMO_REVIEW_PICK_HOURS = 6
+#: A record is sampled at least this many minutes after its case was created (a trial
+#: samples a case after its first investigation, never before the case exists).
+DEMO_SAMPLED_AFTER_MINUTES = 3
 DEMO_MODEL = "demo-model"
 #: Round 19: the two display-only operator runbooks (never in the Demo's published
 #: catalog, so they never guide or match a Demo case).
@@ -291,18 +296,23 @@ def _seconds(seed: int, salt: str, case_id: str, low: int, high: int) -> float:
 
 
 def _sampled_moment(index: int, total: int, *, seed: int, case_id: str, started: datetime,
-                    now: datetime) -> datetime:
+                    now: datetime, created: datetime | None = None) -> datetime:
     """Round 19: record ``index`` of ``total`` is spread over the trial's days (its day
     from its place in the population, ``floor(index * DEMO_TRIAL_DAYS / total)`` days
     after the start day), at a time of day from its rank between 08:00 and 20:00 UTC,
-    at most one minute before ``now``."""
+    at most one minute before ``now``. A case is never sampled before it exists: the
+    moment is at least :data:`DEMO_SAMPLED_AFTER_MINUTES` after the case was created,
+    and a case created within the last minute is sampled at its creation (so later than
+    one minute before ``now``)."""
     start_day = started.astimezone(timezone.utc).date()
     offset = (index * DEMO_TRIAL_DAYS) // max(1, total)
     low, high = DEMO_DAY_HOURS
     minutes = int(_rank(seed, "t", case_id)[:6], 16) % ((high - low) * 60)
     moment = datetime(start_day.year, start_day.month, start_day.day, tzinfo=timezone.utc) + timedelta(
         days=offset, hours=low, minutes=minutes)
-    return max(started, min(moment, now - timedelta(minutes=1)))
+    floor = started if created is None else max(started, created + timedelta(minutes=DEMO_SAMPLED_AFTER_MINUTES))
+    moment = min(max(moment, floor), now - timedelta(minutes=1))
+    return moment if created is None else max(moment, created)
 
 
 def _severity(case: Any, prefs: Any) -> str | None:
@@ -373,7 +383,8 @@ def demo_trial_records(
     total = len(population)
     for index, case in enumerate(population):
         case_id = str(case.case_id)
-        sampled = _sampled_moment(index, total, seed=seed, case_id=case_id, started=started, now=now)
+        sampled = _sampled_moment(index, total, seed=seed, case_id=case_id, started=started, now=now,
+                                  created=_parse(getattr(case, "created_at", None)))
         if case_id == review_pick:
             sampled = max(sampled, now - timedelta(hours=DEMO_REVIEW_PICK_HOURS))
         action = live_action(case)
@@ -489,34 +500,53 @@ def demo_trial_days(trial: RunbookTrialMeta, records: list[RunbookTrialRecord], 
                     zone: str) -> dict[str, dict[str, Any]]:
     """Round 19: the Demo trial's day documents (pure): for every operator day from the
     trial's first to today, its matched, sampled, separate investigation and benign
-    shortcut counts from that day's records, two ``above_rate`` skips every third day,
-    and one ``cap_trial`` skip with ``cap_reached`` on day 9 (the snapshot is added by
-    the seed)."""
+    shortcut counts from that day's records (the snapshot is added by the seed).
+
+    The illustrative skips fall only on days that have records, so no day counts a
+    matched case before the Demo's cases existed (review DEMO-3): two ``above_rate``
+    skips on every third such day from the first, and one ``cap_trial`` skip with
+    ``cap_reached`` on the day with the most separate investigations (the latest of a
+    tie), whose count the seed makes the trial's daily cap (:func:`demo_trial_cap`)."""
     from .auto_close_review import operator_day
 
     started = _parse(trial.started_at) or now
     first = datetime.fromisoformat(operator_day(started, zone)).date()
     last = datetime.fromisoformat(operator_day(now, zone)).date()
+    by_day: dict[str, list[RunbookTrialRecord]] = {}
+    for record in records:
+        by_day.setdefault(record.day, []).append(record)
+    active = sorted(by_day)
+    above = {key for position, key in enumerate(active) if position % DEMO_ABOVE_RATE_EVERY == 0}
+    shadows_by_day = {key: sum(1 for r in by_day[key] if r.shadow.status != "identical") for key in active}
+    busiest = max(active, key=lambda key: (shadows_by_day[key], key), default=None)
+    cap_day = busiest if busiest is not None and shadows_by_day[busiest] > 0 else None
     out: dict[str, dict[str, Any]] = {}
-    index = 0
     day = first
     while day <= last:
         key = day.isoformat()
-        members = [r for r in records if r.day == key]
+        members = by_day.get(key, [])
         identical = sum(1 for r in members if r.shadow.status == "identical")
         skipped: dict[str, int] = {}
-        if index % DEMO_ABOVE_RATE_EVERY == DEMO_ABOVE_RATE_EVERY - 1:
+        if key in above:
             skipped["above_rate"] = DEMO_ABOVE_RATE_SKIPS
-        if index == DEMO_CAP_DAY:
+        if key == cap_day:
             skipped["cap_trial"] = 1
         out[key] = {
             "population": len(members) + sum(skipped.values()), "sampled": len(members),
             "shadows": len(members) - identical, "identical": identical, "skipped": skipped,
-            "cap_reached": index == DEMO_CAP_DAY,
+            "cap_reached": key == cap_day,
         }
-        index += 1
         day += timedelta(days=1)
     return out
+
+
+def demo_trial_cap(days: Mapping[str, Mapping[str, Any]]) -> int:
+    """Round 19 (review DEMO-3): the Demo trial's cases a day, the separate
+    investigations of the day its day documents say the cap was reached, so that day
+    holds exactly the cap and no other day passes it (:data:`DEMO_TRIAL_MAX_CASES_PER_DAY`
+    when no day reached it)."""
+    reached = [int(entry.get("shadows", 0) or 0) for entry in days.values() if entry.get("cap_reached")]
+    return max(1, reached[0]) if reached else DEMO_TRIAL_MAX_CASES_PER_DAY
 
 
 def demo_trial_spend(records: list[RunbookTrialRecord], definition: Any) -> dict[str, Any]:
@@ -674,6 +704,12 @@ async def seed_demo_runbook_trial(
         cases = list(cases)
         by_id = {str(c.case_id): c for c in cases}
         records = demo_trial_records(meta, cases, seed=seed, prefs=prefs, started=started, now=now)
+        from .auto_close_review import operator_zone
+
+        days = demo_trial_days(meta, records, now=now, zone=operator_zone(prefs))
+        # Review DEMO-3: the day the Demo shows the cap reached holds exactly the cap.
+        meta = meta.model_copy(update={"settings": meta.settings.model_copy(
+            update={"max_cases_per_day": demo_trial_cap(days)})})
         if review is not None:
             for index, item in enumerate(records):
                 if (item.shadow.status == "ok" and item.live.action == "close"
@@ -696,13 +732,11 @@ async def seed_demo_runbook_trial(
         # The reading as the Trial view computes it, stored on the trial so the library row
         # and the governance strip show it before anyone opens the view.
         from . import runbook_trial_stats as stats
-        from .auto_close_review import operator_zone
 
         labels = {
             item.case_id: stats.label_from_case(by_id[item.case_id], review="pending" if item.review_id else None)
             for item in stored if item.case_id in by_id
         }
-        days = demo_trial_days(meta, records, now=now, zone=operator_zone(prefs))
         skips: dict[str, int] = {}
         for entry in days.values():
             for reason, count in entry["skipped"].items():
@@ -744,7 +778,7 @@ async def seed_demo_runbook_trial(
 __all__ = [
     "DEMO_DISPLAY_ONLY", "DEMO_IDENTICAL", "DEMO_SENDER_ID", "DEMO_TRIAL_AUTHOR", "DEMO_TRIAL_BASE_ID",
     "DEMO_TRIAL_DAYS", "DEMO_TRIAL_RUNBOOK_ID", "DEMO_TRIAL_STARTER", "DEMO_TRIAL_TITLE", "DEMO_TUNED_ID",
-    "DemoRunbookLibraryView", "demo_display_runbooks", "demo_runbooks", "demo_trial_days", "demo_trial_spend",
-    "demo_trial_definition", "demo_trial_meta", "demo_trial_population", "demo_trial_records",
+    "DemoRunbookLibraryView", "demo_display_runbooks", "demo_runbooks", "demo_trial_cap", "demo_trial_days",
+    "demo_trial_spend", "demo_trial_definition", "demo_trial_meta", "demo_trial_population", "demo_trial_records",
     "demo_trial_rules", "demo_trial_runbook", "seed_demo_runbook_trial",
 ]

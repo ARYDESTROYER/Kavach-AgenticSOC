@@ -79,7 +79,13 @@ describe('DemoModeSection capabilities (demo overhaul)', () => {
     expect(screen.getByText('Native source activity')).toBeInTheDocument();
     expect(screen.getByText('Splunk Enterprise')).toBeInTheDocument();
     expect(screen.getByText('HEC / HTTPS')).toBeInTheDocument();
-    expect(screen.getByText('120 events · 2 native alerts')).toBeInTheDocument();
+    // Review DEMO-14: what the simulator sent, never read as what a source holds.
+    expect(screen.getByText('120 events sent · 2 native alerts')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'What each simulated source has sent since Demo mode started. Sources and Logs count the events each source holds.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('falls back to a dash for an absent capability count', () => {
@@ -120,7 +126,7 @@ describe('DemoModeSection copy and semantics (Round 14)', () => {
       ],
     };
     renderDemo();
-    expect(screen.getByText(/12,345 events · 1,200 native alerts · 4,567 Agentic SOC detections/)).toBeInTheDocument();
+    expect(screen.getByText(/12,345 events sent · 1,200 native alerts · 4,567 Agentic SOC detections/)).toBeInTheDocument();
   });
 
   it('uses sentence-case labels, never tracked capitals', () => {

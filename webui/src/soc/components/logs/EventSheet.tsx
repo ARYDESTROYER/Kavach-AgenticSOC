@@ -70,7 +70,7 @@ import {
 } from './event-fields';
 import { LazyAskAi } from './LazyAskAi';
 import { LogLevelBadge } from './LogLevelBadge';
-import { shownRule } from './event-columns';
+import { linkedRule, ruleLabel, ruleTitle, shownRule } from './event-columns';
 import { useSourceNames } from './source-types';
 import { SurroundingEvents } from './SurroundingEvents';
 
@@ -348,7 +348,22 @@ function EventView({
           ? [{ label: 'Level', value: <LogLevelBadge level={row.level} severity={row.severity} scaleMax={levelScale} /> }]
           : []),
         ...(shownRule(row)
-          ? [{ label: 'Rule', value: <RuleLink rule={shownRule(row)} sourceId={row.source_id} origin="Logs" /> }]
+          ? [
+              {
+                label: 'Rule',
+                value: (
+                  <RuleLink
+                    rule={linkedRule(row)}
+                    sourceId={row.source_id}
+                    origin="Logs"
+                    title={ruleTitle(row)}
+                    label={ruleLabel(row)}
+                  >
+                    {linkedRule(row) !== shownRule(row) ? shownRule(row) : undefined}
+                  </RuleLink>
+                ),
+              },
+            ]
           : row.rule && row.rule_kind === 'module'
             ? [{ label: 'Module', value: row.rule }]
             : []),

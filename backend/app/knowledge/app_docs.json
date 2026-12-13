@@ -10772,6 +10772,22 @@
    "console": []
   },
   {
+   "id": "releases/known-limitations#the-demo-elasticsearch-sources-test-ends-with-warnings:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-demo-elasticsearch-sources-test-ends-with-warnings",
+   "heading": "The Demo Elasticsearch source's test ends with warnings",
+   "text": "On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come\nfrom its seeded data, not from a fault: the newest event in its Detections feed\n(`logs-demo-ecs-alerts-*`) is about 20 hours old, that feed's last 24 hours hold less than\nits usual 24 hours, some samples have no user, and hosts that reported earlier in the week\nhave sent nothing for 24 hours. The source's last day is also quieter than the days before\nit, so its **Overview** volume chart reads below the usual band for the last 24 hours.\n\n**Required change:** none; these are the seeded Demo's expected results.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-demo-trials-records-sit-on-the-days-their-cases-were-created:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-demo-trials-records-sit-on-the-days-their-cases-were-created",
+   "heading": "The Demo trial's records sit on the days their cases were created",
+   "text": "The Demo's runbook trial never samples a case before the case existed, so each seeded\nrecord sits at least three minutes after its case was created, and most of them fall on\nthe Demo's last day, when most of its cases were created. The trial's **Over time** view\ntherefore shows few earlier days with records. Its skips and the one day its cap was\nreached are illustrative and fall only on days with records; the Demo trial's cases a day\nis that day's number of separate investigations.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
    "id": "releases/known-limitations#the-summary-reads-the-first-50-events-of-a-case:0",
    "page": "releases/known-limitations.md",
    "anchor": "the-summary-reads-the-first-50-events-of-a-case",

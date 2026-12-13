@@ -123,6 +123,13 @@ def test_demo_held_volume(client) -> None:
         assert body["polls"] == {"available": False, "reason": "demo_never_polled"}
         # SRC-X18: the feed card reads the configured auto-investigate value.
         assert body["feeds"][0]["auto_investigate"] is True
+        # Review DEMO-4: the declared feeds, as Configuration and the Logs rows read them,
+        # never one "All data" row with no role.
+        from app.engine.demo_elastic import DEMO_ELASTIC_FEEDS
+
+        feeds = [(f["feed_id"], f["role"], f["label"], f["pattern"]) for f in body["feeds"]]
+        assert feeds == [(f["id"], f["role"], f["label"], f["pattern"]) for f in DEMO_ELASTIC_FEEDS]
+        assert all(f["cursor_key"] is None and f["cursor_millis"] is None for f in body["feeds"])
         health = client.get("/api/sources/health").json()["sources"]
         row = next(r for r in health if r["source_id"] == "demo-elastic")
         assert row["volume_unit"] == "held" and len(row["volume_24h"]) == 24
@@ -151,6 +158,67 @@ def test_demo_push_sources_agree_with_their_test(client) -> None:
         client.post("/api/demo/disable")
 
 
+def test_demo_held_24_hours_is_the_rolling_window_logs_reads(client, monkeypatch) -> None:
+    """Review DEMO-14: Events in 24 hours on a held Demo source counts the events with an
+    event time in the rolling last 24 hours, as Logs' Last 24 hours does; the last 24
+    hourly buckets start at the top of an hour and miss the events before it."""
+    from datetime import datetime, timezone
+
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        elastic = state._demo.elastic
+        real_now = to_millis(now_utc())
+        # A held event in the last week that is not on the hour, with "now" one millisecond
+        # short of 24 hours after it: in the rolling window, outside the hourly buckets.
+        stamp = next(ts for ts in reversed(elastic._stamps)
+                     if ts <= real_now - 2 * 86_400_000 and ts % HOUR_MS)
+        now_ms = stamp + 86_400_000 - 1
+        fixed = datetime.fromtimestamp(now_ms / 1000, tz=timezone.utc)
+        monkeypatch.setattr(source_insights, "now_utc", lambda: fixed)
+        source_insights.reset_caches()
+        expected = sum(1 for ts in elastic._stamps if now_ms - 86_400_000 <= ts <= now_ms)
+        rows = client.portal.call(source_insights.enrich_demo_health_rows, state, [{"source_id": "demo-elastic"}])
+        assert rows[0]["events_24h"] == expected
+        assert sum(rows[0]["volume_24h"]) < expected
+        body = client.get("/api/sources/demo-elastic/insights").json()
+        assert body["volume"]["total_24h"] == expected
+    finally:
+        client.post("/api/demo/disable")
+
+
+def test_demo_push_24_hours_counts_held_events_when_counters_hold_the_source(client) -> None:
+    """Review DEMO-14: once the Demo stack's counters hold a Demo push source, its Events
+    in 24 hours still counts the events its simulator holds over the rolling 24 hours
+    (the rows Logs reads), on the health row, the source page and its test's R6 alike."""
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        sid = "demo-splunk"
+        now_hour = to_millis(now_utc()) // HOUR_MS
+        # The Demo counters hold the source with many more ingests than it holds.
+        sub = {"ingested": {"low": 500}}
+        doc = {"buckets": {str(now_hour - back): {"ingested": {"low": 500}, "by_source": {sid: sub}}
+                           for back in range(3)},
+               "since": (now_utc() - timedelta(days=10)).isoformat()}
+        client.portal.call(state._demo.kv.put, NOISE_NS, NOISE_KEY, doc)
+        source_insights.reset_caches()
+        now_ms = to_millis(now_utc())
+        stamps = source_insights._demo_push_stamps(state, sid)
+        assert stamps
+        expected = sum(1 for ts in stamps if now_ms - 86_400_000 <= ts <= now_ms)
+        assert expected != 1_500
+        row = next(r for r in client.get("/api/sources/health").json()["sources"] if r["source_id"] == sid)
+        assert row["events_24h"] == expected
+        body = client.get(f"/api/sources/{sid}/insights").json()
+        assert body["volume"]["total_24h"] == expected
+        r6 = next(c for c in client.post("/api/sources/test", json={
+            "group": "receiver", "source_id": sid}).json()["checks"] if c["id"] == "R6")
+        assert r6["evidence"]["events_24h"] == expected
+    finally:
+        client.post("/api/demo/disable")
+
+
 def test_case_figures_count_one_window(client) -> None:
     """SRC-X11: the per-day bars, the total, the open count and the verdicts count the
     same seven whole days, so they add up."""
@@ -162,7 +230,8 @@ def test_case_figures_count_one_window(client) -> None:
             assert len(cases["per_day"]) == 7
             assert sum(d["count"] for d in cases["per_day"]) == cases["opened_7d"]
             assert sum(cases["by_verdict"].values()) == cases["opened_7d"], (sid, cases)
-            assert sum(d["open_now"] for d in cases["per_day"]) == cases["open_now"]
+            # Open cases is the stock now (review DEMO-10): at least the seven days' open cohort.
+            assert cases["open_now"] >= sum(d["open_now"] for d in cases["per_day"])
             assert cases["event_activity_open"] == 0, (sid, cases)
         # Round 19 integration (SRC 4.11, R-EVR-2 wired): the Demo Elasticsearch source holds the
         # three seeded Event activity cases; they are open, counted apart and split by origin.
@@ -171,6 +240,48 @@ def test_case_figures_count_one_window(client) -> None:
         assert cases["open_now"] >= cases["event_activity_open"]
     finally:
         client.post("/api/demo/disable")
+
+
+def test_open_cases_count_every_open_case_whenever_it_was_opened(client) -> None:
+    """Round 19 review DEMO-10: Open cases is the window-exempt stock, so a case opened
+    ten days ago and still open counts, as does its event activity waiting; the per-day
+    bars keep the seven days' cohort."""
+    from app.constants import CaseStatus, EntityType, SourceSurface, Verdict
+    from app.engine.events_routing import NO_SIGNAL_REASON
+    from app.models import Case, Entity
+
+    state = client.app.state.tlsoc
+    now = now_utc()
+
+    def case(cid: str, days_ago: float, **kw: Any) -> Case:
+        base: dict[str, Any] = dict(
+            case_id=cid, cluster_signature=f"sig-{cid}", source_surface=SourceSurface.AUTOMATED_SCAN,
+            entity=Entity(type=EntityType.IP, value="10.0.0.9"), status=CaseStatus.OPEN, source_id="s1",
+            created_at=(now - timedelta(days=days_ago)).isoformat())
+        base.update(kw)
+        return Case(**base)
+
+    corpus = [
+        case("old-open", 10),
+        case("old-waiting", 12, origin_role="event", awaiting_reason=NO_SIGNAL_REASON),
+        case("old-closed", 11, status=CaseStatus.CLOSED, verdict=Verdict.FALSE_POSITIVE),
+        case("new-open", 0.1),
+        case("new-waiting", 0.2, origin_role="event", awaiting_reason=NO_SIGNAL_REASON),
+        case("new-closed", 0.3, status=CaseStatus.CLOSED, verdict=Verdict.FALSE_POSITIVE),
+        case("other-source", 10, source_id="s2"),
+    ]
+
+    async def seed() -> None:
+        for c in corpus:
+            await state.cases.save(c)
+
+    client.portal.call(seed)
+    source_insights.reset_caches()
+    cases = client.get("/api/sources/s1/insights").json()["cases"]
+    assert cases["opened_7d"] == 3
+    assert sum(d["open_now"] for d in cases["per_day"]) == 2
+    assert cases["open_now"] == 4, cases
+    assert cases["event_activity_open"] == 2, cases
 
 
 def test_deleting_a_source_clears_only_its_own_counters(client) -> None:

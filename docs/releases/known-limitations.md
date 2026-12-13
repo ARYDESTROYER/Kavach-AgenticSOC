@@ -392,6 +392,28 @@ the Demo's cases are not built from it.
 
 **Required change:** none.
 
+### The Demo Elasticsearch source's test ends with warnings
+
+On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come
+from its seeded data, not from a fault: the newest event in its Detections feed
+(`logs-demo-ecs-alerts-*`) is about 20 hours old, that feed's last 24 hours hold less than
+its usual 24 hours, some samples have no user, and hosts that reported earlier in the week
+have sent nothing for 24 hours. The source's last day is also quieter than the days before
+it, so its **Overview** volume chart reads below the usual band for the last 24 hours.
+
+**Required change:** none; these are the seeded Demo's expected results.
+
+### The Demo trial's records sit on the days their cases were created
+
+The Demo's runbook trial never samples a case before the case existed, so each seeded
+record sits at least three minutes after its case was created, and most of them fall on
+the Demo's last day, when most of its cases were created. The trial's **Over time** view
+therefore shows few earlier days with records. Its skips and the one day its cap was
+reached are illustrative and fall only on days with records; the Demo trial's cases a day
+is that day's number of separate investigations.
+
+**Required change:** none.
+
 ### The Summary reads the first 50 events of a case
 
 The case Summary's **Activity** and **Scope** read the case's events once

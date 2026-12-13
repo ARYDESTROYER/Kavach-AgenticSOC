@@ -87,6 +87,20 @@ describe('RuleLink', () => {
     expect(link).not.toHaveAttribute('aria-current');
   });
 
+  it('takes an accessible name that holds the visible text when it shows another value (WCAG 2.5.3)', async () => {
+    wrap(
+      <RuleLink rule="LP-ES-RISK-1001" label="Open rule Phishing then account takeover (LP-ES-RISK-1001)">
+        Phishing then account takeover
+      </RuleLink>,
+    );
+    const link = screen.getByRole('button', { name: 'Open rule Phishing then account takeover (LP-ES-RISK-1001)' });
+    expect(link).toHaveTextContent('Phishing then account takeover');
+    expect(link.getAttribute('aria-label')).toContain(link.textContent ?? '');
+    fireEvent.click(link);
+    expect(getRuleSheetRequest()?.rule).toBe('LP-ES-RISK-1001');
+    await screen.findByRole('heading', { name: 'LP-ES-RISK-1001' });
+  });
+
   it('reads as something to open at rest: a quiet dotted underline, solid on hover and focus', () => {
     wrap(<RuleLink rule="ssh_bruteforce" />);
     const link = screen.getByRole('button', { name: 'Open rule ssh_bruteforce' });

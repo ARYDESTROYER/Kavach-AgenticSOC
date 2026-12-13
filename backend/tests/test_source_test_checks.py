@@ -584,6 +584,26 @@ async def test_c10_busiest_hour_and_usual(es) -> None:
     assert _c(r2, "C10").status == "warn" and "of a usual 24 hours" in _c(r2, "C10").summary
 
 
+async def test_c10_names_the_feed_that_dropped(es) -> None:
+    """Review DEMO-13: on a source with several feeds, a per-feed volume drop names its
+    feed, so a quiet detections feed never reads as the whole source dropping."""
+    two = InMemoryESClient()
+    two.log_date_fields = {"@timestamp"}
+    for day in range(0, 7):
+        for i in range(20):
+            two.add_log("ev-1", _doc(60 * 24 * day + i + 1))
+    for day in range(1, 7):
+        for i in range(20):
+            two.add_log("al-1", _doc(60 * 24 * day + i))
+    two.add_log("al-1", _doc(5))
+    feeds = [{"id": "dets", "pattern": "al-*", "role": "alerts", "label": "Detections"},
+             {"id": "logs", "pattern": "ev-*", "role": "events", "label": "Event logs"}]
+    r = await _run(_target(two, _saved({"data_view_pattern": "al-*,ev-*", "index_patterns": feeds})), "data")
+    c10 = _c(r, "C10")
+    assert c10.status == "warn"
+    assert c10.summary == "The 'Detections' feed's last 24 hours hold 5% of its usual 24 hours (20).", c10.summary
+
+
 async def test_c14_roles(es) -> None:
     alerts = InMemoryESClient()
     alerts.log_date_fields = {"@timestamp"}

@@ -135,6 +135,12 @@ export interface LogExploreRow {
    * so an events row draws no rule).
    */
   rule_kind?: 'name' | 'field' | 'module';
+  /**
+   * The rule identity cases and the rule sheet count by, when `rule` shows the event's own
+   * rule name and the identity differs (review DEMO-8): the row shows the name and its rule
+   * link opens the identity.
+   */
+  rule_id?: string;
   source_ip?: string;
   dest_ip?: string;
   dest_port?: number | string;

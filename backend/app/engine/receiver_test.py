@@ -286,15 +286,19 @@ async def _r6(state: Any, t: ReceiverTarget) -> SourceTestCheck:
                         if str(r.get("source_id") or r.get("id")) == t.source_id), {})
         except Exception:  # noqa: BLE001
             row = {}
-        # SRC-X6: the same held events by event time the source's Overview counts.
+        # SRC-X6: the same held events by event time the source's Overview counts (over the
+        # rolling 24 hours, review DEMO-14).
         try:
             from ..utils import now_utc, to_millis
-            from .source_insights import demo_push_series
+            from .source_insights import demo_held_24h, demo_push_series
 
-            series = await demo_push_series(state, t.source_id or "", to_millis(now_utc()))
+            now_ms = to_millis(now_utc())
+            series = await demo_push_series(state, t.source_id or "", now_ms)
+            rolling = await demo_held_24h(state, t.source_id or "", now_ms) if series is not None else None
         except Exception:  # noqa: BLE001
-            series = None
-        events_24h = sum(series[-24:]) if series is not None else int(row.get("events_total") or 0)
+            series = rolling = None
+        events_24h = (rolling if rolling is not None else sum(series[-24:])) if series is not None \
+            else int(row.get("events_total") or 0)
         last_ms = int(row.get("last_event_millis") or 0)
     elif t.source_id:
         try:

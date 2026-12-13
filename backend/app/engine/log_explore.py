@@ -466,6 +466,7 @@ async def _prepare_ring(p: Prepared, base_prefs: Any, window: Window | None) -> 
         source_id=p.target.source_id, source_name=p.target.source_name, caps=p.caps, prefs=base_prefs,
         scale_max=p.target.scale_max, push_role=p.target.push_role,
         free_text_fields=list(base_prefs.free_text_search_fields()), now_ms=window.now_ms if window else 0,
+        python_eval=True,
     )
 
 
@@ -670,7 +671,12 @@ def compact_row(
     ``module`` (a native source whose rule field is the default ``event.module``, so the
     value names the module that logged the event, not a detection rule) or ``field``
     (the source's own rule field). The Console draws a ``module`` value on an events
-    row as no rule."""
+    row as no rule.
+
+    ``rule_id`` (review DEMO-8) is the rule identity cases and the rule sheet count by
+    (``RawEvent.rule``: the suite rule it matched, else the rule field), present when
+    ``rule`` shows the event's own rule name and the identity differs and is not the
+    module: the Console shows the name and opens the rule sheet on the identity."""
     doc = getattr(ev, "source", None) or {}
     ts_ms = int(getattr(ev, "timestamp_millis", 0) or 0)
     row: dict[str, Any] = {"id": str(ev.id)}
@@ -698,6 +704,12 @@ def compact_row(
     if "rule" in row:
         row["rule_kind"] = ("name" if rule_name not in (None, "")
                             else "module" if native and rule_field == DEFAULT_RULE_FIELD else "field")
+    identity = getattr(ev, "rule", None)
+    if row.get("rule_kind") == "name" and identity not in (None, "") and str(identity) != row["rule"]:
+        module = native and rule_field == DEFAULT_RULE_FIELD and str(identity) in {
+            str(v) for v in _scalars(_dotted(doc, DEFAULT_RULE_FIELD))}
+        if not module:
+            row["rule_id"] = str(identity)
     port = _scalars(_dotted(doc, "destination.port"))
     if port:
         row["dest_port"] = port[0] if isinstance(port[0], (int, float)) else str(port[0])

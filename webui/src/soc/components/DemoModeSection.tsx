@@ -356,6 +356,12 @@ export function DemoModeSection() {
               <Label className="text-sm font-medium text-foreground">
                 Native source activity
               </Label>
+              {/* Review DEMO-14: what each simulator sent, a different measure from the
+                  events the Sources page and Logs count for a source over 24 hours. */}
+              <p className="mt-1 text-xs text-muted-foreground">
+                What each simulated source has sent since Demo mode started. Sources and Logs count the events each
+                source holds.
+              </p>
               <div className="mt-3 divide-y divide-border border-y border-border sm:grid sm:grid-cols-2 sm:divide-y-0 sm:[&>*:nth-child(2n+1)]:border-l-0 xl:grid-cols-4 xl:[&>*:nth-child(2n+1)]:border-l xl:[&>*:nth-child(4n+1)]:border-l-0">
                 {status.source_activity.map((source) => (
                   <div
@@ -378,7 +384,7 @@ export function DemoModeSection() {
                       {source.protocol || source.wire_format || source.source_type || 'Native feed'}
                     </p>
                     <p className="mt-2 text-xs tabular-nums text-muted-foreground">
-                      {fmtCount(source.events_total ?? 0)} event{source.events_total === 1 ? '' : 's'} ·{' '}
+                      {fmtCount(source.events_total ?? 0)} event{source.events_total === 1 ? '' : 's'} sent ·{' '}
                       {fmtCount(source.alerts_total ?? 0)} native alert{source.alerts_total === 1 ? '' : 's'}
                       {(source.system_detections_total ?? 0) > 0
                         ? ` · ${fmtCount(source.system_detections_total)} Agentic SOC detection${source.system_detections_total === 1 ? '' : 's'}`

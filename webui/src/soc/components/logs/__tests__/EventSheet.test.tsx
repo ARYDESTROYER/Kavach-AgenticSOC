@@ -288,6 +288,24 @@ describe('EventSheet: review fixes (EVT review)', () => {
     await waitFor(() => expect(within(sheet).getByTestId('log-event-facts')).toHaveTextContent('the neighbour'));
   });
 
+  it('shows a rule name, opens the rule its cases count by, and names the link with both (DEMO-8)', async () => {
+    const view: LogEventView = { ...VIEW, row: { ...VIEW.row, rule: 'Phishing then account takeover', role: 'alerts' } };
+    show({
+      load: vi.fn(async () => view),
+      hint: {
+        id: REF.id, ts: '', ts_ms: 0, source_id: 'demo-elastic', rule: 'Phishing then account takeover',
+        rule_kind: 'name', rule_id: 'LP-ES-RISK-1001', role: 'alerts',
+      },
+    });
+    const facts = await screen.findByTestId('log-event-facts');
+    const link = within(facts).getByRole('button', {
+      name: 'Open rule Phishing then account takeover (LP-ES-RISK-1001)',
+    });
+    expect(link).toHaveTextContent('Phishing then account takeover');
+    expect(link.getAttribute('aria-label')).toContain(link.textContent ?? '');
+    expect(link).toHaveAttribute('title', 'Phishing then account takeover (LP-ES-RISK-1001)');
+  });
+
   it("names the level on the source's own scale, and a module as a module (RC-04, R7)", async () => {
     const view: LogEventView = { ...VIEW, row: { ...VIEW.row, severity: 12, level: 'critical', scale_max: 15, rule: 'endpoint' } };
     show({ load: vi.fn(async () => view), hint: { id: REF.id, ts: '', ts_ms: 0, source_id: 'demo-elastic', rule: 'endpoint', rule_kind: 'module', role: 'events' } });
