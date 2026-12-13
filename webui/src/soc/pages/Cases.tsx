@@ -1645,12 +1645,19 @@ export default function Cases({
   // Round 19 (UIX SPEC 5.3): never a number before the data: "Loading cases" until the
   // first page lands.
   const firstLoad = loading && cases.length === 0 && !error;
+  // A failed first load has no figure to give: no count at all (never "0 cases · all time"
+  // beside "Couldn't load cases"); the strip reads the dash and the panel says why.
+  const firstLoadFailed = Boolean(error) && cases.length === 0;
   const headerCount = firstLoad
     ? 'Loading cases'
-    : truncated
+    : firstLoadFailed
+      ? null
+      : truncated
       ? `Newest ${cases.length.toLocaleString()} of ${total.toLocaleString()} ${caseNoun(total)}${loadedRule ? ' from this rule' : ''}`
       : `${total.toLocaleString()} ${caseNoun(total)}${loadedRule ? ' from this rule' : ''} · all time`;
-  const headerCountTitle = truncated
+  const headerCountTitle = firstLoadFailed
+    ? undefined
+    : truncated
     ? `${cases.length.toLocaleString()} of ${total.toLocaleString()} cases${ruleScope} loaded`
     : loadedRule
       ? `${total.toLocaleString()} ${caseNoun(total)}${ruleScope}`

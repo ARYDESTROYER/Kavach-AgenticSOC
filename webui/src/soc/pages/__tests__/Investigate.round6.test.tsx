@@ -93,7 +93,7 @@ describe('Investigate — Round-6 sweep', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(/enter a ip value to investigate/i);
+    expect(alert).toHaveTextContent('Enter an IP address to investigate.');
     expect(alert).toHaveAttribute('id', 'investigate-entity-error');
     expect(input).toHaveAttribute('aria-describedby', 'investigate-entity-error');
   });

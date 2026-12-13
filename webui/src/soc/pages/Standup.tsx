@@ -25,7 +25,7 @@
  * as HTML.
  */
 import * as React from 'react';
-import { CheckCircle2, Check, Clipboard, ClipboardCheck, FileText, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Check, ChevronDown, Clipboard, ClipboardCheck, FileText, Plus, Trash2 } from 'lucide-react';
 
 import { api } from '@/lib/api';
 import type { StandupResponse } from '@/lib/types';
@@ -44,6 +44,7 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
 import { KpiTile } from '@/soc/components/KpiTile';
 import { KpiStrip } from '@/soc/components/KpiStrip';
+import { useStripDensity } from '@/soc/components/strip-density';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
 import { followLink } from '@/soc/components/nav-shared';
@@ -168,6 +169,33 @@ function PageLink({
     >
       {children}
     </a>
+  );
+}
+
+/**
+ * The "Show all N" disclosure of a Standup list (UIX SPEC 5.4): a ghost button whose
+ * trailing chevron turns over while the list is open.
+ */
+function ShowAllButton({
+  expanded,
+  controls,
+  total,
+  onToggle,
+}: {
+  expanded: boolean;
+  controls: string;
+  total: number;
+  onToggle: () => void;
+}) {
+  return (
+    <Button variant="ghost" size="sm" aria-expanded={expanded} aria-controls={controls} onClick={onToggle}>
+      {expanded ? 'Show fewer' : `Show all ${fmtNumber(total)}`}
+      <ChevronDown
+        className={cn('size-3.5 motion-safe:transition-transform', expanded && 'rotate-180')}
+        aria-hidden
+        data-testid="show-all-chevron"
+      />
+    </Button>
   );
 }
 
@@ -546,11 +574,12 @@ export default function Standup({ onNavigate }: StandupProps) {
 /* ========================================================= delta strip ===== */
 
 function DeltaStrip({ deltas, hours }: { deltas: Record<string, DeltaCell>; hours: number }) {
+  const density = useStripDensity();
   const present = DELTA_META.filter((m) => deltas[m.key]);
   if (!present.length) return null;
   return (
     // The group's name carries the range the counts were read for.
-    <KpiStrip label={`Shift counts, ${rangeWords(hours)}`} data-testid="standup-strip">
+    <KpiStrip label={`Shift counts, ${rangeWords(hours)}`} density={density} data-testid="standup-strip">
       {present.map((m) => {
         const cell = deltas[m.key];
         return (
@@ -624,15 +653,7 @@ function AttentionQueuePanel({
       aside={evidenceComplete ? undefined : <Badge variant="warning">Limited data</Badge>}
       actions={
         attention.length > QUEUE_PREVIEW ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={showAll}
-            aria-controls={listId}
-            onClick={() => setShowAll((v) => !v)}
-          >
-            {showAll ? 'Show fewer' : `Show all ${fmtNumber(attention.length)}`}
-          </Button>
+          <ShowAllButton expanded={showAll} controls={listId} total={attention.length} onToggle={() => setShowAll((v) => !v)} />
         ) : undefined
       }
       data-testid="standup-attention"
@@ -752,15 +773,7 @@ function SlaPanel({
       actions={
         <>
           {enabled && breached.length > SLA_PREVIEW ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={showAll}
-              aria-controls={listId}
-              onClick={() => setShowAll((v) => !v)}
-            >
-              {showAll ? 'Show fewer' : `Show all ${fmtNumber(breached.length)}`}
-            </Button>
+            <ShowAllButton expanded={showAll} controls={listId} total={breached.length} onToggle={() => setShowAll((v) => !v)} />
           ) : null}
           {/* The shift-scoped breach pressure; the full SLA attainment and lifecycle timing
               rollup lives in one place, Metrics, Posture (only for those who may open it). */}
@@ -1139,15 +1152,7 @@ function AcknowledgePanel({
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-foreground">Acknowledged by</h3>
               {acks.length > ACK_PREVIEW ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={showAll}
-                  aria-controls={listId}
-                  onClick={() => setShowAll((v) => !v)}
-                >
-                  {showAll ? 'Show fewer' : `Show all ${fmtNumber(acks.length)}`}
-                </Button>
+                <ShowAllButton expanded={showAll} controls={listId} total={acks.length} onToggle={() => setShowAll((v) => !v)} />
               ) : null}
             </div>
             <ul id={listId} className="flex flex-col gap-1.5" aria-label="Acknowledgements">

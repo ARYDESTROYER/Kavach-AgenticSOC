@@ -97,7 +97,7 @@ describe('Investigate lookback and run (Round 19)', () => {
     const field = screen.getByRole('textbox', { name: 'IP to investigate' });
     expect(field).toHaveFocus();
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a ip value to investigate.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an IP address to investigate.');
     expect(h.investigate).not.toHaveBeenCalled();
   });
 

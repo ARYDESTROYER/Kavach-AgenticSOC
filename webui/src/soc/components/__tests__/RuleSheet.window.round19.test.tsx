@@ -1,8 +1,8 @@
 /**
  * The rule sheet's window, Round 19 (UIX SPEC 5.13): the shared picker with calendar and
- * custom ranges. Each calendar preset is sent as the window grammar's period token (the
- * server resolves it in the operator zone and names it in its label), a custom range as
- * `A..B` (ISO), and the sheet stays a modal destination at desktop width (Round 14, C4 A).
+ * custom ranges. Each calendar preset is resolved in the viewer's zone (the zone the picker
+ * names, as on the Audit log) and sent as its instants (`A..B`), a custom range as `A..B`
+ * (ISO), and the sheet stays a modal destination at desktop width (Round 14, C4 A).
  */
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,14 +89,16 @@ afterEach(() => {
 });
 
 describe('the window the sheet sends', () => {
-  it('maps each calendar preset to its period token', () => {
-    const sent = CALENDAR_PRESETS.map((p) => [p.label, windowParam(p), isCalendarRange(p)]);
+  it('resolves each calendar preset in the viewer zone and sends its instants', () => {
+    // Saturday 13 Dec 2026, 08:05 UTC; in UTC "today" starts at midnight UTC.
+    const now = Date.UTC(2026, 11, 13, 8, 5);
+    const sent = CALENDAR_PRESETS.map((p) => [p.label, windowParam(p, now, 'utc'), isCalendarRange(p)]);
     expect(sent).toEqual([
-      ['Today', 'today', true],
-      ['Yesterday', 'yesterday', true],
-      ['This week', 'this_week', true],
-      ['Last week', 'last_week', true],
-      ['This month', 'this_month', true],
+      ['Today', '2026-12-13T00:00:00.000Z..now', true],
+      ['Yesterday', '2026-12-12T00:00:00.000Z..2026-12-13T00:00:00.000Z', true],
+      ['This week', '2026-12-07T00:00:00.000Z..now', true],
+      ['Last week', '2026-11-30T00:00:00.000Z..2026-12-07T00:00:00.000Z', true],
+      ['This month', '2026-12-01T00:00:00.000Z..now', true],
     ]);
   });
 
@@ -124,8 +126,14 @@ describe('the sheet', () => {
     expect(screen.getByRole('form', { name: 'Custom range' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Yesterday' }));
     await waitFor(() =>
-      expect(summaryMock).toHaveBeenLastCalledWith(expect.objectContaining({ window: 'yesterday' }), expect.anything()),
+      expect(summaryMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ window: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z\.\.\d{4}-\d\d-\d\dT[\d:.]+Z$/) }),
+        expect.anything(),
+      ),
     );
+    // The sheet names the range by its own word (the picker names the zone), never the
+    // server's dates.
+    expect(within(dialog).getByRole('button', { name: /, time range$/ })).toHaveTextContent('Yesterday');
   });
 
   it('reads the latest alerts of a calendar range over the window the server resolved', async () => {

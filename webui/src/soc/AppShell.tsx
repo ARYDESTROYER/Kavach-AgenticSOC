@@ -629,7 +629,13 @@ export function ReleaseBadge({
           ) : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-label={release.contextLabel} className="w-[min(22rem,calc(100vw-2rem))] space-y-3 text-xs">
+      <PopoverContent
+        align="end"
+        aria-label={release.contextLabel}
+        // Bounded to the space Radix measures below the badge, scrolling inside: with the source
+        // notice and the System updates row the body outgrows a 768px laptop screen.
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto text-xs"
+      >
         <React.Suspense fallback={<p className="font-semibold text-foreground">{release.contextLabel}</p>}>
           <LazyReleaseDetails release={release} sourceNotice={sourceNotice} systemUpdate={systemUpdate} />
         </React.Suspense>

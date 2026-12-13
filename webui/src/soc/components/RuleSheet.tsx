@@ -80,9 +80,11 @@ import { TimeText } from './TimeText';
 import { KpiStrip } from './KpiStrip';
 import { KpiTile } from './KpiTile';
 import { LoadError } from './LoadError';
-import { PRESETS, type TimeRange, TimeRangePicker } from './TimeRangePicker';
+import { PRESETS, parseDateMath, type TimeRange, TimeRangePicker } from './TimeRangePicker';
 import { keepKeysInSheet, type RuleSheetRequest, type RuleSheetWindow } from './rule-sheet-store';
 import { useRowPad } from '@/soc/hooks/useRowPad';
+import { useViewerZone } from '@/soc/appearance';
+import type { ViewerZone } from '@/lib/time';
 
 /* ------------------------------------------------------------------ helpers -- */
 
@@ -184,7 +186,9 @@ export function windowLabel(range: RuleSheetWindow): string {
  * window in two date formats.
  */
 export function shownWindowLabel(serverLabel: string | null | undefined, range: TimeRange): string {
-  if (!/^now\b/.test(range.from)) return range.label;
+  // A calendar range ("Yesterday") is resolved in the viewer's zone, which the picker names,
+  // and sent as its instants: its own word is the label, not the server's dates.
+  if (!/^now\b/.test(range.from) || isCalendarRange(range)) return range.label;
   return serverLabel || range.label;
 }
 
@@ -198,27 +202,38 @@ export function initialRuleWindow(window: RuleSheetWindow | undefined): TimeRang
  * The `window` query of `GET /api/rules/summary` (the Round 12 window grammar): a relative
  * window ending now is sent as itself (`now-3d`), anything else as a range (`A..B`).
  */
-export function windowParam(range: Pick<TimeRange, 'from' | 'to'>): string {
+export function windowParam(
+  range: Pick<TimeRange, 'from' | 'to'>,
+  nowMs: number = Date.now(),
+  zone: ViewerZone = 'local',
+): string {
   if (range.to === 'now' && /^now-\d{1,5}[mhdwMy]$/.test(range.from)) return range.from;
-  // A calendar range (Round 19 UIX 5.13) is sent as the server's own period token, which it
-  // resolves in the operator zone and names in its label.
-  const calendar = CALENDAR_TOKENS[`${range.from}..${range.to}`];
-  if (calendar) return calendar;
+  // A calendar range (Round 19 UIX 5.13) is resolved here in the viewer's zone, the zone
+  // the picker names, and sent as its instants (`A..B`, a bound of plain `now` as itself),
+  // as the Audit log does: "Yesterday" is the same day on every page.
+  if (isCalendarRange(range)) {
+    const bound = (b: string) => {
+      if (!b.includes('/')) return b;
+      const ms = parseDateMath(b, nowMs, zone);
+      return ms === null ? b : new Date(ms).toISOString();
+    };
+    return `${bound(range.from)}..${bound(range.to)}`;
+  }
   return `${range.from}..${range.to}`;
 }
 
-/** The picker's calendar ranges as the window grammar's tokens (`time_windows`). */
-const CALENDAR_TOKENS: Readonly<Record<string, string>> = {
-  'now/d..now': 'today',
-  'now-1d/d..now/d': 'yesterday',
-  'now/w..now': 'this_week',
-  'now-1w/w..now/w': 'last_week',
-  'now/M..now': 'this_month',
-};
+/** The picker's calendar ranges (rounded date math, `TimeRangePicker` `CALENDAR_PRESETS`). */
+const CALENDAR_RANGES: ReadonlySet<string> = new Set([
+  'now/d..now',
+  'now-1d/d..now/d',
+  'now/w..now',
+  'now-1w/w..now/w',
+  'now/M..now',
+]);
 
-/** A calendar range (rounded date math), which only the server resolves for this sheet. */
+/** A calendar range (rounded date math), resolved in the viewer's zone before it is sent. */
 export function isCalendarRange(range: Pick<TimeRange, 'from' | 'to'>): boolean {
-  return Boolean(CALENDAR_TOKENS[`${range.from}..${range.to}`]);
+  return CALENDAR_RANGES.has(`${range.from}..${range.to}`);
 }
 
 /**
@@ -1029,7 +1044,9 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
   const can = usePermission();
   const navigate = useNavigateOptional();
   const demoToken = useDemoSwitchToken();
-  const windowArg = windowParam(range);
+  const zone = useViewerZone();
+  // Resolved once per chosen window (and zone), so a calendar range's instants stay put.
+  const windowArg = React.useMemo(() => windowParam(range, Date.now(), zone), [range, zone]);
 
   const summaryKey = open ? JSON.stringify(['summary', rule, windowArg, sourceId ?? '', demoToken]) : null;
   const summary = useLoad<RuleSummary>(
@@ -1039,7 +1056,8 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
   );
   const logsAllowed = can('sources', 'read');
   // A calendar range reads its latest alerts over the window the server resolved for the
-  // summary (the operator zone), so the two never disagree about where "today" starts.
+  // summary (the instants sent, in the viewer's zone), so the two never disagree about
+  // where "today" starts.
   const calendar = isCalendarRange(range);
   const resolved = calendar && summary.answered === summaryKey && summary.data ? summary.data.window : null;
   const latestFrom = calendar ? resolved?.from ?? null : range.from;

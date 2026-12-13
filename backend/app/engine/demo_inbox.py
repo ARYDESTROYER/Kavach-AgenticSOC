@@ -25,11 +25,12 @@ from ..utils import millis_to_iso_utc
 
 _MINUTE_MS = 60 * 1000
 _HOUR_MS = 60 * _MINUTE_MS
-_DAY_MS = 24 * _HOUR_MS
 
-#: How long before ``now`` each item was created, oldest first (items 1 to 4).
+#: How long before ``now`` each item was created (items 1 to 4). The system line says
+#: Demo mode was just turned on, so it carries the enable instant itself (age 0) and is
+#: built last, listing first; the case items keep their spread of earlier times.
 DEMO_INBOX_AGES_MS: tuple[int, ...] = (
-    _DAY_MS + 3 * _HOUR_MS,
+    0,
     2 * _HOUR_MS + 10 * _MINUTE_MS,
     26 * _MINUTE_MS,
     4 * _MINUTE_MS,
@@ -73,8 +74,9 @@ def _eligible(cases: list[Case]) -> list[Case]:
 
 
 def _plan(cases: list[Case]) -> list[dict[str, Any]]:
-    """The four items in order (oldest first), each without its recipient. An item
-    whose case is missing is left out."""
+    """The four items in build order (oldest first: the case items, then the system
+    line stamped at the enable instant), each without its recipient. An item whose case
+    is missing is left out."""
     ordered = _eligible(cases)
     open_cases = [c for c in ordered if _status(c) in OPEN_CASE_STATUSES]
     escalated = [c for c in ordered if _status(c) == CaseStatus.ESCALATED.value]
@@ -86,10 +88,7 @@ def _plan(cases: list[Case]) -> list[dict[str, Any]]:
         used.add(mentioned.case_id)
     escalation = next((c for c in escalated if c.case_id not in used), None)
 
-    items: list[dict[str, Any]] = [{
-        "n": 1, "category": NotificationCategory.SYSTEM.value,
-        "title": DEMO_SYSTEM_TITLE, "body": DEMO_SYSTEM_BODY, "case": None, "state": "read",
-    }]
+    items: list[dict[str, Any]] = []
     if assigned is not None:
         items.append({
             "n": 2, "category": NotificationCategory.ASSIGNMENT.value,
@@ -109,6 +108,10 @@ def _plan(cases: list[Case]) -> list[dict[str, Any]]:
             "body": f"The agent escalated it for an analyst: {_cut(escalation.title)}.",
             "case": escalation, "state": "unseen",
         })
+    items.append({
+        "n": 1, "category": NotificationCategory.SYSTEM.value,
+        "title": DEMO_SYSTEM_TITLE, "body": DEMO_SYSTEM_BODY, "case": None, "state": "read",
+    })
     return items
 
 
@@ -116,8 +119,8 @@ def build_demo_notifications(
     seed: int, now_millis: int, cases: list[Case], recipients: list[str],
 ) -> list[InAppNotification]:
     """The Demo inbox items for every recipient, item-major and oldest item first
-    (the order one ``InboxStore.fanout`` call appends them in, so the newest lists
-    first). Pure and deterministic."""
+    (the order one ``InboxStore.fanout`` call appends them in, so the newest, the system
+    line, lists first). Pure and deterministic."""
     out: list[InAppNotification] = []
     for item in _plan(cases):
         n = int(item["n"])

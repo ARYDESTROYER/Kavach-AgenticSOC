@@ -614,11 +614,16 @@ async function measureInp(page, args, id, hash) {
   return { measured: true, inp: worst.inp, underThreshold: worst.interactions === 0 };
 }
 
-/** Sample the computed transform of the moving surfaces every frame for 300 ms. */
-async function sampleTransforms(page) {
+/**
+ * Sample the computed transform of the moving surfaces every frame for 300 ms. With
+ * `hash`, the route change happens inside the same task as the first sample, so the
+ * routed page's first frame is sampled too (it is the frame an initial offset shows on).
+ */
+async function sampleTransforms(page, hash) {
   return page.evaluate(
-    () =>
+    (h) =>
       new Promise((done) => {
+        if (h) location.hash = h;
         const t0 = performance.now();
         const bad = [];
         const seen = new Map();
@@ -633,7 +638,10 @@ async function sampleTransforms(page) {
             // that never changes (identity, or a static centring translate on a
             // dialog) is not motion.
             const prev = seen.get(el);
-            if (prev !== undefined && prev !== v && !(identity(prev) && identity(v))) {
+            // The routed page itself must sit at identity on every sample, its first included.
+            if (el.hasAttribute('data-route-transition') && !identity(v)) {
+              bad.push({ el: 'data-route-transition', from: prev ?? null, to: v });
+            } else if (prev !== undefined && prev !== v && !(identity(prev) && identity(v))) {
               bad.push({ el: el.getAttribute('data-testid') || el.getAttribute('role') || el.tagName, from: prev, to: v });
             }
             seen.set(el, v);
@@ -653,8 +661,10 @@ async function sampleTransforms(page) {
             done({ samples, bad: bad.slice(0, 5), badCount: bad.length, cssTransformAnimations: css });
           }
         };
-        requestAnimationFrame(tick);
+        if (h) tick();
+        else requestAnimationFrame(tick);
       }),
+    hash ?? null,
   );
 }
 
@@ -698,10 +708,7 @@ async function runReducedMotion(browser, args, theme, pages) {
     });
     await waitReady(page, 'whats_new');
     await page.waitForTimeout(300);
-    await page.evaluate((h) => {
-      location.hash = h;
-    }, hash);
-    out.routes[id] = await sampleTransforms(page);
+    out.routes[id] = await sampleTransforms(page, hash);
   }
   const overlays = { audit_inspector: openAuditInspector, rule_sheet: openRuleSheet, command_palette: openPalette };
   for (const [name, open] of Object.entries(overlays)) {

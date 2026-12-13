@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 
 import { MotionProvider, PageTransition } from '../index';
 import { pageVariants } from '../variants';
@@ -54,5 +55,34 @@ describe('PageTransition (Round 19, enter only)', () => {
     expect(getByTestId('audit')).toBeInTheDocument();
     expect(queryByTestId('cases')).toBeNull();
     expect(document.querySelectorAll('[data-route-transition]')).toHaveLength(1);
+  });
+
+  it('under reduced motion starts from the still variant: the first frame carries no offset', () => {
+    const { getByTestId } = render(
+      <LazyMotion features={domAnimation} strict>
+        <MotionConfig reducedMotion="always">
+          <PageTransition routeKey="audit">
+            <div data-testid="page">Audit</div>
+          </PageTransition>
+        </MotionConfig>
+      </LazyMotion>,
+    );
+    const wrapper = getByTestId('page').parentElement as HTMLElement;
+    expect(wrapper.style.transform === '' || wrapper.style.transform === 'none').toBe(true);
+    expect(pageVariants.still).toEqual({ opacity: 0 });
+  });
+
+  it('with motion allowed still starts 4px low (the rise is kept)', () => {
+    const { getByTestId } = render(
+      <LazyMotion features={domAnimation} strict>
+        <MotionConfig reducedMotion="never">
+          <PageTransition routeKey="audit">
+            <div data-testid="page">Audit</div>
+          </PageTransition>
+        </MotionConfig>
+      </LazyMotion>,
+    );
+    const wrapper = getByTestId('page').parentElement as HTMLElement;
+    expect(wrapper.style.transform).toBe('translateY(4px)');
   });
 });

@@ -203,6 +203,10 @@ describe('Cases loading geometry (Round 19)', () => {
     }
     expect(strip.querySelector('[data-loading-numeral]')).toBeNull();
     expect(within(strip).queryByText('Loading')).toBeNull();
+    // The header gives no figure it does not have: never "0 cases · all time".
+    const count = screen.getByTestId('cases-count-total');
+    expect(count).toHaveTextContent('');
+    expect(count.textContent).not.toMatch(/\d|all time/);
   });
 });
 

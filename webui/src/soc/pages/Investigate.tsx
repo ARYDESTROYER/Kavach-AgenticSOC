@@ -72,12 +72,14 @@ interface EntityOption {
   label: string;
   placeholder: string;
   icon: LucideIcon;
+  /** The sentence an empty press shows, with the right article for the type. */
+  emptyHint: string;
 }
 
 const ENTITY_OPTIONS: EntityOption[] = [
-  { id: 'ip', label: 'IP', placeholder: 'e.g. 10.0.0.5', icon: Globe },
-  { id: 'user', label: 'User', placeholder: 'e.g. jdoe', icon: UserIcon },
-  { id: 'host', label: 'Host', placeholder: 'e.g. web-prod-01', icon: Monitor },
+  { id: 'ip', label: 'IP', placeholder: 'e.g. 10.0.0.5', icon: Globe, emptyHint: 'Enter an IP address to investigate.' },
+  { id: 'user', label: 'User', placeholder: 'e.g. jdoe', icon: UserIcon, emptyHint: 'Enter a username to investigate.' },
+  { id: 'host', label: 'Host', placeholder: 'e.g. web-prod-01', icon: Monitor, emptyHint: 'Enter a host name to investigate.' },
 ];
 
 /** The lookbacks a run offers (Round 19: the shared time range control); the value sent is `from`. */
@@ -561,7 +563,7 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
             />
             {emptySubmit ? (
               <p id="investigate-entity-error" role="alert" className="text-xs font-medium text-critical-text">
-                Enter a {selected.label.toLowerCase()} value to investigate.
+                {selected.emptyHint}
               </p>
             ) : null}
           </div>

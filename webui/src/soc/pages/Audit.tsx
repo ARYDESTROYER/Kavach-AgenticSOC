@@ -433,6 +433,16 @@ function AuditLog({ onNavigate }: AuditProps) {
     legacyZone.keepLocal();
   };
 
+  // Either answer to the zone Callout removes it, and with it the focused button: focus
+  // lands on the Time column's menu (it names the zone now in force), else on the search.
+  const answerZoneOffer = (answer: () => void) => () => {
+    answer();
+    window.requestAnimationFrame(() => {
+      const timeHeader = document.querySelector<HTMLElement>('[data-audit-time-header]');
+      (timeHeader ?? searchRef.current)?.focus();
+    });
+  };
+
   /* --------------------------------------------------------------- the records -- */
 
   const rowsReady = list.key === key;
@@ -899,10 +909,10 @@ function AuditLog({ onNavigate }: AuditProps) {
           data-testid="audit-zone-migration"
           action={
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={legacyZone.useUtc}>
+              <Button size="sm" variant="outline" onClick={answerZoneOffer(legacyZone.useUtc)}>
                 Use UTC everywhere
               </Button>
-              <Button size="sm" variant="ghost" onClick={legacyZone.keepLocal}>
+              <Button size="sm" variant="ghost" onClick={answerZoneOffer(legacyZone.keepLocal)}>
                 Keep local time
               </Button>
             </div>

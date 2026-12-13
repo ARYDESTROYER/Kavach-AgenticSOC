@@ -155,10 +155,16 @@ describe('the release tracker', () => {
     const filters = screen.getByRole('group', { name: 'Highlight filters' });
     const areaSelect = within(filters).getByRole('combobox', { name: 'Area' });
     expect(areaSelect).toHaveTextContent('All areas');
+    // One font weight whatever is chosen (UIX SPEC 5.11): a selection never bolds.
+    const weightOf = (el: HTMLElement) => (el.className.match(/\bfont-(?:thin|light|normal|medium|semibold|bold)\b/g) ?? []).join(' ');
+    const weightBefore = weightOf(areaSelect);
+    expect(weightBefore).not.toMatch(/semibold|bold/);
     await userEvent.click(areaSelect);
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['All areas', 'Cases', 'Administration', 'Chat']);
     await userEvent.click(screen.getByRole('option', { name: 'Chat' }));
     expect(areaSelect).toHaveTextContent('Chat');
+    expect(weightOf(areaSelect)).toBe(weightBefore);
+    expect(areaSelect.querySelector('.font-semibold, .font-bold')).toBeNull();
     expect(highlightIds()).toEqual(['chat-fix']);
     expect(screen.getByText('1 highlight')).toBeInTheDocument();
     await userEvent.click(areaSelect);

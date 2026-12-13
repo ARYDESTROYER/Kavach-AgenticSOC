@@ -169,6 +169,8 @@ describe('Audit zone (Round 19)', () => {
     expect(h.patchMisc).toHaveBeenCalledWith({ time_zone: 'utc' });
     expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
     expect(screen.queryByTestId('audit-zone-migration')).toBeNull();
+    // The answered Callout is gone, so focus moves to the Time column's menu, never the body.
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-audit-time-header'));
   });
 
   it('keeps local time when asked and does not ask again', async () => {
@@ -181,6 +183,7 @@ describe('Audit zone (Round 19)', () => {
     expect(h.patchMisc).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
     expect(screen.queryByTestId('audit-zone-migration')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-audit-time-header'));
   });
 
   it('deletes the old key silently when it read local or a zone is already stored', async () => {

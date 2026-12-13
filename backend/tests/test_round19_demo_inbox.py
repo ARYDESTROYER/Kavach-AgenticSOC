@@ -57,13 +57,14 @@ def _cases() -> list[Case]:
 
 def test_four_items_with_ids_categories_states_and_order() -> None:
     notes = build_demo_notifications(7, NOW_MS, _cases(), ["alice"])
-    assert [n.id for n in notes] == [f"ntf-demo-7-{n}-alice" for n in (1, 2, 3, 4)]
+    # Built oldest first: the case items, then the system line at the enable instant.
+    assert [n.id for n in notes] == [f"ntf-demo-7-{n}-alice" for n in (2, 3, 4, 1)]
     assert [n.category for n in notes] == [
-        NotificationCategory.SYSTEM.value, NotificationCategory.ASSIGNMENT.value,
-        NotificationCategory.MENTION.value, NotificationCategory.CASE_ESCALATED.value,
+        NotificationCategory.ASSIGNMENT.value, NotificationCategory.MENTION.value,
+        NotificationCategory.CASE_ESCALATED.value, NotificationCategory.SYSTEM.value,
     ]
-    assert [n.state for n in notes] == ["read", "seen", "unseen", "unseen"]
-    system, assigned, mention, escalated = notes
+    assert [n.state for n in notes] == ["seen", "unseen", "unseen", "read"]
+    assigned, mention, escalated, system = notes
     assert (system.title, system.body, system.case_id) == (DEMO_SYSTEM_TITLE, DEMO_SYSTEM_BODY, None)
     assert system.ref == {} and system.read_at == system.created_at
     # Item 2: the first open case by case number (CASE-000010, open).
@@ -76,13 +77,24 @@ def test_four_items_with_ids_categories_states_and_order() -> None:
     # Item 4: the next escalated case.
     assert escalated.case_id == "c-esc-2" and escalated.title == "CASE-000030 was escalated"
     assert escalated.body == "The agent escalated it for an analyst: Second escalation."
-    for note in notes[1:]:
+    for note in notes[:3]:
         assert note.ref == {"demo": True} and note.url is None and note.read_at is None
     created = [datetime.fromisoformat(n.created_at) for n in notes]
     assert created == sorted(created)  # built oldest first
     ages = [NOW_MS - int(dt.timestamp() * 1000) for dt in created]
-    assert ages == list(DEMO_INBOX_AGES_MS)
-    assert ages[0] == (24 + 3) * 3_600_000 and ages[-1] == 4 * 60_000
+    assert ages == [DEMO_INBOX_AGES_MS[n - 1] for n in (2, 3, 4, 1)]
+    assert ages == [130 * 60_000, 26 * 60_000, 4 * 60_000, 0]
+
+
+def test_the_system_line_is_stamped_at_the_enable_instant() -> None:
+    # "Demo mode is on" must not read "1d ago" moments after Demo mode was turned on.
+    system = build_demo_notifications(7, NOW_MS, _cases(), ["alice"])[-1]
+    assert system.title == DEMO_SYSTEM_TITLE
+    assert int(datetime.fromisoformat(system.created_at).timestamp() * 1000) == NOW_MS
+    # It is the only item even with no seeded cases, still at the enable instant.
+    only = build_demo_notifications(7, NOW_MS, [], ["alice"])
+    assert [n.category for n in only] == ["system"]
+    assert int(datetime.fromisoformat(only[0].created_at).timestamp() * 1000) == NOW_MS
 
 
 def test_deterministic_and_no_approval_item() -> None:
@@ -95,8 +107,8 @@ def test_deterministic_and_no_approval_item() -> None:
 def test_item_major_order_for_several_recipients() -> None:
     notes = build_demo_notifications(1, NOW_MS, _cases(), ["alice", "bob"])
     assert [(n.id.split("-")[3], n.recipient) for n in notes] == [
-        ("1", "alice"), ("1", "bob"), ("2", "alice"), ("2", "bob"),
-        ("3", "alice"), ("3", "bob"), ("4", "alice"), ("4", "bob"),
+        ("2", "alice"), ("2", "bob"), ("3", "alice"), ("3", "bob"),
+        ("4", "alice"), ("4", "bob"), ("1", "alice"), ("1", "bob"),
     ]
 
 
@@ -104,13 +116,13 @@ def test_an_event_activity_case_is_skipped() -> None:
     cases = _cases()
     cases.append(_case("c-event", "CASE-000005", CaseStatus.OPEN, origin_role="event"))
     notes = build_demo_notifications(1, NOW_MS, cases, ["alice"])
-    assert notes[1].case_id == "c-open"  # CASE-000005 is earlier but event activity
+    assert notes[0].case_id == "c-open"  # CASE-000005 is earlier but event activity
 
 
 def test_a_missing_case_leaves_its_item_out() -> None:
     only_open = [_case("c-open", "CASE-000010", CaseStatus.OPEN)]
     notes = build_demo_notifications(1, NOW_MS, only_open, ["alice"])
-    assert [n.category for n in notes] == ["system", "assignment"]
+    assert [n.category for n in notes] == ["assignment", "system"]
     assert build_demo_notifications(1, NOW_MS, [], ["alice"])[0].category == "system"
     assert len(build_demo_notifications(1, NOW_MS, [], ["alice"])) == 1
 
@@ -118,7 +130,7 @@ def test_a_missing_case_leaves_its_item_out() -> None:
 def test_titles_are_plain_text() -> None:
     hostile = '<img src=x onerror="alert(1)">'
     cases = [_case("c-open", "CASE-000010", CaseStatus.OPEN, hostile)]
-    note = build_demo_notifications(1, NOW_MS, cases, ["alice"])[1]
+    note = build_demo_notifications(1, NOW_MS, cases, ["alice"])[0]
     assert note.body == hostile  # stored verbatim as data; the Console renders text
 
 
@@ -176,13 +188,14 @@ def test_auth_off_seeds_the_default_bucket_in_one_fanout_and_never_the_real_inbo
             assert demo_inbox is not real
             items = _items(c, demo_inbox, "default")
             assert len(items) == 4
-            # Newest first: the escalation, the mention, the assignment, the system line.
+            # Newest first: the system line (the enable instant), then the escalation, the
+            # mention and the assignment.
             assert [n.category for n in items] == [
-                "case_escalated", "mention", "assignment", "system"]
+                "system", "case_escalated", "mention", "assignment"]
             assert calls == [4]  # one fanout, the (item, recipient) pairs
             seed = state.prefs.demo.seed
             assert {n.id for n in items} == {f"ntf-demo-{seed}-{k}-default" for k in (1, 2, 3, 4)}
-            for note in items[:3]:
+            for note in items[1:]:
                 case = c.portal.call(state.cases.get, note.case_id)
                 assert case is not None and case.case_number in note.title
             assert _items(c, real, "default") == []

@@ -47,6 +47,7 @@ import { cn } from '@/lib/cn';
 import { humanizeToken } from '@/lib/format';
 import { ApiError } from '@/lib/api';
 import { LoadingState } from '@/design-system';
+import { retryingLoader } from '../lazy-retry';
 import { semanticIcon, type SeverityKey } from './palette';
 // TYPE-ONLY (elided at build): importing the VALUE side of health-diagnostics-state would
 // drag `useCan` -> `useAuth` into the bell, and the bell is rendered provider-free by its
@@ -69,9 +70,24 @@ import {
  * The bell is drawn on first paint, and the time module is lazy only (it never enters the
  * entry chunk), so a row's relative time loads with the dropdown: opening it starts the
  * import beside the inbox read, and the rows render once both have landed.
+ *
+ * The bell sits in the shell, outside the routed page's error boundary, so a chunk that
+ * cannot load (a stale tab after a redeploy) must never throw: the open is retried once
+ * under a fresh URL (`retryingLoader`), and if it still fails each row simply goes
+ * without its time while the title, body and actions stay usable.
  */
-const loadTimeText = () => import('./TimeText');
-const TimeText = React.lazy(() => loadTimeText().then((m) => ({ default: m.TimeText })));
+const loadTimeText = retryingLoader(() => import('./TimeText'));
+// TYPE-ONLY (elided at build): the fallback takes the same props as the real component.
+type TimeTextProps = React.ComponentProps<typeof import('./TimeText').TimeText>;
+function TimeTextUnavailable(_props: TimeTextProps): null {
+  return null;
+}
+const TimeText = React.lazy<React.ComponentType<TimeTextProps>>(() =>
+  loadTimeText().then(
+    (m) => ({ default: m.TimeText }),
+    () => ({ default: TimeTextUnavailable }),
+  ),
+);
 
 /** Poll cadence for the unread count (ms). The dropdown refetches on open. */
 const POLL_MS = 30000;
@@ -353,7 +369,8 @@ export function NotificationBell({
 
   React.useEffect(() => {
     if (open) {
-      void loadTimeText();
+      // A failed open is handled by the lazy factory above; the warm never rejects.
+      loadTimeText().catch(() => undefined);
       loadRecent();
     } else {
       recentSeqRef.current += 1;

@@ -71,10 +71,13 @@ export const PAGE_FADE: Transition = { duration: s(MOTION.fast), ease: EASE_STAN
  * over 120ms and rises 4px on the UI spring. There is no exit: the outgoing page unmounts
  * at once, so the next page header shows without waiting for a leaving tween (the
  * Round 10 `AnimatePresence mode="wait"` exit held every route change for 120ms).
- * Reduced motion (`MotionConfig reducedMotion="user"`) keeps the fade only.
+ * Reduced motion (`MotionConfig reducedMotion="user"`) keeps the fade only, and the
+ * page starts from `still` (no offset at all) so not even its first frame is moved:
+ * motion.dev applies the initial variant as an inline style before it skips the rise.
  */
 export const pageVariants: Variants = {
   hidden: { opacity: 0, y: 4 },
+  still: { opacity: 0 },
   show: { opacity: 1, y: 0, transition: { ...SPRING_UI, opacity: PAGE_FADE } },
 };
 

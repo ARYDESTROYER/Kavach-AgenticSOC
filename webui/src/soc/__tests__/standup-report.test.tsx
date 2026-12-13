@@ -276,9 +276,39 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     const toggle = screen.getByRole('button', { name: 'Show all 11' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).toHaveAttribute('aria-controls', queue.id);
+    // The trailing chevron turns over while the list is open (UIX SPEC 5.4).
+    const chevron = toggle.querySelector('[data-testid="show-all-chevron"]');
+    expect(chevron).not.toBeNull();
+    expect(chevron).toHaveClass('motion-safe:transition-transform');
+    expect(chevron).not.toHaveClass('rotate-180');
     await userEvent.click(toggle);
     expect(within(queue).getAllByRole('listitem')).toHaveLength(11);
-    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+    const fewer = screen.getByRole('button', { name: 'Show fewer' });
+    expect(fewer).toHaveAttribute('aria-expanded', 'true');
+    expect(fewer.querySelector('[data-testid="show-all-chevron"]')).toHaveClass('rotate-180');
+  });
+
+  it('sets the shift strip density by the viewport: compact on a phone', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(max-width: 767.98px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    try {
+      render(<Standup onNavigate={vi.fn()} />);
+      const strip = await screen.findByTestId('standup-strip');
+      expect(strip.closest('[data-kpi-strip]') ?? strip).toHaveAttribute('data-kpi-strip', 'compact');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders the shift counts as one strip with the correct sign + value', async () => {

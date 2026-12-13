@@ -385,10 +385,53 @@ describe('Inbox page (read-state)', () => {
     // Round 19 (UIX 5.11): grouping is a Select labelled Group in the panel title row.
     await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
     await userEvent.click(screen.getByRole('option', { name: 'By category' }));
-    // Each category is its own panel, titled by its curated label (case_escalated).
-    const group = await screen.findByRole('region', { name: /escalations/i });
-    expect(group).toHaveClass('surface-panel');
+    // Each category is a section of the one Notifications panel, headed by its curated
+    // label (case_escalated); the panel and its title row stay put.
+    const panel = screen.getByRole('region', { name: 'Notifications' });
+    const group = await within(panel).findByRole('region', { name: /escalations/i });
     expect(within(group).getByText('Case escalated: brute force')).toBeInTheDocument();
+    expect(within(panel).getByRole('group', { name: 'Inbox controls' })).toBeInTheDocument();
+  });
+
+  it('keeps the Group select mounted and focused across a grouping change (keyboard)', async () => {
+    const user = userEvent.setup();
+    renderInbox();
+    await screen.findByText('Case escalated: brute force');
+    const trigger = screen.getByRole('combobox', { name: 'Group' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('option', { name: 'By category' }));
+    await screen.findByRole('region', { name: /escalations/i });
+    // The same element, still in the document and holding focus (never the page body).
+    expect(screen.getByRole('combobox', { name: 'Group' })).toBe(trigger);
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('option', { name: 'Feed' }));
+    expect(screen.getByRole('combobox', { name: 'Group' })).toBe(trigger);
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('moves focus to the next row after Dismiss, never to the page body', async () => {
+    const user = userEvent.setup();
+    renderInbox();
+    await screen.findByText('Assigned to you');
+    const first = screen.getAllByRole('button', { name: /dismiss/i })[0];
+    await user.click(first);
+    await waitFor(() => expect(screen.queryByText('Case escalated: brute force')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    const row = (document.activeElement as HTMLElement).closest('[data-inbox-row]');
+    expect(row).toHaveAttribute('data-inbox-row', 'ntf-2');
+  });
+
+  it('keeps focus in the row after Mark read removes its button', async () => {
+    const user = userEvent.setup();
+    renderInbox();
+    await screen.findByText('Case escalated: brute force');
+    const rowMark = screen.getAllByRole('button', { name: /mark read/i }).find((b) => b.textContent?.trim() === 'Mark read');
+    await user.click(rowMark as HTMLElement);
+    await waitFor(() => expect(screen.queryByText('New')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect((document.activeElement as HTMLElement).closest('[data-inbox-row]')).toHaveAttribute('data-inbox-row', 'ntf-1');
   });
 
   it('reads like the Overview (Round 14): title, help, count and Refresh, Preferences on the right, the list on a panel', async () => {

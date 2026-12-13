@@ -145,7 +145,7 @@ Free text from a record (a reason a person typed) is not shown here.
 - **Accounts**: every active account appears, with zeros when it did nothing in the range.
 - **Environment account**: an account set in the deployment's environment, with no
   saved user record (the environment administrator, for example).
-- **Demo analyst**: one of the Demo SOC team, while Demo Mode is on.
+- **Demo analyst**: one of the Demo SOC team, while Demo mode is on.
 - **Deleted account**: a name the audit log holds for an account that no longer exists.
   Its history stays, because the audit log is never changed.
 - **Not attributed**: work recorded before sign-in attribution, or with sign-in off, when
@@ -180,6 +180,6 @@ nothing here changes a case or the automatic close or escalate decision.
 - Before this release, assignments made from the Console were recorded without the
   person's name; they are counted under Not attributed. Tag changes are not counted on
   this page.
-- Demo Mode: the page counts the Demo work only (the seeded cases' acknowledgements,
-  closes, comments, assignments and reviews), with real sign-ins, and says "Demo Mode:
-  showing Demo work."
+- Demo mode: the page counts the Demo work only (the seeded cases' acknowledgements,
+  closes, comments, assignments and reviews), with real sign-ins, and says "Demo mode:
+  Showing Demo work."

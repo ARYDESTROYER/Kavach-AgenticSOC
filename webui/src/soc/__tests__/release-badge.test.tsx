@@ -89,6 +89,10 @@ describe('ReleaseBadge', () => {
     expect(screen.getByTestId('release-badge')).toHaveTextContent('v0.1.2·Testing');
     fireEvent.click(screen.getByTestId('release-badge'));
     expect(await screen.findByText(/Build provenance is incomplete/i)).toBeVisible();
+    // Round 19 review: with the source notice and the System updates row the body is taller
+    // than a 768px laptop screen, so the popover is bounded to the measured space and scrolls.
+    const surface = screen.getByRole('dialog', { name: /release/i });
+    expect(surface).toHaveClass('max-h-[var(--radix-popover-content-available-height)]', 'overflow-y-auto');
   });
 });
 

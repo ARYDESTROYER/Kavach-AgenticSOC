@@ -10,10 +10,11 @@
  *
  * `data-route-transition` marks the moving surface for the smoothness measurement
  * (`docs/research/2026-12-round19/ui/measure-smoothness.mjs`, reduced motion check).
- * Reduced motion (`MotionConfig reducedMotion="user"`) keeps the fade only.
+ * Reduced motion (`MotionConfig reducedMotion="user"`) keeps the fade only, and the page
+ * starts from the `still` variant, so even the first frame carries no offset.
  */
 import * as React from 'react';
-import { m } from 'motion/react';
+import { m, useReducedMotionConfig } from 'motion/react';
 import { pageVariants } from './variants';
 
 export interface PageTransitionProps {
@@ -29,12 +30,14 @@ export function PageTransition({
   className,
   children,
 }: PageTransitionProps): React.ReactElement {
+  // The provider's `reducedMotion` setting ("user": the device preference) decides.
+  const reduce = useReducedMotionConfig();
   return (
     <m.div
       key={routeKey}
       className={className}
       variants={pageVariants}
-      initial="hidden"
+      initial={reduce ? 'still' : 'hidden'}
       animate="show"
       data-route-transition=""
     >
