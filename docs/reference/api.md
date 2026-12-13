@@ -677,8 +677,11 @@ the audit rows of a request carry the same id.
 
 `GET /api/metrics/breakdown` returns exact case or usage counts grouped by one field, or
 by two as a cross-tab, over a window. The built-in dashboards read it; it uses the same
-aggregation engine as chat's exact case counts, so the two agree. Chat's open figures leave
-open Event activity out, so they match this endpoint with `activity=exclude`.
+aggregation engine as chat's exact case counts, so the two agree. Chat's open filter and its
+`open_now` leave open Event activity out, as this endpoint does with `activity=exclude`;
+asked for `event_activity_open`, chat's open filter keeps it in. Some chat figures still
+count it (see the
+[known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity)).
 
 | Parameter | Meaning |
 | --- | --- |

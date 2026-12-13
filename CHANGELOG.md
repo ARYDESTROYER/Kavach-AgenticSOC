@@ -268,8 +268,8 @@ History is reconstructed from `git log`.
   their number ("Resolved case CASE-000048"; `case_label` and `case_closed_at` on `GET
   /api/rag/documents`) with a Resolved cases tile; Roles says what each built-in role is for
   and marks a changed built-in **Modified** (`modified_builtin_roles` on `GET /api/roles`);
-  persona labels are in sentence case; the Demo Inbox starts with three items per person
-  with sign-in on and two with it off (see the integration review fixes below);
+  persona labels are in sentence case; the stock Demo's Inbox starts with three items per
+  person with sign-in on and two with it off (see the integration review fixes below);
   Models and Auto-tuning gain filter bars, What's new a filter bar and a **Welcome screen**
   panel, and the Help Center page a **Browse all guides** link.
 
@@ -950,7 +950,8 @@ History is reconstructed from `git log`.
     the Case Manager Active scope, and `open_now` (in `case_stats` and in the posture answer)
     leaves open Event activity out. Asked for `event_activity_open`, the open filter counts
     every open case, open Event activity included, and chat is told that this count minus
-    `event_activity_open` is the Active scope. The window's own case count is unchanged.
+    `event_activity_open` is the Active scope. Without the open filter, the window's own
+    case count still counts every case.
   - **Timing help.** The MTTA, MTTR and dwell help on the Overview, **Metrics →
     Performance** and the dashboards' **Response timing** says that a case that left Event
     activity is timed from when it left, and a close made while a case was Event activity is

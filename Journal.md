@@ -14490,3 +14490,10 @@
 - Tests: the records files (`test_docs_*`, `test_*records*`) with `test_app_knowledge` 724 passed; the knowledge-dependent tests 762 passed; the docs-pinning neighbours 719 passed; `check_docs` 91 pages, `check_version` and `build_app_knowledge --check` (1,297 chunks) pass; ruff fatal clean.
 - Status: done.
 - Next: What's new `0.2.1.2026-12-r19` with screenshots, the Round 19 baseline at the marker after the final gates, and the screenshots the fixes changed; if the parallel code step pushes chat's Open now down to the stores, nothing in these records needs to change.
+
+### 2026-12-13 19:20Z, records reconciler, Round 19 records after the second verifier pass
+- Context: the verifier passed R1 to R9 and noted one minor problem and four nits in the records of the 18:50Z pass.
+- Did: the API reference's metrics breakdown paragraph no longer says chat's open figures all match `activity=exclude`: chat's open filter and `open_now` leave open Event activity out, the open filter keeps it when `event_activity_open` is asked for, and a link names the known limitation for the chat figures that still count it. The CHANGELOG open-figures entry says that without the open filter the window's own case count still counts every case, and the smaller-additions line says the stock Demo's Inbox. The Demo Elasticsearch warnings entry quotes C22 "when it fires", as the test pins allow. The rule sheet records entry's advice says a role is declared on each feed of a pull source (a source without feeds needs a feed added first) and on a push source. Knowledge corpus regenerated.
+- Tests: the records files (`test_docs_*`, `test_*records*`) with `test_app_knowledge`: 724 passed; 13 knowledge-dependent and docs-pinning neighbours with `test_chat_tools_knowledge`: 998 passed; `check_docs` (91 pages), `check_version` and `build_app_knowledge --check` (1,297 chunks) pass; ruff fatal clean.
+- Status: done.
+- Next: unchanged from the 18:50Z entry.

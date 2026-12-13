@@ -435,8 +435,8 @@ from its seeded data, not from a fault:
 - **C13** says "'user.name' is set on N% of events in 'ECS event logs'.", about two thirds
   (63 to 66%, depending on the hour).
 - **C18**, when it fires, says "N of M samples have no user. They correlate by host."
-- **C22** says "N hosts that reported in the last 7 days have sent nothing for 24 hours:
-  ...".
+- **C22**, when it fires, says "N hosts that reported in the last 7 days have sent nothing
+  for 24 hours: ...".
 
 C18 and C22 depend on when Demo mode started. The source's last day is also quieter than
 the days before it, so its **Overview** volume chart reads below the usual band for the
@@ -626,9 +626,10 @@ and events when the sheet did not read every match (it reads at most 200 per sou
 rule with more than 200 matches on a source that has both an Alerts and an Events feed
 therefore reads records even when every match is an event.
 
-**Required change:** none. Declaring each feed's role (Alerts or Events) on the source names
-the records of a source or feed that declares none; a source with both alert and event
-feeds and more than 200 matches still reads records.
+**Required change:** none. Declaring a role (Alerts or Events) names the records: on each
+feed of a pull source (a source without feeds needs a feed added first) and on a push
+source. A source with both alert and event feeds and more than 200 matches still reads
+records.
 
 ### A module is decided for the whole source
 
