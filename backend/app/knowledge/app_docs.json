@@ -944,7 +944,7 @@
    "page": "getting-started/quickstart.md",
    "anchor": "verify-the-workflow",
    "heading": "Verify the workflow",
-   "text": "- **Sources** shows configuration and health signals.\n- **Logs** shows normalized records and source attribution.\n- **Cases** separates source facts, investigator findings, and policy decisions.\n- **Cost** records each model call through the single gateway.\n- **Audit log** records state-changing analyst and agent actions.\n\nThe screenshots below come from the demo. On **Sources**, each connected source shows\nits type, status, enabled switch, last event, and protocol.\n\nSources in the demo: six connected sources, all ready.",
+   "text": "- **Sources** shows configuration and health signals.\n- **Logs** shows normalized records and source attribution.\n- **Cases** separates source facts, investigator findings, and policy decisions.\n- **Cost** records each model call through the single gateway.\n- **Audit log** records state-changing analyst and agent actions.\n\nThe screenshots below come from the demo. On **Sources**, each connected source shows\nits type, status, enabled switch, last event, its last 24 hours and its last test.\n\nSources in the demo: six connected sources, all ready.",
    "console": []
   },
   {
