@@ -677,7 +677,7 @@
   },
   "releases/0.2.1.md": {
    "title": "Agentic SOC 0.2.1",
-   "description": "Testing candidate for the first patch of the 0.2 line, with entity investigations from chat on Elasticsearch, a visual case Summary, runbook trials, the restored sign-in page, longer runbooks and interface fixes.",
+   "description": "Testing candidate for the first patch of the 0.2 line, with event logs beside alerts, a Logs explorer, a page and a fuller Test connection for each source, runbook trial telemetry, entity investigations from chat on Elasticsearch, a visual case Summary, runbook trials, the restored sign-in page, longer runbooks and interface fixes.",
    "nav": [
     "Releases and versions",
     "Agentic SOC 0.2.1"
@@ -8137,8 +8137,40 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-made-for-021",
    "heading": "Changes made for 0.2.1",
-   "text": "Version 0.2.1 adds one key-value namespace, `runbook_trials`, for the runbook trials and\ntheir records, which a cases reset clears. It adds no index, table or migration, and it\nchanges no updater protocol, signed plan schema or frozen Compose base. Read these before\nupgrading:\n\n- **A fresh sign-in checks the second factor.** For an account with two-factor sign-in,\n  `POST /api/auth/reauth` needs a current authenticator code or a recovery code beside the\n  password. A script that confirms its identity for such an account sends the optional\n  `code` field (see Authentication).\n- **Runbook requests are larger.** A runbook library request may be up to 5 MiB. The\n  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the\n  same allowance, or a long runbook save fails with HTTP 413.\n- **The guidance limit is a setting.** `runbooks.investigator_guidance_max_chars` is 6,000\n  characters by default. A Published version over it guides people only. Raise\n  `caps.max_tokens` with a higher limit (see\n  Runbooks).\n- **Rolling back to 0.2.0** keeps every runbook and run readable; see\n  Known limitations for what 0.2.0 refuses after\n  the runbook limits grew.",
-   "console": []
+   "text": "Version 0.2.1 adds two key-value namespaces: `runbook_trials`, for the runbook trials and\ntheir records, which a cases reset clears, and `source_tests`, for each source's last Test\nconnection report and key check, which the sources reset and the factory reset clear. On\nElasticsearch the cases index gains the additive `member_count` property (a property that\nexists is never changed). It adds no index, table or migration, and it changes no updater\nprotocol, signed plan schema or frozen Compose base. Read these before upgrading:",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-021:1",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-021",
+   "heading": "Changes made for 0.2.1",
+   "text": "- **A source key goes only to its own address.** A source with its own URL that relied on\n  the deployment's read key reads **Error** until it gets its own key. A source whose\n  connection settings could not be used, which was silently reading the deployment's\n  cluster, now reads **Error** with the reason. A CA certificate on an http address is\n  ignored. A key lost at a restart shows as lost until it is entered again. Changing a saved\n  source's address needs the key for the new address (`422 source_key_required`), and a key\n  with more access than Agentic SOC allows is refused when a new or changed connection is\n  saved (`422 source_key_too_powerful`); a saved source with such a key keeps polling with\n  an Error finding. Saving the primary source no longer rewrites the deployment's own\n  Elasticsearch connection, and choosing the deployment's connection on a source clears\n  that source's own key. Open **Sources** after the upgrade and run **Test now** on each source\n  (see Sources).\n- **Event clusters go to an investigation on a signal.** Only a deployment with a feed\n  explicitly declared as **Events** changes: its event clusters now go to an investigation\n  when a signal fires instead of on the routing score, and the rest wait as Event activity in\n  Case Manager. **Settings → Advanced → Event routing** says \"Changed on upgrade\" until an",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-021:2",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-021",
+   "heading": "Changes made for 0.2.1",
+   "text": "admin changes the mode or chooses **Keep On a signal**; **On the routing score** restores\n  the earlier behaviour. Feeds that declare no role keep the routing score, and the same\n  group lists their sources. Event investigations stop at 60% of the AI budget by default\n  (`budget.events_share`). An open candidate from before the upgrade gains its origin on its\n  next event-born attach, so until then it stays in Active and on the SLA clock. See\n  Automation.\n- **Audit times follow your time zone.** The Audit log's times follow the **Appearance**\n  time zone (Local by default) instead of Audit's own UTC default, and the page offers an\n  earlier UTC choice back once.\n- **`POST /api/connectors/test` is deprecated.** It keeps its answer shape, is audited as\n  `source.tested` and answers `409 source_demo_active` while Demo Mode is on; scripts move to\n  `POST /api/sources/test`.",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-021:3",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-021",
+   "heading": "Changes made for 0.2.1",
+   "text": "- **A fresh sign-in checks the second factor.** For an account with two-factor sign-in,\n  `POST /api/auth/reauth` needs a current authenticator code or a recovery code beside the\n  password. A script that confirms its identity for such an account sends the optional\n  `code` field (see Authentication).\n- **Runbook requests are larger.** A runbook library request may be up to 5 MiB. The\n  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the\n  same allowance, or a long runbook save fails with HTTP 413.\n- **The guidance limit is a setting.** `runbooks.investigator_guidance_max_chars` is 6,000\n  characters by default. A Published version over it guides people only. Raise\n  `caps.max_tokens` with a higher limit (see\n  Runbooks).\n- **Rolling back to 0.2.0** keeps every runbook and run readable; see\n  Known limitations for what 0.2.0 refuses after\n  the runbook limits grew.",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
   },
   {
    "id": "operations/upgrades#changes-made-for-020:0",
@@ -9571,6 +9603,36 @@
    ]
   },
   {
+   "id": "reference/configuration#event-routing:0",
+   "page": "reference/configuration.md",
+   "anchor": "event-routing",
+   "heading": "Event routing",
+   "text": "`events_routing` decides how a cluster from a feed explicitly declared as Events reaches a\npaid investigation (Round 19), edited under **Settings → Advanced → Event routing**;\n`budget.events_share` is edited on the Budget card on **Models** (**Stop event\ninvestigations at**) and through `PUT /api/budget`:",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "reference/configuration#event-routing:1",
+   "page": "reference/configuration.md",
+   "anchor": "event-routing",
+   "heading": "Event routing",
+   "text": "| Key | Default | Range | Meaning |\n|---|---|---|---|\n| `events_routing.mode` | `signal` | `signal`, `volume` | `signal`: a cluster goes to an investigation only when a signal fires; `volume`: the Round 10 routing score gate. Records whose feed declares no role keep the routing score gate in both modes |\n| `events_routing.severity_signal` | `high` | `high`, `critical`, `off` | The severity signal fires on high or critical events, on critical only, or never, on the source's own scale |\n| `events_routing.mitre_rule_signal` | `true` | `true`, `false` | A detection rule mapped to ATT&CK, or a bundled ModSecurity detection, is a signal |\n| `events_routing.asset_criticality_min` | 70 | 1 to 100 | The asset criticality from which a busy asset with a sign beyond volume is a signal |\n| `events_routing.asset_cooldown_hours` | 24 | 0 to 168 | Hours before the asset signal can send the same cluster signature again |\n| `events_routing.attach_save_seconds` | 120 | 30 to 3,600 | How often a busy Event activity case saves the events it gathered |\n| `events_routing.changed_on_upgrade` | `false` | `true`, `false` | Set by the upgrade when a feed is declared as Events; cleared when an administrator changes the mode or keeps it |\n| `budget.events_share` | 0.6 | 0 to 1 | Investigations of event clusters stop once the day's AI spend, chat excluded, reaches this share of the daily budget (or of the 30-day budget), so alerts keep the rest; 1.0 turns the share off |",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "reference/configuration#event-routing:2",
+   "page": "reference/configuration.md",
+   "anchor": "event-routing",
+   "heading": "Event routing",
+   "text": "A preferences document stored before Round 19 adopts `{\"mode\": \"signal\"}` on load, marked\n`changed_on_upgrade` only when an enabled source declares an Events feed. Stored values are\nrepaired on load (an unknown mode reads `signal`, a number out of range is clamped, a\nmalformed share reads 0.6), but a settings write with an out-of-range or malformed value is\nrefused with HTTP 422. Routing never changes the risk score or the close or escalate\ndecision. See Automation.",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
    "id": "reference/configuration#discounted-alert-inference:0",
    "page": "reference/configuration.md",
    "anchor": "discounted-alert-inference",
@@ -10202,27 +10264,93 @@
    "page": "releases/0.2.1.md",
    "anchor": "what-is-new",
    "heading": "What is new",
-   "text": "- **Investigate an IP, user or host from chat.** Ask \"Investigate all logs from\n  198.51.100.77\" (or a user, host, domain, file hash or URL) and chat finds every event\n  that holds the value in any role, not only the source IP field, says how it matched and\n  what it touched, and shows per source the exact query it ran, as KQL and as the Query\n  DSL, with **Open in Logs** on the same events. **View event** opens a whole event beside\n  the answer. An entity question reads the last 7 days and widens once to 30 days when\n  nothing matched, every log source read is its own audit row, and a question makes at\n  most 40 log source reads by default. On Elasticsearch, OpenSearch and Wazuh the search\n  runs in the source; other sources match in their newest events and say \"at least\". The\n  seeded Demo gains a read-only **Elasticsearch (ECS logs)** source for these questions. See\n  Workspace Chat.\n- **A visual case Summary.** The Summary tab is an incident overview at a glance: a\n  **Situation** band (the AI verdict and its confidence against the auto-close bar, the\n  risk drawn as its factors, the SLA clocks), then the AI summary with its key findings,\n  the runbook's **Response** strip, the **Attack chain** on the ATT&CK tactics, **Activity**\n  on two lanes (the detection window and the case clock), the **Scope** of who touched what,",
-   "console": []
+   "text": "- **Event logs beside alerts.** A feed declared as **Events** sends a cluster to an\n  investigation only when a signal fires (an allowlisted rule, a detection rule mapped to\n  ATT&CK, a high or critical event, a known bad address, a baseline anomaly or a busy\n  critical asset), never on volume alone. The rest wait in Case Manager's new **Event\n  activity** scope, outside Active and the response clock, where a person can see why each\n  waits, suppress similar events or send the rule's clusters on. Event investigations stop\n  at 60% of the AI budget by default, so alerts keep the rest. Feeds that declare no role\n  keep the routing score as before. See Automation.\n- **A Logs explorer.** **Triage → Logs** searches every source with one query language,\n  with a volume chart, a field sidebar, an entity band, autocomplete, Live, keyboard\n  shortcuts and a phone layout, up to 2,000 rows and 90 days a query. One event table serves\n  Logs and case Evidence, and one event sheet, with the events around each event, opens an\n  event from those, a source's Events tab and chat. See Logs and search.\n- **A page for each source, and a fuller Test connection.** Each source\n  has its own page (Overview, Feeds, Fields, Events, Test, Configuration, History). Test\n  connection runs 21 checks in five groups, from the connection and the key's identity and",
+   "console": [
+    "page:logs"
+   ]
   },
   {
    "id": "releases/0.2.1#what-is-new:1",
    "page": "releases/0.2.1.md",
    "anchor": "what-is-new",
    "heading": "What is new",
-   "text": "and **Related cases**, each with one small graphic. It replaces the Summary layout of the\n  first 0.2.1 build. See Case Manager.\n- **Interface fixes.** A visible highlight on the keyboard row of menus, selects and the\n  command palette, whose Enter now opens the first row on screen; Case Manager opens on the\n  queue on a phone and shows each queue row's status whole; the Metrics Operational range\n  sits on the one figure it changes; distinct disposition colours; a scale on the spend\n  chart; 24px selection targets; one style for panel links; and the Settings section\n  **Detection** renamed **Correlation, risk, auto-close**.\n- **Runbook trials.** A publisher can run a version in review beside the normal\n  investigation on new cases, read whether it does better, then publish it: **In trial**,\n  then **Published**. A trial never changes a case, a verdict or a decision, and its spend\n  counts inside the daily AI budget with its own caps. See\n  Runbooks.\n- **The Summary tab.** The first case tab is the **Summary** again, in place of the\n  Brief; a link to the Brief (`tab=overview`) still opens it.\n- **The sign-in page.** The earlier sign-in design is back, with the appearance buttons in\n  the corner, and an account with two-factor sign-in gets an **Enter your code** step with\n  one box per digit, two groups of three for the default six digits. A fresh sign-in now\n  checks the code too. See\n  Authentication.\n- **Longer runbooks.** Most runbook text fields and lists are ten times larger; the titles,\n  identifiers, phases, lookups and the library's size keep their limits, and the\n  investigator guidance limit is a setting (6,000 characters by default).\n  See Runbook limits.",
-   "console": []
+   "text": "privileges to the data and a preview of the next poll, and shows exactly what it saw,\n  with options; push sources get receiver checks and a parse preview. Adding a source is a\n  step-by-step flow. A key is only ever sent to the address it was saved for, and a key\n  with more access than Agentic SOC allows is refused. See\n  Sources.\n- **Runbook trials you can find and read.** To a publisher, a runbook always shows\n  **Start trial** or **Trial a change**, with the reason when it cannot start; a published version\n  can be **moved back to trial**; a trial's view shows outcomes, breakdowns, the days, the\n  sample and spend and the recorded cases side by side; the library lists the running trials and up\n  to 25 ended in the last 90 days, and a published runbook has a **Performance** view. See\n  Runbooks.\n- **A more consistent Console.** **Appearance** gains table density and a time zone (Local\n  or UTC), every time names its zone, one range picker offers calendar and custom ranges,\n  a case's status and severity read the same on every page, the release chip is calmer\n  with its notices in its popover, Approvals shows its count on the rail, pages hold their\n  place while they load, and interface copy uses British spelling.\n- **Investigate an IP, user or host from chat.** Ask \"Investigate all logs from",
+   "console": [
+    "page:logs"
+   ]
   },
   {
    "id": "releases/0.2.1#what-is-new:2",
    "page": "releases/0.2.1.md",
    "anchor": "what-is-new",
    "heading": "What is new",
+   "text": "198.51.100.77\" (or a user, host, domain, file hash or URL) and chat finds every event\n  that holds the value in any role, not only the source IP field, says how it matched and\n  what it touched, and shows per source the exact query it ran, as KQL and as the Query\n  DSL, with **Open in Logs** on the same events. **View event** opens a whole event beside\n  the answer. An entity question reads the last 7 days and widens once to 30 days when\n  nothing matched, every log source read is its own audit row, and a question makes at\n  most 40 log source reads by default. On Elasticsearch, OpenSearch and Wazuh the search\n  runs in the source; other sources match in their newest events and say \"at least\". The\n  seeded Demo gains a read-only **Elasticsearch (ECS logs)** source for these questions. See\n  Workspace Chat.\n- **A visual case Summary.** The Summary tab is an incident overview at a glance: a\n  **Situation** band (the AI verdict and its confidence against the auto-close bar, the\n  risk drawn as its factors, the SLA clocks), then the AI summary with its key findings,\n  the runbook's **Response** strip, the **Attack chain** on the ATT&CK tactics, **Activity**\n  on two lanes (the detection window and the case clock), the **Scope** of who touched what,\n  and **Related cases**, each with one small graphic. It replaces the Summary layout of the\n  first 0.2.1 build. See Case Manager.",
+   "console": [
+    "page:logs"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#what-is-new:3",
+   "page": "releases/0.2.1.md",
+   "anchor": "what-is-new",
+   "heading": "What is new",
+   "text": "- **Interface fixes.** A visible highlight on the keyboard row of menus, selects and the\n  command palette, whose Enter now opens the first row on screen; Case Manager opens on the\n  queue on a phone and shows each queue row's status whole; the Metrics Operational range\n  sits on the one figure it changes; distinct disposition colours; a scale on the spend\n  chart; 24px selection targets; one style for panel links; and the Settings section\n  **Detection** renamed **Correlation, risk, auto-close**.\n- **Runbook trials.** A publisher can run a version in review beside the normal\n  investigation on new cases, read whether it does better, then publish it: **In trial**,\n  then **Published**. A trial never changes a case, a verdict or a decision, and its spend\n  counts inside the daily AI budget with its own caps. See\n  Runbooks.\n- **The Summary tab.** The first case tab is the **Summary** again, in place of the\n  Brief; a link to the Brief (`tab=overview`) still opens it.\n- **The sign-in page.** The earlier sign-in design is back, with the appearance buttons in\n  the corner, and an account with two-factor sign-in gets an **Enter your code** step with\n  one box per digit, two groups of three for the default six digits. A fresh sign-in now\n  checks the code too. See\n  Authentication.\n- **Longer runbooks.** Most runbook text fields and lists are ten times larger; the titles,\n  identifiers, phases, lookups and the library's size keep their limits, and the\n  investigator guidance limit is a setting (6,000 characters by default).\n  See Runbook limits.",
+   "console": [
+    "page:logs"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#what-is-new:4",
+   "page": "releases/0.2.1.md",
+   "anchor": "what-is-new",
+   "heading": "What is new",
    "text": "The changelog\nlists every change under `[Unreleased]` until the release is cut.",
-   "console": []
+   "console": [
+    "page:logs"
+   ]
   },
   {
    "id": "releases/0.2.1#what-changes-for-scripts-and-operators:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "what-changes-for-scripts-and-operators",
+   "heading": "What changes for scripts and operators",
+   "text": "- **Event routing.** New settings `events_routing` (`mode` `signal` or `volume`,\n  `severity_signal`, `mitre_rule_signal`, `asset_criticality_min`, `asset_cooldown_hours`,\n  `attach_save_seconds`) and `budget.events_share` (0.6), each repaired on load and refused\n  with 422 when a write is out of range. A deployment with a feed declared as Events\n  switches to signal routing on upgrade, and Settings says so (`changed_on_upgrade`) until\n  an admin changes the mode or keeps it. New audit actions `routing.forwarded` and\n  `routing.events_share_reached`.\n- **New routes.** `GET /api/events-routing`, `POST\n  /api/cases/{case_id}/event-activity/suppression` and `.../allowlist`; the Logs explorer\n  under `/api/logs/explore` (`POST parse`, `search`, `histogram`, `fields`, `values`; `GET\n  catalog`, `context`); `POST /api/sources/test`, `GET /api/sources/{id}/test`, `POST\n  /api/sources/parse-preview` and `GET /api/sources/{id}/insights`; `GET /api/runbook-trials`,\n  `GET /api/runbooks/{id}/trial/telemetry`, `POST /api/runbooks/{id}/return-to-trial` and\n  `GET /api/runbooks/{id}/performance`; `GET /api/nav/counts`. See the\n  API reference.\n- **The case list.** `GET /api/cases` takes `activity=only|exclude`, `compact=true` and\n  `sort_field=member_count`, and echoes `activity_applied` and `events_routing` (with",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:1",
+   "page": "releases/0.2.1.md",
+   "anchor": "what-changes-for-scripts-and-operators",
+   "heading": "What changes for scripts and operators",
+   "text": "`activity`) and `compact_applied` (with `compact=true`); `sortable_fields` lists\n  `member_count`. The full case model stays the default this release; `compact=true`, which\n  leaves out each row's member id lists, is the path forward.\n- **Additive fields.** Cases add `origin_role`, `member_count`, `member_event_millis`,\n  `member_floor_millis` and `routing` (with `held` when the events share or the per-poll cap\n  kept a sent cluster waiting); `GET /api/cases/{id}/events` adds `member_total`; the\n  forwarding explainer adds the routing keys, `recorded` and `unknown_reason`; the triage SLA\n  reading adds `start_source`; `GET /api/budget/status` adds `events_share`; the noise\n  reduction answer adds `role_split`, `alert_reduction`, `event_lane` and `routing_by_day`,\n  and its first stage is labelled \"Records ingested\". Source health rows add findings,\n  `poll_error_kind`, `status_reason`, `secret_lost`, the key posture, the last test,\n  `config_hash`, the receiver, `events_24h` and `volume_24h`; coverage adds `events_24h` and\n  `cases_opened_24h`. Log rows add `role` and `feed_id`. `GET /api/rag/documents` adds\n  `case_label` and `case_closed_at`, and `GET /api/roles` `modified_builtin_roles`. The trial\n  reads add the telemetry fields, the records filters and the preview estimates; the runbook",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:2",
+   "page": "releases/0.2.1.md",
+   "anchor": "what-changes-for-scripts-and-operators",
+   "heading": "What changes for scripts and operators",
+   "text": "detail adds `return_to_trial` (whether the live version can move back), and version records\n  add `withdrawn_at`, `withdrawn_by`, `withdrawn_reason`, `reinstated_at`, `reinstated_by`\n  and `copied_from`. `UserPrefs.misc` gains `table_density` and `time_zone`.\n- **Source saves.** `POST /api/sources` takes `secrets` and `expected_updated_at` and\n  answers `key_check`; it can refuse with `409 source_changed`, `422\n  source_key_too_powerful` (also on `POST /api/sources/{id}/secrets`) and `422\n  source_key_required` (an address change without the key for the new address; `PUT\n  /api/settings` refuses the same move). `POST /api/connectors/test` keeps its shape, is\n  audited and refused in Demo Mode, and is deprecated in OpenAPI. New audit actions\n  `source.tested`, `source.key_refused` and `source.key_checked`.\n- **Logs and trials in the audit log.** Every Logs search, chart, field and value read writes\n  one coalesced `logs.searched` row per viewer, query and set of sources every ten minutes,\n  with the new audit target type `logs`, and Surrounding events writes `logs.event_viewed`.\n  Move back to trial writes `runbook.returned_to_trial`, `runbook.return_to_trial_failed`,\n  `runbook.return_to_trial_reverted` and `runbook.return_to_trial_revert_failed`. The Round\n  17 `per_rule` and `incumbents` rows of a trial now count only cases that can be shown and",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:3",
+   "page": "releases/0.2.1.md",
+   "anchor": "what-changes-for-scripts-and-operators",
+   "heading": "What changes for scripts and operators",
+   "text": "carry `blinded`; the incumbents' waiting count reads 0 for one release, and the Console\n  column reads **Hidden**.\n- **Trials.** `422 runbook_trial_ineligible` gains the reason `same_as_live` (a version whose\n  text is the live version's cannot start a trial). `POST /api/runbooks/{id}/return-to-trial`\n  needs `runbooks:publish` and a reason, with no distinct approver and no fresh sign-in.\n  `GET /api/runbook-trials` needs `cases:read` beside the runbooks read grant.\n- **New refusals.** On the Event activity routes `409 event_activity_required`, `409\n  single_rule_required`, `422 events_not_readable` and `422 suppression_not_derivable`; on\n  `/api/logs/explore` `400 logs_query_invalid`, `logs_window_invalid`,\n  `logs_window_too_wide`, `logs_split_unavailable`, `logs_cursor_invalid` and\n  `logs_columns_invalid`, `409 logs_superseded`, `429 logs_busy` and `503 logs_no_sources`;\n  on the source test routes `404 source_test_none`, `413 source_test_too_large` and `429\n  source_test_busy`.\n- **Operator probes.** `scripts/probe_source_test.py` runs Test connection against a real\n  cluster and `scripts/probe_log_explore.py` checks the explorer's reads of a data view;\n  both are read-only; `probe_log_explore.py` prints no document value, and\n  `probe_source_test.py` prints no secret but shows host and dataset names from its checks\n  (and, with `--json`, the sample events).",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:4",
    "page": "releases/0.2.1.md",
    "anchor": "what-changes-for-scripts-and-operators",
    "heading": "What changes for scripts and operators",
@@ -10232,7 +10360,7 @@
    ]
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:1",
+   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:5",
    "page": "releases/0.2.1.md",
    "anchor": "what-changes-for-scripts-and-operators",
    "heading": "What changes for scripts and operators",
@@ -10246,8 +10374,20 @@
    "page": "releases/0.2.1.md",
    "anchor": "upgrade-from-020",
    "heading": "Upgrade from 0.2.0",
-   "text": "The upgrade is additive:\n\n- no SQL migration and no new index or table;\n- one new key-value namespace, `runbook_trials`, for the trials and their records, which a\n  cases reset clears; the chat log investigations and the visual Summary add none;\n- no change to the updater protocol, the signed plan schema or the frozen Compose base;\n- the update repository stays `ARYDESTROYER/Kavach-AgenticSOC`.\n\nBack up the state store and deployment secrets before changing versions. Read\nKnown limitations for what a rollback to 0.2.0 keeps and what it\ncannot.",
-   "console": []
+   "text": "The upgrade is additive:\n\n- no SQL migration and no new index or table;\n- one new key-value namespace, `runbook_trials`, for the trials and their records, which a\n  cases reset clears; the chat log investigations and the visual Summary add none;\n- one more key-value namespace, `source_tests`, for each source's last test report and key\n  check, which\n  the sources reset and the factory reset clear; on Elasticsearch the cases index gains\n  the additive `member_count` property;\n- no change to the updater protocol, the signed plan schema or the frozen Compose base;\n- the update repository stays `ARYDESTROYER/Kavach-AgenticSOC`.\n\nThree behaviours change on upgrade. A source key is sent only to the address it was saved\nfor: a source with its own URL that relied on the deployment's read key, or whose\nconnection settings could not be used and silently read the deployment's cluster, now\nreads **Error** until it gets its own key or valid settings; a CA certificate on an http\naddress is ignored; a key lost at a restart shows as lost; changing a saved source's\naddress needs the key for the new address. A deployment with a feed declared as Events\nroutes its event clusters on a signal (**Settings → Advanced → Event routing** restores the\nrouting score). And the Audit log's times follow the **Appearance** time zone (Local by\ndefault) instead of UTC. See the changelog's upgrade notes.",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#upgrade-from-020:1",
+   "page": "releases/0.2.1.md",
+   "anchor": "upgrade-from-020",
+   "heading": "Upgrade from 0.2.0",
+   "text": "Back up the state store and deployment secrets before changing versions. Read\nKnown limitations for what a rollback to 0.2.0 keeps and what it\ncannot.",
+   "console": [
+    "settings:advanced.advanced-event-routing"
+   ]
   },
   {
    "id": "releases/0.2.1#exact-stable-build-identity:0",
@@ -10626,6 +10766,30 @@
    "console": []
   },
   {
+   "id": "releases/known-limitations#rolling-back-to-020-after-round-19:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020-after-round-19",
+   "heading": "Rolling back to 0.2.0 after Round 19",
+   "text": "Round 19's storage is additive too, but 0.2.0 does not know its routing, its key binding or\nits new case fields. After an image-only rollback to 0.2.0:",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-to-020-after-round-19:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020-after-round-19",
+   "heading": "Rolling back to 0.2.0 after Round 19",
+   "text": "- **Every feed routes on the routing score again.** 0.2.0 keeps the `events_routing` block\n  and `budget.events_share` in the stored preferences but does not read them, so feeds\n  declared as Events go back to the Round 10 gate and the events share no longer holds event\n  investigations.\n- **Open Event activity rejoins Active.** 0.2.0 does not know `origin_role`, so open Event\n  activity candidates appear in Active, on the SLA figures and in the attention queue. A\n  case it saves again loses `origin_role`, `member_count`, `member_event_millis`,\n  `member_floor_millis` and `routing`; back on this release such a case reads like one from\n  before the upgrade until its next event-born attach.\n- **Keys are no longer bound to their address.** A source with its own URL and no key of its\n  own falls back to the deployment's read key again, a source whose settings cannot be used\n  reads the deployment's cluster again, and the too-powerful key refusal and the key checks\n  stop while 0.2.0 runs.\n- **Test reports and Appearance choices are ignored.** 0.2.0 neither reads nor writes the\n  `source_tests` namespace. It keeps the Appearance keys `table_density` and `time_zone` (it\n  keeps personal preference entries it does not know) but does not read them, and the Audit\n  log's times return to its own UTC default.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-to-020-after-round-19:2",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020-after-round-19",
+   "heading": "Rolling back to 0.2.0 after Round 19",
+   "text": "**Required change:** none; 0.2.0 cannot be changed. Run **Test now** on each source after\nthe return.",
+   "console": []
+  },
+  {
    "id": "releases/known-limitations#runbook-trials-measure-the-ai-investigation-not-people:0",
    "page": "releases/known-limitations.md",
    "anchor": "runbook-trials-measure-the-ai-investigation-not-people",
@@ -10768,7 +10932,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "the-demo-elasticsearch-source-does-not-change",
    "heading": "The Demo Elasticsearch source does not change",
-   "text": "The Demo's **Elasticsearch (ECS logs)** source is seeded once when Demo Mode starts, with\nabout 200 synthetic events dated relative to that start. It is never polled into cases and\ndoes not tick with live Demo Mode, so its **Last event** ages until Demo Mode restarts and\nthe Demo's cases are not built from it.\n\n**Required change:** none.",
+   "text": "The Demo's **Elasticsearch (ECS logs)** source is seeded once when Demo Mode starts, with\nabout 5,000 synthetic events over 14 days dated relative to that start (since Round 19; it\nheld about 200 before). It is never polled and does not tick with live Demo Mode, so its\n**Last event** ages until Demo Mode restarts. The Demo's seeded cases are not built from it,\nexcept the three **Event activity** cases, which are built from its declared event records\nwhen Demo Mode starts.\n\n**Required change:** none.",
    "console": []
   },
   {
@@ -10833,6 +10997,278 @@
    "anchor": "undetermined-and-needs-human-look-alike-in-the-dark-theme",
    "heading": "Undetermined and Needs human look alike in the dark theme",
    "text": "In the dark theme the disposition donut's Undetermined slice (sand) and the Verdict mix\ndonut's Needs human slice (amber) beside it are both warm yellows. They are different\nlabels in different charts, each named in its legend.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#event-activity-never-expires-on-its-own:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "event-activity-never-expires-on-its-own",
+   "heading": "Event activity never expires on its own",
+   "text": "A cluster from a feed declared as Events that no signal sent stays an open candidate in\n**Event activity** until a person picks it up, a later event sends it, or it is closed. It\nis not expired, folded into a digest or closed by any timer, and suppress and allowlist act\non one case at a time, with no bulk form. Per-feed routing overrides are not offered: the\nmode and the signals apply to every feed declared as Events.\n\n**Required change:** none; ROADMAP section L plans measuring event activity on a pilot and,\nif it passes, an activity digest instead of candidate cases.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#event-routing-signals-start-empty-and-learn:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "event-routing-signals-start-empty-and-learn",
+   "heading": "Event routing signals start empty and learn",
+   "text": "The reputation signal reads only addresses already in the enrichment cache (at most 20\npublic counterparts a cluster and 2,000 reads a tick), so it starts empty on a new\ndeployment. The anomaly signal needs about four weeks of observations for each hour of\nthe week before it fires, and the baseline producer still writes one key-value document per\nsignature per tick. The asset cooldown and the events share's once-a-day audit row are kept\nper backend process.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-events-share-can-be-overshot-by-the-runs-in-progress:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-events-share-can-be-overshot-by-the-runs-in-progress",
+   "heading": "The events share can be overshot by the runs in progress",
+   "text": "Investigations of event clusters stop when the day's (or the 30-day) spend reaches the events\nshare of the budget; the check adds no estimate, so runs already in progress can take the spend past\nit. The Batch detection funnel's own model calls are outside the share. After a restart,\nthe Budget card's \"Event investigations stopped at\" names the day's first stop, from its\nonce-a-day audit row, not the newest. In Demo Mode, Settings and the Sources page list no\nsource as undeclared, because the Demo sources are fixed simulators.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#an-event-activity-case-keeps-its-newest-1000-event-references:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "an-event-activity-case-keeps-its-newest-1000-event-references",
+   "heading": "An Event activity case keeps its newest 1,000 event references",
+   "text": "A case keeps the references of its newest 1,000 member events and counts every event it\nattached once (`member_count`). An event older than the newest one it dropped is not\ncounted when it arrives late. An event whose time is unknown cannot be dated against that\nfloor and may be counted again when a poll reads it again. A crash, or a failed save while\nthe attach buffer is over its bound, loses references still waiting in the buffer (a crash\nall of them, a failed save that case's), so the count misses them. A push source's Event\nactivity cannot show events older than its 500-event ring, and **Suppress similar** on\nsuch a case reads only the events still in that ring; when none are left it says the\nevents cannot be read back.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#why-is-this-waiting-cannot-walk-a-push-sources-events:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "why-is-this-waiting-cannot-walk-a-push-sources-events",
+   "heading": "Why is this waiting? cannot walk a push source's events",
+   "text": "For a case from a push source, **Why is this waiting?** shows the decision and the signal\nstates as recorded, but cannot read the events again to walk today's settings.\n\n**Required change:** none; forward event logs to Elasticsearch and add it as a pull source.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#event-activity-filters-are-pushed-down-on-the-bundled-stores:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "event-activity-filters-are-pushed-down-on-the-bundled-stores",
+   "heading": "Event activity filters are pushed down on the bundled stores",
+   "text": "The Event activity scope, `activity=only|exclude` and the `member_count` sort are pushed down\nto the bundled Elasticsearch and SQL stores; a third-party case store falls back to a\nbounded queue scan. The posture figures still read the newest 5,000 cases, so Event activity\nno longer crowds them out but the bound remains.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#candidates-from-before-the-upgrade-stay-in-active:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "candidates-from-before-the-upgrade-stay-in-active",
+   "heading": "Candidates from before the upgrade stay in Active",
+   "text": "An open candidate created before the upgrade has no origin, and gains one only on its next\nevent-born attach; until then it stays in Active and on the SLA clock.\n\n**Required change:** none; close or reinvestigate such candidates by hand if they crowd\nActive.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-event-activity-scope-is-held-in-memory:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-event-activity-scope-is-held-in-memory",
+   "heading": "The Event activity scope is held in memory",
+   "text": "Case Manager's **Event activity** scope is not kept in the address, so a reload opens the\ndefault scope. The segment shows its count at every queue width and its words from a 640px\n(40rem) queue; narrower queues show a dashed circle and the count, with the full name in its\ntooltip and accessible name. Beside it, the Live word and the sort name show from a 36rem\nqueue.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-overview-open-cases-figure-counts-event-activity:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-overview-open-cases-figure-counts-event-activity",
+   "heading": "The Overview Open cases figure counts Event activity",
+   "text": "The Overview's **Open cases** number is computed on the server over every open case, Event\nactivity included, while its drill-down and every other open-case figure leave Event\nactivity out. The two can differ by the open Event activity count.\n\n**Required change:** none; a later build leaves Event activity out of the number too.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-noise-counters-keep-a-larger-routing-block:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-noise-counters-keep-a-larger-routing-block",
+   "heading": "The noise counters keep a larger routing block",
+   "text": "Each hour of the noise counters keeps one routing block of up to 247 bytes, beside its band\nmaps and up to 31 bytes a source, so the counters of 2,160 hours and five sources take about\n1.31 MB at worst (typically under\n0.70 MB). Hours counted before the upgrade carry no alert and event split.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#test-connection-does-not-run-every-planned-check:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "test-connection-does-not-run-every-planned-check",
+   "heading": "Test connection does not run every planned check",
+   "text": "Test connection runs 21 checks; C19 (a correlation and routing preview over the samples)\nand C20 (an estimate of investigations and their cost) are not built. Queue, broker and\nobject-store sources are tested up to the client library, the receiver's state and its\nrecent deliveries; no message is sent through the broker. Certificate details are not\nread when verification is off. A draft is tested but its report is never stored, and one\n`source.tested` audit row is written per request, not per run. A test stopped with\n**Stop** is left unstored only when the server sees the request dropped; a proxy that\nkeeps the request open after the browser leaves lets it be stored.\n\n**Required change:** none; ROADMAP section L lists C19, C20 and broker tests.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#opensearch-and-the-wazuh-indexer-cannot-be-read-yet:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "opensearch-and-the-wazuh-indexer-cannot-be-read-yet",
+   "heading": "OpenSearch and the Wazuh indexer cannot be read yet",
+   "text": "OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads\nElasticsearch only: the source reads **Error** (\"this backend reads Elasticsearch only\"),\nand Test connection says the same at the identity check and runs no further checks.\n\n**Required change:** none; a read path for OpenSearch and the Wazuh indexer is on the\nroadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#test-connection-is-not-proven-against-a-real-cluster:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "test-connection-is-not-proven-against-a-real-cluster",
+   "heading": "Test connection is not proven against a real cluster",
+   "text": "CI has no Elasticsearch service. The identity and privilege checks (`_has_privileges` for\nAPI keys, the privilege names, hidden-index matching) are proven against the in-memory\nclient and the recorded fixtures, not a real 8.19 or OpenSearch cluster.\n\n**Required change:** a maintainer runs `scripts/probe_source_test.py` once against a real\n8.19 cluster and once against OpenSearch; it saves and audits nothing.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#per-source-keys-are-still-lost-at-a-restart:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "per-source-keys-are-still-lost-at-a-restart",
+   "heading": "Per-source keys are still lost at a restart",
+   "text": "Per-source secrets stay in the in-memory secret tier. A key lost at a restart now shows as\nlost on the source, and the source cannot be read until the key is entered again; it is\nnever replaced by the deployment's key.\n\n**Required change:** enter the key again after a restart, or supply it through the\nenvironment.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#only-link-local-addresses-are-refused:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "only-link-local-addresses-are-refused",
+   "heading": "Only link-local addresses are refused",
+   "text": "A source address in the link-local range (the one cloud metadata services use) is never\ncontacted. Other internal addresses stay reachable; each test request is audited with its\nendpoint.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-source-page-shows-what-this-visits-checks-saw:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-source-page-shows-what-this-visits-checks-saw",
+   "heading": "The source page shows what this visit's checks saw",
+   "text": "Field, host and dataset names on the **Fields** tab and in the field mapping pickers come\nfrom the checks run during the current page visit; nothing of them is stored. Reporting\nhosts read \"at least\" beyond 500 a feed, an excluded sample's filter can read \"unknown\",\nand field families are not known for fields outside the data group's field read. The Cases\npanel's day labels are calendar words (\"13 Dec 2026\"), not ISO dates, and it cannot open\nCase Manager filtered by source. The page shows no AI spend per source.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-sources-page-keeps-no-state-between-visits:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-sources-page-keeps-no-state-between-visits",
+   "heading": "The Sources page keeps no state between visits",
+   "text": "The Sources list is not cached, so a warm visit waits about 20 to 50 ms for its reads.\nBrowser Back inside a source page (from Configuration to the list through history) is not\nguarded against unsaved changes; **All sources** and leaving the page are. In Add a source,\nEscape after choosing a connector with nothing typed closes without the discard prompt. In\nthe connector picker the cards are one tab stop and **Close** stays the sheet's last stop.\nA source with its own address logs the existing management-key warning once each time its\nclient is built.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#logs-pages-are-a-moving-view:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "logs-pages-are-a-moving-view",
+   "heading": "Logs pages are a moving view",
+   "text": "The explorer pages without a point in time, so an event indexed late inside a range already\nshown appears on the next search. The status total is the first page's total, and a source\nthat stops answering after the first page is left out of the later pages of that search.\nLogs reads at most 90 days and 2,000 rows a query. Live shows the newest 200 events of each\nrefresh and marks the gap. Distinct counts across several sources are summed, so they are\nan upper estimate, and field statistics are sampled only on Elasticsearch 8.2 or later over\n1,000,000 events.\n\n**Required change:** none; narrow the time range or the query.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#push-sources-are-searched-over-the-events-they-hold-in-memory:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "push-sources-are-searched-over-the-events-they-hold-in-memory",
+   "heading": "Push sources are searched over the events they hold in memory",
+   "text": "A push source is searched over its newest 500 events, held in memory, and its values and\nthe Demo simulators' compare exactly (no analysed text); keyword fields compare letter case\nexactly everywhere. In Demo Mode a query with a condition notes which of the five Demo\nsimulators it searches, matched in Python. The Demo events are static and dated from the Demo start,\nso Logs opens on the last 24 hours in Demo Mode and Live adds no rows there.\n\n**Required change:** none; the supported path for event logs that arrive by push is to\nforward them to Elasticsearch and add that as a pull source (OpenSearch cannot be read yet).",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-rows-role-comes-from-its-feeds-index-pattern:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-rows-role-comes-from-its-feeds-index-pattern",
+   "heading": "A row's role comes from its feed's index pattern",
+   "text": "`@role`, `@feed` and a row's role come from the feed patterns matched against the concrete\nindex name, read within the last 60 seconds. Data stream backing indices (`.ds-...`) and\naliased alert indices do not match a pattern written for the stream or the alias, and a\nfeed's own query is not applied to the role, so those events read as events.\n\n**Required change:** write feed patterns that match the concrete index names.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#some-event-rows-still-show-a-module-as-their-rule:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "some-event-rows-still-show-a-module-as-their-rule",
+   "heading": "Some event rows still show a module as their rule",
+   "text": "A case event read from the log store (case Evidence, `GET /api/logs/event`) carries no\n`rule_kind`, so it shows its rule field even where that is the default `event.module`;\nLogs and the source's rows mark the module. A row's rule link scopes the rule sheet to that\nrow's source. A severity link from an earlier version is rewritten as a quoted level\n(`@level:\"high\"`).\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#logs-on-a-keyboard-and-a-phone:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "logs-on-a-keyboard-and-a-phone",
+   "heading": "Logs on a keyboard and a phone",
+   "text": "The event table is one tab stop, but the field sidebar and the source chips hold many tab\nstops before it; **Skip to the results** and the `g` key go straight to the rows. On a\nphone the list is not windowed, so 2,000 rows draw every item. A first visit in a browser\ncan move the results once, when the source strip arrives (a layout shift of about 0.03 in\nthe Demo); a returning viewer's strip height is remembered. Related cases for an entity are\nin chat's entity answer, not in Logs.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#chat-and-the-investigator-do-not-use-the-query-language-yet:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "chat-and-the-investigator-do-not-use-the-query-language-yet",
+   "heading": "Chat and the investigator do not use the query language yet",
+   "text": "The Logs query language (`connectors/filter_grammar.py`) serves Logs only. Chat's log\nlookups and the investigator keep their own fixed filters until the hunting and\ninvestigator plans adopt the grammar (ROADMAP section L).\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#trials-stop-measuring-at-publish:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "trials-stop-measuring-at-publish",
+   "heading": "Trials stop measuring at publish",
+   "text": "Publishing a version from a trial ends the comparison; there is no holdback that keeps\nmeasuring the published version on a share of cases. Moving a published version back to\ntrial copies its text to a new version number, since published versions never change.\n\n**Required change:** none; a holdback is on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading",
+   "heading": "Trial telemetry has no per-arm reasoning and a coarse step reading",
+   "text": "No reasoning summary of either investigation is stored; the case inspector shows each\narm's figures and the reasoning is read through the live case. Step adherence counts the\ntool kind a Lookup step names, not the step itself. The live investigation's calls and\ntokens are joined from the ledger by case, surface, role and the run's time window and\nreconciled with the run's cost, since the ledger has no run id; one that does not reconcile\nreads \"not recorded\". Records sampled before this release have no live calls, tokens,\ntools, severity, source or entity kind.\n\n**Required change:** none; a run id on the ledger and the reasoning summary are on the\nroadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#trial-answers-stay-hidden-while-cases-are-open:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "trial-answers-stay-hidden-while-cases-are-open",
+   "heading": "Trial answers stay hidden while cases are open",
+   "text": "Every breakdown, day count, matrix and distribution leaves out the answers of cases still\nopen or in review, and trial spend is not shown by day for the same reason. Whole-trial\ntotals can be compared with the visible records to learn the summed cost or count of the\nhidden cases, never a single hidden case's answer while more than one is hidden. A\nfiltered Cases list pages by a fixed order, so a case whose classification arrives between\ntwo pages can be skipped on that pass (no case repeats). The reading over time shows only\ndays on which a result or a view computed it, and days older than the 120-day ring lose\ntheir counts.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#moving-a-version-back-to-trial-can-leave-no-version-live:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "moving-a-version-back-to-trial-can-leave-no-version-live",
+   "heading": "Moving a version back to trial can leave no version live",
+   "text": "With **No version meanwhile**, the runbook (its Trial and Performance views included) is\nhidden from people without `runbooks:manage` or `runbooks:publish` until a version is\npublished again. A failed trial start after the library write is reverted in the same\nrequest; if the revert also fails, the live version stays withdrawn and the copy waits in\nreview, and the answer says so. When the trial store cannot be read the answer says it\ncannot tell whether the trial started, and a trial that could not be indexed is ended as\nStopped. The outer `runbook.return_to_trial_failed` audit row carries no `tool_input`; the\n`runbook.return_to_trial_reverted` row and the answer name whether the trial ended.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#at-most-25-ended-trials-are-listed:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "at-most-25-ended-trials-are-listed",
+   "heading": "At most 25 ended trials are listed",
+   "text": "The Trials panel lists running trials and at most 25 ended in the last 90 days. Trials that\nended before this release appear once backfilled from their runbooks' trial history; a\ntrial already trimmed from that history (more than 20 ended, or over 64 KiB) is not listed.\nAt most 5 ended trials are kept on a runbook when every skip and exclusion reason was\ncounted and the end notes are long.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#runbook-performance-is-a-first-reading:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "runbook-performance-is-a-first-reading",
+   "heading": "Runbook Performance is a first reading",
+   "text": "Performance does not show why a run was abandoned, the auto-close review grades per\nrunbook, or how often a matched runbook was not given. Its window is one of 7, 30 or 90\ndays, This month or Last month, and p90 needs 10 completed runs.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#runbook-views-open-on-their-default-in-a-new-tab:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "runbook-views-open-on-their-default-in-a-new-tab",
+   "heading": "Runbook views open on their default in a new tab",
+   "text": "A link typed or opened in a new tab opens the runbook on its default view, not on a named\nview or section. A runbook remembers the editor view each viewer last chose, so after\n**Trial an edit** (which opens Edit) the next visit to a runbook opens on Edit.\n\n**Required change:** none; typed deep links for runbook views are on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-demo-trials-records-are-spread-for-the-charts:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-demo-trials-records-are-spread-for-the-charts",
+   "heading": "The Demo trial's records are spread for the charts",
+   "text": "The Demo trial's records are spread over its 18 days so the charts have a shape; the seeded\ncases they link to were created at the Demo start, and the daily snapshots use today's\nseeded labels. The Demo's display-only runbook copies keep the built-ins' rule ids, which no\nseeded case carries, so their Start trial and Move back previews say that none of the\nrecent cases would have been in the trial.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#calendar-ranges-only-where-the-endpoint-takes-them:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "calendar-ranges-only-where-the-endpoint-takes-them",
+   "heading": "Calendar ranges only where the endpoint takes them",
+   "text": "Calendar and custom ranges are offered on Logs, the Audit log, Team activity (whole days)\nand the rule sheet. Overview, Metrics, Cost, Agent effectiveness, Standup and dashboards read\na rolling window ending now (`window_hours`), so \"last week\" or \"this month\" there needs the\nwindow grammar on those endpoints first. `@/lib/time` knows the viewer's two zones (local\nand UTC) only; chat chart re-binning and the Team person sheet's event times keep their own\nzone formatting so they agree with the zone the server counted in.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#console-smoothness-was-measured-on-a-shared-machine:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "console-smoothness-was-measured-on-a-shared-machine",
+   "heading": "Console smoothness was measured on a shared machine",
+   "text": "The Round 19 smoothness budgets were measured on a four-CPU machine shared with other work,\nso the figures are indicative. Some read over budget there: the Cases route (route header\n118 to 158 ms against 100, interaction delay 120 to 176 ms against 120), the Knowledge route\nheader and cold load, the Overview cold load, the Audit log's interaction delay with 500 rows\n(120 to 128 ms), every cold load of the 2,000-case scale run, opening Sources from What's new\n(209 to 253 ms against 200 before the enter-only route change), and scrolling 2,000 Logs rows\n(a frame p95 at or just over 16.7 ms).\n\n**Required change:** none; the figures are measured again on an idle machine before the\nrelease.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#small-interface-limits-from-the-sweep:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "small-interface-limits-from-the-sweep",
+   "heading": "Small interface limits from the sweep",
+   "text": "The Overview phone strip hides its fifth and sixth figures below 640px and does not remember\n**Show all figures**. Knowledge labels cover the 200 most recently updated closed cases;\nolder or reopened ones read \"Resolved case\". Of Review, Inbox and Approvals, only Approvals\nhas a navigation rail count; Review and Inbox keep theirs in Case Manager and on the bell.\nIn the first frames of a 500-row Audit page, a keyboard move to a row not drawn yet (End)\nmoves the tab stop without moving focus, and a **Load more** page appears all at once.\nCompact table density changes the row padding only. The Baseline, Campaigns and Auto-tuning\npolicy forms keep their own layout. A first visit in a new browser with Demo Mode on can\nshift the header once.\n\n**Required change:** none.",
    "console": []
   },
   {
@@ -11024,7 +11460,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "default-event-routing-requires-workload-calibration",
    "heading": "Default event routing requires workload calibration",
-   "text": "Source-native alert feeds are prioritised for investigation. Raw event feeds use a\npre-enrichment routing score normalised over the signals that are actually available,\nplus per-tick and hard daily-budget bounds. Extreme zero-config bursts can now cross\nthe balanced floor while ordinary activity remains a candidate; the canonical\npersisted risk score and deterministic case decision are unchanged. These profile\nfloors have not yet been benchmarked across representative source mixes. Candidates\ndeferred only by the per-tick cap are now read from durable case state and drained on\na later quiet tick; risk/policy candidates intentionally await operator action or new\nevidence.\n\nDo not assume “all events are read” means “all events receive an LLM call.” That\nwould be prohibitively expensive. Validate that enabled deterministic detectors,\nbaselines, and risk settings produce the expected candidates and latency for each\nsource.",
+   "text": "Source-native alert feeds are prioritised for investigation. Raw event feeds use a\npre-enrichment routing score normalised over the signals that are actually available,\nplus per-tick and hard daily-budget bounds. Extreme zero-config bursts can now cross\nthe balanced floor while ordinary activity remains a candidate; the canonical\npersisted risk score and deterministic case decision are unchanged. These profile\nfloors have not yet been benchmarked across representative source mixes. Candidates\ndeferred only by the per-tick cap are now read from durable case state and drained on\na later quiet tick; risk/policy candidates intentionally await operator action or new\nevidence.\n\nSince 0.2.1, a feed declared as **Events** sends a cluster to an investigation only when a\nsignal fires (Settings → Advanced → Event routing, **On a signal** by default), and event\ninvestigations stop at the events share of the budget (60% by default); feeds that declare\nno role keep the routing score described above. See\nAutomation.\n\nDo not assume “all events are read” means “all events receive an LLM call.” That\nwould be prohibitively expensive. Validate that enabled deterministic detectors,\nbaselines, and risk settings produce the expected candidates and latency for each\nsource.",
    "console": []
   },
   {
