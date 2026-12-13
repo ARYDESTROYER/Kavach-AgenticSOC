@@ -57,6 +57,7 @@ vi.mock('@/soc/hooks/useMediaQuery', () => ({
 import { ApiError } from '@/lib/api';
 import type { LogExploreResult, LogExploreRow, LogExploreSourceStatus, LogHistogramResult } from '@/lib/types-logs';
 import { TooltipProvider } from '@/ui/tooltip';
+import { optsFromHash } from '@/soc/router';
 
 import { LogsExplorer, visibleColumns, windowWords } from '../LogsExplorer';
 
@@ -273,8 +274,19 @@ describe('LogsExplorer: states', () => {
     show();
     expect(await screen.findByText('Rows from Prod Elasticsearch stop at row 200 because it did not answer.')).toBeInTheDocument();
     expect(screen.getByText('Left out after row 200')).toBeInTheDocument();
-    const skipped = screen.getByText('Not searched').closest('li');
-    expect(skipped).toHaveAttribute('title', 'The query names other sources.');
+    const skipped = screen.getByText('Not searched').closest('li') as HTMLElement;
+    // The reason is behind a focusable (?), never only a hover title (CON-11).
+    const why = within(skipped).getByRole('button', { name: 'Why Splunk was not searched' });
+    why.focus();
+    expect(document.activeElement).toBe(why);
+    fireEvent.click(why);
+    expect(await screen.findByText('The query names other sources.', { selector: ':not(.sr-only)' })).toBeInTheDocument();
+    // A failed or skipped source's name opens its page on Test.
+    const links = screen.getAllByTestId('logs-source-link');
+    expect(links.map((a) => a.textContent)).toEqual(['Prod Elasticsearch', 'Splunk']);
+    window.location.hash = links[1].getAttribute('href') ?? '';
+    expect(optsFromHash()).toMatchObject({ sourceId: 'src-2', tab: 'test' });
+    window.location.hash = '';
   });
 });
 

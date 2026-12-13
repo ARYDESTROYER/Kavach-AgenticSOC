@@ -4,9 +4,11 @@
  * ("Not searched" with the server's fixed reason, "Did not answer in 8 s", "Could not be
  * read", "Does not allow patterns", "Left out after row 200"), and a quiet "Held in
  * memory" tag for a source searched over the events it holds. A failed or left-out source
- * offers "Try again", which runs the whole search again from the first page. "Queries
- * sent" shows each native source's KQL and Query DSL with Copy. Names, reasons and queries
- * are text (#9).
+ * offers "Try again", which runs the whole search again from the first page. A source that
+ * was not searched shows why behind a focusable (?) (a click, a tap or Enter opens it), and
+ * a source that failed or was not searched links its name to its page on Test, so the
+ * analyst can diagnose it (CON-11). "Queries sent" shows each native source's KQL and Query
+ * DSL with Copy. Names, reasons and queries are text (#9).
  */
 import * as React from 'react';
 import { ChevronDown, Copy } from 'lucide-react';
@@ -19,6 +21,8 @@ import { LoadingGlyph } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { SourceMark } from '@/design-system/source-mark';
 import { Button } from '@/ui/button';
+import { HelpTip } from '@/soc/components/HelpTip';
+import { pageHash } from '@/soc/router';
 
 import { explainSourceTotal, totalText } from './explain';
 
@@ -83,6 +87,8 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
           const name = status.source_name || status.source_id;
           const failed = state === 'error' || state === 'timeout' || state === 'refused' || state === 'left_out';
           const reason = state === 'skipped' ? status.skipped_reason ?? undefined : undefined;
+          // A source to diagnose: its name opens its page on Test.
+          const diagnose = (failed || state === 'skipped') && !running;
           return (
             <li
               key={status.source_id}
@@ -93,12 +99,22 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
                 failed ? 'border-warning/60 bg-warning/10' : 'border-border bg-card',
                 state === 'skipped' && 'text-muted-foreground',
               )}
-              title={reason}
             >
               <SourceMark sourceType={sourceTypes[status.source_id] ?? ''} decorative className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 max-w-[12rem] truncate text-foreground" title={name}>
-                {name}
-              </span>
+              {diagnose ? (
+                <a
+                  href={pageHash('sources', { sourceId: status.source_id, tab: 'test' })}
+                  className="min-w-0 max-w-[12rem] truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title={`Open ${name} in Sources`}
+                  data-testid="logs-source-link"
+                >
+                  {name}
+                </a>
+              ) : (
+                <span className="min-w-0 max-w-[12rem] truncate text-foreground" title={name}>
+                  {name}
+                </span>
+              )}
               {state === 'running' ? (
                 <span className="inline-flex items-center gap-1 text-muted-foreground">
                   <LoadingGlyph className="size-3" />
@@ -114,6 +130,7 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
                   {reason ? <span className="sr-only">{`: ${reason}`}</span> : null}
                 </span>
               )}
+              {reason ? <HelpTip text={reason} label={`Why ${name} was not searched`} alwaysPopover /> : null}
               {status.mode === 'ring' && !status.skipped ? (
                 <span className="rounded-sm bg-muted px-1 text-2xs text-muted-foreground">Held in memory</span>
               ) : null}

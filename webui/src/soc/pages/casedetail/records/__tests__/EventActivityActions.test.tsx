@@ -21,6 +21,7 @@ expect.extend(toHaveNoViolations);
 const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
   navigate: vi.fn(),
+  refreshNavCounts: vi.fn(),
 }));
 
 vi.mock('@/soc/auth', () => ({
@@ -30,6 +31,10 @@ vi.mock('@/soc/auth', () => ({
   }),
 }));
 vi.mock('@/soc/router', () => ({ useNavigateOptional: () => mocks.navigate }));
+vi.mock('@/soc/nav-counts/count', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/soc/nav-counts/count')>()),
+  requestNavCountsRefresh: mocks.refreshNavCounts,
+}));
 
 const CASE: Case = {
   case_id: 'evt-1',
@@ -42,6 +47,7 @@ const CASE: Case = {
 beforeEach(() => {
   mocks.permissions = new Set(['cases:write', 'settings:manage']);
   mocks.navigate.mockReset();
+  mocks.refreshNavCounts.mockReset();
 });
 
 describe('EventActivityActions', () => {
@@ -57,6 +63,8 @@ describe('EventActivityActions', () => {
     expect(await screen.findByTestId('event-activity-outcome')).toHaveTextContent(
       'Suppression proposal drafted. Review it in Approvals.',
     );
+    // The navigation's Approvals count takes the new proposal at once (CON-9).
+    expect(mocks.refreshNavCounts).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Open Approvals' }));
     expect(mocks.navigate).toHaveBeenCalledWith('approvals');
   });
@@ -72,6 +80,7 @@ describe('EventActivityActions', () => {
     await user.click(screen.getByRole('button', { name: 'Suppress similar' }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Draft proposal' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No safe field and value covers most of these events.');
+    expect(mocks.refreshNavCounts).not.toHaveBeenCalled();
   });
 
   it('puts the rule on the allowlist after a confirm', async () => {

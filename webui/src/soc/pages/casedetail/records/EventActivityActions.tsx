@@ -33,6 +33,7 @@ import type { Case } from '@/lib/types';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { useAuth } from '@/soc/auth';
+import { requestNavCountsRefresh } from '@/soc/nav-counts/count';
 import { useNavigateOptional } from '@/soc/router';
 
 export interface EventActivityActionsProps {
@@ -119,6 +120,8 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
     try {
       if (action === 'suppress') {
         await draftSuppression(caseRecord.case_id);
+        // The navigation's Approvals count takes the new proposal at once (CON-9).
+        requestNavCountsRefresh();
         setOutcome({ kind: 'success', text: 'Suppression proposal drafted. Review it in Approvals.', approvals: true });
       } else {
         const result = await allowlistRule(caseRecord.case_id);

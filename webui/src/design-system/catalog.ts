@@ -284,7 +284,7 @@ export const DESIGN_SYSTEM_CATALOG = {
       module: '@/soc/components/logs/EventTable',
       exportName: 'EventTable',
       purpose:
-        'The one table of raw events (Logs, a source Browse, a case Evidence) on the DataTable grammar, with fixed row heights so loading, dimming or a swap never moves a row (Round 19)',
+        'The one table of raw events (Logs, a source Events tab, a case Evidence) on the DataTable grammar, with fixed row heights so loading, dimming or a swap never moves a row (Round 19)',
       variants: [
         'columns from the Columns menu (event-columns)',
         'day group rows, a marked active row and an open row kept in view',
@@ -463,7 +463,7 @@ export const DESIGN_SYSTEM_CATALOG = {
       module: '@/soc/components/logs/EventSheet',
       exportName: 'EventSheet',
       purpose:
-        'The one event viewer (an inspector at record width) for Logs, a source Browse, a case Evidence and a chat answer: facts, then the record as a Table or JSON (Round 19)',
+        'The one event viewer (an inspector at record width) for Logs, a source Events tab, a case Evidence and a chat answer: facts, then the record as a Table or JSON (Round 19)',
       variants: [
         'eventRef (read again from the source) or initial (what the host already holds)',
         'Previous and Next ([ and ]) when the host has a list; Surrounding events in place where it has none',

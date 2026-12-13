@@ -222,7 +222,7 @@ Audit inspector, to the row last shown) prevents the default in its own `onClose
 
 **One event viewer (Round 19).** An event opens in `EventSheet`
 (`soc/components/logs/EventSheet.tsx`, an inspector at `record` width) wherever it is listed:
-Logs, a source's Browse, a case's Evidence and a chat answer's matching events. No page keeps
+Logs, a source's Events tab, a case's Evidence and a chat answer's matching events. No page keeps
 its own event sheet or JSON dialog; a host passes what it already holds (`initial`) or a
 reference the sheet reads again. **Keep the current record, dimmed.** When Previous or Next
 (or `[` and `]`) asks for another record, the sheet keeps the one on screen, dimmed and marked
@@ -465,7 +465,7 @@ page.
   title is spliced into a sentence.
 
 **Event tables (Round 19).** `EventTable` (`soc/components/logs/EventTable.tsx`) is the one
-table of raw events (Logs, a source's Browse, a case's Evidence), on `DataTable`'s grammar
+table of raw events (Logs, a source's Events tab, a case's Evidence), on `DataTable`'s grammar
 with fixed row heights (38px, 30px compact), so loading, dimming or a swap never moves a
 row; above 400 rows only the rows in view (and 20 either side) are drawn. It is **one tab
 stop** (a roving tab index): only the keyboard's row (the first drawn row until one is
@@ -984,7 +984,8 @@ investigation error as notices above the grid, then:
   recorded one, never padded: a case closed within a minute of opening draws one combined
   marker, "Opened and closed automatically at 01:34 UTC", headed "Closed at opening" or
   "Closed in under 1m", and no lane. "How this case was built" sits under the legend and
-  opens the six-stage story; times in UTC).
+  opens the six-stage story; times in the viewer's zone, named in the caption, "Times in
+  UTC" or "Times in Asia/Kolkata (UTC+5:30)", as on Evidence).
 - **Scope** (source: who touched what. With the Summary's own events read (a viewer who
   holds `sources:read`), a small flow from the events' sources (source IPs, else users; a
   user case starts at the user) to their targets (destinations, else hosts), each node a

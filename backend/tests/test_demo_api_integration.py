@@ -224,7 +224,7 @@ def test_demo_per_source_and_unified_logs_are_bounded_and_provenanced(client) ->
         assert all(row["source_name"] and isinstance(row["_raw"], dict) for row in data["logs"])
         assert all(row["message"] for row in data["logs"])
 
-        # The real SourceLogsSheet sends ES-style date math, not ISO timestamps.
+        # A browse caller can send ES-style date math, not ISO timestamps.
         # Keep the demo adapter aligned with every production StructuredQuery caller.
         ranged = client.get(
             f"/api/sources/{source_id}/logs",

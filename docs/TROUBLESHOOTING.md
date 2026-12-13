@@ -274,14 +274,20 @@ shows polls succeeding and events in the last 24 hours, and `GET /api/cases` fil
 
 ### D2. A source's Events tab is empty or errors
 
-**Symptom.** The **Events** tab on a source page (`GET /api/sources/{id}/logs`) shows no
-rows, or an error.
+**Symptom.** The **Events** tab on a source page shows no rows, or an error. The tab
+reads the newest 25 events of the last 24 hours through the Logs explorer's search
+(`POST /api/logs/explore/search` with `@source:"<id>"`, audited as `logs.searched`), so a
+turned-off source is still read.
 
 **Likely cause and fix.**
-- **The connector cannot list events.** The tab says so; push receivers and pull
-  connectors that advertise the `browse` capability list events.
-- **A read failure on a pull source**: the same causes as section D (URL, key scope or
-  TLS). Run **Test now** and open the failed check.
+- **"This source cannot list its events."**: the connector does not advertise the `browse`
+  capability, so the tab does not read it and offers nothing to try again. Push receivers
+  and the Elasticsearch, OpenSearch and Wazuh connectors list events.
+- **"The source could not be read."** or **"The source did not answer in time."** on a
+  pull source: the same causes as section D (URL, key scope or TLS). Run **Test now** and
+  open the failed check.
+- **An error with Try again**: the search itself failed (for example the backend was
+  busy); **Try again** sends it once more.
 - **Empty without an error**: for a pull source, nothing in the last 24 hours matched the
   feed patterns; check **Freshness** in the test. For a push source, the in-memory buffer
   (at most 500 events per source) is empty until events arrive, and a backend restart

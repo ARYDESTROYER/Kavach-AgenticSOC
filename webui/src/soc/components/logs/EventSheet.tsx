@@ -1,5 +1,5 @@
 /**
- * Round 19 (EVT SPEC 5.8): the ONE event sheet. Logs, a source's Browse, a case's Evidence
+ * Round 19 (EVT SPEC 5.8): the ONE event sheet. Logs, a source's Events tab, a case's Evidence
  * and a chat answer's "Matching events" open an event here (it replaces the Round 18
  * `LogEventSheet`, which is gone).
  *
@@ -100,9 +100,9 @@ export interface EventSheetBodyProps {
   linkOpts?: NavOpts;
   /** Injectable for tests. */
   load?: (ref: LogEventRef, signal?: AbortSignal) => Promise<LogEventView>;
-  /** Draw no title (a host that has its own, source Browse). */
+  /** Draw no title (a host that has its own). */
   headless?: boolean;
-  /** A back control the host draws above the event (source Browse). */
+  /** A back control the host draws above the event (the surrounding event opened in place). */
   back?: React.ReactNode;
   /** Told when Surrounding events opens or closes (the sheet widens for its table). */
   onWideChange?: (wide: boolean) => void;
@@ -573,8 +573,8 @@ function EventView({
 /**
  * The event body of the sheet. A row of Surrounding events opens in the host when the host
  * moves its own list (`onOpenEvent`, Logs); otherwise it opens here, in place, with "Back to
- * the first event" (case Evidence, source Browse, chat), so every host's sheet can walk the
- * neighbours.
+ * the first event" (case Evidence, a source's Events tab, chat), so every host's sheet can
+ * walk the neighbours.
  */
 export function EventSheetBody(props: EventSheetBodyProps) {
   const hostKey = `${props.eventRef.source_id}\u0000${props.eventRef.index ?? ''}\u0000${props.eventRef.id}`;
@@ -717,7 +717,7 @@ export function EventSheet({ eventRef, onOpenChange, onCloseAutoFocus, ...body }
   );
 }
 
-/** A Back control for a host that shows the event in place (source Browse). */
+/** A Back control for an event shown in place of another ("Back to the first event"). */
 export function EventBackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit gap-1.5" onClick={onClick} data-event-back="">

@@ -660,9 +660,11 @@ export interface IndexPattern {
   /**
    * The kind of records this feed carries. `alerts` = pre-triaged detections, every
    * one auto-investigated; `events` = raw logs, correlated then allowlist-gated;
-   * `ignore` (Wave 6) = the feed is dropped (skipped at ingest entirely).
+   * `ignore` (Wave 6) = the feed is dropped (skipped at ingest entirely). Absent on a
+   * legacy entry whose role was never declared: the backend reads it as `events` and keeps
+   * the Round 10 routing for it (D40, D41); the editor writes it only once chosen.
    */
-  role: 'events' | 'alerts' | 'ignore' | string;
+  role?: 'events' | 'alerts' | 'ignore' | string;
   /**
    * Per-pattern (sub-source) Auto-Correlate toggle (F6, legacy). Defaults TRUE so
    * today's behaviour is byte-identical. Historically drove BOTH correlation and

@@ -2073,7 +2073,7 @@ def named_sources(ast: Node | None) -> list[str]:
     """The source ids or names a query requires at its top AND level
     (``@source:"id"``, ``@source:("a" OR "b")``); patterns and negations name none.
     A configured source that is turned off is still searched when the query names it
-    this way (a source's Browse), as the Round 18 source logs route read it."""
+    this way (a source's Events tab), as the Round 18 source logs route read it."""
     items = ast.items if isinstance(ast, And) else (ast,) if ast is not None else ()
     out: list[str] = []
     for item in items:

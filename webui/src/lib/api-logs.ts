@@ -1,6 +1,6 @@
 /**
  * Round 19 (EVT SPEC 4.5): the Logs explorer client. Lazy only: imported by the explorer,
- * the event sheet, source Browse and case Evidence, never by an entry module.
+ * the event sheet, a source's Events tab and case Evidence, never by an entry module.
  *
  * Seven routes under `/api/logs/explore` (`sources:read`): parse, search, histogram,
  * fields, catalog, values and context. Every read carries a `lane` and an `AbortSignal`:

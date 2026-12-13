@@ -13,7 +13,8 @@
  *                     page and the header says so ("500 events · first 50 shown"), and the
  *                     window runs to the last event at scoring when that is later. Fewer than two
  *                     distinct times draw one point and words ("1 event at 21:19 UTC"),
- *                     never an empty axis;
+ *                     never an empty axis. Every time is in the viewer's Appearance zone,
+ *                     named in the caption and beside the times (Round 19 review fix CON-6);
  *   CONNECTOR         from the window's end to the case's opening: "16m to detect";
  *   CASE CLOCK        the case's life from its opening to its close or to now: braces for
  *                     the time to the first response and to the close, the SLA's due times
@@ -35,6 +36,9 @@ import * as React from 'react';
 import type { SlaReadingWire } from '@/lib/explain/sla';
 import type { Case } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { zoneLabel, type ViewerZone } from '@/lib/time';
+
+import { useViewerZone } from '@/soc/appearance';
 
 import { isAutoClosedByAI, severityBand } from '@/soc/components/badges';
 import { ProvenanceTag } from '@/soc/components/ProvenanceTag';
@@ -42,12 +46,14 @@ import { useElementWidth } from '@/soc/hooks/useElementWidth';
 
 import {
   caseClockLane,
-  clockUtc,
   clusterMarkers,
-  dayClockUtc,
   detectionLane,
+  laneClock,
+  laneDayClock,
   laneLabel,
+  sameDay,
   spanWords,
+  zoneCaption,
   type CaseClockLane,
   type ClockMarker,
   type DetectionLane,
@@ -89,7 +95,7 @@ function onLane(at: number): string {
   return `calc(${LANE_INSET}px + (100% - ${2 * LANE_INSET}px) * ${Math.max(0, Math.min(1, at))})`;
 }
 
-function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: string | null; lead: string }) {
+function DetectionLaneView({ lane, band, lead, zone }: { lane: DetectionLane; band: string | null; lead: string; zone: ViewerZone }) {
   const fill = SEVERITY_FILL[band ?? ''] ?? 'bg-muted-foreground';
   const start = lane.start;
   const end = lane.end;
@@ -188,9 +194,11 @@ function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: st
           ) : null}
           {start !== null ? (
             <div className="mt-1 flex min-w-0 justify-between gap-2 text-2xs tabular-nums text-muted-foreground">
-              <span data-summary-value="time">{dayClockUtc(start)}</span>
+              <span data-summary-value="time">{laneDayClock(start, zone)}</span>
               <span data-summary-value="time">
-                {end !== null ? `${laneLabel(end, start)} UTC${lane.endSource === 'scoring' ? ', at scoring' : ''}` : 'UTC'}
+                {end !== null
+                  ? `${laneLabel(end, start, zone)} ${zoneLabel(zone, end)}${lane.endSource === 'scoring' ? ', at scoring' : ''}`
+                  : zoneLabel(zone, start)}
               </span>
             </div>
           ) : null}
@@ -203,8 +211,8 @@ function DetectionLaneView({ lane, band, lead }: { lane: DetectionLane; band: st
       ) : null}
       {lane.ticks ? (
         <SrList
-          label="Event times, UTC"
-          items={lane.ticks.map((t) => `${clockUtc(t.ms)}${t.severity ? `, source severity ${t.severity}` : ''}`)}
+          label={`Event times, ${zone === 'utc' ? 'UTC' : zoneLabel(zone, start ?? Date.now())}`}
+          items={lane.ticks.map((t) => `${laneClock(t.ms, zone)}${t.severity ? `, source severity ${t.severity}` : ''}`)}
         />
       ) : null}
     </div>
@@ -246,12 +254,12 @@ function DetectBridge({ lane, fromEnd }: { lane: CaseClockLane; fromEnd: boolean
   );
 }
 
-function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
+function CaseClockView({ lane, auto, zone }: { lane: CaseClockLane; auto: boolean; zone: ViewerZone }) {
   const [trackEl, setTrackEl] = React.useState<HTMLDivElement | null>(null);
   const width = useElementWidth(trackEl);
   const inner = Math.max(1, (width ?? 600) - 2 * LANE_INSET);
   const clusters = clusterMarkers(lane.markers, MARKER_ROOM / inner);
-  const multiDay = new Date(lane.start).toISOString().slice(0, 10) !== new Date(lane.endedAt).toISOString().slice(0, 10);
+  const multiDay = !sameDay(lane.start, lane.endedAt, zone);
   // A due label too close to the next one gives its words to it.
   const dueGap = DUE_LABEL_ROOM / inner;
   const dueLabels = lane.dues.map((d, i) => {
@@ -294,7 +302,7 @@ function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
           <span className="min-w-0 text-sm text-foreground">
             {`Opened and ${lane.endLabel.toLowerCase()}${auto ? ' automatically by the case policy' : ''} at `}
             <time dateTime={new Date(lane.endedAt).toISOString()} className="tabular-nums" data-summary-value="time">
-              {clockUtc(lane.endedAt)} UTC
+              {`${laneClock(lane.endedAt, zone)} ${zoneLabel(zone, lane.endedAt)}`}
             </time>
           </span>
         </div>
@@ -395,14 +403,14 @@ function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
       )}
       {!lane.instant ? (
         <div className="mt-1 flex justify-between gap-2 text-2xs tabular-nums text-muted-foreground">
-          <span data-summary-value="time">{dayClockUtc(lane.start)}</span>
-          <span data-summary-value="time">{lane.open ? 'now' : `${lane.endLabel} ${laneLabel(lane.endedAt, lane.start)}`}</span>
+          <span data-summary-value="time">{laneDayClock(lane.start, zone)}</span>
+          <span data-summary-value="time">{lane.open ? 'now' : `${lane.endLabel} ${laneLabel(lane.endedAt, lane.start, zone)}`}</span>
         </div>
       ) : null}
       {/* The combined marker of a case closed at its opening already says its two rows
           (the opening and the close), so they are listed only when there are more. */}
       {lane.instant && lane.markers.length <= 2 ? null : (
-        <ol className="mt-3 grid gap-x-6 gap-y-1.5 @[36rem]/activity:grid-cols-2" aria-label="Case clock events, oldest first, times in UTC" data-testid="summary-clock-legend">
+        <ol className="mt-3 grid gap-x-6 gap-y-1.5 @[36rem]/activity:grid-cols-2" aria-label={`Case clock events, oldest first, times in ${zone === 'utc' ? 'UTC' : zoneLabel(zone, lane.start)}`} data-testid="summary-clock-legend">
           {lane.markers.map((m) => (
             <li key={m.key} className="flex min-w-0 items-start gap-2 text-sm" data-timeline-row={m.key} data-kind={m.kind}>
               <span
@@ -417,7 +425,7 @@ function CaseClockView({ lane, auto }: { lane: CaseClockLane; auto: boolean }) {
                 className="mt-px shrink-0 text-xs tabular-nums text-muted-foreground"
                 data-summary-value="time"
               >
-                {m.ms !== null ? (multiDay ? dayClockUtc(m.ms) : clockUtc(m.ms)) : ''}
+                {m.ms !== null ? (multiDay ? laneDayClock(m.ms, zone) : laneClock(m.ms, zone)) : ''}
               </time>
               <span className="min-w-0 text-foreground">
                 {/* Events that arrived: the title carries their raw count. */}
@@ -460,15 +468,21 @@ export interface ActivityModuleProps {
 }
 
 export function ActivityModule({ c, events, now, sla = null, onOpenActivity, onOpenBuildStory, className }: ActivityModuleProps) {
-  const detection = detectionLane(c, events);
-  const clock = caseClockLane(c, now, sla);
+  // The viewer's Appearance zone, as the case's Evidence tab and Logs use (CON-6).
+  const zone = useViewerZone();
+  const detection = detectionLane(c, events, zone);
+  const clock = caseClockLane(c, now, sla, zone);
   const band = severityBand(c.severity_band) ?? severityBand(c.risk_score);
   const lead = detectionLead(c);
   return (
     <SummaryModule
       id="activity"
       title="Activity"
-      caption={<span>Times in UTC</span>}
+      caption={
+        <span data-testid="summary-activity-zone" data-summary-value="time">
+          {zoneCaption(zone, now)}
+        </span>
+      }
       link={
         <SummaryLink onClick={onOpenActivity} shortcut="Alt+5" testId="summary-link-activity">
           All activity
@@ -477,7 +491,7 @@ export function ActivityModule({ c, events, now, sla = null, onOpenActivity, onO
       className={className}
     >
       <div className="@container/activity">
-        {detection.start !== null ? <DetectionLaneView lane={detection} band={band} lead={lead} /> : null}
+        {detection.start !== null ? <DetectionLaneView lane={detection} band={band} lead={lead} zone={zone} /> : null}
         {clock?.detect && detection.start !== null ? (
           <DetectBridge lane={clock} fromEnd={detection.form === 'axis'} />
         ) : clock?.detect ? (
@@ -487,7 +501,7 @@ export function ActivityModule({ c, events, now, sla = null, onOpenActivity, onO
         ) : detection.start !== null ? (
           <div className="h-3" aria-hidden />
         ) : null}
-        {clock ? <CaseClockView lane={clock} auto={isAutoClosedByAI(c.status, c.decision_by)} /> : null}
+        {clock ? <CaseClockView lane={clock} auto={isAutoClosedByAI(c.status, c.decision_by)} zone={zone} /> : null}
         {onOpenBuildStory ? (
           <button
             type="button"

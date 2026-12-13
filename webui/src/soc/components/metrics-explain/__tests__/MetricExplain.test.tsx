@@ -121,6 +121,29 @@ describe('the Active risk index explained', () => {
     expect(none?.steps).toEqual([]);
     expect(explainActiveRisk(null)).toBeNull();
   });
+
+  it('says how many open Event activity cases the index left out (INT-ARI)', async () => {
+    const population = 'Every case that is not resolved or closed, all time. Open Event activity is left out.';
+    expect(explainActiveRisk(response({ population, event_activity_excluded: 3 }))?.caveats).toContain(
+      'Open Event activity left out: 3 cases.',
+    );
+    expect(explainActiveRisk(response({ population, event_activity_excluded: 1 }))?.caveats).toContain(
+      'Open Event activity left out: 1 case.',
+    );
+    // None left out: the server sends no count and the panel adds no line.
+    expect(explainActiveRisk(response())?.caveats?.some((c) => c.startsWith('Open Event activity'))).toBe(false);
+
+    h.explain.mockResolvedValue(response({ population, event_activity_excluded: 3 }));
+    const user = userEvent.setup();
+    render(
+      <MetricExplain metric="active_risk_index" title="Active risk index" windowHours={0} initial={activeRiskInitial(59, 12)}>
+        <span>59</span>
+      </MetricExplain>,
+    );
+    await user.click(screen.getByRole('button', { name: /59/ }));
+    const panel = await screen.findByRole('dialog');
+    await waitFor(() => expect(panel).toHaveTextContent('Open Event activity left out: 3 cases.'));
+  });
 });
 
 describe('SLA attainment explained', () => {

@@ -175,6 +175,24 @@ describe('CaseEvents', () => {
     await waitFor(() => expect(document.activeElement).toBe(second));
   });
 
+  it('names each day of the events, the first one too, and puts the day in a row name when they span days (CON-3)', async () => {
+    // Noon UTC keeps each event on its own day in any test zone.
+    const rows = [event('e1', { ts: '2026-12-12T12:00:05+00:00' }), event('e2', { ts: '2026-12-13T12:00:09+00:00' })];
+    render(<CaseEvents caseId="case-1" load={vi.fn(async () => page(rows))} />);
+    await screen.findAllByTestId('event-row');
+    const days = Array.from(document.querySelectorAll('tr[data-day-row]')).map((tr) => tr.textContent);
+    expect(days).toEqual(['12 Dec 2026', '13 Dec 2026']);
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:05 on 12 Dec 2026 from src-1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:09 on 13 Dec 2026 from src-1$/ })).toBeInTheDocument();
+  });
+
+  it('labels the one day of events that share a day, and keeps the short row name', async () => {
+    render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1'), event('e2', { ts: '2026-11-20T10:00:09+00:00' })]))} />);
+    await screen.findAllByTestId('event-row');
+    expect(document.querySelectorAll('tr[data-day-row]')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:05 from src-1$/ })).toBeInTheDocument();
+  });
+
   it('downloads the shown events as NDJSON and links them to Logs', async () => {
     render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1'), event('e2')]))} />);
     await screen.findAllByTestId('event-row');

@@ -104,6 +104,45 @@ describe('EventTable', () => {
     expect(screen.getByText('No events in the last 24 hours.')).toBeInTheDocument();
   });
 
+  it('names days between rows, the first day only with leadingDay, and a row day when the rows span days', () => {
+    // Noon UTC keeps each row on its own day in any test zone.
+    const twoDays = [
+      row('a', { ts: '2026-12-13T12:00:04Z', ts_ms: Date.parse('2026-12-13T12:00:04Z') }),
+      row('b', { ts: '2026-12-12T12:00:09Z', ts_ms: Date.parse('2026-12-12T12:00:09Z') }),
+    ];
+    const days = () => Array.from(document.querySelectorAll('tr[data-day-row]')).map((tr) => tr.textContent);
+    const { rerender } = show({ rows: twoDays, onOpenEvent: vi.fn() });
+    expect(days()).toEqual(['12 Dec 2026']);
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:04 on 13 Dec 2026 from / })).toBeInTheDocument();
+    rerender(
+      <TooltipProvider>
+        <EventTable rows={twoDays} caption="Events" leadingDay onOpenEvent={vi.fn()} />
+      </TooltipProvider>,
+    );
+    expect(days()).toEqual(['13 Dec 2026', '12 Dec 2026']);
+    const first = screen.getByRole('button', { name: /^Open event at \d\d:\d\d:04 on 13 Dec 2026 from / });
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'j' });
+    expect(screen.getByText(/^Row 2 of 2: \d\d:\d\d:09 on 12 Dec 2026, /)).toBeInTheDocument();
+  });
+
+  it('never cuts the zone out of the time header: a zone with minutes wraps instead (CON-5)', () => {
+    // A viewer in Asia/Kolkata (UTC+5:30) with the Appearance zone left at Local.
+    const offset = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-330);
+    try {
+      show();
+      const head = screen.getAllByRole('columnheader')[0];
+      expect(head).toHaveTextContent('Time (UTC+5:30)');
+      const label = head.querySelector('span');
+      expect(label?.className).not.toMatch(/\btruncate\b/);
+      expect(head.className).not.toMatch(/\bwhitespace-nowrap\b/);
+      // The other headers still keep to one line.
+      expect(screen.getAllByRole('columnheader')[1].querySelector('span')?.className).toMatch(/\btruncate\b/);
+    } finally {
+      offset.mockRestore();
+    }
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = show({ onOpenEvent: vi.fn() });
     expect(await axe(container)).toHaveNoViolations();

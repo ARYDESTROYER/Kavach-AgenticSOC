@@ -284,7 +284,7 @@ def test_context_checks_its_parameters_and_writes_event_viewed(client) -> None:
 
 
 def test_a_turned_off_source_is_searched_when_the_query_names_it(client) -> None:
-    """EVT review RC-06: a source's Browse keeps reading a turned-off source (Round 18
+    """EVT review RC-06: a source's Events tab keeps reading a turned-off source (Round 18
     ``GET /api/sources/{id}/logs`` did), while a plain search leaves it out."""
     sources = client.get("/api/sources").json()["sources"]
     row = next(s for s in sources if s["id"] == "ecs")
