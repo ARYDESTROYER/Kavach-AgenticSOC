@@ -268,6 +268,12 @@ export interface KpiDrilldownSpec {
    */
   statusGroup?: string;
   /**
+   * Round 19 (EVR): `'exclude'` asks the store to leave Event activity out (open event
+   * clusters no signal sent to an investigation), as the open-case counts do. `match`
+   * should leave it out too, so a store without the parameter is carved the same way.
+   */
+  activity?: 'exclude';
+  /**
    * Where the tile's population predicate is really resolved. `'store'` when the
    * request itself selects it (a `statusGroup`, or a tile with no predicate at all);
    * `'rows-read'` when `match` runs in the browser over the rows that were read. The
@@ -859,7 +865,7 @@ export function KpiDrilldownPanel({
   const pageSizeRef = React.useRef(DRILLDOWN_PAGE_LIMIT);
   const [pageSize, setPageSize] = React.useState(DRILLDOWN_PAGE_LIMIT);
   const offset = page * pageSizeRef.current;
-  const { statusGroup } = spec;
+  const { statusGroup, activity } = spec;
 
   const loadSeq = React.useRef(0);
   const load = React.useCallback(async () => {
@@ -909,6 +915,7 @@ export function KpiDrilldownPanel({
       // stringifies an array into one comma-joined term, which the store applies as a
       // single exact match and which therefore matches nothing, with no error anywhere.
       if (statusGroup) query.status_group = statusGroup;
+      if (activity) query.activity = activity;
       const res = (await api.listCases(query)) as CasesResponse;
       if (seq !== loadSeq.current) return;
       const fresh = res.cases ?? [];
@@ -956,7 +963,8 @@ export function KpiDrilldownPanel({
       // its total then really is the unnarrowed one, and the three-valued read is the
       // windowless one.
       const groupApplied = Boolean(statusGroup) && res.status_group_applied === statusGroup;
-      const narrowed = windowed || groupApplied;
+      const activityApplied = Boolean(activity) && res.activity_applied === activity;
+      const narrowed = windowed || groupApplied || activityApplied;
       setProven(res.window_total_exact === true || (!narrowed && res.window_total_exact == null));
     } catch (e) {
       if (seq === loadSeq.current) setError(e);
@@ -964,7 +972,7 @@ export function KpiDrilldownPanel({
       if (seq === loadSeq.current) setLoading(false);
     }
     // Every request input is listed, so no stale closure can re-send a superseded value.
-  }, [range, spec.windowHours, statusGroup, questionKey, sortOption, offset, page]);
+  }, [range, spec.windowHours, statusGroup, activity, questionKey, sortOption, offset, page]);
 
   React.useEffect(() => {
     void load();

@@ -37,6 +37,7 @@ import {
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
+import { isEventActivity } from '@/lib/case-members';
 import type { BackgroundJobKind, Case, CaseLifecycleInput, SavedView } from '@/lib/types';
 import { Can, useCan } from '@/soc/components/Can';
 import { humanizeToken, DASH } from '@/lib/format';
@@ -212,7 +213,11 @@ const CASES_DEFAULT_HIDDEN = [
 
 /** Sentinel for "any" in the single-select filters (Radix Select forbids ""). */
 const ANY = '__any__';
-/** Virtual status facet for every non-terminal lifecycle state. */
+/**
+ * Virtual status facet for every non-terminal lifecycle state, Event activity aside (Round
+ * 19 EVR): event clusters no signal sent to an investigation are not open work, as in Case
+ * Manager's Active scope, the Overview's Open cases and the SLA. They stay in the list.
+ */
 const ACTIVE = '__active__';
 /** Virtual facet for work the agent explicitly handed to an analyst. */
 const NEEDS_HUMAN = '__needs_human__';
@@ -259,6 +264,11 @@ function isActiveCase(c: Case): boolean {
   return !TERMINAL_STATUSES.has((c.status || '').toLowerCase());
 }
 
+/** The Active facet and tile: an open case that is not Event activity (`isEventActivity`). */
+function isActiveWork(c: Case): boolean {
+  return isActiveCase(c) && !isEventActivity(c);
+}
+
 /** The exact complement of {@link isActiveCase} — one status set, two facets. */
 function isTerminalCase(c: Case): boolean {
   return TERMINAL_STATUSES.has((c.status || '').toLowerCase());
@@ -271,7 +281,7 @@ function isTerminalCase(c: Case): boolean {
  */
 function needsHumanCase(c: Case): boolean {
   return (
-    isActiveCase(c) &&
+    isActiveWork(c) &&
     ((c.status || '').toLowerCase() === 'needs_human' ||
       (c.verdict || '').toUpperCase() === 'NEEDS_HUMAN')
   );
@@ -504,7 +514,7 @@ function applyFilters(cases: Case[], f: CaseFilters): Case[] {
 
   return cases.filter((c) => {
     if (f.status === ACTIVE) {
-      if (!isActiveCase(c)) return false;
+      if (!isActiveWork(c)) return false;
     } else if (f.status === TERMINAL) {
       if (!isTerminalCase(c)) return false;
     } else if (f.status === NEEDS_HUMAN) {
@@ -972,15 +982,20 @@ export default function Cases({
         // counted with STRUCTURED filters (exact status + exact verdict), never the free
         // text search, whose haystack also matches titles, summaries, entity values and
         // assignees. The union is |status| + |active ∧ verdict| − |status ∧ verdict|
-        // (a needs_human status is always active), so each case counts once.
+        // (a needs_human status is always active), so each case counts once. The open
+        // counts leave Event activity out (`activity=exclude`, Round 19 EVR), as the
+        // Active facet does; every count is compact (a one-row read).
         const count = (query: Record<string, string | number>) =>
-          api.listCases({ ...query, ...ruleQuery, limit: 1 }).then((r) => (typeof r.total === 'number' ? r.total : null), () => null);
+          api
+            .listCases({ ...query, ...ruleQuery, limit: 1, compact: 'true' })
+            .then((r) => (typeof r.total === 'number' ? r.total : null), () => null);
+        const open = { activity: 'exclude' } as const;
         void Promise.all([
-          count({ status_group: 'active' }),
+          count({ status_group: 'active', ...open }),
           count({ status_group: 'terminal' }),
-          count({ status: 'needs_human' }),
-          count({ status_group: 'active', verdict: 'NEEDS_HUMAN' }),
-          count({ status: 'needs_human', verdict: 'NEEDS_HUMAN' }),
+          count({ status: 'needs_human', ...open }),
+          count({ status_group: 'active', verdict: 'NEEDS_HUMAN', ...open }),
+          count({ status: 'needs_human', verdict: 'NEEDS_HUMAN', ...open }),
         ]).then(([active, terminal, byStatus, byVerdict, both]) => {
           // A newer read (another rule chosen, or a refresh) owns the tiles now.
           if (seq !== loadSeq.current) return;
@@ -1121,15 +1136,17 @@ export default function Cases({
     let active = 0;
     let terminal = 0;
     let needsHuman = 0;
+    let eventActivity = 0;
     const bySeverity = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
     for (const c of cases) {
-      if (isActiveCase(c)) active += 1;
-      else terminal += 1;
+      if (isActiveWork(c)) active += 1;
+      else if (isTerminalCase(c)) terminal += 1;
+      else eventActivity += 1;
       if (needsHumanCase(c)) needsHuman += 1;
       const band = caseSeverityBand(c);
       if (band && band in bySeverity) bySeverity[band as keyof typeof bySeverity] += 1;
     }
-    return { active, terminal, needsHuman, bySeverity };
+    return { active, terminal, needsHuman, eventActivity, bySeverity };
   }, [cases]);
 
   const truncated = total > cases.length;
@@ -1684,7 +1701,9 @@ export default function Cases({
     {
       id: 'open',
       label: 'Active',
-      tile: activeTile,
+      // Event activity is not open work (Round 19 EVR): the tile and its facet leave it out,
+      // and its tooltip says so when the loaded list holds some.
+      tile: counts.eventActivity > 0 ? { ...activeTile, title: `${activeTile.title}; Event activity is not counted` } : activeTile,
       facet: ACTIVE,
       context: activeTile.note ?? shareOf(activeTile.count),
     },
