@@ -47,8 +47,8 @@ History is reconstructed from `git log`.
   [Logs and search](docs/analyst/logs-search.md).
 
 - **One event table and one event sheet** (Round 19, EVT). `EventTable`
-  (`webui/src/soc/components/logs/`) draws the events of Logs and of case Evidence, and
-  `EventSheet` opens an event from Logs, case Evidence, a source's Events tab and the chat
+  (`webui/src/soc/components/logs/`) draws the events of Logs, of case Evidence and of a
+  source's **Events** tab, and `EventSheet` opens an event from those and from the chat
   answers. The table has a column registry and a **Columns** menu
   that follows you to other devices, day rows, fixed-height rows windowed above 400 rows,
   one tab stop with roving keys, and a level badge (`LogLevelBadge`, drawn with
@@ -57,9 +57,11 @@ History is reconstructed from `git log`.
   **Next** while the current event stays on screen, dimmed, and shows **Surrounding
   events** by source, host or user (opened in place where there is no list behind it). Log
   rows carry `role` and `feed_id` and, on a case's events and `GET /api/logs/event`, the level
-  on the source's own severity scale; Logs rows also carry `rule_kind`, so there an events
-  row's `event.module` reads as **Module**, not as a rule (case Evidence rows carry no
-  `rule_kind` and still show it as the rule). A case's **Evidence** adds **Search in Logs**
+  on the source's own severity scale; Logs rows (and so a source's Events tab) also carry
+  `rule_kind`, so there an events row's `event.module` reads as **Module**, not as a rule,
+  and `rule_id`, the rule identity cases are counted by when it differs from the rule name
+  shown (case Evidence rows carry no `rule_kind` and still show a module as the rule). A
+  case's **Evidence** adds **Search in Logs**
   beside its primary entity (the last 7 days with every event that holds the value in any role, for a
   holder of `sources:read`).
 
@@ -84,7 +86,10 @@ History is reconstructed from `git log`.
   with a sign beyond volume. Volume alone never starts one. A cluster no signal sent stays a
   candidate case (never dropped, #4) and waits as **Event activity**: open, outside Active,
   the SLA tiles, aging and the attention queue, and outside the response clock until it gets
-  a verdict, an assignee or a person's decision, when its SLA clock starts. Alert feeds, and
+  a verdict, an assignee or a person's decision, when its SLA clock starts (MTTA, dwell and
+  MTTR start there too). A close made while a case was Event activity gives no
+  false-positive label to the analyst-confirmed outcomes the tuner and Agent effectiveness
+  learn from (C13); a true positive classified or graded on it still counts. Alert feeds, and
   feeds that declare no role, keep the Round 10 behaviour (D41). Each routing decision is
   recorded on the case (`Case.routing`, with `held` when the events share or the per-poll
   cap kept a sent cluster waiting), and a case keeps its newest 1,000 member references with
@@ -104,14 +109,16 @@ History is reconstructed from `git log`.
   settings. From an Event activity case with one rule a person can **Suppress similar**
   (a pending suppression proposal from a sample of the case's own events, read from its own
   source), **Send this rule's event clusters to an investigation** (the auto-forward
-  allowlist) or **Set asset criticality**; bulk Reinvestigate of Event activity is limited to
+  allowlist; not offered when the case's value is a module, see the integration review
+  fixes below) or **Set asset criticality**; bulk Reinvestigate of Event activity is limited to
   25 and says where the events share stands. New routes in `api/routes_event_activity.py`:
   `GET /api/events-routing` (`cases:read`: the mode, the upgrade note, the sources whose
   feeds declare no role and the open Event activity count), `POST
   /api/cases/{case_id}/event-activity/suppression` (`cases:write`) and `POST
   /api/cases/{case_id}/event-activity/allowlist` (`settings:manage`), each audited before it
   is saved. Both actions need an open Event activity case whose events come from one rule
-  (`409 event_activity_required`, `409 single_rule_required`), and the suppression answers
+  (`409 event_activity_required`, `409 single_rule_required`), the allowlist refuses a
+  module value (`409 rule_is_module`), and the suppression answers
   `422 suppression_not_derivable` when no safe field and value covers most of the case's
   events. A `case.changed` frame for an Event activity case carries `activity: true`.
 
@@ -150,7 +157,8 @@ History is reconstructed from `git log`.
   **Overview** (status and reason, findings, six figures, volume against its usual band,
   polls, cases, the receiver and the last test), **Feeds** (per feed, its cursor and lag,
   **Preview next poll** and **Split into feeds**), **Fields**, **Events** (the newest events
-  of the last 24 hours, each opening the event sheet, and **Open in Logs**), **Test**,
+  of the last 24 hours in the one event table, read through the Logs explorer's search, each
+  opening the event sheet, and **Open in Logs**), **Test**,
   **Configuration** (sections with a sticky **Save**, **Test changes** in a side sheet, a
   guard on unsaved changes, and a read-only summary in Demo Mode) and **History**
   (configuration changes, tests, key checks and polls). The Sources list is rewritten: a
@@ -254,13 +262,14 @@ History is reconstructed from `git log`.
 - **An Approvals count on the navigation rail** (Round 19, UIX). New `GET /api/nav/counts`
   (`proposals:read`, never audited, 0 when the store cannot be read) feeds the count,
   polled every 60 seconds while the tab is visible and refreshed after an approval or
-  rejection.
+  rejection, a proposal drafted from a case or Auto-tuning, and each Approvals list load.
 
 - **Smaller additions from the sweep** (Round 19, UIX). Knowledge labels resolved cases by
   their number ("Resolved case CASE-000048"; `case_label` and `case_closed_at` on `GET
   /api/rag/documents`) with a Resolved cases tile; Roles says what each built-in role is for
   and marks a changed built-in **Modified** (`modified_builtin_roles` on `GET /api/roles`);
-  persona labels are in sentence case; the Demo Inbox starts with four items per person;
+  persona labels are in sentence case; the Demo Inbox starts with three items per person
+  with sign-in on and two with it off (see the integration review fixes below);
   Models and Auto-tuning gain filter bars, What's new a filter bar and a **Welcome screen**
   panel, and the Help Center page a **Browse all guides** link.
 
@@ -470,10 +479,11 @@ History is reconstructed from `git log`.
 
 - **Version 0.2.1, documentation line 0.2** (Rounds 17, 18 and 19). A Testing candidate for
   the first 0.2 patch, with its release page ([Agentic SOC 0.2.1](docs/releases/0.2.1.md)) and its
-  What's new notes: two updates, the newer (Round 18) with three highlights (investigate a
-  value from chat, the visual case Summary and a round of interface fixes) and the earlier
-  (Round 17) with three (runbook trials, the sign-in code step and longer runbooks), and
-  light and dark screenshots of four of them from the seeded Demo. Round 18 folds into
+  What's new notes: three updates, the newest for Round 19, the Round 18 one with three
+  highlights (investigate a value from chat, the visual case Summary and a round of interface
+  fixes) and the Round 17 one with three (runbook trials, the sign-in code step and longer
+  runbooks), with light and dark screenshots of four of the Round 17 and 18 highlights from
+  the seeded Demo. Round 18 folds into
   the same untagged candidate: no version change. The Case Manager screenshot (README and
   Quickstart) shows the Round 18 Summary, the Sources screenshot the six Demo sources, and
   the Runbooks screenshot (README) counts the runbook in trial. The upgrade from 0.2.0 is
@@ -492,13 +502,17 @@ History is reconstructed from `git log`.
   hours hold event-feed records), and `GET /api/metrics/noise-reduction` adds `role_split`,
   `alert_reduction`, `event_lane` and `routing_by_day` from sparse per-source counters.
 
-- **Event activity is left out of open-case figures** (Round 19, EVR and the integration).
-  The Case Manager's Active scope, the Cases page's Active tile and filter, the Overview
-  **Open cases** drill-down, the Active Risk Index (the dashboard and chat's posture
-  answers; its explanation says so when it leaves cases out), the SLA and aging figures, the
-  attention queue and chat's home-card SLA counts leave open Event activity out; a case that
-  leaves Event activity counts again. A source page's Cases panel reports open Event
-  activity on its own line.
+- **Event activity is left out of open-case figures** (Round 19, EVR, the integration and
+  its review). The Case Manager's Active scope, the Cases page's Active tile and filter, the
+  Overview **Open cases** figure, its windowed snapshot and its drill-down, **Metrics →
+  Operational** ("12 active and 3 in Event activity"), the SOC operations board's **Open
+  now** and **Unassigned**, a source page's **Open cases**, the Active Risk Index (the
+  dashboard and chat's posture answers; its explanation says how many it left out), the SLA
+  and aging figures, the attention queue and chat's home-card SLA counts leave open Event
+  activity out; a case that leaves Event activity counts again. A source page's Cases panel
+  reports open Event activity on its own line. Chat's `case_stats` open figures and a
+  dashboard case breakdown chart over the open cases (the SOC operations board's chart by
+  status among them) still count it (see the known limitations).
 
 - **The Sources editor dialog is retired** (Round 19, SRC). Adding a source is the stepped
   Add flow and editing one is its page's **Configuration** tab; the first-run wizard's source
@@ -572,7 +586,10 @@ History is reconstructed from `git log`.
   cases are built from the Demo corpus's declared event records at seeding (the busy web
   server, the file server and the workstation with the most process starts), created and
   numbered after the other seeded cases, each with the trigger reason correlation records,
-  so their severity reads as source-asserted. Demo Mode lists no source as undeclared.
+  so their severity reads as source-asserted, and the seed writes the role split and routing
+  counters that match them, so the noise flow shows its Event activity lane and Metrics
+  Event routing counts the three clusters held with no signal. Demo Mode lists no source as
+  undeclared.
 
 - **The case Summary is a visual incident overview** (Round 18, SUM). It replaces the Round 17
   layout (the AI summary, Next step, Decision, Detection, Context and Timeline modules, which
@@ -842,6 +859,85 @@ History is reconstructed from `git log`.
   focus to the chooser; the governance strip names the version moved back most recently;
   the Trials panel says where a moved-back trial came from (`returned_from_version`).
 
+- **Event activity in the figures, and module values** (Round 19, the integration review;
+  problems in this round's new code, fixed before release).
+  - **Open figures.** The Overview's **Open cases** figure (the posture's `open_now`) and its
+    windowed snapshot leave open Event activity out, as the Active scope does, and the
+    explanation says so. `GET /api/metrics` carries `event_activity_open`, and **Metrics →
+    Operational** reads "12 active and 3 in Event activity". The noise flow's **Open Event
+    activity** is the store's count now, not the part created in the window (a dash when it
+    cannot be counted). `GET /api/metrics/breakdown` takes `activity=exclude|only` for
+    `kind=cases`, so the SOC operations board's **Unassigned** is a part of its **Open now**.
+    An open stock that could not be counted says "could not tell open Event activity apart"
+    when that is the cause.
+  - **Clocks.** MTTA, dwell and MTTR start when a case left Event activity, as its SLA does,
+    and a close made while a case was Event activity gives them no sample; the Mean time to
+    respond trend and Team activity's time to acknowledge follow the same rule. The
+    Operational MTTR tile reads the same samples, its explanation names the start "Left Event
+    activity", and it reads "8 of 10 resolved or closed timed" when such closes were not
+    timed.
+  - **Outcomes.** A true positive classified on a case in Event activity, or graded so later,
+    stays analyst ground truth; only false-positive labels of closes made while a case was
+    Event activity are left out (C13 amended). Chat's `case_stats`, the dashboards' breakdown
+    and the rule sheet count those outcomes as the metrics engine does.
+  - **Module values.** The triage read carries `rule_kind`: `module` when the case's rule
+    values come from the default rule field `event.module` of an Elasticsearch-family
+    source, else `rule`. The case facts label such a value **Module** ("Logged by module
+    nginx"); the Event activity tools do not offer **Send this rule's event clusters to an
+    investigation** for it and say why, and the route refuses it (`409 rule_is_module`: "These
+    events carry no detection rule: their rule value is the module that logged them, so
+    allowlisting it here would send every event cluster of that module, from every source, to
+    an investigation. Add it in Settings if that is what you want."). The allowlist confirm
+    names the value and says it reaches every source; **Suppress similar**'s confirm and the
+    drafted proposal's rationale name the module.
+
+- **Demo seams, the trial preview and record wording** (Round 19, the integration review;
+  problems in this round's new code, fixed before release). The seeded Demo writes the role
+  split and the routing counters with its Event activity cases. In Demo Mode, **Why is this
+  waiting?** and the case list's routing mode read the Demo settings. The Start trial and
+  Move back to trial preview leaves Event activity out of its read, its population, its pace
+  and its median cost. A sources or factory reset forgets the cleared sources' receiver
+  states. Chat's trends chart, its note and the noise funnel say records and record counters
+  where the counter counts records. An Event activity case's Evidence says "Events received",
+  "53 events" and "Input events" (records, for a case built from both kinds). The Demo inbox
+  shows only what the product sends: an item in the Assignments category only for the
+  account that owns the case it names (none in the stock Demo), a mention that is a real
+  thread message by a teammate with its activity entry and delivery rows (never mentioning
+  its author, and absent with sign-in off), and the escalation dated when it happened, so it
+  holds three items with sign-in on and two with it off.
+
+- **Logs on push sources, source figures and Demo data** (Round 19, the integration review;
+  problems in this round's new code, fixed before release). Search in Logs and the entity
+  keywords (`@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url`) read push and Demo sources,
+  so a push-source case's own events are found, and `@role` matches each row's role there, as
+  the Role split counts it. A Logs rule name opens the rule its cases are counted by (the
+  compact row's additive `rule_id`), and its accessible name holds both the shown name and
+  that rule. A source's **Open cases** counts every case open now, whenever it was opened,
+  less the Event activity waiting. The Demo Elasticsearch source's **Feeds** tab lists its
+  two declared feeds. A held Demo source's **Events in 24 hours** is the rolling 24 hours
+  that Logs reads, also for a Demo push source whose counters hold it. On a source with
+  several feeds, a test's volume warning names the feed it is about. The Settings Demo panel
+  says its counts are what each simulated source sent since Demo mode started. A Demo trial
+  record is never sampled before its case existed; its skips and its cap day fall on days
+  with records, and the Demo trial's cases a day equal its capped day's separate
+  investigations.
+
+- **Console seams, one event table and time zones** (Round 19, the integration review;
+  problems in this round's new code, fixed before release). A source page's **Events** tab
+  is drawn by the one event table over the Logs explorer's search, so a module is never shown
+  as a rule, and it does not read a source that cannot list its events ("This source cannot
+  list its events.", with nothing to try again); the unused Browse logs sheet is removed.
+  Case Evidence names each day of its events, the first one too, and when the events span
+  days each row's name says its day; the event sheet's **Surrounding events** do the same.
+  The event table's time header wraps a zone with minutes (UTC+5:30) instead of cutting it.
+  The case Summary's **Activity** follows the viewer's time zone and names it. The
+  navigation's Approvals count refreshes after a proposal drafted from a case or Auto-tuning
+  and on each Approvals list load. The case header draws `open` with the neutral circle.
+  Logs shows why a source was not searched behind a focusable **(?)** and links a source that
+  failed or was not searched to its page on **Test**. Saving a source no longer declares a
+  disabled feed with no role as Events. The Active Risk Index explanation says how many open
+  Event activity cases it left out, and the KPI glossary and its help say they are left out.
+
 - **An open dropdown list no longer leaves focusable controls behind it** (Round 19, the
   integration). While a select's list is open the rest of the page is inert, so the
   accessibility checker reads no focusable control behind the list; the page is restored
@@ -893,7 +989,8 @@ History is reconstructed from `git log`.
 ### Deprecated
 
 - **`POST /api/connectors/test`** (Round 19, SRC). The route keeps its answer shape
-  (`{ok, message, detail?}`) and is now resolved like a saved source, audited as
+  (`{ok, message, detail?}`) and now builds its client from the one connection it resolves,
+  like a saved source's, audited as
   `source.tested` with the group `legacy`, refused with `409 source_demo_active` while Demo
   Mode is on, and marked deprecated in OpenAPI. Use `POST /api/sources/test`.
 
@@ -901,8 +998,8 @@ History is reconstructed from `git log`.
 
 - **Retired Console pieces** (Round 19). The `SourceEditor` dialog, the `UnifiedLogsSheet`,
   the Round 18 `LogEventSheet` (the View event sheet; the one `EventSheet` replaces it), the
-  Sources list's **Browse logs** row action (**Open in Logs** and the source page's
-  **Events** tab replace it), `lib/connectors.ts` (its
+  Sources list's **Browse logs** row action and the unused `SourceLogsSheet` it opened
+  (**Open in Logs** and the source page's **Events** tab replace them), `lib/connectors.ts` (its
   unused save path could write the deployment's own Elasticsearch secrets for a primary
   source), `lib/log-row-keys.ts`, the Audit page's own custom range and the Team range
   control (both replaced by the shared picker), the unused `Eyebrow` primitive and the
@@ -913,14 +1010,17 @@ History is reconstructed from `git log`.
 - **A key goes only to its own address** (Round 19, SRC, D38, #1). One connection resolver
   (`es/source_connection.py`) decides, for every source client, which address it talks to
   and which key it may send: a saved key, or the deployment's read key, is sent only to the
-  address it was saved for, and a client that cannot be built never falls back to the
-  shared one. Before, a draft could send a saved key, or the deployment's read key, to any
-  address it named, so anyone with `sources:manage` could read a write-only secret.
+  address it was saved for (an environment-provided per-source key, `CONNECTOR_SECRETS`, is
+  bound to a source id instead; see the known limitations), and a client that cannot be
+  built never falls back to the shared one. Before, a draft could send a saved key, or the
+  deployment's read key, to any address it named, so anyone with `sources:manage` could read
+  a write-only secret.
   Changing a keyed source's address needs the key for the new address (`422
   source_key_required`, nothing written), and a settings write cannot move a keyed source;
   choosing the deployment's connection clears the source's own key. A source save never
   re-points the deployment's own Elasticsearch connection. A link-local address (the range
-  cloud metadata services use) is never contacted.
+  cloud metadata services use) is never contacted, however it is written (see the
+  integration review fixes below).
 
 - **Too-powerful keys are refused** (Round 19, SRC, D9). A source key that is `elastic`,
   `kibana_system`, a superuser (or OpenSearch `all_access`), or that can write, delete or
@@ -934,6 +1034,44 @@ History is reconstructed from `git log`.
   (`source.key_checked` rows, never in Demo Mode). The save itself is
   atomic: `POST /api/sources` takes `secrets` and `expected_updated_at` (`409
   source_changed` when someone saved since) and answers `key_check`.
+
+- **The key-address rule holds on every path** (Round 19, the integration review, SEC-1 to
+  SEC-6; found in the merged tree and fixed before release).
+  - **One address for the check and the connection.** A source URL that parsers read
+    differently (a backslash, a space or a control character, or a percent-encoded or
+    non-ASCII host the driver would rewrite) is refused: "The URL cannot be used: its address
+    can be read more than one way. Remove any backslash, space or unusual character from
+    it." A source client is built from the address the checks compared, never from the URL
+    as typed, and no userinfo reaches the driver.
+  - **Link-local however it is written.** A link-local address written as IPv4-mapped IPv6
+    (`https://[::ffff:169.254.169.254]`) is refused like the plain form. An IPv4 address
+    written as one number, in hex or octal, in a short form or with a trailing dot
+    (`http://2852039166`, `http://0xa9fea9fe`, `http://169.254.43518`) is refused: "The URL
+    cannot be used: its address is a number in an unusual form. Write an IPv4 address as four
+    numbers separated by dots, for example 10.0.0.5."
+  - **The legacy test.** The deprecated `POST /api/connectors/test` builds its client from
+    the connection it resolved, so a draft that names a new address is read with the draft's
+    key only, and a rotated key is tested with the new key.
+  - **Type changes, settings writes and resets.** A source's saved key cannot follow its
+    address through a type change, on `POST /api/sources` or `PUT /api/settings`. A settings
+    write that removes a source clears its in-memory credentials, as Delete does. A sources
+    reset restores the in-memory source credentials to a copy of the environment's values, so
+    a key set later under an environment-provided id never survives the next reset.
+  - **No key in a source's config.** A new or changed source key (`es_api_key`) sent in any
+    source's config goes to the in-memory secret tier, never the stored document, and `PUT
+    /api/settings` refuses one (`422 source_secret_in_settings`: "Source 'corp' carries a key in its
+    settings. Enter a source's key on its source page."). Every response that lists sources
+    (`GET /api/sources`, the save and delete answers, `GET` and `PUT /api/settings`, `GET
+    /api/settings/sources`) leaves out the source key and every config field the connector
+    marks secret, as the audit rows do. A type change never carries a secret field of the old
+    type into a config the new type would show, and a secret field stored in a config is
+    cleared only with `secrets: {"<field>": null}` on `POST /api/sources`.
+  - **The deployment's keys stay at its address.** `POST /api/setup/secrets` refuses to move
+    the deployment's Elasticsearch URL to another endpoint (`422 deployment_key_required`,
+    "Enter the Elasticsearch keys for this address, or clear them, in the same request. A key
+    is never sent to a new address.") unless the same request names the read and management
+    keys (a value or `null`) for each key held, and no source uses the deployment's address
+    with a key of its own.
 
 - **Log pattern matching runs in linear time** (Round 19, EVT). The Python match the Logs
   explorer uses for push rings and the Demo simulators turned a `*` pattern into a
@@ -951,7 +1089,20 @@ History is reconstructed from `git log`.
   new address. A saved source whose key is too powerful keeps polling with an Error finding.
   Saving the primary source no longer rewrites the deployment's own Elasticsearch connection
   (the retired `SourceEditor` did), and choosing the deployment's connection on a source
-  clears that source's own key.
+  clears that source's own key. For scripts and API clients:
+  - a client that changed only `es_url` through `POST /api/setup/secrets` must now send the
+    read and management keys too, or clear them (`422 deployment_key_required`);
+  - a new or changed source key (`es_api_key`) sent in a source's config goes to the
+    in-memory secret tier at that save, so it is entered again after a restart like every
+    other source key, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`);
+    a key stored in a config before the upgrade keeps working, unseen, until it is replaced
+    or cleared;
+  - a secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no
+    longer cleared by sending it empty or leaving it out; clear it with `secrets:
+    {"<field>": null}` on `POST /api/sources`;
+  - a webhook that holds a source key in its config and is turned into a pull type needs
+    the key for its address, or `secrets: {"es_api_key": null}`, in the same save;
+  - an IPv4 source address is written as four decimal numbers.
 
 - **Event routing** (Round 19, EVR). Only deployments with a feed explicitly declared as
   **Events** change: their event clusters now go to an investigation on a signal instead of

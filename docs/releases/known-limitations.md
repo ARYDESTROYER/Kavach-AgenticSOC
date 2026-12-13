@@ -423,22 +423,35 @@ when Demo Mode starts.
 ### The Demo Elasticsearch source's test ends with warnings
 
 On the Demo's **Elasticsearch (ECS logs)** source, **Test now** ends with warnings that come
-from its seeded data, not from a fault: the newest event in its Detections feed
-(`logs-demo-ecs-alerts-*`) is about 20 hours old, that feed's last 24 hours hold less than
-its usual 24 hours, some samples have no user, and hosts that reported earlier in the week
-have sent nothing for 24 hours. The source's last day is also quieter than the days before
-it, so its **Overview** volume chart reads below the usual band for the last 24 hours.
+from its seeded data and its two feeds, not from a fault:
+
+- **C6**: both feeds match the alerts indices (the event logs pattern `logs-demo-ecs-*`
+  covers `logs-demo-ecs-alerts-*`) by design; the more specific **Detections** feed reads
+  them.
+- **C8**: the newest event in the Detections feed (`logs-demo-ecs-alerts-*`) is about 20
+  hours old.
+- **C10**: the Detections feed's last 24 hours hold less than its usual 24 hours.
+- **C13**: `user.name` is set on about two thirds of the events in the **ECS event logs**
+  feed.
+- **C18** and **C22**, depending on when Demo mode started: some samples have no user, and
+  hosts that reported earlier in the week have sent nothing for 24 hours.
+
+The source's last day is also quieter than the days before it, so its **Overview** volume
+chart reads below the usual band for the last 24 hours.
 
 **Required change:** none; these are the seeded Demo's expected results.
 
 ### The Demo trial's records sit on the days their cases were created
 
-The Demo's runbook trial never samples a case before the case existed, so each seeded
-record sits at least three minutes after its case was created, and most of them fall on
-the Demo's last day, when most of its cases were created. The trial's **Over time** view
-therefore shows few earlier days with records. Its skips and the one day its cap was
-reached are illustrative and fall only on days with records; the Demo trial's cases a day
-is that day's number of separate investigations.
+The Demo's runbook trial never samples a case before it was created, and a case created
+when Demo mode started is sampled at its creation. Most records therefore fall on the
+Demo's last day, when most of its cases were created, and the trial's **Over time** view
+shows few earlier days with records. Its skips and the one day its cap was reached are
+illustrative and fall only on days with records; the Demo trial's cases a day is that day's
+number of separate investigations. The daily snapshots use today's seeded labels, not the
+labels known on each day. The Demo's display-only runbook copies keep the built-ins' rule
+ids, which no seeded case carries, so their Start trial and Move back previews say that none
+of the recent cases would have been in the trial.
 
 **Required change:** none.
 
@@ -580,13 +593,27 @@ queue.
 
 **Required change:** none.
 
-### The Overview Open cases figure counts Event activity
+### Chat and dashboard charts still count open Event activity as open
 
-The Overview's **Open cases** number is computed on the server over every open case, Event
-activity included, while its drill-down and every other open-case figure leave Event
-activity out. The two can differ by the open Event activity count.
+Chat's `case_stats` open figures (the open status group and `open_now`) and a dashboard
+case breakdown chart over the open cases, among them the SOC operations board's chart by
+status beside its strip's **Open now**, still count open Event activity. They can read
+higher than **Open now** and the Case Manager's **Active** scope by the open Event activity
+count; every other open-case figure leaves it out.
 
-**Required change:** none; a later build leaves Event activity out of the number too.
+**Required change:** none; the Case Manager's **Event activity** scope shows that count.
+
+### A module is decided for the whole source
+
+A case's rule value reads as a module (the triage read's `rule_kind: module`, the label
+**Module**, and `409 rule_is_module` on the Event activity allowlist) when its source's rule
+field, from the source's field mapping or the global one, is the default `event.module`. A
+feed's own field mapping that sets another rule field is not seen, so that feed's values are
+judged by the source's rule field. **Suppress similar** stays available for a module value:
+it drafts one field and value for Approvals, and its confirm and rationale name the module.
+Case titles that quote a module value are not reworded.
+
+**Required change:** none; a module can still be added to the allowlist in Settings.
 
 ### The noise counters keep a larger routing block
 
@@ -640,10 +667,46 @@ environment.
 ### Only link-local addresses are refused
 
 A source address in the link-local range (the one cloud metadata services use) is never
-contacted. Other internal addresses stay reachable; each test request is audited with its
+contacted, however it is written: as IPv4-mapped IPv6 or as an IPv4 address in another
+numeric form. A host name is resolved only by Test connection's address check (C1), which
+refuses one that resolves into that range; a source that polls does not resolve the name
+first. Other internal addresses stay reachable; each test request is audited with its
 endpoint.
 
 **Required change:** none.
+
+### Per-source keys from the environment are bound to a source id
+
+A per-source key supplied through the environment (`CONNECTOR_SECRETS`, which the bundled
+Compose file does not forward; see the [configuration reference](../reference/configuration.md))
+is bound to a source id, not to an address.
+Whatever source is created under that id uses it: at once when no saved source holds the id
+(after a sources reset, for example), and after a Delete from the next restart. Every other
+key goes only to the address it was saved for.
+
+**Required change:** none; give such a source a new id when its address changes. ROADMAP
+section K item 4 forwards these keys and binds them to an address.
+
+### Other connector secrets sent in a config stay in the stored document
+
+A connector secret field other than the source key (a RabbitMQ URL with its password, a
+webhook token) that an API client sends in a source's config is kept in the stored
+document: no answer shows it, but it is not in the in-memory secret tier. A source key
+(`es_api_key`) stored in a pull source's config before this release keeps working, unseen,
+until it is replaced or cleared. A stored secret field is cleared only with `secrets:
+{"<field>": null}` on `POST /api/sources`; a settings write cannot clear it.
+
+**Required change:** enter connector secrets on the source's page, which keeps them in the
+secret tier.
+
+### Source addresses in their usual written form
+
+A source URL with a non-ASCII (internationalised) host name or a percent-encoded host is
+refused; enter the punycode (`xn--`) or the plain form. An IPv4 address is written as four
+decimal numbers (`10.0.0.5`); one number, hex, octal, a short form or a trailing dot is
+refused.
+
+**Required change:** none; write the address in its usual form.
 
 ### The source page shows what this visit's checks saw
 
@@ -801,16 +864,6 @@ view or section. A runbook remembers the editor view each viewer last chose, so 
 **Trial an edit** (which opens Edit) the next visit to a runbook opens on Edit.
 
 **Required change:** none; typed deep links for runbook views are on the roadmap.
-
-### The Demo trial's records are spread for the charts
-
-The Demo trial's records are spread over its 18 days so the charts have a shape; the seeded
-cases they link to were created at the Demo start, and the daily snapshots use today's
-seeded labels. The Demo's display-only runbook copies keep the built-ins' rule ids, which no
-seeded case carries, so their Start trial and Move back previews say that none of the
-recent cases would have been in the trial.
-
-**Required change:** none.
 
 ### Calendar ranges only where the endpoint takes them
 

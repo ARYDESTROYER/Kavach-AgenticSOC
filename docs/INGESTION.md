@@ -129,7 +129,10 @@ its `ingest_modes`, `query_language`, capabilities, and — crucially — the
 4. Save: the configuration and the secrets go in one audited write (`POST /api/sources`
    with `secrets`); secrets go to the secret store (`configured ✓` only in the UI, never
    echoed), non-secret config is persisted, and a key is only ever sent to the address
-   it was saved for. A too-powerful key is refused (`422 source_key_too_powerful`).
+   it was saved for (a per-source key supplied through the environment is bound to its
+   source id). A new or changed key sent in the config goes to the secret store too, `PUT
+   /api/settings` refuses one (`422 source_secret_in_settings`), and no answer shows a
+   config field the connector marks secret. A too-powerful key is refused (`422 source_key_too_powerful`).
 
 This is how an operator "adds the SIEM they wish" with zero code change. Community
 connectors install out-of-tree via the `tlsoc.connectors` entry-point group

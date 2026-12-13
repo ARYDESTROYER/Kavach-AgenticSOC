@@ -67,7 +67,9 @@ row of page tabs.
   the same figure Standup and the dashboards show: a case an analyst has closed no
   longer waits for a person, so it is not counted.
   **Resolved or closed** and the active count beside it come from the server's own
-  split by status, never from the total minus a count. Each bar's percentage is its
+  split by status, never from the total minus a count; open
+  [Event activity](case-manager.md#event-activity) is named beside the active count ("12
+  active and 3 in Event activity"), not in it. Each bar's percentage is its
   share of the whole ("51% of 77"), and each ranked module has its own **Count** or
   **A to Z** switch. **Runbook usage** shows which Published runbook guided each case's
   investigation, with **No runbook** when none did; it shows usage only and does not
@@ -148,6 +150,12 @@ response. Missing eligible samples remain missing rather than being displayed as
 zero. The **MTTR** tile on the Operational tab is the median (p50) of the same clock,
 from case creation, or detection when recorded, to the first time the case was resolved
 or closed, over the cases that are resolved or closed now. Later edits do not change it.
+
+For a case that waited in [Event activity](case-manager.md#event-activity), MTTA, MTTR,
+dwell and the Mean time to respond trend start when the case left it (a verdict, an owner
+or a person's decision), as its SLA does, and a close made while a case was Event activity
+gives them no sample. The MTTR tile then reads "8 of 10 resolved or closed timed", and its
+explanation names that start "Left Event activity". MTTD is unchanged.
 
 ## Posture and quality
 

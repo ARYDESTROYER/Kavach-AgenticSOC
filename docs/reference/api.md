@@ -285,7 +285,7 @@ decides. See [Runbook trials](../intelligence/runbooks.md#trials).
 | --- | --- |
 | `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write. `503 runbook_trial_unavailable` when the trial, its cases or the auto-close review ledger cannot be read; a reading is never built on, or stored from, such a read (a case the store could not read counts as unknown, not absent) |
 | `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer; a case stays hidden too while it, or the review ledger, cannot be read |
-| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). `scoped` is true when row-level data scope applies to the caller, so no case was counted. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
+| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped); Event activity, open or closed while it was, is left out of the population, the pace and the median cost. Also whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). `scoped` is true when row-level data scope applies to the caller, so no case was counted. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
 | `POST /api/runbooks/{id}/trial` | `{version, content_hash, expected_revision, target_pairs?, min_days?}` (`runbooks:publish`): start a trial of the version in review, or of a draft, which the start sends for review in the same write. A version the investigator would not be given cannot start: `422 runbook_trial_ineligible` with `reason` (`fallback`, `after_verdict`, `never_matches_before_verdict`, `over_guidance_limit`, `invalid`, `builtin`, `guidance_off`, `trials_off`, ...) and the sentence. Also `409 runbook_trial_state` (a trial is already running), `409 runbook_trial_limit` (`runbooks.trial.max_active_trials`), `403 runbook_distinct_approver`, `409 runbook_conflict` |
 | `POST /api/runbooks/{id}/trial/stop` | `{reason, expected_revision?}` (`runbooks:publish`): stop the trial; the version stays In review. `409 runbook_trial_state` when no trial runs |
 | `GET /api/runbooks/{id}/trial/telemetry?trial_id=` | Every figure of one trial beyond the reading (Round 19): the funnel, both arms' outcomes, the paired difference, the agreement matrices, distributions and calibration, tool and step use, lookups by step, the breakdowns, the day series (`day_zone`), spend, limits, reviews and people's resolve time. Needs `runbooks:read` and `cases:read`; answers of cases still open or in review count only in the whole-trial totals, and costs need `cost:view` |
@@ -689,6 +689,7 @@ aggregation engine as chat's exact case counts, so the two always agree.
 | `top` | Groups kept, 1 to 50 (default 10); the rest is one exact "other" row |
 | `filter_rule` | Cases only: count only cases carrying this exact rule value (1 to 256 characters, matched as stored) |
 | `status_group` | Cases only: `open` or `closed` |
+| `activity` | Cases only (Round 19): `exclude` leaves open Event activity out, as the Case Manager's Active scope does, and `only` keeps only it. The SOC operations board's **Unassigned** sends `exclude`, so it is a part of its **Open now** |
 
 Case rows carry two families that are never mixed: AI verdicts (`verdict_tp`,
 `verdict_fp`, `verdict_needs_human`) and the analyst outcome (`analyst_tp`, `analyst_fp`,
@@ -796,7 +797,12 @@ id and its secret; for Google Vertex AI a token and a project. The mock provider
 as ready only in Demo Mode. This public route never names the provider.
 
 `POST /api/setup/secrets` (`settings:manage`) answers `{ok, configured,
-ai_runtime_ready, ai_runtime_provider}`, read after the keys were applied.
+ai_runtime_ready, ai_runtime_provider}`, read after the keys were applied. Since Round 19 a
+request that moves `es_url` to another endpoint must also name `es_api_key` and
+`es_mgmt_api_key` (a value, or `null` to clear) for each key the deployment holds, and no
+source may use the deployment's address with a key of its own; otherwise it answers `422
+deployment_key_required` with `keys` and `sources` and changes nothing, since a key is never
+sent to a new address.
 `ai_runtime_provider` is one of `openai`, `anthropic`, `openai_compatible`, `azure`,
 `bedrock`, `vertex` or `mock`: the provider of the first of the two roles that cannot be
 called, else the investigator's. The setup wizard words its notices from these fields.
@@ -1049,6 +1055,10 @@ A cluster from a feed declared as Events goes to an investigation only when a si
   open Event activity case with one rule (`409 event_activity_required`, `409
   single_rule_required`) and write their audit row before anything is saved; the suppression
   answers `422 suppression_not_derivable` or `422 events_not_readable` when it cannot draft.
+  The allowlist refuses a value read from the default rule field `event.module` of an
+  Elasticsearch-family source, which names the module that logged the events
+  (`409 rule_is_module`); the triage read's `rule_kind` says so beforehand, and the
+  suppression's rationale names the module.
 - `GET /api/budget/status` adds `events_share` (`share`, `applies`, `reached`, `reason`,
   `window`, `reached_at`; the amounts need `cost:view`), and `PUT /api/budget` takes
   `events_share` (0 to 1).
@@ -1060,8 +1070,13 @@ A cluster from a feed declared as Events goes to an investigation only when a si
 - Audit actions `routing.forwarded` (before a run, only for feeds declared as Events) and
   `routing.events_share_reached` (once per UTC day).
 - Open Event activity is left out of the Active Risk Index, which states
-  `event_activity_excluded` when it left any out, and a `case.changed` frame for an Event
-  activity case carries `activity: true`.
+  `event_activity_excluded` when it left any out, of the posture's `open_now`, and of the
+  open figures the Console draws; `GET /api/metrics` carries `event_activity_open` (the open
+  Event activity counted now, `null` when not counted; it is in `by_status`), and the noise
+  reduction's `event_lane.event_activity_open` is the same count now. MTTA, dwell, MTTR and
+  the response trend start when a case left Event activity, and a close made while it was
+  Event activity gives them no sample. A `case.changed` frame for an Event activity case
+  carries `activity: true`.
 
 ## Logs explorer
 
@@ -1085,7 +1100,9 @@ over 90 days `400 logs_window_too_wide`; an expired or foreign cursor `400
 logs_cursor_invalid`; no searchable source `503 logs_no_sources`. Every data read that read a
 source writes one coalesced `logs.searched` audit row per viewer, normalised query and set of
 sources every ten minutes (target type `logs`); `/context` writes `logs.event_viewed`. Log
-rows on every route gain `role` and `feed_id`.
+rows on every route gain `role` and `feed_id`; explorer rows also carry `rule_kind` (`name`,
+`module` or `field`) and, when the rule identity cases are counted by differs from the rule
+name shown, `rule_id`. On a push source `@role` and the entity keywords are decided per row.
 
 ## Sources: Test connection and insights
 
@@ -1101,8 +1118,17 @@ can answer `409 source_changed` (someone saved since), `422 source_key_too_power
 is `elastic`, `kibana_system`, a superuser or a service account token, or can write, delete
 or manage on a feed pattern or administer the cluster;
 also on `POST /api/sources/{source_id}/secrets`) or `422 source_key_required` (an address
-change without the key for the new address; `PUT /api/settings` refuses the same move). A key
-is only ever sent to the address it was saved for. Source health rows add `findings`,
+change, also through a type change, without the key for the new address; `PUT /api/settings`
+refuses the same move). A key is only ever sent to the address it was saved for (a per-source
+key supplied through the environment is bound to its source id; see the
+[known limitations](../releases/known-limitations.md)). A new or changed source key
+(`es_api_key`) sent in a source's config goes to the in-memory secret tier, and `PUT
+/api/settings` refuses one (`422 source_secret_in_settings`); a key stored in a config before
+0.2.1 keeps working, unseen, until it is replaced or cleared. Every answer that lists sources (`GET /api/sources`, the save and
+delete answers, `GET` and `PUT /api/settings`, `GET /api/settings/sources`) leaves out the
+source key and every config field the connector marks secret. A secret field stored in a
+config is cleared only with `secrets: {"<field>": null}` on `POST /api/sources`; sending it
+empty or leaving it out keeps it. Source health rows add `findings`,
 `poll_error_kind`, `status_reason`, `secret_lost`, `key_posture`, `last_test`, `config_hash`,
 `receiver`, `events_24h` and `volume_24h` (with `volume_unit` `held` for a Demo source,
 counted from the events it holds); coverage adds `events_24h` and
@@ -1134,6 +1160,11 @@ Smaller additions (Round 19): `GET /api/rag/documents` adds `case_label` and
   context or its MITRE mapping is switched off, and on the not-found shell. The read calls
   no enrichment provider and writes nothing; the case's Summary shows the techniques from
   it.
+- `rule_kind` (Round 19): `module` when the case's rule values were read from the default
+  rule field `event.module` of an Elasticsearch-family source, so they name the module that
+  logged the events, else `rule`; `null` on the not-found shell. It is decided from the
+  source's configuration only (no log read). The case facts label such values **Module**,
+  and the Event activity allowlist is not offered for them.
 - `related` (Round 18): at most five other cases from the case store, each `{case_id,
   case_number, title, verdict, status, created_at, relationship}`: the cases correlation
   linked to this one first, then the newest cases with the same primary entity (the same
@@ -1173,9 +1204,12 @@ store `503`, never a zero.
 | `409 source_changed` | A source save after someone else saved it since (`expected_updated_at`) |
 | `409 source_demo_active` | A real source's test, or the legacy connection test, while Demo Mode is on |
 | `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
-| `422 source_key_required` | A saved source's address change without the key for the new address, also through `PUT /api/settings` |
+| `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |
+| `422 source_secret_in_settings` | A `PUT /api/settings` that carries a new or changed source key in a source's config |
+| `422 deployment_key_required` | A `POST /api/setup/secrets` that moves `es_url` to another endpoint without naming the keys for it, or while a source uses the deployment's address with a key of its own |
 | `400 logs_query_invalid` and the other `logs_*` codes | The Logs explorer; see [Logs explorer](#logs-explorer) |
 | `409 event_activity_required`, `409 single_rule_required` | An Event activity action on a case that is not open Event activity, or whose events come from more than one rule |
+| `409 rule_is_module` | The Event activity allowlist for a value read from the default rule field `event.module` |
 | `422 suppression_not_derivable`, `422 events_not_readable` | Suppress similar when no safe field and value covers most of the events, or the events cannot be read back |
 | `422 runbook_trial_ineligible` with `same_as_live` | A trial of a version whose text is the live version's |
 

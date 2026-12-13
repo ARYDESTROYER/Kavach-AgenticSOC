@@ -38,7 +38,9 @@ lineage, and evidence before treating two records as one incident.
 ## How this case was clustered
 
 The **Threat context** section's three-node explanation shows **Input alerts → Correlation
-cluster → Opened case** from fields already persisted on the case. Hover or
+cluster → Opened case** from fields already persisted on the case (**Input events** for a
+case built from feeds declared as Events, such as an Event activity case, and **Input
+records** for one built from both kinds). Hover or
 keyboard-focus a node to inspect source counts, grouping, matched rule, threshold and
 time window, opened-case status/verdict, and bounded related-case links. It is an
 explanation of the original correlation, not a second correlation run and not a path

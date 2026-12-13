@@ -19,8 +19,8 @@ from Round 17; chat log investigations on Elasticsearch (`investigate_entity`, V
 per-source Query DSL and audit rows), the visual case Summary and a round of interface fixes
 from Round 18, which folds into the same untagged candidate; event logs beside alerts with
 signal routing, Event activity and an events share of the AI budget, the Logs explorer with
-one query language, a page and Test connection for each source with every key bound to its
-address, runbook trial telemetry, Move back to trial and a Performance view, and a
+one query language, a page and Test connection for each source with every saved key bound to
+its address, runbook trial telemetry, Move back to trial and a Performance view, and a
 standardisation sweep from Round 19, which folds in too. See the Round 17, 18 and 19 entries
 in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a Testing candidate on top
 of 0.2.0.
@@ -591,9 +591,11 @@ free agentic SOC, and §8.3 for the known limitations):**
   OpenSearch Security Analytics, Graylog, Wazuh push, Suricata EVE, Zeek, osquery), the Wazuh
   Integrator push script, an inverted severity ladder, and a "free SOC stack in an afternoon"
   guide (high, M).
-- ☐ **4. Restart-safe per-source secrets**: document and forward `CONNECTOR_SECRETS` with a
-  missing-secret banner, then opt-in sealed KV persistence after a security review (high, S then
-  M).
+- ☐ **4. Restart-safe per-source secrets**: forward `CONNECTOR_SECRETS` from the bundled
+  Compose file with a missing-secret banner, bind each environment key to an address as saved keys are (Round 19
+  binds them to a source id only), move the other connector secret fields an API client sends
+  in a config into the secret tier, then opt-in sealed KV persistence after a security review
+  (high, S then M).
 - ☐ **5. No-loss push**: answer HTTP push before investigating, then a durable push receipt with
   a dead-letter ring (high, M then L).
 - ☐ **6. Teach the agent from a close**: pending, scoped, expiring memory with origin case and
@@ -821,8 +823,12 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   action).
 - ☐ **Events routing** (EVR): an estimate in the events share so runs in progress cannot
   overshoot it (S); batched baseline writes (S); per-feed routing overrides (M); a compact row
-  projection for the case list (S); the Overview **Open cases** number without Event activity
-  (S). Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
+  projection for the case list (S); chat's `case_stats` open figures and the dashboards' open
+  case breakdown charts leaving open Event activity out, as every other open figure does
+  since the integration review (S); the module decision carried on the case (rule
+  provenance), so a feed's own rule field is seen (S). The Overview **Open cases** number
+  without Event activity is done (the integration review). Entity activity records and
+  candidate expiry are ACT-01 and ACT-02 above.
 - ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); rows with less
   markup if the 2,000-row scroll check fails on a quiet machine (S); a windowed phone list
   (S); `rule_kind` on case event rows read from the log store (S).
@@ -856,7 +862,11 @@ explicit authorization.
   The Logs explorer searches every source with one query language (HUNT-04) through one
   event table and one event sheet. Each source has a page and a Test connection of 21
   checks (receiver checks for push sources), and one resolver sends each key only to its
-  own address. Runbook trials gain an always-present control, Move back to trial, telemetry
+  own address. An integration review of the merged tree found 42 problems, all fixed in five
+  groups with five more items (47): the key-address rule on every path, Event activity out of
+  the open figures and the lifecycle clocks, module values never allowlisted as rules, Logs
+  search on push sources, the source Events tab on the one event table, Demo data and time
+  zones. Runbook trials gain an always-present control, Move back to trial, telemetry
   in six sections, a Trials panel and a Performance view. The UI foundations and the sweep
   bring `@/lib/time`, table density and time zone, one range picker, `CaseStatus`,
   `SeverityWord` and measured smoothness. `decide()`, `engine/risk.py` and

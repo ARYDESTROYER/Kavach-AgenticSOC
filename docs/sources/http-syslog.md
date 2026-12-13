@@ -60,7 +60,7 @@ RFC 6587 octet-counting framing. Configure:
 
 - bind address;
 - listener port;
-- `udp` or `tcp` protocol;
+- `udp`, `tcp` or `tls` protocol;
 - TCP framing; and
 - optional format hint.
 
@@ -70,8 +70,10 @@ does not receive syslog datagrams.
 
 For `tls`, mount the server certificate and private key read-only into the backend
 container and give their paths (and, for client certificates, a client CA). The listener
-does not start without them. Syslog itself has no application authentication, so
-restrict network reachability.
+accepts TLS 1.2 or later, and with a client CA, **Require client certificate** turns on
+mutual TLS. Selecting `tls` never falls back to plain TCP: the listener does not start
+without its files. Syslog itself has no application authentication, so restrict network
+reachability.
 
 UDP can lose or reorder messages and cannot report a persistence failure to the
 sender. Prefer TCP or a durable queue for loss-sensitive telemetry.
