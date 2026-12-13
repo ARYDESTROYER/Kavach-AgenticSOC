@@ -6,7 +6,6 @@ and its feeds are merged. Offline: no model, no network."""
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import subprocess
 from pathlib import Path
@@ -81,9 +80,9 @@ def _prefs() -> Preferences:
     return prefs
 
 
-def _build(events=None, prefs=None):
-    return asyncio.run(build_demo_event_activity(_reader(_corpus() if events is None else events), NOW,
-                                                 prefs or _prefs()))
+async def _build(events=None, prefs=None):
+    return await build_demo_event_activity(_reader(_corpus() if events is None else events), NOW,
+                                           prefs or _prefs())
 
 
 def test_the_three_hosts_are_chosen_by_rule_from_the_corpus() -> None:
@@ -92,8 +91,9 @@ def test_the_three_hosts_are_chosen_by_rule_from_the_corpus() -> None:
     assert chosen == [("busy_server", "srv-dns02"), ("workstation", "ws-fin-01"), ("quiet_host", "srv-mail01")]
 
 
-def test_the_cases_are_open_event_activity_with_their_members_and_routing() -> None:
-    cases = _build()
+@pytest.mark.asyncio
+async def test_the_cases_are_open_event_activity_with_their_members_and_routing() -> None:
+    cases = await _build()
     assert [c.entity.value for c in cases] == ["srv-dns02", "ws-fin-01", "srv-mail01"]
     busy, station, quiet = cases
     for case in cases:
@@ -122,41 +122,45 @@ def test_the_cases_are_open_event_activity_with_their_members_and_routing() -> N
     assert quiet.risk_score == expected
 
 
-def test_the_build_is_deterministic_and_reads_the_last_day() -> None:
+@pytest.mark.asyncio
+async def test_the_build_is_deterministic_and_reads_the_last_day() -> None:
     read = _reader(_corpus())
-    first = asyncio.run(build_demo_event_activity(read, NOW, _prefs()))
-    second = asyncio.run(build_demo_event_activity(_reader(_corpus()), NOW, _prefs()))
+    first = await build_demo_event_activity(read, NOW, _prefs())
+    second = await build_demo_event_activity(_reader(_corpus()), NOW, _prefs())
     assert [c.model_dump(mode="json") for c in first] == [c.model_dump(mode="json") for c in second]
     assert read.calls == [(NOW - 24 * HOUR, NOW)]
 
 
-def test_an_entity_a_signal_would_send_is_not_seeded() -> None:
+@pytest.mark.asyncio
+async def test_an_entity_a_signal_would_send_is_not_seeded() -> None:
     corpus = _corpus()
     corpus.append(_ev("srv-mail01", 99, minutes_ago=3, sev=99.0))
-    hosts = [c.entity.value for c in _build(corpus)]
+    hosts = [c.entity.value for c in await _build(corpus)]
     assert "srv-mail01" not in hosts and hosts[:2] == ["srv-dns02", "ws-fin-01"]
 
 
-def test_a_corpus_without_declared_events_or_a_failed_read_seeds_nothing() -> None:
+@pytest.mark.asyncio
+async def test_a_corpus_without_declared_events_or_a_failed_read_seeds_nothing() -> None:
     undeclared = [ev.model_copy(update={"role_declared": False}) for ev in _corpus()]
-    assert _build(undeclared) == []
+    assert await _build(undeclared) == []
 
     async def boom(_s, _e):
         raise RuntimeError("store down")
 
-    assert asyncio.run(build_demo_event_activity(boom, NOW, _prefs())) == []
+    assert await build_demo_event_activity(boom, NOW, _prefs()) == []
 
 
-def test_the_demo_routing_context_is_deterministic_and_free() -> None:
+@pytest.mark.asyncio
+async def test_the_demo_routing_context_is_deterministic_and_free() -> None:
     ctx = DemoRoutingContext()
     members = [_ev("srv-dns02", i, minutes_ago=i, counterpart=f"8.0.{i + 1}.9") for i in range(3)]
     cluster = cluster_from_events(EntityType.HOST, "srv-dns02", members)
-    readings = asyncio.run(ctx.readings(cluster, _prefs()))
+    readings = await ctx.readings(cluster, _prefs())
     assert readings.anomaly.warm is False
     assert (readings.anomaly.n, readings.anomaly.target) == (DEMO_ANOMALY_OBSERVED, DEMO_ANOMALY_TARGET)
     assert readings.reputation.state == "read"
     assert (readings.reputation.addresses, readings.reputation.cached, readings.reputation.over) == (3, 0, 0)
-    share = asyncio.run(ctx.share_tracker(_prefs()).state())
+    share = await ctx.share_tracker(_prefs()).state()
     assert share.applies is False and share.reached is False and share.reason == "off"
     ctx.note_asset_forward(cluster.signature)
     assert ctx.cooldown_for(_prefs())(cluster.signature) is False

@@ -161,14 +161,13 @@ def test_no_audit_row_means_no_proposal(client, _sample, monkeypatch) -> None:
     assert len(client.portal.call(state.proposals.list)) == len(before)
 
 
-def test_the_verdict_requirement_stays_for_every_other_caller() -> None:
-    import asyncio
-
+@pytest.mark.asyncio
+async def test_the_verdict_requirement_stays_for_every_other_caller() -> None:
     from app.agents.proposer import draft_suppression_proposal
     from app.config import Preferences
 
     case = _case("ea1")
-    assert asyncio.run(draft_suppression_proposal(case, source=None, prefs=Preferences())) is None
+    assert await draft_suppression_proposal(case, source=None, prefs=Preferences()) is None
 
 
 # --------------------------------------------------------------------------- #

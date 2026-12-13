@@ -93,9 +93,8 @@ async def test_only_and_exclude_on_sqlite() -> None:
         await engine.dispose()
 
 
-def test_the_member_count_sort_puts_legacy_rows_last_on_elasticsearch() -> None:
-    import asyncio
-
+@pytest.mark.asyncio
+async def test_the_member_count_sort_puts_legacy_rows_last_on_elasticsearch() -> None:
     async def run():
         es = InMemoryESClient()
         store = CaseStore(es)
@@ -108,7 +107,7 @@ def test_the_member_count_sort_puts_legacy_rows_last_on_elasticsearch() -> None:
         ordered, _ = await store.list(sort_field="member_count", sort_order="desc", limit=50)
         return [c.case_id for c in ordered]
 
-    ids = asyncio.run(run())
+    ids = await run()
     assert ids[0] == "case-001" and ids[-1] == "case-010"
 
 
