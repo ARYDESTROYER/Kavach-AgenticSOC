@@ -4809,7 +4809,7 @@ export interface NoiseAlertReduction {
   records: number | null;
   cases: number;
   /** A percentage, or the em-dash placeholder when not computable. */
-  rate: number | '—' | null;
+  rate: NoiseReduction['reduction']['overall_pct'] | null;
   from: string | null;
 }
 

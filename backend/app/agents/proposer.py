@@ -154,7 +154,7 @@ async def draft_suppression_proposal(
     Returns ``None`` (propose nothing) unless ALL hold: the case verdict is
     FALSE_POSITIVE; its member events share ONE rule id; a safe, literally-present,
     prevalent ``field==value`` selector is derivable (allowlist + denylist). NEVER
-    raises — any error degrades to ``None``.
+    raises: any error degrades to ``None``.
 
     Round 19 (EVR, 4.14): ``event_activity=True`` (a person asked from an Event activity case,
     which has no verdict) waives the verdict requirement ONLY; every other guard holds. The

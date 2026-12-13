@@ -364,7 +364,7 @@ async def _attach_cluster_to(
         existing.rule_ids = sorted(set(existing.rule_ids) | set(cluster.rule_values))
         append_attach_history(existing.history, added, existing.updated_at)
         # Carry a deterministic "why this fired" reason onto a case that lacks one
-        # (e.g. a manually-opened case an automated burst now attaches to) — without
+        # (e.g. a manually-opened case an automated burst now attaches to), without
         # overwriting a reason it already has.
         if existing.trigger_reason is None and cluster.trigger_reason is not None:
             existing.trigger_reason = cluster.trigger_reason

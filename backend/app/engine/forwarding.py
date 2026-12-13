@@ -30,14 +30,14 @@ with what actually happened:
   4. ``severity_floor``     — every member is below its feed's ``severity_floor``
                               (``cluster.auto_investigate_eligible`` is False).
   5. ``auto_correlate``     — the per-source and/or per-feed Auto-Correlate toggle is OFF.
-  6. ``no_signal``          — Round 19 (EVR): a cluster from a feed declared as Events,
+  6. ``no_signal``:         Round 19 (EVR): a cluster from a feed declared as Events,
                               in ``signal`` mode, on which no routing signal fired.
-  7. ``risk_floor``         — an events-role cluster that is neither allowlisted nor
+  7. ``risk_floor``:        an events-role cluster that is neither allowlisted nor
                               above the available-signal routing floor → candidate (volume
                               mode, or a feed that declares no role).
-  8. ``events_share``       — Round 19 (EVR, D15): an eligible event-born cluster held as a
+  8. ``events_share``:      Round 19 (EVR, D15): an eligible event-born cluster held as a
                               deferred candidate because the AI spend reached the share.
-  9. ``forwarded``          — all gates pass → auto-investigated.
+  9. ``forwarded``:         all gates pass → auto-investigated.
 
 Gate 6 is :func:`app.engine.events_routing.route_decision`, THE routing predicate the ingest
 path uses too, so the explanation can never disagree with what happened.
