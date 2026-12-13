@@ -3513,6 +3513,13 @@ class AppState:
             self.poller._primary._event_funnel = self._route_event_feed
         except Exception as exc:  # noqa: BLE001
             logger.debug("re-attaching event-funnel hook after rebuild failed (%s)", exc)
+        # Round 19 (SRC SPEC 4.6): a source change re-checks keys that are due.
+        try:
+            from .engine import source_posture
+
+            source_posture.schedule(self)
+        except Exception as exc:  # noqa: BLE001 (advisory)
+            logger.debug("source key check after rebuild did not start (%s)", exc)
 
     def get_prefs(self) -> Preferences:
         return self.prefs
@@ -3663,6 +3670,14 @@ class AppState:
             self.poller.start()
             self._receivers_enabled = True
             await self._start_receivers()
+            # Round 19 (SRC SPEC 4.6): the saved sources' key check, 60 s after startup
+            # (single flight; at most once per source per six hours).
+            try:
+                from .engine import source_posture
+
+                source_posture.schedule(self, delay_s=source_posture.POSTURE_STARTUP_DELAY_S)
+            except Exception as exc:  # noqa: BLE001 (advisory)
+                logger.warning("Source key check did not start (%s); continuing", exc)
             # Round-4 Wave-4: start the gated background schedulers alongside the poller.
             # Each loop independently honours its feature gate; setup, demo, and the kill
             # switch gate all work, while PULL polling may be disabled for a push-only

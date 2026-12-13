@@ -856,7 +856,7 @@ async def _reach(runner: CallRunner, target: SourceTestTarget, host: str, port: 
         except Exception:  # noqa: BLE001
             pass
     evidence = {"connect_ms": connect_ms, "tls": tls}
-    if scheme != "https" or tls is None:
+    if scheme != "https":
         return _check("C2", group, "pass", f"Connected in {connect_ms} ms.", evidence=evidence, calls=rec,
                       duration_ms=timer.ms())
     if not verify:
@@ -866,6 +866,9 @@ async def _reach(runner: CallRunner, target: SourceTestTarget, host: str, port: 
                       evidence={"connect_ms": connect_ms, "tls": {"version": (tls or {}).get("version"),
                                                                   "verified": False}},
                       calls=rec, duration_ms=timer.ms())
+    if tls is None:
+        return _check("C2", group, "pass", f"Connected in {connect_ms} ms.", evidence=evidence, calls=rec,
+                      duration_ms=timer.ms())
     days_left = (tls or {}).get("days_left")
     if isinstance(days_left, int) and days_left <= 30:
         return _check("C2", group, "warn",
@@ -2885,8 +2888,15 @@ def stored_check(check: SourceTestCheck) -> SourceTestCheckStored:
             metrics[str(key)[:40]] = value
         if len(metrics) >= 20:
             break
+    summary = check.summary
+    remediation = check.remediation
+    # The stored copy never names a reporting host or a dataset (SPEC 4.9).
+    if check.id == "C22" and ": '" in summary:
+        summary = summary.split(": '", 1)[0] + "."
+    if check.id == "C23" and "; the largest is" in summary:
+        summary = summary.split("; the largest is", 1)[0] + "."
     return SourceTestCheckStored(id=check.id, group=check.group, title=check.title, status=check.status,
-                                 summary=check.summary, remediation=check.remediation,
+                                 summary=summary, remediation=remediation,
                                  duration_ms=check.duration_ms, metrics=metrics)
 
 

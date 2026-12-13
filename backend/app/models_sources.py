@@ -123,7 +123,7 @@ class SourceTestCheckStored(BaseModel):
     summary: str
     remediation: str | None = None
     duration_ms: int = 0
-    metrics: dict[str, int | float | bool | None] = Field(default_factory=dict)
+    metrics: dict[str, bool | int | float | None] = Field(default_factory=dict)
 
 
 class SourceTestReport(BaseModel):

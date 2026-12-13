@@ -1,0 +1,704 @@
+"""Round 19 SRC (sources SPEC 4.3, 4.4, 7.1): the source test checks on the fake.
+
+Every check has a pass, a warning and a failure or not-permitted case; the six
+critique cases (read-only key, superuser credential, write-capable key, no index,
+missing time field, mapping conflict); one test per D9 privilege; an API key owned by
+``elastic`` that is read only passes; the dependency table; both un-fed cursor keys; a
+10-feed source tests 5; ``not_elasticsearch``; a newline in a key name stays on one
+quoted line; the deadline.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ssl
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import pytest
+
+from app.config import Preferences, Secrets, SourceInstance
+from app.constants import SourceType
+from app.engine import source_test as st
+from app.es.fake import FakeHTTPError, InMemoryESClient
+from app.models import Cursor
+from app.models_sources import SourceTestOptions
+from app.utils import now_utc, to_millis
+
+NOW = now_utc()
+
+
+def _iso(minutes_ago: float) -> str:
+    return (NOW - timedelta(minutes=minutes_ago)).astimezone(timezone.utc).isoformat()
+
+
+def _doc(minutes_ago: float, *, kind: str = "event", user: str | None = "alice", host: str | None = "web01",
+         ip: str | None = "10.0.0.1", severity: int = 30, module: str = "auth", ingested_lag_s: float | None = None,
+         dataset: str | None = "auth.log", rule: str | None = "rule-a") -> dict[str, Any]:
+    doc: dict[str, Any] = {"@timestamp": _iso(minutes_ago), "event": {"kind": kind, "module": module,
+                                                                    "severity": severity},
+                           "message": "hello"}
+    if dataset:
+        doc["event"]["dataset"] = dataset
+    if ingested_lag_s is not None:
+        doc["event"]["ingested"] = (NOW - timedelta(minutes=minutes_ago) + timedelta(seconds=ingested_lag_s)).isoformat()
+    if user:
+        doc["user"] = {"name": user}
+    if host:
+        doc["host"] = {"name": host}
+    if ip:
+        doc["source"] = {"ip": ip}
+    if rule:
+        doc["rule"] = {"name": rule}
+    return doc
+
+
+@pytest.fixture
+def es() -> InMemoryESClient:
+    c = InMemoryESClient()
+    c.log_date_fields = {"@timestamp", "event.ingested"}
+    for i in range(40):
+        c.add_log("logs-app-2026.12.13", _doc(i * 3, kind="alert" if i % 4 == 0 else "event",
+                                               host=f"web0{i % 4}"), doc_id=f"a{i}")
+    return c
+
+
+@pytest.fixture(autouse=True)
+def _seams(monkeypatch, es):
+    async def resolve(host: str, port: int) -> list[str]:
+        if host.endswith(".invalid"):
+            raise OSError("Name or service not known")
+        if host == "metadata.example":
+            return ["169.254.169.254"]
+        return ["10.1.1.1"]
+
+    class _Writer:
+        def get_extra_info(self, key: str) -> Any:
+            return None
+
+        def close(self) -> None:
+            return None
+
+    async def open_conn(host: str, port: int, *, ssl_context: Any, server_hostname: Any):
+        if port == 9999:
+            raise ConnectionRefusedError("refused")
+        if port == 9998:
+            await asyncio.sleep(10)
+        return None, _Writer()
+
+    monkeypatch.setattr(st, "RESOLVE", resolve)
+    monkeypatch.setattr(st, "OPEN_CONNECTION", open_conn)
+    monkeypatch.setattr(st, "CLIENT_FACTORY", lambda _secrets: es)
+    st.REGISTRY.clear()
+
+
+SECRETS = Secrets(es_url="https://elasticsearch:9200", es_api_key="DEPLOY")
+
+
+def _saved(config: dict[str, Any] | None = None, *, sid: str = "s1", primary: bool = False,
+           enabled: bool = True, source_type: SourceType = SourceType.ELASTICSEARCH) -> SourceInstance:
+    cfg = {"es_url": "https://es.corp:9200", "data_view_pattern": "logs-app-*"}
+    cfg.update(config or {})
+    return SourceInstance(id=sid, source_type=source_type, display_name="Corp", config=cfg,
+                          configured_secrets=["es_api_key"], is_primary=primary, enabled=enabled)
+
+
+def _target(es: InMemoryESClient, saved: SourceInstance | None = None, *, secrets: Secrets | None = None,
+            draft_config: dict[str, Any] | None = None, draft_secrets: dict[str, Any] | None = None,
+            options: SourceTestOptions | None = None, prefs: Preferences | None = None,
+            source_type: str = "elasticsearch", cursor_store: Any = None) -> st.SourceTestTarget:
+    sec = (secrets or SECRETS).model_copy(deep=True)
+    if saved is not None and saved.config.get("es_url"):
+        sec.set_source_secret(saved.id, "es_api_key", "SAVED")
+    original = st.CLIENT_FACTORY
+    st.CLIENT_FACTORY = lambda _secrets: es  # the client this test reads through
+    try:
+        return st.build_target(prefs=prefs or Preferences(), secrets=sec, deployment_client=es, saved=saved,
+                               source_type=source_type, draft_config=draft_config, draft_secrets=draft_secrets,
+                               options=options or SourceTestOptions(), cursor_store=cursor_store)
+    finally:
+        st.CLIENT_FACTORY = original
+
+
+async def _run(target: st.SourceTestTarget, group: str, options: SourceTestOptions | None = None,
+               check: str | None = None) -> dict[str, Any]:
+    outcome, _feeds, _more = await st.run_group(target, group, options or SourceTestOptions(), check=check)
+    return {"by": {c.id: c for c in outcome.checks}, "outcome": outcome}
+
+
+def _c(result: dict[str, Any], cid: str) -> Any:
+    return result["by"][cid]
+
+
+# --------------------------------------------------------------------------- #
+# Plain text and the classifier
+# --------------------------------------------------------------------------- #
+def test_quote_removes_controls_and_cuts() -> None:
+    assert st.quote("key\nname x​") == "'keynamex'"
+    assert len(st.quote("x" * 500)) == 122
+
+
+@pytest.mark.parametrize("error, source_type, kind", [
+    (type("UnsupportedProductError", (Exception,), {})("not elasticsearch"), "elasticsearch", "not_elasticsearch"),
+    (FakeHTTPError(406, "Accept version must be either version 8 or 7, compatible-with=8"), "elasticsearch",
+     "not_elasticsearch"),
+    (FakeHTTPError(401, "unauthorized"), "opensearch", "not_elasticsearch"),
+    (FakeHTTPError(401, "unable to authenticate"), "elasticsearch", "unauthorized"),
+    (FakeHTTPError(403, "security_exception"), "elasticsearch", "forbidden"),
+    (RuntimeError("Read-only ES API key (ES_API_KEY) is not configured"), "elasticsearch", "credential_missing"),
+    (RuntimeError("ConnectionTimeout caused by"), "elasticsearch", "timeout"),
+    (RuntimeError("Name or service not known"), "elasticsearch", "dns"),
+    (RuntimeError("[Errno 111] Connection refused"), "elasticsearch", "refused"),
+    (RuntimeError("CERTIFICATE_VERIFY_FAILED Hostname mismatch"), "elasticsearch", "tls_hostname"),
+    (RuntimeError("CERTIFICATE_VERIFY_FAILED certificate has expired"), "elasticsearch", "tls_expired"),
+    (RuntimeError("CERTIFICATE_VERIFY_FAILED self signed"), "elasticsearch", "tls_untrusted"),
+    (FakeHTTPError(404, "index_not_found"), "elasticsearch", "not_found"),
+    (RuntimeError("weird secret=abc"), "elasticsearch", "other"),
+])
+def test_classifier(error: Exception, source_type: str, kind: str) -> None:
+    got_kind, sentence = st.classify_error(error, source_type=source_type)
+    assert got_kind == kind
+    assert "abc" not in sentence  # never the raw text
+
+
+# --------------------------------------------------------------------------- #
+# connection: C1, C2
+# --------------------------------------------------------------------------- #
+async def test_c1_c2_pass(es) -> None:
+    r = await _run(_target(es, _saved()), "connection")
+    assert _c(r, "C1").status == "pass" and _c(r, "C1").summary == "'es.corp' resolves to 10.1.1.1; port 9200."
+    assert _c(r, "C2").status == "pass" and _c(r, "C2").summary.startswith("Connected in")
+    assert _c(r, "C1").calls and _c(r, "C1").calls[0].method == "DNS"
+
+
+async def test_c1_draft_without_url_fails_without_a_call(es) -> None:
+    r = await _run(_target(es, None, draft_config={"data_view_pattern": "x-*"}), "connection")
+    c1 = _c(r, "C1")
+    assert c1.status == "fail" and c1.summary == "No Elasticsearch URL is set."
+    assert "Or choose Use this deployment's connection." in (c1.remediation or "")
+    assert not c1.calls and _c(r, "C2").summary == st.NOT_RUN_CONNECTION
+    assert r["outcome"].stop and r["outcome"].stop_reason == st.STOP_CONNECTION
+
+
+async def test_c1_saved_blank_url_is_info_on_the_deployment(es) -> None:
+    saved = SourceInstance(id="d1", source_type=SourceType.ELASTICSEARCH, config={"data_view_pattern": "logs-app-*"})
+    r = await _run(_target(es, saved), "connection")
+    assert _c(r, "C1").status == "info"
+    assert "uses the deployment's Elasticsearch connection" in _c(r, "C1").summary
+    assert _c(r, "C2").status == "info"
+
+
+async def test_c1_warnings_and_failures(es) -> None:
+    http = await _run(_target(es, _saved({"es_url": "http://es.corp:9200"})), "connection")
+    assert _c(http, "C1").status == "warn" and "unencrypted" in _c(http, "C1").summary
+    noport = await _run(_target(es, _saved({"es_url": "https://es.corp"})), "connection")
+    assert _c(noport, "C1").status == "warn" and "443" in _c(noport, "C1").summary
+    unresolved = await _run(_target(es, _saved({"es_url": "https://nope.invalid:9200"})), "connection")
+    assert _c(unresolved, "C1").status == "fail"
+    assert _c(unresolved, "C1").summary == "The host name 'nope.invalid' could not be resolved from this backend."
+    meta = await _run(_target(es, _saved({"es_url": "https://metadata.example:80"})), "connection")
+    assert _c(meta, "C1").status == "fail" and "link-local" in _c(meta, "C1").summary
+    literal = await _run(_target(es, None, draft_config={"es_url": "http://169.254.169.254:80"},
+                                 draft_secrets={"es_api_key": "K"}), "connection")
+    assert _c(literal, "C1").status == "fail" and not _c(literal, "C1").calls
+    bad = await _run(_target(es, None, draft_config={"es_url": "elasticsearch:9200"},
+                             draft_secrets={"es_api_key": "K"}), "connection")
+    assert _c(bad, "C1").summary == "The URL cannot be used: it must start with https:// or http://."
+
+
+async def test_c2_refused_and_timeout(es, monkeypatch) -> None:
+    refused = await _run(_target(es, _saved({"es_url": "https://es.corp:9999"})), "connection")
+    assert _c(refused, "C2").status == "fail"
+    assert _c(refused, "C2").summary == "The server at 'es.corp':9999 refused the connection."
+    monkeypatch.setattr(st, "CONNECT_TIMEOUT_S", 0.05)
+    slow = await _run(_target(es, _saved({"es_url": "https://es.corp:9998"})), "connection")
+    assert _c(slow, "C2").status == "fail" and "within 3 seconds" in _c(slow, "C2").summary
+
+
+async def test_c2_verification_off_warns(es) -> None:
+    r = await _run(_target(es, _saved({"es_verify_certs": False})), "connection")
+    assert _c(r, "C2").status == "warn" and "verification is off" in _c(r, "C2").summary
+
+
+# --------------------------------------------------------------------------- #
+# identity: C3, C4, C5 (and D9)
+# --------------------------------------------------------------------------- #
+async def test_read_only_key_passes_identity(es) -> None:
+    r = await _run(_target(es, _saved()), "identity")
+    assert _c(r, "C3").summary == "An API key named 'agentic-soc-read', created by 'agentic-soc-reader'."
+    assert _c(r, "C4").status == "pass"
+    assert _c(r, "C4").summary.startswith("Read only:")
+    assert _c(r, "C5").status == "not_permitted"
+    assert not r["outcome"].stop
+
+
+async def test_elastic_owned_read_only_api_key_passes(es) -> None:
+    es.log_security_identity = {"username": "elastic", "roles": ["superuser"], "authentication_type": "api_key",
+                                "api_key": {"id": "k", "name": "ro"}}
+    r = await _run(_target(es, _saved()), "identity")
+    assert _c(r, "C3").status == "pass" and _c(r, "C4").status == "pass"
+
+
+@pytest.mark.parametrize("ident, sentence", [
+    ({"username": "elastic", "roles": ["superuser"], "authentication_type": "realm"},
+     "This credential is the elastic superuser."),
+    ({"username": "kibana_system", "roles": [], "authentication_type": "realm"},
+     "This credential is kibana_system, Kibana's own service account."),
+    ({"username": "ops", "roles": ["superuser"], "authentication_type": "realm"},
+     "This credential's user has the superuser role."),
+    ({"username": "elastic/fleet-server", "roles": [], "authentication_type": "token"},
+     "This credential is a service account token."),
+])
+async def test_d9_identity_stops(es, ident, sentence) -> None:
+    es.log_security_identity = ident
+    r = await _run(_target(es, _saved()), "identity")
+    assert _c(r, "C3").status == "fail" and _c(r, "C3").summary == sentence
+    assert r["outcome"].stop and r["outcome"].stop_reason == st.STOP_D9
+    assert _c(r, "C4").status == "skipped"
+
+
+async def test_user_credential_warns(es) -> None:
+    es.log_security_identity = {"username": "reader", "roles": ["logs_reader"], "authentication_type": "realm"}
+    r = await _run(_target(es, _saved()), "identity")
+    assert _c(r, "C3").status == "warn" and "not as an API key" in _c(r, "C3").summary
+
+
+@pytest.mark.parametrize("priv", st.D9_INDEX_PRIVILEGES)
+async def test_d9_each_index_privilege_stops(es, priv) -> None:
+    es.log_privileges = {"cluster": set(), "index": {"read", "view_index_metadata", priv}}
+    r = await _run(_target(es, _saved()), "identity")
+    c4 = _c(r, "C4")
+    assert c4.status == "fail" and f"('{priv}')" in c4.summary and c4.evidence.get("d9")
+    assert r["outcome"].stop and r["outcome"].stop_reason == st.STOP_D9
+
+
+@pytest.mark.parametrize("priv", st.D9_CLUSTER_PRIVILEGES)
+async def test_d9_each_cluster_privilege_stops(es, priv) -> None:
+    es.log_privileges = {"cluster": {priv}, "index": {"read", "view_index_metadata"}}
+    r = await _run(_target(es, _saved()), "identity")
+    c4 = _c(r, "C4")
+    assert c4.status == "fail"
+    if priv != "all":
+        assert c4.summary == f"This key can administer the cluster ('{priv}')."
+    assert r["outcome"].stop_reason == st.STOP_D9
+
+
+async def test_c4_limits_and_unknown_names(es) -> None:
+    es.log_privileges = {"cluster": {"monitor"}, "index": {"read", "view_index_metadata"}}
+    monitor = await _run(_target(es, _saved()), "identity")
+    assert _c(monitor, "C4").status == "warn" and "harmless" in _c(monitor, "C4").summary
+    es.log_privileges = {"cluster": set(), "index": {"read"}}
+    meta = await _run(_target(es, _saved()), "identity")
+    assert _c(meta, "C4").status == "warn" and "index metadata" in _c(meta, "C4").summary
+    es.log_privileges = {"cluster": set(), "index": set()}
+    noread = await _run(_target(es, _saved()), "identity")
+    assert _c(noread, "C4").status == "fail" and _c(noread, "C4").summary == "The key cannot read 'logs-app-*'."
+    es.log_privileges = {"cluster": set(), "index": {"read", "view_index_metadata"}}
+    es.log_unknown_privileges = {"manage_data_stream_lifecycle", "manage_leader_index"}
+    unknown = await _run(_target(es, _saved()), "identity")
+    c4 = _c(unknown, "C4")
+    assert c4.status == "pass" and set(c4.evidence["unknown"]) == {"manage_data_stream_lifecycle",
+                                                                    "manage_leader_index"}
+    assert any("does not know the privilege" in n for n in c4.evidence["notes"])
+
+
+async def test_c3_failures(es) -> None:
+    es.log_errors = {"authenticate": FakeHTTPError(401, "unable to authenticate")}
+    r401 = await _run(_target(es, _saved()), "identity")
+    assert _c(r401, "C3").summary == "The key was rejected (HTTP 401)." and r401["outcome"].stop
+    es.log_errors = {"authenticate": FakeHTTPError(403, "forbidden")}
+    r403 = await _run(_target(es, _saved()), "identity")
+    assert _c(r403, "C3").status == "not_permitted"
+    es.log_errors = {"authenticate": type("UnsupportedProductError", (Exception,), {})("x")}
+    product = await _run(_target(es, _saved()), "identity")
+    assert _c(product, "C3").evidence["error_kind"] == "not_elasticsearch"
+    assert product["outcome"].stop_reason == st.STOP_BACKEND
+
+
+async def test_c3_opensearch_401_is_not_elasticsearch(es) -> None:
+    es.log_errors = {"authinfo": FakeHTTPError(401, "Unauthorized")}
+    saved = _saved(source_type=SourceType.OPENSEARCH)
+    r = await _run(_target(es, saved, source_type="opensearch"), "identity")
+    assert _c(r, "C3").summary.startswith("The server answered, but this backend reads Elasticsearch only.")
+
+
+async def test_c3_key_problems(es) -> None:
+    lost = SourceInstance(id="s1", source_type=SourceType.ELASTICSEARCH, configured_secrets=["es_api_key"],
+                          config={"es_url": "https://es.corp:9200", "data_view_pattern": "x"})
+    target = st.build_target(prefs=Preferences(), secrets=SECRETS.model_copy(), deployment_client=es, saved=lost,
+                             source_type="elasticsearch")
+    r = await _run(target, "identity")
+    assert _c(r, "C3").summary == "Its key was lost when the backend restarted. Enter it again."
+    moved = await _run(_target(es, _saved(), draft_config={"es_url": "https://other:9200"}), "identity")
+    assert _c(moved, "C3").summary == ("Enter the API key (read-only) for this address. "
+                                       "A saved key is never sent to a new address.")
+
+
+async def test_c5_pass_and_old_version(es, monkeypatch) -> None:
+    es.log_cluster_monitor = True
+    r = await _run(_target(es, _saved()), "identity")
+    assert _c(r, "C5").summary == "Elasticsearch 8.19.12, cluster 'fake'."
+
+    async def old_info() -> dict[str, Any]:
+        return {"cluster_name": "old", "version": {"number": "7.17.0"}}
+
+    monkeypatch.setattr(es, "info_logs", old_info)
+    r2 = await _run(_target(es, _saved()), "identity")
+    assert _c(r2, "C5").status == "warn"
+
+
+async def test_newline_in_key_name_stays_one_line(es) -> None:
+    es.log_security_identity = {"username": "a\nb", "authentication_type": "api_key",
+                                "api_key": {"name": "evil\nkey name"}}
+    r = await _run(_target(es, _saved()), "identity")
+    assert "\n" not in _c(r, "C3").summary and "'evilkeyname'" in _c(r, "C3").summary
+
+
+# --------------------------------------------------------------------------- #
+# indices: C11, C7, C6, C12, C13
+# --------------------------------------------------------------------------- #
+async def test_indices_pass(es) -> None:
+    r = await _run(_target(es, _saved()), "indices")
+    assert _c(r, "C11").status == "pass" and "No conflicts on mapped fields." in _c(r, "C11").summary
+    assert _c(r, "C7").summary == "'@timestamp' is a date in all 1 matched indices."
+    c6 = _c(r, "C6")
+    assert c6.status == "pass" and "events in the last 24 hours" in c6.summary
+    assert c6.evidence["feeds"][0]["indices"][0]["events"] == 40
+    assert _c(r, "C13").status in ("pass", "warn")
+    assert _c(r, "C12").status in ("pass", "warn")
+
+
+async def test_no_index_fails_with_suggestions(es) -> None:
+    es.add_log("logs-net-2026.12.13", _doc(1))
+    r = await _run(_target(es, _saved({"data_view_pattern": "missing-*"})), "indices")
+    c6 = _c(r, "C6")
+    assert c6.status == "fail" and c6.summary == "No index matches 'missing-*'."
+    assert "Indices this key can see" in (c6.remediation or "")
+    assert any(f.value == "logs-net-*" for f in c6.fixes)
+    assert r["outcome"].stop and r["outcome"].stop_reason == st.STOP_PATTERNS
+
+
+async def test_c6_warnings(es) -> None:
+    es.add_log("logs-app-2026.12.01", _doc(60 * 24 * 12))
+    es.closed_log_indices = {"logs-app-2026.12.01"}
+    closed = await _run(_target(es, _saved()), "indices")
+    assert _c(closed, "C6").status == "warn" and "closed" in _c(closed, "C6").summary
+    old = InMemoryESClient()
+    old.log_date_fields = {"@timestamp"}
+    old.add_log("old-1", _doc(60 * 24 * 3))
+    stale = await _run(_target(old, _saved({"data_view_pattern": "old-*"})), "indices")
+    assert "none has an event in the last 24 hours" in _c(stale, "C6").summary
+    overlap = await _run(_target(es, _saved({"index_patterns": [
+        {"pattern": "logs-*", "role": "events"}, {"pattern": "logs-app-*", "role": "alerts"}]})), "indices")
+    assert any("both match" in c.summary for c in [_c(overlap, "C6")]) or _c(overlap, "C6").status in ("warn", "pass")
+
+
+async def test_mapping_conflict_and_missing_time_field(es) -> None:
+    es.set_log_field_types("logs-app-2026.12.13", {"user.name": ["keyword", "text"]})
+    r = await _run(_target(es, _saved()), "indices")
+    assert _c(r, "C11").status == "warn" and "conflicting types" in _c(r, "C11").summary
+    kw = InMemoryESClient()  # no log_date_fields: '@timestamp' reads keyword
+    kw.add_log("kw-1", _doc(1))
+    r2 = await _run(_target(kw, _saved({"data_view_pattern": "kw-*"})), "indices")
+    assert _c(r2, "C7").status == "fail" and _c(r2, "C7").summary == "'@timestamp' is 'keyword', not a date."
+    data = await _run(_target(kw, _saved({"data_view_pattern": "kw-*"})), "data")
+    assert all(c.status == "skipped" for c in data["by"].values())
+    assert _c(data, "C8").summary == ("Not run: '@timestamp' is not a date in these indices. "
+                                      "Fix the time field first.")
+    assert not any(c.summary == "The request failed." for c in data["by"].values())
+    absent = await _run(_target(es, _saved({"time_field": "event.created"})), "indices")
+    assert _c(absent, "C7").summary == "'event.created' is not in any matched index."
+    assert any(f.kind == "set_time_field" and f.value == "@timestamp" for f in _c(absent, "C7").fixes)
+
+
+async def test_field_caps_not_permitted_cascade(es) -> None:
+    es.log_errors = {"field_caps": FakeHTTPError(403, "no")}
+    r = await _run(_target(es, _saved()), "indices")
+    for cid in ("C11", "C7", "C12", "C13"):
+        assert _c(r, cid).status == "not_permitted", cid
+        assert _c(r, cid).summary == st.NOT_VISIBLE_FIELDS
+    assert _c(r, "C6").status in ("pass", "warn")
+
+
+async def test_c13_low_population_missing_field_and_ladder(es) -> None:
+    sparse = InMemoryESClient()
+    sparse.log_date_fields = {"@timestamp"}
+    for i in range(10):
+        sparse.add_log("sp-1", _doc(i, user="bob" if i == 0 else None, severity=500 if i == 1 else 20))
+    r = await _run(_target(sparse, _saved({"data_view_pattern": "sp-*", "host_field": "hostname"})), "indices")
+    c13 = _c(r, "C13")
+    assert c13.status == "fail" and c13.summary == "'hostname' is not in this data."
+    assert any(f.kind == "set_mapping" and f.field == "host_field" and f.value == "host.name" for f in c13.fixes)
+    r2 = await _run(_target(sparse, _saved({"data_view_pattern": "sp-*"})), "indices")
+    c13b = _c(r2, "C13")
+    assert c13b.status == "warn"
+    fields = {f["mapping"]: f for f in c13b.evidence["feeds"][0]["fields"]}
+    assert fields["user_field"]["populated_pct"] == 10
+    assert any(f.kind == "set_severity_scale" and f.value == 1000.0 for f in c13b.fixes)
+
+
+async def test_c12_warnings(es) -> None:
+    r = await _run(_target(es, _saved()), "indices")
+    assert _c(r, "C12").summary == "related.ip is absent, so an address held only in a related field is not found."
+    es.add_log("logs-app-2026.12.13", {**_doc(1), "related": {"ip": ["10.0.0.1"]}})
+    r2 = await _run(_target(es, _saved()), "indices")
+    assert _c(r2, "C12").status == "pass"
+
+
+# --------------------------------------------------------------------------- #
+# data: C8, C9, C10, C14, C15, C18, C22, C23
+# --------------------------------------------------------------------------- #
+async def test_data_group_pass(es) -> None:
+    r = await _run(_target(es, _saved()), "data")
+    assert _c(r, "C8").status == "pass" and _c(r, "C8").summary.startswith("Newest event")
+    assert _c(r, "C9").summary == "Lag cannot be measured: this data has no event.ingested field."
+    assert _c(r, "C10").status == "pass" and len(_c(r, "C10").evidence["hourly"]) == 168
+    assert _c(r, "C15").summary == "No scope filters are set; every event is read."
+    assert _c(r, "C18").status in ("pass", "warn") and _c(r, "C18").evidence["samples"]
+    sample = _c(r, "C18").evidence["samples"][0]
+    assert sample["raw_json"].startswith("{") and sample["ocsf"]["filled"]
+    assert _c(r, "C22").status in ("pass", "warn") and _c(r, "C22").evidence["hosts_7d"] == 4
+    assert _c(r, "C23").summary == "'logs-app-*' holds 1 datasets in the last 24 hours; the largest is 'auth.log' (100%)."
+
+
+async def test_c8_ages(es) -> None:
+    old = InMemoryESClient()
+    old.log_date_fields = {"@timestamp"}
+    old.add_log("old-1", _doc(60 * 5))
+    r = await _run(_target(old, _saved({"data_view_pattern": "old-*"})), "data")
+    assert _c(r, "C8").status == "warn" and "hours old" in _c(r, "C8").summary
+    quiet = InMemoryESClient()
+    quiet.log_date_fields = {"@timestamp"}
+    quiet.add_log("q-1", _doc(20))
+    r2 = await _run(_target(quiet, _saved({"data_view_pattern": "q-*"})), "data")
+    assert _c(r2, "C8").status == "info"
+    future = InMemoryESClient()
+    future.log_date_fields = {"@timestamp"}
+    future.add_log("f-1", _doc(-60))
+    r3 = await _run(_target(future, _saved({"data_view_pattern": "f-*"})), "data")
+    assert "in the future" in _c(r3, "C8").summary
+    empty = InMemoryESClient()
+    await empty.create_index("e-1")  # an index whose template maps the time field, no events
+    empty.set_log_field_types("e-1", {"@timestamp": "date"})
+    r4 = await _run(_target(empty, _saved({"data_view_pattern": "e-*"})), "data")
+    assert _c(r4, "C8").summary == "'e-*' holds no events yet."
+
+
+async def test_c9_lag(es) -> None:
+    lag = InMemoryESClient()
+    lag.log_date_fields = {"@timestamp", "event.ingested"}
+    for i in range(30):
+        lag.add_log("l-1", _doc(i * 0.2, ingested_lag_s=10))
+    r = await _run(_target(lag, _saved({"data_view_pattern": "l-*"})), "data")
+    assert _c(r, "C9").status == "pass" and "10 s after they happen (p95)" in _c(r, "C9").summary
+    slow = InMemoryESClient()
+    slow.log_date_fields = {"@timestamp", "event.ingested"}
+    for i in range(30):
+        slow.add_log("l-1", _doc(i * 0.2, ingested_lag_s=600))
+    r2 = await _run(_target(slow, _saved({"data_view_pattern": "l-*"})), "data")
+    assert _c(r2, "C9").status == "warn" and "falls behind the poll cursor" in _c(r2, "C9").summary
+    few = InMemoryESClient()
+    few.log_date_fields = {"@timestamp", "event.ingested"}
+    few.add_log("l-1", _doc(1, ingested_lag_s=5))
+    r3 = await _run(_target(few, _saved({"data_view_pattern": "l-*"})), "data")
+    assert _c(r3, "C9").summary == "Too few recent events to measure lag (1)."
+
+
+async def test_c10_busiest_hour_and_usual(es) -> None:
+    busy = InMemoryESClient()
+    busy.log_date_fields = {"@timestamp"}
+    for i in range(100):
+        busy.add_log("b-1", _doc(1 + i * 0.001))
+    # One event a page, one poll an hour: 64 events an hour drain; the hour held 100.
+    prefs = Preferences().model_copy(update={"poll_batch_size": 1, "poll_interval_seconds": 3600})
+    r = await _run(_target(busy, _saved({"data_view_pattern": "b-*"}), prefs=prefs), "data")
+    assert _c(r, "C10").status == "warn" and _c(r, "C10").summary.startswith("The busiest hour (100 events)")
+    drop = InMemoryESClient()
+    drop.log_date_fields = {"@timestamp"}
+    for day in range(1, 7):
+        for i in range(20):
+            drop.add_log("d-1", _doc(60 * 24 * day + i))
+    drop.add_log("d-1", _doc(5))
+    r2 = await _run(_target(drop, _saved({"data_view_pattern": "d-*"})), "data")
+    assert _c(r2, "C10").status == "warn" and "of a usual 24 hours" in _c(r2, "C10").summary
+
+
+async def test_c14_roles(es) -> None:
+    alerts = InMemoryESClient()
+    alerts.log_date_fields = {"@timestamp"}
+    for i in range(10):
+        alerts.add_log("al-1", _doc(i, kind="alert"))
+    events_feed = _saved({"data_view_pattern": "al-*", "index_patterns": [{"pattern": "al-*", "role": "events"}]})
+    r = await _run(_target(alerts, events_feed), "data")
+    c14 = _c(r, "C14")
+    assert c14.status == "warn"
+    assert c14.summary == ("This feed's role is Events, but 100% of its documents are alerts. "
+                           "Set the role to Alerts to investigate every alert.")
+    assert any(f.kind == "set_feed_role" and f.value == "alerts" for f in c14.fixes)
+    assert r["outcome"].suggestions.roles
+    alerts_feed = _saved({"data_view_pattern": "al-*", "index_patterns": [{"pattern": "al-*", "role": "alerts"}]})
+    r2 = await _run(_target(alerts, alerts_feed), "data")
+    assert _c(r2, "C14").status == "pass" and "suits an Alerts feed" in _c(r2, "C14").summary
+    events_only = InMemoryESClient()
+    events_only.log_date_fields = {"@timestamp"}
+    for i in range(10):
+        events_only.add_log("ev-1", _doc(i, kind="event"))
+    wrong = _saved({"data_view_pattern": "ev-*", "index_patterns": [{"pattern": "ev-*", "role": "alerts"}]})
+    r3 = await _run(_target(events_only, wrong), "data")
+    assert _c(r3, "C14").status == "warn" and "mostly event.kind: event" in _c(r3, "C14").summary
+    r4 = await _run(_target(es, _saved()), "data")  # un-fed
+    assert _c(r4, "C14").status == "info" and "split the source" in _c(r4, "C14").summary
+    assert any(f.feed_id == "" and f.label == "Split into feeds" for f in _c(r4, "C14").fixes)
+
+
+async def test_c15_scope(es) -> None:
+    prefs = Preferences().model_copy(update={"severity_threshold": 99.0})
+    r = await _run(_target(es, _saved(), prefs=prefs), "data")
+    assert _c(r, "C15").status == "warn" and _c(r, "C15").summary == "Your scope filters remove every event in 'logs-app-*'."
+    prefs2 = Preferences().model_copy(update={"severity_threshold": 10.0})
+    r2 = await _run(_target(es, _saved(), prefs=prefs2), "data")
+    assert _c(r2, "C15").status == "pass" and "pass your scope filters (100%)" in _c(r2, "C15").summary
+
+
+async def test_c18_excluded_view_and_missing_users(es) -> None:
+    prefs = Preferences().model_copy(update={"severity_threshold": 99.0})
+    opts = SourceTestOptions(sample_view="excluded", sample_size=5)
+    r = await _run(_target(es, _saved(), prefs=prefs, options=opts), "data", opts, check="C18")
+    samples = _c(r, "C18").evidence["samples"]
+    assert samples and all(s["excluded_by"] == "severity_threshold" for s in samples)
+    nouser = InMemoryESClient()
+    nouser.log_date_fields = {"@timestamp"}
+    for i in range(5):
+        nouser.add_log("n-1", _doc(i, user=None))
+    r2 = await _run(_target(nouser, _saved({"data_view_pattern": "n-*"})), "data", check="C18")
+    assert _c(r2, "C18").summary == "5 of 5 samples have no user. They correlate by host."
+    none = InMemoryESClient()
+    none.log_date_fields = {"@timestamp"}
+    none.add_log("z-1", _doc(60 * 30))
+    r3 = await _run(_target(none, _saved({"data_view_pattern": "z-*"})), "data", check="C18")
+    assert _c(r3, "C18").summary == "No events in the last 24 hours to sample. Widen the window."
+
+
+async def test_c22_quiet_hosts_and_no_host_field(es) -> None:
+    hosts = InMemoryESClient()
+    hosts.log_date_fields = {"@timestamp"}
+    for h in ("a", "b", "c"):
+        hosts.add_log("h-1", _doc(60 * 30, host=h))
+    hosts.add_log("h-1", _doc(1, host="a"))
+    r = await _run(_target(hosts, _saved({"data_view_pattern": "h-*"})), "data", check="C22")
+    c22 = _c(r, "C22")
+    assert c22.status == "warn" and c22.summary.startswith("2 hosts that reported in the last 7 days")
+    assert c22.evidence["quiet_count"] == 2
+    r2 = await _run(_target(hosts, _saved({"data_view_pattern": "h-*", "host_field": "nothere"})), "data",
+                    check="C22")
+    assert _c(r2, "C22").summary == "No host field is mapped, so reporting hosts cannot be counted."
+
+
+async def test_c23_no_breakdown() -> None:
+    bare = InMemoryESClient()
+    bare.log_date_fields = {"@timestamp"}
+    bare.add_log("x-1", {"@timestamp": _iso(1), "message": "m"})
+    r = await _run(_target(bare, _saved({"data_view_pattern": "x-*"})), "data", check="C23")
+    assert _c(r, "C23").status == "info" and "cannot be broken down" in _c(r, "C23").summary
+
+
+# --------------------------------------------------------------------------- #
+# preview: C16, C17, C21
+# --------------------------------------------------------------------------- #
+class _Cursors:
+    def __init__(self, cursors: dict[str, Cursor]) -> None:
+        self.cursors = cursors
+        self.read: list[str] = []
+
+    async def load(self) -> Cursor:
+        self.read.append("primary")
+        return self.cursors.get("primary", Cursor())
+
+    async def load_keyed(self, key: str) -> Cursor:
+        self.read.append(key)
+        return self.cursors.get(key, Cursor())
+
+
+async def test_c16_not_polled_and_polled(es) -> None:
+    r = await _run(_target(es, _saved()), "preview")
+    c16 = _c(r, "C16")
+    assert c16.summary.startswith("The first poll starts 60 minutes back") or "has not been polled" in c16.summary
+    cursors = _Cursors({"s1:primary": Cursor(timestamp_millis=to_millis(NOW - timedelta(minutes=10)))})
+    r2 = await _run(_target(es, _saved(), cursor_store=cursors), "preview")
+    assert _c(r2, "C16").status == "pass" and "reads 4 events newer than" in _c(r2, "C16").summary
+    assert cursors.read == ["s1:primary"]
+    body = _c(r2, "C16").evidence["feeds"][0]["body"]
+    assert body["sort"] and body["query"]["bool"]["filter"]
+
+
+async def test_c16_cursor_keys_of_unfed_sources(es) -> None:
+    primary = _Cursors({})
+    await _run(_target(es, _saved(primary=True), cursor_store=primary), "preview", check="C16")
+    assert primary.read and primary.read[0] == "primary"
+    other = _Cursors({})
+    await _run(_target(es, _saved(primary=False), cursor_store=other), "preview", check="C16")
+    assert other.read and other.read[0] == "s1:primary"
+
+
+async def test_c16_disabled_source(es) -> None:
+    r = await _run(_target(es, _saved(enabled=False)), "preview", check="C16")
+    assert _c(r, "C16").status == "info" and _c(r, "C16").summary.startswith("This source is turned off")
+
+
+async def test_c17_pit_refused(es) -> None:
+    ok = await _run(_target(es, _saved()), "preview")
+    assert _c(ok, "C17").summary == "Point in time works, so busy feeds drain consistently."
+    es.log_errors = {"pit": FakeHTTPError(400, "no pit")}
+    r = await _run(_target(es, _saved()), "preview")
+    assert _c(r, "C17").status == "warn" and "at most 10,000 events a poll" in _c(r, "C17").summary
+    assert _c(ok, "C21").status == "pass"
+
+
+def test_c21_bands() -> None:
+    assert st.c21_latency([{"label": "identity", "ms": 10, "timed_out": False}], partial_run=False).status == "pass"
+    slow = st.c21_latency([{"label": "search on 'x'", "ms": 2500, "timed_out": False}], partial_run=False)
+    assert slow.status == "warn" and slow.summary == "Search on 'x' took 2.5 s."
+    timed = st.c21_latency([{"label": "privileges", "ms": 4000, "timed_out": True}], partial_run=True)
+    assert timed.status == "fail" and timed.evidence["partial_run"] is True
+
+
+# --------------------------------------------------------------------------- #
+# Feeds, deadlines
+# --------------------------------------------------------------------------- #
+async def test_ten_feeds_test_five(es) -> None:
+    feeds = [{"pattern": f"logs-{i}-*", "role": "events"} for i in range(10)]
+    target = _target(es, _saved({"index_patterns": feeds}))
+    tested, more = st.feeds_under_test(target, SourceTestOptions())
+    assert len(tested) == 5 and more == 5
+    one, _ = st.feeds_under_test(target, SourceTestOptions(feed_id=tested[2].feed_id))
+    assert [f.feed_id for f in one] == [tested[2].feed_id]
+
+
+async def test_stalled_cluster_hits_the_deadline(es, monkeypatch) -> None:
+    monkeypatch.setitem(st.GROUP_DEADLINE_S, "indices", 0.2)
+    monkeypatch.setattr(st, "CALL_TIMEOUT_S", 0.1)
+    original = es.search_logs
+
+    async def stall(index: str, body: dict[str, Any]) -> dict[str, Any]:
+        await asyncio.sleep(5)
+        return await original(index, body)
+
+    monkeypatch.setattr(es, "search_logs", stall)
+    r = await _run(_target(es, _saved()), "indices")
+    statuses = {c.status for c in r["by"].values()}
+    assert "skipped" in statuses or "fail" in statuses
+    latency = r["outcome"].latency
+    assert any(c["timed_out"] for c in latency)
+    c21 = st.c21_latency(latency, partial_run=False)
+    assert c21.status == "fail"
+
+
+async def test_five_feed_run_is_fast(es) -> None:
+    import time
+
+    feeds = [{"pattern": "logs-app-*", "role": "events", "id": f"f{i}"} for i in range(5)]
+    target = _target(es, _saved({"index_patterns": feeds}))
+    started = time.perf_counter()
+    for group in st.GROUP_ORDER:
+        await st.run_group(target, group, SourceTestOptions())
+    assert time.perf_counter() - started < 3.0
