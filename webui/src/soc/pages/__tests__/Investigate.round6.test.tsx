@@ -71,7 +71,7 @@ describe('Investigate — Round-6 sweep', () => {
     expect(screen.getByRole('heading', { name: 'Entity investigation' })).toBeInTheDocument();
     const workflow = screen.getByRole('region', { name: 'Entity investigation workflow' });
     expect(workflow).toHaveTextContent('1. Scope telemetry');
-    expect(workflow).toHaveTextContent('2. Analyze evidence');
+    expect(workflow).toHaveTextContent('2. Analyse evidence');
     expect(workflow).toHaveTextContent('3. Create a case');
     expect(screen.getByText(/result is saved to Cases/i)).toBeInTheDocument();
   });

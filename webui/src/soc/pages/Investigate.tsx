@@ -155,7 +155,7 @@ const INVESTIGATE_STEPS: ReadonlyArray<{ icon: LucideIcon; title: string; body: 
   },
   {
     icon: ShieldCheck,
-    title: '2. Analyze evidence',
+    title: '2. Analyse evidence',
     body: 'Correlate matching events, enrich context, score risk, and explain the assessment.',
   },
   {

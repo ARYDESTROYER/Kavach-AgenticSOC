@@ -95,7 +95,7 @@ function SemanticLegend({ payload }: { payload?: LegendEntry[] }) {
   const items = payload ?? [];
   if (items.length === 0) return null;
   return (
-    <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+    <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-1 text-2xs text-muted-foreground">
       {items.map((p, i) => (
         <li key={`${p.value}-${i}`} className="flex items-center gap-1.5">
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} aria-hidden />

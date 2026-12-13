@@ -555,7 +555,7 @@ function RecordSection({
             {record.build_sha}
           </Fact>
         ) : null}
-        {record.demo ? <Fact label="Store">Demo (this row lives only while Demo Mode is on)</Fact> : null}
+        {record.demo ? <Fact label="Store">Demo (this row lives only while Demo mode is on)</Fact> : null}
       </dl>
     </Section>
   );

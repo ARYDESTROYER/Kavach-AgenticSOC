@@ -883,7 +883,7 @@ const UserMenu: React.FC<{
             {/* Accurate System-mode copy (Round-6 §18): matches the org-default cascade
                 and the CustomizationSection helper text — never the bare "follows the OS". */}
             <p className="max-w-[220px] px-2 pb-1 pt-1.5 text-xs leading-snug text-muted-foreground">
-              “System” follows the organization default theme when one is set, otherwise
+              “System” follows the organisation default theme when one is set, otherwise
               your device setting.
             </p>
           </DropdownMenuSubContent>

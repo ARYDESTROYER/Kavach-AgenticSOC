@@ -470,7 +470,7 @@ export function NotificationBell({
           >
             <h3
               id="notification-bell-health-title"
-              className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-warning-text"
+              className="flex items-center gap-1.5 text-xs font-semibold text-warning-text"
             >
               <AlertTriangle className="size-3" aria-hidden />
               Agent health · last 24 hours

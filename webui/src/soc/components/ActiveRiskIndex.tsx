@@ -65,7 +65,7 @@ export interface ActiveRiskIndexProps {
  */
 const Caption: React.FC<{ weights?: Partial<RiskWeightSet> | null }> = ({ weights }) => (
   <div className="flex items-center gap-1">
-    <h2 className="text-2xs font-semibold uppercase tracking-widest text-foreground">
+    <h2 className="text-xs font-semibold text-foreground">
       Active Risk Index
     </h2>
     <HelpTip
@@ -172,7 +172,7 @@ export const ActiveRiskIndex: React.FC<ActiveRiskIndexProps> = ({
             >
               {DASH}
             </span>
-            <span className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               no open cases
             </span>
           </div>

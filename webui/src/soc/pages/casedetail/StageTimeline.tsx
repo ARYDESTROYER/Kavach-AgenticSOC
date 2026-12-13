@@ -14,7 +14,7 @@ import * as React from 'react';
 import { ArrowRight, ChevronDown, GitBranch, Lock } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { DASH, formatTimestamp, humanizeToken } from '@/lib/format';
+import { DASH, humanizeToken } from '@/lib/format';
 
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
@@ -35,7 +35,7 @@ import type {
 
 import { RiskDerivation } from './explain/RiskDerivation';
 import { useViewerZone } from '@/soc/appearance';
-import { formatClock, zoneLabel, type ViewerZone } from '@/lib/time';
+import { formatClock, formatDayTime, zoneLabel, type ViewerZone } from '@/lib/time';
 
 /* --------------------------------------------------------------- state chips -- */
 
@@ -258,7 +258,7 @@ const StoryStageRow: React.FC<{
         <time
           className="w-24 shrink-0 font-mono text-xs text-muted-foreground"
           dateTime={stage.ts || undefined}
-          title={stage.ts ? formatTimestamp(stage.ts) : undefined}
+          title={stage.ts ? formatDayTime(stage.ts, { zone }) : undefined}
         >
           {storyTime(stage.ts, zone)}
         </time>

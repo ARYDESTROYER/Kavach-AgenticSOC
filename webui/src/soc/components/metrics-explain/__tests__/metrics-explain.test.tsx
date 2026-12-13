@@ -348,8 +348,9 @@ describe('TimingExplain', () => {
     expect(within(panel).getByTestId('explain-steps')).not.toHaveTextContent('(200 - 1)');
     await user.click(within(panel).getByRole('button', { name: 'Show 200 of 251' }));
     const sheet = await screen.findByTestId('metric-samples-sheet');
-    // The sheet is wide enough on a desktop for every column (Decided by was clipped).
-    expect(sheet.closest('[role="dialog"]')?.className).toContain('lg:max-w-5xl');
+    // The sheet is wide enough on a desktop for every column (Decided by was clipped): the
+    // named xl width (56rem, Round 19 UIX 5.0), never an arbitrary cap.
+    expect(sheet.closest('[role="dialog"]')?.className).toContain('max-w-[56rem]');
     const median = within(sheet).getAllByTestId('metric-sample-row').filter((r) => r.hasAttribute('data-median'));
     expect(median).toHaveLength(1);
     expect(median[0]).toHaveTextContent('126');

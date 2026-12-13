@@ -94,7 +94,7 @@ const MEMORY_HELP =
   'given to the agents as trusted context; pending agent suggestions stay fenced as ' +
   'untrusted text. Memory can inform the AI but never overrides the close or escalate ' +
   'decision, which code makes. Turn Active off to retire a fact without deleting it. ' +
-  'Authorized operators can manage memory here, or say "remember: ..." and "forget ..." in Chat.';
+  'Authorised operators can manage memory here, or say "remember: ..." and "forget ..." in Chat.';
 
 /** The standalone page help (the Intelligence host has its own). */
 const PAGE_HELP = 'Operator-approved durable facts used across investigations and chat.';

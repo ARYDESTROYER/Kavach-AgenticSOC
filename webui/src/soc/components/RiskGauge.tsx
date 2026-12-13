@@ -198,7 +198,7 @@ export const RiskGauge = React.forwardRef<HTMLDivElement, RiskGaugeProps>(
                 {Math.round(clamped)}
               </span>
               <span
-                className="ml-1 font-medium uppercase tracking-wider text-muted-foreground"
+                className="ml-1 font-medium text-muted-foreground"
                 style={{ fontSize: suffixFont }}
               >
                 /100
@@ -215,7 +215,7 @@ export const RiskGauge = React.forwardRef<HTMLDivElement, RiskGaugeProps>(
         <div className="mt-1 flex flex-col items-center gap-0.5">
           <span
             className={cn(
-              'flex items-center gap-1 text-xs font-semibold uppercase tracking-wider',
+              'flex items-center gap-1 text-xs font-semibold',
               LABEL_CLASS[band],
             )}
           >
@@ -232,7 +232,7 @@ export const RiskGauge = React.forwardRef<HTMLDivElement, RiskGaugeProps>(
             {BAND_LABEL[band]}
           </span>
           {label ? (
-            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <span className="text-2xs font-medium text-muted-foreground">
               {label}
             </span>
           ) : null}

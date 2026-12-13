@@ -120,6 +120,7 @@ import { LoadingState } from '@/design-system';
 import { CaseStatus, SEVERITY_BAND_ORDER, severityBand } from './badges';
 import { SeverityWord } from './SeverityWord';
 import { TimeText } from './TimeText';
+import { inSentence } from './DataTable';
 import { EmptyState } from './EmptyState';
 import type { KpiBreakdownRow } from './KpiTile';
 import { LoadError } from './LoadError';
@@ -1840,7 +1841,7 @@ export function KpiDrilldownPanel({
             onRetry={() => void load()}
           />
         ) : loading && rows === null ? (
-          <LoadingState label={`Loading ${casesNoun(spec.title)}`} layout="inline" />
+          <LoadingState label={`Loading ${inSentence(casesNoun(spec.title))}`} layout="inline" />
         ) : visible.length === 0 ? (
           <EmptyState
             compact

@@ -4,7 +4,7 @@ import type { Case } from '@/lib/types';
 import { humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import {
-  StatusBadge,
+  CaseStatus,
   RiskBadge,
   ConfidenceBadge,
   SeverityBadge,
@@ -151,7 +151,7 @@ export function CaseHoverCard({
           <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">
             {c.case_number || c.case_id}
           </span>
-          <StatusBadge status={c.status} />
+          <CaseStatus status={c.status} size="sm" />
         </div>
         {c.title ? (
           <div className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">{c.title}</div>

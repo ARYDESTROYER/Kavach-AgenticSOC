@@ -1,6 +1,6 @@
 {
   "package": "UIX",
-  "note": "Round 19 UIF ratchet: files the UIX package owns (the sweep names them). UIX lowers each entry as it migrates (sentence-case labels, type-scale steps, @/lib/time) and deletes it at 0.",
+  "note": "Round 19 UIF ratchet: files the UIX package owns (the sweep names them). UIX lowered each entry as it migrated (sentence-case labels, type-scale steps, @/lib/time) and deleted it at 0 (Round 19 UIX part 2, item (m)). Four remain, each at its floor: soc/chat/blocks/charts/rebin.ts 1 and soc/pages/team/team-format.ts 2 compute with an IANA zone (chat chart re-binning, Team event times in the operator zone), which @/lib/time does not offer; soc/pages/settings/case-policy.tsx 1 checks that an IANA zone name exists (a validation, never a date shown), moved here from backlog.json (D45); soc/components/BudgetCard.tsx 1 moves to EVR's file at INT (EVR owns the card).",
   "entries": [
     {
       "rule": "direct-date-format",
@@ -9,37 +9,12 @@
     },
     {
       "rule": "uppercase-tracking",
-      "file": "soc/components/ActiveRiskIndex.tsx",
-      "max": 2
-    },
-    {
-      "rule": "uppercase-tracking",
       "file": "soc/components/BudgetCard.tsx",
       "max": 1
     },
     {
-      "rule": "uppercase-tracking",
-      "file": "soc/components/NotificationBell.tsx",
-      "max": 1
-    },
-    {
-      "rule": "arbitrary-text-size",
-      "file": "soc/components/RiskGauge.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/components/RiskGauge.tsx",
-      "max": 3
-    },
-    {
-      "rule": "arbitrary-text-size",
-      "file": "soc/components/SavedViewsBar.tsx",
-      "max": 2
-    },
-    {
-      "rule": "arbitrary-text-size",
-      "file": "soc/components/charts-soc.tsx",
+      "rule": "direct-date-format",
+      "file": "soc/pages/settings/case-policy.tsx",
       "max": 1
     },
     {

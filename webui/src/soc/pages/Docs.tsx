@@ -250,7 +250,7 @@ export const DOC_CATEGORIES: readonly DocsCategory[] = [
       },
       {
         title: 'Configuration',
-        description: 'Map environment variables and runtime settings to deployment behavior.',
+        description: 'Map environment variables and runtime settings to deployment behaviour.',
         path: 'operations/configuration/',
         keywords: ['environment', 'env', 'secrets', 'state backend'],
       },
