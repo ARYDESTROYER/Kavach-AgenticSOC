@@ -29,7 +29,7 @@ import { CheckCircle2, Check, Clipboard, ClipboardCheck, FileText, Plus, Trash2 
 
 import { api } from '@/lib/api';
 import type { StandupResponse } from '@/lib/types';
-import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeAge, humanizeToken } from '@/lib/format';
+import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { Callout, LoadingState, Panel, PANEL_GAP } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
@@ -86,6 +86,7 @@ import {
   slaRowOverMinutes,
 } from './Standup.explain';
 import { RiskExplain } from './casedetail/explain/RiskExplain';
+import { TimeText } from '@/soc/components/TimeText';
 
 /** A KPI tile's explain slot: the numeral inside the Explain trigger. */
 function explainSlot(explanation: Explanation | null): ((numeral: React.ReactNode) => React.ReactNode) | undefined {
@@ -283,14 +284,17 @@ export function GeneratedStamp({
   generatedAt: string | null | undefined;
 }) {
   useTick(30_000);
-  const age = generatedAt ? humanizeAge(generatedAt) : '';
-  const hasAge = Boolean(age) && age !== DASH;
+  const hasAge = Boolean(generatedAt) && !Number.isNaN(Date.parse(generatedAt ?? ''));
   if (!shift && !hasAge) return null;
   return (
     <span className="whitespace-nowrap text-sm text-muted-foreground" title={shift?.detail} data-testid="standup-stamp">
       {shift ? shift.label : null}
       {shift && hasAge ? ' · ' : null}
-      {hasAge ? `Generated ${age}` : null}
+      {hasAge ? (
+        <>
+          Generated <TimeText kind="relative" value={generatedAt} />
+        </>
+      ) : null}
     </span>
   );
 }
@@ -996,7 +1000,7 @@ function ActionItemsPanel({ items, onChanged }: { items: ActionItem[]; onChanged
                   </p>
                   <p className="mt-0.5 truncate text-sm text-muted-foreground">
                     {item.owner ? `${item.owner} · ` : ''}
-                    {humanizeAge(item.created_at)}
+                    <TimeText kind="relative" value={item.created_at} />
                     {item.note ? ` · ${item.note}` : ''}
                   </p>
                 </div>
@@ -1090,7 +1094,9 @@ function AcknowledgePanel({
         {myAck ? (
           <p className="flex items-center gap-2 text-sm text-success-text">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden />
-            You acknowledged this handoff {humanizeAge(myAck.at)}.
+            <span>
+              You acknowledged this handoff <TimeText kind="relative" value={myAck.at} />.
+            </span>
           </p>
         ) : (
           <Can
@@ -1149,7 +1155,7 @@ function AcknowledgePanel({
                 <li key={`${a.user}-${a.at}-${i}`} className="flex items-center gap-2 text-sm">
                   {/* Username: plain text. */}
                   <span className="font-medium text-foreground">{a.user || 'operator'}</span>
-                  <span className="text-muted-foreground">{humanizeAge(a.at)}</span>
+                  <TimeText kind="relative" value={a.at} className="text-muted-foreground" />
                   {a.note ? <span className="truncate text-muted-foreground">· {a.note}</span> : null}
                 </li>
               ))}

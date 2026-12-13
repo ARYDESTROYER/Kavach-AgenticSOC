@@ -3,23 +3,8 @@
   "note": "Round 19 UIF ratchet: files the UIX package owns (the sweep names them). UIX lowers each entry as it migrates (sentence-case labels, type-scale steps, @/lib/time) and deletes it at 0.",
   "entries": [
     {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/BlockCard.tsx",
-      "max": 2
-    },
-    {
       "rule": "direct-date-format",
       "file": "soc/chat/blocks/charts/rebin.ts",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/chat/message/case-snapshot.ts",
-      "max": 2
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/report/ExportMenu.tsx",
       "max": 1
     },
     {
@@ -28,23 +13,8 @@
       "max": 2
     },
     {
-      "rule": "direct-date-format",
-      "file": "soc/components/AgentOutcomeReview.tsx",
-      "max": 2
-    },
-    {
       "rule": "uppercase-tracking",
       "file": "soc/components/BudgetCard.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/components/MetricHoverTrend.tsx",
-      "max": 2
-    },
-    {
-      "rule": "arbitrary-text-size",
-      "file": "soc/components/NotificationBell.tsx",
       "max": 1
     },
     {
@@ -68,43 +38,8 @@
       "max": 2
     },
     {
-      "rule": "direct-date-format",
-      "file": "soc/components/TraceTimeline.tsx",
-      "max": 1
-    },
-    {
       "rule": "arbitrary-text-size",
       "file": "soc/components/charts-soc.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/dashboard/widgets/detection.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/dashboard/widgets/executive.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/dashboard/widgets/format.ts",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/dashboard/widgets/mix.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/pages/AgentEffectiveness.tsx",
-      "max": 2
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/pages/casedetail/StageTimeline.tsx",
       "max": 1
     },
     {

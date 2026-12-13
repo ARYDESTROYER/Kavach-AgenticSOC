@@ -44,7 +44,7 @@ import { ScrollArea } from '@/ui/scroll-area';
 import { Separator } from '@/ui/separator';
 import { Progress } from '@/ui/progress';
 import { cn } from '@/lib/cn';
-import { humanizeAge, humanizeToken } from '@/lib/format';
+import { humanizeToken } from '@/lib/format';
 import { ApiError } from '@/lib/api';
 import { LoadingState } from '@/design-system';
 import { semanticIcon, type SeverityKey } from './palette';
@@ -64,6 +64,7 @@ import {
   markAllRead,
   type InboxItem,
 } from './NotificationBell.api';
+import { TimeText } from './TimeText';
 
 /** Poll cadence for the unread count (ms). The dropdown refetches on open. */
 const POLL_MS = 30000;
@@ -229,9 +230,7 @@ const InboxRow: React.FC<{ item: InboxItem }> = ({ item }) => {
           <span className={cn('min-w-0 break-words', unread ? 'font-medium' : '')}>
             {item.title || 'Notification'}
           </span>
-          <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
-            {humanizeAge(item.created_at)}
-          </span>
+          <TimeText kind="relative" value={item.created_at} className="shrink-0 whitespace-nowrap text-2xs text-muted-foreground" />
         </span>
         {/* UNTRUSTED body → plain text, clamped. */}
         {item.body ? (

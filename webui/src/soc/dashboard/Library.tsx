@@ -27,7 +27,7 @@ import * as React from 'react';
 import { Lock, Plus } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { formatTimestamp } from '@/lib/format';
+import { formatTimestamp } from '@/lib/time';
 import type { DashboardLayout } from '@/lib/types';
 import type { BuiltinBoardId } from '@/lib/types-dashboards';
 import { SectionTitle } from '@/design-system/panel';

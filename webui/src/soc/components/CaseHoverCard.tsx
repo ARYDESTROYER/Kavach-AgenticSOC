@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/ui/hover-card';
 import type { Case } from '@/lib/types';
-import { humanizeAge, humanizeToken } from '@/lib/format';
+import { humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import {
   StatusBadge,
@@ -16,6 +16,7 @@ import {
 import { caseOutcome } from './outcome';
 import { ProvenanceTag, severityProvenance } from './ProvenanceTag';
 import { InlineCode } from './CodeBlock';
+import { TimeText } from './TimeText';
 
 export interface CaseHoverCardProps {
   /** The case to preview. */
@@ -195,7 +196,7 @@ export function CaseHoverCard({
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-2 text-2xs text-muted-foreground">
           <span className="min-w-0 truncate">{c.source_name ? c.source_name : 'Case'}</span>
           <span className="shrink-0 whitespace-nowrap">
-            Updated {humanizeAge(c.updated_at || c.created_at)}
+            Updated <TimeText kind="relative" value={c.updated_at || c.created_at} />
           </span>
         </div>
       </HoverCardContent>

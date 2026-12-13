@@ -71,6 +71,7 @@ import {
 } from './effectiveness/comparisonExplain';
 import { AnalyticsWindowPicker, StripPanel, UpdatedStamp, useAnalyticsWindow } from './analytics-shared';
 import { PageAccess } from './PageAccess';
+import { formatDay } from '@/lib/time';
 
 type HeadlineState = AgentImprovementEvidence['headline']['state'];
 
@@ -110,36 +111,31 @@ const HEADLINE_COPY: Record<
   },
 };
 
-function dayLabel(value: string): string {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(parsed);
+/** A UTC report day ("12 Dec 2026"), never shifted by the viewer's zone (Round 19 UIX 5.5). */
+export function dayLabel(value: string): string {
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(ms)) return value;
+  return formatDay(ms, { zone: 'utc' });
 }
 
-/** Compact inclusive label for a half-open UTC reporting window. */
-function dayRangeLabel(start: string, endExclusive: string): string {
-  const startDate = new Date(`${start}T00:00:00Z`);
-  const endDate = new Date(`${endExclusive}T00:00:00Z`);
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+/**
+ * Compact inclusive label for a half-open UTC reporting window: "1 to 7 Dec 2026",
+ * "28 Nov to 4 Dec 2026", "28 Dec 2025 to 3 Jan 2026" (`@/lib/time`, UTC days).
+ */
+export function dayRangeLabel(start: string, endExclusive: string): string {
+  const startMs = Date.parse(`${start}T00:00:00Z`);
+  const endMs = Date.parse(`${endExclusive}T00:00:00Z`);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
     return `${start} to ${endExclusive}`;
   }
-  endDate.setUTCDate(endDate.getUTCDate() - 1);
-  const month = (value: Date) =>
-    new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' }).format(value);
-  const sameYear = startDate.getUTCFullYear() === endDate.getUTCFullYear();
-  const sameMonth = sameYear && startDate.getUTCMonth() === endDate.getUTCMonth();
-  if (sameMonth) {
-    return `${month(startDate)} ${startDate.getUTCDate()} to ${endDate.getUTCDate()}, ${endDate.getUTCFullYear()}`;
-  }
-  if (sameYear) {
-    return `${month(startDate)} ${startDate.getUTCDate()} to ${month(endDate)} ${endDate.getUTCDate()}, ${endDate.getUTCFullYear()}`;
-  }
-  return `${month(startDate)} ${startDate.getUTCDate()}, ${startDate.getUTCFullYear()} to ${month(endDate)} ${endDate.getUTCDate()}, ${endDate.getUTCFullYear()}`;
+  const lastMs = endMs - 86_400_000;
+  const a = new Date(startMs);
+  const b = new Date(lastMs);
+  const last = formatDay(lastMs, { zone: 'utc' });
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
+  if (sameYear && a.getUTCMonth() === b.getUTCMonth()) return `${a.getUTCDate()} to ${last}`;
+  if (sameYear) return `${formatDay(startMs, { zone: 'utc', year: 'auto', now: lastMs })} to ${last}`;
+  return `${formatDay(startMs, { zone: 'utc' })} to ${last}`;
 }
 
 function ratio(value: number | null | undefined, digits = 1): string {
