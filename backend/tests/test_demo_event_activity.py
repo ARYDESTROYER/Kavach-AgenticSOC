@@ -395,7 +395,9 @@ def test_the_demo_forwarding_and_the_case_list_read_the_demo_settings(demo_clien
     """In Demo Mode the forwarding explanation walks the gates with the Demo copy of the settings
     the Demo Settings, the Event activity actions and the Demo pipeline use, and the case list
     echoes the Demo routing mode (Round 19 integration review BE-SEAM-6). The tenant's settings
-    stay untouched."""
+    stay untouched. The seeded srv-web03 case's rule value is the nginx module, so the allowlist
+    action refuses it (BE-SEAM-1, ``409 rule_is_module``); the test puts the value on the Demo
+    allowlist directly to see the forwarding explanation read the Demo settings."""
     client = demo_client
     assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
     try:
@@ -406,9 +408,17 @@ def test_the_demo_forwarding_and_the_case_list_read_the_demo_settings(demo_clien
         before = client.get(f"/api/cases/{web['case_id']}/forwarding").json()
         allow = [s for s in before["signals"] if s["signal"] == "allowlist"]
         assert allow and allow[0]["state"] != "fired", before["signals"]
-        added = client.post(f"/api/cases/{web['case_id']}/event-activity/allowlist").json()
-        assert added["added"] is True and added["rule"] in state.execution_prefs.auto_forward_allowlist
-        assert added["rule"] not in (state.prefs.auto_forward_allowlist or [])
+        refused = client.post(f"/api/cases/{web['case_id']}/event-activity/allowlist")
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"]["code"] == "rule_is_module"
+        case = client.portal.call(state.cases.get, web["case_id"])
+        (rule,) = sorted({str(r).strip() for r in (case.rule_ids or []) if str(r).strip()})
+        demo_prefs = state.execution_prefs
+        allowed = demo_prefs.model_copy(update={
+            "auto_forward_allowlist": [*(demo_prefs.auto_forward_allowlist or []), rule]})
+        client.portal.call(state.update_execution_prefs, allowed)
+        assert rule in state.execution_prefs.auto_forward_allowlist
+        assert rule not in (state.prefs.auto_forward_allowlist or [])
         after = client.get(f"/api/cases/{web['case_id']}/forwarding").json()
         allow = [s for s in after["signals"] if s["signal"] == "allowlist"]
         assert allow and allow[0]["state"] == "fired", after["signals"]

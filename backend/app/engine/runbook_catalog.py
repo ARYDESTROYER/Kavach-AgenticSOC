@@ -51,6 +51,7 @@ and advisory guidance only.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import os
@@ -1517,17 +1518,15 @@ async def recent_cases(cases_store: Any, *, days: int, limit: int, activity: str
     (``exclude``, Round 19) is passed to a store whose window listing takes it, so open Event
     activity does not fill the read; a store that cannot leaves it to the caller."""
     since = _iso(now_utc() - timedelta(days=days))
-    extra: dict[str, Any] = {}
+    window_args: dict[str, Any] = {}
     if activity is not None:
-        import inspect
-
         try:
             if "activity" in inspect.signature(cases_store.list_window).parameters:
-                extra["activity"] = activity
+                window_args["activity"] = activity
         except (TypeError, ValueError):
             pass
     rows, _total, _exact = await cases_store.list_window(
-        created_from=since, limit=limit, sort_field="created_at", sort_order="desc", **extra,
+        created_from=since, limit=limit, sort_field="created_at", sort_order="desc", **window_args,
     )
     out = []
     for row in rows:
