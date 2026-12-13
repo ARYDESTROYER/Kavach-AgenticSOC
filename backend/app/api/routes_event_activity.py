@@ -13,7 +13,12 @@
 * ``POST /api/cases/{case_id}/event-activity/allowlist`` (``settings:manage``): puts the
   case's single rule on ``auto_forward_allowlist`` through the audited settings write
   (``settings.updated`` before the save is visible); a rule already there answers with
-  ``added: false`` and writes nothing.
+  ``added: false`` and writes nothing. A value read from the default rule field
+  (``event.module``) of an Elasticsearch-family source names the module that logged the
+  events, not a detection rule (the Logs explorer's ``rule_kind: module``), and allowlisting
+  it from one case would send every event cluster of that module, from every source, to an
+  investigation: the route refuses it with ``409 rule_is_module`` (the integration review
+  BE-SEAM-1, DEMO-2). Settings still takes a module deliberately.
 
 Nothing here imports ``engine.case_manager`` or makes a model call (#3, #6), and no
 case is changed. Every sentence is fixed text; case values are never interpolated into
@@ -45,6 +50,11 @@ _FALLBACK_PAGE = 500
 EVENT_ACTIVITY_REQUIRED = "This action needs an open Event activity case."
 SINGLE_RULE_REQUIRED = "This action needs a case whose events come from exactly one rule."
 SUPPRESSION_NOT_DERIVABLE = "No safe field and value covers most of these events."
+RULE_IS_MODULE = (
+    "These events carry no detection rule: their rule value is the module that logged them, so "
+    "allowlisting it here would send every event cluster of that module, from every source, to an "
+    "investigation. Add it in Settings if that is what you want."
+)
 EVENTS_NOT_READABLE = (
     "The events of this case cannot be read back from their source, so no proposal can be drafted."
 )
@@ -125,6 +135,27 @@ async def _event_activity_case(state: AppState, case_id: str) -> tuple[Case, str
     if len(rules) != 1:
         raise _error(409, "single_rule_required", SINGLE_RULE_REQUIRED)
     return case, rules[0]
+
+
+def _rule_is_module(state: AppState, case: Case) -> bool:
+    """Whether the case's rule value was read from the default rule field (``event.module``) of an
+    Elasticsearch-family source (the Demo's included), as the Logs explorer's ``rule_kind: module``
+    decides it. A source whose rule field cannot be told (a push receiver) is not refused."""
+    from ..engine.log_explore import DEFAULT_RULE_FIELD
+    from .routes_case_events import _resolve_source
+
+    try:
+        source, _reason = _resolve_source(state, case)
+    except Exception:  # noqa: BLE001 - an unresolvable source is not refused on this ground
+        return False
+    effective = getattr(source, "_effective_prefs", None)
+    if source is None or not callable(effective):
+        return False
+    try:
+        prefs = effective(state.execution_prefs)
+    except Exception:  # noqa: BLE001
+        return False
+    return getattr(prefs, "rule_field", None) == DEFAULT_RULE_FIELD
 
 
 class _ReadCounter:
@@ -249,10 +280,12 @@ async def allowlist_event_activity_rule(
     """Put the case's single rule on the auto-forward allowlist (module doc). Idempotent."""
     from ..audit.context import audit_context
 
-    _case, rule = await _event_activity_case(state, case_id)
+    case, rule = await _event_activity_case(state, case_id)
     if rule in set(state.execution_prefs.auto_forward_allowlist or []):
         return {"ok": True, "rule": rule, "added": False,
                 "auto_forward_allowlist": list(state.execution_prefs.auto_forward_allowlist)}
+    if _rule_is_module(state, case):
+        raise _error(409, "rule_is_module", RULE_IS_MODULE)
     saved: dict[str, Any] = {"added": False}
 
     def _apply(current):

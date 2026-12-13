@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/lib/api';
 import type { Case } from '@/lib/types';
 
-import { ALLOWLIST_CONFIRM, EventActivityActions, caseRules, suppressConfirmText } from '../EventActivityActions';
+import { EventActivityActions, allowlistConfirmText, caseRules, suppressConfirmText } from '../EventActivityActions';
 
 expect.extend(toHaveNoViolations);
 
@@ -74,12 +74,30 @@ describe('EventActivityActions', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: "Send this rule's event clusters to an investigation" }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent(ALLOWLIST_CONFIRM);
+    // The integration review (BE-SEAM-1): the confirm names the value and its reach.
+    expect(dialog).toHaveTextContent(allowlistConfirmText('web-scan'));
+    expect(dialog).toHaveTextContent('Every event cluster whose rule value is "web-scan", from every source,');
     await user.click(within(dialog).getByRole('button', { name: 'Add to the allowlist' }));
     expect(allow).toHaveBeenCalledWith('evt-1');
     expect(await screen.findByTestId('event-activity-outcome')).toHaveTextContent(
       'This rule is on the auto-forward allowlist now.',
     );
+  });
+
+  it('shows the module refusal and quotes a long value cut short', async () => {
+    const message =
+      'These events carry no detection rule: their rule value is the module that logged them, so allowlisting it here would send every event cluster of that module, from every source, to an investigation. Add it in Settings if that is what you want.';
+    const allow = vi.fn(async () => {
+      throw new ApiError(409, message, { detail: { code: 'rule_is_module', message } });
+    });
+    render(<EventActivityActions caseRecord={{ ...CASE, rule_ids: ['endpoint'] }} allowlistRule={allow} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: "Send this rule's event clusters to an investigation" }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('A value from the default rule field (event.module) names the module');
+    await user.click(within(dialog).getByRole('button', { name: 'Add to the allowlist' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(allowlistConfirmText('x'.repeat(200))).toContain(`"${'x'.repeat(120)}…"`);
   });
 
   it('says when the rule was already there', async () => {

@@ -8,7 +8,9 @@
  * * **Suppress similar** (`cases:write`): drafts a pending suppression proposal from the
  *   case's single rule; a person approves it in Approvals before it applies.
  * * **Send this rule's event clusters to an investigation** (`settings:manage`, a
- *   single-rule case): puts the rule on the auto-forward allowlist.
+ *   single-rule case): puts the rule on the auto-forward allowlist. The confirm names the
+ *   value and says it covers every source; the server refuses a value read from the default
+ *   rule field (event.module), which names a module, not a detection rule (`rule_is_module`).
  * * **Set asset criticality**: a link to the Settings asset editor.
  *
  * Both writes are audited by the server before anything is saved. The server's refusal
@@ -46,8 +48,22 @@ export function caseRules(c: Pick<Case, 'rule_ids'>): string[] {
   return [...new Set((c.rule_ids ?? []).map((r) => String(r).trim()).filter(Boolean))];
 }
 
-export const ALLOWLIST_CONFIRM =
-  'Clusters of this rule will go to an investigation whatever their signals. You can remove the rule in Settings.';
+/** The longest rule value the confirm quotes (a longer one is cut). */
+const RULE_SHOWN_MAX = 120;
+
+/**
+ * The allowlist confirm (the integration review BE-SEAM-1): it names the value and how far it
+ * reaches, since the allowlist applies to every source, and says a module is not added here.
+ * The value is log-derived and rendered as text (#9).
+ */
+export function allowlistConfirmText(rule: string): string {
+  const shown = rule.length > RULE_SHOWN_MAX ? `${rule.slice(0, RULE_SHOWN_MAX)}…` : rule;
+  return (
+    `Every event cluster whose rule value is "${shown}", from every source, will go to an investigation ` +
+    'whatever its signals. A value from the default rule field (event.module) names the module that logged ' +
+    'the events, not a detection rule, and is not added from here. You can remove a rule in Settings.'
+  );
+}
 
 export function suppressConfirmText(ruleCount: number): string {
   if (ruleCount === 1) {
@@ -183,7 +199,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
           if (!open && !busy) setPending(null);
         }}
         title="Send this rule's event clusters to an investigation?"
-        description={ALLOWLIST_CONFIRM}
+        description={allowlistConfirmText(rules[0] ?? '')}
         confirmLabel="Add to the allowlist"
         busy={busy}
         onConfirm={() => void run()}
