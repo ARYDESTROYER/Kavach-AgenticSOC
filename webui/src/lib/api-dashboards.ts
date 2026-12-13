@@ -26,6 +26,7 @@ export function breakdownQueryKey(query: MetricsBreakdownQuery): string {
     ['top', query.top ?? BREAKDOWN_QUERY_DEFAULTS.top],
     ['filter_rule', query.filter_rule],
     ['status_group', query.status_group],
+    ['activity', query.activity],
   ];
   return ordered
     .filter(([, value]) => value !== undefined && value !== null && value !== '')

@@ -388,6 +388,66 @@ async def test_the_projected_analyst_fold_leaves_event_activity_closes_out(backe
     assert totals["analyst_ungraded"] == 1
 
 
+@pytest.mark.parametrize("backend", ["elasticsearch", "sqlite"])
+async def test_the_event_activity_filter_counts_as_the_active_scope(backend: str) -> None:
+    """Round 19 integration review (the SOC operations board's Unassigned): the aggregate's
+    ``event_activity`` filter keeps open Event activity out (``exclude``) or alone (``only``) by
+    the Case Manager scope's predicate, on a count the stores would otherwise push down and on
+    the window-exempt open stock; an unknown value is refused."""
+    from app.engine.case_aggregate import AggregateRequestError, CaseAggregateSpec, aggregate_cases
+    from app.engine.time_windows import resolve_window
+
+    now = datetime.now(timezone.utc)
+    recent = (now - timedelta(hours=2)).isoformat()
+    cases = [
+        _activity("e1", created_at=recent),
+        _activity("e2", created_at=(now - timedelta(days=3)).isoformat()),
+        _activity("p1", created_at=recent, assignee="alice"),
+        _activity("a1", created_at=recent, origin_role="alert", awaiting_reason=""),
+    ]
+
+    async def run(store) -> dict:
+        out = {}
+        for value in (None, "exclude", "only"):
+            filters = {"status_group": "active"}
+            if value:
+                filters["event_activity"] = value
+            count = await aggregate_cases(store, CaseAggregateSpec(
+                window=resolve_window("all"), filters=filters, metrics=("count",)))
+            stock = await aggregate_cases(store, CaseAggregateSpec(
+                window=resolve_window("now-1d"), filters=filters, metrics=("count", "open_now")))
+            out[value] = (count.totals["count"], stock.totals["count"], stock.totals["open_now"])
+        with pytest.raises(AggregateRequestError):
+            await aggregate_cases(store, CaseAggregateSpec(
+                window=resolve_window("all"), filters={"event_activity": "all"}, metrics=("count",)))
+        return out
+
+    if backend == "elasticsearch":
+        from app.es.fake import InMemoryESClient
+        from app.stores.cases import CaseStore
+
+        store = CaseStore(InMemoryESClient())
+        for case in cases:
+            await store.save(case)
+        got = await run(store)
+    else:
+        from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+        engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            await create_all(engine)
+            store = SqlCaseRepository(engine)
+            for case in cases:
+                await store.save(case)
+            got = await run(store)
+        finally:
+            await engine.dispose()
+    # (all-time open count, open created in the last day, open stock whenever created)
+    assert got[None] == (4, 3, 4)
+    assert got["exclude"] == (2, 2, 2)
+    assert got["only"] == (2, 1, 2)
+
+
 def _store_population_cases() -> list[Case]:
     """Two open Event activity cases (one created 3 days ago), one picked up, one alert case,
     and one closed while it was Event activity."""

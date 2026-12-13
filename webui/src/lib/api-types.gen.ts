@@ -4193,6 +4193,11 @@ export interface paths {
          *     says whether ``total`` holds them), and with buckets cut by ``top`` each bucket's
          *     ``other_count`` holds its share of ``other``.
          *
+         *     ``activity`` (Round 19, ``kind=cases`` only) leaves open Event activity out
+         *     (``exclude``) or keeps only it (``only``), by the predicate of the Case Manager's Event
+         *     activity scope, so an open figure can be the Active scope's (the SOC operations board's
+         *     Unassigned is a part of its Open now).
+         *
          *     ``kind=usage`` aggregates the usage ledger (``engine.case_aggregate.aggregate_usage``,
          *     metrics ``calls`` and ``cost_usd``, ranked by spend) and is gated on ``cost:view``.
          *
@@ -26241,6 +26246,8 @@ export interface operations {
                 filter_rule?: string | null;
                 /** @description kind=cases only: open (the open stock; with window=all for open-now figures) or closed (closed or resolved cases). */
                 status_group?: "open" | "closed";
+                /** @description kind=cases only: exclude or only open Event activity, the Case Manager's Active and Event activity scopes (an open event-born case no signal sent to an investigation and nobody picked up). */
+                activity?: "exclude" | "only";
             };
             header?: never;
             path?: never;

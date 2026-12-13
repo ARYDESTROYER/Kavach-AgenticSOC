@@ -79,7 +79,15 @@ export interface MetricsBreakdownQuery {
   /** Exact match on `Case.rule_ids`, 1 to 256 printable characters. */
   filter_rule?: string;
   status_group?: BreakdownStatusGroup;
+  /**
+   * Round 19: `exclude` or `only` open Event activity, the Case Manager's Active and Event
+   * activity scopes (`kind=cases` only).
+   */
+  activity?: BreakdownActivity;
 }
+
+/** Round 19: the breakdown's open Event activity filter (the case list's `activity` words). */
+export type BreakdownActivity = 'exclude' | 'only';
 
 /**
  * One breakdown row. Case metrics are numbers for `kind=cases` and `null` for

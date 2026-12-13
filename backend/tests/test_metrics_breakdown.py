@@ -281,6 +281,33 @@ async def test_open_stock_by_verdict_counts_needs_human_and_the_unassigned(app_s
     assert closed["total"] == 3 and all(g["open_now"] == 0 for g in closed["groups"])
 
 
+async def test_activity_keeps_open_event_activity_out_of_the_open_stock(app_state) -> None:
+    """Round 19 integration review: the SOC operations board's Unassigned is a part of its Open
+    now, which leaves open Event activity out as the Case Manager's Active scope does, so the
+    breakdown takes ``activity`` (``exclude`` or ``only``) by the same predicate. Without it the
+    open stock still counts Event activity, as before."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    every = _rows(await _breakdown(app_state, by="assignee", status_group="open", window="all", top=50))
+    assert every[None]["count"] == 4               # c3, c6, c7 and the Event activity case
+    active = await _breakdown(app_state, by="assignee", status_group="open", window="all", top=50,
+                              activity="exclude")
+    assert _rows(active)[None]["count"] == 3 and active["total"] == 4   # c2 is bob's
+    only = await _breakdown(app_state, by="assignee", status_group="open", window="all", activity="only")
+    assert only["total"] == 1 and _rows(only)[None]["count"] == 1
+    # The window-exempt open stock of a windowed read follows the filter too.
+    windowed = _rows(await _breakdown(app_state, by="assignee", window="now-7d", top=50, activity="exclude"))
+    assert windowed[None]["open_now"] == 3                # c3, c6 and c7
+    assert windowed[None]["count"] == 3                   # c3, c4 and c7 created in the window
+    plain = _rows(await _breakdown(app_state, by="assignee", window="now-7d", top=50))
+    assert (plain[None]["open_now"], plain[None]["count"]) == (4, 4)
+
+
 async def test_then_cross_tab_is_exact_and_sums_to_its_first_field(app_state) -> None:
     await _seed(app_state, corpus())
     cross = await _breakdown(app_state, by="severity", then="verdict", window="all", top=50)
@@ -394,6 +421,7 @@ async def test_usage_breakdown_sums_the_ledger_and_ranks_by_spend(app_state) -> 
     {"by": "rule", "top": 0},
     {"by": "rule", "top": 51},
     {"by": "rule", "status_group": "pending"},
+    {"by": "rule", "activity": "all"},
     {"by": "rule", "filter_rule": "r-ssh\nx"},
     {"by": "rule", "filter_rule": "r" * 257},
     {"by": "rule", "filter_rule": ""},                # present but empty: never "no filter"
@@ -408,6 +436,7 @@ async def test_usage_breakdown_sums_the_ledger_and_ranks_by_spend(app_state) -> 
     {"by": "rule", "bucket": "hour", "window": "now-90d", "top": 50},
     {"by": "surface", "kind": "usage", "status_group": "open"},
     {"by": "surface", "kind": "usage", "filter_rule": "r-ssh"},
+    {"by": "surface", "kind": "usage", "activity": "exclude"},
     {"by": "rule", "kind": "usage"},
     # More buckets than one answer holds (the advice names a unit this endpoint offers).
     {"by": "severity", "bucket": "hour", "window": "2010-01-01..2026-01-01"},
