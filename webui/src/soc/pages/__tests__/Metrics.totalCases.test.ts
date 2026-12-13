@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { populationCaption, statusSplit, totalCasesSub } from '../Metrics';
+import { activeSplitText, populationCaption, statusSplit, totalCasesSub } from '../Metrics';
 import type { Metrics } from '@/lib/types';
 
 const base = (patch: Partial<Metrics>): Metrics =>
@@ -93,6 +93,29 @@ describe('statusSplit (Round 14, §4.9.4: resolved or closed against active)', (
   it('is null when the server reported no breakdown, never total minus a count', () => {
     expect(statusSplit(base({ by_status: {} }))).toBeNull();
     expect(statusSplit(base({}))).toBeNull();
+  });
+});
+
+describe('activeSplitText (Round 19 integration review CON-12)', () => {
+  const split = { terminal: 62, active: 18 };
+
+  it('leaves open Event activity out of active and names it, as the Case Manager reads it', () => {
+    expect(activeSplitText(base({ event_activity_open: 3 }), split, false)).toBe(
+      '15 active and 3 in Event activity, all time',
+    );
+    expect(activeSplitText(base({ event_activity_open: 3 }), split, true)).toBe(
+      '15 active and 3 in Event activity, all time, partial count',
+    );
+  });
+
+  it('reads as before without Event activity or without the count', () => {
+    expect(activeSplitText(base({ event_activity_open: 0 }), split, false)).toBe('18 active, all time');
+    expect(activeSplitText(base({ event_activity_open: null }), split, false)).toBe('18 active, all time');
+    expect(activeSplitText(base({}), split, false)).toBe('18 active, all time');
+    // Never more Event activity than active cases (two exact counts read a moment apart).
+    expect(activeSplitText(base({ event_activity_open: 40 }), split, false)).toBe(
+      '0 active and 18 in Event activity, all time',
+    );
   });
 });
 

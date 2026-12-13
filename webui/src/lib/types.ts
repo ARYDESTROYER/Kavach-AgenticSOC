@@ -4245,6 +4245,11 @@ export interface Metrics {
   active_risk_index?: number;
   /** How many non-terminal (open) cases the `active_risk_index` mean was taken over. */
   active_risk_case_count?: number;
+  /**
+   * Round 19: open Event activity counted now over the whole store (null when it could not be
+   * counted). These cases are in `by_status`; the Case Manager's Active scope leaves them out.
+   */
+  event_activity_open?: number | null;
   /** Mean time-to-resolution in minutes. */
   mttr_minutes: number;
   resolved_count: number;

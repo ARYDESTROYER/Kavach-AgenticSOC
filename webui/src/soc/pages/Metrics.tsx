@@ -288,6 +288,22 @@ export function statusSplit(data: Metrics): { terminal: number; active: number }
   return { terminal, active };
 }
 
+/**
+ * The active half of the split in words. Round 19 (the integration review CON-12): open Event
+ * activity is not active work, as the Case Manager's Active scope and the Standup read it, so
+ * the server's count of it now (`event_activity_open`) leaves the active figure and is named
+ * beside it. Without that count (an older server) the line reads as before.
+ */
+export function activeSplitText(data: Metrics, split: { active: number }, partial: boolean): string {
+  const reported = data.event_activity_open;
+  const activity =
+    typeof reported === 'number' && Number.isFinite(reported) && reported > 0 ? Math.min(reported, split.active) : 0;
+  const tail = `all time${partial ? ', partial count' : ''}`;
+  return activity
+    ? `${fmtNumber(split.active - activity)} active and ${fmtNumber(activity)} in Event activity, ${tail}`
+    : `${fmtNumber(split.active)} active, ${tail}`;
+}
+
 /** Friendly names of the knowledge corpus sources (the rest are humanised as they come). */
 const CORPUS_SOURCE_LABELS: Readonly<Record<string, string>> = {
   runbook: 'Runbook',
@@ -778,7 +794,7 @@ function OperationalTab({
           value={split ? fmtNumber(split.terminal) : DASH}
           context={
             split
-              ? `${fmtNumber(split.active)} active, all time${statusPartial ? ', partial count' : ''}`
+              ? activeSplitText(data, split, statusPartial)
               : 'status split not reported'
           }
           testId="closed"

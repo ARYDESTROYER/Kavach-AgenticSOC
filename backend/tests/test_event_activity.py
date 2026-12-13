@@ -389,6 +389,18 @@ async def test_the_open_stock_leaves_open_event_activity_out(app_state) -> None:
     assert active == 2 and picked_and_alert == 3  # the closed one is not open
 
 
+async def test_the_metrics_payload_names_open_event_activity(app_state) -> None:
+    """Round 19 integration review (CON-12): ``GET /api/metrics`` keeps Event activity in
+    ``by_status`` and names it, so Metrics > Operational reconciles with the Case Manager."""
+    from app.api.routes_metrics import legacy_metrics_payload
+
+    for case in _store_population_cases():
+        await app_state.cases.save(case)
+    body = await legacy_metrics_payload(app_state, 24)
+    assert body["event_activity_open"] == 2
+    assert sum(n for s, n in body["by_status"].items() if s not in ("closed", "resolved")) == 4
+
+
 async def test_the_noise_lane_counts_open_event_activity_now(app_state, monkeypatch) -> None:
     """Round 19 integration review (BE-SEAM-5): the Event activity lane's figure is the store's
     open Event activity now, as Settings and the Case Manager scope count it, not the part of it

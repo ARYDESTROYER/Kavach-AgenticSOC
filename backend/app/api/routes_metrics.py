@@ -182,6 +182,9 @@ async def legacy_metrics_payload(state: AppState, window_hours: int) -> dict[str
       when every one of them was counted exactly; a part that could not be counted falls
       back to the tally over the analysed cases and ``counts_exact`` goes False, with the
       reason in ``counts_note``.
+    * ``event_activity_open`` (Round 19): the open Event activity cases counted now over
+      the whole store (the population's exact count), ``null`` when not counted. They are
+      in ``by_status``; the Case Manager's Active scope leaves them out.
     * Every OTHER figure (average risk, the active risk index, MTTR, cases per day, the
       burndown, timing trend, persona/playbook usage, feedback, retrieval history) is
       computed over the shared all-time case population: every case when the store holds
@@ -203,6 +206,10 @@ async def legacy_metrics_payload(state: AppState, window_hours: int) -> dict[str
     out.update(truncation_marker(population.fetched, population.scope_total))
     out["counts_exact"] = breakdown.exact
     out["counts_note"] = "; ".join(breakdown.errors)
+    # Round 19 (the integration review CON-12): the open Event activity counted now over the
+    # whole store (``null`` when it could not be counted), so a reader of ``by_status`` can
+    # leave it out of the active cases as the Case Manager's Active scope does.
+    out["event_activity_open"] = population.open_event_activity
     try:
         out["cost"] = await state.usage_store.summary(window_hours=max(1, int(window_hours)))
     except Exception:  # noqa: BLE001 — cost is best-effort on the metrics view
