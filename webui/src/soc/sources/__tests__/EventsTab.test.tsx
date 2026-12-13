@@ -12,7 +12,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
-const h = vi.hoisted(() => ({ sheet: vi.fn() }));
+const h = vi.hoisted(() => ({ sheet: vi.fn(), demoActive: false }));
+vi.mock('@/soc/demo', () => ({
+  useDemo: () => ({ status: {}, active: h.demoActive, loading: false, expected: false, refresh: vi.fn() }),
+}));
 vi.mock('@/soc/components/logs/EventSheet', () => {
   function EventSheet(props: { eventRef: { id: string } | null; onOpenChange: (open: boolean) => void }) {
     h.sheet(props);
@@ -28,7 +31,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 
 import { eventRowKey } from '@/soc/components/logs/EventTable';
 
-import { EventsTab, SOURCE_EVENTS_ROWS, SOURCE_EVENTS_UNLISTED } from '../page/tabs';
+import { EventsTab, SOURCE_EVENTS_DEMO_ONLY, SOURCE_EVENTS_ROWS, SOURCE_EVENTS_UNLISTED } from '../page/tabs';
 
 expect.extend(toHaveNoViolations);
 
@@ -148,6 +151,48 @@ describe('EventsTab', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByText('The query has a problem. See the marked part.')).toBeNull();
+    // Open in Logs would lead to the same refusal (leftover L10).
+    expect(screen.queryByRole('button', { name: 'Open in Logs' })).toBeNull();
+  });
+
+  it('hides Open in Logs while the tab cannot list the events, and names Demo mode for a real source (leftover L10)', async () => {
+    const unknown = () =>
+      new ApiError(400, 'The query has a problem. See the marked part.', {
+        detail: {
+          code: 'logs_query_invalid',
+          message: 'The query has a problem. See the marked part.',
+          issues: [{ code: 'unknown_source', message: 'No source in this search is named "corp".', severity: 'error', start: 8, end: 14 }],
+        },
+      });
+    const real = { ...SOURCE, id: 'corp', display_name: 'Corporate SIEM', demo: false } as SourceInstance;
+    h.demoActive = true;
+    try {
+      // A real source page left open when Demo mode is turned on: the explorer reads only the Demo sources.
+      show(vi.fn(async () => {
+        throw unknown();
+      }), real);
+      expect(await screen.findByTestId('source-events-unlisted')).toHaveTextContent(SOURCE_EVENTS_DEMO_ONLY);
+      expect(screen.queryByRole('button', { name: 'Open in Logs' })).toBeNull();
+    } finally {
+      h.demoActive = false;
+    }
+  });
+
+  it('says the bare sentence for a Demo source, or with Demo mode off, without Open in Logs (leftover L10)', async () => {
+    const none = () =>
+      new ApiError(503, 'No source can be searched yet. Add a source in Sources.', {
+        detail: { code: 'logs_no_sources', message: 'No source can be searched yet. Add a source in Sources.' },
+      });
+    h.demoActive = true;
+    try {
+      show(vi.fn(async () => {
+        throw none();
+      }), { ...SOURCE, demo: true } as SourceInstance);
+      expect(await screen.findByTestId('source-events-unlisted')).toHaveTextContent(SOURCE_EVENTS_UNLISTED);
+      expect(screen.queryByRole('button', { name: 'Open in Logs' })).toBeNull();
+    } finally {
+      h.demoActive = false;
+    }
   });
 
   it('says the source cannot list its events when no source can be searched (logs_no_sources)', async () => {
