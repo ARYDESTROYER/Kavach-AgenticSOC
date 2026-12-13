@@ -107,8 +107,10 @@ describe('ClusterFormationDiagram', () => {
     const big: ClusterExplanation = { ...data, origin_role: 'event', input_count: 1_520, input_listed: 1_000 };
     const { unmount } = render(<ClusterFormationDiagram data={big} />);
     const section = screen.getByRole('region', { name: 'How this case was clustered' });
-    expect(section).toHaveTextContent('1520 inputs');
-    expect(within(section).getByText('1520 matched signals')).toBeInTheDocument();
+    // Every figure on the card uses the same thousands separators as the listed line.
+    expect(section).toHaveTextContent('1,520 inputs');
+    expect(within(section).getByText('1,520 matched signals')).toBeInTheDocument();
+    expect(within(section).getByText('+1,517')).toBeInTheDocument();
     expect(within(section).getByTestId('cluster-inputs-partly-listed')).toHaveTextContent(
       'The case lists its newest 1,000 of 1,520 events; every one is counted.',
     );
