@@ -778,6 +778,9 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
       const res = await api.listProposals(statusFilter === 'all' ? undefined : 'pending');
       setProposals(res.proposals ?? []);
       setLoadGeneration((n) => n + 1);
+      // A proposal drafted anywhere else (a case, Auto-tuning, the nightly tuner) is in
+      // this list now: the navigation's Approvals count reads again so it matches (CON-9).
+      requestNavCountsRefresh();
     } catch (e) {
       setError(e);
     } finally {

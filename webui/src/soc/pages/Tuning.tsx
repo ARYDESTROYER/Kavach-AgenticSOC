@@ -84,6 +84,7 @@ import { EffectiveConfigPreview } from '@/soc/components/rules/EffectiveConfigPr
 import { StickySaveBar } from '@/soc/components/SettingsGrid';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { useUnsavedChanges } from '@/soc/hooks/useDirtyDraft';
+import { requestNavCountsRefresh } from '@/soc/nav-counts/count';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainWilson, wilsonInterval } from '@/lib/explain/stats';
 import type { Explanation } from '@/lib/explain/types';
@@ -608,6 +609,8 @@ function TuningBody({ onNavigate }: TuningProps) {
         const applied = result.applied?.length ?? 0;
         const queued = result.queued_proposals?.length ?? 0;
         const blocked = result.shadow_blocked?.length ?? 0;
+        // A change sent to Approvals: the navigation's Approvals count reads again (CON-9).
+        if (queued) requestNavCountsRefresh();
         const outcomes = [
           applied ? `${applied} applied` : null,
           queued ? `${queued} sent to Approvals` : null,
