@@ -13877,6 +13877,22 @@
             ],
             "title": "Reason"
           },
+          "record_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alerts",
+                  "events",
+                  "records"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Kind"
+          },
           "series": {
             "anyOf": [
               {

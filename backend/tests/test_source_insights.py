@@ -210,8 +210,15 @@ def test_demo_push_24_hours_counts_held_events_when_counters_hold_the_source(cli
         assert expected != 1_500
         row = next(r for r in client.get("/api/sources/health").json()["sources"] if r["source_id"] == sid)
         assert row["events_24h"] == expected
+        # Round 19 leftover L8: the bars come from the same held series as the total, never
+        # the counters' 1,500, so the sparkline and the figure beside it agree.
+        held = source_insights.demo_push_hourly(state, sid, to_millis(now_utc()))
+        assert held is not None and sum(held[-3:]) != 1_500
+        assert row["volume_24h"] == held[-24:]
+        assert sum(row["volume_24h"]) <= row["events_24h"]
         body = client.get(f"/api/sources/{sid}/insights").json()
         assert body["volume"]["total_24h"] == expected
+        assert [b["count"] for b in body["volume"]["buckets"]] == held
         r6 = next(c for c in client.post("/api/sources/test", json={
             "group": "receiver", "source_id": sid}).json()["checks"] if c["id"] == "R6")
         assert r6["evidence"]["events_24h"] == expected

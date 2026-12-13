@@ -8,9 +8,12 @@ deterministic: the same seed, clock, cases and recipients give the same notifica
 Every item says what the seeded data holds (Round 19 integration review DEMO-7):
 
 * the assignment goes only to the account that owns the open case it names ("was assigned to
-  you", as the Inbox's Assignments category reads), dated when the owner took the case, the
-  instant its Team activity row records. Nobody is told about a teammate's assignment; the
-  seeded cases are owned by the Demo teammates, so the stock Demo has no assignment item;
+  you"), dated when the owner took the case, the instant its Team activity row records. It
+  follows the meaning of the Inbox's Assignments category ("A case was assigned to you"); a live
+  case assignment does not itself send an Inbox item (the product writes that category when an
+  AI run replaces a close and for an auto-close review disagreement). Nobody is told about a
+  teammate's assignment; the seeded cases are owned by the Demo teammates, so the stock Demo has
+  no assignment item;
 * the mention is a real message on the case's thread (:func:`demo_mention_message`, which the
   Demo seed writes with its audit rows and activity entry before the notification goes out),
   by a teammate, naming the accounts it mentions (never its own author), on a host case when
@@ -18,7 +21,7 @@ Every item says what the seeded data holds (Round 19 integration review DEMO-7):
   mention, so there is no mention;
 * the escalation is dated when the case was escalated.
 
-Only what the product sends is shown: no ``approval`` item (no code path emits
+Every item is in a category the product writes: no ``approval`` item (no code path emits
 ``NotificationCategory.APPROVAL``) and no notice of someone else's assignment. An item whose
 case does not exist in the seed is left out, never a placeholder. Titles and bodies are plain text (#9); ``url`` stays ``None`` (the Inbox
 opens a case by ``case_id`` and never uses ``url`` as an href).

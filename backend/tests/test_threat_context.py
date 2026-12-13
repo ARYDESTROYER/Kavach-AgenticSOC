@@ -138,6 +138,29 @@ def test_the_clustering_story_names_the_inputs_by_the_case_origin() -> None:
         )
 
 
+def test_the_clustering_story_counts_every_member_beyond_the_kept_references() -> None:
+    """Round 19 leftover L14: an Event activity case over the kept bound counts every member
+    (``member_count``); the story's input count is that, and ``input_listed`` says how many
+    references the case still lists."""
+    from app.constants import CASE_MEMBER_KEYS_MAX
+    from app.engine.clustering_explain import build_clustering_explanation
+
+    base = _case(case_id="busy")
+    base.cluster_signature = "sig-busy"
+    keys = [f"idx:{i}" for i in range(CASE_MEMBER_KEYS_MAX)]
+    busy = base.model_copy(update={"origin_role": "event", "member_event_keys": keys,
+                                   "member_event_ids": [k.split(":")[1] for k in keys],
+                                   "member_count": CASE_MEMBER_KEYS_MAX + 520})
+    story = build_clustering_explanation(busy)
+    assert story["input_count"] == CASE_MEMBER_KEYS_MAX + 520
+    assert story["input_listed"] == CASE_MEMBER_KEYS_MAX
+    # A case that lists every member (or one stored before member_count) reads as before.
+    small = base.model_copy(update={"member_event_keys": ["a:1", "b:2"], "member_event_ids": ["1", "2"],
+                                    "member_count": 0})
+    story = build_clustering_explanation(small)
+    assert story["input_count"] == story["input_listed"] == 2
+
+
 @pytest.mark.asyncio
 async def test_ioc_threshold_maps_reputation_to_malicious(app_state: AppState, monkeypatch) -> None:
     case = _case(ip="198.51.100.20")

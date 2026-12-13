@@ -168,6 +168,33 @@ describe('EventActivityActions', () => {
     expect(suppressConfirmText(3, true)).toContain('come from 3 modules');
   });
 
+  it('waits for the triage read before offering the allowlist (leftover L4)', async () => {
+    const allow = vi.fn(async () => ({ ok: true, added: true }) as never);
+    // Pending: the read that says whether the value names a module has not answered yet.
+    const { rerender } = render(<EventActivityActions caseRecord={CASE} ruleKindPending allowlistRule={allow} />);
+    const pendingButton = screen.getByRole('button', { name: /Send this rule/ });
+    expect(pendingButton).toBeDisabled();
+    expect(pendingButton).toHaveAttribute('data-pending', 'true');
+    const user = userEvent.setup();
+    await user.click(pendingButton);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    // A settings manager without cases:write still sees the section while it waits.
+    mocks.permissions = new Set(['settings:manage']);
+    rerender(<EventActivityActions caseRecord={CASE} ruleKindPending allowlistRule={allow} />);
+    expect(screen.getByRole('button', { name: /Send this rule/ })).toBeDisabled();
+    // Answered without a rule_kind (an older server, null): offered, and the server still guards.
+    rerender(<EventActivityActions caseRecord={CASE} ruleKindPending={false} allowlistRule={allow} />);
+    const ready = screen.getByRole('button', { name: /Send this rule/ });
+    expect(ready).toBeEnabled();
+    expect(ready).not.toHaveAttribute('data-pending');
+    await user.click(ready);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(allowlistConfirmText('web-scan'));
+    // Answered as a module: not offered at all.
+    rerender(<EventActivityActions caseRecord={CASE} ruleKindPending={false} ruleIsModule allowlistRule={allow} />);
+    expect(screen.queryByRole('button', { name: /Send this rule/ })).not.toBeInTheDocument();
+    expect(allow).not.toHaveBeenCalled();
+  });
+
   it('says the module note only to a settings manager', () => {
     mocks.permissions = new Set(['cases:write']);
     const { rerender } = render(<EventActivityActions caseRecord={CASE} ruleIsModule />);

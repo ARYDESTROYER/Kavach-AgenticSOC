@@ -4924,6 +4924,8 @@ export interface NoiseLineageRow {
     origin_role?: 'alert' | 'event' | 'mixed' | null;
     cluster_id?: string;
     input_count?: number;
+    /** Round 19: how many of `input_count` members the case still lists (it keeps the newest). */
+    input_listed?: number;
     input_refs?: string[];
     input_refs_truncated?: number;
     source_count?: number;

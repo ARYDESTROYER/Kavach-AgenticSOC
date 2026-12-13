@@ -106,6 +106,8 @@ describe('rule names on a board', () => {
   it('open the one rule sheet from the panel, for the population behind the row', async () => {
     renderBoard([w('table.top_rules', 'top', 0)]);
     const links = await screen.findAllByRole('button', { name: 'Open rule demo_noisy_scanner' });
+    // Leftover L11 (WCAG 2.5.3): the link shows the value, which its accessible name holds.
+    for (const link of links) expect(link.getAttribute('aria-label')).toContain(link.textContent ?? '\u0000');
     fireEvent.click(links[0]);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'demo_noisy_scanner' })).toBeInTheDocument();

@@ -289,6 +289,11 @@ describe('AwaitingReason on an Event activity case', () => {
     expect(screen.queryByRole('button', { name: /Send this rule/ })).not.toBeInTheDocument();
   });
 
+  it('passes a pending triage read to the tools, which wait for it (leftover L4)', async () => {
+    render(<AwaitingReason caseRecord={activityCase()} ruleKindPending />);
+    expect(await screen.findByRole('button', { name: /Send this rule/ })).toBeDisabled();
+  });
+
   it('shows no tools for a share-deferred cluster (it is in Active)', async () => {
     render(<AwaitingReason caseRecord={activityCase({ awaiting_reason: EVENTS_SHARE_REASON_DAILY })} />);
     expect(screen.getByText(/^Waiting for budget room\./)).toBeInTheDocument();

@@ -84,7 +84,7 @@ import {
   type PostureResponse,
   type SlaBreachRow,
 } from './Metrics.posture.api';
-import { deltaView, ratioPct } from './posture.format';
+import { EVENT_ACTIVITY_CLOCK_HELP, deltaView, ratioPct } from './posture.format';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainChange } from '@/lib/explain/builders';
 import { plain } from '@/lib/explain/rounding';
@@ -610,8 +610,14 @@ export function operationalMttr(data: Metrics): {
  * case that left it is timed from when it left, as its SLA is, and a close made while a case
  * was Event activity is not timed.
  */
-export const MTTR_EVENT_ACTIVITY_HELP =
-  'A case that left Event activity is timed from when it left, and a close made while a case was Event activity is not timed.';
+export const MTTR_EVENT_ACTIVITY_HELP = EVENT_ACTIVITY_CLOCK_HELP;
+
+/** The Performance tab's timing strip help (each ends with where the clock starts, Round 19). */
+export const PERFORMANCE_TIMING_HELP = {
+  mtta: `Median time from case creation to the first analyst acknowledgement. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+  mttr: `Median time from case creation to the first resolved or closed state. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+  dwell: `Median time from case creation to the first response by a person. Automatic closes are not counted. It is time to first response, not time to detect. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+} as const;
 
 /**
  * The MTTR tile's context (Round 19, the integration review): how many closes the figure timed.
@@ -1467,20 +1473,20 @@ function PerformanceTab({
       label: 'MTTA (p50)',
       block: lifecycle.mtta_minutes,
       cmp: 'mtta_p50',
-      help: 'Median time from case creation to the first analyst acknowledgement.',
+      help: PERFORMANCE_TIMING_HELP.mtta,
     },
     {
       key: 'mttr',
       label: 'MTTR (p50)',
       block: lifecycle.mttr_minutes,
       cmp: 'mttr_p50',
-      help: 'Median time from case creation to the first resolved or closed state.',
+      help: PERFORMANCE_TIMING_HELP.mttr,
     },
     {
       key: 'dwell',
       label: 'Dwell (p50)',
       block: lifecycle.dwell_minutes,
-      help: 'Median time from case creation to the first response by a person. Automatic closes are not counted. It is time to first response, not time to detect.',
+      help: PERFORMANCE_TIMING_HELP.dwell,
     },
   ];
 

@@ -270,6 +270,8 @@ export interface FactsRailProps {
    * activity allowlist action away from them; null when the read does not say.
    */
   ruleKind?: TriageRuleKind | null;
+  /** The triage read has not answered yet, so `ruleKind` is not known (null is "not said"). */
+  ruleKindPending?: boolean;
   /** The auto-close entry for the case's verdict (`policyForVerdict`, B27). */
   policy?: FpPolicy;
   /**
@@ -324,6 +326,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
   serverSla = null,
   assetRange = null,
   ruleKind = null,
+  ruleKindPending = false,
   policy,
   canViewCost,
   onCaseChange,
@@ -508,7 +511,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
           </p>
         ) : null}
         {/* Why the case still waits for an investigation, when it does (WP14). */}
-        <AwaitingReason caseRecord={c} ruleIsModule={ruleKind === 'module'} />
+        <AwaitingReason caseRecord={c} ruleIsModule={ruleKind === 'module'} ruleKindPending={ruleKindPending} />
       </RailSection>
 
       <RailSection {...section('signal')} testId="facts-signal">

@@ -78,3 +78,25 @@ describe('NoiseLineageView: the stored trigger sentence (FXA1 review)', () => {
     expect(screen.getByTestId('noise-lineage-row')).toHaveTextContent(`${LEAD}; severity 30\u201375`);
   });
 });
+
+describe('NoiseLineageView: the inputs a case counts and the ones it lists (leftover L14)', () => {
+  it('calls the inputs persisted only when the case lists every one', () => {
+    const data = lineage(LEAD);
+    render(<NoiseLineageView data={data} loading={false} error={null} onRetry={vi.fn()} />);
+    const row = screen.getByTestId('noise-lineage-row');
+    expect(row).toHaveTextContent('6 persisted signals');
+    expect(screen.queryByTestId('noise-lineage-partly-listed')).toBeNull();
+  });
+
+  it('counts every member and says how many the case lists when it keeps only its newest', () => {
+    const data = lineage(LEAD);
+    data.rows[0].clustering = { ...data.rows[0].clustering, input_count: 1_520, input_listed: 1_000 };
+    render(<NoiseLineageView data={data} loading={false} error={null} onRetry={vi.fn()} />);
+    const row = screen.getByTestId('noise-lineage-row');
+    expect(row).toHaveTextContent('1,520 signals');
+    expect(row).not.toHaveTextContent('persisted signals');
+    expect(screen.getByTestId('noise-lineage-partly-listed')).toHaveTextContent(
+      'The case lists its newest 1,000 of 1,520; every one is counted.',
+    );
+  });
+});

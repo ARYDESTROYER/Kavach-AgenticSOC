@@ -43,6 +43,12 @@ export interface EventActivityActionsProps {
    * `rule_kind: module`), not a detection rule (the integration review DEMO-2).
    */
   ruleIsModule?: boolean;
+  /**
+   * The triage read that says whether the rule values name a module has not answered yet: the
+   * allowlist action is shown disabled until it does, so a module's value is never offered
+   * for the moment before the read lands (an older server that never says is not pending).
+   */
+  ruleKindPending?: boolean;
   /** Injectable for tests. */
   draftSuppression?: (caseId: string) => Promise<EventActivitySuppressionResult>;
   allowlistRule?: (caseId: string) => Promise<EventActivityAllowlistResult>;
@@ -91,6 +97,7 @@ export const MODULE_NOTE =
 export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   caseRecord,
   ruleIsModule = false,
+  ruleKindPending = false,
   draftSuppression = draftEventActivitySuppression,
   allowlistRule = allowlistEventActivityRule,
 }) => {
@@ -100,7 +107,8 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   const singleRule = rules.length === 1;
   const canSuppress = hasPermission('cases', 'write');
   const canManage = hasPermission('settings', 'manage');
-  const canAllowlist = canManage && singleRule && !ruleIsModule;
+  const offersAllowlist = canManage && singleRule && !ruleIsModule;
+  const canAllowlist = offersAllowlist && !ruleKindPending;
   // Said only to a person who could otherwise have used the action.
   const moduleNote = canManage && ruleIsModule ? (
     <p className="text-xs text-muted-foreground" data-testid="event-activity-module-note">
@@ -140,7 +148,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
     }
   }, [allowlistRule, caseRecord.case_id, draftSuppression, pending]);
 
-  if (!canSuppress && !canAllowlist) {
+  if (!canSuppress && !offersAllowlist) {
     return (
       <div className="space-y-1" data-testid="event-activity-actions">
         {moduleNote}
@@ -168,13 +176,16 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
             Suppress similar
           </Button>
         ) : null}
-        {canAllowlist ? (
+        {offersAllowlist ? (
           <Button
             ref={allowRef}
             variant="ghost"
             size="sm"
             className="h-auto min-h-7 justify-start gap-1.5 whitespace-normal px-1.5 py-1 text-left text-xs"
+            disabled={!canAllowlist}
+            data-pending={ruleKindPending ? 'true' : undefined}
             onClick={() => {
+              if (!canAllowlist) return;
               setOutcome(null);
               setPending('allowlist');
             }}

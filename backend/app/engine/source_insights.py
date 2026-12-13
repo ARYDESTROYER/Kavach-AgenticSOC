@@ -298,13 +298,11 @@ async def demo_held_24h(state: Any, source_id: str, now_ms: int) -> int | None:
 
 
 async def demo_push_series(state: Any, source_id: str, now_ms: int) -> list[int] | None:
-    """The Demo stack's counters when they hold the source, else the held events."""
-    held = demo_push_hourly(state, source_id, now_ms)
-    if held is None:
-        return None
-    doc = await noise_doc(state)
-    counts, _events, _days = hourly_series(doc, source_id, now_ms)
-    return counts if sum(counts) else held
+    """A Demo push source's hourly bars: the events its simulator holds, by event time, the
+    one series its 24-hour total (:func:`demo_held_24h`) also counts, so the sparkline and
+    chart never contradict the figure beside them (Round 19 leftover L8), even when the Demo
+    stack's counters hold the source too. ``None`` when the id is not a Demo push source."""
+    return demo_push_hourly(state, source_id, now_ms)
 
 
 async def enrich_demo_health_rows(state: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -559,14 +557,16 @@ async def build_insights(state: Any, source_id: str) -> dict[str, Any] | None:
             volume = _volume_part(series, [None] * 168, sum(1 for d in range(8) if any(series[-24 * (d + 1):-24 * d or None])),
                                   now_ms, "held")
         else:
-            doc = await noise_doc(state)
-            counts, events, days = hourly_series(doc, source_id, now_ms)
-            if not sum(counts):
-                # SRC-X6: the simulator's held events by event time (SPEC 4.11).
-                held = demo_push_hourly(state, source_id, now_ms)
-                if held is not None:
-                    counts, events = held, [None] * 168
-                    days = sum(1 for d in range(8) if any(held[max(0, 168 - 24 * (d + 1)):168 - 24 * d]))
+            # SRC-X6: the simulator's held events by event time (SPEC 4.11), the one series the
+            # bars and the 24-hour total share (Round 19 leftover L8); the counters only for a
+            # Demo row that holds no simulator.
+            held = demo_push_hourly(state, source_id, now_ms)
+            if held is not None:
+                counts, events = held, [None] * 168
+                days = sum(1 for d in range(8) if any(held[max(0, 168 - 24 * (d + 1)):168 - 24 * d]))
+            else:
+                doc = await noise_doc(state)
+                counts, events, days = hourly_series(doc, source_id, now_ms)
             volume = _volume_part(counts, events, days, now_ms, "held")
         # Review DEMO-14: the held 24-hour figure over the rolling window Logs reads.
         rolling = await demo_held_24h(state, source_id, now_ms)

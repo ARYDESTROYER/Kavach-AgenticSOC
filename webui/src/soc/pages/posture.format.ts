@@ -48,21 +48,30 @@ interface LifecycleMetricCopy {
  * log-arrival→detection latency, so surfacing it as detection time would be dishonest.
  * The backend has NO `mttd` key (locked by `test_posture_has_no_mttd_field`).
  */
+/**
+ * Where the response clocks start for Event activity (Round 19, the integration review
+ * BE-SEAM-8): MTTA, MTTR and dwell time a case that left Event activity from when it left, as
+ * its SLA does, and a close made while a case was Event activity is not timed. Every help text
+ * of those clocks ends with it (the Overview trio, Metrics, the dashboards' Response timing).
+ */
+export const EVENT_ACTIVITY_CLOCK_HELP =
+  'A case that left Event activity is timed from when it left, and a close made while a case was Event activity is not timed.';
+
 export const LIFECYCLE_METRICS: Record<LifecycleMetricKey, LifecycleMetricCopy> = {
   mtta: {
     label: 'MTTA',
     sub: 'Time to acknowledge',
-    help: 'Median (p50) time from case creation — or detection when known — to the first analyst acknowledgement (the case entering investigating, escalated, or on-hold).',
+    help: `Median (p50) time from case creation (or detection when known) to the first analyst acknowledgement (the case entering investigating, escalated, or on-hold). ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
   mttr: {
     label: 'MTTR',
     sub: 'Time to resolve',
-    help: 'Median (p50) time from case creation — or detection when known — to the first terminal transition (resolved or closed).',
+    help: `Median (p50) time from case creation (or detection when known) to the first terminal transition (resolved or closed). ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
   dwell: {
     label: 'Dwell',
     sub: 'Time to first response',
-    help: 'Median (p50) time from case creation (or detection when known) to the first response by a person (investigating, escalated, on hold, resolved or closed). Automatic closes are not counted. This is time to first response, not time to detect.',
+    help: `Median (p50) time from case creation (or detection when known) to the first response by a person (investigating, escalated, on hold, resolved or closed). Automatic closes are not counted. This is time to first response, not time to detect. ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
 };
 

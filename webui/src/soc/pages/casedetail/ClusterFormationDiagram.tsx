@@ -11,7 +11,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { middleEllipsis } from './caseFacts';
 import { triggerSentenceText } from '@/soc/components/caseActivityText';
-import { DASH, caseLabel, humanizeToken } from '@/lib/format';
+import { DASH, caseLabel, fmtNumber, humanizeToken } from '@/lib/format';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 import { pageHash } from '@/soc/router';
@@ -45,6 +45,11 @@ export type ClusterExplanation = {
   origin_role?: 'alert' | 'event' | 'mixed' | null;
   cluster_id?: string;
   input_count?: number;
+  /**
+   * How many of `input_count` members the case still lists (Round 19): an Event activity case
+   * keeps the newest references and counts every member, so it can list fewer than it counts.
+   */
+  input_listed?: number;
   input_refs?: string[];
   input_refs_truncated?: number;
   source_count?: number;
@@ -170,6 +175,10 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   const noun = data.origin_role === 'event' ? 'event' : data.origin_role === 'mixed' ? 'record' : 'alert';
   const inputs = (data.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(data.input_count || 0));
+  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
+  // when it lists fewer than it counts.
+  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
+  const partlyListed = listed !== null && listed > 0 && listed < inputCount ? listed : null;
   const observed = Math.max(0, Number(correlation.observed_count || 0));
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(data.source_breakdown || {}).filter(([, count]) => count > 0);
@@ -204,7 +213,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
           </p>
         </div>
         <Badge variant="outline" className="font-mono">
-          {inputCount} input{inputCount === 1 ? '' : 's'}
+          {fmtNumber(inputCount)} input{inputCount === 1 ? '' : 's'}
         </Badge>
       </div>
 
@@ -212,7 +221,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
         <NodeCard
           icon={Bell}
           label={`Input ${noun}s`}
-          title={`${inputCount || observed} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
+          title={`${fmtNumber(inputCount || observed)} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
           summary={sources.length ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
           hover={(
             <>
@@ -240,8 +249,13 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
                   {ref}
                 </Badge>
               ))}
-              {inputCount > 3 ? <Badge variant="outline">+{inputCount - 3}</Badge> : null}
+              {inputCount > 3 ? <Badge variant="outline">+{fmtNumber(inputCount - 3)}</Badge> : null}
             </div>
+          ) : null}
+          {partlyListed !== null ? (
+            <p className="mt-2 text-xs text-muted-foreground" data-testid="cluster-inputs-partly-listed">
+              {`The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(inputCount)} ${noun}s; every one is counted.`}
+            </p>
           ) : null}
         </NodeCard>
 
@@ -258,7 +272,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
               <p className="text-sm font-semibold text-foreground">Why these {noun}s clustered</p>
               <dl className="space-y-1.5 border-t border-border pt-2 text-xs">
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Mode</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.mode || 'Unavailable')}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{observed || inputCount} / {threshold || DASH}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{fmtNumber(observed || inputCount)} / {threshold ? fmtNumber(threshold) : DASH}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Window</dt><dd className="font-mono text-foreground">{secondsLabel(Number(correlation.window_seconds || 0))}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Group</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.group_by || 'Unavailable')}</dd></div>
               </dl>

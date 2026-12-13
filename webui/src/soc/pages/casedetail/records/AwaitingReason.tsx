@@ -47,6 +47,8 @@ export interface AwaitingReasonProps {
    * allowlist action.
    */
   ruleIsModule?: boolean;
+  /** The triage read that says so has not answered yet (the allowlist action waits for it). */
+  ruleKindPending?: boolean;
   /** Injectable for tests. */
   load?: (caseId: string, signal?: AbortSignal) => Promise<CaseForwarding>;
 }
@@ -361,6 +363,7 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({
   caseRecord,
   load = getCaseForwarding,
   ruleIsModule = false,
+  ruleKindPending = false,
 }) => {
   const reason = awaitingReasonOf(caseRecord);
   const zone = useViewerZone();
@@ -440,7 +443,7 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({
       </Popover>
       {activity ? (
         <React.Suspense fallback={null}>
-          <EventActivityActions caseRecord={caseRecord} ruleIsModule={ruleIsModule} />
+          <EventActivityActions caseRecord={caseRecord} ruleIsModule={ruleIsModule} ruleKindPending={ruleKindPending} />
         </React.Suspense>
       ) : null}
     </div>

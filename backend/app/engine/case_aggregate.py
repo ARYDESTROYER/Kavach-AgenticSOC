@@ -45,7 +45,9 @@ Honesty
   (``time_windows.align_window``: "by month for the last 12 months" is twelve months,
   the last in progress); ``window_label`` / ``window_from`` report what was measured.
 * ``open_now`` (the window-exempt stock) is its own aggregate over the active statuses
-  (a COUNT push-down where the backend can), so it never widens the windowed scan.
+  (a COUNT push-down where the backend can), so it never widens the windowed scan. A spec
+  with ``open_now_excludes_event_activity`` (Round 19, chat) leaves open Event activity
+  out of it, as Open now and the Case Manager Active scope do; such a spec is folded.
 * Cancel (``cancel.set()``) is honoured between pages and raises
   :class:`AggregationCancelled`; the scan cursor is always released.
 * A refused request (an unknown field, metric, filter value or unit, too many buckets)
@@ -268,6 +270,12 @@ class CaseAggregateSpec:
     # ceilings, the priority matrix). Optional: without it severity bands on the
     # identity ceiling and a priority that was never persisted reads as None.
     prefs: Any = field(default=None, compare=False, hash=False, repr=False)
+    # Round 19 (the integration review leftovers): ``open_now`` leaves open Event
+    # activity out (the ``event_activity`` filter's ``exclude``, applied to the open stock
+    # and to a bucket's open part only, never to the window's own count), as the
+    # Overview's Open now and the Case Manager Active scope count it. The push-downs do
+    # not know it, so a spec that sets it with ``open_now`` is folded.
+    open_now_excludes_event_activity: bool = False
 
 
 @dataclass
@@ -1062,10 +1070,12 @@ class _Facts:
     mttd: float | None = None
 
 
-def _facts(view: _CaseView, metrics: frozenset[str]) -> _Facts:
-    """Everything one case contributes, computed once, only for requested metrics."""
+def _facts(view: _CaseView, metrics: frozenset[str], *, open_excludes_activity: bool = False) -> _Facts:
+    """Everything one case contributes, computed once, only for requested metrics.
+    ``open_excludes_activity``: open Event activity is not open (``open_now``'s Round 19
+    reading for a spec that asks for it)."""
     facts = _Facts()
-    facts.open = 1 if view.active else 0
+    facts.open = 1 if view.active and not (open_excludes_activity and view.event_activity()) else 0
     if "event_activity_open" in metrics:
         facts.activity = 1 if view.event_activity() else 0
     if metrics & {"auto_closed", "human_closed"} and view.terminal and not view.policy_closed:
@@ -1602,6 +1612,8 @@ async def aggregate_cases(
     if cancel is not None and cancel.is_set():
         raise AggregationCancelled("the aggregation was cancelled")
     pushdown = getattr(store, "aggregate", None)
+    if "open_now" in spec.metrics and getattr(spec, "open_now_excludes_event_activity", False):
+        pushdown = None  # the push-downs count the open stock without this reading: fold
     if callable(pushdown):
         try:
             pushed = await pushdown(spec)
@@ -1656,6 +1668,8 @@ async def _open_stock(
         return None
     filters = {k: v for k, v in (spec.filters or {}).items() if k not in ("status", "status_group")}
     filters["status"] = statuses
+    if getattr(spec, "open_now_excludes_event_activity", False):
+        filters.setdefault("event_activity", "exclude")
     from .time_windows import resolve_window
 
     stock_spec = CaseAggregateSpec(
@@ -1748,6 +1762,8 @@ def _raw_projection(spec: CaseAggregateSpec, norm: dict[str, list[str]]) -> tupl
     needed = {"case_id", "created_at", "status"}
     for metric in spec.metrics:
         needed.update(_METRIC_RAW_FIELDS[metric])
+    if "open_now" in spec.metrics and getattr(spec, "open_now_excludes_event_activity", False):
+        needed.update(_RAW_FIELDS_OF["event_activity"])
     for name in tuple(spec.group_by) + tuple(norm):
         wanted = _RAW_FIELDS_OF.get(name)
         if wanted is None:
@@ -1776,6 +1792,7 @@ async def fold_cases(
     zone, _ = zone_for(window.tz)
     metrics = frozenset(spec.metrics)
     want_open = "open_now" in metrics
+    open_excludes_activity = want_open and bool(getattr(spec, "open_now_excludes_event_activity", False))
     norm = normalise_case_filters(spec.filters or {})
     predicate = _compile_case_filters(spec.filters or {}, spec.prefs)
     group_by = tuple(spec.group_by)
@@ -1798,7 +1815,7 @@ async def fold_cases(
             if not inside:  # undatable, bounded window: disclosed, not counted
                 state.missing += 1
                 continue
-            facts = _facts(view, metrics)
+            facts = _facts(view, metrics, open_excludes_activity=open_excludes_activity)
             gkeys = list(product(*(view.values(f) for f in group_by))) if group_by else [()]
             if view.unreadable:
                 state.unreadable += 1

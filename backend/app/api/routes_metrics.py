@@ -411,11 +411,11 @@ async def _load_agent_outcome_inputs(
         logger.warning("agent-improvement noise read soft-failed: %s", exc)
         noise_comparison = {
             "available": False,
-            "reason": "durable alert counters could not be read",
+            "reason": "durable record counters could not be read",
             "window_basis": "complete_utc_days",
             "severity_band_comparison": {
                 "available": False,
-                "reason": "durable alert counters could not be read",
+                "reason": "durable record counters could not be read",
             },
         }
         period_noise_comparisons = {
@@ -444,7 +444,7 @@ async def _load_agent_outcome_inputs(
                 totals["baseline"][f"{key}_total"] = max(0, combined_total - recent_total)
             return {
                 "available": available,
-                "reason": "" if available else "durable alert counters are still warming up",
+                "reason": "" if available else "durable record counters are still warming up",
                 "incomplete": bool(current_noise.get("incomplete"))
                 or bool(combined_noise.get("incomplete")),
                 "window_basis": "complete_utc_days",
@@ -1966,16 +1966,16 @@ def _ingested_total(payload: dict[str, Any]) -> int | None:
 #: as a rate of many per minute, so the rate is not measured.
 _EVENTS_PER_MIN_MIN_SPAN_MINUTES = 5.0
 # The reasons a reader shows beside the rate (plain sentences, no stored value in them).
-_EPM_NOT_AVAILABLE = "The alert counters are not available yet, so the rate is not measured."
-_EPM_NO_START = "The alert counters do not say when they started, so the rate is not measured."
+_EPM_NOT_AVAILABLE = "The record counters are not available yet, so the rate is not measured."
+_EPM_NO_START = "The record counters do not say when they started, so the rate is not measured."
 _EPM_TOO_RECENT = (
-    "The alert counters started recently: the hour they started in is left out, and fewer "
+    "The record counters started recently: the hour they started in is left out, and fewer "
     "than five minutes have been measured since."
 )
 _EPM_TOO_SHORT = "Fewer than five minutes of this window have been measured, so the rate is not measured."
-_EPM_HOURLY_FAILED = "The hourly alert counters could not be read, so the rate is not measured."
+_EPM_HOURLY_FAILED = "The hourly record counters could not be read, so the rate is not measured."
 _EPM_PARTIAL_SPAN = (
-    "The alert counters started inside this window, so the rate covers only the time "
+    "The record counters started inside this window, so the rate covers only the time "
     "since the end of the hour they started in."
 )
 

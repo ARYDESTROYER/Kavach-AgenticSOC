@@ -63,6 +63,7 @@ import { campaignLabel } from '../widgets/executive';
 import { ageFromMillis, connectorState, recentCaseRows } from '../widgets/tables';
 import { budgetLine, exemptSpend } from '../widgets/kpi';
 import {
+  caseBreakdownRequest,
   caseBreakdownRequests,
   caseBreakdownTitle,
   caseTrendTitle,
@@ -644,6 +645,19 @@ describe('breakdowns', () => {
     expect(caseBreakdownRequests({ by: 'source' }, { can: () => true }).map((r) => r.key)).toEqual(['breakdown', 'sourcesHealth']);
     expect(caseBreakdownRequests({ by: 'source' }, { can: (r) => r !== 'sources' }).map((r) => r.key)).toEqual(['breakdown']);
     expect(caseBreakdownRequests({ by: 'severity' }, { can: () => true }).map((r) => r.key)).toEqual(['breakdown']);
+  });
+
+  it('the open stock leaves open Event activity out, as Open now does (Round 19)', () => {
+    // The SOC operations board puts "Open cases by status" beside the strip's Open now: both
+    // count the Case Manager Active scope, so the board never shows two "Open now" figures.
+    expect(caseBreakdownRequest({ by: 'status', population: 'open' })).toEqual({
+      key: 'breakdown',
+      window: 'all',
+      query: { by: 'status', top: 10, status_group: 'open', activity: 'exclude' },
+    });
+    // The window population is every case of the window, Event activity included.
+    expect(caseBreakdownRequest({ by: 'status' })).toEqual({ key: 'breakdown', query: { by: 'status', top: 10 } });
+    expect(caseBreakdownRequest({ by: 'status' }).query).not.toHaveProperty('activity');
   });
 
   it('the exit lists the cases, open ones for the open stock', () => {

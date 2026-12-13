@@ -138,6 +138,13 @@ describe('FactsRail', () => {
     expect(screen.getByTestId('facts-source')).toHaveTextContent('Detection rule');
     expect(screen.getByTestId('facts-entity')).toHaveTextContent('Seen by endpoint on Demo Elastic');
     expect(recordProps.awaitingProps?.ruleIsModule).toBe(false);
+    expect(recordProps.awaitingProps?.ruleKindPending).toBe(false);
+  });
+
+  it('tells the waiting card while the triage read is pending (leftover L4)', () => {
+    renderRail({ ...FULL, rule_ids: ['endpoint'] } as Case, { ruleKind: null, ruleKindPending: true });
+    expect(recordProps.awaitingProps?.ruleKindPending).toBe(true);
+    expect(recordProps.awaitingProps?.ruleIsModule).toBe(false);
   });
 
   it('carries every fact the earlier Overview and header showed', () => {

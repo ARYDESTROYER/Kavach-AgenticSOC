@@ -518,9 +518,94 @@ def test_a_capped_chart_of_text_severities_says_it_shows_at_least_these(box, mon
     alerts = _summary(client)["alerts"]
     assert alerts["status"] == "ok" and alerts["count"] == 40 and alerts["count_relation"] == "eq"
     assert alerts["sources"][0]["exact"] is True
-    assert alerts["reason"] == ("The chart for the source shows at least these alerts: there are too many "
+    # Round 19 leftover L13: a source without feeds declares no role, so its records are
+    # not known to be alerts or events, and the note names them as records.
+    assert alerts["record_kind"] == "records"
+    assert alerts["reason"] == ("The chart for the source shows at least these records: there are too many "
                                 "distinct severity values to count in one read.")
     assert 0 < sum(_series_total(alerts).values()) < 40
+
+def _add_feeds(client: TestClient, sid: str, feeds: list[dict[str, Any]]) -> None:
+    body = {"id": sid, "source_type": "elasticsearch",
+            "config": {"data_view_pattern": ",".join(f["pattern"] for f in feeds), "index_patterns": feeds}}
+    assert client.post("/api/sources", json=body).status_code == 200, body
+
+
+def test_the_count_is_worded_by_what_the_records_are(box) -> None:
+    """Round 19 leftover L13: the rule sheet words a rule's matched records by what they are:
+    alerts when they all come from alert feeds, events when all from event feeds, records
+    when mixed or not known."""
+    client = _client(box)
+    _seed_logs(box, "det-2026.10.26", [_doc(hours_ago=1), _doc(hours_ago=2)])
+    _seed_logs(box, "evt-2026.10.26", [_doc(hours_ago=3)])
+    # A source whose only feed is an alerts feed: alerts.
+    _add_feeds(client, "det", [{"pattern": "det-*", "role": "alerts"}])
+    assert _summary(client, source_id="det")["alerts"]["record_kind"] == "alerts"
+    # A source without feeds (one data view, such as a legacy all-logs-* attachment)
+    # declares no role: its records read as events to the pipeline, but are not known.
+    _add_source(client, "plain", "evt-*")
+    assert _summary(client, source_id="plain")["alerts"]["record_kind"] == "records"
+    # So does a feed without an explicit role (a bare pattern, or a dict without one).
+    _add_feeds(client, "bare", [{"pattern": "evt-*"}])
+    assert _summary(client, source_id="bare")["alerts"]["record_kind"] == "records"
+    # A feed that declares the events role: events.
+    _add_feeds(client, "evt", [{"pattern": "evt-*", "role": "events"}])
+    assert _summary(client, source_id="evt")["alerts"]["record_kind"] == "events"
+    # Mixed feeds, every match read: the records read say what they are.
+    _add_feeds(client, "mix", [{"pattern": "det-*", "role": "alerts"}, {"pattern": "evt-*", "role": "events"}])
+    body = _summary(client, source_id="mix")["alerts"]
+    assert body["count"] == 3 and body["record_kind"] == "records"
+    _add_feeds(client, "mix-evt", [{"pattern": "evt-*", "role": "events"}, {"pattern": "none-*", "role": "alerts"}])
+    assert _summary(client, source_id="mix-evt")["alerts"]["record_kind"] == "events"
+    # Every source together: alerts and events, so records.
+    assert _summary(client)["alerts"]["record_kind"] == "records"
+
+
+def test_a_push_source_is_worded_by_the_role_it_declares(box) -> None:
+    """Round 19 leftover L13: a push source's records are what its ``config.role`` declares;
+    without one they read as events to the pipeline but are not known, so records."""
+    client = _client(box)
+    now = datetime.now(UTC).isoformat()
+    for sid, config in (("wh", {}), ("wh-evt", {"role": "events"}), ("wh-alr", {"role": "alerts"})):
+        body: dict[str, Any] = {"id": sid, "source_type": "webhook", "config": config}
+        assert client.post("/api/sources", json=body).status_code == 200, body
+        assert client.post(f"/api/ingest/{sid}", json=[
+            {"src_ip": "5.5.5.5", "severity": "high", "@timestamp": now, "signature": RULE, "id": f"{sid}-1"},
+        ]).status_code == 200
+    kinds = {sid: _summary(client, source_id=sid)["alerts"]["record_kind"] for sid in ("wh", "wh-evt", "wh-alr")}
+    assert kinds == {"wh": "records", "wh-evt": "events", "wh-alr": "alerts"}
+
+
+def test_mixed_feeds_with_more_matches_than_one_read_say_records(box) -> None:
+    """Mixed feeds whose matches one read cannot hold: the newest 200 are all events, but
+    the rest are not read, so the sheet says records, never a guess."""
+    client = _client(box)
+    _seed_logs(box, "evt-2026.10.26", [_doc(hours_ago=1 + i / 100) for i in range(routes_rule_summary.SAMPLE_PER_SOURCE + 5)])
+    _add_feeds(client, "mix", [{"pattern": "det-*", "role": "alerts"}, {"pattern": "evt-*", "role": "events"}])
+    body = _summary(client, source_id="mix")["alerts"]
+    assert body["count"] == routes_rule_summary.SAMPLE_PER_SOURCE + 5 and body["record_kind"] == "records"
+
+
+def test_record_kind_reads_each_source_by_what_it_can_prove() -> None:
+    plan = routes_rule_summary._Plan("s", "S", "pull", 100.0)
+
+    def fig(count: int, roles: set[str], complete: bool, possible: set[str] | None) -> Any:
+        f = routes_rule_summary._Figures(plan, count=count)
+        f.roles, f.roles_complete, f.possible_roles = roles, complete, possible
+        return f
+
+    kind = routes_rule_summary.record_kind
+    assert kind([fig(3, {"events"}, True, {"alerts", "events"})]) == "events"
+    assert kind([fig(3, {"events"}, False, {"alerts", "events"})]) == "records"
+    assert kind([fig(3, set(), False, {"alerts"})]) == "alerts"
+    assert kind([fig(3, {"alerts"}, False, None)]) == "records"
+    # A record read whose source declares no role is not known, even when every match was read.
+    assert kind([fig(3, {"events", None}, True, {"events"})]) == "records"
+    assert kind([fig(3, {None}, True, None)]) == "records"
+    # A source with nothing counted does not decide; with nothing counted anywhere, its feeds do.
+    assert kind([fig(3, {"alerts"}, True, None), fig(0, set(), True, {"events"})]) == "alerts"
+    assert kind([fig(0, set(), True, {"events"})]) == "events"
+
 
 def test_no_browsable_source_leaves_the_other_sections_working(box) -> None:
     _seed_cases(box, _cases())

@@ -14886,6 +14886,8 @@ export interface components {
             last_seen?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Record Kind */
+            record_kind?: ("alerts" | "events" | "records") | null;
             series?: components["schemas"]["RuleSeveritySeries"] | null;
             /** Sources */
             sources?: components["schemas"]["RuleSummarySource"][];

@@ -163,8 +163,20 @@ _METRIC_LABELS = {
 OPEN_NOW_STOCK_LABEL = "Open now (any creation date)"
 OPEN_NOW_COHORT_LABEL = "Still open (opened in period)"
 OPEN_NOW_NOTE = (
-    "open_now counts every matching case that is open now, whenever it was created: it is "
-    "not limited to the window, so never present it as a share of the window's cases"
+    "open_now counts every matching case that is open now, whenever it was created, open Event "
+    "activity left out as in the Case Manager Active scope: it is not limited to the window, so "
+    "never present it as a share of the window's cases"
+)
+#: Round 19: the open filter (``status_group`` active) counts the Case Manager Active scope.
+ACTIVE_GROUP_NOTE = ("status_group active counts the Case Manager Active scope: open Event activity "
+                     "(open event clusters that no signal sent to an investigation) is left out of "
+                     "every figure")
+#: ... unless ``event_activity_open`` is asked for: that figure is the open Event activity
+#: among the open cases, so the open filter keeps it in and says how to read the scope.
+ACTIVE_GROUP_ACTIVITY_NOTE = (
+    "status_group active counts every open case here, open Event activity included, because "
+    "event_activity_open was asked for: event_activity_open is the open Event activity among them, "
+    "and count minus event_activity_open is the Case Manager Active scope"
 )
 OPEN_NOW_BUCKET_NOTE = "in a bucketed row, open_now is the cases opened in that period that are still open"
 #: A chart draws at most this many points (SPEC P0-5): a finer bucket is coarsened.
@@ -313,12 +325,15 @@ async def run_case_aggregate(
     top_n: int | None = None,
 ) -> Any:
     """One exact aggregate over the case store (raises on a store failure; the
-    caller turns that into an engine-template error)."""
+    caller turns that into an engine-template error). Chat's ``open_now`` is Open now as
+    the Overview and the Case Manager Active scope count it (Round 19): open Event
+    activity is left out of it."""
     from ...engine.case_aggregate import CaseAggregateSpec, aggregate_cases
 
     spec = CaseAggregateSpec(
         window=window.as_resolved(), filters=dict(filters or {}), group_by=tuple(group_by),
         bucket=bucket, metrics=tuple(metrics), top_n=top_n, prefs=ctx.prefs,  # type: ignore[arg-type]
+        open_now_excludes_event_activity="open_now" in metrics,
     )
     return await aggregate_cases(ctx.cases, spec, progress=progress_reporter(ctx))
 
@@ -982,6 +997,10 @@ class CaseStatsTool(ChatTool):
         if isinstance(periods, str):
             return ToolOutcome.failure(periods)
         filters = args.aggregate_filters()
+        if args.status_group == "active" and "event_activity_open" not in metrics:
+            # Round 19: the open filter is the Case Manager Active scope, as Open now is.
+            # Asked for the open Event activity itself, it keeps it in (the note says so).
+            filters["event_activity"] = "exclude"
         coarsened: dict[str, Any] | None = None
         series_result: Any = None
         from ...engine.case_aggregate import AggregateRequestError
@@ -1219,6 +1238,9 @@ def _outcome(
     if "open_now" in metrics:
         observation["open_now_window_exempt"] = True
         observation["open_now_note"] = OPEN_NOW_NOTE + (f"; {OPEN_NOW_BUCKET_NOTE}" if bucket else "")
+    if args.status_group == "active":
+        observation["status_group_note"] = (
+            ACTIVE_GROUP_ACTIVITY_NOTE if "event_activity_open" in metrics else ACTIVE_GROUP_NOTE)
     missing, missing_in_total, missing_note = missing_created_note(result)
     if missing:
         observation["missing_created"] = missing

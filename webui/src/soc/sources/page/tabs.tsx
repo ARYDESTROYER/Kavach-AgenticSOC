@@ -25,6 +25,7 @@ import { LoadingState } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { Panel } from '@/design-system/panel';
 import { useTimeFormat } from '@/soc/appearance';
+import { useDemo } from '@/soc/demo';
 import { EventTable } from '@/soc/components/logs/EventTable';
 import type { EventColumnId } from '@/soc/components/logs/event-columns';
 import { Badge } from '@/ui/badge';
@@ -240,6 +241,13 @@ type EventsRead =
 export const SOURCE_EVENTS_UNLISTED = 'This source cannot list its events.';
 
 /**
+ * What the tab says for a real source while Demo mode is on (Round 19 leftover L10): the
+ * explorer then reads only the Demo sources, so this source is not listed here.
+ */
+export const SOURCE_EVENTS_DEMO_ONLY =
+  "Demo mode is on, and the Demo view reads only the Demo sources, so this source's events are not listed here.";
+
+/**
  * The explorer could not search this source at all: it names no searchable source
  * (`400 logs_query_invalid` with `unknown_source`, for a connector without `browse` or one
  * the explorer does not read here) or no source can be searched (`503 logs_no_sources`).
@@ -274,6 +282,7 @@ export function EventsTab({
   search?: typeof searchLogs;
 }) {
   const name = source.display_name || source.id;
+  const { active: demoActive } = useDemo();
   const query = conditionText('@source', source.id) ?? '';
   // The server-authoritative `can_browse`: a connector without the `browse` capability is
   // never read, so the tab says so instead of showing an error it cannot recover from.
@@ -322,7 +331,8 @@ export function EventsTab({
     <Panel
       title="Newest events, last 24 hours"
       actions={
-        health?.can_browse || source.can_browse ? (
+        // Open in Logs leads to the same refusal while the tab cannot list the events.
+        read.state !== 'unlisted' && (health?.can_browse || source.can_browse) ? (
           <Button type="button" size="sm" variant="outline" onClick={onOpenLogs}>
             <ArrowUpRight className="size-3.5" aria-hidden />
             Open in Logs
@@ -334,7 +344,9 @@ export function EventsTab({
     >
       {read.state === 'unlisted' ? (
         <p className="px-4 py-3 text-sm text-muted-foreground" data-testid="source-events-unlisted">
-          {SOURCE_EVENTS_UNLISTED}
+          {/* The Demo sentence only for a source that could list its events outside Demo
+              mode; one without the browse capability keeps its own, permanent reason. */}
+          {demoActive && !source.demo && listable ? SOURCE_EVENTS_DEMO_ONLY : SOURCE_EVENTS_UNLISTED}
         </p>
       ) : null}
       {source.enabled === false && read.state !== 'unlisted' ? (
