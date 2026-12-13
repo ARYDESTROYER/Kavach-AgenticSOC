@@ -71,6 +71,7 @@ from ..engine.runbook_catalog import CatalogError
 from ..engine.runbook_model import builtin_runbook
 from ..models import (
     RunbookDetail,
+    RunbookReturnToTrialBody,
     RunbookTrialMeta,
     RunbookTrialMetaView,
     RunbookTrialPreview,
@@ -223,8 +224,22 @@ def eligibility_for(state: AppState, record: Any | None, runbook_id: str) -> Any
     working = catalog.working_version(doc) if doc is not None else None
     if working is None:
         return None
+    live = getattr(doc, "live", None)
     return RT.trial_eligibility(working.definition, runbook_id=runbook_id, version=working.version,
-                                origin=getattr(doc, "origin", "operator"), prefs=prefs, state=working.state)
+                                origin=getattr(doc, "origin", "operator"), prefs=prefs, state=working.state,
+                                content_hash=catalog.stored_hash(working),
+                                live_hash=catalog.stored_hash(live) if live is not None else None)
+
+
+def return_eligibility_for(state: AppState, record: Any | None) -> Any:
+    """Round 19: whether the live version of an operator runbook can be moved back to
+    trial (the detail's ``return_to_trial``; the meanwhile choice is checked by the
+    preview and the move itself), or None without a live version."""
+    doc = getattr(record, "runbook", None)
+    if doc is None or getattr(doc, "live", None) is None:
+        return None
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
+    return RT.return_eligibility(doc, prefs=prefs, active_trial=False, meanwhile_hash=None)
 
 
 async def _labels(state: AppState, case_ids: list[str], now: datetime, *,
@@ -287,13 +302,19 @@ def _note_changed(state: AppState) -> None:
 
 
 async def end_trial(state: AppState, runbook_id: str, meta: RunbookTrialMeta, *, reason: str, actor: str,
-                    note: str | None = None) -> None:
+                    note: str | None = None, evidence: dict[str, Any] | None = None) -> None:
     """End ``meta`` with ``reason`` after the governance write that caused it (a publish,
     a send back, a retire). The overlay end is recorded in the trial history, not as a
-    second audit row; best effort, the self-healing read ends it otherwise."""
+    second audit row; best effort, the self-healing read ends it otherwise. Round 19: a
+    publish passes its ``evidence``, so the ended trial keeps its final reading."""
+    ended = RT.ended(meta, reason=reason, by=actor or None, at=iso_now(), note=note)
+    if evidence and evidence.get("reading") and "paired" in evidence:
+        ended = ended.model_copy(update={
+            "last_reading": evidence["reading"], "last_paired": int(evidence.get("paired", 0) or 0),
+            "reading_at": ended.ended_at,
+        })
     try:
-        await state.runbook_trials.end(runbook_id, RT.ended(meta, reason=reason, by=actor or None,
-                                                           at=iso_now(), note=note))
+        await state.runbook_trials.end(runbook_id, ended)
     except Exception as exc:  # noqa: BLE001
         logger.warning("runbook trial end (%s) skipped for %s: %s", reason, runbook_id[:80], exc)
     invalidate_trial_views()
@@ -632,8 +653,11 @@ async def start_trial(
         await _raise(state, viewer, runbook_id, CatalogError(
             409, "runbook_conflict", "This version changed after you reviewed it. Reload it and review it again.",
             revision=record.revision))
+    live = doc.live
     eligibility = RT.trial_eligibility(working.definition, runbook_id=runbook_id, version=working.version,
-                                       origin=doc.origin, prefs=prefs, state=working.state)
+                                       origin=doc.origin, prefs=prefs, state=working.state,
+                                       content_hash=catalog.stored_hash(working),
+                                       live_hash=catalog.stored_hash(live) if live is not None else None)
     if not eligibility.eligible:
         raise _http(422, RT.TRIAL_INELIGIBLE_CODE, eligibility.message, reason=eligibility.reason)
     actor = current_username(request) or ""
@@ -734,7 +758,8 @@ async def stop_trial(
     ended = RT.ended(meta, reason="stopped", by=actor or None, at=iso_now(), note=reason)
     if evidence.get("reading"):
         ended = ended.model_copy(update={"last_reading": evidence["reading"],
-                                         "last_paired": int(evidence.get("paired", 0) or 0)})
+                                         "last_paired": int(evidence.get("paired", 0) or 0),
+                                         "reading_at": ended.ended_at})
 
     async def write() -> Any:
         saved = await state.runbook_trials.end(runbook_id, ended)
@@ -756,6 +781,274 @@ async def stop_trial(
     return await _detail(state, viewer, runbook_id)
 
 
+# --------------------------------------------------------------------------- #
+# Round 19: Move back to trial (D2 to D5, D28)
+# --------------------------------------------------------------------------- #
+RETURN_REASON_REQUIRED = "Give a reason for moving this version back to trial."
+
+
+def _meanwhile_words(restored: int | None) -> str:
+    return (f"version {restored:,} is live meanwhile" if restored is not None
+            else "no version of this runbook is live meanwhile")
+
+
+def _not_started_message(*, reverted: bool, trial: str, number: int, copy: int, restored: int | None) -> str:
+    if reverted:
+        return f"The trial could not start, so nothing changed: version {number:,} is still live. Try again."
+    if trial == "unknown":
+        return (f"The trial store could not be read, so this page cannot tell whether the trial started. "
+                f"Version {copy:,} is in review and version {number:,} is no longer live. Reload this runbook "
+                "to see its state.")
+    live_words = f"version {restored:,} is live" if restored is not None else "no version of this runbook is live"
+    return (f"The trial could not start. Version {copy:,} is in review and version {number:,} is no longer "
+            f"live; {live_words}. Start its trial from this page, or publish it.")
+
+
+async def _published_from_trial(state: AppState, runbook_id: str, number: int) -> str | None:
+    """The newest ended trial of ``runbook_id`` that published version ``number`` (the
+    banner link of a returned trial), or None (also when the store cannot be read)."""
+    try:
+        doc = await state.runbook_trials.load_trial_doc(runbook_id)
+    except Exception:  # noqa: BLE001 - only a link
+        return None
+    for meta in doc.history:
+        if meta.end_reason == "published" and int(meta.version) == int(number):
+            return meta.trial_id
+    return None
+
+
+@router.post("/runbooks/{runbook_id}/return-to-trial", response_model=RunbookDetail)
+async def return_to_trial(
+    runbook_id: str,
+    body: RunbookReturnToTrialBody,
+    request: Request,
+    state: AppState = Depends(get_state),
+    _publish=Depends(_PUBLISH),
+) -> RunbookDetail:
+    """Move the live version back to trial (Round 19, D2 to D5). Its text becomes the
+    next version number, in review and in trial (D28: published text is never edited in
+    place); ``meanwhile`` makes the previous published version live again, or leaves no
+    version of this runbook live. No distinct approver and no fresh sign-in (D3).
+
+    The library is written first, then the trial starts (D4). When the trial cannot
+    start, the trial document is read again: a trial that is current is indexed (the
+    start succeeded) or ended as stopped, and the library change is reverted in the same
+    request (audited); the answer says whether it was reverted and whether the trial
+    started. A refusal before the write writes no audit row."""
+    from ..audit.write import AuditUnavailableError
+    from ..stores.runbook_trials import TrialLimitError, TrialStateError
+    from .routes_runbooks import (
+        _check_document,
+        _demo_guard,
+        _detail,
+        _raise,
+        _reproject_ids,
+        _require_record,
+        _title,
+        _viewer,
+    )
+
+    viewer = await _viewer(state, request)
+    _demo_guard(state)                                                       # 1
+    if builtin_runbook(runbook_id) is not None:                              # 2
+        raise _http(422, RT.TRIAL_INELIGIBLE_CODE, RT.INELIGIBLE_MESSAGES["builtin"], reason="builtin")
+    reason = (body.reason or "").strip()
+    if not reason:                                                           # 3
+        raise _http(422, "runbook_invalid", RETURN_REASON_REQUIRED)
+    record = await _require_record(state, runbook_id)                        # 4
+    if int(body.expected_revision) != record.revision:                       # 5
+        await _raise(state, viewer, runbook_id, CatalogError(
+            409, "runbook_conflict", "Someone else changed this runbook. Reload it to see their changes.",
+            revision=record.revision))
+    doc = record.runbook
+    live = doc.live
+    if live is None or int(live.version) != int(body.version):              # 6
+        raise _http(409, "runbook_state", catalog.RETURN_ONLY_LIVE)
+    if catalog.stored_hash(live) != body.content_hash:                       # 7
+        await _raise(state, viewer, runbook_id, CatalogError(
+            409, "runbook_conflict", "This version changed after you reviewed it. Reload it and review it again.",
+            revision=record.revision))
+    if catalog.working_version(doc) is not None:                             # 8
+        raise _http(409, "runbook_state", catalog.RETURN_HAS_WORKING)
+    if await active_trial_for(state, runbook_id, record) is not None:        # 9
+        raise _http(409, RT.TRIAL_STATE_CODE, "This runbook already has a trial running.")
+    restored = None
+    if body.meanwhile == "previous":
+        restored = catalog.previous_published(doc, int(live.version))
+        if restored is None:                                                 # 10
+            raise _http(409, "runbook_state", catalog.RETURN_NO_PREVIOUS)
+        if catalog.publishable_issues(restored.definition, origin=doc.origin, version=restored.version):
+            err = catalog.previous_invalid(restored)                         # 11
+            raise HTTPException(status_code=err.status, detail=err.detail())
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
+    eligibility = RT.return_eligibility(                                     # 12
+        doc, prefs=prefs, active_trial=False,
+        meanwhile_hash=catalog.stored_hash(restored) if restored is not None else None,
+    )
+    if not eligibility.eligible:
+        raise _http(422, RT.TRIAL_INELIGIBLE_CODE, eligibility.message, reason=eligibility.reason)
+    config = prefs.runbooks.trial
+    try:
+        running = len(await state.runbook_trials.active_trials())
+    except Exception as exc:  # noqa: BLE001                                 # 14
+        raise _http(503, "runbook_trial_unavailable", "The trial store could not be read right now.") from exc
+    if running >= int(config.max_active_trials):                             # 13
+        raise _http(409, RT.TRIAL_LIMIT_CODE,
+                    f"{running:,} trials are already running, the most Settings allows. Stop one first.")
+
+    actor = current_username(request) or ""
+    now = iso_now()
+    number = int(live.version)
+    copy_number = int(doc.next_version_number())
+    restored_number = int(restored.version) if restored is not None else None
+    meanwhile = body.meanwhile
+
+    def apply(d: Any) -> Any:
+        return catalog.t_return_to_trial(d, number, meanwhile=meanwhile, reason=reason, actor=actor, now=now)
+
+    try:
+        planned = apply(doc.model_copy(deep=True))
+    except CatalogError as err:
+        await _raise(state, viewer, runbook_id, err)
+        raise AssertionError("unreachable") from err  # pragma: no cover
+    _check_document(planned)
+    settings = RT.settings_snapshot(config, target_pairs=body.target_pairs, min_days=body.min_days)
+    published_from = await _published_from_trial(state, runbook_id, number)
+    meta = RunbookTrialMeta(
+        trial_id=RT.new_trial_id(), runbook_id=runbook_id, version=copy_number,
+        content_hash=catalog.stored_hash(live), started_at=now, started_by=actor, settings=settings,
+        origin="returned", returned_from_version=number, meanwhile=meanwhile,
+        restored_version=restored_number, published_from_trial=published_from,
+    )
+    reproject = _reproject_ids(doc)
+
+    def spawn_reprojection() -> None:
+        try:
+            state.spawn_mutation_task(catalog.reproject(getattr(state, "rag", None), set(reproject)),
+                                      name=f"runbook-reproject-{runbook_id[:40]}")
+        except Exception as exc:  # noqa: BLE001 - the change is saved; retrieval catches up
+            logger.warning("runbook reprojection not started for %s: %s", runbook_id[:80], exc)
+
+    async def revert(revision: int, cause: str, trial_ended: bool) -> bool:
+        """The compensation (D4), audited; True when the library change was undone."""
+        def undo(d: Any) -> Any:
+            return catalog.t_undo_return_to_trial(d, copied=copy_number, number=number,
+                                                  restored=restored_number, actor=actor, now=iso_now())
+
+        try:
+            inverse = catalog.state_changes(planned, undo(planned.model_copy(deep=True)))
+        except CatalogError:
+            inverse = []
+        try:
+            await audited_write(
+                state, sink="control", action="runbook.return_to_trial_reverted",
+                failure="runbook.return_to_trial_revert_failed",
+                target=_target(runbook_id, _title(planned)), expected_revision=revision,
+                changes=inverse,
+                write=lambda: state.runbook_library.update(runbook_id, undo, expected_revision=revision),
+                action_type=ActionType.RUNBOOK, actor=actor, actor_type="human", surface=_SURFACE,
+                context=audit_context(request),
+                result_summary=(f"The trial of version {copy_number:,} could not start, so version "
+                                f"{number:,} is live again."),
+                tool_input={
+                    "runbook_id": runbook_id, "trial_id": meta.trial_id, "version": copy_number,
+                    "copied_from": number, "restored_version": restored_number, "cause": cause,
+                    "trial_ended": trial_ended,
+                },
+            )
+        except AuditUnavailableError:
+            return False
+        except Exception as exc:  # noqa: BLE001 - a failed revert is reported, never raised as it
+            logger.warning("runbook move back to trial not reverted for %s: %s", runbook_id[:80], exc)
+            return False
+        return True
+
+    async def write() -> Any:
+        # (a) the library first (D4).
+        try:
+            updated = await state.runbook_library.update(runbook_id, apply, expected_revision=record.revision)
+        except Exception as exc:  # noqa: BLE001 - mapped to its HTTP answer (409 runbook_conflict)
+            await _raise(state, viewer, runbook_id, exc)
+            raise AssertionError("unreachable") from exc  # pragma: no cover
+        # (b) then the trial.
+        try:
+            await state.runbook_trials.start(meta, max_active=int(config.max_active_trials))
+            return updated
+        except TrialLimitError:
+            cause = "trial_limit"
+        except TrialStateError:
+            cause = "trial_state"
+        except Exception:  # noqa: BLE001 - the store: decided by the re-read below
+            cause = "trial_store"
+        # (c) the start raised: read the trial document again before deciding, because
+        # either of its writes can fail after it landed.
+        reread_ok, end_failed, trial_ended = True, False, False
+        try:
+            current = (await state.runbook_trials.load_trial_doc(runbook_id)).current
+        except Exception:  # noqa: BLE001
+            reread_ok, current = False, None
+        if reread_ok and current is not None and current.trial_id == meta.trial_id:
+            try:
+                if await state.runbook_trials.ensure_indexed(runbook_id, meta.trial_id):
+                    return updated  # the start succeeded after all
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("runbook trial not indexed for %s: %s", runbook_id[:80], exc)
+            try:
+                saved = await state.runbook_trials.end(runbook_id, RT.ended(
+                    current, reason="stopped", by=actor or None, at=iso_now(), note=RT.TRIAL_NOT_INDEXED_NOTE))
+                trial_ended = saved is not None
+            except Exception as exc:  # noqa: BLE001
+                # Only the trial document's write matters (the entry is not indexed):
+                # read it again to tell whether that write landed before the error.
+                logger.warning("runbook trial not ended for %s: %s", runbook_id[:80], exc)
+                try:
+                    after_end = (await state.runbook_trials.load_trial_doc(runbook_id)).current
+                    trial_ended = after_end is None or after_end.trial_id != meta.trial_id
+                    end_failed = not trial_ended
+                except Exception:  # noqa: BLE001
+                    end_failed = True
+        reverted = await revert(updated.revision, cause, trial_ended)
+        trial = "unknown" if (not reverted and (not reread_ok or end_failed)) else "not_started"
+        invalidate_trial_views()
+        _note_changed(state)
+        spawn_reprojection()
+        status, code = {
+            "trial_limit": (409, RT.TRIAL_LIMIT_CODE),
+            "trial_state": (409, RT.TRIAL_STATE_CODE),
+        }.get(cause, (503, RT.TRIAL_NOT_STARTED_CODE))
+        raise _http(status, code, _not_started_message(
+            reverted=reverted, trial=trial, number=number, copy=copy_number, restored=restored_number,
+        ), reverted=reverted, trial=trial, cause=cause, trial_ended=trial_ended)
+
+    async def after(_result: Any) -> None:
+        spawn_reprojection()
+
+    live_after = planned.live
+    changes = catalog.state_changes(doc, planned) + [c for c in [
+        catalog.audit_change("live content_hash", catalog.stored_hash(live),
+                             catalog.stored_hash(live_after) if live_after is not None else None),
+        catalog.audit_change("withdrawn_reason", None, reason),
+    ] if c]
+    await audited_write(
+        state, sink="control", action="runbook.returned_to_trial", failure="runbook.return_to_trial_failed",
+        target=_target(runbook_id, _title(planned)), expected_revision=record.revision,
+        changes=changes, write=write, action_type=ActionType.RUNBOOK, actor=actor, actor_type="human",
+        surface=_SURFACE, context=audit_context(request),
+        result_summary=(f"Moved version {number:,} back to trial as version {copy_number:,}; "
+                        f"{_meanwhile_words(restored_number)}."),
+        tool_input={
+            "runbook_id": runbook_id, "trial_id": meta.trial_id, "version": copy_number,
+            "copied_from": number, "content_hash": meta.content_hash, "meanwhile": meanwhile,
+            "restored_version": restored_number, "reason": reason,
+            "settings": settings.model_dump(mode="json"), "published_from_trial": published_from,
+        },
+        after_write=after,
+    )
+    invalidate_trial_views()
+    _note_changed(state)
+    return await _detail(state, viewer, runbook_id)
+
+
 def _target(runbook_id: str, label: str = "") -> Any:
     from .routes_runbooks import _target as target
 
@@ -765,5 +1058,5 @@ def _target(runbook_id: str, label: str = "") -> Any:
 __all__ = [
     "PREVIEW_DAYS", "RECORDS_PAGE_SIZE", "TRIAL_RETIRE_CODE", "VIEW_CACHE_SECONDS",
     "active_trial_for", "build_view", "eligibility_for", "end_trial", "invalidate_trial_views",
-    "router", "trial_evidence", "trial_summaries",
+    "return_eligibility_for", "return_to_trial", "router", "trial_evidence", "trial_summaries",
 ]

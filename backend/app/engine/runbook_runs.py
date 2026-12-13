@@ -1397,6 +1397,16 @@ def redact_run(run: RunbookRun, allows: Callable[[str, str], bool]) -> RunbookRu
     return run.model_copy(update={"steps": steps}) if changed else run
 
 
+def _same_text(live: Any, snapshot: Any) -> bool:
+    """Whether two definitions are the same text (their canonical content hashes)."""
+    from .runbook_model import content_hash, normalise_definition
+
+    try:
+        return content_hash(normalise_definition(live)) == content_hash(normalise_definition(snapshot))
+    except Exception:  # noqa: BLE001 - a run whose snapshot cannot be read is offered as before
+        return False
+
+
 async def case_runbooks_view(state: Any, case: Any, allows: Callable[[str, str], bool]) -> dict[str, Any]:
     """The ``CaseRunbooks`` payload for one viewer."""
     stack = _bind_stack(state)
@@ -1413,7 +1423,9 @@ async def case_runbooks_view(state: Any, case: Any, allows: Callable[[str, str],
         if catalog is not None:
             for run in case_runs.runs:
                 live = catalog.published(run.runbook_id)
-                if live is not None and live.version > run.version:
+                # Round 19 (D28): a version moved back to trial and published again
+                # carries the same text under a higher number; it is never offered.
+                if live is not None and live.version > run.version and not _same_text(live.definition, run.snapshot):
                     newer[run.run_id] = live.version
     tasks: list[Any] = []
     task_store = getattr(state, "case_tasks", None)

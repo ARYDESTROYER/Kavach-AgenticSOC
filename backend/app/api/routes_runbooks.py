@@ -535,6 +535,8 @@ async def _detail(state: AppState, viewer: _Viewer, runbook_id: str,
             # E3: whether the working version can start a trial, and why not, so the
             # Console explains a refusal before the click.
             out.trial_eligibility = trials.eligibility_for(state, record, runbook_id)
+            # Round 19: whether the live version can be moved back to trial, and why not.
+            out.return_to_trial = trials.return_eligibility_for(state, record)
     if item is not None and viewer.can_publish:
         out.trial_eligibility = trials.eligibility_for(state, None, runbook_id)
     # Round 17: the limit in force, so every reader's meter and flag use it.
@@ -1209,6 +1211,14 @@ async def discard_runbook_draft(
         raise _http(err) from err
     changes = catalog.state_changes(record.runbook, remaining)
     summary = f"Discarded the draft of version {removed.version:,}."
+    # Round 19: discarding a Move back to trial copy with no version live retires the
+    # withdrawn version, so the runbook stays listed and can be restored.
+    retired_version = catalog.discard_retired_version(record.runbook, remaining)
+    retired_input: dict[str, Any] = {}
+    if retired_version is not None:
+        summary += (f" The withdrawn version v{retired_version} is now retired, so the runbook can be "
+                    "restored.")
+        retired_input = {"retired_version": retired_version}
 
     if remaining is None:
         await _audited(
@@ -1230,7 +1240,7 @@ async def discard_runbook_draft(
         state, request, viewer, runbook_id=runbook_id, label=removed.definition.title,
         action="runbook.draft_discarded", expected_revision=record.revision, changes=changes,
         write=lambda: state.runbook_library.update(runbook_id, change, expected_revision=record.revision),
-        result_summary=summary, tool_input={"version": removed.version, "removed": False},
+        result_summary=summary, tool_input={"version": removed.version, "removed": False, **retired_input},
     )
     return RunbookDiscardResult(id=runbook_id, removed=False,
                                 detail=await _detail(state, viewer, runbook_id, updated))
@@ -1375,7 +1385,9 @@ async def publish_runbook(
         },
         reproject=True,
         after=(
-            (lambda: trials.end_trial(state, runbook_id, trial, reason="published", actor=actor, note=override))
+            # Round 19: the ended trial keeps its final reading (the evidence read above).
+            (lambda: trials.end_trial(state, runbook_id, trial, reason="published", actor=actor, note=override,
+                                      evidence=evidence))
             if trial is not None else None
         ),
     )
