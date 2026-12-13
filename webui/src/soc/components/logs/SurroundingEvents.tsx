@@ -4,7 +4,8 @@
  * events, the event itself marked "This event" and kept in view, and the later ones, read
  * through `GET /api/logs/explore/context` (which writes the coalesced `logs.event_viewed`
  * row). "Show 5 earlier" and "Show 5 later" grow each side (then 25 at a time, up to 100).
- * Every value is untrusted source data (#9): text nodes only.
+ * A day row names the first rows' day and each day after it, so rows that cross midnight
+ * never read as one day. Every value is untrusted source data (#9): text nodes only.
  */
 import * as React from 'react';
 import { ArrowLeft } from 'lucide-react';
@@ -148,7 +149,7 @@ export function SurroundingEvents({ anchor, anchorRow, onBack, onOpenEvent, load
             columns={COLUMNS}
             caption="Surrounding events"
             openIndex={anchorIndex}
-            dayGroups={false}
+            leadingDay
             onOpenEvent={(row, index) => {
               if (index === anchorIndex) return;
               onOpenEvent?.({ source_id: row.source_id, id: row.id, index: row.index ?? null }, row);

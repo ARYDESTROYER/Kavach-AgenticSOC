@@ -82,6 +82,29 @@ describe('SurroundingEvents', () => {
     expect(onOpenEvent).toHaveBeenCalledWith({ source_id: 'demo-elastic', id: 'b2', index: null }, expect.objectContaining({ id: 'b2' }));
   });
 
+  it('names the day of the first rows and of each day after it, so rows across midnight read as two days', async () => {
+    // Noon UTC keeps each row on its own day in any test zone.
+    const noon = (id: string, day: string, sec: number) =>
+      at(id, sec, { ts: `${day}T12:00:${String(sec).padStart(2, '0')}Z`, ts_ms: Date.parse(`${day}T12:00:${String(sec).padStart(2, '0')}Z`) });
+    const anchor = noon('anchor', '2026-12-13', 30);
+    const load = vi.fn(async () => result({ anchor, before: [noon('b1', '2026-12-12', 10)], after: [noon('a1', '2026-12-13', 40)] }));
+    render(
+      <TooltipProvider>
+        <SurroundingEvents anchor={{ source_id: 'demo-elastic', id: 'anchor' }} anchorRow={anchor} onBack={vi.fn()} onOpenEvent={vi.fn()} load={load} />
+      </TooltipProvider>,
+    );
+    await screen.findAllByTestId('event-row');
+    const days = Array.from(document.querySelectorAll('tr[data-day-row]')).map((tr) => tr.textContent);
+    expect(days).toEqual(['12 Dec 2026', '13 Dec 2026']);
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:10 on 12 Dec 2026 / })).toBeInTheDocument();
+  });
+
+  it('names the one day when every row is on it', async () => {
+    show();
+    await screen.findAllByTestId('event-row');
+    expect(document.querySelectorAll('tr[data-day-row]')).toHaveLength(1);
+  });
+
   it('grows by 5, then 25, to at most 100', () => {
     expect(nextSideCount(10)).toBe(15);
     expect(nextSideCount(15)).toBe(40);
