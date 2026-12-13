@@ -225,6 +225,21 @@ describe('the page', () => {
     expect(screen.queryByTestId('team-clamped')).toBeNull();
   });
 
+  it('lists the ranges as plain words in two columns, never the date math (UIX-R-8)', async () => {
+    renderPage();
+    await screen.findByTestId('team-kpis');
+    fireEvent.click(screen.getByRole('button', { name: /time range$/ }));
+    const quick = await screen.findByRole('group', { name: 'Quick ranges' });
+    const calendar = screen.getByRole('group', { name: 'Calendar ranges' });
+    expect(within(quick).getAllByRole('button').map((b) => b.textContent)).toEqual(['Last 7 days', 'Last 30 days']);
+    expect(within(calendar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Yesterday']);
+    const menu = screen.getByRole('dialog', { name: 'Time range' });
+    expect(menu.textContent).not.toMatch(/now[-/]/);
+    // A calendar pick still sends the server's day token.
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Yesterday' }));
+    await waitFor(() => expect(h.activity).toHaveBeenLastCalledWith('yesterday', expect.anything()));
+  });
+
   it('refuses a start after the end in the form', async () => {
     renderPage();
     await screen.findByTestId('team-kpis');

@@ -95,6 +95,14 @@ export const TEAM_RANGES: readonly (TimeRange & { token: string; preset: TeamPre
   { from: 'now-30d', to: 'now', label: 'Last 30 days', token: 'now-30d', preset: '30d' },
 ];
 
+/**
+ * The picker's two columns (Round 19 UIX review, UIX-R-8): the rolling ranges as Quick
+ * ranges and the server's day tokens (Today, Yesterday) as Calendar ranges, as on the
+ * Audit log. A two-column menu lists the plain words only, never the date math.
+ */
+export const TEAM_QUICK_RANGES: readonly TimeRange[] = TEAM_RANGES.filter((r) => !r.from.includes('/'));
+export const TEAM_CALENDAR_RANGES: readonly TimeRange[] = TEAM_RANGES.filter((r) => r.from.includes('/'));
+
 /** A `YYYY-MM-DD` date moved by whole days. */
 function shiftDate(date: string, days: number): string {
   return new Date(dayMs(date) + days * 86_400_000).toISOString().slice(0, 10);

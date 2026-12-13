@@ -61,8 +61,9 @@ import {
   CHART_WORDS,
   DEFAULT_TEAM_RANGE,
   OTHER_KINDS_TEXT,
+  TEAM_CALENDAR_RANGES,
   TEAM_CLAMP_WARNING,
-  TEAM_RANGES,
+  TEAM_QUICK_RANGES,
   PERSON_KIND_WORDS,
   fmtSeconds,
   otherCount,
@@ -377,7 +378,8 @@ function TeamView() {
         <>
           <TimeRangePicker
             chrome="command"
-            presets={TEAM_RANGES}
+            presets={TEAM_QUICK_RANGES}
+            calendar={TEAM_CALENDAR_RANGES}
             custom="days"
             value={pickerValue}
             onChange={onPick}
