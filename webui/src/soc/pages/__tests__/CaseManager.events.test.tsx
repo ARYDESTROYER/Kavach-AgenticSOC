@@ -258,7 +258,12 @@ describe('the Event activity scope', () => {
     const rows = await screen.findAllByTestId('case-queue-row');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Event cluster 1');
-    expect(within(rows[0]).getByTestId('case-queue-status-words')).toHaveTextContent('Event activity · 312 events');
+    const words = within(rows[0]).getByTestId('case-queue-status-words');
+    expect(words).toHaveTextContent('Event activity · 312 events');
+    expect(words).toHaveAttribute('title', 'Event activity · 312 events');
+    // The count always shows; the word joins it from a 26rem queue.
+    expect(within(words).getByText('312 events').className).not.toMatch(/\bhidden\b/);
+    expect(within(words).getByText('Event activity')).toHaveClass('hidden', '@[26rem]/queue:inline');
     expect(within(rows[0]).getByTestId('case-queue-event-activity-glyph')).toBeInTheDocument();
     expect(within(rows[0]).getByRole('button', { name: /Event activity, 312 events/ })).toBeInTheDocument();
     expect(screen.queryByText('Suspicious sign-in')).not.toBeInTheDocument();

@@ -5,8 +5,9 @@
  * the noise counters' routing counts (`GET /api/metrics/noise-reduction`, `routing_by_day`,
  * read by the lazy wrapper):
  * a stacked bar of event clusters sent to an investigation, by the signal that sent each
- * (its highest-ranked one), a line of new Event activity, and the clusters the events share
- * or the per-poll cap held. Every count is one per routing decision, never one per
+ * (its highest-ranked one), then a line of new Event activity on its own scale below it (the
+ * two share the day axis and the tooltip; one scale would flatten the bars, since most event
+ * clusters become activity), and the clusters the events share or the per-poll cap held. Every count is one per routing decision, never one per
  * re-evaluation. Each figure has an Explain.
  *
  * Lazy (loaded through `EventRoutingPanel.lazy.tsx` by the Metrics page); the chart reuses
@@ -162,8 +163,8 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
         <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4" data-testid="event-routing-figures">
             {FIGURES.map(({ key, label }) => (
-              <div key={key} className="min-w-0" data-routing-figure={key}>
-                <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+              <div key={key} className="flex min-w-0 flex-col" data-routing-figure={key}>
+                <dt className="flex-1 break-words text-xs text-muted-foreground">{label}</dt>
                 <dd className="text-lg font-semibold tabular-nums text-foreground">
                   <ExplainTrigger explanation={explainRoutingFigure({ key, value: values[key], days: totals.days })}>
                     <span>{fmtNumber(values[key])}</span>
@@ -174,38 +175,32 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
           </dl>
           <div
             role="img"
-            aria-label={`Event clusters sent to an investigation per UTC day, by signal, with new event activity: ${fmtNumber(totals.forwarded)} sent on a signal and ${fmtNumber(totals.noSignal)} new event activity in the window.`}
-            className="h-56"
+            aria-label={`Event clusters sent to an investigation per UTC day, by signal: ${fmtNumber(totals.forwarded)} in the window.`}
             data-testid="event-routing-chart"
           >
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid vertical={false} stroke={token('border')} strokeDasharray="3 3" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: token('muted-foreground') }} tickLine={false} axisLine={false} />
-                <YAxis allowDecimals={false} width={36} tick={{ fontSize: 11, fill: token('muted-foreground') }} tickLine={false} axisLine={false} />
-                <Tooltip content={<RoutingTooltip />} cursor={{ fill: token('muted'), opacity: 0.4 }} />
-                {series.map(({ key, label }) => (
-                  <Bar
-                    key={key}
-                    dataKey={key}
-                    name={label}
-                    stackId="sent"
-                    fill={key === 'volume' ? token('muted-foreground') : categorical(ROUTING_SERIES.findIndex((s) => s.key === key))}
-                    isAnimationActive={false}
-                  />
-                ))}
-                <Line
-                  dataKey="no_signal"
-                  name="New event activity"
-                  type="monotone"
-                  stroke={token('foreground')}
-                  strokeWidth={1.5}
-                  strokeDasharray="4 3"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
+            <p aria-hidden className="mb-1 text-xs font-medium text-muted-foreground">
+              Sent to an investigation, by signal
+            </p>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={rows} syncId="event-routing" margin={{ top: 4, right: 8, bottom: 8, left: 0 }}>
+                  <CartesianGrid vertical={false} stroke={token('border')} strokeDasharray="3 3" />
+                  <XAxis dataKey="label" hide />
+                  <YAxis allowDecimals={false} width={36} interval={0} tick={{ fontSize: 11, fill: token('muted-foreground') }} tickLine={false} axisLine={false} />
+                  <Tooltip content={<RoutingTooltip />} cursor={{ fill: token('muted'), opacity: 0.4 }} />
+                  {series.map(({ key, label }) => (
+                    <Bar
+                      key={key}
+                      dataKey={key}
+                      name={label}
+                      stackId="sent"
+                      fill={key === 'volume' ? token('muted-foreground') : categorical(ROUTING_SERIES.findIndex((s) => s.key === key))}
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Chart key">
             {series.map(({ key, label }) => (
@@ -218,11 +213,36 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
                 {label}
               </li>
             ))}
-            <li className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="inline-block h-0 w-3 border-t-2 border-dashed border-foreground" />
-              New event activity
-            </li>
           </ul>
+          <div
+            role="img"
+            aria-label={`New event activity per UTC day: ${fmtNumber(totals.noSignal)} in the window.`}
+            data-testid="event-routing-activity-chart"
+          >
+            <p aria-hidden className="mb-1 text-xs font-medium text-muted-foreground">
+              New event activity, on its own scale
+            </p>
+            <div className="h-28">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={rows} syncId="event-routing" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+                  <CartesianGrid vertical={false} stroke={token('border')} strokeDasharray="3 3" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: token('muted-foreground') }} tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} width={36} tickCount={3} tick={{ fontSize: 11, fill: token('muted-foreground') }} tickLine={false} axisLine={false} />
+                  <Tooltip content={<RoutingTooltip />} cursor={{ stroke: token('border') }} />
+                  <Line
+                    dataKey="no_signal"
+                    name="New event activity"
+                    type="monotone"
+                    stroke={token('foreground')}
+                    strokeWidth={1.5}
+                    strokeDasharray="4 3"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
           <table className="sr-only">
             <caption>Event routing per UTC day</caption>
             <thead>

@@ -83,6 +83,10 @@ describe('the events share sentence, by state', () => {
     expect(nextUtcMidnight(NOW)).toBe(Date.UTC(2026, 11, 13));
     expect(dailyResetText('utc', NOW)).toBe('00:00 UTC');
     expect(dailyResetText('local', NOW)).toMatch(/^\d\d:\d\d UTC[+-]?[\d:]* ?(\(00:00 UTC\))?$/);
+    // A local zone at offset 0 reads one time, never "00:00 UTC+0 (00:00 UTC)".
+    if (new Date(nextUtcMidnight(NOW)).getTimezoneOffset() === 0) {
+      expect(dailyResetText('local', NOW)).toBe('00:00 UTC+0');
+    }
     expect(sharePercent(0.65)).toBe('65%');
     expect(sharePct(undefined)).toBe(60);
   });

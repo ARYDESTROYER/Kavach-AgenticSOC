@@ -210,6 +210,7 @@ import {
   EventActivityScopeLabel,
   EventShareConfirmLine,
   eventActivityRowName,
+  eventActivityRowCount,
   eventActivityRowWords,
 } from './casedetail/queue-events';
 import { blockingDialogOpen } from './casedetail/caseSheet';
@@ -578,6 +579,7 @@ const QueueRow: React.FC<{
           ? statusWords(item.status)
           : 'Unknown status';
   const statusName = eventState === 'event_activity' ? eventActivityRowName(memberTotal) : statusText;
+  const eventCount = eventState === 'event_activity' ? eventActivityRowCount(memberTotal) : null;
   // A case-scoped chat answer being written, unread, waiting or failed (SPEC D13).
   const chat = useCaseChatActivity(item.case_id);
   // The AI investigation running or queued on this case, if any (Round 16, A1).
@@ -624,7 +626,15 @@ const QueueRow: React.FC<{
           <StatusGlyph className="size-3 shrink-0 text-muted-foreground" aria-hidden />
         ) : null)}
       {/* A cut word keeps its whole value on hover, as the title and case number do. */}
-      {item.status || eventState ? (
+      {eventCount && !run ? (
+        // Event activity: the glyph and the event count always show; the word joins them
+        // once the queue is 26rem wide (the accessible name and the title keep it).
+        <span data-testid="case-queue-status-words" className="inline-flex min-w-0" title={statusText}>
+          <span className="hidden truncate @[26rem]/queue:inline">Event activity</span>
+          <span className="hidden shrink-0 whitespace-pre @[26rem]/queue:inline">{' · '}</span>
+          <span className="shrink-0 whitespace-nowrap tabular-nums">{eventCount}</span>
+        </span>
+      ) : item.status || eventState ? (
         <span data-testid="case-queue-status-words" className={cn('truncate', run && RUN_MARK_WORDS)} title={statusText}>
           {statusText}
         </span>
@@ -2877,6 +2887,8 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                       <SegmentedControl<QueueScope>
                         aria-label="Case queue scope"
                         size="sm"
+                        // Five scopes fit a narrow queue with slimmer segments (EVR, SPEC 5.2).
+                        className={offerEvents ? '[&>*]:px-1.5 @[22rem]/queue:[&>*]:px-2 @[26rem]/queue:[&>*]:px-2.5' : undefined}
                         value={scope}
                         onValueChange={changeScope}
                         options={[

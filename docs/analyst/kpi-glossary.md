@@ -300,7 +300,8 @@ the lane and the "from event feeds" figure start from the upgrade.
 
 On **Analytics → Metrics**, the **Operational** tab's **Event routing** panel shows, for each UTC day of the window, the event
 clusters sent to an investigation stacked by the signal that sent each (its highest-ranked
-one), a line of new Event activity, and the clusters held by the events share of the AI
+one), under it a line of new Event activity on its own scale (most event clusters become
+activity, so one scale would flatten the bars), and the clusters held by the events share of the AI
 budget or by the per-poll cap. Each count is one routing decision; a re-evaluation of the
 same cluster is never counted twice. See [Event routing](../automation/index.md#event-routing).
 

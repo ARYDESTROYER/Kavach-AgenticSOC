@@ -87,11 +87,13 @@ in **Settings → Advanced → Event routing**; see
   event clusters · 50 loaded", explains its count when you point at it. A cluster a signal
   sent that waits for budget room or a free investigation slot stays in Active and reads
   **Waiting for budget room** or **Waiting for a free slot**.
-- **The rows.** Each row reads **Event activity · 312 events**. The scope sorts by **Most
+- **The rows.** Each row reads **Event activity · 312 events**; in a narrow queue the dashed
+  circle and **312 events** stay and the words give way. The scope sorts by **Most
   events** by default, or **Latest**. A row that gains events updates in place and does
   not move; the order refreshes on **N new cases · Show**, Refresh or a sort change.
-- **Open one.** The case says "No signal sent these events to an investigation", and **Why
-  is this waiting?** shows the decision **At the time** it was made, then the six signals
+- **Open one.** The Summary says "Event activity: no signal sent these events to an
+  investigation", and the case facts (`]`) hold the waiting card: **Why is this waiting?**
+  shows the decision **At the time** it was made, then the six signals
   **With today's settings**. Under it, three tools tune clusters like it, one case and one
   rule at a time: **Suppress similar** drafts a pending suppression proposal for Approvals,
   **Send this rule's event clusters to an investigation** puts the case's rule on the

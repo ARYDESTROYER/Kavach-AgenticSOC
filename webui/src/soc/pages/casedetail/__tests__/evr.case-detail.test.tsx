@@ -90,6 +90,10 @@ describe('No SLA for Event activity', () => {
     const cell = screen.getByTestId('summary-sla');
     expect(cell).toHaveAttribute('data-sla-state', 'not_tracked');
     expect(screen.getByTestId('summary-sla-headline')).toHaveTextContent('No SLA: event activity');
+    // The verdict cell says why there is no verdict, and where the case facts explain it.
+    expect(screen.getByTestId('summary-gate-caption')).toHaveTextContent(
+      'Event activity: no signal sent these events to an investigation.',
+    );
   });
 
   it('leaves an ordinary case without a reading as before', () => {

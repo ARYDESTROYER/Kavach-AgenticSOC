@@ -37,7 +37,7 @@ import { RiskExplain } from '../explain/RiskExplain';
 import type { FpPolicy } from '../shared';
 import { caseRiskFactors } from '../SignalProfile';
 import { NO_SLA_EVENT_ACTIVITY } from '../triageReads';
-import { isEventActivity } from '@/lib/case-members';
+import { EVENT_ACTIVITY_VERDICT_LINE, isEventActivity } from '@/lib/case-members';
 import { explainNoSla } from '@/lib/explain/events-routing';
 import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
 import { aiRunLine } from './AiSummaryModule';
@@ -223,7 +223,7 @@ function VerdictInstrument({
         </>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground" data-testid="summary-gate-caption">
-          {runLine ?? 'The AI has not assessed this case yet.'}
+          {runLine ?? (isEventActivity(c) ? EVENT_ACTIVITY_VERDICT_LINE : 'The AI has not assessed this case yet.')}
         </p>
       )}
       <div

@@ -67,6 +67,12 @@ export function eventActivityRowWords(memberTotal: number): string {
   return `Event activity · ${memberTotal.toLocaleString('en-US')} event${memberTotal === 1 ? '' : 's'}`;
 }
 
+/** The count part of the row words ("312 events"), or null without a count. */
+export function eventActivityRowCount(memberTotal: number): string | null {
+  if (memberTotal <= 0) return null;
+  return `${memberTotal.toLocaleString('en-US')} event${memberTotal === 1 ? '' : 's'}`;
+}
+
 /** The same words for an accessible name (a comma instead of the dot). */
 export function eventActivityRowName(memberTotal: number): string {
   if (memberTotal <= 0) return 'Event activity';

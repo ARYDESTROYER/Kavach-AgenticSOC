@@ -58,8 +58,8 @@ export function NoiseEventLane({ data }: { data: NoiseReduction }) {
           <p className="text-xs font-medium text-foreground">Event activity</p>
           <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-2 @[32rem]/lane:grid-cols-4">
             {LANE.map(({ key, label }) => (
-              <div key={key} className="min-w-0" data-lane-figure={key}>
-                <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+              <div key={key} className="flex min-w-0 flex-col" data-lane-figure={key}>
+                <dt className="flex-1 break-words text-xs text-muted-foreground">{label}</dt>
                 <dd className="text-sm font-semibold tabular-nums text-foreground">
                   <ExplainTrigger explanation={explainEventLaneFigure({ key, value: lane[key] })}>
                     <span>{fmtNumber(lane[key])}</span>

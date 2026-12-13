@@ -76,6 +76,13 @@ export function isEventActivity(c: Case | null | undefined): boolean {
   return Boolean(reason) && !reason.startsWith(DEFERRED_PREFIX);
 }
 
+/**
+ * The Summary verdict line for an Event activity case with no run: what happened, and where
+ * the case facts say why it waits.
+ */
+export const EVENT_ACTIVITY_VERDICT_LINE =
+  'Event activity: no signal sent these events to an investigation. The case facts say why and what you can do.';
+
 /** The stored reason is a budget or cap hold (`deferred:`), which stays in Active. */
 export function isDeferredReason(reason: string): boolean {
   return reason.startsWith(DEFERRED_PREFIX);

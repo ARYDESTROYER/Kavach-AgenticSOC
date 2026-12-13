@@ -32,7 +32,9 @@ export function dailyResetText(zone: ViewerZone, now: number = Date.now()): stri
   const at = nextUtcMidnight(now);
   const local = `${formatClock(at, { zone, seconds: false })} ${zoneLabel(zone, at)}`;
   const utc = `${formatClock(at, { zone: 'utc', seconds: false })} UTC`;
-  return local === utc ? utc : `${local} (${utc})`;
+  // A viewer on UTC (or a local zone at offset 0) reads one time, not the same one twice.
+  if (zone === 'utc') return utc;
+  return new Date(at).getTimezoneOffset() === 0 ? local : `${local} (${utc})`;
 }
 
 export interface EventsShareSentenceInput {
