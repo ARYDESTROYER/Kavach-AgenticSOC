@@ -16,7 +16,8 @@
  * For every page (the 33 routes of the Round 19 sweep) it records, as medians of `--runs`:
  *
  *   cold ready     `page.reload()` to the moment the page is ready (below)
- *   route header   from a settled `#/whats_new`, the time from `location.hash = '#/<id>'`
+ *   route header   from a settled `#/whats_new` (`#/memory` for What's new itself), the
+ *                  time from `location.hash = '#/<id>'`
  *                  until an `h1` with the page's title exists and the product of its
  *                  ancestors' computed opacity is at least 0.5
  *   route ready    the same start, until the page is ready
@@ -59,6 +60,9 @@
  *   --out <file>             where the JSON goes (default measure-results.json beside this file)
  *   --markdown <file>        also write the result tables as Markdown to this file
  *   --json                   print the JSON to stdout as well
+ *   --report <a.json,b.json> no browser: merge earlier results (a later file's pages,
+ *                            overlays and surfaces replace an earlier file's), recompute
+ *                            the budget failures and write the JSON and the tables
  *
  * Exit code 1 only when a budget of a UIX page fails (Demo or scale column) or a UIX page
  * is not ready. The "every page" budgets are reported and never set the exit code.
@@ -128,6 +132,7 @@ const READY = {
   cost: 'main section',
   baseline: 'main section, ' + DEFAULT_READY,
   whats_new: 'main article, main section',
+  tuning: 'main [data-rule-link], main section, ' + DEFAULT_READY,
   settings: 'main form, main section, main [role="tabpanel"]',
   settings_rules: 'main section, ' + DEFAULT_READY,
   docs: 'main a[href]',
@@ -192,6 +197,7 @@ function parseArgs(argv) {
     else if (arg === '--out') out.out = resolve(next());
     else if (arg === '--markdown') out.markdown = resolve(next());
     else if (arg === '--json') out.json = true;
+    else if (arg === '--report') out.report = list(next()).map((f) => resolve(f));
     else if (arg === '--help' || arg === '-h') out.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -479,11 +485,15 @@ async function coldLoad(page, args, id, hash) {
   return { ready: ready.ready, ms: ready.ms, last: ready.last, ...perf };
 }
 
+/** The settled page a route change starts from (What's new, or Memory for What's new itself). */
+const routeOrigin = (id) => (id === 'whats_new' ? ['memory', '#/memory'] : ['whats_new', '#/whats_new']);
+
 async function routeChange(page, args, id, hash, title) {
-  await page.evaluate(() => {
-    location.hash = '#/whats_new';
-  });
-  await waitReady(page, 'whats_new');
+  const [originId, originHash] = routeOrigin(id);
+  await page.evaluate((h) => {
+    location.hash = h;
+  }, originHash);
+  await waitReady(page, originId);
   await page.waitForTimeout(500);
   const header = page.evaluate(
     ({ hash, title, timeout }) =>
@@ -977,11 +987,62 @@ function markdown(report) {
   return lines.join('\n');
 }
 
+/** Merge earlier reports: a later file's entries replace an earlier file's. */
+function mergeReports(files) {
+  const merged = { timing: {}, axe: {}, reducedMotion: {}, failures: [], sources: files };
+  for (const file of files) {
+    const r = JSON.parse(readFileSync(file, 'utf8'));
+    for (const key of ['at', 'label', 'url', 'cpu', 'runs', 'scale', 'budgets']) merged[key] = r[key];
+    for (const [theme, pages] of Object.entries(r.timing || {})) Object.assign((merged.timing[theme] ??= {}), pages);
+    for (const kind of ['axe', 'reducedMotion']) {
+      for (const [theme, res] of Object.entries(r[kind] || {})) {
+        const into = (merged[kind][theme] ??= { routes: {}, overlays: {} });
+        Object.assign(into.routes, res.routes);
+        Object.assign(into.overlays, res.overlays);
+      }
+    }
+  }
+  return merged;
+}
+
+/** The budget, axe and motion failures of a report. */
+function collectFailures(report) {
+  const failures = [];
+  for (const [theme, res] of Object.entries(report.timing || {})) {
+    if (report.cpu === 1) failures.push(...checkBudgets(res, `${report.scale ? 'scale' : 'Demo'} ${theme}`));
+  }
+  for (const [theme, res] of Object.entries(report.axe || {})) {
+    for (const [id, v] of Object.entries(res.routes)) {
+      const owner = PAGES.find(([p]) => p === id)?.[2];
+      for (const viol of v.violations) failures.push({ id, column: `axe ${theme}`, measure: viol.id, value: viol.nodes, budget: 0, uix: owner === 'UIX' });
+    }
+    for (const [name, v] of Object.entries(res.overlays)) {
+      if (v.measured) for (const viol of v.violations) failures.push({ id: `overlay: ${name}`, column: `axe ${theme}`, measure: viol.id, value: viol.nodes, budget: 0, uix: true });
+    }
+  }
+  for (const [theme, res] of Object.entries(report.reducedMotion || {})) {
+    for (const [name, v] of [...Object.entries(res.routes), ...Object.entries(res.overlays)]) {
+      if (v.measured === false) continue;
+      if (v.badCount || v.cssTransformAnimations) failures.push({ id: name, column: `reduced motion ${theme}`, measure: 'transform', value: v.badCount + v.cssTransformAnimations, budget: 0, uix: true });
+    }
+  }
+  return failures;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     process.stdout.write(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0] + '*/\n');
     return 0;
+  }
+  if (args.report) {
+    const merged = mergeReports(args.report);
+    merged.failures = collectFailures(merged);
+    writeFileSync(args.out, `${JSON.stringify(merged, null, 2)}\n`);
+    const md = markdown(merged);
+    if (args.markdown) writeFileSync(args.markdown, `${md}\n`);
+    process.stdout.write(`${md}\n`);
+    return merged.failures.some((f) => f.uix) ? 1 : 0;
   }
   const { chromium } = loadPlaywright();
   const pages = PAGES.filter(([id]) => args.pages.includes(id));
@@ -1004,29 +1065,17 @@ async function main() {
       if (args.timing) {
         process.stderr.write(`timing, ${theme}\n`);
         report.timing[theme] = await runTiming(browser, args, theme, pages);
-        if (args.cpu === 1) report.failures.push(...checkBudgets(report.timing[theme], `${args.scale ? 'scale' : 'Demo'} ${theme}`));
       }
       if (args.axe) {
         process.stderr.write(`axe, ${theme}\n`);
         report.axe[theme] = await runAxeAll(browser, args, theme, pages);
-        for (const [id, v] of Object.entries(report.axe[theme].routes)) {
-          const owner = PAGES.find(([p]) => p === id)[2];
-          for (const viol of v.violations) report.failures.push({ id, column: `axe ${theme}`, measure: viol.id, value: viol.nodes, budget: 0, uix: owner === 'UIX' });
-        }
-        for (const [name, v] of Object.entries(report.axe[theme].overlays)) {
-          if (v.measured) for (const viol of v.violations) report.failures.push({ id: `overlay: ${name}`, column: `axe ${theme}`, measure: viol.id, value: viol.nodes, budget: 0, uix: true });
-        }
       }
       if (args.reducedMotion) {
         process.stderr.write(`reduced motion, ${theme}\n`);
         report.reducedMotion[theme] = await runReducedMotion(browser, args, theme, pages);
-        const all = [...Object.entries(report.reducedMotion[theme].routes), ...Object.entries(report.reducedMotion[theme].overlays)];
-        for (const [name, v] of all) {
-          if (v.measured === false) continue;
-          if (v.badCount || v.cssTransformAnimations) report.failures.push({ id: name, column: `reduced motion ${theme}`, measure: 'transform', value: v.badCount + v.cssTransformAnimations, budget: 0, uix: true });
-        }
       }
     }
+    report.failures = collectFailures(report);
   } finally {
     await browser.close();
   }
