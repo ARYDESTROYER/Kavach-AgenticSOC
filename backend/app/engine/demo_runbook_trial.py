@@ -95,6 +95,9 @@ DEMO_DAY_HOURS = (8, 20)
 DEMO_CAP_DAY = 8
 DEMO_ABOVE_RATE_EVERY = 3
 DEMO_ABOVE_RATE_SKIPS = 2
+#: The blind review's record is sampled at most this many hours before Demo start, so
+#: its review waits in the queue (inside the review's expiry) as a real one would.
+DEMO_REVIEW_PICK_HOURS = 6
 DEMO_MODEL = "demo-model"
 #: Round 19: the two display-only operator runbooks (never in the Demo's published
 #: catalog, so they never guide or match a Demo case).
@@ -360,8 +363,9 @@ def demo_trial_records(
     identical = {c.case_id for c in labelled_fp[:DEMO_IDENTICAL]}
     escalated_right = labelled_fp[DEMO_IDENTICAL].case_id if len(labelled_fp) > DEMO_IDENTICAL else None
     timed_out = labelled_fp[DEMO_IDENTICAL + 1].case_id if len(labelled_fp) > DEMO_IDENTICAL + 1 else None
-    # The blind review is asked for the newest unclassified close (still within the
-    # review's expiry, so it waits in the queue).
+    # The blind review is asked for the newest unclassified close. Round 19 spreads the
+    # records over the trial's days, so that record is sampled within the last day (below)
+    # to stay inside the review's expiry and wait in the queue.
     newest = sorted(unlabelled, key=lambda c: str(getattr(c, "created_at", "")), reverse=True)
     review_pick = newest[0].case_id if newest else None
 
@@ -370,6 +374,8 @@ def demo_trial_records(
     for index, case in enumerate(population):
         case_id = str(case.case_id)
         sampled = _sampled_moment(index, total, seed=seed, case_id=case_id, started=started, now=now)
+        if case_id == review_pick:
+            sampled = max(sampled, now - timedelta(hours=DEMO_REVIEW_PICK_HOURS))
         action = live_action(case)
         verdict = _verdict(case)
         confidence = float(getattr(case, "confidence", 0.0) or 0.0)

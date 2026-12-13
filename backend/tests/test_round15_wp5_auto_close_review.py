@@ -1241,6 +1241,10 @@ def test_the_review_store_and_engine_never_reach_model_facing_code() -> None:
     allowed = {
         "agents/pipeline.py", "state.py", "engine/demo_runtime.py", "api/routes_auto_close_review.py",
         "engine/demo_generator.py", "engine/runbook_trial_shadow.py",
+        # Round 19: the Demo runbook trial and the trial routes read only the pure
+        # ``operator_day`` and ``operator_zone`` helpers, so trial days match the
+        # review's operator day. Neither is model-facing.
+        "engine/demo_runbook_trial.py", "api/routes_runbook_trials.py",
     }
     for path in _app_files():
         rel = path.relative_to(APP).as_posix()
