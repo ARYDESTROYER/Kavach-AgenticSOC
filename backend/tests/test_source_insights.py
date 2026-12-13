@@ -158,6 +158,35 @@ def test_demo_push_sources_agree_with_their_test(client) -> None:
         client.post("/api/demo/disable")
 
 
+def test_demo_held_24_hours_is_the_rolling_window_logs_reads(client, monkeypatch) -> None:
+    """Review DEMO-14: Events in 24 hours on a held Demo source counts the events with an
+    event time in the rolling last 24 hours, as Logs' Last 24 hours does; the last 24
+    hourly buckets start at the top of an hour and miss the events before it."""
+    from datetime import datetime, timezone
+
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        elastic = state._demo.elastic
+        real_now = to_millis(now_utc())
+        # A held event in the last week that is not on the hour, with "now" one millisecond
+        # short of 24 hours after it: in the rolling window, outside the hourly buckets.
+        stamp = next(ts for ts in reversed(elastic._stamps)
+                     if ts <= real_now - 2 * 86_400_000 and ts % HOUR_MS)
+        now_ms = stamp + 86_400_000 - 1
+        fixed = datetime.fromtimestamp(now_ms / 1000, tz=timezone.utc)
+        monkeypatch.setattr(source_insights, "now_utc", lambda: fixed)
+        source_insights.reset_caches()
+        expected = sum(1 for ts in elastic._stamps if now_ms - 86_400_000 <= ts <= now_ms)
+        rows = client.portal.call(source_insights.enrich_demo_health_rows, state, [{"source_id": "demo-elastic"}])
+        assert rows[0]["events_24h"] == expected
+        assert sum(rows[0]["volume_24h"]) < expected
+        body = client.get("/api/sources/demo-elastic/insights").json()
+        assert body["volume"]["total_24h"] == expected
+    finally:
+        client.post("/api/demo/disable")
+
+
 def test_case_figures_count_one_window(client) -> None:
     """SRC-X11: the per-day bars, the total, the open count and the verdicts count the
     same seven whole days, so they add up."""

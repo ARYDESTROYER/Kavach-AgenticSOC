@@ -241,19 +241,17 @@ async def demo_held_hourly(state: Any) -> list[int]:
     return series
 
 
-def demo_push_hourly(state: Any, source_id: str, now_ms: int, hours: int = 168) -> list[int] | None:
-    """A Demo push source's held events per hour by event time (its simulator ring and
-    the seeded cases' rows, as its Events tab and Logs read them), oldest first;
-    ``None`` when the id is not a Demo push source (SPEC 4.11, SRC-X6)."""
+def _demo_push_stamps(state: Any, source_id: str) -> list[int] | None:
+    """A Demo push source's held events' event times (its simulator ring and the seeded
+    cases' rows, as its Events tab and Logs read them), each event once; ``None`` when
+    the id is not a Demo push source."""
     try:
         conn = state.demo_source_connector(source_id)
     except Exception:  # noqa: BLE001
         conn = None
     if conn is None or not hasattr(conn, "activity_snapshot"):
         return None
-    end_hour = now_ms // HOUR_MS
-    start_hour = end_hour - hours + 1
-    counts = [0] * hours
+    stamps: list[int] = []
     seen: set[str] = set()
     # The simulator's own bounded rings (Demo only; nothing here is a tenant source).
     for event in [*list(getattr(conn, "_history", []) or []), *list(getattr(conn, "_recent", []) or [])]:
@@ -261,10 +259,45 @@ def demo_push_hourly(state: Any, source_id: str, now_ms: int, hours: int = 168) 
         if key in seen:
             continue
         seen.add(key)
-        hour = int(getattr(event, "timestamp_millis", 0) or 0) // HOUR_MS
+        stamps.append(int(getattr(event, "timestamp_millis", 0) or 0))
+    return stamps
+
+
+def demo_push_hourly(state: Any, source_id: str, now_ms: int, hours: int = 168) -> list[int] | None:
+    """A Demo push source's held events per hour by event time, oldest first; ``None``
+    when the id is not a Demo push source (SPEC 4.11, SRC-X6)."""
+    stamps = _demo_push_stamps(state, source_id)
+    if stamps is None:
+        return None
+    end_hour = now_ms // HOUR_MS
+    start_hour = end_hour - hours + 1
+    counts = [0] * hours
+    for ts in stamps:
+        hour = ts // HOUR_MS
         if start_hour <= hour <= end_hour:
             counts[hour - start_hour] += 1
     return counts
+
+
+async def demo_held_24h(state: Any, source_id: str, now_ms: int) -> int | None:
+    """A Demo source's held events with an event time in the rolling last 24 hours, the
+    window Logs' Last 24 hours reads (review DEMO-14: the last 24 hourly buckets start at
+    the top of an hour, so they hold less than 24 hours). ``None`` when the figure is not
+    held events (a push source whose Demo counters hold it, or no Demo source)."""
+    elastic = getattr(getattr(state, "_demo", None), "elastic", None)
+    if elastic is not None and source_id == elastic.source_id:
+        try:
+            return max(0, int(elastic.count_since(now_ms - DAY_MS)) - int(elastic.count_since(now_ms + 1)))
+        except Exception:  # noqa: BLE001
+            return None
+    stamps = _demo_push_stamps(state, source_id)
+    if stamps is None:
+        return None
+    doc = await noise_doc(state)
+    counts, _events, _days = hourly_series(doc, source_id, now_ms)
+    if sum(counts):
+        return None
+    return sum(1 for ts in stamps if now_ms - DAY_MS <= ts <= now_ms)
 
 
 async def demo_push_series(state: Any, source_id: str, now_ms: int) -> list[int] | None:
@@ -280,23 +313,27 @@ async def demo_push_series(state: Any, source_id: str, now_ms: int) -> list[int]
 async def enrich_demo_health_rows(state: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Demo: the Demo Elasticsearch row's held volume; the push rows' receiver state."""
     elastic = getattr(getattr(state, "_demo", None), "elastic", None)
+    now_ms = to_millis(now_utc())
     for row in rows:
         row.setdefault("findings", [])
         row.setdefault("secret_lost", [])
         row.setdefault("key_posture", None)
         row.setdefault("receiver", None)
         row.setdefault("config_hash", None)
+        sid = str(row.get("source_id"))
         if elastic is not None and row.get("source_id") == elastic.source_id:
             series = await demo_held_hourly(state)
+            rolling = await demo_held_24h(state, sid, now_ms)
             row["volume_24h"] = series[-24:]
-            row["events_24h"] = sum(series[-24:])
+            row["events_24h"] = rolling if rolling is not None else sum(series[-24:])
             row["volume_unit"] = "held"
         else:
             # SRC-X6: a Demo push source's figures from its simulator, as its test reads.
-            pushed = await demo_push_series(state, str(row.get("source_id")), to_millis(now_utc()))
+            pushed = await demo_push_series(state, sid, now_ms)
             if pushed is not None:
+                rolling = await demo_held_24h(state, sid, now_ms)
                 row["volume_24h"] = pushed[-24:]
-                row["events_24h"] = sum(pushed[-24:])
+                row["events_24h"] = rolling if rolling is not None else sum(pushed[-24:])
                 row["volume_unit"] = "held"
             else:
                 row.setdefault("events_24h", None)
@@ -534,6 +571,10 @@ async def build_insights(state: Any, source_id: str) -> dict[str, Any] | None:
                     counts, events = held, [None] * 168
                     days = sum(1 for d in range(8) if any(held[max(0, 168 - 24 * (d + 1)):168 - 24 * d]))
             volume = _volume_part(counts, events, days, now_ms, "held")
+        # Review DEMO-14: the held 24-hour figure over the rolling window Logs reads.
+        rolling = await demo_held_24h(state, source_id, now_ms)
+        if rolling is not None:
+            volume["total_24h"] = rolling
         polls = {"available": False, "reason": "demo_never_polled"}
         cases = await _bounded(_cases_part(state, source_id))
         # The configured value, as its Configuration shows it (SRC-X18): Demo mode never
