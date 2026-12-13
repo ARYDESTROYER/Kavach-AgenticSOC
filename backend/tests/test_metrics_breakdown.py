@@ -352,6 +352,34 @@ async def test_chat_case_stats_open_figures_leave_open_event_activity_out(app_st
                              activity="exclude"))["total"] == 4
 
 
+async def test_chat_case_stats_open_filter_still_counts_open_event_activity_when_asked(app_state) -> None:
+    """Round 19 leftovers (L2 repair): asked for ``event_activity_open`` with the open
+    filter, case_stats counts every open case, open Event activity included, so that
+    figure is the open Event activity among them (never a forced 0), and the note says
+    how to read the Active scope from the two. ``open_now`` still leaves it out."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    ctx = make_ctx(cases=app_state.cases, prefs=app_state.execution_prefs)
+    asked = await CaseStatsTool().run(ctx, status_group="open", window="all",
+                                      metrics=["event_activity_open", "open_now"])
+    assert asked.ok, asked.error
+    totals = asked.observation["totals"]
+    assert asked.observation["total"] == 5 and totals["count"] == 5   # c2, c3, c6, c7 and evt1
+    assert totals["event_activity_open"] == 1
+    assert totals["open_now"] == 4                                      # Open now leaves it out
+    note = asked.observation["status_group_note"]
+    assert "event_activity_open" in note and "count minus event_activity_open" in note
+    # Without that figure, the open filter is the Active scope and says so.
+    plain = await CaseStatsTool().run(ctx, status_group="open", window="all")
+    assert plain.ok and plain.observation["total"] == 4
+    assert "left out" in plain.observation["status_group_note"]
+
+
 async def test_then_cross_tab_is_exact_and_sums_to_its_first_field(app_state) -> None:
     await _seed(app_state, corpus())
     cross = await _breakdown(app_state, by="severity", then="verdict", window="all", top=50)

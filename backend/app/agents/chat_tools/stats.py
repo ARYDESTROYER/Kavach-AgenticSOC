@@ -169,7 +169,15 @@ OPEN_NOW_NOTE = (
 )
 #: Round 19: the open filter (``status_group`` active) counts the Case Manager Active scope.
 ACTIVE_GROUP_NOTE = ("status_group active counts the Case Manager Active scope: open Event activity "
-                     "(event clusters no signal sent to an investigation) is left out")
+                     "(open event clusters that no signal sent to an investigation) is left out of "
+                     "every figure")
+#: ... unless ``event_activity_open`` is asked for: that figure is the open Event activity
+#: among the open cases, so the open filter keeps it in and says how to read the scope.
+ACTIVE_GROUP_ACTIVITY_NOTE = (
+    "status_group active counts every open case here, open Event activity included, because "
+    "event_activity_open was asked for: event_activity_open is the open Event activity among them, "
+    "and count minus event_activity_open is the Case Manager Active scope"
+)
 OPEN_NOW_BUCKET_NOTE = "in a bucketed row, open_now is the cases opened in that period that are still open"
 #: A chart draws at most this many points (SPEC P0-5): a finer bucket is coarsened.
 MAX_SERIES_POINTS = 200
@@ -989,8 +997,9 @@ class CaseStatsTool(ChatTool):
         if isinstance(periods, str):
             return ToolOutcome.failure(periods)
         filters = args.aggregate_filters()
-        if args.status_group == "active":
+        if args.status_group == "active" and "event_activity_open" not in metrics:
             # Round 19: the open filter is the Case Manager Active scope, as Open now is.
+            # Asked for the open Event activity itself, it keeps it in (the note says so).
             filters["event_activity"] = "exclude"
         coarsened: dict[str, Any] | None = None
         series_result: Any = None
@@ -1230,7 +1239,8 @@ def _outcome(
         observation["open_now_window_exempt"] = True
         observation["open_now_note"] = OPEN_NOW_NOTE + (f"; {OPEN_NOW_BUCKET_NOTE}" if bucket else "")
     if args.status_group == "active":
-        observation["status_group_note"] = ACTIVE_GROUP_NOTE
+        observation["status_group_note"] = (
+            ACTIVE_GROUP_ACTIVITY_NOTE if "event_activity_open" in metrics else ACTIVE_GROUP_NOTE)
     missing, missing_in_total, missing_note = missing_created_note(result)
     if missing:
         observation["missing_created"] = missing
