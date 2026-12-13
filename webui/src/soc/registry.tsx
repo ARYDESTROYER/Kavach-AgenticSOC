@@ -668,7 +668,8 @@ export const ROUTES: Record<PageId, RouteDef> = {
   personas: { element: Intelligence, render: () => <Intelligence tab="personas" /> },
 
   /* ---- Standalone admin / notification surfaces ---- */
-  models: { element: Models },
+  // `tab` opens Cost & budget or Providers (Settings' Event routing group opens `cost`).
+  models: { element: Models, render: (c) => <Models tab={c.opts?.tab} /> },
   roles: { element: Roles },
   inbox: { element: InboxPage },
   whats_new: { element: WhatsNewPage },
