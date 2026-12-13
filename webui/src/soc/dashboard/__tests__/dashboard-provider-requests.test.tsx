@@ -362,7 +362,8 @@ describe('row-level scope on (D16)', () => {
     expect(strip.textContent).toContain('Sources reporting');
     const spend = document.querySelector('[data-widget-type="kpi.cost_budget"]')!;
     await waitFor(() => expect(spend.textContent).toContain(SCOPED_SENTENCE));
-  });
+    // The test's own bound holds the 5 s lazy-mount wait above with room to spare.
+  }, 15_000);
 
   it('a case-derived read asked for by a body directly is not fetched either', async () => {
     function Rogue() {
