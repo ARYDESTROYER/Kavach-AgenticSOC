@@ -22,7 +22,8 @@ History is reconstructed from `git log`.
   grammar is one pure module, `connectors/filter_grammar.py` (ROADMAP HUNT-04, built here for
   Logs and kept for hunting): it parses with positions, checks each field against the
   source's field capabilities, binds every value (never concatenated) and compiles to the
-  Query DSL on Elasticsearch, OpenSearch and Wazuh, and to a Python match for the push
+  Query DSL on Elasticsearch (the OpenSearch and Wazuh connectors share it, but this backend
+  cannot read them yet), and to a Python match for the push
   rings and the Demo simulators. One value-to-text rule (`webui/src/lib/query-text.ts`, held
   to the golden table `query-text.contract.json` by pytest and Vitest) writes every filter a
   person adds from a row, a field or the sheet. The page has a query bar that underlines a
@@ -39,9 +40,10 @@ History is reconstructed from `git log`.
   `histogram`, `fields` and `values`, and `GET catalog` and `context`
   (`api/routes_logs_explore.py`, engine `engine/log_explore.py`), with a signed cursor, a
   newer search on the same page superseding the one in flight (`409 logs_superseded`) and
-  at most 12 searches per viewer and 32 per process (`429 logs_busy`). Every data read writes
-  one coalesced `logs.searched` audit row per viewer, query and set of sources every ten
-  minutes (new audit target type `logs`); nothing reaches a model. See
+  at most 12 calls in flight per viewer and 32 per process (`429 logs_busy`). Every search,
+  chart, field and value read writes one coalesced `logs.searched` audit row per viewer,
+  query and set of sources every ten minutes (new audit target type `logs`), and
+  Surrounding events writes `logs.event_viewed` instead; nothing reaches a model. See
   [Logs and search](docs/analyst/logs-search.md).
 
 - **One event table and one event sheet** (Round 19, EVT). `EventTable`
@@ -54,37 +56,39 @@ History is reconstructed from `git log`.
   field through the one value-to-text rule, steps through rows with **Previous** and
   **Next** while the current event stays on screen, dimmed, and shows **Surrounding
   events** by source, host or user (opened in place where there is no list behind it). Log
-  rows carry `role`, `feed_id`, `rule_kind` (an events row's `event.module` reads as
-  **Module**, never as a rule) and, on a case's events and `GET /api/logs/event`, the level on
-  the source's own severity scale. A case's **Evidence** adds **Search in Logs** beside its
-  primary entity (the last 7 days with every event that holds the value in any role, for a
+  rows carry `role` and `feed_id` and, on a case's events and `GET /api/logs/event`, the level
+  on the source's own severity scale; Logs rows also carry `rule_kind`, so there an events
+  row's `event.module` reads as **Module**, not as a rule (case Evidence rows carry no
+  `rule_kind` and still show it as the rule). A case's **Evidence** adds **Search in Logs**
+  beside its primary entity (the last 7 days with every event that holds the value in any role, for a
   holder of `sources:read`).
 
 - **A Demo events corpus** (Round 19, EVT). The Demo's **Elasticsearch (ECS logs)** source
-  now holds about 5,000 synthetic ECS documents over 14 days (5,059 for the default seed;
-  `engine/demo_event_logs.py`, deterministic and static) with five storylines, every 5-minute
-  slot of the last 24 hours holding at least one event, in two declared feeds: the 42
-  detections in `logs-demo-ecs-alerts-*` (the 37 of Round 18, ids and content unchanged, and
-  5 new) and the event logs. `@timestamp` is typed as a date and the client knows its date
-  fields, so Test connection runs its data checks in Demo Mode. It is still never polled;
-  the three seeded **Event activity** cases are built from its declared event records.
-  `scripts/probe_log_explore.py` is a read-only operator check of a real data view that
-  prints no document value.
+  now holds about 5,000 synthetic ECS documents over 14 days (`engine/demo_event_logs.py`,
+  deterministic for a seed and a start time and static once built; 5,059 for the default seed
+  at the tests' fixed start time, since the count follows the start time) with five
+  storylines, every 5-minute slot of the last 24 hours holding at least one event, in two
+  declared feeds: the 42 detections in `logs-demo-ecs-alerts-*` (the 37 of Round 18, ids and
+  content unchanged, and 5 new) and the event logs. `@timestamp` is typed as a date and the
+  client knows its date fields, so Test connection runs its data checks in Demo Mode. It is
+  still never polled; the three seeded **Event activity** cases are built from its declared
+  event records. `scripts/probe_log_explore.py` is a read-only operator check of a real data
+  view that prints no document value.
 
 - **Event clusters go to an investigation on a signal** (Round 19, EVR). A cluster from a
   feed declared as **Events** now reaches a paid investigation only when one of six signals
   fires (`engine/events_routing.py`): a rule on the auto-forward allowlist, a detection rule
   mapped to ATT&CK or a bundled ModSecurity detection, a high or critical event on the
   source's own scale, a known bad address in the reputation cache (read only, never a new
-  provider call), a warm baseline anomaly for the hour of the week, or a busy critical
-  asset with a sign beyond volume. Volume alone never starts one. A cluster no signal sent
-  stays a candidate case (never dropped, #4) and waits as **Event activity**: open, outside
-  Active, the SLA tiles, aging and the attention queue, and outside the response clock until
-  it gets a verdict, an assignee or a person's decision, when its SLA clock starts. Alert
-  feeds, and feeds that declare no role, keep the Round 10 behaviour (D41). Each routing
-  decision is recorded on the case (`Case.routing`, with `held` when the events share or the
-  per-poll cap kept a sent cluster waiting), and a case keeps its newest 1,000 member
-  references with an exact `member_count` (`engine/case_members.py`, an attach buffer that
+  provider call), a warm baseline anomaly for the hour of the week, or a busy critical asset
+  with a sign beyond volume. Volume alone never starts one. A cluster no signal sent stays a
+  candidate case (never dropped, #4) and waits as **Event activity**: open, outside Active,
+  the SLA tiles, aging and the attention queue, and outside the response clock until it gets
+  a verdict, an assignee or a person's decision, when its SLA clock starts. Alert feeds, and
+  feeds that declare no role, keep the Round 10 behaviour (D41). Each routing decision is
+  recorded on the case (`Case.routing`, with `held` when the events share or the per-poll
+  cap kept a sent cluster waiting), and a case keeps its newest 1,000 member references with
+  a `member_count` of every event attached (`engine/case_members.py`, an attach buffer that
   counts a re-read event once and saves a quiet case on time). New case fields:
   `origin_role` (`alert`, `event` or `mixed`), `member_count`, `member_event_millis`,
   `member_floor_millis` and `routing`. Routing only: `compute_risk()`, `decide()` and the
@@ -106,7 +110,10 @@ History is reconstructed from `git log`.
   feeds declare no role and the open Event activity count), `POST
   /api/cases/{case_id}/event-activity/suppression` (`cases:write`) and `POST
   /api/cases/{case_id}/event-activity/allowlist` (`settings:manage`), each audited before it
-  is saved. A `case.changed` frame for an Event activity case carries `activity: true`.
+  is saved. Both actions need an open Event activity case whose events come from one rule
+  (`409 event_activity_required`, `409 single_rule_required`), and the suppression answers
+  `422 suppression_not_derivable` when no safe field and value covers most of the case's
+  events. A `case.changed` frame for an Event activity case carries `activity: true`.
 
 - **The events share of the AI budget** (Round 19, EVR). `budget.events_share` (default
   0.6, 0 to 1, repaired on load, 422 on a write out of range): investigations of event
@@ -148,18 +155,19 @@ History is reconstructed from `git log`.
   guard on unsaved changes, and a read-only summary in Demo Mode) and **History**
   (configuration changes, tests, key checks and polls). The Sources list is rewritten: a
   status word and its reason (Error, Silent, Listening, Active, Ready, Idle or Disabled),
-  **Last test**, a 24-hour sparkline, the events and cases opened in 24 hours, key banners,
-  figures with Explain, "Role not declared" for sources whose feeds declare no role, phone
+  **Last test**, a 24-hour sparkline on each row, four figures with Explain above the rows
+  (sources enabled, events in 24 hours, cases opened in the last 24 hours and those needing
+  attention), key banners, "Role not declared" for sources whose feeds declare no role, phone
   rows and keyboard row menus. New `GET /api/sources/{id}/insights` (`sources:read`; its
   cases block also needs `cases:read`, `engine/source_insights.py`); health rows add
   findings, `poll_error_kind`, `status_reason`, `secret_lost`, the key posture, the last
   test, `config_hash`, the receiver state, `events_24h` and `volume_24h`, and coverage adds
   `events_24h` and `cases_opened_24h`.
 
-- **Test connection tests everything** (Round 19, SRC). The test runs in five groups, one
-  request each, under one `run_id`, and draws each group as it lands: connection (C1, C2),
-  identity and privileges (C3 to C5), indices and fields (C6, C7, C11 to C13), data and
-  samples (C8 to C10, C14, C15, C18, C22, C23) and preview (C16, C17, C21), 21 checks in all
+- **A fuller Test connection** (Round 19, SRC). The test runs in five groups, one request
+  each, under one `run_id`, and draws each group as it lands: connection (C1, C2), identity
+  and privileges (C3 to C5), indices and fields (C6, C7, C11 to C13), data and samples (C8 to
+  C10, C14, C15, C18, C22, C23) and preview (C16, C17, C21), 21 checks in all
   (`engine/source_test.py`). Every row shows its evidence, what to do, any fix, the requests
   it sent and **Re-run this check**; **Options** (window, sample size, scope filters, feed)
   re-run only the checks they affect; a lazy sample viewer shows Fields, Raw, Normalised and
@@ -168,21 +176,21 @@ History is reconstructed from `git log`.
   parse preview that never ingests (`POST /api/sources/parse-preview`, at most 20 events).
   New routes in `api/routes_source_test.py`: `POST /api/sources/test` (`sources:manage`),
   `GET /api/sources/{id}/test` (`sources:read`, the last stored report) and the parse
-  preview. The last report per source, secret-free and at most 48 KiB, is kept in the new
-  key-value namespace `source_tests` (`stores/source_tests.py`), which the sources reset and
-  the factory reset clear. One `source.tested` audit row per request (pattern checks
-  coalesced per person, source, endpoint and configuration hash).
+  preview. The last report and key check per source, secret-free and at most 48 KiB, are kept
+  in the new key-value namespace `source_tests` (`stores/source_tests.py`), which the sources
+  reset and the factory reset clear. One `source.tested` audit row per request (pattern
+  checks coalesced per person, source, endpoint and configuration hash).
   `scripts/probe_source_test.py` runs the five groups against a real cluster without saving
   or auditing anything.
 
-- **Add a source, step by step** (Round 19, SRC). **Add source** opens a stepped flow in a
-  side sheet: for a pull source Choose (the new grouped connector picker), Connect (with
-  **This deployment's Elasticsearch connection** and how to create a read-only key), Test
-  (a too-powerful key stops the flow; **Save without a passing test** saves the source
-  turned off), Choose data, Map fields and Review; for a push source Choose, Configure,
-  Field mapping and Review, then **Check delivery** (the address, a `curl` example, the
-  receiver checks, **Send a test event**, **Listen for the next event**, the parse preview
-  and **Use these mappings**). A feed's role is a required choice with the suggested role
+- **Add a source, step by step** (Round 19, SRC). **Add source** opens a stepped flow in a side
+  sheet: for a pull source Choose a connector (the new grouped connector picker), Connect (with
+  **This deployment's Elasticsearch connection** and how to create a read-only key), Test (a
+  too-powerful key stops the flow; **Save without a passing test** saves the source turned off),
+  Choose data, Map fields and Review and save; for a push source Choose a connector, Configure,
+  Field mapping and Review and save, then **Check delivery** (the address, a `curl` example, the
+  receiver checks, **Send a test event**, **Listen for the next event**, the parse preview and
+  **Use these mappings**). A feed's role is a required choice with the suggested role
   pre-selected and its reason, and the Events help follows the routing mode. The first-run
   wizard embeds the same flow.
 
@@ -207,7 +215,8 @@ History is reconstructed from `git log`.
   source, entity kind, tier, guidance, step use and lookups by step, 25 rows at a time),
   **Over time** (cases per day, the paired test by day and the days the reading changed),
   **Sample and spend** (the funnel with its reasons, limits, spend by model and role, blind
-  reviews and people's resolve time) and **Recorded cases** (filters from the telemetry, a
+  reviews and people's resolve time) and **Cases** (the Recorded cases panel: filters from
+  the telemetry, a
   sort, a keyset cursor, a CSV of at most 2,000 rows and a side-by-side case inspector).
   Every figure has an Explain, and answers stay hidden while a case can still be
   classified. New `GET /api/runbooks/{id}/trial/telemetry`; the records add filters,
@@ -217,14 +226,14 @@ History is reconstructed from `git log`.
   when the reading moves into Trial ahead, Trial behind or No clear difference.
 
 - **All trials, and a Performance view** (Round 19, TRIAL). The Runbooks library has a
-  **Trials** panel (running trials and those ended in the last 90 days, `GET
-  /api/runbook-trials`), a trial line and a row menu on each row, and sortable
-  **Completed** and **Median to complete** columns with Explains; Agent effectiveness gains
-  a **Runbook trials** link row. A published runbook has a **Performance** view (`GET
-  /api/runbooks/{id}/performance`, `engine/runbook_performance.py`): its runs with p50 and
-  p90, by version, how they were attached, phase and step medians, the cases it guided and
-  the with and without cohorts, labelled "comparison, not cause". See
-  [Runbooks](docs/intelligence/runbooks.md#trials).
+  **Trials** panel (running trials and up to 25 ended in the last 90 days, `GET
+  /api/runbook-trials`, which needs `cases:read` beside the runbooks read grant), a trial
+  line and a row menu on each row, and sortable **Completed** and **Median to complete**
+  columns with Explains; Agent effectiveness gains a **Runbook trials** link row. A
+  published runbook has a **Performance** view (`GET /api/runbooks/{id}/performance`,
+  `engine/runbook_performance.py`): its runs with p50 and p90, by version, how they were
+  attached, phase and step medians, the cases it guided and the with and without cohorts,
+  labelled "comparison, not cause". See [Runbooks](docs/intelligence/runbooks.md#trials).
 
 - **Appearance: table density and time zone** (Round 19, UIF). **Settings → Account →
   Appearance** adds **Table density** (Default or Compact) and **Time zone** (Local, the
@@ -472,7 +481,10 @@ History is reconstructed from `git log`.
   table, updater protocol, signed plan schema or frozen Compose base change. Round 19 folds
   into the same candidate too: one more key-value namespace, `source_tests`, and the
   additive `member_count` property on the Elasticsearch cases index, with no version
-  change.
+  change; its settings are repaired on load (`events_routing` is adopted, and marked changed
+  on upgrade where a feed is declared as Events, and `budget.events_share` is repaired), and
+  two behaviours change, source keys bound to their address and event routing on a signal
+  (see the upgrade notes below).
 
 - **"Records ingested"** (Round 19, EVR). The first stage of the noise flow, the KPI strip
   and the chat noise answers count every record ingested, alerts and event logs alike, as
@@ -495,10 +507,12 @@ History is reconstructed from `git log`.
   OpenSearch and Wazuh. A source's row menu offers **Open**, **Test now**, **Open in Logs**,
   **Make primary**, **Edit configuration** and **Remove**.
 
-- **The trial control is always there** (Round 19, TRIAL). An operator runbook always shows
-  **Start trial** or **Trial a change**; when it cannot be used, a line under the governance
-  strip says why (a built-in, with **Duplicate to customise**; retired; unsaved edits; an
-  ineligible version; manage without publish; Demo Mode). **Trial a change** offers **Trial
+- **The trial control is always there** (Round 19, TRIAL). To a publisher, a runbook always
+  shows **Start trial** or **Trial a change** while no trial runs; when it cannot be used, a
+  line under the governance strip says why (a built-in, with **Duplicate to customise**;
+  retired; unsaved edits; an ineligible version). A person who can manage but not publish
+  sees no control and the line "A publisher can start a trial of this version.", and in Demo
+  Mode the dialogs open with their submit held back. **Trial a change** offers **Trial
   an edit**, **Move back to trial** and **Trial an earlier version**, each listed with its
   reason when it is not available; the More menu gains **Move back to trial**, and Retire
   waits while no version is live. The Round 17 `per_rule` and `incumbents` rows of `GET
@@ -791,17 +805,19 @@ History is reconstructed from `git log`.
   Connection tests are audited. A source's raw poll error is redacted before any viewer
   sees it. Deleting a source clears only that source's volume counters, not every
   source's. A key lost at a restart reads as lost instead of silently becoming the
-  deployment's key. OpenSearch and the Wazuh indexer read "not Elasticsearch" instead of a
-  key or network failure.
+  deployment's key. OpenSearch and the Wazuh indexer read "this backend reads Elasticsearch
+  only" instead of a key or network failure.
 
-- **Source review fixes** (Round 19, SRC). A rotated secret is recorded in the audit row by
+- **Source review fixes** (Round 19, SRC; problems in this round's new code, found in review
+  before release). A rotated secret is recorded in the audit row by
   name; the Test panel lays a re-run check over the stored report and recounts; the Add
   flow tests the draft as it is now; the bundled driver's refused connection is classified
   as refused; the Demo push sources' insights, health figures and delivery check count the
   same held events, and their parse preview works; the Cases panel counts one aligned window
   of seven whole days; singular counts read "1 check".
 
-- **Event activity review fixes** (Round 19, EVR). On PostgreSQL and SQLite, Active no
+- **Event activity review fixes** (Round 19, EVR; problems in this round's new code, found in
+  review before release). On PostgreSQL and SQLite, Active no
   longer drops legacy or undeclared open candidates (the Event activity predicate read
   NULL for a case without an origin). An event's re-read in a later poll is counted once,
   and a quiet case saves the events it gathered on time. The Budget card names the right
@@ -810,14 +826,16 @@ History is reconstructed from `git log`.
   included) and answers `422 events_not_readable` when nothing can be read back.
   `routing.forwarded` is written only for feeds declared as Events.
 
-- **Logs review fixes** (Round 19, EVT). Each explorer lane carries its page's own id, so a
+- **Logs review fixes** (Round 19, EVT; problems in this round's new code, found in review
+  before release). Each explorer lane carries its page's own id, so a
   second tab never supersedes the first, and a `409` the page did not cause is retried. A
   source that is turned off is searched when the query names it with `@source`, and its
   context and single events read. The event sheet opens a surrounding event in place on
   hosts without a list. Case Evidence rows name their source and level. The Level column
   fits every level, and the open row is marked by its leading rule.
 
-- **Trial review fixes** (Round 19, TRIAL). A trial's days (the Cases day column and
+- **Trial review fixes** (Round 19, TRIAL; problems in this round's new code, found in review
+  before release). A trial's days (the Cases day column and
   filter, the inspector, the projection and Over time) print as the calendar dates they
   name in any time zone; Over time names its zone (`day_zone` on the telemetry) and draws
   whole-number ticks; moving back from a library row, or History from the chooser, returns
@@ -882,7 +900,9 @@ History is reconstructed from `git log`.
 ### Removed
 
 - **Retired Console pieces** (Round 19). The `SourceEditor` dialog, the `UnifiedLogsSheet`,
-  the `LogEventSheet` re-export (the one `EventSheet` replaces it), `lib/connectors.ts` (its
+  the Round 18 `LogEventSheet` (the View event sheet; the one `EventSheet` replaces it), the
+  Sources list's **Browse logs** row action (**Open in Logs** and the source page's
+  **Events** tab replace it), `lib/connectors.ts` (its
   unused save path could write the deployment's own Elasticsearch secrets for a primary
   source), `lib/log-row-keys.ts`, the Audit page's own custom range and the Team range
   control (both replaced by the shared picker), the unused `Eyebrow` primitive and the
@@ -908,8 +928,10 @@ History is reconstructed from `git log`.
   source_key_too_powerful` after one `source.key_refused` audit row; nothing is written),
   but only on positive evidence from the identity and privilege checks: "not permitted to
   check" is a warning, and so is the cluster `monitor` privilege alone. A saved source with
-  such a key keeps polling, with an Error finding and a banner. A refresher re-checks saved
-  keys every six hours (`source.key_checked` rows, never in Demo Mode). The save itself is
+  such a key keeps polling, with an Error finding and a banner. A refresher re-checks a
+  saved key once its last check is older than six hours (started by the health read, a minute
+  after startup and after a source is rebuilt; at most once per source per six hours)
+  (`source.key_checked` rows, never in Demo Mode). The save itself is
   atomic: `POST /api/sources` takes `secrets` and `expected_updated_at` (`409
   source_changed` when someone saved since) and answers `key_check`.
 
@@ -927,6 +949,9 @@ History is reconstructed from `git log`.
   certificate on an http address is ignored; a key lost at a restart shows as lost on the
   source until it is entered again; changing a saved source's address needs the key for the
   new address. A saved source whose key is too powerful keeps polling with an Error finding.
+  Saving the primary source no longer rewrites the deployment's own Elasticsearch connection
+  (the retired `SourceEditor` did), and choosing the deployment's connection on a source
+  clears that source's own key.
 
 - **Event routing** (Round 19, EVR). Only deployments with a feed explicitly declared as
   **Events** change: their event clusters now go to an investigation on a signal instead of
@@ -944,11 +969,12 @@ History is reconstructed from `git log`.
   default, follow the Appearance time zone (Local by default); the Audit log offers an
   earlier UTC choice back once.
 
-- **Storage** (Round 19). One new key-value namespace, `source_tests`, which the sources
-  reset and the factory reset clear; no SQL migration and no new index or table. On
-  Elasticsearch the cases index gains `member_count` (`long`) through the existing additive
-  cases mapping extension (a property that exists is never changed), and
-  `deploy/mappings/tlsoc-agent-cases.template.json` matches it.
+- **Storage** (Round 19). One new key-value namespace, `source_tests` (each source's last
+  test report and key check), which the sources reset and the factory reset clear; no SQL
+  migration and no new index or table. On Elasticsearch the cases index gains
+  `member_count` (`long`) through the existing additive cases mapping extension (a property
+  that exists is never changed), and `deploy/mappings/tlsoc-agent-cases.template.json`
+  matches it.
 
 ## [0.2.1] - 2026-12-09
 

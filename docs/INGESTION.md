@@ -200,6 +200,16 @@ genuinely different pipelines:
   before Round 4 — realtime correlate, no funnel, byte-identical to a
   single-tier deployment.
 
+Since Round 19 (`engine/events_routing.py`), a cluster from a feed explicitly declared as
+`events` reaches an investigation only when a signal fires (`events_routing.mode` `signal`,
+the upgrade default: an allowlisted rule, a detection rule mapped to ATT&CK, a high or
+critical event, a cached known-bad address, a warm baseline anomaly or a busy critical asset
+with a sign beyond volume); `volume` keeps the Round 10 routing score gate. A cluster no
+signal sent stays an open candidate, shown as **Event activity** in Case Manager, and event
+investigations stop at `budget.events_share` (60% by default) of the AI budget so alerts
+keep the rest. Records whose feed declares no role (`RawEvent.role_declared` false) keep the
+Round 10 gate in both modes. See the Help Center's Automation page (Event routing).
+
 ### 9.1 Multi-source polling — `PollerManager`
 
 `engine/poller_manager.py`'s `PollerManager` fans one logical poll tick out over

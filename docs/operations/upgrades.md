@@ -501,10 +501,10 @@ these behaviours, which operators should know about before upgrading.
 
 Version 0.2.1 adds two key-value namespaces: `runbook_trials`, for the runbook trials and
 their records, which a cases reset clears, and `source_tests`, for each source's last Test
-connection report, which the sources reset and the factory reset clear. On Elasticsearch
-the cases index gains the additive `member_count` property (a property that exists is never
-changed). It adds no index, table or migration, and it changes no updater protocol, signed
-plan schema or frozen Compose base. Read these before upgrading:
+connection report and key check, which the sources reset and the factory reset clear. On
+Elasticsearch the cases index gains the additive `member_count` property (a property that
+exists is never changed). It adds no index, table or migration, and it changes no updater
+protocol, signed plan schema or frozen Compose base. Read these before upgrading:
 
 - **A source key goes only to its own address.** A source with its own URL that relied on
   the deployment's read key reads **Error** until it gets its own key. A source whose
@@ -514,16 +514,20 @@ plan schema or frozen Compose base. Read these before upgrading:
   source's address needs the key for the new address (`422 source_key_required`), and a key
   with more access than Agentic SOC allows is refused when a new or changed connection is
   saved (`422 source_key_too_powerful`); a saved source with such a key keeps polling with
-  an Error finding. Open **Sources** after the upgrade and run **Test now** on each source
+  an Error finding. Saving the primary source no longer rewrites the deployment's own
+  Elasticsearch connection, and choosing the deployment's connection on a source clears
+  that source's own key. Open **Sources** after the upgrade and run **Test now** on each source
   (see [Sources](../sources/index.md)).
 - **Event clusters go to an investigation on a signal.** Only a deployment with a feed
   explicitly declared as **Events** changes: its event clusters now go to an investigation
-  when a signal fires instead of on the routing score, and the rest wait as Event activity
-  in Case Manager. **Settings → Advanced → Event routing** says "Changed on upgrade" until an
+  when a signal fires instead of on the routing score, and the rest wait as Event activity in
+  Case Manager. **Settings → Advanced → Event routing** says "Changed on upgrade" until an
   admin changes the mode or chooses **Keep On a signal**; **On the routing score** restores
   the earlier behaviour. Feeds that declare no role keep the routing score, and the same
   group lists their sources. Event investigations stop at 60% of the AI budget by default
-  (`budget.events_share`). See [Automation](../automation/index.md#event-routing).
+  (`budget.events_share`). An open candidate from before the upgrade gains its origin on its
+  next event-born attach, so until then it stays in Active and on the SLA clock. See
+  [Automation](../automation/index.md#event-routing).
 - **Audit times follow your time zone.** The Audit log's times follow the **Appearance**
   time zone (Local by default) instead of Audit's own UTC default, and the page offers an
   earlier UTC choice back once.

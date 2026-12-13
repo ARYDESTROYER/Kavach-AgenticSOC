@@ -11,14 +11,18 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
-**Current candidate (Version `0.2.1`, documentation line 0.2; Rounds 17 and 18):** runbook
+**Current candidate (Version `0.2.1`, documentation line 0.2; Rounds 17, 18 and 19):** runbook
 trials ("In trial", then "Published"), the case Summary in place of the Brief, the restored
 sign-in page with an Enter your code step, and most runbook text fields and lists ten times
 longer (the titles, identifiers, phases, lookups and the library's size keep their limits)
 from Round 17; chat log investigations on Elasticsearch (`investigate_entity`, View event,
 per-source Query DSL and audit rows), the visual case Summary and a round of interface fixes
-from Round 18, which folds into the same untagged candidate. See the Round 17 and Round 18
-entries in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a Testing candidate on top
+from Round 18, which folds into the same untagged candidate; event logs beside alerts with
+signal routing, Event activity and an events share of the AI budget, the Logs explorer with
+one query language, a page and Test connection for each source with every key bound to its
+address, runbook trial telemetry, Move back to trial and a Performance view, and a
+standardisation sweep from Round 19, which folds in too. See the Round 17, 18 and 19 entries
+in `CHANGELOG.md` `[Unreleased]` and `Journal.md`. It is a Testing candidate on top
 of 0.2.0.
 
 **Version `0.2.0` (documentation line 0.2; Round 16):** the
@@ -666,8 +670,9 @@ Stage 1, foundations (about 8 person-days):
   sources, `random_score` with seed and `_seq_no`, `top_hits` sub-aggregations, `random_sampler`,
   `sum`, an injectable clock, timed-out and shard-failure injection, in one helper module; any
   unimplemented aggregation or query key raises (opt-out for old tests).
-- ☐ **PUSH-01. Event logs by push** (S): the "forward event logs to Elasticsearch or OpenSearch and
-  add it as a pull source" guide, readiness wording for the 500-event ring, known limitation (D20).
+- ☐ **PUSH-01. Event logs by push** (S): the "forward event logs to Elasticsearch and add it as
+  a pull source" guide (OpenSearch once it can be read), readiness wording for the 500-event
+  ring, known limitation (D20).
 
 Stage 2, investigator log access v2 (about 17 person-days, first for the second engineer):
 
@@ -776,7 +781,6 @@ expiry requests):
 - ☐ **ACT-02. Activity digest instead of event-born candidate cases** (L, only if ACT-01 passes
   and the `AGENTS.md` change is approved): the `entity_activity` namespace, opt-in per deployment.
 
-
 Round 18 follow-ups:
 
 - ☐ **A real Elasticsearch 8.19 CI lane** for the entity clauses (today golden bodies and the
@@ -819,17 +823,18 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   overshoot it (S); batched baseline writes (S); per-feed routing overrides (M); a compact row
   projection for the case list (S); the Overview **Open cases** number without Event activity
   (S). Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
-- ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); a store for event
-  logs that arrive by push stays PUSH-01's guide (D20); rows with less markup if the 2,000-row
-  scroll check fails on a quiet machine (S); a windowed phone list (S); `rule_kind` on case
-  event rows read from the log store (S).
+- ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); rows with less
+  markup if the 2,000-row scroll check fails on a quiet machine (S); a windowed phone list
+  (S); `rule_kind` on case event rows read from the log store (S).
 - ☐ **Interface** (UIX): Review and Inbox counts on the navigation rail (S); the window
   grammar on the `window_hours` endpoints, so Overview, Metrics, Cost, Agent effectiveness,
   Standup and dashboards take calendar ranges (M); an IANA zone option in `@/lib/time` (S);
   page-aware document titles (S); the Analytics configuration forms (Baseline, Campaigns,
   Auto-tuning policy) moved into Settings (M); a projecting case read for the Knowledge labels
   (S); the real mention notification naming the case by its number (S); re-measuring the
-  smoothness budgets on an idle machine (S).
+  smoothness budgets on an idle machine (S): the Sources route from What's new (209 to 253 ms
+  against 200) and the Cases, Knowledge, Overview and Audit figures read over budget on the
+  shared machine.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
@@ -842,6 +847,21 @@ explicit authorization.
 - ☑ AGENTS.md (with CLAUDE.md forwarder), Journal.md, docs/ENVIRONMENT.md, this ROADMAP.
 
 ## Progress (this cycle, newest first)
+- ◐ **Round 19: event logs beside alerts, the Logs explorer, source pages and Test
+  connection, runbook trial telemetry and a standardisation sweep** (branch
+  `claude/round19`, folding into the untagged 0.2.1 candidate). A cluster from a feed
+  declared as Events goes to an investigation only on a signal, the rest wait as Event
+  activity in Case Manager, and event investigations stop at `budget.events_share` (60%) of
+  the AI budget so alerts keep the rest.
+  The Logs explorer searches every source with one query language (HUNT-04) through one
+  event table and one event sheet. Each source has a page and a Test connection of 21
+  checks (receiver checks for push sources), and one resolver sends each key only to its
+  own address. Runbook trials gain an always-present control, Move back to trial, telemetry
+  in six sections, a Trials panel and a Performance view. The UI foundations and the sweep
+  bring `@/lib/time`, table density and time zone, one range picker, `CaseStatus`,
+  `SeverityWord` and measured smoothness. `decide()`, `engine/risk.py` and
+  `engine/signatures.py` untouched; one KV namespace (`source_tests`); no new index, table
+  or dependency. See `docs/research/2026-12-round19/`.
 - ◐ **Round 18: chat log querying on Elasticsearch, a visual case Summary and interface
   fixes** (branch `claude/round18`, folding into the untagged 0.2.1 candidate). Entity
   questions from chat (`investigate_entity`, `log_fields`, the entity filter and new group

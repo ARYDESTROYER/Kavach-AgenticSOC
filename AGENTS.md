@@ -235,7 +235,7 @@ backend/app/
                      `LogHistogramResult`, `LogFieldsResult`, `LogFieldCatalog`,
                      `LogValuesResult`, `LogContextResult`), the audit target type `logs`,
                      the runbook trial telemetry, records filter, trials overview, Move
-                     back to trial and Performance models, `NavCounts`, and the
+                     back to trial and Performance models, and the
                      `UserPrefs.misc` `table_density`/`time_zone` keys (an unknown value
                      is removed, never rejected)
   models_sources.py  Round 19 (SRC): the Test connection, source page and key check wire
@@ -510,7 +510,9 @@ backend/app/
                      checks R1 to R6, the parse preview and the process-local receiver
                      state) · source_insights (a source page's volume, polls, cases,
                      feeds, last test and key posture) · source_posture (the key check at
-                     save and the six-hourly refresher, stopped at shutdown) ·
+                     save and a refresher that re-checks a key whose last check is over six
+                     hours old, started at startup, after a source change and from
+                     `GET /api/sources/health`, stopped at shutdown) ·
                      runbook_performance (TRIAL: the pure fold and reader behind a
                      published runbook's Performance view) · demo_inbox (UIX: the Demo
                      Inbox seed); correlation `cluster_for_entity` (the trigger reason for
@@ -667,8 +669,9 @@ backend/app/
                      2 Round-5 KV stores (same zero-migration pattern): dashboards
                      (per-user custom dashboards) · rule_versions (rule version ledger +
                      rollback) · noise_counters (Round-7: durable per-hour raw-alert-by-
-                     severity tallies backing the Noise-Reduction funnel; Round 19: sparse
-                     per-source role split and routing counters, `read_routing_by_day`
+                     severity tallies backing the Noise-Reduction funnel; Round 19: a
+                     sparse hourly role split and routing counters (pooled), a
+                     per-source `events_ingested_total`, `read_routing_by_day`
                      and `clear_source`) · custom_models
                      (Round-9: operator-registered self-hosted/LiteLLM OpenAI-compatible
                      models, $0-priced) · audit/audit_log (ES-backed) · sql/ (engine ·
@@ -831,12 +834,17 @@ backend/app/
                      activity actions `POST /api/cases/{id}/event-activity/suppression`
                      (`cases:write`, a pending proposal from a sample of the case's own
                      events) and `/allowlist` (`settings:manage`), each audited before it
-                     is saved] · routes_logs_explore [Round 19: the Logs explorer, seven
-                     routes under `/api/logs/explore` (`POST parse`, `search`,
+                     is saved; `409 event_activity_required`, `409 single_rule_required`,
+                     `422 events_not_readable` and `422 suppression_not_derivable`; beside
+                     it the forwarding explainer adds the routing keys, `recorded` and
+                     `unknown_reason`, `Case.routing` carries `held`, and the triage SLA
+                     reading adds `start_source`] · routes_logs_explore [Round 19: the
+                     Logs explorer, seven routes under `/api/logs/explore` (`POST parse`, `search`,
                      `histogram`, `fields`, `values`; `GET catalog`, `context`) under
                      `sources:read` on the read-only client (#1): a signed cursor, a newer
                      call on the same viewer, route and lane supersedes the one in flight
-                     (`409 logs_superseded`), 12 calls per viewer and 32 per process
+                     (`409 logs_superseded`), at most 12 calls in flight per viewer and
+                     32 per process
                      (`429 logs_busy`), one coalesced `logs.searched` row per viewer,
                      query and sources every ten minutes; never sent to a model] ·
                      routes_source_test [Round 19: `POST /api/sources/test`
@@ -997,7 +1005,8 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      useTrialTelemetry, explain-telemetry), runbooks/performance/**,
                      runbooks/library/TrialsPanel, runbooks/shared/TrialsLinkRow and
                      runbooks/editor/trialAffordance; the in-memory NavOpts `runbookView`,
-                     `trialTab`, `runbookAction`, `runbookPanel` and the Team `range` key ·
+                     `trialTab`, `runbookAction` and `runbookPanel`, and the Team `range`
+                     address key (`#/team?range=`) ·
                      UI foundations (UIF): lib/time.ts (`@/lib/time`, lazy only, the
                      viewer's zone), soc/appearance.ts (table density and time zone),
                      TimeText, ui/side-sheet.tsx (SideSheet `inspector` and `task`),
@@ -1026,7 +1035,9 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
 archive/             FROZEN legacy code (not built/tested/shipped) — see archive/README.md
   kibana-plugin/     the retired Kibana plugin (tlsoc_agentic_triage/ + dist/ + BUILD.md)
 deploy/              docker-compose.agnostic.yml (Postgres+Redis+backend+webui) ·
-                     docker-compose.tlsoc.yml (legacy ELK merge) · mappings/ · dashboards/
+                     docker-compose.tlsoc.yml (legacy ELK merge) · mappings/ (Round 19:
+                     tlsoc-agent-cases.template.json gains `member_count` as `long`) ·
+                     dashboards/
 docs/                USAGE.md · TROUBLESHOOTING.md · ENVIRONMENT.md · VIGIL_STUDY.md ·
                      HANDOFF.md · research/2026-06-round2/ · research/2026-06-round3/
                      (PROPOSAL.md + IMPLEMENTATION.md) · research/2026-07-round4/
@@ -1038,8 +1049,9 @@ docs/                USAGE.md · TROUBLESHOOTING.md · ENVIRONMENT.md · VIGIL_S
                      release, kept out of the Help Center bundle) ·
                      research/2026-11-round16/ (SPEC.md, research/, review/bug-hunt.md,
                      acceptance/) · research/2026-12-round19/ (Round 19: one folder per
-                     package with its SPEC, critique, hand-off and measurement script, and
-                     hunting/PLAN.md)
+                     package with its SPEC (and, for all but ui-foundations, its critique
+                     and part two hand-off; measurement scripts in events, events-routing,
+                     sources and ui; ui/AS-BUILT.md), and hunting/PLAN.md)
 scripts/             Round 16 build_release_notes.py (stdlib generator with `--check`:
                      writes webui/src/soc/whats-new/release-notes.gen.json,
                      backend/app/whats_new_latest.json and docs/releases/whats-new.md;
@@ -1097,7 +1109,8 @@ LICENSE       Apache-2.0 (Round 16), with byte-identical copies in backend/ and 
     sign beyond volume) unless `events_routing.mode` is `volume` (the Round 10 routing
     score gate), records whose feed declares no role keep the Round 10 gate, and
     investigations of event clusters stop at `budget.events_share` (60%) of the AI
-    budget, leaving deferred candidates in Active; it reads `compute_risk()` and never
+    budget, leaving deferred candidates in Active; it reads `compute_routing_risk()` in
+    `engine/risk.py` and never
     changes scoring or `decide()`. Round 12 adds two chat defaults under the same rule: chat
     questions run without per-question caps (`chat_agent.limits_mode="unlimited"`,
     correctness guards only), and chat sits outside the daily and monthly AI budget
@@ -1195,7 +1208,12 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
   `STATE_DB_URL`/…); compose maps `.env` `TLSOC_*` → them (see ENVIRONMENT.md §2.3).
 - Global secrets via `.env` (`TLSOC_*`); wizard-pushed global secrets are IN-MEMORY
   only (lost on restart). Per-source connector secrets via the wizard /
-  `POST /api/sources/{id}/secrets` — also the in-memory secret tier.
+  `POST /api/sources/{id}/secrets` — also the in-memory secret tier. Since Round 19 (D38) a
+  key is used only at the address it was saved for: a key lost at a restart shows as lost
+  and is never replaced by the deployment's key, changing a saved source's address needs
+  the key for the new address (`422 source_key_required`, also on `PUT /api/settings`),
+  choosing the deployment's connection clears the source's own key, and saving the primary
+  source never rewrites the deployment's own Elasticsearch connection.
 
 ## 7. Build / run / test cheatsheet
 
@@ -1377,37 +1395,38 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 ## 10. Current status & roadmap
 
 **Round 19 is the newest work**: a UI foundations package and five packages on branch
-`claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each built in two parts,
-reviewed twice and fixed, then merged with two integration agents fixing the seams and an
-integration review of the merged tree (42 confirmed findings) going to five fix groups,
-folding into the same untagged **0.2.1** Testing candidate (no version change): event logs
-beside alerts, sent to an investigation on a signal, with Event activity in Case Manager and
-an events share of the AI budget (EVR); a Logs explorer with one query language and one event
-table and sheet (EVT); a page and a 21-check Test connection for each source, with every key
-bound to its own address (SRC); runbook trial telemetry, Move back to trial and a Performance
-view (TRIAL); and a standardisation sweep with measured smoothness (UIF and UIX); plus the
-plan for investigator log access and a daily event review
-(`docs/research/2026-12-round19/hunting/PLAN.md`). See the Round 19 bullet in the round
-summary below; the specs and as-built notes are in `docs/research/2026-12-round19/`
-(`events-routing/`, `events/`, `sources/`, `runbook-trials/`, `ui/`, `ui-foundations/`,
-`hunting/`). **Round 18** (three packages, each independently reviewed, merged on branch
-`claude/round18` from `d1533adc` and into `Testing` as `b35d7587`, PR #157, with an
-integration review of the merged tree and its fixes, 24 confirmed findings) folded into the
-same untagged **0.2.1** Testing candidate (no version change): chat log querying on Elasticsearch, so
-"investigate all logs from this IP" (or user, host, domain, hash, URL) finds every event that
-holds the value in any role with the exact query per source (LOGQ), a visual case Summary in
-place of the Round 17 text layout (SUM), and a round of interface fixes from a heuristic sweep
-(UIX), plus the threat hunting plan for the team
+`claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each reviewed twice and
+fixed (UIF built first in one part, the five packages each in two parts), then merged with two
+integration agents fixing the seams and an integration review of the merged tree (42 confirmed
+findings) going to five fix groups, folding into the same untagged **0.2.1** Testing candidate
+(no version change): event logs beside alerts, sent to an investigation on a signal, with Event
+activity in Case Manager and an events share of the AI budget (EVR); a Logs explorer with one
+query language and one event table and sheet (EVT); a page for each source and a Test connection
+of 21 checks for an Elasticsearch source (receiver checks R1 to R6 for a push source), with
+every key bound to its own address (SRC); runbook trial telemetry, Move back to trial and a
+Performance view (TRIAL); and a standardisation sweep with measured smoothness (UIF and UIX);
+plus the plan for investigator log access and a daily event review
+(`docs/research/2026-12-round19/hunting/PLAN.md`). See the Round 19 bullet in the round summary
+below; the specs and as-built notes are in `docs/research/2026-12-round19/` (`events-routing/`,
+`events/`, `sources/`, `runbook-trials/`, `ui/`, `ui-foundations/`, `hunting/`). **Round 18**
+(three packages, each independently reviewed, merged on branch `claude/round18` from `d1533adc`
+and into `Testing` as `b35d7587`, PR #157, with an integration review of the merged tree and its
+fixes, 24 confirmed findings) folded into the same untagged **0.2.1** Testing candidate (no
+version change): chat log querying on Elasticsearch, so "investigate all logs from this IP" (or
+user, host, domain, hash, URL) finds every event that holds the value in any role with the exact
+query per source (LOGQ), a visual case Summary in place of the Round 17 text layout (SUM), and a
+round of interface fixes from a heuristic sweep (UIX), plus the threat hunting plan for the team
 (`docs/research/2026-12-round18/hunting/PLAN.md`). See the Round 18 bullet in the round summary
 below; the specs and as-built notes are in `docs/research/2026-12-round18/` (`chat-log-query/`,
 `case-summary/` with its measurement script, `ui-ux/`). **Round 17** (four packages, each
-independently reviewed, merged on branch `claude/round17` from `2e5f1835` and into `Testing`
-as `d1533adc`, PR #155) opened the **0.2.1** Testing candidate (documentation line 0.2): the earlier sign-in page with an Enter your code step (R17-SIGN), the
-case Summary in place of the Brief (R17-SUM), most runbook text fields and lists ten times
-larger with the guidance limit as a setting (R17-LIM), and runbook trials, In trial then
-Published (R17-TRIAL). See the Round 17 bullet in the round summary below; the Summary's measurement script is in
-`docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch
-`claude/round16` (from `3cfd5c0` on `Testing`) and merged into `Testing` as `72eafaf4` (PR
+independently reviewed, merged on branch `claude/round17` from `2e5f1835` and into `Testing` as
+`d1533adc`, PR #155) opened the **0.2.1** Testing candidate (documentation line 0.2): the
+earlier sign-in page with an Enter your code step (R17-SIGN), the case Summary in place of the
+Brief (R17-SUM), most runbook text fields and lists ten times larger with the guidance limit as
+a setting (R17-LIM), and runbook trials, In trial then Published (R17-TRIAL). See the Round 17
+bullet in the round summary below; the Summary's measurement script is in
+`docs/research/2026-12-round17/case-summary/`. **Round 16** was built on branch `claude/round16`
+(from `3cfd5c0` on `Testing`) and merged into `Testing` as `72eafaf4` (PR
 #144), heading to the 0.2.0 release: the AI
 agent's work shown live on a case, a cleaner and segregated Case Manager, a quiet sign-in page,
 every number explainable on hover or click, every stored record reachable, a What's new screen
@@ -1998,49 +2017,53 @@ a retelling — do not re-derive round detail from here.
 
 - **Round 19** (2026-12-12 to 13, branch `claude/round19` from `b35d7587`, folding into the
   untagged 0.2.1 candidate): five operator asks, built as a UI foundations package (UIF) and
-  five packages from six specifications, each critiqued independently; each package was built
-  in two parts, reviewed twice (contract and experience) and fixed, then merged in the order
-  EVR, SRC, EVT, TRIAL, UIX, with two integration agents fixing the seams (decisions D1 to D46).
-  **Event logs beside alerts** (EVR): the operator said event logs, not only forwarded alerts,
-  were about to flow in. A cluster from a feed declared as Events goes to a paid investigation
-  only on a signal (`engine/events_routing.py`: an allowlisted rule, a detection rule mapped to
-  ATT&CK, a high or critical event, a cached known-bad address, a warm baseline anomaly, or a
-  busy critical asset with a sign beyond volume; `events_routing.mode`, default `signal`,
-  `volume` keeps the Round 10 gate); records whose feed declares no role keep the Round 10 gate
-  (D41); a cluster no signal sent stays a candidate as **Event activity**, a fifth Case Manager
-  scope outside Active, the SLA tiles and the response clock, with **Why is this waiting?**,
-  Suppress similar, the allowlist and asset criticality (`api/routes_event_activity.py`);
+  five packages from six specifications, each critiqued independently; UIF was built first,
+  reviewed twice and fixed, and each of the five packages was built in two parts, reviewed twice
+  (contract and experience) and fixed, then merged in the order EVR, SRC, EVT, TRIAL, UIX, with
+  two integration agents fixing the seams (decisions D1 to D46). **Event logs beside alerts**
+  (EVR): the operator said event logs, not only forwarded alerts, were about to flow in. A
+  cluster from a feed declared as Events goes to a paid investigation only on a signal
+  (`engine/events_routing.py`: an allowlisted rule, a detection rule mapped to ATT&CK, a high or
+  critical event, a cached known-bad address, a warm baseline anomaly, or a busy critical asset
+  with a sign beyond volume; `events_routing.mode`, default `signal`, `volume` keeps the Round
+  10 gate); records whose feed declares no role keep the Round 10 gate (D41); a cluster no
+  signal sent stays a candidate as **Event activity**, a fifth Case Manager scope outside
+  Active, the SLA tiles and the response clock, with **Why is this waiting?**, Suppress similar
+  and the allowlist (`api/routes_event_activity.py`) and a link to set asset criticality;
   `budget.events_share` (0.6) stops event investigations at that share of the AI budget, never
-  routing to `NEEDS_HUMAN`; a case keeps its newest 1,000 member references with an exact
-  `member_count` (`engine/case_members.py`); `GET /api/cases` gains `activity`, `compact` and
-  the `member_count` sort; the first noise stage reads "Records ingested"; Settings → Advanced
-  → Event routing, the Budget card and a Metrics routing panel. **The Logs explorer** (EVT):
-  one query language (`connectors/filter_grammar.py`, ROADMAP HUNT-04) compiled to the Query
-  DSL with bound values and to a linear-time Python match, seven `/api/logs/explore` routes
-  (`api/routes_logs_explore.py`, `engine/log_explore.py`, coalesced `logs.searched` rows),
-  one `EventTable` (Logs and case Evidence) and one `EventSheet` (those, a source's Events tab
-  and chat), Surrounding events, Live, the field sidebar, the entity band, autocomplete, keys and a
-  phone list, and a Demo corpus of about 5,000 ECS documents over 14 days
-  (`engine/demo_event_logs.py`). **Sources** (SRC): the operator asked for a detailed source
-  page and a Test connection that tests everything and shows what it sees. Each source has a
-  lazy page (`webui/src/soc/sources/**`, seven tabs); Test connection runs 21 checks in five
-  groups (`engine/source_test.py`, `api/routes_source_test.py`) and receiver checks R1 to R6
-  with a parse preview, its last report kept in the new KV namespace `source_tests`; a stepped
-  Add a source flow replaces the retired `SourceEditor`; `GET /api/sources/{id}/insights`
-  (`api/routes_source_insights.py`); one connection resolver binds every key to its address
-  (`es/source_connection.py`, D38, a #1 fix), a too-powerful key is refused at save (D9) and
-  re-checked every six hours; OpenSearch and Wazuh read an honest "not Elasticsearch" (D37).
-  **Runbook trials** (TRIAL): the operator asked why there was no button to start a trial and
-  why a published runbook could not go back. The trial control is always present with its
-  reason; **Move back to trial** copies the live text to a new version in review and trial
-  (D28, `POST /api/runbooks/{id}/return-to-trial`, four audit actions); a trial's view gains
-  telemetry in six sections with a side-by-side case inspector
-  (`GET /api/runbooks/{id}/trial/telemetry`), the library a Trials panel
-  (`GET /api/runbook-trials`) and Completed and Median columns, and a published runbook a
-  Performance view (`engine/runbook_performance.py`). **Standardisation** (UIF and UIX):
-  `@/lib/time` with the viewer's zone, the Appearance group (table density, time zone), the
-  range picker with calendar and custom ranges, side sheet kinds, `CaseStatus`,
-  `SeverityWord`, `DemoNotice`, a calmer top bar, the Approvals rail count
+  routing to `NEEDS_HUMAN`; a case keeps its newest 1,000 member references and counts every
+  event it attached in `member_count` (`engine/case_members.py`); `GET /api/cases` gains
+  `activity`, `compact` and the `member_count` sort; the first noise stage reads "Records
+  ingested"; Settings → Advanced → Event routing, the Budget card and a Metrics routing panel.
+  **The Logs explorer** (EVT): one query language (`connectors/filter_grammar.py`, ROADMAP
+  HUNT-04) compiled to the Query DSL with bound values and to a linear-time Python match, seven
+  `/api/logs/explore` routes (`api/routes_logs_explore.py`, `engine/log_explore.py`, coalesced
+  `logs.searched` rows), one `EventTable` (Logs and case Evidence) and one `EventSheet` (those,
+  a source's Events tab and chat), Surrounding events, Live, the field sidebar, the entity band,
+  autocomplete, keys and a phone list, and a Demo corpus of about 5,000 ECS documents over 14
+  days (`engine/demo_event_logs.py`). **Sources** (SRC): the operator asked for a detailed
+  source page and a Test connection that tests everything and shows what it sees. Each source
+  has a lazy page (`webui/src/soc/sources/**`, seven tabs); Test connection runs 21 checks in
+  five groups (`engine/source_test.py`, `api/routes_source_test.py`) and receiver checks R1 to
+  R6 with a parse preview, its last report kept in the new KV namespace `source_tests`; a
+  stepped Add a source flow replaces the retired `SourceEditor`; `GET
+  /api/sources/{id}/insights` (`api/routes_source_insights.py`); one connection resolver binds
+  every key to its address (`es/source_connection.py`, D38, a #1 fix), a too-powerful key is
+  refused at save (D9) and re-checked once its last check is over six hours old (at startup,
+  after a source change or on the next health read); OpenSearch and Wazuh read an honest "this
+  backend reads Elasticsearch only" (D37). New audit actions `source.tested`,
+  `source.key_refused` and `source.key_checked` (system), `routing.forwarded` and
+  `routing.events_share_reached`, and `logs.searched` with the target type `logs`. **Runbook
+  trials** (TRIAL): the operator asked why there was no button to start a trial and why a
+  published runbook could not go back. The trial control is always present with its reason;
+  **Move back to trial** copies the live text to a new version in review and trial (D28, `POST
+  /api/runbooks/{id}/return-to-trial`, four audit actions); a trial's view gains telemetry in
+  six sections with a side-by-side case inspector (`GET /api/runbooks/{id}/trial/telemetry`),
+  the library a Trials panel (`GET /api/runbook-trials`) and Completed and Median to complete
+  columns, and a published runbook a Performance view (`engine/runbook_performance.py`).
+  **Standardisation** (UIF and UIX): `@/lib/time` with the viewer's zone, the Appearance group
+  (table density, time zone), the range picker with calendar and custom ranges, side sheet
+  kinds, `CaseStatus`, `SeverityWord`, `DemoNotice`, a calmer top bar, the Approvals rail count
   (`api/routes_nav.py`), loading that holds its place, British spelling with a guard, and
   `docs/research/2026-12-round19/ui/measure-smoothness.mjs` with per-page budgets. **Research
   only**: investigator log access and a daily event review at 06:00
@@ -2051,8 +2074,8 @@ a retelling — do not re-derive round detail from here.
   integration review of the merged tree from four lenses (42 of 43 findings confirmed) went to
   five fix groups. Five feature routers (53 in all), one KV namespace (`source_tests`) and the
   additive `member_count` mapping; `decide()`, `engine/risk.py` and `engine/signatures.py`
-  untouched (#3); no model call added (#6); no new index, table or dependency (#12). The
-  round's limitations are in `docs/releases/known-limitations.md` under Version 0.2.1.
+  untouched (#3); no model call added (#6); no new index, table or dependency (#12). The round's
+  limitations are in `docs/releases/known-limitations.md` under Version 0.2.1.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

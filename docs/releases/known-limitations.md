@@ -204,6 +204,32 @@ After an image-only rollback to 0.2.0:
 **Required change:** none; 0.2.0 cannot be changed. Shorten long text before a planned
 rollback, or edit it after the return.
 
+### Rolling back to 0.2.0 after Round 19
+
+Round 19's storage is additive too, but 0.2.0 does not know its routing, its key binding or
+its new case fields. After an image-only rollback to 0.2.0:
+
+- **Every feed routes on the routing score again.** 0.2.0 keeps the `events_routing` block
+  and `budget.events_share` in the stored preferences but does not read them, so feeds
+  declared as Events go back to the Round 10 gate and the events share no longer holds event
+  investigations.
+- **Open Event activity rejoins Active.** 0.2.0 does not know `origin_role`, so open Event
+  activity candidates appear in Active, on the SLA figures and in the attention queue. A
+  case it saves again loses `origin_role`, `member_count`, `member_event_millis`,
+  `member_floor_millis` and `routing`; back on this release such a case reads like one from
+  before the upgrade until its next event-born attach.
+- **Keys are no longer bound to their address.** A source with its own URL and no key of its
+  own falls back to the deployment's read key again, a source whose settings cannot be used
+  reads the deployment's cluster again, and the too-powerful key refusal and the key checks
+  stop while 0.2.0 runs.
+- **Test reports and Appearance choices are ignored.** 0.2.0 neither reads nor writes the
+  `source_tests` namespace. It keeps the Appearance keys `table_density` and `time_zone` (it
+  keeps personal preference entries it does not know) but does not read them, and the Audit
+  log's times return to its own UTC default.
+
+**Required change:** none; 0.2.0 cannot be changed. Run **Test now** on each source after
+the return.
+
 ### Runbook trials measure the AI investigation, not people
 
 A [runbook trial](../intelligence/runbooks.md#trials) compares two AI investigations of the
@@ -466,7 +492,7 @@ if it passes, an activity digest instead of candidate cases.
 
 The reputation signal reads only addresses already in the enrichment cache (at most 20
 public counterparts a cluster and 2,000 reads a tick), so it starts empty on a new
-deployment. The anomaly signal needs about three weeks of observations for each hour of
+deployment. The anomaly signal needs about four weeks of observations for each hour of
 the week before it fires, and the baseline producer still writes one key-value document per
 signature per tick. The asset cooldown and the events share's once-a-day audit row are kept
 per backend process.
@@ -475,8 +501,8 @@ per backend process.
 
 ### The events share can be overshot by the runs in progress
 
-Investigations of event clusters stop when the day's spend reaches the events share of the
-budget; the check adds no estimate, so runs already in progress can take the spend past
+Investigations of event clusters stop when the day's (or the 30-day) spend reaches the events
+share of the budget; the check adds no estimate, so runs already in progress can take the spend past
 it. The Batch detection funnel's own model calls are outside the share. After a restart,
 the Budget card's "Event investigations stopped at" names the day's first stop, from its
 once-a-day audit row, not the newest. In Demo Mode, Settings and the Sources page list no
@@ -490,10 +516,11 @@ A case keeps the references of its newest 1,000 member events and counts every e
 attached once (`member_count`). An event older than the newest one it dropped is not
 counted when it arrives late. An event whose time is unknown cannot be dated against that
 floor and may be counted again when a poll reads it again. A crash, or a failed save while
-the attach buffer is over its bound, loses the references still waiting in the buffer, so
-the count misses them. A push source's Event activity cannot show events older than its
-500-event ring, and **Suppress similar** on such a case reads only the events still in
-that ring; when none are left it says the events cannot be read back.
+the attach buffer is over its bound, loses references still waiting in the buffer (a crash
+all of them, a failed save that case's), so the count misses them. A push source's Event
+activity cannot show events older than its 500-event ring, and **Suppress similar** on
+such a case reads only the events still in that ring; when none are left it says the
+events cannot be read back.
 
 **Required change:** none.
 
@@ -502,8 +529,24 @@ that ring; when none are left it says the events cannot be read back.
 For a case from a push source, **Why is this waiting?** shows the decision and the signal
 states as recorded, but cannot read the events again to walk today's settings.
 
-**Required change:** none; forward event logs to Elasticsearch or OpenSearch and add it as
-a pull source.
+**Required change:** none; forward event logs to Elasticsearch and add it as a pull source.
+
+### Event activity filters are pushed down on the bundled stores
+
+The Event activity scope, `activity=only|exclude` and the `member_count` sort are pushed down
+to the bundled Elasticsearch and SQL stores; a third-party case store falls back to a
+bounded queue scan. The posture figures still read the newest 5,000 cases, so Event activity
+no longer crowds them out but the bound remains.
+
+**Required change:** none.
+
+### Candidates from before the upgrade stay in Active
+
+An open candidate created before the upgrade has no origin, and gains one only on its next
+event-born attach; until then it stays in Active and on the SLA clock.
+
+**Required change:** none; close or reinvestigate such candidates by hand if they crowd
+Active.
 
 ### The Event activity scope is held in memory
 
@@ -525,8 +568,9 @@ activity out. The two can differ by the open Event activity count.
 
 ### The noise counters keep a larger routing block
 
-Each hour's per-source routing block of the noise counters measures up to 247 bytes, so the
-counters of 2,160 hours and five sources take about 1.31 MB at worst (typically under
+Each hour of the noise counters keeps one routing block of up to 247 bytes, beside its band
+maps and up to 31 bytes a source, so the counters of 2,160 hours and five sources take about
+1.31 MB at worst (typically under
 0.70 MB). Hours counted before the upgrade carry no alert and event split.
 
 **Required change:** none.
@@ -534,12 +578,13 @@ counters of 2,160 hours and five sources take about 1.31 MB at worst (typically 
 ### Test connection does not run every planned check
 
 Test connection runs 21 checks; C19 (a correlation and routing preview over the samples)
-and C20 (an estimate of investigations and their cost) are not built. Queue, broker and object-store sources are tested up to the client library, the
-receiver's state and its recent deliveries; no message is sent through the broker.
-Certificate details are not read when verification is off. A draft is tested but its
-report is never stored, and one `source.tested` audit row is written per request, not per
-run. A test stopped with **Stop** is left unstored only when the server sees the request
-dropped; a proxy that keeps the request open after the browser leaves lets it be stored.
+and C20 (an estimate of investigations and their cost) are not built. Queue, broker and
+object-store sources are tested up to the client library, the receiver's state and its
+recent deliveries; no message is sent through the broker. Certificate details are not
+read when verification is off. A draft is tested but its report is never stored, and one
+`source.tested` audit row is written per request, not per run. A test stopped with
+**Stop** is left unstored only when the server sees the request dropped; a proxy that
+keeps the request open after the browser leaves lets it be stored.
 
 **Required change:** none; ROADMAP section L lists C19, C20 and broker tests.
 
@@ -547,7 +592,7 @@ dropped; a proxy that keeps the request open after the browser leaves lets it be
 
 OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads
 Elasticsearch only: the source reads **Error** ("this backend reads Elasticsearch only"),
-and Test connection reports "not Elasticsearch" and stops at identity.
+and Test connection says the same at the identity check and runs no further checks.
 
 **Required change:** none; a read path for OpenSearch and the Wazuh indexer is on the
 roadmap.
@@ -609,7 +654,7 @@ that stops answering after the first page is left out of the later pages of that
 Logs reads at most 90 days and 2,000 rows a query. Live shows the newest 200 events of each
 refresh and marks the gap. Distinct counts across several sources are summed, so they are
 an upper estimate, and field statistics are sampled only on Elasticsearch 8.2 or later over
-1,000,000 events (OpenSearch and Wazuh count exactly within the deadline).
+1,000,000 events.
 
 **Required change:** none; narrow the time range or the query.
 
@@ -617,12 +662,12 @@ an upper estimate, and field statistics are sampled only on Elasticsearch 8.2 or
 
 A push source is searched over its newest 500 events, held in memory, and its values and
 the Demo simulators' compare exactly (no analysed text); keyword fields compare letter case
-exactly everywhere. In Demo Mode every query with a condition notes that the five Demo
-simulators are matched in Python. The Demo events are static and dated from the Demo start,
+exactly everywhere. In Demo Mode a query with a condition notes which of the five Demo
+simulators it searches, matched in Python. The Demo events are static and dated from the Demo start,
 so Logs opens on the last 24 hours in Demo Mode and Live adds no rows there.
 
 **Required change:** none; the supported path for event logs that arrive by push is to
-forward them to Elasticsearch or OpenSearch and add that as a pull source.
+forward them to Elasticsearch and add that as a pull source (OpenSearch cannot be read yet).
 
 ### A row's role comes from its feed's index pattern
 
@@ -731,7 +776,7 @@ days, This month or Last month, and p90 needs 10 completed runs.
 
 A link typed or opened in a new tab opens the runbook on its default view, not on a named
 view or section. A runbook remembers the editor view each viewer last chose, so after
-**Trial an edit** (which opens Steps) the next visit to a runbook opens on Steps.
+**Trial an edit** (which opens Edit) the next visit to a runbook opens on Edit.
 
 **Required change:** none; typed deep links for runbook views are on the roadmap.
 
@@ -740,7 +785,8 @@ view or section. A runbook remembers the editor view each viewer last chose, so 
 The Demo trial's records are spread over its 18 days so the charts have a shape; the seeded
 cases they link to were created at the Demo start, and the daily snapshots use today's
 seeded labels. The Demo's display-only runbook copies keep the built-ins' rule ids, which no
-seeded case carries, so their Start trial and Move back previews read "no matching case".
+seeded case carries, so their Start trial and Move back previews say that none of the
+recent cases would have been in the trial.
 
 **Required change:** none.
 
@@ -772,12 +818,13 @@ release.
 
 The Overview phone strip hides its fifth and sixth figures below 640px and does not remember
 **Show all figures**. Knowledge labels cover the 200 most recently updated closed cases;
-older or reopened ones read "Resolved case". Only Approvals has a navigation rail count;
-Review and Inbox keep theirs in Case Manager and on the bell. In the first frames of a
-500-row Audit page, a keyboard move to a row not drawn yet (End) moves the tab stop without
-moving focus, and a **Load more** page appears all at once. Compact table density changes
-the row padding only. The Baseline, Campaigns and Auto-tuning policy forms keep their own
-layout. A first visit in a new browser with Demo Mode on can shift the header once.
+older or reopened ones read "Resolved case". Of Review, Inbox and Approvals, only Approvals
+has a navigation rail count; Review and Inbox keep theirs in Case Manager and on the bell.
+In the first frames of a 500-row Audit page, a keyboard move to a row not drawn yet (End)
+moves the tab stop without moving focus, and a **Load more** page appears all at once.
+Compact table density changes the row padding only. The Baseline, Campaigns and Auto-tuning
+policy forms keep their own layout. A first visit in a new browser with Demo Mode on can
+shift the header once.
 
 **Required change:** none.
 

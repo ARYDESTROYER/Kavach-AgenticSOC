@@ -8,37 +8,39 @@
 
 - **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-13
 - **Round 19 (newest, 2026-12):** a UI foundations package and five packages on
-  `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each built in two
-  parts, reviewed twice and fixed, then merged with two integration agents fixing the seams,
-  folding into the same untagged **0.2.1** Testing candidate (no version change); an
-  integration review of the merged tree (42 confirmed findings) went to five fix groups.
-  **EVR**, event logs beside alerts: a cluster from a feed declared as Events goes to an
-  investigation only on a signal (`backend/app/engine/events_routing.py`,
-  `events_routing.mode`, default `signal`; feeds that declare no role keep the Round 10
-  routing score), the rest wait in Case Manager's **Event activity** scope outside Active and
-  the SLA clock (`api/routes_event_activity.py`, `engine/case_members.py`), and
-  `budget.events_share` (0.6) stops event investigations at that share of the AI budget.
-  **EVT**, the Logs explorer: one query language (`connectors/filter_grammar.py`, ROADMAP
-  HUNT-04), seven routes under `/api/logs/explore` (`api/routes_logs_explore.py`,
-  `engine/log_explore.py`), one `EventTable` for Logs and case Evidence and one `EventSheet`
-  that also opens events from a source's Events tab and chat
-  (`webui/src/soc/components/logs/`), and a Demo corpus of about 5,000 ECS documents (`engine/demo_event_logs.py`). **SRC**,
-  sources: a lazy page per source (`webui/src/soc/sources/**`), a 21-check Test connection in
-  five groups and receiver checks (`engine/source_test.py`, `api/routes_source_test.py`, the
-  KV namespace `source_tests`), `GET /api/sources/{id}/insights`
-  (`api/routes_source_insights.py`), a stepped Add a source flow (the `SourceEditor` dialog
-  is retired), and one connection resolver that sends a key only to its own address
-  (`es/source_connection.py`); OpenSearch and Wazuh read "not Elasticsearch". **TRIAL**: the
-  trial control is always present with its reason, **Move back to trial**, trial telemetry,
-  a Trials panel and a Performance view (`engine/runbook_performance.py`). **UIF and UIX**:
-  `@/lib/time`, the Appearance group (table density, time zone), the range picker with
-  calendar and custom ranges, side sheet kinds, `CaseStatus`, `SeverityWord`, `DemoNotice`,
-  the Approvals rail count (`api/routes_nav.py`) and a sweep measured by
+  `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each reviewed twice
+  and fixed (UIF built first in one part, the five packages each in two parts), then merged
+  with two integration agents fixing the seams, folding into the same untagged **0.2.1**
+  Testing candidate (no version change); an integration review of the merged tree (42
+  confirmed findings) went to five fix groups. **EVR**, event logs beside alerts: a cluster
+  from a feed declared as Events goes to an investigation only on a signal
+  (`backend/app/engine/events_routing.py`, `events_routing.mode`, default `signal`; feeds
+  that declare no role keep the Round 10 routing score), the rest wait in Case Manager's
+  **Event activity** scope outside Active and the SLA clock (`api/routes_event_activity.py`,
+  `engine/case_members.py`), and `budget.events_share` (0.6) stops event investigations at
+  that share of the AI budget. **EVT**, the Logs explorer: one query language
+  (`connectors/filter_grammar.py`, ROADMAP HUNT-04), seven routes under `/api/logs/explore`
+  (`api/routes_logs_explore.py`, `engine/log_explore.py`), one `EventTable` for Logs and case
+  Evidence and one `EventSheet` that also opens events from a source's Events tab and chat
+  (`webui/src/soc/components/logs/`), and a Demo corpus of about 5,000 ECS documents
+  (`engine/demo_event_logs.py`). **SRC**, sources: a lazy page per source
+  (`webui/src/soc/sources/**`), a 21-check Test connection in five groups and receiver checks
+  (`engine/source_test.py`, `api/routes_source_test.py`, the KV namespace `source_tests`),
+  `GET /api/sources/{id}/insights` (`api/routes_source_insights.py`), a stepped Add a source
+  flow (the `SourceEditor` dialog is retired), and one connection resolver that sends a key
+  only to its own address (`es/source_connection.py`); OpenSearch and Wazuh read "this
+  backend reads Elasticsearch only". **TRIAL**: the trial control is always present with its
+  reason, **Move back to trial**, trial telemetry, a Trials panel and a Performance view
+  (`engine/runbook_performance.py`). **UIF and UIX**: `@/lib/time`, the Appearance group
+  (table density, time zone), the range picker with calendar and custom ranges, side sheet
+  kinds, `CaseStatus`, `SeverityWord`, `DemoNotice`, the Approvals rail count
+  (`api/routes_nav.py`) and a sweep measured by
   `docs/research/2026-12-round19/ui/measure-smoothness.mjs`. The plan for investigator log
   access and a daily event review is `docs/research/2026-12-round19/hunting/PLAN.md` (ROADMAP
   section L); nothing of it ships yet. See [Agentic SOC 0.2.1](releases/0.2.1.md), the
   changelog's upgrade notes (a source key goes only to its own address; event routing on a
-  signal) and the Round 19 bullet in `AGENTS.md`.
+  signal; Audit times follow the Appearance time zone; storage: the `source_tests` namespace
+  and the `member_count` mapping) and the Round 19 bullet in `AGENTS.md`.
 - **Round 18 (2026-12):** three packages on `claude/round18` (from `d1533adc`, Round
   17's merge into `Testing`), each independently reviewed, then merged, reviewed again as one
   tree (24 confirmed findings, fixed) and gated together, folding into the same untagged
@@ -1173,7 +1175,7 @@ hunting/query builder, case linking/merge, and an integrations marketplace.
 | Round 12 design + as built (chat without limits, Overview, Case Manager) | `docs/research/2026-10-round12/SPEC.md` §7 |
 | Round 13 chat design + as built (starters, follow-ups, titles) | `docs/research/2026-10-round13/SPEC-chat.md` §10 |
 | Round 14 design + as built (dashboards library, audit log, rule sheet, Runbooks, console grammar) | `docs/research/2026-10-round14/SPEC.md` §11 |
-| Round 19 specs + as built (events routing, Logs explorer, sources, runbook trials, UI) and the hunting plan | `docs/research/2026-12-round19/` (each package's `SPEC.md`, `HANDOFF-part2.md` and measurement notes; `hunting/PLAN.md`) |
+| Round 19 specs + as built (events routing, Logs explorer, sources, runbook trials, UI) and the hunting plan | `docs/research/2026-12-round19/` (each package's `SPEC.md`; the critiques and `HANDOFF-part2.md` of all but ui-foundations; `ui/AS-BUILT.md`; the measurement notes of events, events-routing, sources and ui; `hunting/PLAN.md`) |
 | Audit findings + dispositions | `docs/research/2026-06-round2/ROUND2_AUDIT.md` · `docs/research/2026-07-round5/AUDIT_FINDINGS.md` |
 | What's next | `ROADMAP.md` · `ROUND2_BEST_OF_BEST.md` |
 
