@@ -5313,6 +5313,15 @@ export interface RagDocument {
   dim?: number;
   added_at?: string;
   tags?: string[];
+  /**
+   * Round 19 (UIX SPEC 4.2): on a resolved-case document (`source` `resolved_case`,
+   * id `resolved_case:<case_id>`) only: the case number, or null when the case has none,
+   * the caller lacks `cases:read`, row scope hides it, or it is not among the 200 most
+   * recently updated closed cases. Plain text (#9). Other documents omit the key.
+   */
+  case_label?: string | null;
+  /** Round 19 (UIX SPEC 4.2): the instant that case became terminal (ISO), else null. */
+  case_closed_at?: string | null;
   /** Populated only by GET /api/rag/documents/{id} (the drill-in view). */
   chunks?: RagChunk[];
   [key: string]: unknown;
@@ -5322,6 +5331,15 @@ export interface RagDocument {
 export interface RagDocumentsResponse {
   documents: RagDocument[];
   count: number;
+}
+
+/**
+ * GET /api/nav/counts (Round 19 UIX SPEC 4.1, `proposals:read`): the navigation rail's
+ * counts. `approvals` is the proposals waiting for a decision (pending or applying), the
+ * set the Approvals page's Pending view shows. A store that cannot be read answers 0.
+ */
+export interface NavCounts {
+  approvals: number;
 }
 
 /** GET /api/rag/stats — corpus health header. */

@@ -6380,7 +6380,7 @@ async def list_roles(
     override + the admin-managed custom roles) for the webui's permission checks + the
     RBAC settings view. Folds the out-of-band :class:`CustomRoleStore` roles into the
     surfaced matrix so a stored custom role appears alongside the built-ins."""
-    from ..rbac.policy import resolve_matrix
+    from ..rbac.policy import DEFAULT_MATRIX, resolve_matrix
 
     from .deps import _rbac_config_with_custom_roles
 
@@ -6397,11 +6397,28 @@ async def list_roles(
             raw_custom_roles.append(cr.model_dump(mode="json"))
         elif isinstance(cr, dict):
             raw_custom_roles.append(dict(cr))
+    matrix = resolve_matrix(rbac)
+    # ADDITIVE (Round 19 UIX SPEC 4.5): the built-in roles whose resolved grants differ
+    # from the built-in defaults (an override, the additive resources layer or a deny),
+    # so the Roles page can mark them "Modified". Custom roles never appear here.
+    def _norm(grants: dict[str, list[str]] | None) -> dict[str, list[str]]:
+        return {
+            res: sorted(set(acts or []))
+            for res, acts in (grants or {}).items()
+            if acts
+        }
+
+    defaults = resolve_matrix(None)
+    modified_builtin_roles = [
+        role for role in DEFAULT_MATRIX
+        if _norm(matrix.get(role)) != _norm(defaults.get(role))
+    ]
     return {
         "roles": [r.value for r in UserRole],
         "default_role": getattr(base, "default_role", UserRole.ANALYST_TIER1.value),
         "rbac_enabled": bool(getattr(base, "enabled", False)),
-        "matrix": resolve_matrix(rbac),
+        "matrix": matrix,
+        "modified_builtin_roles": modified_builtin_roles,
         "custom_roles": raw_custom_roles,
     }
 

@@ -40,6 +40,13 @@ export interface RolesMatrixResponse {
   rbac_enabled: boolean;
   matrix: Record<string, GrantMap>;
   /**
+   * Round 19 (UIX SPEC 4.5): the built-in roles whose resolved grants differ from the
+   * built-in defaults (an override, the additive resources layer or a deny); never a
+   * custom role. The Roles page marks those rows "Modified". Optional: an older backend
+   * omits it.
+   */
+  modified_builtin_roles?: string[];
+  /**
    * The RAW operator-defined custom-role definitions (Round-6 #20): the exact
    * `name`/`description`/`inherits`/`grants`/`denies` as stored, so the editor can
    * restore a faithful draft on Edit/Clone. The `matrix` above is the RESOLVED view

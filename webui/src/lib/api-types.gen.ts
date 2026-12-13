@@ -4310,6 +4310,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nav/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nav Counts
+         * @description The navigation's counts. A read: it never writes and is not audited.
+         */
+        get: operations["nav_counts_api_nav_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/channels/{channel_id}/secret": {
         parameters: {
             query?: never;
@@ -4978,6 +4998,13 @@ export interface paths {
         /**
          * Rag Documents
          * @description List all documents in the RAG corpus (seeds grouped as seed:<source>).
+         *
+         *     Round 19 (UIX SPEC 4.2): each resolved-case document (``source ==
+         *     "resolved_case"``, id ``resolved_case:<case_id>``) gains ``case_label`` (the case
+         *     number) and ``case_closed_at`` (ISO), read from the case store's 200 most recently
+         *     updated closed cases, only when the caller also holds ``cases:read`` and only for
+         *     the cases row-level scope lets it read; otherwise both are ``None`` and no case is
+         *     read. Other documents carry neither key.
          */
         get: operations["rag_documents_api_rag_documents_get"];
         put?: never;
@@ -12251,6 +12278,17 @@ export interface components {
             prompt: string;
             /** Provider */
             provider?: string | null;
+        };
+        /**
+         * NavCounts
+         * @description The navigation rail's counts.
+         */
+        NavCounts: {
+            /**
+             * Approvals
+             * @default 0
+             */
+            approvals: number;
         };
         /** NotificationChannelSecretBody */
         NotificationChannelSecretBody: {
@@ -23770,6 +23808,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    nav_counts_api_nav_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NavCounts"];
                 };
             };
         };

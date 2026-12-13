@@ -1,0 +1,197 @@
+{
+  "_note": "GET /api/personas on the seeded Demo (Round 19 UIX part 1): labels in sentence case, ids unchanged.",
+  "enabled": true,
+  "personas": [
+    {
+      "id": "cloud_identity",
+      "label": "Cloud identity analyst",
+      "specialization": "Cloud IAM, federated sessions, tokens, roles, and service principals",
+      "focus_tools": [
+        "es_query",
+        "rag_retrieve",
+        "enrich"
+      ],
+      "keywords": [
+        "cloudtrail",
+        "assumerole",
+        "assume role",
+        "iam role",
+        "access key",
+        "oauth token",
+        "token replay",
+        "service principal",
+        "conditional access",
+        "risky sign-in",
+        "impossible travel",
+        "consent grant"
+      ]
+    },
+    {
+      "id": "identity_access",
+      "label": "Identity and access analyst",
+      "specialization": "Authentication abuse, brute force, account compromise",
+      "focus_tools": [
+        "es_query",
+        "enrich",
+        "rag_retrieve"
+      ],
+      "keywords": [
+        "ssh",
+        "sshd",
+        "auth",
+        "login",
+        "logon",
+        "password",
+        "brute",
+        "credential",
+        "kerberos",
+        "ldap",
+        "mfa",
+        "account",
+        "postfix",
+        "imap",
+        "winlogon",
+        "4625"
+      ]
+    },
+    {
+      "id": "web_application",
+      "label": "Web application analyst",
+      "specialization": "Exploitation of public-facing web apps (WAF/ModSec)",
+      "focus_tools": [
+        "es_query",
+        "rag_retrieve",
+        "enrich"
+      ],
+      "keywords": [
+        "modsec",
+        "modsecurity",
+        "waf",
+        "nginx",
+        "apache",
+        "http",
+        "web",
+        "sqli",
+        "xss",
+        "lfi",
+        "rfi",
+        "traversal",
+        "owasp",
+        "941",
+        "942",
+        "url",
+        "phpmyadmin"
+      ]
+    },
+    {
+      "id": "network_recon",
+      "label": "Network and reconnaissance analyst",
+      "specialization": "Scanning, reconnaissance, network discovery",
+      "focus_tools": [
+        "es_query",
+        "enrich",
+        "rag_retrieve"
+      ],
+      "keywords": [
+        "suricata",
+        "scan",
+        "nmap",
+        "port",
+        "recon",
+        "probe",
+        "nessus",
+        "openvas",
+        "nikto",
+        "et scan",
+        "sweep",
+        "discovery",
+        "masscan",
+        "zmap"
+      ]
+    },
+    {
+      "id": "data_protection",
+      "label": "Data protection analyst",
+      "specialization": "Sensitive-data access, staging, exfiltration, and disruptive impact",
+      "focus_tools": [
+        "es_query",
+        "rag_retrieve",
+        "enrich"
+      ],
+      "keywords": [
+        "exfiltration",
+        "data exfil",
+        "data staging",
+        "bulk download",
+        "bulk data",
+        "dns tunnel",
+        "personal address",
+        "pii",
+        "mass file",
+        "file encryption",
+        "ransomware",
+        "encrypted for impact"
+      ]
+    },
+    {
+      "id": "malware",
+      "label": "Malware and EDR analyst",
+      "specialization": "Malware, C2, endpoint detections",
+      "focus_tools": [
+        "es_query",
+        "enrich",
+        "rag_retrieve"
+      ],
+      "keywords": [
+        "malware",
+        "virus",
+        "yara",
+        "trojan",
+        "ransom",
+        "c2",
+        "beacon",
+        "miner",
+        "backdoor",
+        "clamav",
+        "defender",
+        "crowdstrike",
+        "edr",
+        "quarantine",
+        "implant"
+      ]
+    },
+    {
+      "id": "threat_intel",
+      "label": "Threat intelligence analyst",
+      "specialization": "Known-bad infrastructure / IOC reputation",
+      "focus_tools": [
+        "enrich",
+        "es_query",
+        "rag_retrieve"
+      ],
+      "keywords": [
+        "reputation",
+        "abuseipdb",
+        "virustotal",
+        "blocklist",
+        "threatfeed",
+        "ioc",
+        "malicious_ip",
+        "enrichment",
+        "threat-intel",
+        "blacklist"
+      ]
+    },
+    {
+      "id": "generalist",
+      "label": "Generalist analyst",
+      "specialization": "General SOC triage across all signal types",
+      "focus_tools": [
+        "es_query",
+        "enrich",
+        "rag_retrieve"
+      ],
+      "keywords": []
+    }
+  ]
+}

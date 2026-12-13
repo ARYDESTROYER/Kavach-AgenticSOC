@@ -9425,6 +9425,18 @@
         "title": "ModelTestBody",
         "type": "object"
       },
+      "NavCounts": {
+        "description": "The navigation rail's counts.",
+        "properties": {
+          "approvals": {
+            "default": 0,
+            "title": "Approvals",
+            "type": "integer"
+          }
+        },
+        "title": "NavCounts",
+        "type": "object"
+      },
       "NotificationChannelSecretBody": {
         "properties": {
           "field": {
@@ -30213,6 +30225,28 @@
         "summary": "Models"
       }
     },
+    "/api/nav/counts": {
+      "get": {
+        "description": "The navigation's counts. A read: it never writes and is not audited.",
+        "operationId": "nav_counts_api_nav_counts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NavCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Nav Counts",
+        "tags": [
+          "navigation"
+        ]
+      }
+    },
     "/api/notifications/channels/{channel_id}/secret": {
       "post": {
         "description": "Set/clear one notification channel's secret field (notifications:manage). The value\ngoes to the SECRET tier (in memory), NEVER to Preferences; only a configured-\nboolean is returned. Also stamps the channel's ``configured_secrets`` (names only).\n\nRound 14 (SPEC §3.6): audited before the credential changes. A\n``notification.secrets_updated`` row naming the field (never its value, #10) is\nappended first; a failed append answers ``503 audit_unavailable`` and the\ncredential is unchanged. The configured field NAMES are saved first and the\ncredential changes in memory only after that save succeeds, so a failed save leaves\nthe credential as it was and its failure row (\"Not applied\") is true.",
@@ -31282,7 +31316,7 @@
     },
     "/api/rag/documents": {
       "get": {
-        "description": "List all documents in the RAG corpus (seeds grouped as seed:<source>).",
+        "description": "List all documents in the RAG corpus (seeds grouped as seed:<source>).\n\nRound 19 (UIX SPEC 4.2): each resolved-case document (``source ==\n\"resolved_case\"``, id ``resolved_case:<case_id>``) gains ``case_label`` (the case\nnumber) and ``case_closed_at`` (ISO), read from the case store's 200 most recently\nupdated closed cases, only when the caller also holds ``cases:read`` and only for\nthe cases row-level scope lets it read; otherwise both are ``None`` and no case is\nread. Other documents carry neither key.",
         "operationId": "rag_documents_api_rag_documents_get",
         "responses": {
           "200": {
