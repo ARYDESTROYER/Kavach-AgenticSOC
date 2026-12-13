@@ -419,11 +419,17 @@ def trial_preview(
     source_types: Mapping[str, str] | None = None,
 ) -> TrialPreview:
     """The Start trial population preview over recent ``cases`` (the caller reads a
-    bounded window and says whether it was ``capped``)."""
+    bounded window and says whether it was ``capped``). Event activity, open or closed while
+    it was, is left out (Round 19): it is never investigated, so a trial never samples it,
+    and its cost of nothing would pull the median down."""
+    from .events_routing import closed_as_event_activity, is_event_activity
+
     catalog = tuple(catalog_as_published)
     considered = matched = 0
     costs: list[float] = []
     for case in cases:
+        if is_event_activity(case) or closed_as_event_activity(case):
+            continue
         considered += 1
         facts = pre_verdict_facts_from_case(case, prefs=prefs, source_types=source_types)
         if population_match(facts, catalog, runbook_id=runbook_id, version=version, fallback=fallback).in_population:

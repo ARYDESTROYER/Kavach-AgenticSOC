@@ -1213,7 +1213,10 @@ def _meanwhile_options(state: AppState, doc: Any) -> list[RunbookReturnMeanwhile
 
 async def _recent_cases(state: AppState) -> tuple[list[Any], bool]:
     try:
-        cases = await catalog.recent_cases(state.cases, days=PREVIEW_DAYS, limit=PREVIEW_MAX_CASES + 1)
+        # Open Event activity is never sampled: left out of the read where the store can, and out of
+        # the population by ``trial_preview`` everywhere.
+        cases = await catalog.recent_cases(state.cases, days=PREVIEW_DAYS, limit=PREVIEW_MAX_CASES + 1,
+                                           activity="exclude")
     except Exception as exc:  # noqa: BLE001 - the preview degrades to none
         logger.warning("runbook trial preview cases not read: %s", exc)
         return [], True

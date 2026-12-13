@@ -202,6 +202,66 @@ def test_the_preview_uses_the_facts_before_the_verdict() -> None:
     assert preview.per_day == pytest.approx(0.1)
 
 
+def test_the_preview_leaves_event_activity_out() -> None:
+    """Round 19 integration review BE-SEAM-7: Event activity is never investigated, so a trial
+    never samples it. An open Event activity case and one closed while it was are left out of the
+    population and its costs (their $0 would pull the median down); a case that left Event
+    activity for an investigation stays in."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+    from app.models import StatusHistoryEntry
+
+    entered = {"ts": (NOW - timedelta(hours=5)).isoformat(), "event": "event_activity", "state": "entered"}
+
+    def _event(cid: str, **kw: object) -> Case:
+        case = _case(cid, verdict=None, status="open")
+        return case.model_copy(update={"origin_role": "event", "awaiting_reason": NO_SIGNAL_REASON,
+                                       "history": [entered], "token_cost": 0.0, **kw})
+
+    open_activity = _event("e1")
+    closed_at = (NOW - timedelta(hours=1)).isoformat()
+    closed_activity = _event("e2", status="closed", awaiting_reason=None, status_history=[
+        StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=closed_at)])
+    investigated = _event("e3", verdict="FALSE_POSITIVE", status="closed", awaiting_reason=None,
+                          token_cost=0.08,
+                          history=[entered, {"ts": closed_at, "event": "decision"}])
+    trial = RT.trial_matchable("op-brute", 2, _defn("op-brute"), started_at="")
+    cases = [_case("c1").model_copy(update={"token_cost": 0.04}), open_activity, closed_activity, investigated]
+    preview = RT.trial_preview(cases, (trial,), runbook_id="op-brute", version=2, days=30, capped=False)
+    assert (preview.considered, preview.matched) == (2, 2)
+    assert sorted(preview.matched_costs) == [0.04, 0.08]
+    _per, _days, median, _cost = RT.trial_estimates(per_day=preview.per_day, max_cases_per_day=10,
+                                                    target_pairs=100, min_days=14,
+                                                    matched_costs=preview.matched_costs)
+    assert median == pytest.approx(0.06)
+
+
+@pytest.mark.asyncio
+async def test_the_preview_read_leaves_open_event_activity_to_a_store_that_can() -> None:
+    """``recent_cases(activity="exclude")`` passes the filter to a store whose window listing takes
+    it, and lists without it on a store that cannot (the preview then leaves it out itself)."""
+    from app.engine import runbook_catalog as catalog
+
+    seen: list[dict] = []
+
+    class _Pushes:
+        async def list_window(self, *, created_from=None, limit=50, sort_field="created_at",
+                              sort_order="desc", activity=None):
+            seen.append({"activity": activity})
+            return [], 0, True
+
+    class _Cannot:
+        async def list_window(self, *, created_from=None, created_to=None, status_group=None, **kw):
+            seen.append(dict(kw))
+            return [], 0, True
+
+    assert await catalog.recent_cases(_Pushes(), days=30, limit=5, activity="exclude") == []
+    assert await catalog.recent_cases(_Cannot(), days=30, limit=5, activity="exclude") == []
+    assert await catalog.recent_cases(_Pushes(), days=30, limit=5) == []
+    assert seen[0] == {"activity": "exclude"}
+    assert "activity" not in seen[1]
+    assert seen[2] == {"activity": None}
+
+
 # --------------------------------------------------------------------------- #
 # Sampling
 # --------------------------------------------------------------------------- #
