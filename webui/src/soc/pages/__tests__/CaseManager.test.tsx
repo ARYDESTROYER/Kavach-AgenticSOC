@@ -2122,7 +2122,8 @@ describe('CaseManager', () => {
     await waitFor(() =>
       expect(mocks.listCases).toHaveBeenCalledWith(expect.objectContaining({ closed_by: 'agent', offset: 0 })),
     );
-    for (const [query] of mocks.listCases.mock.calls) {
+    // The queue's own reads (the Event activity count is a separate one-row read).
+    for (const [query] of mocks.listCases.mock.calls.filter(([q]) => q?.activity !== 'only')) {
       expect(query).not.toHaveProperty('status_group');
     }
     expect(await screen.findByText('Routine scanner noise')).toBeInTheDocument();

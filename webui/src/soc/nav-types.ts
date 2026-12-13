@@ -115,6 +115,11 @@ export type NavOpts = {
    * `completed`, `disagreed`, `expired`); a durable hash key (`#/case_manager?review=pending`).
    */
   review?: string;
+  /**
+   * Case Manager (Round 19 EVR, SPEC 5.2): open the Event activity scope. In memory only:
+   * the router never writes it to the hash, so a reload opens Active.
+   */
+  queueScope?: 'events';
   /** Runbooks: the runbook the editor opens, or `new`. */
   id?: string;
   /** Audit log: the scope (`people`, `agent` or `all`). */

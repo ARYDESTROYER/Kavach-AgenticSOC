@@ -55,6 +55,7 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
+  CircleDashed,
   CircleSlash,
   Columns3,
   Eye,
@@ -81,6 +82,10 @@ import { DASH, humanizeAge, humanizeToken } from '@/lib/format';
 import { caseTagError } from '@/lib/tags';
 import type { BackgroundJob, BackgroundJobKind, Case, CaseLifecycleInput } from '@/lib/types';
 import { useEventStream } from '@/lib/useEventStream';
+import { caseMemberCount } from '@/lib/case-members';
+import { explainEventActivityCount } from '@/lib/explain/events-routing';
+import { ExplainTrigger } from '@/design-system/explain';
+import { useTableDensity } from '@/soc/appearance';
 
 import { Button } from '@/ui/button';
 import { Checkbox } from '@/ui/checkbox';
@@ -185,6 +190,11 @@ import {
   scopeHeading,
   scopeSummary,
   QUEUE_SORT_LABEL,
+  QUEUE_EVENT_WAITING,
+  EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX,
+  queueEventState,
+  queueSortOptions,
+  scopeSort,
   windowPlacement,
   type QueueQueryInput,
   type QueueReview,
@@ -192,6 +202,16 @@ import {
   type QueueSort,
 } from './casedetail/queue';
 import { shortcutBlocked } from './casedetail/keyboard';
+import {
+  EVENT_ACTIVITY_BULK_LIMIT_TEXT,
+  EVENT_ACTIVITY_EMPTY_DESCRIPTION,
+  EVENT_ACTIVITY_EMPTY_TITLE,
+  EventActivityIntro,
+  EventActivityScopeLabel,
+  EventShareConfirmLine,
+  eventActivityRowName,
+  eventActivityRowWords,
+} from './casedetail/queue-events';
 import { blockingDialogOpen } from './casedetail/caseSheet';
 
 const ANY_SEVERITY = '__any_severity__';
@@ -313,11 +333,16 @@ function persistQueueWidth(value: number): void {
   }
 }
 
-function readDensity(): Density {
+/**
+ * The queue's own density choice (its view menu), or null when the viewer has not made
+ * one: then the Appearance table density applies (Round 19 EVR, D45).
+ */
+function readDensity(): Density | null {
   try {
-    return window.localStorage?.getItem(DENSITY_STORAGE_KEY) === 'compact' ? 'compact' : 'comfortable';
+    const stored = window.localStorage?.getItem(DENSITY_STORAGE_KEY);
+    return stored === 'compact' || stored === 'comfortable' ? stored : null;
   } catch {
-    return 'comfortable';
+    return null;
   }
 }
 
@@ -541,7 +566,18 @@ const QueueRow: React.FC<{
   const owner = (item.assignee || '').trim();
   const age = humanizeAge(updatedAt(item));
   const sourceAsserted = item.severity_source === 'source_asserted';
-  const statusText = item.status ? statusWords(item.status) : 'Unknown status';
+  // Round 19 (EVR, SPEC 5.2): an event-born row says Event activity, or why it waits.
+  const eventState = queueEventState(item);
+  const memberTotal = eventState === 'event_activity' ? caseMemberCount(item) : 0;
+  const statusText =
+    eventState === 'event_activity'
+      ? eventActivityRowWords(memberTotal)
+      : eventState
+        ? QUEUE_EVENT_WAITING[eventState]
+        : item.status
+          ? statusWords(item.status)
+          : 'Unknown status';
+  const statusName = eventState === 'event_activity' ? eventActivityRowName(memberTotal) : statusText;
   // A case-scoped chat answer being written, unread, waiting or failed (SPEC D13).
   const chat = useCaseChatActivity(item.case_id);
   // The AI investigation running or queued on this case, if any (Round 16, A1).
@@ -555,7 +591,7 @@ const QueueRow: React.FC<{
     fact,
     `${humanizeToken(severity)} severity${sourceAsserted ? ' (reported by the source)' : ''}`,
     risk !== null ? `risk ${risk}` : null,
-    showOutcome ? `outcome ${outcome.shortLabel}` : statusText,
+    showOutcome ? `outcome ${outcome.shortLabel}` : statusName,
     owner ? `assigned to ${owner}` : 'unassigned',
     `updated ${age}`,
     job?.failure ? `last bulk action failed: ${job.failure}` : null,
@@ -582,9 +618,13 @@ const QueueRow: React.FC<{
     <span data-testid="case-queue-status" className="inline-flex min-w-0 items-center gap-1 text-foreground/80">
       {jobGlyph}
       {runMark ??
-        (!jobGlyph && StatusGlyph ? <StatusGlyph className="size-3 shrink-0 text-muted-foreground" aria-hidden /> : null)}
+        (!jobGlyph && eventState === 'event_activity' ? (
+          <CircleDashed data-testid="case-queue-event-activity-glyph" className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+        ) : !jobGlyph && StatusGlyph ? (
+          <StatusGlyph className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+        ) : null)}
       {/* A cut word keeps its whole value on hover, as the title and case number do. */}
-      {item.status ? (
+      {item.status || eventState ? (
         <span data-testid="case-queue-status-words" className={cn('truncate', run && RUN_MARK_WORDS)} title={statusText}>
           {statusText}
         </span>
@@ -971,12 +1011,17 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   const routeSection = route.page === 'case_manager' ? (route.opts?.section ?? null) : null;
   // D6.12: `#/case_manager?review=pending|completed|disagreed|expired` opens the Review scope.
   const routeReview = route.page === 'case_manager' ? asQueueReview(route.opts?.review) : null;
+  // Round 19 (EVR, SPEC 5.2): the in-memory `queueScope: 'events'` opens Event activity
+  // (never in the address, so a reload opens Active).
+  const routeEvents = route.page === 'case_manager' && route.opts?.queueScope === 'events';
 
   // ---- queue query --------------------------------------------------------- //
   const [closedBy, setClosedBy] = React.useState<QueueCloser | null>(routeClosedBy);
   const closedByRef = React.useRef(closedBy);
   closedByRef.current = closedBy;
-  const [scope, setScope] = React.useState<QueueScope>(routeReview ? 'review' : routeClosedBy ? 'all' : 'active');
+  const [scope, setScope] = React.useState<QueueScope>(
+    routeReview ? 'review' : routeClosedBy ? 'all' : routeEvents ? 'events' : 'active',
+  );
   const scopeRef = React.useRef(scope);
   scopeRef.current = scope;
   // The Review scope's queue (pending by default), carried in the address like "Closed by".
@@ -987,8 +1032,13 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   const [search, setSearch] = React.useState('');
   const [severity, setSeverity] = React.useState(ANY_SEVERITY);
   const [status, setStatus] = React.useState(ANY_STATUS);
-  const [sort, setSort] = React.useState<QueueSort>('updated_desc');
-  const [density, setDensity] = React.useState<Density>(readDensity);
+  const [sort, setSort] = React.useState<QueueSort>(() => scopeSort(scope, 'updated_desc', true));
+  const sortRef = React.useRef(sort);
+  sortRef.current = sort;
+  // The queue's own density choice, else the viewer's Appearance table density (D45).
+  const tableDensity = useTableDensity();
+  const [densityChoice, setDensityChoice] = React.useState<Density | null>(readDensity);
+  const density: Density = densityChoice ?? (tableDensity === 'compact' ? 'compact' : 'comfortable');
 
   React.useEffect(() => {
     const handle = setTimeout(() => setSearch(searchInput), SEARCH_DEBOUNCE_MS);
@@ -1277,6 +1327,64 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
     },
     [],
   );
+  // ---- the Event activity count (Round 19 EVR, SPEC 5.2) --------------------- //
+  // The scope is offered while its count is above zero or it is open. One compact read
+  // of one row: the server counts every case. The routing mode and the upgrade flag ride
+  // on the same answer (`events_routing`). An older server that ignores `activity` echoes
+  // no `activity_applied`, so its total is not taken for the count.
+  const [eventActivity, setEventActivity] = React.useState<{
+    count: number | null;
+    mode: 'signal' | 'volume' | null;
+    changedOnUpgrade: boolean;
+  }>({ count: null, mode: null, changedOnUpgrade: false });
+  const loadEventActivity = React.useCallback(() => {
+    void api
+      .listCases({ status_group: 'active', activity: 'only', limit: 1, offset: 0, compact: 'true' })
+      .then((response) => {
+        if (response.activity_applied !== 'only') return;
+        setEventActivity({
+          count: typeof response.total === 'number' ? response.total : null,
+          mode: response.events_routing?.mode ?? null,
+          changedOnUpgrade: Boolean(response.events_routing?.changed_on_upgrade),
+        });
+      })
+      .catch(() => undefined);
+  }, []);
+  React.useEffect(() => {
+    loadEventActivity();
+  }, [loadEventActivity]);
+  const eventActivityTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleEventActivity = React.useCallback(() => {
+    if (eventActivityTimerRef.current) return;
+    eventActivityTimerRef.current = setTimeout(() => {
+      eventActivityTimerRef.current = null;
+      loadEventActivity();
+    }, REVIEW_SUMMARY_MS);
+  }, [loadEventActivity]);
+  React.useEffect(
+    () => () => {
+      if (eventActivityTimerRef.current) clearTimeout(eventActivityTimerRef.current);
+    },
+    [],
+  );
+  // The routing floor, for the intro's volume-mode words (a viewer with `settings:read`).
+  const [routingFloor, setRoutingFloor] = React.useState<number | null>(null);
+  const canReadSettings = hasPermission('settings', 'read');
+  React.useEffect(() => {
+    if (scope !== 'events' || eventActivity.mode !== 'volume' || !canReadSettings) return undefined;
+    let live = true;
+    void api
+      .getSettings()
+      .then((settings) => {
+        const floor = (settings?.prefs as Record<string, unknown> | undefined)?.auto_investigate_risk_floor;
+        if (live && typeof floor === 'number' && Number.isFinite(floor)) setRoutingFloor(floor);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [scope, eventActivity.mode, canReadSettings]);
+
   // A `case.review` frame for the open case asks it to read its review state again.
   const [reviewRefresh, setReviewRefresh] = React.useState(0);
   /** A review was recorded, or a case reopened from one, in the open case. */
@@ -1284,11 +1392,12 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
     scheduleReviewSummary();
     if (scopeRef.current === 'review') scheduleResync();
   }, [scheduleResync, scheduleReviewSummary]);
-  /** The header's Refresh: the loaded window and the review count. */
+  /** The header's Refresh: the loaded window, the review count and the Event activity count. */
   const refreshQueue = React.useCallback(() => {
     refreshLoaded();
     loadReviewSummary();
-  }, [loadReviewSummary, refreshLoaded]);
+    loadEventActivity();
+  }, [loadEventActivity, loadReviewSummary, refreshLoaded]);
 
   // A link that names a closer applies it. A later route without one keeps the chip: the
   // queue's own navigation (opening or closing a case) carries the key along.
@@ -1311,17 +1420,33 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   /**
    * Navigate within the queue, carrying the keys that shape it: "Closed by" and, in the
    * Review scope, the review queue. Without any, the bare route (as before Round 15).
+   * Round 19 (EVR): in Event activity, the in-memory `queueScope` key too.
    */
   const goQueue = React.useCallback(
     (extra?: NavOpts) => {
       const keys: NavOpts = { ...(extra ?? {}) };
       if (closedByRef.current) keys.closedBy = closedByRef.current;
       if (reviewKeyRef.current) keys.review = reviewKeyRef.current;
+      if (scopeRef.current === 'events') keys.queueScope = 'events';
       if (Object.keys(keys).length) route.navigate('case_manager', keys);
       else route.navigate('case_manager');
     },
     [route],
   );
+
+  // A link that asks for Event activity opens it (Round 19 EVR): a new navigation only,
+  // so the queue's own navigation (which carries the key) never resets the sort.
+  const routeOpts = route.opts;
+  React.useEffect(() => {
+    if (route.page !== 'case_manager' || routeOpts?.queueScope !== 'events' || scopeRef.current === 'events') return;
+    closedByRef.current = null;
+    setClosedBy(null);
+    reviewKeyRef.current = null;
+    scopeRef.current = 'events';
+    setScope('events');
+    setSort(scopeSort('events', sortRef.current, true));
+    setFocusId(null);
+  }, [route.page, routeOpts]);
 
   // The loaded rows, consistent with the scope (a live update may have moved a case out
   // of it) and instantly pre-filtered by the search being typed while the server query
@@ -1511,6 +1636,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
           const merged = mergeQueueRow(previous, item);
           updates.set(item.case_id, merged);
           if (membership === 'unknown') resync = true;
+          // Event activity updates a loaded row in place without moving it (SPEC 5.2): a
+          // busy cluster gains events all the time, and the order refreshes on Show,
+          // Refresh or a sort change.
+          else if (input.scope === 'events') continue;
           else if (windowPlacement(merged, current, totalRef.current, input.sort) === 'beyond') resync = true;
           continue;
         }
@@ -1550,7 +1679,11 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
             return next ? [next] : [];
           }),
         );
-        if (removedIds.size) commitTotal(totalRef.current - removedIds.size);
+        if (removedIds.size) {
+          commitTotal(totalRef.current - removedIds.size);
+          // A case that left Event activity (or Active for it) moves the scope's count.
+          if (input.scope === 'events' || input.scope === 'active') scheduleEventActivity();
+        }
       }
       if (createdIn) {
         setNewCount((count) => count + createdIn);
@@ -1559,7 +1692,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
       if (resync) scheduleResync();
       else if (recount) scheduleRecount();
     },
-    [commitRows, commitTotal, membershipOf, scheduleRecount, scheduleResync],
+    [commitRows, commitTotal, membershipOf, scheduleEventActivity, scheduleRecount, scheduleResync],
   );
 
   /**
@@ -1686,12 +1819,30 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
         return;
       }
       if (event.type === 'case.changed') {
-        const data = event.data as { case_id?: unknown; created?: unknown } | null;
+        const data = event.data as { case_id?: unknown; created?: unknown; activity?: unknown } | null;
         const id = typeof data?.case_id === 'string' ? data.case_id : '';
         if (!id) return;
+        const loadedRow = rowsRef.current.some((row) => row.case_id === id);
+        // Round 19 (EVR, SPEC 5.2, C05): a frame for an Event activity case the queue has
+        // not loaded is never fetched. Active, Mine and Review do not show it; Event
+        // activity and All count a new one toward "N new cases · Show" and recount the
+        // total for a changed one. Only loaded rows are read again.
+        if (data?.activity === true && !loadedRow) {
+          scheduleEventActivity();
+          const current = scopeRef.current;
+          if (current !== 'events' && current !== 'all') return;
+          const filtered = ['"q"', '"severity"', '"closed_by"'].some((key) => queryKeyRef.current.includes(key));
+          if (data.created === true && !filtered) {
+            setNewCount((count) => count + 1);
+            commitTotal(totalRef.current + 1);
+          } else {
+            scheduleRecount();
+          }
+          return;
+        }
         // The Review scope lists ledger cases only: a case it has not loaded can join it
         // only through a `case.review` frame, so the other frames update loaded rows.
-        if (scopeRef.current === 'review' && !rowsRef.current.some((row) => row.case_id === id)) return;
+        if (scopeRef.current === 'review' && !loadedRow) return;
         pendingLiveRef.current.set(id, Boolean(data?.created) || pendingLiveRef.current.get(id) === true);
         if (!liveTimerRef.current) {
           liveTimerRef.current = setTimeout(() => void flushLive(), LIVE_FLUSH_MS);
@@ -1711,7 +1862,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
           );
       }
     },
-    [finishTrackedJob, flushLive, scheduleResync, scheduleReviewSummary],
+    [commitTotal, finishTrackedJob, flushLive, scheduleEventActivity, scheduleRecount, scheduleResync, scheduleReviewSummary],
   );
   const { live } = useEventStream(['cases', 'jobs'], { enabled: true, onEvent: onStreamEvent });
 
@@ -2151,9 +2302,11 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
       return;
     }
     if (action === 'reinvestigate') {
+      // Event activity reinvestigates at most 25 at a time (SPEC 5.2, C14).
+      if (scopeRef.current === 'events' && selectedIds.size > EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX) return;
       void submitCaseJob('case_reinvestigate', {}, 'Reinvestigation');
     }
-  }, [pendingBulkAction, submitCaseJob, submitLifecycle]);
+  }, [pendingBulkAction, selectedIds, submitCaseJob, submitLifecycle]);
 
   const submitBulkTerminal = React.useCallback(
     (input: BulkCloseInput) => {
@@ -2352,6 +2505,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   const changeScope = React.useCallback(
     (next: QueueScope) => {
       const hadKeys = Boolean(closedByRef.current || reviewKeyRef.current);
+      const leavingEvents = scopeRef.current === 'events' && next !== 'events';
+      // Event activity opens on Most events; another scope never keeps that sort.
+      if (next !== scopeRef.current) setSort(scopeSort(next, sortRef.current, next === 'events'));
+      scopeRef.current = next;
       setScope(next);
       setFocusId(null);
       if (next !== 'all' && closedByRef.current) {
@@ -2360,12 +2517,13 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
       }
       if (next === 'review') setReview('pending');
       reviewKeyRef.current = next === 'review' ? 'pending' : null;
-      if (hadKeys || next === 'review') {
+      // The in-memory Event activity key leaves the route with the scope.
+      if (hadKeys || next === 'review' || (leavingEvents && route.opts?.queueScope)) {
         const open = selectedIdRef.current;
         goQueue(open ? { caseId: open } : undefined);
       }
     },
-    [goQueue],
+    [goQueue, route.opts],
   );
 
   /** Switch the Review scope's queue ("Show completed reviews", and back). */
@@ -2389,7 +2547,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   }, [removeClosedBy]);
 
   const changeDensity = React.useCallback((next: Density) => {
-    setDensity(next);
+    setDensityChoice(next);
     try {
       window.localStorage?.setItem(DENSITY_STORAGE_KEY, next);
     } catch {
@@ -2424,7 +2582,8 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
         .then((response) => (typeof response.total === 'number' ? response.total : null))
         .catch(() => null);
     void Promise.all([
-      count({ status_group: 'active', severity: 'critical' }),
+      // Event activity is not in Active (Round 19 EVR), so the critical count leaves it out.
+      count({ status_group: 'active', severity: 'critical', activity: 'exclude', compact: 'true' }),
       count({ status: 'needs_human' }),
     ]).then(([critical, awaiting]) => {
       if (!cancelled) setPaneCounts({ critical, awaiting });
@@ -2480,6 +2639,8 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   // The Review scope is offered while the review is on or has waiting cases, and always
   // while a link has it open.
   const pendingReviews = reviewSummary?.pending ?? 0;
+  // Event activity is offered while its count is above zero, and always while it is open.
+  const offerEvents = scope === 'events' || (eventActivity.count ?? 0) > 0;
   const offerReview =
     scope === 'review' || Boolean(reviewSummary && (reviewSummary.enabled || reviewSummary.pending > 0));
   // The empty pane's counted shortcuts (the review count is the review summary's), only
@@ -2721,6 +2882,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                         options={[
                           { value: 'active', label: 'Active' },
                           ...(currentUser ? [{ value: 'mine' as const, label: 'Mine' }] : []),
+                          // Round 19 (EVR, SPEC 5.2): offered while it holds cases or is open.
+                          ...(offerEvents
+                            ? [{ value: 'events' as const, label: <EventActivityScopeLabel count={eventActivity.count} /> }]
+                            : []),
                           ...(offerReview
                             ? [
                                 {
@@ -2807,7 +2972,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                             ) : null}
                             <DropdownMenuLabel>Sort by</DropdownMenuLabel>
                             <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as QueueSort)}>
-                              {(Object.keys(QUEUE_SORT_LABEL) as QueueSort[]).map((value) => (
+                              {queueSortOptions(scope).map((value) => (
                                 <DropdownMenuRadioItem key={value} value={value}>
                                   {QUEUE_SORT_LABEL[value]}
                                 </DropdownMenuRadioItem>
@@ -3118,10 +3283,20 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                 </Can>
                                 <DropdownMenuSeparator />
                                 <Can resource="cases" action="reinvestigate">
-                                  <DropdownMenuItem onSelect={() => setPendingBulkAction('reinvestigate')}>
-                                    <RefreshCw aria-hidden />
-                                    Reinvestigate
-                                  </DropdownMenuItem>
+                                  {scope === 'events' && selectedCount > EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX ? (
+                                    <DropdownMenuItem disabled className="items-start" data-testid="bulk-reinvestigate-limited">
+                                      <RefreshCw aria-hidden className="mt-0.5" />
+                                      <span className="space-y-0.5">
+                                        <span className="block">Reinvestigate</span>
+                                        <span className="block text-xs font-normal leading-4">{EVENT_ACTIVITY_BULK_LIMIT_TEXT}</span>
+                                      </span>
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem onSelect={() => setPendingBulkAction('reinvestigate')}>
+                                      <RefreshCw aria-hidden />
+                                      Reinvestigate
+                                    </DropdownMenuItem>
+                                  )}
                                 </Can>
                                 <Can resource="cases" action="close">
                                   <DropdownMenuItem onSelect={() => setBulkTerminal('resolve')}>
@@ -3206,6 +3381,17 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                   ) : null}
 
                   <div className="min-h-0 flex-1 overflow-y-auto">
+                    {scope === 'events' && !error ? (
+                      <EventActivityIntro
+                        mode={eventActivity.mode}
+                        floor={routingFloor}
+                        changedOnUpgrade={eventActivity.changedOnUpgrade}
+                        canManageSettings={hasPermission('settings', 'manage')}
+                        onOpenSettings={() =>
+                          route.navigate('settings', { section: 'advanced', anchor: 'advanced-event-routing' })
+                        }
+                      />
+                    ) : null}
                     {loading && rows.length === 0 ? (
                       <QueueSkeleton />
                     ) : error ? (
@@ -3222,7 +3408,9 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                             ? 'No matching cases'
                             : scope === 'review'
                               ? REVIEW_EMPTY_TITLE[review]
-                              : 'No cases in this queue'
+                              : scope === 'events'
+                                ? EVENT_ACTIVITY_EMPTY_TITLE
+                                : 'No cases in this queue'
                         }
                         description={
                           hasFilters
@@ -3231,6 +3419,8 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                               ? reviewSummary && !reviewSummary.enabled
                                 ? REVIEW_OFF_DESCRIPTION
                                 : REVIEW_EMPTY_DESCRIPTION
+                              : scope === 'events'
+                              ? EVENT_ACTIVITY_EMPTY_DESCRIPTION
                               : scope === 'mine'
                               ? 'No active case is assigned to you.'
                               : scope === 'active'
@@ -3300,7 +3490,21 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                         className="min-w-0 flex-1 truncate text-xs tabular-nums text-muted-foreground"
                         data-testid="case-queue-scope"
                       >
-                        {summary}
+                        {scope === 'events' ? (
+                          // Round 19 (EVR): what the Event activity count counts, and what it leaves out.
+                          <ExplainTrigger
+                            explanation={explainEventActivityCount({
+                              total,
+                              loaded: rows.length,
+                              mode: eventActivity.mode,
+                              display: summary,
+                            })}
+                          >
+                            {summary}
+                          </ExplainTrigger>
+                        ) : (
+                          summary
+                        )}
                       </p>
                       {scope === 'review' ? (
                         <Button
@@ -3559,6 +3763,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
         >
           {/* Acknowledge moves the status: a run's result replaces it (D10). */}
           <AiRunCloseNotice caseIds={bulkStatusIds} open={pendingBulkAction === 'acknowledge'} action="status" />
+          {/* Round 19 (EVR): event clusters stop at their share of the AI budget. */}
+          {pendingBulkAction === 'reinvestigate' && scope === 'events' ? (
+            <EventShareConfirmLine canReadBudget={hasPermission('models', 'read')} />
+          ) : null}
         </ConfirmDialog>
 
         <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>

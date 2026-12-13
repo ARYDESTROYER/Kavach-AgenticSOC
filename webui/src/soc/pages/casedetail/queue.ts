@@ -8,10 +8,17 @@
  *
  * Nothing here decides anything (#3); every case-derived string stays plain data (#9).
  */
+import { caseAwaitingReason, caseMemberCount, isEventActivity } from '@/lib/case-members';
 import type { Case } from '@/lib/types';
 import { severityBand } from '@/soc/components/badges';
 
-export type QueueScope = 'active' | 'mine' | 'review' | 'all';
+/**
+ * The queue scopes. `events` is Event activity (Round 19 EVR, SPEC 5.2): open cases built
+ * from event records that no signal sent to an investigation and nobody picked up. Active
+ * leaves them out (`activity=exclude`); the server owns the predicate
+ * (`engine/events_routing.is_event_activity`), mirrored by {@link isEventActivity}.
+ */
+export type QueueScope = 'active' | 'mine' | 'events' | 'review' | 'all';
 /**
  * The Review scope's queues (Round 15, SPEC D6.12): `GET /api/cases?review=`. Pending is
  * the default; "Show completed reviews" switches to completed; disagreed and expired are
@@ -26,7 +33,7 @@ export function asQueueReview(value: unknown): QueueReview | null {
     ? (value as QueueReview)
     : null;
 }
-export type QueueSort = 'updated_desc' | 'risk_desc' | 'created_desc' | 'title_asc';
+export type QueueSort = 'updated_desc' | 'risk_desc' | 'created_desc' | 'title_asc' | 'member_desc';
 
 /** How many rows one queue page fetches. */
 export const QUEUE_PAGE_SIZE = 50;
@@ -59,13 +66,35 @@ export const QUEUE_SORT_LABEL: Readonly<Record<QueueSort, string>> = {
   risk_desc: 'Highest risk',
   created_desc: 'Newest',
   title_asc: 'Title, A to Z',
+  member_desc: 'Most events',
 };
+
+/**
+ * The sorts the view menu offers in a scope (Round 19 EVR, SPEC 5.2): Event activity sorts
+ * by Most events (its default) or Latest; every other scope keeps the Round 15 four.
+ */
+export function queueSortOptions(scope: QueueScope): readonly QueueSort[] {
+  return scope === 'events'
+    ? ['member_desc', 'updated_desc']
+    : ['updated_desc', 'risk_desc', 'created_desc', 'title_asc'];
+}
+
+/** The sort a scope opens on, or keeps: Event activity opens on Most events. */
+export function scopeSort(scope: QueueScope, current: QueueSort, entering: boolean): QueueSort {
+  if (scope === 'events') return entering ? 'member_desc' : current;
+  return queueSortOptions(scope).includes(current) ? current : 'updated_desc';
+}
+
+/** Event activity's bulk Reinvestigate limit (SPEC 5.2, C14). */
+export const EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX = 25;
 
 const SORTS: Record<QueueSort, { sort_field: string; sort_order: 'asc' | 'desc' }> = {
   updated_desc: { sort_field: 'updated_at', sort_order: 'desc' },
   risk_desc: { sort_field: 'risk_score', sort_order: 'desc' },
   created_desc: { sort_field: 'created_at', sort_order: 'desc' },
   title_asc: { sort_field: 'title', sort_order: 'asc' },
+  // Round 19 (EVR): every member the case attached; a case without the count sorts last.
+  member_desc: { sort_field: 'member_count', sort_order: 'desc' },
 };
 
 export interface QueueQueryInput {
@@ -84,13 +113,20 @@ export interface QueueQueryInput {
  * The `GET /api/cases` parameters for a queue view (without paging). A single status
  * replaces the lifecycle group (the server refuses both at once); a terminal status in
  * an active-only scope is dropped, since that combination can only ever be empty.
+ *
+ * Round 19 (EVR, SPEC 5.2): every queue read is compact (`compact=true` leaves the member
+ * lists out of each row; the open case reads them from `GET /api/cases/{id}`); Active
+ * leaves Event activity out and the Event activity scope lists only it.
  */
 export function queueQuery(input: QueueQueryInput): Record<string, string> {
   const query: Record<string, string> = { ...SORTS[input.sort] };
   // The Review scope behaves like All for the status options (D6.12): the reviewed
   // cases are ones the agent closed, so an active-only group would always be empty.
-  const activeOnly = input.scope === 'active' || input.scope === 'mine';
+  const activeOnly = input.scope === 'active' || input.scope === 'mine' || input.scope === 'events';
   if (input.scope === 'review') query.review = input.review ?? 'pending';
+  if (input.scope === 'active') query.activity = 'exclude';
+  if (input.scope === 'events') query.activity = 'only';
+  query.compact = 'true';
   const status = input.status && !(activeOnly && TERMINAL_STATUSES.has(input.status)) ? input.status : null;
   if (status) query.status = status;
   else if (activeOnly) query.status_group = 'active';
@@ -110,8 +146,32 @@ export function caseInScope(c: Case, scope: QueueScope, username?: string | null
   if (scope === 'mine') {
     return Boolean(username) && String(c.assignee || '').trim().toLowerCase() === String(username).toLowerCase();
   }
-  return true;
+  // Round 19 (EVR): Active and Event activity split the open cases between them.
+  if (scope === 'events') return isEventActivity(c);
+  return !isEventActivity(c);
 }
+
+/**
+ * What an event-born row says in place of its status (Round 19 EVR, SPEC 5.2): Event
+ * activity, or, in Active, why an event cluster a signal sent is still waiting (the
+ * events share of the budget, or the per-poll cap). Null for every other row.
+ */
+export type QueueEventState = 'event_activity' | 'budget_room' | 'free_slot';
+
+export function queueEventState(c: Case): QueueEventState | null {
+  if (isEventActivity(c)) return 'event_activity';
+  if (c.origin_role !== 'event' || c.verdict != null || c.decision_by != null) return null;
+  if (TERMINAL_STATUSES.has(String(c.status ?? '').trim().toLowerCase())) return null;
+  const reason = caseAwaitingReason(c);
+  if (!reason.startsWith('deferred:')) return null;
+  return /^deferred: event investigations reached their share/.test(reason) ? 'budget_room' : 'free_slot';
+}
+
+/** The row words for a {@link QueueEventState} other than Event activity. */
+export const QUEUE_EVENT_WAITING: Readonly<Record<Exclude<QueueEventState, 'event_activity'>, string>> = {
+  budget_room: 'Waiting for budget room',
+  free_slot: 'Waiting for a free slot',
+};
 
 /** The fields the queue search has always matched, case-folded (the instant pre-filter). */
 export function queueHaystack(c: Case): string {
@@ -170,6 +230,8 @@ export function queueMembership(c: Case, input: QueueQueryInput): QueueMembershi
     return 'out';
   }
   if (query.q && !matchesSearch(c, query.q)) return 'out';
+  if (query.activity === 'only' && !isEventActivity(c)) return 'out';
+  if (query.activity === 'exclude' && isEventActivity(c)) return 'out';
   if (query.severity) {
     if (!c.severity_band) return 'unknown';
     if (queueSeverity(c) !== query.severity) return 'out';
@@ -191,6 +253,7 @@ export function queueSortValue(c: Case, sort: QueueSort): number | string {
     const title = [c.title, c.summary, c.case_number, c.case_id].find((v) => v !== null && v !== undefined && v !== '');
     return String(title ?? '').toLowerCase();
   }
+  if (sort === 'member_desc') return caseMemberCount(c);
   return millis(sort === 'created_desc' ? c.created_at : c.updated_at);
 }
 
@@ -260,6 +323,7 @@ export function keepAdvisoryBands(previous: Case | null, next: Case): Case {
 export function scopeHeading(scope: QueueScope, review: QueueReview | null = null): string {
   if (scope === 'mine') return 'My cases';
   if (scope === 'all') return 'All cases';
+  if (scope === 'events') return 'Event activity';
   if (scope === 'review') return REVIEW_HEADING[review ?? 'pending'];
   return 'Active cases';
 }
@@ -294,7 +358,11 @@ export function scopeSummary(
         ? 'assigned to you'
         : scope === 'review'
           ? REVIEW_NOUN[review ?? 'pending']
-          : 'active';
+          : scope === 'events'
+            ? total === 1
+              ? 'event cluster'
+              : 'event clusters'
+            : 'active';
   const lead =
     position !== null
       ? `${position.toLocaleString()} of ${total.toLocaleString()} ${noun}`

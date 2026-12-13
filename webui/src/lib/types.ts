@@ -6132,6 +6132,23 @@ export interface BudgetConfig {
 }
 
 /**
+ * Round 19 (EVR, SPEC 4.12): `GET /api/budget/status` `events_share`, the events share of
+ * the AI budget now. `reached` reaches every caller; the amounts are `null` without
+ * `cost:view`. `reached_at` is the newest `routing.events_share_reached` row of the UTC day.
+ */
+export interface EventsShareStatus {
+  share: number;
+  applies: boolean;
+  reached: boolean;
+  /** `off` (budget off), `share_off` (share 1.0), `no_ceiling`, `warn_mode`, `applies`. */
+  reason: 'off' | 'share_off' | 'no_ceiling' | 'warn_mode' | 'applies' | string;
+  window: 'daily' | 'monthly' | null;
+  limit_usd: number | null;
+  monthly_limit_usd: number | null;
+  reached_at: string | null;
+}
+
+/**
  * Round 19 (EVR): `Preferences.events_routing` (mirrors backend `EventsRoutingConfig`).
  * Routing only: never read by the close or escalate decision.
  */
