@@ -31,15 +31,15 @@ const ES = {
 } as unknown as ConnectorManifest;
 
 describe('WizardSourceFlow', () => {
-  it('renders the flow inline, starting at Choose a connector', () => {
+  it('renders the flow inline, starting at Choose a connector', async () => {
     render(<WizardSourceFlow connectors={[ES]} onSaved={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByTestId('wizard-source-flow')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: 'Choose a connector' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Choose a connector' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
-  it('opens Edit on Connect with the saved values', () => {
+  it('opens Edit on Connect with the saved values', async () => {
     const existing: SourceInstance = {
       id: 'es-1',
       source_type: 'elasticsearch',
@@ -49,7 +49,7 @@ describe('WizardSourceFlow', () => {
       configured_secrets: ['es_api_key'],
     };
     render(<WizardSourceFlow connectors={[ES]} existing={existing} onSaved={vi.fn()} />);
-    expect(screen.getByRole('heading', { name: 'Connect' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connect' })).toBeInTheDocument();
     expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES');
     expect(screen.getByLabelText('Source ID')).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Elasticsearch URL' })).toHaveValue('https://es:9200');

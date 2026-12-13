@@ -246,7 +246,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
     }
     if (state.status === 'running' && lastStatus.current !== 'running') announcedFail.current = null;
     lastStatus.current = state.status;
-  }, [state.status, state.checks]);
+  }, [state.status, state.checks, state.firstFailId]);
 
   const sessionRan = state.status !== 'idle';
   const storedChecks = React.useMemo(() => {
