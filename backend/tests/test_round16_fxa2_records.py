@@ -93,7 +93,9 @@ def _seed_cases() -> list:
 # decision-span-cost-basis: the decision names no ledger row.
 # --------------------------------------------------------------------------- #
 def test_the_decision_span_names_no_cost_basis(demo: TestClient) -> None:
-    case = _cases(demo)[0]
+    # The newest investigated case. Round 19: the seeded Event activity cases are created
+    # last and no investigation ran on them, so they have no trace.
+    case = next(c for c in _cases(demo) if c.origin_role != "event")
     spans = demo.get(f"/api/cases/{case.case_id}/timeline").json()["spans"]
     decision = spans[-1]
     assert decision["kind"] == "decision"

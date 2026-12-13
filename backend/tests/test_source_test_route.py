@@ -352,14 +352,16 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
 # Sources SPEC section 6: the seeded Demo's pins. The Demo client knows its date fields (D34,
 # R-EVT-1: ``DemoElasticSource`` sets them), so C7 passes and the data group runs. Exact where
 # the result does not follow the clock: C8 warns because the newest detection is a storyline
-# alert about 20 hours old (the corpus's own detections are two days old or more); C11, C12, C14,
-# C15 and C18 read the mappings, the feeds and the samples. Set membership where EVT's feeds or
-# the corpus's day and business hours may move it (C6 stays {pass, warn}).
+# alert about 20 hours old (the corpus's own detections are two days old or more); C11, C12, C14
+# and C15 read the mappings, the feeds and the settings. Set membership where EVT's feeds or the
+# corpus's day and business hours may move it: C18 samples the newest events, which carry a user,
+# a source address and a host or not by the hour (C6 stays {pass, warn}).
 DEMO_EXACT = {"C1": "info", "C2": "info", "C3": "pass", "C4": "pass", "C5": "not_permitted",
               "C7": "pass", "C8": "warn", "C9": "info", "C11": "pass", "C12": "pass", "C14": "info",
-              "C15": "info", "C16": "info", "C17": "pass", "C18": "pass", "C21": "pass"}
+              "C15": "info", "C16": "info", "C17": "pass", "C21": "pass"}
 DEMO_SETS = {
     "C6": {"pass", "warn"},
+    "C18": {"pass", "warn"},
     **{k: {"pass", "warn", "info"} for k in ("C10", "C13", "C22", "C23")},
 }
 
