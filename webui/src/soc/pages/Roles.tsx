@@ -412,6 +412,9 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
             rows={rows}
             getRowId={(r) => r.name}
             loading={loading}
+            // The first load holds the six built-in rows' height (Round 19 UIX), so the
+            // simulator below does not jump when the roles land.
+            className={loading && rows.length === 0 ? 'min-h-96' : undefined}
             surface="panel"
             ariaLabel="RBAC roles"
             empty="No roles yet."

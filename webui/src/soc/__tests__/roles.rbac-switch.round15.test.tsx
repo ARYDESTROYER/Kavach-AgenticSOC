@@ -118,6 +118,24 @@ describe('Role-based access switch (Round 15)', () => {
     toastError.mockReset();
   });
 
+  it('holds its geometry while the state and the roles are read (Round 19 UIX, no layout shift)', async () => {
+    apiGetMock.mockImplementation((path: string) =>
+      path === 'roles' || path === 'rbac' ? new Promise(() => {}) : Promise.resolve(PERMISSIONS),
+    );
+    renderRoles();
+    const group = await screen.findByRole('group', { name: 'Role-based access' });
+    // A one-line caption where the account counts will be.
+    expect(within(group).getByText('Counting active accounts')).toBeInTheDocument();
+    // "Checking" sits over the hidden Off sentence, which gives it that sentence's width.
+    const checking = within(group).getByText('Checking');
+    const holder = checking.parentElement as HTMLElement;
+    expect(holder.querySelector('[aria-hidden]')).toHaveClass('invisible');
+    expect(holder.querySelector('[aria-hidden]')).toHaveTextContent('Off: every signed-in account is treated as Super admin');
+    // The roles table holds the six built-in rows' height until they land.
+    const loading = await screen.findByTestId('data-table-initial-loading');
+    expect(loading.closest('.min-h-96')).not.toBeNull();
+  });
+
   it('opens the section with the state, the accounts per role and one button', async () => {
     renderRoles();
     const group = await panel();

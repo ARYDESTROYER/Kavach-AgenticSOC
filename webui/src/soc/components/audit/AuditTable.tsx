@@ -103,6 +103,40 @@ const SELECTED_ROW =
 const SELECTED_BAR =
   "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary before:content-['']";
 
+/** How many rows a large set mounts per frame (Round 19 UIX). */
+export const AUDIT_ROW_STEP = 100;
+
+const itemKey = (item: ListItem | undefined): string =>
+  !item ? '' : item.kind === 'group' ? `g:${item.runId}` : `r:${item.record.record_id}`;
+
+/**
+ * How many of `items` to mount now (Round 19 UIX, the smoothness budgets): a set of more
+ * than {@link AUDIT_ROW_STEP} new rows (a long first page, or a new view of one) mounts its
+ * first rows in the route's own commit and the rest a step per frame, so no single task
+ * blocks the page; a small addition (a Load more page) mounts at once, so a J past the
+ * last row lands on a row that exists. A new view is told apart by its first row.
+ */
+function useStepwiseCount(items: readonly ListItem[]): number {
+  const head = itemKey(items[0]);
+  const [mounted, setMounted] = React.useState({ head, count: 0 });
+  const before = mounted.head === head ? mounted.count : 0;
+  const shown = items.length - before <= AUDIT_ROW_STEP ? items.length : Math.max(before, AUDIT_ROW_STEP);
+  React.useEffect(() => {
+    if (shown >= items.length) {
+      setMounted((m) => (m.head === head && m.count === shown ? m : { head, count: shown }));
+      return;
+    }
+    const next = { head, count: Math.min(items.length, shown + AUDIT_ROW_STEP) };
+    if (typeof window.requestAnimationFrame !== 'function') {
+      const timer = window.setTimeout(() => setMounted(next), 16);
+      return () => window.clearTimeout(timer);
+    }
+    const frame = window.requestAnimationFrame(() => setMounted(next));
+    return () => window.cancelAnimationFrame(frame);
+  }, [head, shown, items.length]);
+  return shown;
+}
+
 /** The Time column header: a menu for the time zone (D10) and the order. */
 function TimeHeader({
   zone,
@@ -117,6 +151,7 @@ function TimeHeader({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          data-audit-time-header=""
           className="-mx-1.5 inline-flex h-7 items-center gap-1 rounded-sm px-1.5 text-xs font-medium text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`${label}, ${order === 'desc' ? 'newest first' : 'oldest first'}. Change time zone or order`}
         >
@@ -180,6 +215,7 @@ export function AuditTable({
   className,
 }: AuditTableProps) {
   const rowEls = React.useRef(new Map<string, HTMLTableRowElement>());
+  const shownCount = useStepwiseCount(items);
   const [focusId, setFocusId] = React.useState<string | null>(null);
   const stops = React.useMemo(() => stopsOf(items), [items]);
   // Runs whose steps are listed under their group row.
@@ -406,7 +442,7 @@ export function AuditTable({
           </TableRow>
         </TableHeader>
         <TableBody onKeyDown={onKeyDown}>
-          {items.map((item) => {
+          {(shownCount < items.length ? items.slice(0, shownCount) : items).map((item) => {
             if (item.kind === 'group') {
               const id = groupStopId(item.runId);
               const first = item.records[0];

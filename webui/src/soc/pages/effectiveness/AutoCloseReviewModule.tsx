@@ -242,7 +242,9 @@ export default function AutoCloseReviewModule({ hours, refreshKey = 0 }: { hours
   return (
     <Panel title="Auto-close review" caption={state.data?.window.label ?? 'the selected range'} data-testid="auto-close-review-module">
       {state.loading && !state.data ? (
-        <LoadingState label="Loading the auto-close review" layout="inline" />
+        // The first load holds about the settled body's height (Round 19 UIX), so the
+        // evidence below does not jump when the figures land.
+        <LoadingState label="Loading the auto-close review" layout="inline" className="min-h-96" />
       ) : state.error && !state.data ? (
         <LoadError
           error={state.error}
