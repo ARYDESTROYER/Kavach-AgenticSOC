@@ -386,9 +386,11 @@ sources and windows can reach it.
 ### The Demo Elasticsearch source does not change
 
 The Demo's **Elasticsearch (ECS logs)** source is seeded once when Demo Mode starts, with
-about 200 synthetic events dated relative to that start. It is never polled into cases and
-does not tick with live Demo Mode, so its **Last event** ages until Demo Mode restarts and
-the Demo's cases are not built from it.
+about 5,000 synthetic events over 14 days dated relative to that start (since Round 19; it
+held about 200 before). It is never polled and does not tick with live Demo Mode, so its
+**Last event** ages until Demo Mode restarts. The Demo's seeded cases are not built from it,
+except the three **Event activity** cases, which are built from its declared event records
+when Demo Mode starts.
 
 **Required change:** none.
 
@@ -446,6 +448,336 @@ mode; the highlighted row's rule shows on top of it.
 In the dark theme the disposition donut's Undetermined slice (sand) and the Verdict mix
 donut's Needs human slice (amber) beside it are both warm yellows. They are different
 labels in different charts, each named in its legend.
+
+**Required change:** none.
+
+### Event activity never expires on its own
+
+A cluster from a feed declared as Events that no signal sent stays an open candidate in
+**Event activity** until a person picks it up, a later event sends it, or it is closed. It
+is not expired, folded into a digest or closed by any timer, and suppress and allowlist act
+on one case at a time, with no bulk form. Per-feed routing overrides are not offered: the
+mode and the signals apply to every feed declared as Events.
+
+**Required change:** none; ROADMAP section L plans measuring event activity on a pilot and,
+if it passes, an activity digest instead of candidate cases.
+
+### Event routing signals start empty and learn
+
+The reputation signal reads only addresses already in the enrichment cache (at most 20
+public counterparts a cluster and 2,000 reads a tick), so it starts empty on a new
+deployment. The anomaly signal needs about three weeks of observations for each hour of
+the week before it fires, and the baseline producer still writes one key-value document per
+signature per tick. The asset cooldown and the events share's once-a-day audit row are kept
+per backend process.
+
+**Required change:** none.
+
+### The events share can be overshot by the runs in progress
+
+Investigations of event clusters stop when the day's spend reaches the events share of the
+budget; the check adds no estimate, so runs already in progress can take the spend past
+it. The Batch detection funnel's own model calls are outside the share. After a restart,
+the Budget card's "Event investigations stopped at" names the day's first stop, from its
+once-a-day audit row, not the newest. In Demo Mode, Settings and the Sources page list no
+source as undeclared, because the Demo sources are fixed simulators.
+
+**Required change:** none.
+
+### An Event activity case keeps its newest 1,000 event references
+
+A case keeps the references of its newest 1,000 member events and counts every event it
+attached once (`member_count`). An event older than the newest one it dropped is not
+counted when it arrives late. An event whose time is unknown cannot be dated against that
+floor and may be counted again when a poll reads it again. A crash, or a failed save while
+the attach buffer is over its bound, loses the references still waiting in the buffer, so
+the count misses them. A push source's Event activity cannot show events older than its
+500-event ring, and **Suppress similar** on such a case reads only the events still in
+that ring; when none are left it says the events cannot be read back.
+
+**Required change:** none.
+
+### Why is this waiting? cannot walk a push source's events
+
+For a case from a push source, **Why is this waiting?** shows the decision and the signal
+states as recorded, but cannot read the events again to walk today's settings.
+
+**Required change:** none; forward event logs to Elasticsearch or OpenSearch and add it as
+a pull source.
+
+### The Event activity scope is held in memory
+
+Case Manager's **Event activity** scope is not kept in the address, so a reload opens the
+default scope. The segment shows its count at every queue width and its words from a 640px
+(40rem) queue; narrower queues show a dashed circle and the count, with the full name in its
+tooltip and accessible name. Beside it, the Live word and the sort name show from a 36rem
+queue.
+
+**Required change:** none.
+
+### The Overview Open cases figure counts Event activity
+
+The Overview's **Open cases** number is computed on the server over every open case, Event
+activity included, while its drill-down and every other open-case figure leave Event
+activity out. The two can differ by the open Event activity count.
+
+**Required change:** none; a later build leaves Event activity out of the number too.
+
+### The noise counters keep a larger routing block
+
+Each hour's per-source routing block of the noise counters measures up to 247 bytes, so the
+counters of 2,160 hours and five sources take about 1.31 MB at worst (typically under
+0.70 MB). Hours counted before the upgrade carry no alert and event split.
+
+**Required change:** none.
+
+### Test connection does not run every planned check
+
+Test connection runs 21 checks; C19 (a correlation and routing preview over the samples)
+and C20 (an estimate of investigations and their cost) are not built. Queue, broker and object-store sources are tested up to the client library, the
+receiver's state and its recent deliveries; no message is sent through the broker.
+Certificate details are not read when verification is off. A draft is tested but its
+report is never stored, and one `source.tested` audit row is written per request, not per
+run. A test stopped with **Stop** is left unstored only when the server sees the request
+dropped; a proxy that keeps the request open after the browser leaves lets it be stored.
+
+**Required change:** none; ROADMAP section L lists C19, C20 and broker tests.
+
+### OpenSearch and the Wazuh indexer cannot be read yet
+
+OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads
+Elasticsearch only: the source reads **Error** ("this backend reads Elasticsearch only"),
+and Test connection reports "not Elasticsearch" and stops at identity.
+
+**Required change:** none; a read path for OpenSearch and the Wazuh indexer is on the
+roadmap.
+
+### Test connection is not proven against a real cluster
+
+CI has no Elasticsearch service. The identity and privilege checks (`_has_privileges` for
+API keys, the privilege names, hidden-index matching) are proven against the in-memory
+client and the recorded fixtures, not a real 8.19 or OpenSearch cluster.
+
+**Required change:** a maintainer runs `scripts/probe_source_test.py` once against a real
+8.19 cluster and once against OpenSearch; it saves and audits nothing.
+
+### Per-source keys are still lost at a restart
+
+Per-source secrets stay in the in-memory secret tier. A key lost at a restart now shows as
+lost on the source, and the source cannot be read until the key is entered again; it is
+never replaced by the deployment's key.
+
+**Required change:** enter the key again after a restart, or supply it through the
+environment.
+
+### Only link-local addresses are refused
+
+A source address in the link-local range (the one cloud metadata services use) is never
+contacted. Other internal addresses stay reachable; each test request is audited with its
+endpoint.
+
+**Required change:** none.
+
+### The source page shows what this visit's checks saw
+
+Field, host and dataset names on the **Fields** tab and in the field mapping pickers come
+from the checks run during the current page visit; nothing of them is stored. Reporting
+hosts read "at least" beyond 500 a feed, an excluded sample's filter can read "unknown",
+and field families are not known for fields outside the data group's field read. The Cases
+panel's day labels are calendar words ("13 Dec 2026"), not ISO dates, and it cannot open
+Case Manager filtered by source. The page shows no AI spend per source.
+
+**Required change:** none.
+
+### The Sources page keeps no state between visits
+
+The Sources list is not cached, so a warm visit waits about 20 to 50 ms for its reads.
+Browser Back inside a source page (from Configuration to the list through history) is not
+guarded against unsaved changes; **All sources** and leaving the page are. In Add a source,
+Escape after choosing a connector with nothing typed closes without the discard prompt. In
+the connector picker the cards are one tab stop and **Close** stays the sheet's last stop.
+A source with its own address logs the existing management-key warning once each time its
+client is built.
+
+**Required change:** none.
+
+### Logs pages are a moving view
+
+The explorer pages without a point in time, so an event indexed late inside a range already
+shown appears on the next search. The status total is the first page's total, and a source
+that stops answering after the first page is left out of the later pages of that search.
+Logs reads at most 90 days and 2,000 rows a query. Live shows the newest 200 events of each
+refresh and marks the gap. Distinct counts across several sources are summed, so they are
+an upper estimate, and field statistics are sampled only on Elasticsearch 8.2 or later over
+1,000,000 events (OpenSearch and Wazuh count exactly within the deadline).
+
+**Required change:** none; narrow the time range or the query.
+
+### Push sources are searched over the events they hold in memory
+
+A push source is searched over its newest 500 events, held in memory, and its values and
+the Demo simulators' compare exactly (no analysed text); keyword fields compare letter case
+exactly everywhere. In Demo Mode every query with a condition notes that the five Demo
+simulators are matched in Python. The Demo events are static and dated from the Demo start,
+so Logs opens on the last 24 hours in Demo Mode and Live adds no rows there.
+
+**Required change:** none; the supported path for event logs that arrive by push is to
+forward them to Elasticsearch or OpenSearch and add that as a pull source.
+
+### A row's role comes from its feed's index pattern
+
+`@role`, `@feed` and a row's role come from the feed patterns matched against the concrete
+index name, read within the last 60 seconds. Data stream backing indices (`.ds-...`) and
+aliased alert indices do not match a pattern written for the stream or the alias, and a
+feed's own query is not applied to the role, so those events read as events.
+
+**Required change:** write feed patterns that match the concrete index names.
+
+### Some event rows still show a module as their rule
+
+A case event read from the log store (case Evidence, `GET /api/logs/event`) carries no
+`rule_kind`, so it shows its rule field even where that is the default `event.module`;
+Logs and the source's rows mark the module. A row's rule link scopes the rule sheet to that
+row's source. A severity link from an earlier version is rewritten as a quoted level
+(`@level:"high"`).
+
+**Required change:** none.
+
+### Logs on a keyboard and a phone
+
+The event table is one tab stop, but the field sidebar and the source chips hold many tab
+stops before it; **Skip to the results** and the `g` key go straight to the rows. On a
+phone the list is not windowed, so 2,000 rows draw every item. A first visit in a browser
+can move the results once, when the source strip arrives (a layout shift of about 0.03 in
+the Demo); a returning viewer's strip height is remembered. Related cases for an entity are
+in chat's entity answer, not in Logs.
+
+**Required change:** none.
+
+### Chat and the investigator do not use the query language yet
+
+The Logs query language (`connectors/filter_grammar.py`) serves Logs only. Chat's log
+lookups and the investigator keep their own fixed filters until the hunting and
+investigator plans adopt the grammar (ROADMAP section L).
+
+**Required change:** none.
+
+### Trials stop measuring at publish
+
+Publishing a version from a trial ends the comparison; there is no holdback that keeps
+measuring the published version on a share of cases. Moving a published version back to
+trial copies its text to a new version number, since published versions never change.
+
+**Required change:** none; a holdback is on the roadmap.
+
+### Trial telemetry has no per-arm reasoning and a coarse step reading
+
+No reasoning summary of either investigation is stored; the case inspector shows each
+arm's figures and the reasoning is read through the live case. Step adherence counts the
+tool kind a Lookup step names, not the step itself. The live investigation's calls and
+tokens are joined from the ledger by case, surface, role and the run's time window and
+reconciled with the run's cost, since the ledger has no run id; one that does not reconcile
+reads "not recorded". Records sampled before this release have no live calls, tokens,
+tools, severity, source or entity kind.
+
+**Required change:** none; a run id on the ledger and the reasoning summary are on the
+roadmap.
+
+### Trial answers stay hidden while cases are open
+
+Every breakdown, day count, matrix and distribution leaves out the answers of cases still
+open or in review, and trial spend is not shown by day for the same reason. Whole-trial
+totals can be compared with the visible records to learn the summed cost or count of the
+hidden cases, never a single hidden case's answer while more than one is hidden. A
+filtered Cases list pages by a fixed order, so a case whose classification arrives between
+two pages can be skipped on that pass (no case repeats). The reading over time shows only
+days on which a result or a view computed it, and days older than the 120-day ring lose
+their counts.
+
+**Required change:** none.
+
+### Moving a version back to trial can leave no version live
+
+With **No version meanwhile**, the runbook (its Trial and Performance views included) is
+hidden from people without `runbooks:manage` or `runbooks:publish` until a version is
+published again. A failed trial start after the library write is reverted in the same
+request; if the revert also fails, the live version stays withdrawn and the copy waits in
+review, and the answer says so. When the trial store cannot be read the answer says it
+cannot tell whether the trial started, and a trial that could not be indexed is ended as
+Stopped. The outer `runbook.return_to_trial_failed` audit row carries no `tool_input`; the
+`runbook.return_to_trial_reverted` row and the answer name whether the trial ended.
+
+**Required change:** none.
+
+### At most 25 ended trials are listed
+
+The Trials panel lists running trials and at most 25 ended in the last 90 days. Trials that
+ended before this release appear once backfilled from their runbooks' trial history; a
+trial already trimmed from that history (more than 20 ended, or over 64 KiB) is not listed.
+At most 5 ended trials are kept on a runbook when every skip and exclusion reason was
+counted and the end notes are long.
+
+**Required change:** none.
+
+### Runbook Performance is a first reading
+
+Performance does not show why a run was abandoned, the auto-close review grades per
+runbook, or how often a matched runbook was not given. Its window is one of 7, 30 or 90
+days, This month or Last month, and p90 needs 10 completed runs.
+
+**Required change:** none.
+
+### Runbook views open on their default in a new tab
+
+A link typed or opened in a new tab opens the runbook on its default view, not on a named
+view or section. A runbook remembers the editor view each viewer last chose, so after
+**Trial an edit** (which opens Steps) the next visit to a runbook opens on Steps.
+
+**Required change:** none; typed deep links for runbook views are on the roadmap.
+
+### The Demo trial's records are spread for the charts
+
+The Demo trial's records are spread over its 18 days so the charts have a shape; the seeded
+cases they link to were created at the Demo start, and the daily snapshots use today's
+seeded labels. The Demo's display-only runbook copies keep the built-ins' rule ids, which no
+seeded case carries, so their Start trial and Move back previews read "no matching case".
+
+**Required change:** none.
+
+### Calendar ranges only where the endpoint takes them
+
+Calendar and custom ranges are offered on Logs, the Audit log, Team activity (whole days)
+and the rule sheet. Overview, Metrics, Cost, Agent effectiveness, Standup and dashboards read
+a rolling window ending now (`window_hours`), so "last week" or "this month" there needs the
+window grammar on those endpoints first. `@/lib/time` knows the viewer's two zones (local
+and UTC) only; chat chart re-binning and the Team person sheet's event times keep their own
+zone formatting so they agree with the zone the server counted in.
+
+**Required change:** none.
+
+### Console smoothness was measured on a shared machine
+
+The Round 19 smoothness budgets were measured on a four-CPU machine shared with other work,
+so the figures are indicative. Some read over budget there: the Cases route (route header
+118 to 158 ms against 100, interaction delay 120 to 176 ms against 120), the Knowledge route
+header and cold load, the Overview cold load, the Audit log's interaction delay with 500 rows
+(120 to 128 ms), every cold load of the 2,000-case scale run, opening Sources from What's new
+(209 to 253 ms against 200 before the enter-only route change), and scrolling 2,000 Logs rows
+(a frame p95 at or just over 16.7 ms).
+
+**Required change:** none; the figures are measured again on an idle machine before the
+release.
+
+### Small interface limits from the sweep
+
+The Overview phone strip hides its fifth and sixth figures below 640px and does not remember
+**Show all figures**. Knowledge labels cover the 200 most recently updated closed cases;
+older or reopened ones read "Resolved case". Only Approvals has a navigation rail count;
+Review and Inbox keep theirs in Case Manager and on the bell. In the first frames of a
+500-row Audit page, a keyboard move to a row not drawn yet (End) moves the tab stop without
+moving focus, and a **Load more** page appears all at once. Compact table density changes
+the row padding only. The Baseline, Campaigns and Auto-tuning policy forms keep their own
+layout. A first visit in a new browser with Demo Mode on can shift the header once.
 
 **Required change:** none.
 
@@ -812,6 +1144,12 @@ floors have not yet been benchmarked across representative source mixes. Candida
 deferred only by the per-tick cap are now read from durable case state and drained on
 a later quiet tick; risk/policy candidates intentionally await operator action or new
 evidence.
+
+Since 0.2.1, a feed declared as **Events** sends a cluster to an investigation only when a
+signal fires (Settings → Advanced → Event routing, **On a signal** by default), and event
+investigations stop at the events share of the budget (60% by default); feeds that declare
+no role keep the routing score described above. See
+[Automation](../automation/index.md#event-routing).
 
 Do not assume “all events are read” means “all events receive an LLM call.” That
 would be prohibitively expensive. Validate that enabled deterministic detectors,
