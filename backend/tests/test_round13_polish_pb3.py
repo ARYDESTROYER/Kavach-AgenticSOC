@@ -180,15 +180,25 @@ def test_named_cases_reads_case_tokens_out_of_markdown() -> None:
 # --------------------------------------------------------------------------- #
 # 3. "Oldest assigned" is the assignment time, or the reason says "opened".
 # --------------------------------------------------------------------------- #
-
-
-
 def _assigned(case: Any, at: datetime, who: str = "alice", event: str = "assigned") -> Any:
     case.history.append({"ts": at.isoformat(), "event": event, "assignee": who, "analyst": "lead"})
     return case
 
 
-async def test_my_cases_reason_without_an_assignment_record_says_opened(app_state, as_alice) -> None:
+@pytest.fixture
+def steady_budgets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The starter build bounds each family and the whole build by the event loop's wall
+    clock (``FAMILY_TIMEOUT_S``, ``BUILD_TIMEOUT_S``) and skips a family still running when
+    they pass (SPEC-chat §3.13): its card is then simply absent. These tests read what the
+    "my cases" card SAYS, not how fast it is built, so a pause of the loop (a full garbage
+    collection late in a long run, a busy machine) must not skip the family: once a 2 s
+    pause at the start of the build made ``card`` None and the assertion fail. The bounds
+    are raised far above any build here; they are tested in ``test_chat_starters_engine``."""
+    monkeypatch.setattr(cs, "FAMILY_TIMEOUT_S", 600.0)
+    monkeypatch.setattr(cs, "BUILD_TIMEOUT_S", 600.0)
+
+
+async def test_my_cases_reason_without_an_assignment_record_says_opened(app_state, as_alice, steady_budgets) -> None:
     """The re-shoot's defect: "Oldest assigned 8 min ago" seconds after the assignment
     (the case's age). With no assignment record the reason names what it measures."""
     now = datetime.now(UTC)
@@ -200,7 +210,7 @@ async def test_my_cases_reason_without_an_assignment_record_says_opened(app_stat
     assert card.reason == "Oldest opened 30 min ago", card.reason
 
 
-async def test_my_cases_reason_uses_the_recorded_assignment_time(app_state, as_alice) -> None:
+async def test_my_cases_reason_uses_the_recorded_assignment_time(app_state, as_alice, steady_budgets) -> None:
     now = datetime.now(UTC)
     await _seed(app_state,
                 _assigned(_case("m1", created=now - timedelta(minutes=30), assignee="alice", number="CASE-1"),
@@ -211,7 +221,7 @@ async def test_my_cases_reason_uses_the_recorded_assignment_time(app_state, as_a
     assert card is not None and card.reason == "Oldest assigned 10 min ago", card.reason
 
 
-async def test_one_unrecorded_assignment_falls_back_to_opened(app_state, as_alice) -> None:
+async def test_one_unrecorded_assignment_falls_back_to_opened(app_state, as_alice, steady_budgets) -> None:
     """Every case needs its record (the oldest assignment is otherwise unknown); an
     assignment recorded to someone else does not count for the current owner."""
     now = datetime.now(UTC)
