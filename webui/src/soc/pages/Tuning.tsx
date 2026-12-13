@@ -829,7 +829,8 @@ function TuningBody({ onNavigate }: TuningProps) {
               rule={row.rule_id}
               origin="Auto-tuning"
               title={row.rule_id}
-              className="block max-w-full truncate text-xs text-foreground"
+              target="block"
+              className="max-w-full truncate text-xs text-foreground"
             />
             <span className="text-xs text-muted-foreground">
               {KIND_LABELS[row.target] ?? humanizeToken(row.target)}
@@ -1446,7 +1447,8 @@ function RuleList({
                       rule={rule.rule_id}
                       origin="Auto-tuning"
                       title={rule.rule_id}
-                      className="relative z-20 block max-w-full truncate text-xs font-semibold text-foreground"
+                      target="block"
+                      className="relative z-20 max-w-full truncate text-xs font-semibold text-foreground"
                     />
                   </span>
                   <RuleStateBadge state={state} />
