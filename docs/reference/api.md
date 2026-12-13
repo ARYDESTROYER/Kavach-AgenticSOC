@@ -1086,7 +1086,8 @@ A cluster from a feed declared as Events goes to an investigation only when a si
   `routing.events_share_reached` (once per UTC day).
 - Open Event activity is left out of the Active Risk Index, which states
   `event_activity_excluded` when it left any out, of the posture's `open_now`, of chat's open
-  filter (its case counts, and its case search's rows and figures, so an answer's open count
+  filter (its case counts unless `event_activity_open` is asked for, and its case search's rows
+  and figures, so an answer's open count
   and its open list agree), and of the open figures the Console draws except the **Top detection rules** table's **Open now** and the
   rule sheet's **Still open** (see the
   [known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity));

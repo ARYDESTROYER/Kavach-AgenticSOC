@@ -511,7 +511,8 @@ History is reconstructed from `git log`.
   Risk Index (the dashboard and chat's posture answers; its explanation says how many it
   left out), the SLA and aging figures, the attention queue, chat's home-card SLA counts,
   chat's open filter (`case_stats` and `search_cases`: the open case list's rows and every
-  figure, so one answer's open count and its open list agree) and `open_now` leave open
+  figure, so one answer's open count and its open list agree; the chat prompt names it the
+  Case Manager Active scope) and `open_now` leave open
   Event activity out; a case that leaves Event activity counts again. A source page's Cases
   panel reports open Event activity on its own line. Chat's open-and-closed split, the **Top
   detection rules** table's **Open now**, the rule sheet's **Still open** and chat's open
