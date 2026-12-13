@@ -137,7 +137,9 @@ effect before saving. Shares the per-person test limits.
 - `cases {available, reason, zone, opened_7d, open_now, event_activity_open, auto_closed_7d, by_verdict {}, per_day[7] {day,
   count, auto_closed, open_now}, by_origin, exact}`. `day` is the aggregate engine's calendar label ("13 Dec 2026") in `zone`.
   Without `cases:read`: `{available: false, reason: "no_permission"}`. `by_origin` and `event_activity_open` stay null until
-  EVR's `origin_role` aggregate field exists; then Open cases is `open_now - event_activity_open`.
+  EVR's `origin_role` aggregate field exists; then Open cases is `open_now - event_activity_open`. As built after the integration
+  review (DEMO-10): `open_now` and `event_activity_open` are window-exempt stocks (every open case of the source, whenever it was
+  opened), while `opened_7d`, `auto_closed_7d`, `by_origin` and `per_day` stay 7-day counts.
 - `feeds[] {feed_id, pattern, label, role, enabled, auto_investigate, interval_s, cursor_key, cursor_millis, lag_seconds}`;
   an un-fed source lists the synthetic feed `""` "All data".
 - `last_test {actor, finished_at, overall, counts, config_hash, complete, stale, hosts_24h, hosts_quiet}` or null.

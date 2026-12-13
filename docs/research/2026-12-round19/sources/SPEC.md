@@ -616,7 +616,18 @@ New actions after `source.secrets_updated` in `event_categories.json` and `event
 - **Cases**: `aggregate_cases`, filter `source=id`, 7 days in the SLA policy zone (`zone`): per day `count`, `auto_closed`, `open_now`; and
   `group_by=("verdict",)`. When the aggregate accepts `origin_role` and `event_activity_open` (R-EVR-2), `by_origin` fills and Open cases is
   `open_now - event_activity_open`; until then `event_activity_open: null`. Without `cases:read`: `{available: false, reason: "no_permission"}`.
+  As built (integration review DEMO-10): Open cases is a stock, not the sum of the 7 days. `open_now` is the aggregate's window-exempt
+  `totals.open_now` (every case of the source open now, whenever it was opened) and `event_activity_open` is read over every open case of the
+  source (window all, active status group), so both sides of the subtraction are the same stock; the per-day `open_now` counts stay for the bars,
+  which sum to at most Open cases. `by_origin` stays a 7-day count.
 - **Feeds**: as `GET /api/sources/{id}/feeds` plus `cursor_key`, `cursor_millis`, `lag_seconds`; an un-fed source lists the synthetic feed.
+  As built (integration review DEMO-4): the Demo Elasticsearch source lists its two declared feeds (Detections, alerts; ECS event logs, events)
+  from its Demo row's `index_patterns`, as its Configuration and its Logs rows read them, with no cursor or interval; "All data" is only for a
+  source with no feed declared.
+- **Held 24 hours** (as built, integration review DEMO-14): a held Demo source's `volume.total_24h`, its health row's `events_24h` (and so the
+  Sources coverage figure) and R6 count the held events with an event time in the rolling last 24 hours, the window Logs' Last 24 hours reads;
+  the hourly bars stay hourly. A Demo push source counts the events its simulator holds even when the Demo stack's counters hold it too. Real
+  sources keep their hourly ingest counters.
 - **Bounds**: 3 s in all (2 s a part; late parts `{available: false, reason: "timeout"}`); cached 30 s per (stack, source id); the `cases` block is
   removed after the cache read for a viewer without `cases:read`.
 - **Health rows**: `last_poll_error` passes through `redact_text` and is cut to 500 (S18); `poll_error_kind` and `status_reason` come from the
