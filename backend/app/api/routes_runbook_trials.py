@@ -956,6 +956,23 @@ async def get_trial_records(
     request: Request,
     trial_id: str | None = Query(None, max_length=32),
     cursor: str | None = Query(None, max_length=CURSOR_MAX_CHARS),
+    # Round 19 filters and the sort, documented here and validated by
+    # ``_record_filters`` (each at most once; an unknown value answers 422 runbook_invalid).
+    rule: str | None = Query(None, description="Exact rule identity, at most 256 characters."),
+    day: str | None = Query(None, description="An operator day, YYYY-MM-DD."),
+    incumbent: str | None = Query(None, description="none, earlier_version or other_runbook."),
+    severity: str | None = Query(None, description="A severity band, at most 16 characters."),
+    source_id: str | None = Query(None, description="A source id, at most 64 characters."),
+    entity_kind: str | None = Query(None, description="An entity kind, at most 32 characters."),
+    tier: str | None = Query(None, description="The match tier, 0 to 3."),
+    people: str | None = Query(None, description="false_positive, true_positive, waiting or unlabelled."),
+    excluded: str | None = Query(None, description="true, false, or an exclusion reason."),
+    disagreement: str | None = Query(None, description="true or false (cases that can be shown only)."),
+    normal_action: str | None = Query(None, description="close, escalate or person (cases that can be shown)."),
+    trial_action: str | None = Query(None, description="close, escalate or person (cases that can be shown)."),
+    verdict_cell: str | None = Query(None, description="<normal>:<trial> over FALSE_POSITIVE, TRUE_POSITIVE, "
+                                                       "NEEDS_HUMAN and none (cases that can be shown)."),
+    sort: str | None = Query(None, description="newest (default), oldest, rule or case."),
     state: AppState = Depends(get_state),
     _read=Depends(_READ),
     _cases=Depends(_CASES_READ),
