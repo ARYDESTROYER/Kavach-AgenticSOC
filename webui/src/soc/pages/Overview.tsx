@@ -3927,11 +3927,14 @@ export default function Overview({ onNavigate }: OverviewProps) {
         value: openNowCount,
         noun: 'open cases',
         window: 'Now, any arrival date',
-        // A stock measured now, never limited to the window (numbers review).
+        // A stock measured now, never limited to the window (numbers review). Round 19 (the
+        // integration review): the server leaves open Event activity out, as the Case
+        // Manager's Active scope does, so the explanation says so.
         windowSource: 'Not limited by the time range above',
-        provenanceNote: 'Counted by the server over every open case, whenever it arrived.',
-        summary: `${fmtNumber(openNowCount)} cases are open now, whenever they arrived.`,
-        formula: 'count of cases that are not resolved or closed, all time',
+        provenanceNote:
+          'Counted by the server over every open case, whenever it arrived. Open Event activity is left out, as in the Case Manager Active scope.',
+        summary: `${fmtNumber(openNowCount)} cases are open now, whenever they arrived. Open Event activity is not counted.`,
+        formula: 'count of cases that are not resolved or closed, all time, open Event activity left out',
         caveats: openNowComplete ? [] : ['The store held more cases than were read, so this is a lower bound.'],
       }),
       'false-positive-rate': fpPercent === undefined

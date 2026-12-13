@@ -594,15 +594,42 @@ export function operationalMttr(data: Metrics): {
   if (block && typeof block === 'object') {
     return {
       value: block.available && typeof block.p50 === 'number' ? fmtDuration(block.p50) : DASH,
-      help: 'Median (p50) time from case creation, or detection when recorded, to the first time the case was resolved or closed, over the cases that are resolved or closed now.',
+      help: `Median (p50) time from case creation, or detection when recorded, to the first time the case was resolved or closed, over the cases that are resolved or closed now. ${MTTR_EVENT_ACTIVITY_HELP}`,
       block,
       byDecider: extra.mttr_by_decider,
     };
   }
   return {
     value: data.resolved_count > 0 ? fmtDuration(data.mttr_minutes) : DASH,
-    help: 'Mean time from case creation to the first time the case was resolved or closed.',
+    help: `Mean time from case creation to the first time the case was resolved or closed. ${MTTR_EVENT_ACTIVITY_HELP}`,
   };
+}
+
+/**
+ * How the response clocks treat Event activity (Round 19, the integration review BE-SEAM-8): a
+ * case that left it is timed from when it left, as its SLA is, and a close made while a case
+ * was Event activity is not timed.
+ */
+export const MTTR_EVENT_ACTIVITY_HELP =
+  'A case that left Event activity is timed from when it left, and a close made while a case was Event activity is not timed.';
+
+/**
+ * The MTTR tile's context (Round 19, the integration review): how many closes the figure timed.
+ * `resolved_count` leaves closes made while a case was Event activity out, so over the whole
+ * store it can be below the Resolved or closed tile beside it; it then says how many of those
+ * were timed. Over the newest cases only (a truncated read) the two populations differ, so it
+ * reads as before.
+ */
+export function mttrContext(
+  data: Pick<Metrics, 'resolved_count'>,
+  split: { terminal: number } | null,
+  population: string,
+): string {
+  const timed = data.resolved_count;
+  if (population === 'all time' && split && split.terminal > timed) {
+    return `${fmtNumber(timed)} of ${fmtNumber(split.terminal)} resolved or closed timed, all time`;
+  }
+  return `${fmtNumber(timed)} resolved or closed, ${population}`;
 }
 
 /**
@@ -802,7 +829,7 @@ function OperationalTab({
         <KpiTile
           label="MTTR"
           value={mttr.value}
-          context={`${fmtNumber(data.resolved_count)} resolved or closed, ${population}`}
+          context={mttrContext(data, split, population)}
           help={mttr.help}
           testId="mttr"
           explain={

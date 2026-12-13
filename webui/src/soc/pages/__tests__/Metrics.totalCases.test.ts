@@ -7,7 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { activeSplitText, populationCaption, statusSplit, totalCasesSub } from '../Metrics';
+import {
+  MTTR_EVENT_ACTIVITY_HELP,
+  activeSplitText,
+  mttrContext,
+  operationalMttr,
+  populationCaption,
+  statusSplit,
+  totalCasesSub,
+} from '../Metrics';
 import type { Metrics } from '@/lib/types';
 
 const base = (patch: Partial<Metrics>): Metrics =>
@@ -130,5 +138,30 @@ describe('populationCaption', () => {
       'newest 5,000 of 12,000 cases',
     );
     expect(populationCaption(base({ truncated: true, fetched: 5000 }))).toBe('newest 5,000 cases');
+  });
+});
+
+describe('mttrContext (Round 19 integration review, BE-SEAM-8 follow-up)', () => {
+  it('reads as before when every resolved or closed case was timed', () => {
+    expect(mttrContext({ resolved_count: 5 }, { terminal: 5 }, 'all time')).toBe('5 resolved or closed, all time');
+    expect(mttrContext({ resolved_count: 5 }, null, 'all time')).toBe('5 resolved or closed, all time');
+  });
+
+  it('says how many were timed when closes made in Event activity are left out', () => {
+    expect(mttrContext({ resolved_count: 59 }, { terminal: 62 }, 'all time')).toBe(
+      '59 of 62 resolved or closed timed, all time',
+    );
+  });
+
+  it('never compares the newest cases with the whole store', () => {
+    expect(mttrContext({ resolved_count: 40 }, { terminal: 62 }, 'newest 50 of 80 cases')).toBe(
+      '40 resolved or closed, newest 50 of 80 cases',
+    );
+  });
+
+  it('says in the help where the clock starts for a case that left Event activity', () => {
+    for (const data of [{ mttr_minutes: 5, resolved_count: 1 }, { mttr_minutes: 5, resolved_count: 1, mttr_lifecycle: { available: true, p50: 5 } }]) {
+      expect(operationalMttr(data as unknown as Metrics).help).toContain(MTTR_EVENT_ACTIVITY_HELP);
+    }
   });
 });
