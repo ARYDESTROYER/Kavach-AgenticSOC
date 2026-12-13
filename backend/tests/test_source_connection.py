@@ -271,3 +271,39 @@ def test_a_mapped_metadata_url_is_never_contacted() -> None:
     assert conn.problem is not None and conn.problem[0] == "address_reserved"
     assert not conn.overrides and not conn.sends_key
     assert not reserved_address("::ffff:10.0.0.1") and not reserved_address("2001:db8::1")
+
+
+#: 169.254.169.254 written as numbers the system resolver reads, not as four decimals.
+NUMERIC_METADATA_URLS = [
+    "http://2852039166:80",
+    "http://0xa9fea9fe:80",
+    "http://0251.0376.0251.0376:80",
+    "http://169.254.43518:80",
+    "http://0xa9.0xfe.0xa9.0xfe:80",
+    "http://169.254.169.254.:80",
+]
+
+
+@pytest.mark.parametrize("url", NUMERIC_METADATA_URLS)
+def test_a_numeric_metadata_address_in_another_form_is_never_contacted(url: str) -> None:
+    """SEC-4: ``ipaddress`` reads ``2852039166`` as a name while the driver's resolver
+    connects to 169.254.169.254, so such a form is never used, with or without a key."""
+    sentence = ("The URL cannot be used: its address is a number in an unusual form. "
+                "Write an IPv4 address as four numbers separated by dots, for example 10.0.0.5.")
+    assert parse_url(url) is None and endpoint_of(url) is None
+    drafted = resolve_source_connection(deployment=DEPLOY, config={"es_url": url},
+                                        draft_secrets={"es_api_key": "K"})
+    assert drafted.problem == ("settings_unusable", sentence), url
+    assert not drafted.overrides and not drafted.sends_key
+    stored = resolve_source_connection(deployment=DEPLOY, saved=_saved(url), saved_secrets={"es_api_key": "K"})
+    assert stored.problem is not None and stored.problem[0] == "settings_unusable"
+    assert not stored.overrides and not stored.sends_key
+    host = url.split("//", 1)[1].rsplit(":", 1)[0]
+    assert reserved_address(host), host
+
+
+def test_a_usual_address_or_name_is_still_used() -> None:
+    for url in ("https://10.0.0.5:9200", "https://cafe.be:9200", "https://es-01:9200", "https://1e100.net"):
+        conn = resolve_source_connection(deployment=DEPLOY, config={"es_url": url}, draft_secrets={"es_api_key": "K"})
+        assert conn.problem is None and conn.overrides["es_api_key"] == "K", url
+    assert not reserved_address("elasticsearch") and not reserved_address("167772165")

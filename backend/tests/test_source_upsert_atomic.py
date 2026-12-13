@@ -431,3 +431,41 @@ def test_moving_the_deployment_address_needs_its_keys(monkeypatch) -> None:
         assert exc.status_code == 422
     else:  # pragma: no cover
         raise AssertionError("the move without keys was not refused")
+
+
+def test_a_numeric_metadata_address_is_never_contacted_on_save() -> None:
+    """SEC-4 (#1): 169.254.169.254 written as one number, in hex, in octal or in the
+    short form is the metadata service to the driver's resolver. A save with a key
+    never builds a client for it (the key check included) and the saved source reads
+    nothing."""
+    from app.engine import source_test as st
+    from app.es.client import UnbuildableLogClient
+    from tests.test_source_connection import NUMERIC_METADATA_URLS
+
+    seen: list[str] = []
+
+    def factory(secrets):
+        seen.append(secrets.es_url)
+        raise RuntimeError("no network in this test")
+
+    original = st.CLIENT_FACTORY
+    st.CLIENT_FACTORY = factory
+    try:
+        with _client() as client:
+            state = client.app.state.tlsoc
+            for n, url in enumerate(NUMERIC_METADATA_URLS):
+                sid = f"meta{n}"
+                client.post("/api/sources", json={
+                    "id": sid, "source_type": "elasticsearch",
+                    "config": {"es_url": url, "data_view_pattern": "x-*"},
+                    "secrets": {"es_api_key": "DRAFT-KEY"}})
+                src = state.prefs.source_by_id(sid)
+                if src is not None:
+                    conn = _resolve_saved(client, sid)
+                    assert conn.problem is not None and conn.problem[0] == "settings_unusable", url
+                    assert not conn.overrides
+                    built, owned = state.es_client_for_source(src)
+                    assert isinstance(built, UnbuildableLogClient) and owned
+            assert seen == [], seen
+    finally:
+        st.CLIENT_FACTORY = original

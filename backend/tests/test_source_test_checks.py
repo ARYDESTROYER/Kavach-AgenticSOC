@@ -242,6 +242,13 @@ async def test_c1_refuses_an_address_read_two_ways(es, monkeypatch) -> None:
     mapped = await _run(_target(es, None, draft_config={"es_url": "https://[::ffff:169.254.169.254]:80"},
                                 draft_secrets={"es_api_key": "K"}), "connection")
     assert _c(mapped, "C1").status == "fail" and "link-local" in _c(mapped, "C1").summary
+    # SEC-4: the same address written as one number is refused before any lookup.
+    numeric = _target(es, None, draft_config={"es_url": "http://2852039166:80"}, draft_secrets={"es_api_key": "K"})
+    assert not numeric.connection.sends_key and numeric.client is None
+    out = await _run(numeric, "connection")
+    assert _c(out, "C1").status == "fail" and not lookups
+    assert _c(out, "C1").summary == ("The URL cannot be used: its address is a number in an unusual form. "
+                                     "Write an IPv4 address as four numbers separated by dots, for example 10.0.0.5.")
 
 
 async def test_c2_refused_and_timeout(es, monkeypatch) -> None:

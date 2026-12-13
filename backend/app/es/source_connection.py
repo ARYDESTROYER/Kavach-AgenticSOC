@@ -21,6 +21,7 @@ Nothing here reads the network or a secret store: the caller passes what it hold
 from __future__ import annotations
 
 import ipaddress
+import socket
 from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 from urllib.parse import urlsplit
@@ -130,11 +131,38 @@ def _driver_agrees(text: str, scheme: str, host: str, port: int) -> bool:
     return other_scheme == scheme and other_host == host and other_port == port
 
 
+_NUMERIC_CHARS = frozenset("0123456789abcdefx.")
+
+
+def _numeric_ipv4(host: str) -> ipaddress.IPv4Address | None:
+    """The IPv4 address the system resolver reads ``host`` as when it is a number in
+    any form it accepts (``2852039166``, ``0xa9fea9fe``, ``0251.0376.0251.0376``,
+    ``169.254.43518``), a trailing dot included; ``None`` for a name."""
+    text = host.strip().strip("[]").lower().rstrip(".")
+    if not text or not set(text) <= _NUMERIC_CHARS:
+        return None
+    try:
+        return ipaddress.IPv4Address(socket.inet_aton(text))
+    except (OSError, ValueError):
+        return None
+
+
+def _unusual_number(host: str) -> bool:
+    """A numeric address not written as the usual four decimal numbers: the checks
+    would read it as a name while the system resolver connects to the number (SEC-4)."""
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return _numeric_ipv4(host) is not None
+    return False
+
+
 def parse_url(url: str) -> ParsedUrl | None:
     """``scheme``, lower-cased ``host`` and ``port`` (443 or 80 by default) of ``url``,
     without its userinfo; ``None`` when it is not an ``http``/``https`` URL with a host,
     or when its address could be read more than one way (SEC-1): a backslash, a space
-    or a control character, or any URL the driver would read as another address."""
+    or a control character, any URL the driver would read as another address, or a
+    numeric address in an unusual form the system resolver reads as a number (SEC-4)."""
     text = (url or "").strip()
     if not text or _ambiguous(text):
         return None
@@ -145,7 +173,7 @@ def parse_url(url: str) -> ParsedUrl | None:
         port = parts.port
     except ValueError:
         return None
-    if scheme not in ("http", "https") or not host:
+    if scheme not in ("http", "https") or not host or _unusual_number(host):
         return None
     defaulted = port is None
     effective_port = int(port if port is not None else (443 if scheme == "https" else 80))
@@ -170,11 +198,15 @@ def url_problem(url: str) -> str:
         return "The URL cannot be used: its host or port is not valid."
     if not host:
         return "The URL cannot be used: it has no host name."
+    if _unusual_number(host):
+        return _NUMBER_SENTENCE
     return _AMBIGUOUS_SENTENCE
 
 
 _AMBIGUOUS_SENTENCE = ("The URL cannot be used: its address can be read more than one way. "
                        "Remove any backslash, space or unusual character from it.")
+_NUMBER_SENTENCE = ("The URL cannot be used: its address is a number in an unusual form. "
+                    "Write an IPv4 address as four numbers separated by dots, for example 10.0.0.5.")
 
 
 def endpoint_of(url: str | None, *, deployment_url: str | None = None) -> str | None:
@@ -189,10 +221,14 @@ def endpoint_of(url: str | None, *, deployment_url: str | None = None) -> str | 
 
 def reserved_address(host: str) -> bool:
     """True when ``host`` is a literal address in a reserved link-local range, an IPv4
-    address written as IPv4-mapped IPv6 (``::ffff:169.254.169.254``) included (SEC-4)."""
+    address written as IPv4-mapped IPv6 (``::ffff:169.254.169.254``) or as a number in
+    another form the system resolver accepts (``2852039166``) included (SEC-4)."""
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address | None
     try:
-        addr: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(host.strip("[]"))
+        addr = ipaddress.ip_address(host.strip("[]"))
     except ValueError:
+        addr = _numeric_ipv4(host)
+    if addr is None:
         return False
     mapped = getattr(addr, "ipv4_mapped", None)
     if mapped is not None:
