@@ -156,13 +156,19 @@ logger = logging.getLogger("tlsoc.engine.case_aggregate")
 CASE_GROUP_FIELDS: tuple[str, ...] = (
     "verdict", "status", "status_group", "severity", "priority", "rule", "assignee", "source",
     "surface", "disposition", "mitre_tactic", "mitre_technique", "decided_by", "closed_by",
+    # Round 19 (EVR, R-EVR-2): the case's origin role (absent reads ``unknown``).
+    "origin_role",
 )
 CASE_METRICS: tuple[str, ...] = (
     "count", "auto_closed", "human_closed", "fp_rate", "tp_rate", "analyst_fp",
     "mtta_p50", "mtta_p90", "mttr_p50", "mttr_p90", "mttd_p50", "mttd_p90", "mean_risk", "open_now",
     # Round 14 (SPEC §4.4.2): the AI verdict and analyst outcome families, named.
     "verdicted", "verdict_tp", "verdict_fp", "verdict_needs_human", "analyst_tp", "analyst_ungraded",
+    # Round 19 (EVR, R-EVR-2): open Event activity (``events_routing.is_event_activity``).
+    "event_activity_open",
 )
+#: Round 19 (EVR): the ``origin_role`` group and filter values (``unknown``: no recorded origin).
+ORIGIN_ROLE_VALUES: tuple[str, ...] = ("alert", "event", "mixed", "unknown")
 #: The AI verdict family: every metric that reads the current investigator verdict.
 VERDICT_FAMILY_METRICS: frozenset[str] = frozenset({
     "fp_rate", "tp_rate", "verdicted", "verdict_tp", "verdict_fp", "verdict_needs_human",
@@ -178,6 +184,8 @@ CASE_FILTER_FIELDS: tuple[str, ...] = (
     "text", "status", "status_group", "verdict", "entity", "severity", "priority",
     "assignee", "rule", "source", "surface", "disposition", "decided_by", "closed_by",
     "mitre_tactic", "mitre_technique", "assignee_user", "rule_exact",
+    # Round 19 (EVR, R-EVR-2).
+    "origin_role",
 )
 USAGE_FILTER_FIELDS: tuple[str, ...] = ("role", "model", "surface", "provider", "service_tier",
                                         "case_id")
@@ -627,7 +635,28 @@ class _CaseView:
             return [self.decided_by]
         if name == "closed_by":
             return [self.closed_by()]
+        if name == "origin_role":
+            return [self.origin_role()]
         raise ValueError(f"Unknown group field {name!r}")
+
+    def origin_role(self) -> str:
+        """Round 19 (EVR): the stored origin role, ``unknown`` when none is recorded."""
+        value = _enum(self.get("origin_role"))
+        return value if value in ("alert", "event", "mixed") else "unknown"
+
+    def event_activity(self) -> bool:
+        """Round 19 (EVR): open Event activity (``events_routing.is_event_activity`` on the row)."""
+        def compute() -> bool:
+            if not self.active or self.origin_role() != "event":
+                return False
+            if self.verdict is not None or self.decided_by is not None:
+                return False
+            if str(self.get("assignee") or "").strip():
+                return False
+            reason = str(self.get("awaiting_reason") or "")
+            return bool(reason) and not reason.startswith("deferred:")
+
+        return self._memo("event_activity", compute)
 
 
 # =========================================================================== #
@@ -703,6 +732,12 @@ def normalise_case_filters(filters: dict[str, Any]) -> dict[str, list[str]]:
                 allowed = {"agent", "analyst", "system", "analyst_policy"}
                 if text not in allowed:
                     raise AggregateRequestError(f"Unknown {key} {value!r}; use {', '.join(sorted(allowed))}")
+            elif key == "origin_role":
+                text = text.lower()
+                if text not in ORIGIN_ROLE_VALUES:
+                    raise AggregateRequestError(
+                        f"Unknown origin_role {value!r}; use {', '.join(ORIGIN_ROLE_VALUES)}"
+                    )
             elif key == "disposition":
                 from ..constants import Disposition
 
@@ -852,6 +887,8 @@ def _compile_case_filters(filters: dict[str, Any], prefs: Any) -> Callable[[_Cas
             checks.append(lambda v, w=wanted: v.decided_by in w)
         elif key == "closed_by":
             checks.append(lambda v, w=wanted: v.closed_by() in w)
+        elif key == "origin_role":
+            checks.append(lambda v, w=wanted: v.origin_role() in w)
         elif key == "mitre_technique":
             checks.append(lambda v, w=wanted: bool({t for t, _ in v.techniques()} & w))
         elif key == "mitre_tactic":
@@ -886,7 +923,7 @@ class _Acc:
 
     __slots__ = ("count", "auto_closed", "human_closed", "verdicted", "fp", "tp", "nh",
                  "analyst_fp", "analyst_tp", "risk_sum", "risk_n", "open", "mtta", "mttr",
-                 "mttd")
+                 "mttd", "activity")
 
     def __init__(self) -> None:
         self.count = 0
@@ -901,6 +938,7 @@ class _Acc:
         self.risk_sum = 0.0
         self.risk_n = 0
         self.open = 0
+        self.activity = 0
         self.mtta: list[float] = []
         self.mttr: list[float] = []
         self.mttd: list[float] = []
@@ -919,6 +957,7 @@ class _Acc:
             self.risk_sum += facts.risk
             self.risk_n += 1
         self.open += facts.open
+        self.activity += facts.activity
         if facts.mtta is not None:
             self.mtta.append(facts.mtta)
         if facts.mttr is not None:
@@ -933,7 +972,7 @@ class _Acc:
 
     def merge(self, other: "_Acc") -> None:
         for name in ("count", "auto_closed", "human_closed", "verdicted", "fp", "tp", "nh",
-                     "analyst_fp", "analyst_tp", "risk_n", "open"):
+                     "analyst_fp", "analyst_tp", "risk_n", "open", "activity"):
             setattr(self, name, getattr(self, name) + getattr(other, name))
         self.risk_sum += other.risk_sum
         self.mtta.extend(other.mtta)
@@ -984,6 +1023,8 @@ class _Acc:
                 out["mean_risk"] = round(self.risk_sum / self.risk_n, 1) if self.risk_n else None
             elif name == "open_now":
                 out["open_now"] = int(open_now if open_now is not None else self.open)
+            elif name == "event_activity_open":
+                out["event_activity_open"] = int(self.activity)
         return out
 
 
@@ -999,6 +1040,7 @@ class _Facts:
     analyst_tp: int = 0
     risk: float | None = None
     open: int = 0
+    activity: int = 0
     mtta: float | None = None
     mttr: float | None = None
     mttd: float | None = None
@@ -1008,6 +1050,8 @@ def _facts(view: _CaseView, metrics: frozenset[str]) -> _Facts:
     """Everything one case contributes, computed once, only for requested metrics."""
     facts = _Facts()
     facts.open = 1 if view.active else 0
+    if "event_activity_open" in metrics:
+        facts.activity = 1 if view.event_activity() else 0
     if metrics & {"auto_closed", "human_closed"} and view.terminal and not view.policy_closed:
         facts.auto_closed = 1 if view.decided_by == "agent" else 0
         facts.human_closed = 1 if view.decided_by == "analyst" else 0
@@ -1630,6 +1674,7 @@ _RAW_FIELDS_OF: dict[str, tuple[str, ...]] = {
     "disposition": ("disposition",),
     "decided_by": ("decision_by",),
     "closed_by": ("status", "decision_by", "analyst_policy"),
+    "origin_role": ("origin_role",),
     "mitre_tactic": ("mitre",),
     "mitre_technique": ("mitre",),
     "entity": ("entity",),
@@ -1650,6 +1695,7 @@ _METRIC_RAW_FIELDS: dict[str, tuple[str, ...]] = {
     "analyst_fp": _ANALYST_FIELDS,
     "analyst_tp": _ANALYST_FIELDS,
     "analyst_ungraded": _ANALYST_FIELDS,
+    "event_activity_open": ("origin_role", "verdict", "decision_by", "assignee", "awaiting_reason"),
 }
 _PROJECTABLE_METRICS = frozenset(_METRIC_RAW_FIELDS)
 #: The projectable metrics whose figures validate the case model, so the fold

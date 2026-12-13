@@ -528,6 +528,7 @@ class _CaseTimings:
         "created", "created_iso", "updated_iso",
         "ack_anchor", "resp_anchor",
         "ack_human", "resp_human", "terminal_any", "escalated_any",
+        "sla_start", "event_activity", "closed_as_event_activity",
     )
 
     def __init__(self, case: Case) -> None:
@@ -570,6 +571,23 @@ class _CaseTimings:
         self.resp_human = resp
         self.terminal_any = term
         self.escalated_any = esc
+        # Round 19 (EVR, 4.11, C11): Event activity (open, no signal sent it, nobody picked it
+        # up) has no SLA; a case that left it starts its clocks when it left, so it never joins
+        # Active already breached; a close made while it was event activity teaches nothing.
+        # Only a case with an ``event`` origin is ever read, so legacy outputs stay identical.
+        self.sla_start = self.created
+        self.event_activity = False
+        self.closed_as_event_activity = False
+        if getattr(case, "origin_role", None) == "event":
+            from .events_routing import event_activity_span, is_event_activity
+
+            self.event_activity = is_event_activity(case)
+            _entered, left_at, left_by = event_activity_span(case)
+            self.closed_as_event_activity = left_by == "close"
+            if left_at is not None and left_by not in (None, "close"):
+                left = _parse_iso(left_at)
+                if left is not None and (self.created is None or left > self.created):
+                    self.sla_start = left
 
 
 def _timings_for(case: Case, index: dict[int, _CaseTimings] | None) -> _CaseTimings:
@@ -725,6 +743,10 @@ def lifecycle_samples(
 
         start = timings.created
         if start is None:
+            continue
+        # Round 19 (EVR, C12): a close made while the case was event activity (cleared in bulk)
+        # is not a response or a resolution time.
+        if timings.closed_as_event_activity:
             continue
         start_anchor = ""
         if detail:
@@ -971,6 +993,13 @@ def aging(
     and an arrival-vs-closure balance. Pure; ``now`` injectable for determinism."""
     now = now or datetime.now(timezone.utc)
     open_cases = [c for c in cases if (c.status.value if c.status else "") not in _TERMINAL]
+    # Round 19 (EVR, 4.11): open Event activity is not backlog (it has no SLA and nobody
+    # picked it up); stated as ``event_activity_excluded`` when any was left out.
+    excluded = 0
+    if any(getattr(c, "origin_role", None) == "event" for c in open_cases):
+        kept = [c for c in open_cases if not _timings_for(c, _timings).event_activity]
+        excluded = len(open_cases) - len(kept)
+        open_cases = kept
 
     buckets: Counter[str] = Counter()
     aged: list[tuple[float, Case]] = []
@@ -999,7 +1028,7 @@ def aging(
 
     terminal_count = sum(1 for c in cases if (c.status.value if c.status else "") in _TERMINAL)
     arrivals = len(cases)
-    return {
+    out = {
         "queue_depth": len(open_cases),
         "age_buckets": [{"bucket": label, "count": buckets.get(label, 0)} for label, _, _ in _AGE_BUCKETS],
         "oldest": oldest,
@@ -1008,6 +1037,9 @@ def aging(
         "closure_vs_arrival": _ratio(terminal_count, arrivals),
         "backlog": len(open_cases),
     }
+    if excluded:
+        out["event_activity_excluded"] = excluded
+    return out
 
 
 def _sla_priority(case: Case, prefs: Any) -> str:
@@ -1181,6 +1213,10 @@ def sla_case_reading(
     if start is None:
         return SlaCaseReading(start=None, start_source="", terminal=terminal, response=None, resolution=None)
     start_source = "detected_at" if _as_dt(case.detected_at) is not None else "created_at"
+    # Round 19 (EVR, C11): a case that left Event activity starts its clocks when it left.
+    if timings.sla_start is not None and timings.sla_start is not start:
+        start = timings.sla_start
+        start_source = "event_activity_left"
     end = _resolved_dt(case, timings)  # None unless the case is terminal now
     end_source = "status_history" if timings.terminal_any is not None else "updated_at"
 
@@ -1237,9 +1273,16 @@ def sla_metrics(
     }
     evaluated = 0
     no_target = no_clock = 0
+    activity_excluded = 0
     breaching: list[dict[str, Any]] = []
 
     for c in cases:
+        # Round 19 (EVR, 4.11): Event activity has no SLA (open, or closed while it was).
+        if getattr(c, "origin_role", None) == "event":
+            t = _timings_for(c, _timings)
+            if t.event_activity or t.closed_as_event_activity:
+                activity_excluded += 1
+                continue
         prio = _sla_priority(c, prefs)
         target = targets.get(prio)
         if target is None:
@@ -1269,7 +1312,9 @@ def sla_metrics(
     resolve_at_risk = tally[("resolution", "at_risk")]
 
     met = evaluated - len({b["case_id"] for b in breaching if b["state"] == "breached"})
+    extra: dict[str, Any] = {"event_activity_excluded": activity_excluded} if activity_excluded else {}
     return {
+        **extra,
         "enabled": True,
         "evaluated": evaluated,
         "response_breached": response_breached,
@@ -1282,7 +1327,8 @@ def sla_metrics(
         # renders the dash; ``attainment_reason`` says why.
         "attainment_pct": round(100.0 * met / evaluated, 1) if evaluated else None,
         "attainment_reason": (
-            "" if evaluated else _sla_unmeasured_reason(len(cases), no_target, no_clock)
+            "" if evaluated else _sla_unmeasured_reason(
+                len(cases) - activity_excluded, no_target, no_clock)
         ),
         "breaching": sorted(breaching, key=lambda b: -b["over_pct"])[:25],
     }
@@ -1981,6 +2027,11 @@ def explain_metric(
     targets = getattr(sla_policy, "targets", {}) or {}
     scored: list[tuple[Case, str, SlaCaseReading]] = []
     for c in current:
+        # Round 19 (EVR, 4.11): Event activity is left out, as ``sla_metrics`` does.
+        if getattr(c, "origin_role", None) == "event":
+            t = _timings_for(c, timings)
+            if t.event_activity or t.closed_as_event_activity:
+                continue
         prio = _sla_priority(c, prefs)
         target = targets.get(prio)
         if target is None:

@@ -138,7 +138,15 @@ def _confirmation(case: Case) -> tuple[str | None, str | None, str | None]:
     :func:`analyst_confirmed_outcome` and :func:`analyst_confirmation_time` are both
     thin projections of this, so the label and the instant that produced it can never
     disagree about which piece of evidence won.
+
+    Round 19 (EVR, C13): a case closed while it was Event activity (cleared, often in bulk,
+    without an investigation) carries no label, so no statistic learns from it.
     """
+    if getattr(case, "origin_role", None) == "event":
+        from .events_routing import closed_as_event_activity
+
+        if closed_as_event_activity(case):
+            return None, None, None
     latest: tuple[datetime, int, str, str] | None = None
     for index, item in enumerate(case.feedback or []):
         raw = str(_value(item, "actual_outcome") or "").strip().lower()

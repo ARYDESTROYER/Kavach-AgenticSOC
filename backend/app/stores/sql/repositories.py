@@ -196,6 +196,9 @@ def _case_sort_column(sort_field: str) -> Any:
         return cast(readable_json(CaseRow.doc)["risk_score"].as_float(), Float)
     if sort_field in {"created_at", "updated_at"}:
         return getattr(CaseRow, sort_field)
+    if sort_field == "member_count":
+        # Round 19 (EVR, 4.10): a JSON integer; legacy rows (none stored) sort last.
+        return cast(readable_json(CaseRow.doc)["member_count"].as_integer(), Integer)
     return CaseRow.created_at
 
 
@@ -212,10 +215,41 @@ def _case_order_by(sort_field: str, sort_order: str) -> list[Any]:
     descending = sort_order == "desc"
     column = _case_sort_column(sort_field)
     tiebreaker = CaseRow.case_id
+    if sort_field == "member_count":
+        # Missing values last in both directions (the Elasticsearch ``missing: _last``).
+        return [
+            column.is_(None).asc(),
+            column.desc() if descending else column.asc(),
+            tiebreaker.desc() if descending else tiebreaker.asc(),
+        ]
     return [
         column.desc() if descending else column.asc(),
         tiebreaker.desc() if descending else tiebreaker.asc(),
     ]
+
+
+def _sql_event_activity() -> Any:
+    """Round 19 (EVR, 4.10): the Event activity predicate over the JSON document (SQLite and
+    PostgreSQL). Mirrors :func:`app.engine.events_routing.is_event_activity`."""
+    doc = readable_json(CaseRow.doc)
+    reason = func.coalesce(doc["awaiting_reason"].as_string(), "")
+    return and_(
+        CaseRow.status.in_(list(_OPEN_STATUSES)),
+        doc["origin_role"].as_string() == "event",
+        doc["verdict"].as_string().is_(None),
+        doc["decision_by"].as_string().is_(None),
+        func.coalesce(doc["assignee"].as_string(), "") == "",
+        reason != "",
+        ~reason.like(f"{DEFERRED_REASON_PREFIX}%"),
+    )
+
+
+def _sql_activity_clause(activity: str | None) -> Any | None:
+    if activity == "only":
+        return _sql_event_activity()
+    if activity == "exclude":
+        return ~_sql_event_activity()
+    return None
 
 
 class SqlCaseRepository(CaseRepository):
@@ -312,9 +346,15 @@ class SqlCaseRepository(CaseRepository):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int]:
         stmt = select(CaseRow)
         count_stmt = select(func.count()).select_from(CaseRow)
+        # Round 19 (EVR, 4.10): only or exclude Event activity.
+        activity_clause = _sql_activity_clause(activity)
+        if activity_clause is not None:
+            stmt = stmt.where(activity_clause)
+            count_stmt = count_stmt.where(activity_clause)
         if status:
             stmt = stmt.where(CaseRow.status == status)
             count_stmt = count_stmt.where(CaseRow.status == status)
@@ -335,7 +375,7 @@ class SqlCaseRepository(CaseRepository):
         return cases, total
 
     async def list_deferred_candidates(
-        self, *, older_than: str, limit: int, after: Any = None,
+        self, *, older_than: str, limit: int, after: Any = None, exclude_origin: str | None = None,
     ) -> list[Case]:
         """The cap-deferred candidates, oldest created first, in ONE query (Round 16
         B11): ``status = 'open'``, no ``verdict`` in the JSON document, its
@@ -362,6 +402,9 @@ class SqlCaseRepository(CaseRepository):
             .where(awaiting.like(f"{DEFERRED_REASON_PREFIX}%"))
             .where(CaseRow.updated_at < str(older_than or ""))
         )
+        if exclude_origin:
+            # Round 19 (EVR, C22): the first drain pass leaves event-born candidates out.
+            stmt = stmt.where(func.coalesce(_sql_json_text("origin_role"), "") != str(exclude_origin))
         if (
             isinstance(after, (list, tuple)) and len(after) == 2
             and all(isinstance(part, str) for part in after)
@@ -384,9 +427,46 @@ class SqlCaseRepository(CaseRepository):
         # The JSON predicates are exact on SQLite and PostgreSQL; the shared rule is
         # checked again so a store quirk can never hand the drain a decided case.
         return DeferredCandidates(
-            [case for case in cases if is_deferred_candidate(case, older_than=older_than)],
+            [
+                case for case in cases
+                if is_deferred_candidate(case, older_than=older_than)
+                and not (exclude_origin and case.origin_role == exclude_origin)
+            ],
             next_after=next_after,
         )
+
+    async def list_event_deferred_candidates(
+        self, *, older_than: str, decided_after_ms: int, limit: int,
+    ) -> list[Case]:
+        """Round 19 (EVR, C21): one page of event-born deferred candidates for the drain's second
+        pass, ``routing.rank`` then ``routing.decided_at_ms`` descending (missing last), then
+        ``case_id`` (SQLite and PostgreSQL through the JSON accessors)."""
+        if limit <= 0:
+            return []
+        doc = readable_json(CaseRow.doc)
+        decider = _sql_json_text("decision_by")
+        rank = cast(doc[("routing", "rank")].as_integer(), Integer)
+        decided = cast(doc[("routing", "decided_at_ms")].as_integer(), Integer)
+        stmt = (
+            select(CaseRow)
+            .where(CaseRow.status == CaseStatus.OPEN.value)
+            .where(_sql_json_text("verdict").is_(None))
+            .where(or_(decider.is_(None), decider != PERSON_DECIDER))
+            .where(_sql_json_text("awaiting_reason").like(f"{DEFERRED_REASON_PREFIX}%"))
+            .where(CaseRow.updated_at < str(older_than or ""))
+            .where(_sql_json_text("origin_role") == "event")
+            .where(decided >= int(decided_after_ms))
+            .order_by(rank.is_(None).asc(), rank.desc(), decided.is_(None).asc(), decided.desc(),
+                      CaseRow.case_id.asc())
+            .limit(int(limit))
+        )
+        async with self._sm() as session:
+            rows = (await session.execute(stmt)).scalars().all()
+        cases = [Case.model_validate(row.doc) for row in rows]
+        return [
+            c for c in cases
+            if is_deferred_candidate(c, older_than=older_than) and c.origin_role == "event"
+        ]
 
     async def list_window(
         self,
@@ -401,6 +481,7 @@ class SqlCaseRepository(CaseRepository):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int, bool]:
         """Native ``created_at`` window push-down → (cases, total, exact).
 
@@ -453,6 +534,7 @@ class SqlCaseRepository(CaseRepository):
             cases, total = await self.list(
                 status=status, source_surface=source_surface, entity_value=entity_value,
                 limit=limit, offset=offset, sort_field=sort_field, sort_order=sort_order,
+                activity=activity,
             )
             return cases, total, proven
 
@@ -463,6 +545,8 @@ class SqlCaseRepository(CaseRepository):
             CaseRow.source_surface == source_surface if source_surface else None,
             CaseRow.entity_value == entity_value if entity_value else None,
             CaseRow.status.in_(list(group)) if group is not None else None,
+            # Round 19 (EVR, 4.10): only or exclude Event activity.
+            _sql_activity_clause(activity),
         ):
             if clause is not None:
                 stmt = stmt.where(clause)

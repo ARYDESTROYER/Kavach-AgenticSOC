@@ -50,7 +50,8 @@ from ..engine.case_manager import decide
 from ..engine.case_rationale import LEGACY_SELECTOR_ACTOR, is_selection_row
 from ..engine.priority import advisory_bands, band_of_case, derive_triage
 from ..engine.runbook_model import builtin_runbook, resolve_legacy_runbook_id
-from ..engine.sla_reading import case_sla_reading
+from ..engine.case_members import case_member_count
+from ..engine.sla_reading import case_sla_reading, sla_not_tracked
 from ..models import (
     TRACE_DETAIL_TEXT_CHARS,
     TRACE_DETAIL_TOOL_INPUT_BYTES,
@@ -219,6 +220,10 @@ async def case_triage(
         "mitre_total": len(techniques),
         "related": await _related_cases(state.cases, case),
     }
+    # Round 19 (EVR, C11): an additive key when the case has no SLA by design.
+    not_tracked = sla_not_tracked(case)
+    if not_tracked is not None:
+        out["sla_not_tracked"] = not_tracked
     # The matched range is configuration, shown only to a person who may read the
     # settings (SPEC Appendix C, C5); everyone else, and a call without a request,
     # gets no ``asset_cidr`` key at all.
@@ -1416,7 +1421,8 @@ def _runbook_steps(case: Any, selection_row: Any) -> list[StageStep]:
 def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[TimelineStage]:
     """Project a case + its audit rows into the six ordered narrative stages. Pure /
     read-time / mutates nothing (#3); untrusted source/log text is fenced in steps (#9)."""
-    n = len(case.member_event_keys or case.member_event_ids) or len(case.evidence)
+    # Round 19 (EVR, C15): every member attached, not only the retained references.
+    n = case_member_count(case) or len(case.evidence)
     plural = "s" if n != 1 else ""
     src = case.source_name or "the configured source"
 

@@ -2385,6 +2385,13 @@ async def put_settings(
         _reject_out_of_range_remember_me(body)
         _reject_out_of_range_auto_close_review(body)
         _reject_out_of_range_runbooks(body)
+        # Round 19 (EVR, 4.2): events routing and the events share of the budget.
+        from .events_routing_settings import (
+            keep_changed_on_upgrade,
+            reject_out_of_range_events_routing,
+        )
+
+        reject_out_of_range_events_routing(body)
         # Round 16 (B51): values that would save but cannot work answer 422.
         _reject_incoherent_settings(body, current)
         # Round 14 (SPEC §4.10.19): a retired runbook key the body CHANGES
@@ -2393,6 +2400,8 @@ async def put_settings(
         # read-only mirror, so without this the write would answer 200 and change nothing.
         mapped = map_retired_runbook_writes(body, current)
         merged = _deep_update(current.model_dump(mode="json"), mapped)
+        # Round 19 (EVR, C34): ``changed_on_upgrade`` clears when the body saves the mode.
+        keep_changed_on_upgrade(body, merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -7054,7 +7063,13 @@ CASE_QUEUE_SCAN_FIELDS: tuple[str, ...] = (
     # Round 14 (SPEC §4.6.1): the rule filter and search read ``rule_ids``; the
     # ``closed_by`` filter reads the decider and the analyst-policy payload.
     "rule_ids", "decision_by", "analyst_policy",
+    # Round 19 (EVR, 4.10): the Event activity predicate and the ``member_count`` sort.
+    "origin_role", "awaiting_reason", "member_count",
 )
+#: Round 19 (EVR, 4.10): the ``activity`` values of ``GET /api/cases`` (Event activity only, or
+#: everything but it) and the extra sort the bundled stores push down (legacy rows last).
+CASE_QUEUE_ACTIVITY: tuple[str, ...] = ("exclude", "only")
+CASE_MEMBER_COUNT_SORT = "member_count"
 # Round 14 (SPEC §4.6.1, D27): who closed a terminal case, the engine's own values
 # (``case_aggregate`` ``closed_by``): ``agent`` (an automatic close), ``analyst`` (a
 # person), ``analyst_policy`` (an operator's declared-benign policy) and ``system``
@@ -7184,10 +7199,31 @@ def _queue_row_severity(case: Case, prefs: Preferences) -> str:
     return _queue_band(band, getattr(case, "risk_score", None))
 
 
+def _queue_is_event_activity(row: Any) -> bool:
+    """:func:`app.engine.events_routing.is_event_activity` over a raw stored row or a Case."""
+    from ..constants import OPEN_CASE_STATUSES
+
+    if str(_queue_value(row, "status") or "") not in OPEN_CASE_STATUSES:
+        return False
+    if str(_queue_value(row, "origin_role") or "") != "event":
+        return False
+    if _queue_value(row, "verdict") not in (None, "") or _queue_value(row, "decision_by") not in (None, ""):
+        return False
+    if str(_queue_value(row, "assignee") or "").strip():
+        return False
+    reason = str(_queue_value(row, "awaiting_reason") or "")
+    return bool(reason) and not reason.startswith("deferred:")
+
+
 def _queue_sort_key(row: Any, field: str) -> tuple[Any, str]:
     tiebreak = str(_queue_value(row, "case_id") or "")
     if field == "title":
         return (_queue_title(row), tiebreak)
+    if field == CASE_MEMBER_COUNT_SORT:
+        # Round 19 (EVR): every member attached; a legacy row reads its retained list.
+        raw = _queue_value(row, "member_count")
+        number = int(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else -1
+        return (number, tiebreak)
     if field == "risk_score":
         risk = _queue_value(row, "risk_score")
         number = float(risk) if isinstance(risk, (int, float)) and not isinstance(risk, bool) else -1.0
@@ -7224,6 +7260,7 @@ def _queue_page_matches(
     prefs: Preferences,
     rule: str | None = None,
     closed_by: str | None = None,
+    activity: str | None = None,
 ) -> list[tuple[Any, str]]:
     """The ``(sort key, case id)`` of every row of one scan page that matches the
     queue filters. Pure and synchronous, so a large page runs in a worker thread.
@@ -7235,6 +7272,11 @@ def _queue_page_matches(
     out: list[tuple[Any, str]] = []
     for row in rows:
         if statuses and str(_queue_value(row, "status") or "") not in statuses:
+            continue
+        # Round 19 (EVR, 4.10): only or exclude Event activity.
+        if activity == "only" and not _queue_is_event_activity(row):
+            continue
+        if activity == "exclude" and _queue_is_event_activity(row):
             continue
         if extra is not None and not extra(row):
             continue
@@ -7305,6 +7347,7 @@ async def _scan_case_queue(
     verdict: str | None = None,
     rule: str | None = None,
     closed_by: str | None = None,
+    activity: str | None = None,
 ) -> tuple[list[Case], int]:
     """One exact pass over the case store for the queue filters → (page, total).
 
@@ -7332,6 +7375,7 @@ async def _scan_case_queue(
         _queue_page_matches, statuses=statuses, surface=surface, entity=entity,
         terms=terms, assignee_key=assignee_key, verdict=verdict, severity=severity,
         lo=lo, hi=hi, sort_field=sort_field, prefs=prefs, rule=rule, closed_by=closed_by,
+        activity=activity,
     )
     try:
         while not started or cursor is not None:
@@ -7463,6 +7507,11 @@ async def list_cases(
     # Round 15 (SPEC D6.12): the Review scope (``pending``, ``completed``, ``disagreed``
     # or ``expired`` auto-close reviews), echoed as ``review_applied``.
     review: str | None = None,
+    # Round 19 (EVR, 4.10, D16): ``only`` or ``exclude`` Event activity (echoed as
+    # ``activity_applied`` with ``events_routing``), and ``compact`` which drops the member
+    # lists from every row (``compact_applied``; the full model stays the default).
+    activity: str | None = None,
+    compact: bool | None = None,
     state: AppState = Depends(get_state),
     _=Depends(require_permission("cases", "read")),
     request: Request = None,  # type: ignore[assignment]
@@ -7559,14 +7608,32 @@ async def list_cases(
             status_code=400,
             detail=f"unknown review '{review_filter}'; expected one of {list(REVIEW_QUEUE_STATES)}",
         )
+    # Round 19 (EVR, 4.10): the Event activity scope; any other value is a 400, and it
+    # answers a different question than the Review scope.
+    activity_filter = str(activity or "").strip().casefold() or None
+    if activity_filter and activity_filter not in CASE_QUEUE_ACTIVITY:
+        raise HTTPException(
+            status_code=400,
+            detail=f"unknown activity '{activity_filter}'; expected one of {list(CASE_QUEUE_ACTIVITY)}",
+        )
+    if activity_filter and review_filter:
+        raise HTTPException(
+            status_code=400, detail="activity and review are mutually exclusive; send one",
+        )
+    compact_rows = bool(compact)
+    # A store whose listing cannot push the activity filter or the member-count sort down
+    # (a third-party repository) is answered by the exact queue scan instead.
+    pushdown_ok = _store_lists_activity(state.cases)
     queue_scan = bool(
         search_terms or assignee_filter or severity_filter or verdict_filter
         or rule_filter is not None or closed_by_filter
         or sort_field in CASE_QUEUE_SCAN_SORTS
+        or ((activity_filter or sort_field == CASE_MEMBER_COUNT_SORT) and not pushdown_ok)
     )
     extended = (
         sort_field is not None or sort_order is not None or status_group is not None
         or queue_scan or review_filter is not None
+        or activity_filter is not None or compact_rows
     )
 
     if status_group is not None:
@@ -7594,6 +7661,7 @@ async def list_cases(
     applied_sort_field = (
         sort_field
         if sort_field in CASE_SORT_FIELDS or sort_field in CASE_QUEUE_SCAN_SORTS
+        or sort_field == CASE_MEMBER_COUNT_SORT
         else CASE_SORT_FIELD_DEFAULT
     )
     applied_sort_order = (
@@ -7679,6 +7747,7 @@ async def list_cases(
             sort_order=applied_sort_order,
             limit=applied_limit,
             offset=applied_offset,
+            activity=activity_filter,
         )
     elif from_ or to or status_group:
         # ``status_group`` is passed ONLY when one was asked for. ``list_window`` is a
@@ -7686,6 +7755,8 @@ async def list_cases(
         # handing an override a keyword it predates would break a deployment that never
         # uses the group at all.
         group_kw: dict[str, Any] = {"status_group": status_group} if status_group else {}
+        if activity_filter:
+            group_kw["activity"] = activity_filter
         cases, total, window_total_exact = await state.cases.list_window(
             created_from=from_, created_to=to,
             status=status, source_surface=surface, entity_value=entity,
@@ -7694,10 +7765,12 @@ async def list_cases(
             **group_kw,
         )
     else:
+        activity_kw: dict[str, Any] = {"activity": activity_filter} if activity_filter else {}
         cases, total = await state.cases.list(
             status=status, source_surface=surface, entity_value=entity,
             limit=applied_limit, offset=applied_offset,
             sort_field=applied_sort_field, sort_order=applied_sort_order,
+            **activity_kw,
         )
     # ADDITIVE (Round-7 W0.7): populate the read-time advisory bands (severity/impact/
     # urgency/priority) for the list surface. Fail-open per case — never 500 (#3).
@@ -7718,6 +7791,12 @@ async def list_cases(
     if not spend:
         for row in body.get("cases") or []:
             _withhold_case_spend(row)
+    if compact_rows:
+        # Round 19 (EVR, D16): the member lists (up to 1,000 keys, ids and times a case)
+        # leave every row; the case detail reads them from ``GET /api/cases/{id}``.
+        for row in body.get("cases") or []:
+            for key in ("member_event_ids", "member_event_keys", "member_event_millis"):
+                row.pop(key, None)
     if not extended:
         return JSONResponse(body)
     body.update(
@@ -7748,7 +7827,26 @@ async def list_cases(
         body["closed_by_applied"] = closed_by_filter
     if review_filter:
         body["review_applied"] = review_filter
+    if activity_filter:
+        body["activity_applied"] = activity_filter
+        routing_cfg = state.prefs.events_routing
+        body["events_routing"] = {
+            "mode": routing_cfg.mode, "changed_on_upgrade": bool(routing_cfg.changed_on_upgrade),
+        }
+    if compact_rows:
+        body["compact_applied"] = True
     return JSONResponse(body)
+
+
+def _store_lists_activity(store: Any) -> bool:
+    """Round 19 (EVR, 4.10): whether the case store's listing takes ``activity`` (the bundled
+    Elasticsearch and SQL stores push it and the member-count sort down)."""
+    import inspect
+
+    try:
+        return "activity" in inspect.signature(store.list).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 @router.get("/cases/{case_id}", response_model=Case)

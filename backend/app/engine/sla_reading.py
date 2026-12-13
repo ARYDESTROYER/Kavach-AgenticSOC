@@ -99,11 +99,15 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
         targets = getattr(policy, "targets", None) or {}
         if policy is None or not bool(getattr(policy, "enabled", False)) or not targets:
             return None
+        timings = _CaseTimings(case)
+        # Round 19 (EVR, C11): Event activity has no SLA (the triage read says
+        # ``sla_not_tracked: "event_activity"``, :func:`sla_not_tracked`).
+        if timings.event_activity or timings.closed_as_event_activity:
+            return None
         priority = _sla_priority(case, prefs)
         target = targets.get(priority) if priority else None
         if target is None:
             return None
-        timings = _CaseTimings(case)
         reading = sla_case_reading(case, target, timings, now=now or datetime.now(timezone.utc))
         clock = _current_clock(reading)
         if reading.start is None or clock is None:
@@ -138,4 +142,18 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
         return None
 
 
-__all__ = ["case_sla_reading"]
+def sla_not_tracked(case: Case) -> str | None:
+    """Round 19 (EVR, C11): why a case has no SLA reading by design: ``event_activity`` for an
+    open case no signal sent and nobody picked up (or one closed while it was), else None."""
+    if getattr(case, "origin_role", None) != "event":
+        return None
+    try:
+        timings = _CaseTimings(case)
+    except Exception:  # noqa: BLE001
+        return None
+    if timings.event_activity or timings.closed_as_event_activity:
+        return "event_activity"
+    return None
+
+
+__all__ = ["case_sla_reading", "sla_not_tracked"]

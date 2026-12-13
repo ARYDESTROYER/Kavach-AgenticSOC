@@ -145,9 +145,12 @@ def case_event_count(case: Any) -> int | None:
     for a case stored without members; else ``None`` (unknown). The observed count is
     only the densest window of the primary rule, so it is never preferred over the
     members (the rule ``engine.threshold_tuner`` follows)."""
-    members = getattr(case, "member_event_keys", None) or getattr(case, "member_event_ids", None) or []
+    # Round 19 (EVR, C15): every member attached (the retained list keeps the newest 1,000).
+    from .case_members import case_member_count
+
+    members = case_member_count(case)
     if members:
-        return len(members)
+        return members
     trigger = getattr(case, "trigger_reason", None)
     observed = getattr(trigger, "observed_count", 0) if trigger is not None else 0
     if isinstance(observed, int) and not isinstance(observed, bool) and observed > 0:

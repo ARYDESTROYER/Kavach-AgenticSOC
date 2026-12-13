@@ -214,6 +214,9 @@ def _value(case: Case, name: str, prefs: Any = None) -> list[Any]:
         return (ids if name == "mitre_technique" else tactics) or [None]
     if name == "decided_by":
         return [case.decision_by.value if case.decision_by else None]
+    if name == "origin_role":
+        # Round 19 (EVR): the stored origin, ``unknown`` when none is recorded.
+        return [case.origin_role or "unknown"]
     if name == "closed_by":
         if status not in _TERMINAL:
             return [None]
@@ -434,6 +437,8 @@ async def test_every_group_field_maps_to_the_documented_case_field() -> None:
         "severity": ["high"], "priority": ["P2"], "rule": ["r1", "r2"], "assignee": ["alice"],
         "source": ["src-a"], "surface": ["automated_scan"], "disposition": ["benign"],
         "mitre_technique": ["T1110"], "decided_by": ["agent"], "closed_by": ["agent"],
+        # Round 19 (EVR): a case with no recorded origin groups as ``unknown``.
+        "origin_role": ["unknown"],
     }
     tactics = mitre_engine.technique("T1110")["tactics"]
     expected["mitre_tactic"] = list(tactics)
@@ -746,7 +751,7 @@ _SQL_FOLDS = [("assignee", "source"), ("disposition", "verdict"),
               ("status_group", "decided_by"), ("surface", "status")]
 # Folds that cover every group field no backend pushes down.
 _FOLD_ONLY = [("severity", "priority"), ("mitre_tactic", "closed_by"),
-              ("mitre_technique", "status_group")]
+              ("mitre_technique", "status_group"), ("origin_role", "verdict")]
 
 
 async def _assert_pushdown_and_fold_equal_truth(store, cases, groupings, folds) -> None:

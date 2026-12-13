@@ -600,6 +600,13 @@ def publish_case_changed(
             "updated_at": str(getattr(case, "updated_at", "") or ""),
             "created": bool(created),
         }
+        # Round 19 (EVR, 4.15): an enum flag only (#7, #9), so a Case Manager view that does
+        # not show Event activity never fetches rows it would not show.
+        if getattr(case, "origin_role", None) == "event":
+            from .engine.events_routing import is_event_activity
+
+            if is_event_activity(case):
+                payload["activity"] = True
         return (bus or get_event_bus()).publish(CASES_TOPIC, CASE_CHANGED_EVENT, payload)
     except Exception:  # noqa: BLE001 — realtime is advisory; a save must never fail on it
         return None
