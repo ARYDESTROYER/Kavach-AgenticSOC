@@ -107,7 +107,10 @@ whose first acknowledgement by a person fell in the range, the time from the cas
 detected (or created) to that acknowledgement, credited to whoever made it. The first
 acknowledgement is the Acknowledge action or, for a case nobody acknowledged, the first
 time a person moved it to Investigating, Escalated or On hold (an Escalate or a Put on
-hold, for example). It is measured from up to 5,000 cases; with more, the page says the
+hold, for example). A case that waited in
+[Event activity](case-manager.md#event-activity) is timed from when it left it, so picking
+up a case that waited for days is not counted as days, and a case closed while it was Event
+activity gives no time. It is measured from up to 5,000 cases; with more, the page says the
 median was not measured rather than guessing.
 
 Point at a figure on the strip, or select it, to see how it was counted. The median's

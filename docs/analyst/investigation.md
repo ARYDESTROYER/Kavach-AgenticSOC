@@ -123,9 +123,10 @@ In a case:
    records correlation or severity-threshold changes, not model fine-tuning.
 5. **Threat context**, a section of the Evidence tab (formerly its own tab), adds
    enrichment, ATT&CK, related-case context, and **How this case was clustered**. That read-only diagram uses persisted facts to show Input alerts →
-   Correlation cluster → Opened case. Focus or hover a node to inspect contributing
-   source counts, grouping, threshold/window, status, verdict, and related links.
-   Alert references are bounded one-way hashes; raw source identifiers and payloads
+   Correlation cluster → Opened case (Input events for a case built from feeds declared as
+   Events, Input records for one built from both kinds). Focus or hover a node to inspect
+   contributing source counts, grouping, threshold/window, status, verdict, and related
+   links. Alert references are bounded one-way hashes; raw source identifiers and payloads
    are not returned. Older cases may show limited or no cluster metadata rather than
    a reconstructed story.
 

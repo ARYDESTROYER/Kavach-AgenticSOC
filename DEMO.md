@@ -292,10 +292,11 @@ cursors. It is **fully reversible in one click**.
   **bulk-select** with an Enable/Disable/Remove strip, and per-row **Status**
   dot + **Last Event** (both honestly derived from `GET /api/sources/health` —
   the poll-cursor age for a pull source, the live-tail buffer depth for a push
-  receiver), an inline **Enabled** toggle, and a kebab menu (Browse logs · Make
-  primary · Edit · Remove).
-- **Add a source** (a webhook is the fastest live demo: no external cluster) —
-  Add/Edit opens the same manifest-driven `SourceEditor` the wizard uses.
+  receiver), an inline **Enabled** toggle, and a row menu (Open · Test now · Open in
+  Logs · Make primary · Edit configuration · Remove).
+- **Add a source** (a webhook is the fastest live demo: no external cluster):
+  **Add source** opens the stepped Add a source flow in a side sheet, the same flow the
+  wizard uses, and a source's **Configuration** tab edits it.
 - **Per-feed (multi-feed) config:** each index pattern is its own **feed** with a
   **role** — **alerts** (auto-investigate), **events** (correlate only), or
   **ignore** (skip entirely) — plus per-feed **query**, **field-mapping
@@ -306,9 +307,10 @@ cursors. It is **fully reversible in one click**.
   **analyze-sample** affordance to paste a sample event and preview the field
   mapping. *(Optional)* enable **cross-source correlation** to link related cases
   by a shared entity (ip / host / user / file_hash / domain).
-- **Browse logs** from the kebab menu opens the `SourceLogsSheet` — a live tail
-  of that one source; or open **Triage → Logs** to browse across *every* enabled
-  source at once, merged newest-first.
+- Open a source and choose its **Events** tab: the newest 25 events of the last 24
+  hours in the one event table, read through the Logs explorer's search, each opening
+  the event sheet. **Open in Logs** (on the tab or in the row menu) opens **Triage →
+  Logs** on that source; Logs searches *every* enabled source at once.
 - *(If you want a real non-demo case)* push a sample alert (replace the token + id):
 
   ```bash

@@ -102,7 +102,7 @@ before.
 | Analyst workload | Open cases per analyst, with the unassigned queue | View assignments |
 | Backlog aging | Open cases by how long they have been open: under 1 hour, 1 to 4 hours, 4 to 24 hours, 1 to 3 days, 3 to 7 days, over 7 days | View open cases |
 | SLA breaches and at risk | Cases opened in the window that are past or near their response and resolve targets. With none, it says how many open cases from earlier are past their response target and links to them | View in Standup |
-| Open cases by status | The open stock by status | View cases |
+| Open cases by status | The open stock by status, open Event activity included | View cases |
 | Response timing | Time to detect, acknowledge and resolve, and dwell time, each as p50 with its p90 and the number of cases counted | View performance |
 
 ### Detection and data health
@@ -131,7 +131,7 @@ For the CISO and leadership, over the last 30 days, compared with the 30 days be
 |---|---|---|
 | Headline strip | Cases, Confirmed threats, MTTD p50, MTTR p50, Closed by the AI agent, SLA attainment | |
 | Cases by severity over time | Case counts stacked by severity level, day by day (hour by hour on a 24-hour window) | View cases |
-| Active risk index | The mean risk of the open cases; 74 and above is critical | View open cases |
+| Active risk index | The mean risk of the open cases, open Event activity left out; 74 and above is critical | View open cases |
 | Outcomes over time | The AI verdicts of the window's cases, week by week. The caption names the family it shows ("AI verdicts"), and it never mixes AI verdicts with analyst outcomes. | View effectiveness |
 | Human vs AI | Who closed the window's cases | |
 | Top ATT&CK techniques | The five techniques seen on the most cases | View coverage |
@@ -156,9 +156,9 @@ calculation**. See [Explainable numbers](explainable-numbers.md).
 
 | Board | Figure | What it counts |
 |---|---|---|
-| SOC operations | Open now | Cases not closed or resolved right now. |
+| SOC operations | Open now | Cases not closed or resolved right now. Open [Event activity](case-manager.md#event-activity) is left out, as in the Case Manager's Active scope. |
 | | Awaiting a decision | Open cases whose AI verdict is Needs human. |
-| | Unassigned | Open cases with no assignee. |
+| | Unassigned | Open cases with no assignee, open Event activity left out as in Open now. |
 | | SLA breached | Open cases past their response target. |
 | | New cases | Cases created in the window. |
 | | Closed | Cases created in the window that are now closed or resolved, not counting closes by an analyst policy. |

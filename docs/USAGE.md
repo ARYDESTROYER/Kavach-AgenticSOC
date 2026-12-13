@@ -88,7 +88,8 @@ page. One time-range control scopes the six operational KPIs: **Total cases**, *
 critical**, **Open cases**, **AI-verdict FP rate** (called False Positive Rate before
 Round 12), **Resolved or closed**, and **Auto-closed**. Open cases includes all
 non-terminal statuses (`new`, `open`, `needs_human`, `investigating`, `escalated`,
-`on_hold`) and is a stock read now, so it is not filtered by the window. Total critical
+`on_hold`) and is a stock read now, so it is not filtered by the window; since Round 19 it
+leaves open Event activity out, as Case Manager's Active scope does. Total critical
 counts the top band the severity ladder declares in the window's arrivals. The AI-verdict
 FP rate is the share of the window's verdicted cases that the AI verdicted false positive;
 its drill-down adds how many of the same cases an analyst confirmed as false positive, and
@@ -250,7 +251,11 @@ the source turned off. Saving sends the configuration and the per-source secrets
 one audited write (`POST /api/sources` with `secrets` and `expected_updated_at`).
 You can add multiple sources and mark one pull source **primary** (the agent's main
 read surface). Secret values are never returned; the source record exposes only
-configured field names. A key is only ever sent to the address it was saved for.
+configured field names, and every answer that lists sources leaves out the config fields
+the connector marks secret. A key sent in a source's config goes to the in-memory secret
+tier, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`). A key is only
+ever sent to the address it was saved for (a per-source key supplied through the
+environment is bound to its source id instead; see the known limitations).
 
 An open source draft is guarded. Back, a progress-stage link, or Close on
 a setup re-run first asks whether to discard it; cancel keeps the draft in place.
@@ -323,13 +328,15 @@ flow the wizard uses, §1); a source's name opens its page.
 a push source has no Feeds or Fields tab:
 
 - **Overview**: the status and its reason, findings, six figures, volume against its
-  usual band, polls, cases opened from it, the receiver (push) and the last test
-  (`GET /api/sources/{id}/insights`).
+  usual band, polls, cases opened from it (its **Open cases** counts every case of the
+  source open now, whenever it was opened, less the open Event activity), the receiver
+  (push) and the last test (`GET /api/sources/{id}/insights`).
 - **Feeds**: each feed with its pattern, role, cursor and lag, **Preview next poll**
   (the query with Copy), and **Split into feeds** for an un-fed source.
 - **Fields**: what this visit's checks saw (values are never stored).
-- **Events**: the newest 25 events of the last 24 hours, each opening the event sheet,
-  and **Open in Logs**.
+- **Events**: the newest 25 events of the last 24 hours in the one event table (read
+  through the Logs explorer's search, §2a), each opening the event sheet, and **Open in
+  Logs**.
 - **Test**: Test connection (§2b).
 - **Configuration**: the source's settings in sections with a sticky **Save**, **Test
   changes** in a side sheet, and a prompt before unsaved changes are left; read only in
@@ -377,8 +384,9 @@ backend restart unless also supplied via env/`.env`.
 ### Test connection — what `ok`, `mode`, and `cluster_monitor` mean
 
 Since Round 19 the Console runs the stepped Test connection of §2b. The legacy
-one-shot route below keeps its answer shape for scripts; it is resolved like a saved
-source, audited as `source.tested` (group `legacy`; a push receiver answers `mode: "push"`
+one-shot route below keeps its answer shape for scripts; it builds its client from the one
+connection it resolves, like a saved source's (a draft that names a new address is read
+with the draft's key only), audited as `source.tested` (group `legacy`; a push receiver answers `mode: "push"`
 without a read or a row), refused with `409
 source_demo_active` while Demo Mode is on, and deprecated in OpenAPI.
 
@@ -415,12 +423,18 @@ returns `can_browse` per source from the same predicate the browse routes gate o
 which resolves to the connector's `browse` capability (`capabilities:["browse"]`: all
 pull connectors, and every push receiver, which the registry augments
 automatically). It opens the Logs explorer on that source (`@source`, §2c). A
-source's **Events** tab lists its newest 25 events of the last 24 hours through
-`GET /api/sources/{id}/logs?limit=&query=&from=&to=` (auth-protected), each opening
-the event sheet: the event as a table of fields or as JSON, and the events around
-it.
+source's **Events** tab lists its newest 25 events of the last 24 hours through the
+explorer's search (`POST /api/logs/explore/search` with `@source:"<id>"`, audited as
+`logs.searched`), drawn by the one event table as Logs draws them, so a module that logged
+an event is never shown as its rule; each row opens the event sheet: the event as a table
+of fields or as JSON, and the events around it. A turned-off source is still read, and a
+source whose connector cannot list events is not read: the tab says "This source cannot
+list its events." (Before Round 19 the Sources list had a **Browse logs** sheet; it is
+removed.)
 
-How the rows are produced depends on the source's runtime mode:
+The per-source route `GET /api/sources/{id}/logs?limit=&query=&from=&to=`
+(auth-protected) has no Console caller now and stays for scripts. How it produces rows
+depends on the source's runtime mode:
 
 - **Pull sources** (Elasticsearch / OpenSearch / Wazuh) run a **bounded
   (hard-capped at 200), read-only, field-mapping-aware scoped search** against the
@@ -533,7 +547,9 @@ keywords `@source`, `@feed`, `@role`, `@level`, `@rule`, `@ip`, `@user`, `@host`
 autocomplete, Live, keyboard shortcuts and a phone list. It pages 200 rows at a time
 with a signed cursor, up to 2,000 rows and 90 days a query, sorts newest or oldest
 first and lets you choose columns. Each data read writes one coalesced
-`logs.searched` audit row per viewer, query and set of sources every ten minutes.
+`logs.searched` audit row per viewer, query and set of sources every ten minutes. On a
+push source, held in memory, `@role` and the entity keywords are decided per row, so a
+push-source case's own events are found from **Search in Logs**.
 Links from earlier versions (their rule, severity, source and entity keys) are
 rewritten once into the query language. See the Help Center page Logs and search
 (`docs/analyst/logs-search.md`) and the API reference (`docs/reference/api.md`, Logs
@@ -570,7 +586,9 @@ the SLA tiles and the response clock ("No SLA: event activity"), a held row read
 wait" or "Slot wait", **Why is this waiting?** shows the routing decision as recorded beside
 a reading with today's settings, and a case with one rule offers **Suppress similar** (a
 pending suppression proposal) and **Send this rule's event clusters to an investigation**
-(the auto-forward allowlist). The right pane embeds the canonical CaseDetail workflow:
+(the auto-forward allowlist, not offered when the case's value is a module read from the
+default rule field `event.module`; `409 rule_is_module`). Their MTTA, dwell and MTTR start
+when they leave Event activity. The right pane embeds the canonical CaseDetail workflow:
 the same six tabs, lifecycle confirmations, deterministic decision card, RBAC gates,
 reinvestigate, runbooks, exports, notifications, collaboration/tasks/activity, and
 case-scoped chat. Its header is 118 px tall for every case. The first row holds the
@@ -714,8 +732,9 @@ Alt+1 to Alt+6 move between the tabs; Alt+2, Alt+4 and Alt+5 changed meaning in 
 0.2 and Chat moved to Alt+6.
 
 The **Threat context** section of the Evidence tab includes **How this case was clustered**, a read-only
-projection of persisted facts: Input alerts → Correlation cluster → Opened case. Hover or
-focus a node for source counts, grouping, threshold/window, current status/verdict, and
+projection of persisted facts: Input alerts → Correlation cluster → Opened case (Input
+events for an Event activity case or one built from feeds declared as Events, Input
+records for one built from both kinds). Hover or focus a node for source counts, grouping, threshold/window, current status/verdict, and
 bounded related-case links. Alert references are stable one-way hashes and are
 limited to 12; raw source identifiers and payloads are never returned. Older cases
 may show limited or unavailable cluster metadata rather than an invented

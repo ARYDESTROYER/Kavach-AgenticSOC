@@ -689,6 +689,7 @@ aggregation engine as chat's exact case counts, so the two always agree.
 | `top` | Groups kept, 1 to 50 (default 10); the rest is one exact "other" row |
 | `filter_rule` | Cases only: count only cases carrying this exact rule value (1 to 256 characters, matched as stored) |
 | `status_group` | Cases only: `open` or `closed` |
+| `activity` | Cases only (Round 19): `exclude` leaves open Event activity out, as the Case Manager's Active scope does, and `only` keeps only it. The SOC operations board's **Unassigned** sends `exclude`, so it is a part of its **Open now** |
 
 Case rows carry two families that are never mixed: AI verdicts (`verdict_tp`,
 `verdict_fp`, `verdict_needs_human`) and the analyst outcome (`analyst_tp`, `analyst_fp`,
@@ -796,7 +797,12 @@ id and its secret; for Google Vertex AI a token and a project. The mock provider
 as ready only in Demo Mode. This public route never names the provider.
 
 `POST /api/setup/secrets` (`settings:manage`) answers `{ok, configured,
-ai_runtime_ready, ai_runtime_provider}`, read after the keys were applied.
+ai_runtime_ready, ai_runtime_provider}`, read after the keys were applied. Since Round 19 a
+request that moves `es_url` to another endpoint must also name `es_api_key` and
+`es_mgmt_api_key` (a value, or `null` to clear) for each key the deployment holds, and no
+source may use the deployment's address with a key of its own; otherwise it answers `422
+deployment_key_required` with `keys` and `sources` and changes nothing, since a key is never
+sent to a new address.
 `ai_runtime_provider` is one of `openai`, `anthropic`, `openai_compatible`, `azure`,
 `bedrock`, `vertex` or `mock`: the provider of the first of the two roles that cannot be
 called, else the investigator's. The setup wizard words its notices from these fields.
@@ -1049,6 +1055,10 @@ A cluster from a feed declared as Events goes to an investigation only when a si
   open Event activity case with one rule (`409 event_activity_required`, `409
   single_rule_required`) and write their audit row before anything is saved; the suppression
   answers `422 suppression_not_derivable` or `422 events_not_readable` when it cannot draft.
+  The allowlist refuses a value read from the default rule field `event.module` of an
+  Elasticsearch-family source, which names the module that logged the events
+  (`409 rule_is_module`); the triage read's `rule_kind` says so beforehand, and the
+  suppression's rationale names the module.
 - `GET /api/budget/status` adds `events_share` (`share`, `applies`, `reached`, `reason`,
   `window`, `reached_at`; the amounts need `cost:view`), and `PUT /api/budget` takes
   `events_share` (0 to 1).
@@ -1060,8 +1070,13 @@ A cluster from a feed declared as Events goes to an investigation only when a si
 - Audit actions `routing.forwarded` (before a run, only for feeds declared as Events) and
   `routing.events_share_reached` (once per UTC day).
 - Open Event activity is left out of the Active Risk Index, which states
-  `event_activity_excluded` when it left any out, and a `case.changed` frame for an Event
-  activity case carries `activity: true`.
+  `event_activity_excluded` when it left any out, of the posture's `open_now`, and of the
+  open figures the Console draws; `GET /api/metrics` carries `event_activity_open` (the open
+  Event activity counted now, `null` when not counted; it is in `by_status`), and the noise
+  reduction's `event_lane.event_activity_open` is the same count now. MTTA, dwell, MTTR and
+  the response trend start when a case left Event activity, and a close made while it was
+  Event activity gives them no sample. A `case.changed` frame for an Event activity case
+  carries `activity: true`.
 
 ## Logs explorer
 
@@ -1085,7 +1100,9 @@ over 90 days `400 logs_window_too_wide`; an expired or foreign cursor `400
 logs_cursor_invalid`; no searchable source `503 logs_no_sources`. Every data read that read a
 source writes one coalesced `logs.searched` audit row per viewer, normalised query and set of
 sources every ten minutes (target type `logs`); `/context` writes `logs.event_viewed`. Log
-rows on every route gain `role` and `feed_id`.
+rows on every route gain `role` and `feed_id`; explorer rows also carry `rule_kind` (`name`,
+`module` or `field`) and, when the rule identity cases are counted by differs from the rule
+name shown, `rule_id`. On a push source `@role` and the entity keywords are decided per row.
 
 ## Sources: Test connection and insights
 
@@ -1101,8 +1118,16 @@ can answer `409 source_changed` (someone saved since), `422 source_key_too_power
 is `elastic`, `kibana_system`, a superuser or a service account token, or can write, delete
 or manage on a feed pattern or administer the cluster;
 also on `POST /api/sources/{source_id}/secrets`) or `422 source_key_required` (an address
-change without the key for the new address; `PUT /api/settings` refuses the same move). A key
-is only ever sent to the address it was saved for. Source health rows add `findings`,
+change, also through a type change, without the key for the new address; `PUT /api/settings`
+refuses the same move). A key is only ever sent to the address it was saved for (a per-source
+key supplied through the environment is bound to its source id; see the
+[known limitations](../releases/known-limitations.md)). A source key (`es_api_key`) sent in a
+source's config goes to the in-memory secret tier, and `PUT /api/settings` refuses one (`422
+source_secret_in_settings`). Every answer that lists sources (`GET /api/sources`, the save and
+delete answers, `GET` and `PUT /api/settings`, `GET /api/settings/sources`) leaves out the
+source key and every config field the connector marks secret. A secret field stored in a
+config is cleared only with `secrets: {"<field>": null}` on `POST /api/sources`; sending it
+empty or leaving it out keeps it. Source health rows add `findings`,
 `poll_error_kind`, `status_reason`, `secret_lost`, `key_posture`, `last_test`, `config_hash`,
 `receiver`, `events_24h` and `volume_24h` (with `volume_unit` `held` for a Demo source,
 counted from the events it holds); coverage adds `events_24h` and
@@ -1134,6 +1159,11 @@ Smaller additions (Round 19): `GET /api/rag/documents` adds `case_label` and
   context or its MITRE mapping is switched off, and on the not-found shell. The read calls
   no enrichment provider and writes nothing; the case's Summary shows the techniques from
   it.
+- `rule_kind` (Round 19): `module` when the case's rule values were read from the default
+  rule field `event.module` of an Elasticsearch-family source, so they name the module that
+  logged the events, else `rule`; `null` on the not-found shell. It is decided from the
+  source's configuration only (no log read). The case facts label such values **Module**,
+  and the Event activity allowlist is not offered for them.
 - `related` (Round 18): at most five other cases from the case store, each `{case_id,
   case_number, title, verdict, status, created_at, relationship}`: the cases correlation
   linked to this one first, then the newest cases with the same primary entity (the same
@@ -1173,9 +1203,12 @@ store `503`, never a zero.
 | `409 source_changed` | A source save after someone else saved it since (`expected_updated_at`) |
 | `409 source_demo_active` | A real source's test, or the legacy connection test, while Demo Mode is on |
 | `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
-| `422 source_key_required` | A saved source's address change without the key for the new address, also through `PUT /api/settings` |
+| `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |
+| `422 source_secret_in_settings` | A `PUT /api/settings` that carries a source key in a source's config |
+| `422 deployment_key_required` | A `POST /api/setup/secrets` that moves `es_url` to another endpoint without naming the keys for it, or while a source uses the deployment's address with a key of its own |
 | `400 logs_query_invalid` and the other `logs_*` codes | The Logs explorer; see [Logs explorer](#logs-explorer) |
 | `409 event_activity_required`, `409 single_rule_required` | An Event activity action on a case that is not open Event activity, or whose events come from more than one rule |
+| `409 rule_is_module` | The Event activity allowlist for a value read from the default rule field `event.module` |
 | `422 suppression_not_derivable`, `422 events_not_readable` | Suppress similar when no safe field and value covers most of the events, or the events cannot be read back |
 | `422 runbook_trial_ineligible` with `same_as_live` | A trial of a version whose text is the live version's |
 

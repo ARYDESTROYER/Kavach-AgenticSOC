@@ -248,7 +248,9 @@ The SLA phrase in the case header explains its clock: the priority and its targe
 the clock started, the first human response, the time elapsed and the state.
 
 - The response clock starts when the case was detected, or when it was created if no
-  detection time is recorded. It stops at the first human response: an
+  detection time is recorded; for a case that waited in
+  [Event activity](case-manager.md#event-activity), when it left it, and the panel says
+  so. It stops at the first human response: an
   acknowledgement, or a person moving the case to Investigating, Escalated, On hold,
   Resolved or Closed. A move made by the system, the AI agent or an analyst policy is
   not a response. If the case is closed before anyone responds, the response clock

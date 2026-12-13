@@ -136,7 +136,10 @@ severity ladder declares, which is not always called "Critical".
 The cases that are open **right now**, whenever they arrived: `new`, `open`,
 `needs_human`, `investigating`, `escalated`, and `on_hold`. It is a stock, not a flow,
 so it is deliberately not filtered by the selected window and has no window
-denominator. Its drill-down therefore opens on an all-time list.
+denominator. Its drill-down therefore opens on an all-time list. Open
+[Event activity](case-manager.md#event-activity) is left out, as Case Manager's **Active**
+scope leaves it out, and its explanation says so; **Analytics → Metrics** names it beside
+the active count ("12 active and 3 in Event activity").
 
 ### AI-verdict FP rate {#false-positive-rate}
 
@@ -207,13 +210,17 @@ The Overview **Respond** figure, in the **Response time** card beside MTTD, is t
 first **human** response: the first time an
 analyst acknowledged the case, assigned it, or moved it to investigating, escalated, or
 on hold. An automatic close is never counted as a human response. It is the same clock
-as MTTA, not time to resolve.
+as MTTA, not time to resolve, and like MTTA it starts when a case left
+[Event activity](case-manager.md#event-activity) for a case that waited there.
 
 ### MTTA
 
 **Mean time to acknowledge**, reported as the median (p50) time from case creation to
 the first analyst acknowledgement, that is, the case entering investigating, escalated,
-or on hold. An automatic close is not an acknowledgement.
+or on hold. An automatic close is not an acknowledgement. A case that waited in
+[Event activity](case-manager.md#event-activity) is timed from when it left it (a verdict,
+an owner or a person's decision), as its SLA is, and a close made while a case was Event
+activity is not timed. MTTR, dwell and the response trend follow the same rule.
 
 ### MTTR
 
@@ -222,7 +229,9 @@ detection when recorded, to the first time the case was resolved or closed. Late
 do not change it. The **MTTR** tile on the Analytics Operational tab uses the same clock
 over the cases that are resolved or closed now. Its explanation also says how many of
 those cases the AI agent closed and how many a person closed, with each group's
-median.
+median, and names the start "Left Event activity" for a case that waited there. When
+closes made while a case was Event activity were not timed, the tile reads "8 of 10
+resolved or closed timed".
 
 ### Dwell
 
@@ -230,14 +239,15 @@ The median (p50) time from case creation, or detection when recorded, to the fir
 response by a person: investigating, escalated, on hold, resolved or closed. An automatic
 close is not a response, so a case only the AI agent closed is not counted. Any of these
 moves stops it, so dwell can be shorter than MTTA. Dwell is time to first response, not
-time to detect.
+time to detect. Like MTTA, it starts when a case left Event activity.
 
 ### SLA attainment
 
 The share of SLA-scored cases in the window that met their response and resolution
 targets (set under **Settings → General → SLA, priority & suppression**). The response
 clock starts when the case was detected, or when it was created if no detection time is
-recorded. It stops at the first human response: an acknowledgement, or a person moving
+recorded; for a case that waited in Event activity it starts when the case left it. It
+stops at the first human response: an acknowledgement, or a person moving
 the case to investigating, escalated, on hold, resolved or closed. A move made by the
 system or the AI agent is not a response. If the AI agent closes the case before anyone
 responds, the response clock stops at the close: a close inside the target counts as

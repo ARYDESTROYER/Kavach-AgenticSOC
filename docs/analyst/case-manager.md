@@ -101,13 +101,24 @@ in **Settings → Advanced → Event routing**; see
   or the per-poll cap held it, says so), then the six signals **With today's settings**. Under it, three tools tune clusters like it, one case and one
   rule at a time: **Suppress similar** drafts a pending suppression proposal for Approvals,
   **Send this rule's event clusters to an investigation** puts the case's rule on the
-  auto-forward allowlist (`settings:manage`), and **Set asset criticality** opens the asset
-  editor. Each asks you to confirm.
+  auto-forward allowlist (`settings:manage`; its confirm names the value and says it reaches
+  every source), and **Set asset criticality** opens the asset editor. Each asks you to
+  confirm.
+- **A module is not a rule.** On an Elasticsearch source whose rule field is the default
+  `event.module`, the case's value names the module that logged the events, not a detection
+  rule. The case facts (`]`) then label it **Module** ("Logged by module nginx"), and the
+  allowlist action is not offered; a person who could use it sees a note that says why:
+  allowlisting a module would send every event cluster of that module, from every source, to
+  an investigation. Add a
+  module in **Settings** if that is what you want. **Suppress similar** still works on one
+  field and value, and its confirm and the drafted proposal name the module.
 - **Leave it.** Investigate, assign, acknowledge or close it as any other case. Once it has
   a verdict, an owner or a person's decision it moves to Active, and its SLA starts from
-  that moment ("No SLA: event activity" until then). A case closed while it was Event
-  activity is left out of the analyst-confirmed outcomes the tuner and Agent effectiveness
-  learn from; Team activity still counts the close.
+  that moment ("No SLA: event activity" until then), and so do its MTTA, dwell and MTTR; a
+  close made while it was Event activity is not timed. A false-positive or benign close made
+  while it was Event activity is left out of the analyst-confirmed outcomes the tuner and
+  Agent effectiveness learn from; a true positive you classify on it, or grade later, still
+  counts. Team activity still counts the close.
 - **Bulk work.** Close, assign and set status work as anywhere. **Reinvestigate** takes up
   to 25 event clusters at a time, and its confirmation says where the events share of the
   AI budget stands: investigations of event clusters stop at that share, so some may not
