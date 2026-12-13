@@ -31,7 +31,7 @@ import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { Button } from '@/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 
-import { formatDay } from '../shared/dates';
+import { formatCalendarDay } from '../shared/dates';
 import { runbookFailure } from '../shared/errors';
 import { CaseInspector } from './CaseInspector';
 import { explainHiddenByBlinding } from './explain-telemetry';
@@ -46,6 +46,7 @@ import {
   entityWord,
   money,
   plural,
+  recordDayText,
   severityWord,
   verdictWord,
 } from './text';
@@ -103,9 +104,6 @@ function peopleText(record: RunbookTrialRecordView): string {
   return 'Not classified';
 }
 
-function dayText(record: RunbookTrialRecordView): string {
-  return record.day ? formatDay(record.day) : formatDay(record.sampled_at);
-}
 
 function tierText(record: RunbookTrialRecordView): string {
   return record.tier != null ? TIER_LABEL[String(record.tier)] ?? String(record.tier) : 'Not recorded';
@@ -132,13 +130,18 @@ const SORT_LABEL: Readonly<Record<NonNullable<TrialCaseFilters['sort']>, string>
   case: 'Case',
 };
 
+/** The Day filter's options, newest first: each operator day labelled as the date it names. */
+export function dayFilterChoices(days: ReadonlyArray<{ day: string }>): Array<{ value: string; label: string }> {
+  return [...days].reverse().map((d) => ({ value: d.day, label: formatCalendarDay(d.day) }));
+}
+
 /** The words of one filter's value, for its chip. */
 export function filterChipLabel(key: keyof TrialCaseFilters, value: string, labels: ReadonlyMap<string, string>): string {
   switch (key) {
     case 'rule':
       return `Rule: ${value === 'not_recorded' ? 'Not recorded' : value}`;
     case 'day':
-      return `Day: ${formatDay(value)}`;
+      return `Day: ${formatCalendarDay(value)}`;
     case 'severity':
       return `Severity: ${severityWord(value)}`;
     case 'source_id':
@@ -188,9 +191,10 @@ export function recordsCsv(records: RunbookTrialRecordView[], costWithheld: bool
       r.day ?? r.sampled_at,
       r.rule,
       tierText(r),
-      r.severity ?? '',
+      // The words the table shows ("Low", "IP address"), never the stored keys.
+      r.severity ? severityWord(r.severity) : '',
       r.source_label ?? r.source_id ?? '',
-      r.entity_kind ?? '',
+      r.entity_kind ? entityWord(r.entity_kind) : '',
       INCUMBENT_LABEL[r.incumbent_kind],
       arm(r.normal, 'verdict'),
       arm(r.normal, 'action'),
@@ -277,7 +281,7 @@ export function TrialRecords({
       })
       .catch((err) => {
         if (ctrl.signal.aborted) return;
-        setError(runbookFailure(err, 'The sampled cases could not be read right now.').message);
+        setError(runbookFailure(err, 'The recorded cases could not be read right now.').message);
         setState('error');
       });
     return () => ctrl.abort();
@@ -339,7 +343,7 @@ export function TrialRecords({
       value: r.key,
       label: key === 'severity' ? severityWord(r.key) : key === 'entity_kind' ? entityWord(r.key) : r.key === 'not_recorded' ? 'Not recorded' : r.label || r.key,
     }));
-  const dayChoices = [...(telemetry?.days ?? [])].reverse().map((d) => ({ value: d.day, label: formatDay(d.day) }));
+  const dayChoices = dayFilterChoices(telemetry?.days ?? []);
 
   const set = (key: keyof TrialCaseFilters, value: string | null) => {
     const next: TrialCaseFilters = { ...filters };
@@ -412,7 +416,7 @@ export function TrialRecords({
       cell: (r) => <TrialCaseLink caseId={r.case_id} label={r.case_number} />,
       text: (r) => r.case_number || r.case_id,
     },
-    { id: 'day', header: 'Day', width: '7rem', kind: 'time', cell: (r) => dayText(r), text: dayText },
+    { id: 'day', header: 'Day', width: '8rem', kind: 'time', cell: (r) => <span className="whitespace-nowrap">{recordDayText(r)}</span>, text: recordDayText },
     {
       id: 'rule',
       header: 'Rule',
@@ -465,7 +469,8 @@ export function TrialRecords({
   return (
     <Panel
       as="section"
-      title="Sampled cases"
+      title="Recorded cases"
+      caption="The sampled cases the trial stored. Cases the same by construction are counted, never stored."
       count={state === 'loading' ? undefined : total}
       padding="none"
       data-trial-records=""
@@ -528,15 +533,15 @@ export function TrialRecords({
         ) : null}
       </div>
       {isPhone ? (
-        <ul className="divide-y divide-border/70" aria-label="Sampled cases of the trial" data-trial-cases-cards="">
+        <ul className="divide-y divide-border/70" aria-label="Recorded cases of the trial" data-trial-cases-cards="">
           {state === 'loading' && !rows.length ? (
-            <li className="px-4 py-6 text-sm text-muted-foreground">Reading the sampled cases.</li>
+            <li className="px-4 py-6 text-sm text-muted-foreground">Reading the recorded cases.</li>
           ) : rows.length ? (
             rows.map((r) => (
               <li key={r.record_id} className="space-y-1 px-4 py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <TrialCaseLink caseId={r.case_id} label={r.case_number} />
-                  <span className="text-xs text-muted-foreground">{dayText(r)}</span>
+                  <span className="text-xs text-muted-foreground">{recordDayText(r)}</span>
                 </div>
                 <p className="truncate font-mono text-xs text-muted-foreground">{r.rule || 'No rule recorded'}</p>
                 <p className="text-sm text-foreground">{`Normal: ${armText(r.normal, r, 'normal')}`}</p>
@@ -563,7 +568,7 @@ export function TrialRecords({
           surface="panel"
           stickyFirstColumn
           loading={state === 'loading' && !rows.length}
-          ariaLabel="Sampled cases of the trial"
+          ariaLabel="Recorded cases of the trial"
           emptyState={
             state === 'ready' ? (
               <p className="px-4 py-6 text-sm text-muted-foreground xl:px-5 3xl:px-6">

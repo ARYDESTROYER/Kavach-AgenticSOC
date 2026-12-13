@@ -7348,6 +7348,9 @@ class RunbookTrialTelemetry(BaseModel):
     rules_truncated: bool = False
     days: list[RunbookTrialDayPoint] = Field(default_factory=list)
     days_truncated: bool = False
+    # The operator time zone the days are in (``SlaPolicy.timezone``; "UTC" when unset or
+    # unknown), so the Console can name it beside the day series.
+    day_zone: str = "UTC"
     spend: RunbookTrialSpend = Field(default_factory=RunbookTrialSpend)
     limits: RunbookTrialLimits = Field(default_factory=RunbookTrialLimits)
     reviews: RunbookTrialReviews = Field(default_factory=RunbookTrialReviews)
@@ -7365,6 +7368,9 @@ class RunbookTrialListItem(BaseModel):
     trial_id: str
     version: int
     trial_origin: RunbookTrialOrigin = "start"
+    # The published version whose text a moved-back trial copied (``returned`` only), so two
+    # trials of one reused version number can be told apart.
+    returned_from_version: int | None = None
     phase: RunbookTrialPhase = "collecting"
     started_at: str = ""
     started_by: str = ""

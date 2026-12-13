@@ -7,6 +7,7 @@
       "trial_id": "trial-f9a956432b7d",
       "version": 1,
       "trial_origin": "start",
+      "returned_from_version": null,
       "phase": "collecting",
       "started_at": "2026-11-25T03:19:05.217000Z",
       "started_by": "asha.iyer",

@@ -47,7 +47,6 @@ import {
   plural,
   publishNeedsReason,
   readingSentences,
-  usd,
 } from './text';
 
 /** The inclusive bounds of the two start settings (`RUNBOOK_TRIAL_TARGET_PAIRS_*`, `..._MIN_DAYS_*`). */
@@ -83,7 +82,7 @@ export function previewVolumeText(p: RunbookTrialPreview): string {
  * investigation; it never refuses Start trial.
  */
 export function spendText(p: RunbookTrialPreview): string {
-  const cap = p.daily_spend_usd != null ? `At most ${usd(p.daily_spend_usd)} a day for all trials` : 'Capped daily for all trials';
+  const cap = p.daily_spend_usd != null ? `At most ${money(p.daily_spend_usd)} a day for all trials` : 'Capped daily for all trials';
   const share = percent(p.budget_headroom);
   if (p.headroom_daily) {
     return `${cap}, and no separate investigation starts once the day's AI spend reaches ${share} of the daily budget.`;

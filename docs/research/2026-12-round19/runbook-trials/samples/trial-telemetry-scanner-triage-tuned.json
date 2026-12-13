@@ -1456,6 +1456,7 @@
     }
   ],
   "days_truncated": false,
+  "day_zone": "UTC",
   "spend": {
     "spend_usd": 0.0,
     "per_paired_usd": 0.0,

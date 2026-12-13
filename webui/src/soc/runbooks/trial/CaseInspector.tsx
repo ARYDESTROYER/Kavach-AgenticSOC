@@ -34,6 +34,7 @@ import {
   entityWord,
   money,
   percent,
+  recordDayText,
   secondsText,
   severityWord,
   verdictWord,
@@ -203,7 +204,7 @@ export function CaseInspector({ record, onOpenChange, costWithheld }: CaseInspec
             <section aria-label="The case" className="space-y-1">
               <h3 className="text-sm font-semibold text-foreground">The case</h3>
               <dl className="divide-y divide-border/50">
-                <Fact label="Day">{record.day ? formatDay(record.day) : formatDay(record.sampled_at)}</Fact>
+                <Fact label="Day">{recordDayText(record)}</Fact>
                 <Fact label="Match tier">{record.tier != null ? TIER_LABEL[String(record.tier)] ?? String(record.tier) : 'Not recorded'}</Fact>
                 <Fact label="Severity">{severityWord(record.severity)}</Fact>
                 <Fact label="Source">{record.source_label || record.source_id || 'Not recorded'}</Fact>

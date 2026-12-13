@@ -10,9 +10,11 @@
  * Over time lists the days the reading changed; the copy carries no em or en dash and never the
  * retired procedure word; each sub-view has no axe violations.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 import type { RunbookTrialTelemetry, RunbookTrialView } from '@/lib/types-runbooks';
@@ -20,16 +22,20 @@ import { TooltipProvider } from '@/ui/tooltip';
 
 import { TrialBreakdownsView, rowLabel } from '../TrialBreakdownsView';
 import { TrialOutcomes, binsOf } from '../TrialOutcomes';
-import { TrialOverTime, dayLabel, readingChanges } from '../TrialOverTime';
-import { TrialSample } from '../TrialSample';
+import { casesValue } from '../TrialCharts';
+import { TrialOverTime, dayLabel, overTimeCaption, readingChanges } from '../TrialOverTime';
+import { TrialProgressCard } from '../TrialProgress';
+import { LIMIT_LABEL, TrialSample } from '../TrialSample';
 import { TrialTelemetryView } from '../TrialTelemetryView';
-import { SPEND_HIDDEN_TEXT, TRIAL_SCOPE_TEXT } from '../text';
+import { SPEND_HIDDEN_TEXT, TRIAL_SCOPE_TEXT, reasonLabel } from '../text';
 import type { TrialTelemetryState } from '../useTrialTelemetry';
 import { sample } from './samples';
 
 expect.extend(toHaveNoViolations);
 
 const TELEMETRY = sample<RunbookTrialTelemetry>('trial-telemetry-scanner-triage-tuned.json');
+/** The Settings section the Limits card's names come from. */
+const SETTINGS_SOURCE = readFileSync(resolve(__dirname, '../../../pages/settings/runbooks.tsx'), 'utf8');
 const VIEW = sample<RunbookTrialView>('trial-scanner-triage-tuned.json');
 
 function telemetry(over: Partial<RunbookTrialTelemetry> = {}): RunbookTrialTelemetry {
@@ -109,6 +115,17 @@ describe('Outcomes', () => {
     expect(document.querySelector('[data-trial-matrices]')?.textContent).toContain('No paired case can be shown yet: 4 cases are still open or in review.');
   });
 
+  it("says why a p50 can differ from the Overview's median: the hidden cases are not in it", () => {
+    wrap(<TrialOutcomes t={telemetry()} onShowCases={vi.fn()} />);
+    const panel = document.querySelector('[data-trial-chart="seconds"]') as HTMLElement;
+    expect(panel.querySelector('[data-trial-distribution-hidden]')?.textContent).toBe(
+      "Not counted here: 1 paired case still open or in review. The Overview's medians count every paired case.",
+    );
+    cleanup();
+    wrap(<TrialOutcomes t={telemetry({ matrix_hidden: 0 })} onShowCases={vi.fn()} />);
+    expect(document.querySelector('[data-trial-distribution-hidden]')).toBeNull();
+  });
+
   it('reads a distribution as a table on request', () => {
     wrap(<TrialOutcomes t={telemetry()} onShowCases={vi.fn()} />);
     const panel = document.querySelector('[data-trial-chart="seconds"]') as HTMLElement;
@@ -148,6 +165,9 @@ describe('Breakdowns', () => {
     wrap(<TrialBreakdownsView t={telemetry()} onShowCases={vi.fn()} />);
     const severity = document.querySelector('[data-trial-breakdown="severity"]') as HTMLElement;
     expect(within(severity).getByRole('columnheader', { name: 'Hidden' })).toBeTruthy();
+    // The Overview's word for the same count (TRIAL-X14).
+    expect(within(severity).getByRole('columnheader', { name: 'Differed' })).toBeTruthy();
+    expect(within(severity).queryByRole('columnheader', { name: 'Disagreed' })).toBeNull();
     const high = severity.querySelector('[data-breakdown-row="high"]') as HTMLElement;
     expect(high.textContent).toContain('High');
     const cells = within(high).getAllByRole('cell');
@@ -210,9 +230,55 @@ describe('Over time', () => {
     expect(screen.getByText('No day recorded yet.')).toBeTruthy();
   });
 
+  it('names the zone the days are in, UTC from a server that sends none', () => {
+    wrap(<TrialOverTime t={telemetry({ day_zone: 'Europe/London' })} />);
+    const caption = 'Days in Europe/London, the day the case caps use; the spend cap counts the UTC day.';
+    expect(screen.getByText(caption)).toBeTruthy();
+    expect(overTimeCaption(undefined)).toBe('Days in UTC, the day the case caps use; the spend cap counts the UTC day.');
+  });
+
+  it('draws whole-day counts as straight lines and the running test as steps', () => {
+    wrap(<TrialOverTime t={telemetry()} />);
+    expect(document.querySelector('[data-trial-chart="per-day"] [data-trial-day-lines]')?.getAttribute('data-trial-day-lines')).toBe('linear');
+    expect(document.querySelector('[data-trial-chart="test-over-time"] [data-trial-day-lines]')?.getAttribute('data-trial-day-lines')).toBe('stepAfter');
+    expect(casesValue(3)).toBe('3 cases');
+    expect(casesValue(1)).toBe('1 case');
+    expect(casesValue(null)).toBe('Not recorded');
+  });
+
   it('writes a day without a weekday or a time, the year only when not this one', () => {
     expect(dayLabel('2026-11-25')).toMatch(/^25 Nov( 2026)?$/);
     expect(dayLabel('2024-01-02')).toBe('2 Jan 2024');
+  });
+});
+
+describe('the progress card', () => {
+  const progress = () => structuredClone(VIEW.progress!);
+
+  it('says a new trial has no paired case yet, and a one-day window "today", never "the last 1 day"', () => {
+    wrap(<TrialProgressCard progress={{ ...progress(), projection: 'no_recent_pairs', paired: 0, window_days: 1 }} reading={null} endedAt={null} test={{ b: 0, c: 0 }} />);
+    expect(words(document.querySelector('[data-trial-projection]'))).toBe('No paired case yet, so no date can be projected.');
+    cleanup();
+    wrap(<TrialProgressCard progress={{ ...progress(), projection: 'no_recent_pairs', paired: 5, window_days: 1 }} reading={null} endedAt={null} test={{ b: 0, c: 0 }} />);
+    expect(words(document.querySelector('[data-trial-projection]'))).toBe('No paired case today, so no date can be projected.');
+    expect(document.body.textContent).not.toContain('last 1 day');
+  });
+
+  it("lists the reading's other conditions as sentences, never joined with their capitals", () => {
+    const reading = {
+      ...VIEW.reading!,
+      reasons: [
+        { code: 'min_days' as const, have: 0, need: 14 },
+        { code: 'min_pairs' as const, have: 0, need: 30 },
+      ],
+    };
+    wrap(<TrialProgressCard progress={progress()} reading={reading} endedAt={null} test={{ b: 0, c: 0 }} />);
+    const ahead = document.querySelector('[data-trial-needed-ahead]') as HTMLElement;
+    expect(words(ahead.querySelector('p'))).toMatch(/is right on 0\. The reading's other conditions still apply:$/);
+    expect([...ahead.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'A reading needs 14 days; the trial has run 0 days.',
+      'A reading needs 30 paired cases; there are 0.',
+    ]);
   });
 });
 
@@ -231,6 +297,17 @@ describe('Sample and spend', () => {
     wrap(<TrialSample t={telemetry({ cost_withheld: true, spend: { spend_usd: null, per_paired_usd: null, projected_to_target_usd: null, by_model: [], by_role: [] } })} view={VIEW} />);
     expect(document.querySelector('[data-trial-spend-hidden]')?.textContent).toBe(SPEND_HIDDEN_TEXT);
     expect(document.querySelector('[data-trial-spend-card]')?.textContent).not.toMatch(/\$/);
+  });
+
+  it('names each limit as Settings does and counts the skipped cases once, in the funnel', () => {
+    wrap(<TrialSample t={telemetry()} view={VIEW} />);
+    const limits = document.querySelector('[data-trial-limits]') as HTMLElement;
+    expect([...limits.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(Object.values(LIMIT_LABEL));
+    for (const label of ['Daily trial spend cap (UTC day)', 'Stop trials at this share of the daily budget', 'Separate investigations per day', 'Cases per trial per day']) {
+      expect(SETTINGS_SOURCE).toContain(`label="${label}"`);
+    }
+    expect(words(limits)).not.toContain(reasonLabel('cap_trial'));
+    expect(limits.querySelector('[data-trial-limits-skips]')?.textContent).toBe('1 matched case was not sampled for a limit; the funnel above names each limit.');
   });
 
   it('shows the blind reviews', () => {

@@ -60,6 +60,21 @@ def test_running_and_ended_trials_running_first(box) -> None:
     assert body["cost_withheld"] is False and body["trials"][0]["spend_usd"] == 0.0
 
 
+def test_a_moved_back_trial_names_the_version_whose_text_it_copied(box) -> None:
+    """Two trials of one reused version number (a copy discarded frees it) read apart in
+    the Trials panel by the published version each copied (TRIAL-X11)."""
+    from tests.test_round19_trial_return import _return, _two_published
+
+    client = box["client"]
+    _two_published(client, "acme-moved")
+    response = _return(client, "acme-moved")
+    assert response.status_code == 200, response.text
+    start_trial(client, "acme-plain")
+    rows = {t["runbook_id"]: t for t in _overview(client)["trials"]}
+    assert rows["acme-moved"]["trial_origin"] == "returned" and rows["acme-moved"]["returned_from_version"] == 2
+    assert rows["acme-plain"]["trial_origin"] == "start" and rows["acme-plain"]["returned_from_version"] is None
+
+
 def test_the_recent_hint_is_set_by_an_end_and_kept_when_running_trials_change(box) -> None:
     client = box["client"]
     state = client.app.state.tlsoc

@@ -139,6 +139,7 @@ import { MoveBackDialog, type MoveBackRequest } from '../trial/MoveBackDialog';
 import { TrialChooser } from '../trial/TrialChooser';
 import {
   DEMO_RUNBOOKS_TEXT,
+  DEMO_TRIAL_EDIT_TEXT,
   NO_CASES_TRIAL_TEXT,
   RETIRE_NONE_LIVE_TEXT,
   SAVE_THEN_TRIAL_TEXT,
@@ -493,11 +494,33 @@ export function RunbookEditor({
   const moreTriggerRef = React.useRef<HTMLButtonElement>(null);
   const trialButtonRef = React.useRef<HTMLButtonElement>(null);
   const chooserRef = React.useRef<HTMLButtonElement>(null);
-  /** The control Move back to trial was opened from (the chooser or More), for focus on cancel. */
+  /** The chooser the empty Trial view offers, a second "Trial a change" button. */
+  const emptyChooserRef = React.useRef<HTMLButtonElement>(null);
+  /**
+   * The control Move back to trial was opened from, for focus on cancel: the chooser, the empty
+   * Trial view's chooser or More; a library row's action ('nav') has no opener left on this
+   * page, so focus goes to the header's "Trial a change" (else More).
+   */
   const moveBackReturn = React.useRef<HTMLElement | null>(null);
-  const openMoveBack = (from: 'chooser' | 'more') => {
-    moveBackReturn.current = from === 'chooser' ? chooserRef.current : moreTriggerRef.current;
+  const openMoveBack = (from: 'chooser' | 'empty' | 'more' | 'nav') => {
+    moveBackReturn.current =
+      from === 'more'
+        ? moreTriggerRef.current
+        : from === 'empty'
+          ? emptyChooserRef.current ?? chooserRef.current
+          : chooserRef.current ?? moreTriggerRef.current;
     setMoveBackOpen(true);
+  };
+  /** Where focus returns when History closes: the History button, or the chooser that opened it. */
+  const historyReturn = React.useRef<HTMLElement | null>(null);
+  const openHistory = (from: 'button' | 'chooser' | 'empty') => {
+    historyReturn.current =
+      from === 'chooser'
+        ? chooserRef.current ?? historyButtonRef.current
+        : from === 'empty'
+          ? emptyChooserRef.current ?? historyButtonRef.current
+          : historyButtonRef.current;
+    setHistoryOpen(true);
   };
   const stopEditRef = React.useRef<HTMLButtonElement>(null);
   const reloadButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -1032,7 +1055,7 @@ export function RunbookEditor({
       if (affordance.control === 'start' && affordance.ready && issueCount === 0) setStartTrialOpen(true);
       else reasonLine();
     } else if (action === 'return-to-trial') {
-      if (affordance.control === 'change' && returnEligibility?.eligible) setMoveBackOpen(true);
+      if (affordance.control === 'change' && returnEligibility?.eligible) openMoveBack('nav');
       else reasonLine();
     } else if (action === 'stop-trial') {
       if (activeTrial && canPublish && !retired) openStopTrial('stop');
@@ -1724,7 +1747,7 @@ export function RunbookEditor({
           hasEarlier={hasEarlierVersion}
           onTrialEdit={trialAnEdit}
           onMoveBack={() => openMoveBack('chooser')}
-          onEarlier={() => setHistoryOpen(true)}
+          onEarlier={() => openHistory('chooser')}
         />,
       );
     }
@@ -1880,13 +1903,14 @@ export function RunbookEditor({
       ) : null
     ) : affordance.control === 'change' && detail?.live ? (
       <TrialChooser
+        triggerRef={emptyChooserRef}
         liveVersion={detail.live.version}
         canEdit={canManage}
         moveBack={{ eligible: !!returnEligibility?.eligible, message: returnEligibility?.message || 'Move back to trial is not available for this runbook.' }}
         hasEarlier={hasEarlierVersion}
         onTrialEdit={trialAnEdit}
-        onMoveBack={() => openMoveBack('chooser')}
-        onEarlier={() => setHistoryOpen(true)}
+        onMoveBack={() => openMoveBack('empty')}
+        onEarlier={() => openHistory('empty')}
       />
     ) : affordance.reason ? (
       <p className="text-sm text-muted-foreground">{affordance.reason.text}</p>
@@ -1897,7 +1921,7 @@ export function RunbookEditor({
   const actions = (
     <div className="flex flex-wrap items-center justify-end gap-2" data-editor-actions="">
       {!isNew && detail ? (
-        <Button ref={historyButtonRef} type="button" variant="ghost" onClick={() => setHistoryOpen(true)}>
+        <Button ref={historyButtonRef} type="button" variant="ghost" onClick={() => openHistory('button')}>
           <HistoryIcon aria-hidden />
           History
         </Button>
@@ -2122,10 +2146,17 @@ export function RunbookEditor({
           </p>
         ) : null}
         {trialEditNote && view === 'edit' && !publishable && !activeTrial ? (
-          <p className="flex items-start gap-1.5 text-sm text-foreground" role="note" data-trial-edit-note="">
-            <FlaskConical className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span>{SAVE_THEN_TRIAL_TEXT}</span>
-          </p>
+          demo ? (
+            // Demo mode saves nothing, so the note says why no trial starts from an edit.
+            <div role="note" data-trial-edit-note="demo">
+              <DemoNotice>{DEMO_TRIAL_EDIT_TEXT}</DemoNotice>
+            </div>
+          ) : (
+            <p className="flex items-start gap-1.5 text-sm text-foreground" role="note" data-trial-edit-note="">
+              <FlaskConical className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span>{SAVE_THEN_TRIAL_TEXT}</span>
+            </p>
+          )
         ) : null}
 
         {view === 'trial' || view === 'performance' ? (
@@ -2367,7 +2398,7 @@ export function RunbookEditor({
             canRestore={canManage && !demo && !builtin}
             restoreBlocked={changed ? 'Save or discard your changes first, so restoring a version does not replace them.' : null}
             onRestore={restoreVersion}
-            returnFocusRef={historyButtonRef}
+            returnFocusRef={historyReturn}
             trials={trialHistoryLines(trialState.view, formatDay, (name) => who(name, username))}
           />
         ) : null}

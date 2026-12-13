@@ -18,7 +18,7 @@ import type {
   RunbookTrialTest,
 } from '@/lib/types-runbooks';
 
-import { READING_LABEL, percent, plural, secondsText, usd } from './text';
+import { READING_LABEL, money, percent, plural, secondsText } from './text';
 
 /** The fixed constants of the reading (`engine/runbook_trial_stats.py`), never settings. */
 export const TRIAL_MIN_PAIRS = 30;
@@ -335,10 +335,10 @@ export function explainTrialSpend(spend: number): Explanation {
     metric: 'trial_spend',
     title: 'Spent on separate investigations',
     value: spend,
-    display: usd(spend),
-    summary: `The ledger cost of every separate investigation of this trial so far: ${usd(spend)}.`,
+    display: money(spend),
+    summary: `The ledger cost of every separate investigation of this trial so far: ${money(spend)}.`,
     formula: 'sum of the cost recorded for each separate investigation',
-    inputs: [['Spend so far', usd(spend), 'Cost ledger, Runbook trial surface']],
+    inputs: [['Spend so far', money(spend), 'Cost ledger, Runbook trial surface']],
     caveats: ['Inside the daily AI budget; separate investigations stop at the budget headroom and at the trials’ own daily cap.'],
   });
 }
@@ -352,7 +352,7 @@ export function explainTrialMedian(
   const value = kind === 'cost' ? arm.median_cost_usd : arm.median_seconds;
   if (value == null) return null;
   const n = arm.would_close.of;
-  const display = kind === 'cost' ? usd(value) : secondsText(value);
+  const display = kind === 'cost' ? money(value) : secondsText(value);
   const what = kind === 'cost' ? 'cost per case' : 'time to a verdict';
   return {
     metric: `trial_median_${kind}`,

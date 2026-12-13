@@ -483,8 +483,10 @@ Below the reading:
 - **Compared with what the normal investigation had**: the same figures by the guidance the
   normal investigation was given (no runbook, an earlier version of this runbook, or another
   runbook), and **By rule**.
-- **Sampled cases**: how many cases were sampled and paired, with **Open the sampled
-  cases**, which opens the **Cases** section. While a classification can still arrive (the
+- **Sampled cases**: how many cases were sampled, how many are paired and how many are not
+  in the comparison (the same figures as **Sample and spend**), with **Open the recorded
+  cases**, which opens the **Cases** section. Cases the same by construction are counted
+  there but never stored, so **Cases** lists the recorded ones. While a classification can still arrive (the
   case is open, or it was closed and a review of it is pending), a case's answers are hidden
   for every viewer: nobody working or reviewing the case learns either answer, or why it was
   picked, here. They show once the case is classified, or closed with no review pending.
@@ -520,13 +522,16 @@ Overview, refresh every minute while the page is open, and each chart has **Show
   cases; **Step use** (whether the trial used the kind of tool each Lookup step names) and
   **Lookups by step** (what the dry run of each lookup returned).
 - **Over time**: matched, sampled and paired cases per day, the paired test by day, and the
-  days the reading changed. Days are the operator's days, the ones the case caps count; the
-  spend cap counts the UTC day.
+  days the reading changed. Days are the operator's days, the ones the case caps count, and
+  the caption names their time zone (the SLA time zone, UTC when none is set); the spend cap
+  counts the UTC day. A day reads the same date for every viewer, whatever their own zone.
 - **Sample and spend**: the funnel from matched cases to classified disagreements, with the
-  reason each skipped case was not sampled; the limits in force; the spend so far, per paired
+  reason each skipped case was not sampled; the limits in force, under the names Settings
+  gives them; the spend so far, per paired
   case and projected to the target, by model and by role (with `cost:view`); the blind
   reviews; and how long people took to resolve the cases sent to them.
-- **Cases**: every sampled case, newest first, with filters (the day, rule, severity,
+- **Cases**: every recorded case (a sampled case the same by construction is counted in the
+  funnel, never stored), newest first, with filters (the day, rule, severity,
   source, entity kind, match tier, guidance, people's classification, whether the two
   disagreed, what each would do, the two verdicts, and whether it was left out), a sort, and
   **Download CSV** (at most 2,000 cases). Selecting a case opens it beside the list with the
@@ -554,9 +559,11 @@ The blinding rules, in plain words:
 
 The Runbooks library shows a **Trials** panel above the library for people who can read
 cases: every running trial and every trial ended in the last 90 days, newest first, with
-its runbook, version (and "Moved back from Published" for a trial of a withdrawn text), the
+its runbook, version (and "Moved back from Published, v2's text" for a trial of a withdrawn
+text, naming the version it copied), the
 stored reading or how it ended, the paired cases against the target, the days against the
-minimum, the spend (with `cost:view`) and who started it. Selecting a runbook opens it on its
+minimum, the spend (with `cost:view`) and when and by whom it started. The caption says how
+many are running of the most allowed at once. Selecting a runbook opens it on its
 Trial view. **Agent effectiveness** links to this panel (**Open runbook trials**).
 
 ### Trial settings

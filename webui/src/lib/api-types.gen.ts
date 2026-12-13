@@ -15899,6 +15899,8 @@ export interface components {
             reading?: ("trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference") | null;
             /** Reading At */
             reading_at?: string | null;
+            /** Returned From Version */
+            returned_from_version?: number | null;
             /** Runbook Id */
             runbook_id: string;
             /** Spend Usd */
@@ -16960,6 +16962,11 @@ export interface components {
              * @default false
              */
             cost_withheld: boolean;
+            /**
+             * Day Zone
+             * @default UTC
+             */
+            day_zone: string;
             /** Days */
             days?: components["schemas"]["RunbookTrialDayPoint"][];
             /**

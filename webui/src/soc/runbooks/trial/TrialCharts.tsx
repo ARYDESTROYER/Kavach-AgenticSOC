@@ -9,7 +9,7 @@
  * that swaps the chart for a table of the same numbers. Lazy only: part of the telemetry chunk.
  */
 import * as React from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
@@ -19,6 +19,7 @@ import { Button } from '@/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
 import { TrialFigure } from './parts';
+import { plural } from './text';
 
 /** The two arms' colours and names, everywhere a chart shows both. */
 export const ARM_COLOUR = { normal: () => categorical(0), trial: () => categorical(1) } as const;
@@ -89,6 +90,93 @@ export function ChartPanel({
   );
 }
 
+const TOOLTIP_STYLE = {
+  background: 'hsl(var(--popover))',
+  border: '1px solid hsl(var(--border))',
+  borderRadius: 6,
+  color: 'hsl(var(--popover-foreground))',
+  fontSize: 12,
+} as const;
+
+/** A tooltip value as cases ("3 cases"); a gap reads "Not recorded", never 0. */
+export function casesValue(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? plural(value, 'case') : 'Not recorded';
+}
+
+/** One line of a day chart: its data key, its legend name and its colour. */
+export interface DaySeries {
+  key: string;
+  label: string;
+  colour: string;
+}
+
+/** A legend of named swatches (the names carry the meaning). */
+export function SeriesLegend({ series }: { series: DaySeries[] }) {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
+      {series.map((s) => (
+        <li key={s.key} className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: s.colour }} />
+          {s.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Whole-number counts by operator day: a line per series with a dot on each day, whole-number
+ * ticks only (a count of cases has no quarter), and no smoothing (`linear`, or `stepAfter` for a
+ * running total that holds until the next day's computation). A `null` is a gap, never 0.
+ */
+export function TrialDayLines({
+  data,
+  series,
+  ariaLabel,
+  height = 200,
+  curve = 'linear',
+}: {
+  data: Array<Record<string, string | number | null>>;
+  series: DaySeries[];
+  ariaLabel: string;
+  height?: number;
+  curve?: 'linear' | 'stepAfter';
+}) {
+  return (
+    <div className="space-y-2">
+      <div role="img" aria-label={ariaLabel} style={{ height }} data-trial-day-lines={curve}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="x" tickLine={false} axisLine={false} tick={AXIS_TICK} minTickGap={24} />
+            <YAxis tickLine={false} axisLine={false} tick={AXIS_TICK} width={32} allowDecimals={false} domain={[0, 'auto']} />
+            <Tooltip
+              cursor={{ stroke: 'hsl(var(--muted-foreground))', strokeOpacity: 0.25 }}
+              contentStyle={TOOLTIP_STYLE}
+              separator=": "
+              formatter={casesValue}
+            />
+            {series.map((s) => (
+              <Line
+                key={s.key}
+                type={curve}
+                dataKey={s.key}
+                name={s.label}
+                stroke={s.colour}
+                strokeWidth={2}
+                dot={{ r: 2.5, fill: s.colour, strokeWidth: 0 }}
+                activeDot={{ r: 4 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <SeriesLegend series={series} />
+    </div>
+  );
+}
+
 export interface HistogramBin {
   label: string;
   normal: number;
@@ -104,16 +192,7 @@ export function TrialHistogram({ bins, ariaLabel, height = 180, showNormal = tru
           <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={AXIS_TICK} interval={0} />
           <YAxis tickLine={false} axisLine={false} tick={AXIS_TICK} width={32} allowDecimals={false} />
-          <Tooltip
-            cursor={{ fill: 'hsl(var(--muted))', fillOpacity: 0.5 }}
-            contentStyle={{
-              background: 'hsl(var(--popover))',
-              border: '1px solid hsl(var(--border))',
-              borderRadius: 6,
-              color: 'hsl(var(--popover-foreground))',
-              fontSize: 12,
-            }}
-          />
+          <Tooltip cursor={{ fill: 'hsl(var(--muted))', fillOpacity: 0.5 }} contentStyle={TOOLTIP_STYLE} separator=": " formatter={casesValue} />
           {showNormal ? <Bar dataKey="normal" name={ARM_NAME.normal} fill={ARM_COLOUR.normal()} radius={[3, 3, 0, 0]} isAnimationActive={false} /> : null}
           <Bar dataKey="trial" name={showNormal ? ARM_NAME.trial : 'Cases'} fill={ARM_COLOUR.trial()} radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>

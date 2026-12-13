@@ -142,6 +142,13 @@ describe('the Cases CSV', () => {
     expect(csv).toContain(`"'+1"`);
   });
 
+  it('writes severity and entity kind in the words the table shows', () => {
+    const row = lines(recordsCsv([{ ...SHOWN, severity: 'low', entity_kind: 'ip' }], false))[1];
+    expect(row).toContain('"Low"');
+    expect(row).toContain('"IP address"');
+    expect(row).not.toMatch(/"low"|"ip"/);
+  });
+
   it('bounds the download', () => {
     expect(CSV_MAX_ROWS).toBe(2000);
   });

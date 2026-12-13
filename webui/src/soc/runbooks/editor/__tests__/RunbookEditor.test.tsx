@@ -2005,6 +2005,22 @@ describe('Round 19: Trial a change and Move back to trial', () => {
     expect(mocks.returnRunbookToTrial).not.toHaveBeenCalled();
   });
 
+  it('in Demo mode, Trial an edit says no edit can be saved instead of asking for a save', async () => {
+    mocks.demo = true;
+    mocks.getRunbookDetail.mockResolvedValue(published());
+    renderEditor();
+    const chooser = await screen.findByRole('button', { name: 'Trial a change' });
+    fireEvent.pointerDown(chooser, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(chooser, { key: 'Enter' });
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(within(menu).getByText('Trial an edit'));
+    await waitFor(() => expect(document.querySelector('[data-trial-edit-note]')).toBeTruthy());
+    const note = document.querySelector('[data-trial-edit-note]') as HTMLElement;
+    expect(note.getAttribute('data-trial-edit-note')).toBe('demo');
+    expect(note.textContent).toContain('An edit cannot be saved here, so it cannot start a trial.');
+    expect(note.textContent).not.toContain('Save your change as a draft');
+  });
+
   it('applies a navigation request once, then asks the page to drop it', async () => {
     const trial = { trial_id: 'trial-1', version: 2, phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: 41, reading: 'not_enough_evidence' };
     mocks.getRunbookDetail.mockResolvedValue({ ...makeDetail({ draft: null, in_review: makeVersion(2, 'in_review') }), trial });
@@ -2024,6 +2040,32 @@ describe('Round 19: Trial a change and Move back to trial', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onNavApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns focus to Trial a change when a Move back dialog a library row opened is cancelled', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(published());
+    mocks.getRunbookTrialPreview.mockResolvedValue(returnPreview());
+    renderEditor({ nav: { action: 'return-to-trial' } });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelector('[data-meanwhile-option="previous"]')).toBeTruthy());
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Trial a change' })));
+  });
+
+  it('returns focus to Trial a change when History opened from it closes', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(published());
+    renderEditor();
+    const chooser = await screen.findByRole('button', { name: 'Trial a change' });
+    fireEvent.pointerDown(chooser, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(chooser, { key: 'Enter' });
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(menu.querySelector('[data-trial-choice="earlier"]') as HTMLElement);
+    const sheet = await screen.findByRole('dialog');
+    expect(sheet.hasAttribute('data-history-sheet')).toBe(true);
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(chooser));
   });
 
   it('an action that cannot run lands on the line that says why', async () => {
@@ -2059,6 +2101,25 @@ describe('Round 19: History and the strip after Move back to trial', () => {
     expect(document.querySelector('[data-version="3"] [data-version-copied]')?.textContent).toBe("Copy of v2's text");
     const { withdrawnLine } = await import('../GovernanceStrip');
     expect(withdrawnLine(detail)).toBe('none, v2 moved back to trial on 3 Dec 2026');
+  });
+
+  it('names the version moved back most recently after two withdrawals, not the highest number', async () => {
+    const { withdrawnLine } = await import('../GovernanceStrip');
+    // v2 moved back first (v1 live meanwhile), its copy discarded, then v1 moved back with none.
+    const detail = makeDetail({
+      live: null,
+      draft: null,
+      in_review: makeVersion(3, 'in_review'),
+      versions: [
+        { version: 3, state: 'in_review', published_by: null, published_at: null, copied_from: 1 },
+        { version: 2, state: 'superseded', published_by: 'priya', published_at: '2026-11-21T10:00:00Z', withdrawn_by: 'asha', withdrawn_at: '2026-12-03T10:00:00Z' },
+        { version: 1, state: 'superseded', published_by: 'priya', published_at: '2026-10-21T10:00:00Z', withdrawn_by: 'asha', withdrawn_at: '2026-12-05T10:00:00Z' },
+      ],
+    });
+    expect(withdrawnLine(detail)).toBe('none, v1 moved back to trial on 5 Dec 2026');
+    // Without a working copy, the newest withdrawal by time.
+    const noCopy = { ...detail, in_review: null, versions: detail.versions.filter((v) => v.version !== 3) };
+    expect(withdrawnLine(noCopy)).toBe('none, v1 moved back to trial on 5 Dec 2026');
   });
 
   it('notes on the live version that a restore of its own text cannot start a trial', async () => {

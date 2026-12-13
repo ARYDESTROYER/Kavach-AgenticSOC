@@ -12,6 +12,7 @@ import { Callout, Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { getRunbookTrials } from '@/lib/api-runbooks';
 import { cn } from '@/lib/cn';
+import { formatTimestamp } from '@/lib/time';
 import type { RunbookTrialListItem, RunbookTrialsOverview } from '@/lib/types-runbooks';
 import { DataTable, type DataTableColumn } from '@/soc/components/DataTable';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
@@ -34,6 +35,17 @@ const DOT: Readonly<Record<string, string>> = {
   warning: 'bg-warning',
   critical: 'bg-critical',
 };
+
+/** "Moved back from Published, v1's text": a moved-back trial names the text it copied. */
+export function originText(t: Pick<RunbookTrialListItem, 'trial_origin' | 'returned_from_version'>): string | null {
+  if (t.trial_origin !== 'returned') return null;
+  return t.returned_from_version != null ? `Moved back from Published, v${t.returned_from_version.toLocaleString()}'s text` : 'Moved back from Published';
+}
+
+/** The trials the panel lists: running and ended in the last 90 days, with the running count of the limit. */
+export function trialsCaption(data: Pick<RunbookTrialsOverview, 'running' | 'max_active_trials'>): string {
+  return `Running and ended in the last 90 days; ${data.running.toLocaleString()} of at most ${data.max_active_trials.toLocaleString()} running now.`;
+}
 
 function who(name: string | null | undefined, username: string | null): string {
   if (!name) return 'someone';
@@ -152,7 +164,7 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
       cell: (t) => (
         <span className="flex flex-col">
           <span>{`v${t.version.toLocaleString()}`}</span>
-          {t.trial_origin === 'returned' ? <span className="text-xs text-muted-foreground">Moved back from Published</span> : null}
+          {originText(t) ? <span className="text-xs text-muted-foreground">{originText(t)}</span> : null}
         </span>
       ),
       text: (t) => `v${t.version}`,
@@ -173,7 +185,8 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
       header: 'Started',
       width: '10rem',
       wrap: true,
-      cell: (t) => `${formatDay(t.started_at)} by ${who(t.started_by, username)}`,
+      // To the minute, so two trials started on one day read apart.
+      cell: (t) => `${formatTimestamp(t.started_at)} by ${who(t.started_by, username)}`,
     },
   ];
   return (
@@ -181,8 +194,8 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
       as="section"
       title="Trials"
       titleId={TRIALS_HEADING_ID}
-      count={data ? data.running : undefined}
-      caption={data ? `${data.running.toLocaleString()} running of at most ${data.max_active_trials.toLocaleString()}, and those ended in the last 90 days` : undefined}
+      count={data ? data.trials.length : undefined}
+      caption={data ? trialsCaption(data) : undefined}
       padding="none"
       data-trials-panel={state.kind}
     >
@@ -214,10 +227,10 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
             : (data?.trials ?? []).map((t) => (
                 <li key={t.trial_id} className="space-y-1.5 px-4 py-3" data-trial-card={t.trial_id}>
                   <RunbookLink t={t} />
-                  <p className="text-xs text-muted-foreground">{`v${t.version.toLocaleString()}${t.trial_origin === 'returned' ? ', moved back from Published' : ''}`}</p>
+                  <p className="text-xs text-muted-foreground">{`v${t.version.toLocaleString()}${originText(t) ? `, ${originText(t)?.charAt(0).toLowerCase()}${originText(t)?.slice(1)}` : ''}`}</p>
                   <ReadingCell t={t} />
                   <ProgressCell t={t} />
-                  <p className="text-xs text-muted-foreground">{`Day ${t.days_running.toLocaleString()} of at least ${t.min_days.toLocaleString()} · started ${formatDay(t.started_at)} by ${who(t.started_by, username)}`}</p>
+                  <p className="text-xs text-muted-foreground">{`Day ${t.days_running.toLocaleString()} of at least ${t.min_days.toLocaleString()} · started ${formatTimestamp(t.started_at)} by ${who(t.started_by, username)}`}</p>
                 </li>
               ))}
         </ul>

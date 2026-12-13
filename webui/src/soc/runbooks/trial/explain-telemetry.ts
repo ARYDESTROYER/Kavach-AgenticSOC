@@ -27,7 +27,8 @@ import type {
   RunbookTrialToolRow,
 } from '@/lib/types-runbooks';
 
-import { READING_LABEL, decimal, money, percent, plural, reasonLabel, secondsText } from './text';
+import { formatCalendarDay } from '../shared/dates';
+import { READING_LABEL, decimal, money, percent, plural, reasonLabel, recentWindow, secondsText } from './text';
 
 const SOURCE = 'This trial';
 
@@ -126,6 +127,16 @@ export function explainClassifiedMeter(p: RunbookTrialProgress): Explanation {
   });
 }
 
+/** The projection's headline when no day is projected. */
+const PROJECTION_WORD: Readonly<Record<RunbookTrialProgress['projection'], string>> = {
+  ended: 'Ended',
+  sampling_stopped: 'Sampling stopped',
+  reached: 'Target reached',
+  no_recent_pairs: 'No date projected',
+  after_max_days: 'After sampling ends',
+  on_track: 'No date projected',
+};
+
 export function explainProjection(p: RunbookTrialProgress, sentence: string): Explanation {
   const steps: ExplanationStep[] = [];
   if (p.per_day != null && p.per_day > 0 && p.remaining_pairs > 0) {
@@ -146,14 +157,15 @@ export function explainProjection(p: RunbookTrialProgress, sentence: string): Ex
     metric: 'trial_projection',
     title: 'Projection',
     value: p.projected_target_day,
-    display: p.projected_target_day ?? p.projection,
+    // Operator days are calendar dates: printed as the date they name, like the sentence.
+    display: p.projected_target_day ? formatCalendarDay(p.projected_target_day) : PROJECTION_WORD[p.projection],
     summary: sentence,
-    formula: `days = ceil((target - paired) / (paired in the last ${p.window_days} days / ${p.window_days}))`,
+    formula: `days = ceil((target - paired) / (paired ${recentWindow(p.window_days)} / ${p.window_days}))`,
     inputs: [
       ['Paired cases', p.paired],
       ['Target', p.target_pairs],
-      [`Paired in the last ${plural(p.window_days, 'day')}`, p.paired_last_7_days],
-      ['Last day of sampling', p.sampling_ends_day],
+      [`Paired ${recentWindow(p.window_days)}`, p.paired_last_7_days],
+      ['Last day of sampling', formatCalendarDay(p.sampling_ends_day)],
     ],
     steps,
     caveats: ['A projection from recent pace, not a promise.'],
@@ -194,20 +206,37 @@ export function explainNeededBehind(p: RunbookTrialProgress, c: number): Explana
   });
 }
 
-export function explainSampledLine(recorded: number, paired: number): Explanation {
-  const other = Math.max(0, recorded - paired);
+/**
+ * The Overview's sampled line on the funnel's terms (Sample and spend): every sampled case is
+ * paired or not in the comparison, and the ones not in it are the cases the panel below lists
+ * (the same by construction, recorded but not paired) plus any sampled case not recorded.
+ */
+export function explainSampledLine(c: { sampled: number; identical: number; recorded: number }, paired: number): Explanation {
+  const other = Math.max(0, c.sampled - paired);
+  const unpaired = Math.max(0, c.recorded - paired);
+  const unrecorded = Math.max(0, c.sampled - c.identical - c.recorded);
+  const steps: ExplanationStep[] = [
+    { label: 'Not in the comparison', expression: `${c.sampled.toLocaleString()} - ${paired.toLocaleString()}`, result: other.toLocaleString() },
+    { label: 'Same by construction', expression: 'counted, never recorded', result: c.identical.toLocaleString() },
+    { label: 'Recorded, not paired', expression: `${c.recorded.toLocaleString()} - ${paired.toLocaleString()}`, result: unpaired.toLocaleString() },
+  ];
+  if (unrecorded) {
+    steps.push({ label: 'Sampled, not recorded', expression: `${c.sampled.toLocaleString()} - ${c.identical.toLocaleString()} - ${c.recorded.toLocaleString()}`, result: unrecorded.toLocaleString() });
+  }
   return figure({
     metric: 'trial_sampled_line',
     title: 'Sampled cases',
-    value: recorded,
-    summary: `${plural(recorded, 'sampled case')}: ${paired.toLocaleString()} paired, ${other.toLocaleString()} not in the comparison.`,
-    formula: 'recorded minus paired',
+    value: c.sampled,
+    summary: `${plural(c.sampled, 'sampled case')}: ${paired.toLocaleString()} paired, ${other.toLocaleString()} not in the comparison.`,
+    formula: 'sampled minus paired',
     inputs: [
-      ['Recorded', recorded],
+      ['Sampled', c.sampled],
+      ['Same by construction', c.identical],
+      ['Recorded', c.recorded],
       ['Paired', paired],
     ],
-    steps: [{ label: 'Not in the comparison', expression: `${recorded.toLocaleString()} - ${paired.toLocaleString()}`, result: other.toLocaleString() }],
-    caveats: ['Not in the comparison: running, left out, or the runbook not consulted.'],
+    steps,
+    caveats: ['Not in the comparison: the same by construction, still running, left out, or the runbook not consulted.'],
   });
 }
 
@@ -510,13 +539,13 @@ export function explainBreakdownRow(row: RunbookTrialBreakdownRow, label: string
     metric: 'trial_breakdown_row',
     title: label,
     value: row.paired,
-    summary: `${label}: ${row.paired.toLocaleString()} paired, ${row.blinded.toLocaleString()} hidden; of the ${row.shown.toLocaleString()} that can be shown, ${row.discordant.toLocaleString()} disagreed, trial right ${row.trial_right.toLocaleString()}, normal right ${row.normal_right.toLocaleString()}; would close: normal ${row.normal_close.toLocaleString()}, trial ${row.trial_close.toLocaleString()}.`,
+    summary: `${label}: ${row.paired.toLocaleString()} paired, ${row.blinded.toLocaleString()} hidden; of the ${row.shown.toLocaleString()} that can be shown, ${row.discordant.toLocaleString()} differed, trial right ${row.trial_right.toLocaleString()}, normal right ${row.normal_right.toLocaleString()}; would close: normal ${row.normal_close.toLocaleString()}, trial ${row.trial_close.toLocaleString()}.`,
     formula: 'per row over paired cases that can be shown',
     inputs: [
       ['Paired', row.paired],
       ['Hidden', row.blinded],
       ['Shown', row.shown],
-      ['Disagreed', row.discordant],
+      ['Differed', row.discordant],
       ['Trial right', row.trial_right],
       ['Normal right', row.normal_right],
     ],

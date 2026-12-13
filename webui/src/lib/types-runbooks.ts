@@ -1805,6 +1805,8 @@ export interface RunbookTrialTelemetry {
   rules_truncated: boolean;
   days: RunbookTrialDayPoint[];
   days_truncated: boolean;
+  /** The operator time zone the days are in (`SlaPolicy.timezone`, "UTC" when unset). */
+  day_zone: string;
   spend: RunbookTrialSpend;
   limits: RunbookTrialLimits;
   reviews: RunbookTrialReviews;
@@ -1821,6 +1823,8 @@ export interface RunbookTrialListItem {
   trial_id: string;
   version: number;
   trial_origin: RunbookTrialOrigin;
+  /** The published version whose text a moved-back trial copied (`returned` only). */
+  returned_from_version: number | null;
   phase: RunbookTrialPhase;
   started_at: string;
   started_by: string;

@@ -10,7 +10,7 @@
 import { Panel } from '@/design-system';
 import type { RunbookTrialMetaView, RunbookTrialProgress, RunbookTrialReadingView, RunbookTrialSummary } from '@/lib/types-runbooks';
 
-import { formatDay } from '../shared/dates';
+import { formatCalendarDay, formatDay } from '../shared/dates';
 import {
   explainClassifiedMeter,
   explainDaysMeter,
@@ -44,7 +44,9 @@ export function TrialProgressCard({
   test: { b: number; c: number };
 }) {
   const p = progress;
-  const day = (value: string | null | undefined) => (value ? formatDay(value) : 'an unknown day');
+  // Operator days (the projected day, the last day of sampling) are calendar dates; the end is
+  // an instant. Each is printed as what it is, never a calendar date moved into the viewer's zone.
+  const day = (value: string | null | undefined) => (value ? formatCalendarDay(value) : 'an unknown day');
   const sentence = projectionSentence(p, day, endedAt);
   const decided = reading ? reading.reading !== 'not_enough_evidence' : false;
   const live = p.projection !== 'ended';
@@ -108,13 +110,23 @@ function NeededLines({
 
 function NeededAhead({ p, others, b }: { p: RunbookTrialProgress; others: string[]; b: number }) {
   const e = explainNeededAhead(p, b);
+  // The other conditions are whole sentences, so they are listed, never joined into one.
   return (
-    <p data-trial-needed-ahead="">
-      {'For Trial ahead the trial must be right on at least '}
-      <TrialFigure explanation={e}>{(p.needed_c_for_ahead ?? 0).toLocaleString()}</TrialFigure>
-      {` classified disagreements while the normal investigation is right on ${b.toLocaleString()}`}
-      {others.length ? `; the reading's other conditions still apply: ${others.map((s) => s.replace(/\.$/, '')).join('; ')}.` : '.'}
-    </p>
+    <div data-trial-needed-ahead="">
+      <p>
+        {'For Trial ahead the trial must be right on at least '}
+        <TrialFigure explanation={e}>{(p.needed_c_for_ahead ?? 0).toLocaleString()}</TrialFigure>
+        {` classified disagreements while the normal investigation is right on ${b.toLocaleString()}`}
+        {others.length ? `. The reading's other conditions still apply:` : '.'}
+      </p>
+      {others.length ? (
+        <ul className="list-disc space-y-0.5 pl-5" data-trial-needed-conditions="">
+          {others.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

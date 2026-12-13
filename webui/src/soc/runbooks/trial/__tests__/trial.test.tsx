@@ -267,7 +267,13 @@ describe('the whole view', () => {
     );
     // Round 19: the sampled cases moved to the Cases sub-view; the Overview links to them.
     await waitFor(() => expect(container.querySelector('[data-trial-reading]')).toBeTruthy());
-    expect(container.querySelector('[data-trial-open-cases]')).toBeTruthy();
+    expect(container.querySelector('[data-trial-open-cases]')?.textContent).toBe('Open the recorded cases');
+    // The sampled line counts sampled cases, as Sample and spend does (TRIAL-X4).
+    expect((container.querySelector('[data-trial-sampled-line]')?.textContent ?? '').replace(/, explain/g, '')).toContain(
+      '36 sampled cases: 31 paired, 5 not in the comparison.',
+    );
+    // Money reads one way on every trial surface: "$0", never "$0.0000" (TRIAL-X14).
+    expect((container.querySelector('[data-trial-apart="spend"]')?.textContent ?? '').replace(/, explain/g, '')).toMatch(/^\$0 spent/);
     for (const marker of ['data-trial-reading', 'data-trial-comparison', 'data-trial-disagreements', 'data-trial-people', 'data-trial-incumbents', 'data-trial-rules', 'data-trial-separate']) {
       expect(container.querySelector(`[${marker}]`), marker).toBeTruthy();
     }

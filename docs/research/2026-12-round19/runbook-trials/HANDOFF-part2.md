@@ -93,7 +93,8 @@ sections. Sections, in the order the Trial sub-views read them:
 - `days` (`RunbookTrialDayPoint` per operator day, newest 90, `days_truncated`): ring fields (`population`, `sampled`,
   `shadows`, `identical`, `skipped`, `cap_reached`, `in_ring`), record fields (`recorded`, `paired`, `excluded`,
   `blinded`, `discordant`) and the stored snapshot (`reading`, `reading_paired`, `b`, `c`; `null` on a day with no
-  computation).
+  computation). `day_zone` (fix round) names the operator zone the days are in (`SlaPolicy.timezone`, "UTC" when unset);
+  the Over time caption prints it.
 - `spend` (`spend_usd`, `per_paired_usd`, `projected_to_target_usd`, `by_model`, `by_role`), `limits`
   (`trials_spent_today_usd`, `daily_spend_usd`, `budget_headroom`, `max_cases_per_day`, `max_shadow_runs_per_day`,
   `cap_days`, `skips`), `reviews` (`requested`, `pending`, `completed`, `expired`, `classifications`, `trial_right`,
@@ -170,7 +171,8 @@ Body `RunbookReturnToTrialBody`:
 ### 2.6 `GET /runbook-trials` (new)
 
 `{trials, running, max_active_trials, cost_withheld, generated_at}`; each `RunbookTrialListItem` has `runbook_id`,
-`title`, `origin`, `trial_id`, `version`, `trial_origin` (`start` or `returned`), `phase`, `started_at`,
+`title`, `origin`, `trial_id`, `version`, `trial_origin` (`start` or `returned`), `returned_from_version` (fix round:
+the published version a moved-back trial copied, `null` otherwise), `phase`, `started_at`,
 `started_by`, `ended_at`, `ended_by`, `end_reason`, `reading`, `paired`, `reading_at`, `target_pairs`, `min_days`,
 `days_running`, `spend_usd` (`null` without `cost:view`; 0 for a trial started before this round) and `live_version`.
 Running first, then ended in the last 90 days newest first, at most 25 ended.

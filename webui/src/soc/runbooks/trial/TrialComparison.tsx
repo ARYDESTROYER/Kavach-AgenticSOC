@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 import { explainTrialMedian, explainTrialMissed, explainTrialShare } from './explain';
 import { TrialFigure } from './parts';
-import { secondsText, shareText, usd } from './text';
+import { money, secondsText, shareText } from './text';
 
 interface Row {
   key: string;
@@ -85,7 +85,7 @@ export function TrialComparison({ view, version }: { view: RunbookTrialView; ver
       key: 'median_cost',
       label: 'Median cost per case',
       help: 'What each investigation cost, as the ledger recorded it.',
-      cell: (arm, armLabel) => ({ text: usd(arm.median_cost_usd), explanation: explainTrialMedian(arm, 'cost', armLabel) }),
+      cell: (arm, armLabel) => ({ text: money(arm.median_cost_usd), explanation: explainTrialMedian(arm, 'cost', armLabel) }),
     });
   }
   rows.push({

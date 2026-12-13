@@ -21,7 +21,13 @@ const mocks = vi.hoisted(() => ({
   getRunbookMetrics: vi.fn(),
   getRunbookTrials: vi.fn(),
   editorProps: [] as Array<Record<string, unknown>>,
+  phone: false,
 }));
+
+vi.mock('@/soc/hooks/useMediaQuery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/soc/hooks/useMediaQuery')>();
+  return { ...actual, useMediaQuery: (query: string) => (query === '(max-width: 767px)' ? mocks.phone : actual.useMediaQuery(query)) };
+});
 
 vi.mock('@/lib/api-runbooks', () => ({
   listRunbookLibrary: mocks.listRunbookLibrary,
@@ -157,6 +163,7 @@ beforeEach(() => {
   window.location.hash = '#/runbooks';
   mocks.grants = new Set(['runbooks:read', 'runbooks:manage', 'runbooks:publish', 'cases:read']);
   mocks.demo = false;
+  mocks.phone = false;
   mocks.editorProps = [];
   mocks.listRunbookLibrary.mockReset().mockResolvedValue({ runbooks: LIBRARY, migration: null });
   mocks.getRunbookMetrics.mockReset().mockResolvedValue(METRICS);
@@ -184,6 +191,20 @@ describe('the state cell', () => {
   it('reads nothing of a trial without its figures', () => {
     expect(trialLine({ ...IN_TRIAL, trial: { ...IN_TRIAL.trial!, paired: null, reading: null } })).toBeNull();
     expect(trialLine(PUBLISHED)).toBeNull();
+  });
+});
+
+describe('a phone row', () => {
+  it('reads a running trial and offers the row actions, as the table does (TRIAL-X14)', async () => {
+    mocks.phone = true;
+    renderPage();
+    const rows = await screen.findByRole('list', { name: 'Runbooks' });
+    const row = within(rows)
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.includes('Scanner triage with the approved scanner list')) as HTMLElement;
+    expect(row.querySelector('[data-trial-line]')?.textContent).toBe('Not enough evidence yet · 31 of 100 paired · day 18 of at least 14');
+    const menu = await openMenu('Scanner triage with the approved scanner list');
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open trial', 'Stop trial']);
   });
 });
 

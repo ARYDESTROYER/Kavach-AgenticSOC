@@ -242,6 +242,14 @@ function Matrices({ t, onShowCases }: { t: RunbookTrialTelemetry; onShowCases: (
   );
 }
 
+/**
+ * Why a percentile here can differ from the Overview's median of the same measure: the Overview
+ * counts every paired case, these figures only the ones that can be shown.
+ */
+export function hiddenFromDistribution(hidden: number): string {
+  return `Not counted here: ${plural(hidden, 'paired case')} still open or in review. The Overview's medians count every paired case.`;
+}
+
 /** A distribution's bins as the histogram reads them ("30s to 1m", "5m and above"). */
 export function binsOf(d: RunbookTrialDistribution): HistogramBin[] {
   return d.bins.map((b) => ({
@@ -311,6 +319,11 @@ export function DistributionPanel({
       footer={
         <div className="space-y-1">
           {facts}
+          {!people && hidden > 0 ? (
+            <p className="text-xs text-muted-foreground" data-trial-distribution-hidden="">
+              {hiddenFromDistribution(hidden)}
+            </p>
+          ) : null}
           {missing > 0 ? <p className="text-xs text-muted-foreground">{`Not recorded on ${plural(missing, 'older case')}.`}</p> : null}
           {extra}
         </div>

@@ -479,10 +479,17 @@ def _start_day(state: AppState, meta: RunbookTrialMeta, now: datetime) -> str:
 
 def _operator_day(state: AppState, now: datetime) -> str:
     """The operator day of ``now`` (``SlaPolicy.timezone``), the day the case caps use."""
-    from ..engine.auto_close_review import operator_day, operator_zone
+    from ..engine.auto_close_review import operator_day
+
+    return operator_day(now, _operator_zone(state))
+
+
+def _operator_zone(state: AppState) -> str:
+    """The operator time zone name the trial days are in (UTC when unset or unknown)."""
+    from ..engine.auto_close_review import operator_zone
 
     prefs = getattr(state, "execution_prefs", None) or state.prefs
-    return operator_day(now, operator_zone(prefs))
+    return operator_zone(prefs)
 
 
 @router.get("/runbooks/{runbook_id}/trial", response_model=RunbookTrialView)
@@ -565,7 +572,8 @@ async def build_telemetry(state: AppState, runbook_id: str, *, trial_id: str | N
     doc = await store.load_trial_doc(runbook_id)
     meta = doc.find(trial_id) if trial_id else (doc.current or (doc.history[0] if doc.history else None))
     if meta is None:
-        return RunbookTrialTelemetry(runbook_id=runbook_id, cost_withheld=not include_cost, generated_at=iso_now())
+        return RunbookTrialTelemetry(runbook_id=runbook_id, cost_withheld=not include_cost, generated_at=iso_now(),
+                                     day_zone=_operator_zone(state))
     records = await store.records(meta.trial_id)
     labels = await _labels(state, [r.case_id for r in records], now, complete=True)
     today = _operator_day(state, now)
@@ -598,6 +606,7 @@ async def build_telemetry(state: AppState, runbook_id: str, *, trial_id: str | N
         limits=limits, source_labels=source_labels_for(state, sources_read),
     )
     out.generated_at = iso_now()
+    out.day_zone = _operator_zone(state)
     return out
 
 
@@ -702,6 +711,7 @@ async def build_overview(state: AppState, viewer: Any, *, include_cost: bool) ->
             item = RunbookTrialListItem(
                 runbook_id=runbook_id, title=row.title or runbook_id, origin=row.origin,
                 trial_id=meta.trial_id, version=meta.version, trial_origin=meta.origin,
+                returned_from_version=meta.returned_from_version if meta.origin == "returned" else None,
                 phase=_with_phase(meta, None).phase if meta.phase != "ended" else "ended",
                 started_at=meta.started_at, started_by=meta.started_by, ended_at=meta.ended_at,
                 ended_by=meta.ended_by, end_reason=meta.end_reason, reading=meta.last_reading,

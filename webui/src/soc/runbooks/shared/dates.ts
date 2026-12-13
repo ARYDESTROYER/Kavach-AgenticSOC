@@ -44,6 +44,25 @@ export function formatDay(iso: string | null | undefined): string {
   return formatDayIn(ms, { zone: currentViewerZone() });
 }
 
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * An operator day (`YYYY-MM-DD`: a trial day, a projected day, the last day of sampling) as
+ * "12 Dec 2026". A calendar date names no instant, so it is printed as the date it names and
+ * never moved into the viewer's zone (read as UTC midnight and shown west of UTC, it would read
+ * a day early). `year: 'auto'` leaves the current year out ("12 Dec"). Anything that is not a
+ * bare date goes through `formatDay`; "" when absent.
+ */
+export function formatCalendarDay(
+  day: string | null | undefined,
+  opts: { year?: 'always' | 'auto'; now?: number } = {},
+): string {
+  if (!day) return '';
+  if (!CALENDAR_DAY.test(day)) return formatDay(day);
+  if (Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return day;
+  return formatDayIn(`${day}T00:00:00Z`, { zone: 'utc', year: opts.year ?? 'always', now: opts.now });
+}
+
 export type ReviewDue = 'overdue' | 'today' | 'soon' | 'later';
 
 /** Where a review date stands against `now` by calendar day: overdue, today, within 14 days, or later. */

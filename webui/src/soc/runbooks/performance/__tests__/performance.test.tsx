@@ -101,6 +101,23 @@ describe('the Performance figures', () => {
     );
   });
 
+  it('says once that nothing was guided or completed, never a sentence over 0 cases', () => {
+    const empty = data({
+      steps: DATA.steps.map((st) => ({ ...st, median_minutes: null, skipped: 0 })),
+      phases: [],
+      cohorts: {
+        with_completed_run: { ...DATA.cohorts.with_completed_run, cases: 0, mttr_p50_minutes: null },
+        without: { ...DATA.cohorts.without, cases: 0, mttr_p50_minutes: null },
+      },
+    });
+    wrap(<PerformanceView data={empty} noneLive={false} />);
+    expect(words(document.querySelector('[data-performance-cohorts]'))).toContain('No case was guided by this runbook in this window.');
+    expect(words(document.querySelector('[data-performance-cohorts]'))).not.toContain('over 0 cases');
+    const steps = document.querySelector('[data-performance-steps]') as HTMLElement;
+    expect(steps.querySelectorAll('li')).toHaveLength(0);
+    expect(steps.textContent).toContain('No completed run in this window.');
+  });
+
   it('says when no version is live and the figures are from earlier versions', () => {
     wrap(<PerformanceView data={data()} noneLive />);
     expect(document.querySelector('[data-performance-none-live]')).toBeTruthy();

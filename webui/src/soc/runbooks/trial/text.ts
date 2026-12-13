@@ -17,12 +17,14 @@ import type {
   RunbookTrialReading,
   RunbookTrialReadingReason,
   RunbookTrialReadingView,
+  RunbookTrialRecordView,
   RunbookTrialShare,
   RunbookTrialSummary,
 } from '@/lib/types-runbooks';
 import type { StatusTone } from '@/design-system';
 import { percentOf, trimmed } from '@/lib/explain/rounding';
 
+import { formatCalendarDay, formatDay } from '../shared/dates';
 import { ENTITY_TYPE_LABEL } from '../shared/labels';
 
 /** What a trial is, word for word on the Trial view and in the Start trial dialog. */
@@ -160,12 +162,6 @@ export function secondsText(seconds: number | null | undefined): string {
   return restMinutes ? `${hours}h ${restMinutes}m` : `${hours}h`;
 }
 
-/** A cost in US dollars: four decimals below $1, two from $1. */
-export function usd(value: number | null | undefined): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Not recorded';
-  const decimals = Math.abs(value) >= 1 ? 2 : 4;
-  return `$${value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-}
 
 /** One reason behind the reading, as a sentence. */
 export function reasonSentence(reason: RunbookTrialReadingReason): string {
@@ -294,6 +290,9 @@ export const ANSWERS_RULE_TEXT = 'Answers count only cases that are classified, 
 export const DAY_HIDDEN_TEXT = 'Disagreements on open cases are not shown by day.';
 export const RATE_FROM_TEXT = 'Rates and their intervals appear from 30 cases.';
 export const SAVE_THEN_TRIAL_TEXT = 'Save your change as a draft, then start its trial.';
+
+/** "Trial an edit" in Demo mode, where nothing can be saved (shown in the Demo notice). */
+export const DEMO_TRIAL_EDIT_TEXT = 'An edit cannot be saved here, so it cannot start a trial.';
 export const RETIRE_NONE_LIVE_TEXT = 'Only a published runbook can be retired.';
 export const NO_EARLIER_VERSION_TEXT = 'There is no earlier version.';
 export const NEEDS_MANAGE_TEXT = 'Needs permission to manage runbooks.';
@@ -394,7 +393,9 @@ export function projectionSentence(
     case 'reached':
       return `The target of ${target} paired cases is reached.`;
     case 'no_recent_pairs':
-      return `No paired case in the last ${plural(p.window_days, 'day')}, so no date can be projected.`;
+      // A trial in its first day has a one-day window: "today", never "the last 1 day".
+      if (p.paired === 0) return 'No paired case yet, so no date can be projected.';
+      return `No paired case ${recentWindow(p.window_days)}, so no date can be projected.`;
     case 'after_max_days':
       return `At this pace sampling stops on ${day(p.sampling_ends_day)} with about ${(p.projected_paired_at_end ?? p.paired).toLocaleString()} paired cases, before the target.`;
     case 'on_track':
@@ -404,6 +405,19 @@ export function projectionSentence(
       return `At the last ${span} pace (${pace} paired a day), the target is reached about ${day(p.projected_target_day)}.`;
     }
   }
+}
+
+/**
+ * A record's operator day as the calendar date it names ("12 Dec 2026", the same in every
+ * viewer's zone); a record sampled before Round 19 has no day and shows its sampled instant.
+ */
+export function recordDayText(record: Pick<RunbookTrialRecordView, 'day' | 'sampled_at'>): string {
+  return record.day ? formatCalendarDay(record.day) : formatDay(record.sampled_at);
+}
+
+/** The projection's recent window in words: "today" for one day, else "in the last 7 days". */
+export function recentWindow(windowDays: number): string {
+  return windowDays <= 1 ? 'today' : `in the last ${plural(windowDays, 'day')}`;
 }
 
 /** A small decimal: whole numbers as they are, else one decimal ("1.7"). */

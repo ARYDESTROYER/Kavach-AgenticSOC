@@ -285,6 +285,27 @@ function StateCell({ r }: { r: RunbookSummary }) {
   );
 }
 
+/** A phone row's status line: a running trial's line and the people-only flag, as the table shows them. */
+function PhoneStatus({ r }: { r: RunbookSummary }) {
+  const line = trialLine(r);
+  const people = r.state === 'published' && r.over_guidance_budget;
+  if (!line && !people) return null;
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      {line ? (
+        <span className="text-sm text-muted-foreground" data-trial-line="">
+          {line}
+        </span>
+      ) : null}
+      {people ? (
+        <StatusDot tone="neutral" wrap data-guidance-flag="">
+          {PEOPLE_ONLY_GUIDANCE_TEXT}
+        </StatusDot>
+      ) : null}
+    </span>
+  );
+}
+
 function ReviewCell({ r }: { r: RunbookSummary }) {
   if (!r.review_due_at) return <span className="text-sm text-muted-foreground">Not scheduled</span>;
   const state = reviewDueState(r.review_due_at);
@@ -1174,12 +1195,10 @@ function RunbookLibraryView({
                   title={r.title}
                   description={`${ORIGIN_LABEL[r.origin]} · ${stateText(r)} · ${stepsText(r)}`}
                   // Round 17: the people-only flag, on its own line (the description truncates).
-                  status={
-                    r.state === 'published' && r.over_guidance_budget ? (
-                      <StatusDot tone="neutral" wrap data-guidance-flag="">
-                        {PEOPLE_ONLY_GUIDANCE_TEXT}
-                      </StatusDot>
-                    ) : undefined
+                  // Round 19 (TRIAL-X14): a running trial's line too, as the table's state cell has.
+                  status={trialLine(r) || (r.state === 'published' && r.over_guidance_budget) ? <PhoneStatus r={r} /> : undefined}
+                  actions={
+                    onAction && (canPublish || canCases) ? <RowMenu r={r} onAction={onAction} canPublish={canPublish} canCases={canCases} /> : undefined
                   }
                   href={pageHash('runbooks', { id: r.id })}
                 />

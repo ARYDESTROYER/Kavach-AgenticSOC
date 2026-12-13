@@ -167,14 +167,25 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /**
- * Round 19 (SPEC §5.5): with no live version, the newest version moved back to trial, so the
- * Live version fact never reads "none yet" once a version was withdrawn.
+ * Round 19 (SPEC §5.5): with no live version, the version most recently moved back to trial, so
+ * the Live version fact never reads "none yet" once a version was withdrawn. That is the version
+ * the newest working copy is a copy of when it was withdrawn, else the newest withdrawal by time
+ * (never the highest number: an older version can be moved back after a newer one was).
  */
 export function withdrawnLine(detail: RunbookDetail | null): string | null {
-  const withdrawn = [...(detail?.versions ?? [])]
-    .filter((v) => !!v.withdrawn_at)
+  const versions = detail?.versions ?? [];
+  const all = versions.filter((v) => !!v.withdrawn_at);
+  if (!all.length) return null;
+  const working = versions
+    .filter((v) => v.copied_from != null && (v.state === 'in_review' || v.state === 'draft'))
     .sort((a, b) => b.version - a.version)[0];
-  if (!withdrawn) return null;
+  const at = (iso: string | null | undefined) => {
+    const ms = iso ? Date.parse(iso) : Number.NaN;
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+  const withdrawn =
+    (working ? all.find((v) => v.version === working.copied_from) : undefined) ??
+    [...all].sort((a, b) => at(b.withdrawn_at) - at(a.withdrawn_at) || b.version - a.version)[0];
   return `none, v${withdrawn.version.toLocaleString()} moved back to trial on ${formatDay(withdrawn.withdrawn_at)}`;
 }
 

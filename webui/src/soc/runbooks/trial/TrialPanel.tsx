@@ -31,7 +31,7 @@ import { TrialRecords, type TrialCaseFilters } from './TrialRecords';
 import { explainTrialApart, explainTrialSpend } from './explain';
 import { explainSampledLine, explainVerdictDecision } from './explain-telemetry';
 import { TrialFigure } from './parts';
-import { EXCLUSION_LABEL, NO_TRIAL_TEXT, RATE_FROM_TEXT, READING_LABEL, TRIAL_WHAT, plural, usd, type TrialTab } from './text';
+import { EXCLUSION_LABEL, NO_TRIAL_TEXT, RATE_FROM_TEXT, READING_LABEL, TRIAL_WHAT, money, plural, type TrialTab } from './text';
 import { useTrialTelemetry } from './useTrialTelemetry';
 
 /** One line of "Not in the comparison": a count with its explanation, then the words. */
@@ -126,7 +126,7 @@ function SeparateFacts({ view }: { view: RunbookTrialView }) {
   if (!view.cost_withheld && view.spend_usd != null) {
     lines.push({
       key: 'spend',
-      count: <TrialFigure explanation={explainTrialSpend(view.spend_usd)}>{usd(view.spend_usd)}</TrialFigure>,
+      count: <TrialFigure explanation={explainTrialSpend(view.spend_usd)}>{money(view.spend_usd)}</TrialFigure>,
       rest: 'spent on separate investigations so far, inside the daily AI budget.',
     });
   }
@@ -263,7 +263,7 @@ export function TrialPanel({
     );
   }
 
-  const recorded = trial.counters.recorded;
+  const sampled = trial.counters.sampled;
   const paired = view.reading?.paired ?? 0;
   const vd = telemetry.telemetry?.verdict_decision ?? null;
   const shown = telemetry.telemetry ? telemetry.telemetry.matrix_n : null;
@@ -324,11 +324,11 @@ export function TrialPanel({
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-trial-sampled-line="">
             <span className="text-foreground">
-              <TrialFigure explanation={explainSampledLine(recorded, paired)}>{plural(recorded, 'sampled case')}</TrialFigure>
-              {`: ${paired.toLocaleString()} paired, ${Math.max(0, recorded - paired).toLocaleString()} not in the comparison.`}
+              <TrialFigure explanation={explainSampledLine(trial.counters, paired)}>{plural(sampled, 'sampled case')}</TrialFigure>
+              {`: ${paired.toLocaleString()} paired, ${Math.max(0, sampled - paired).toLocaleString()} not in the comparison.`}
             </span>
             <Button type="button" variant="outline" size="sm" onClick={() => setTab('cases')} data-trial-open-cases="">
-              Open the sampled cases
+              Open the recorded cases
             </Button>
           </div>
           <SeparateFacts view={{ ...view, spend_usd: costView ? view.spend_usd : null }} />

@@ -16338,6 +16338,17 @@
             ],
             "title": "Reading At"
           },
+          "returned_from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned From Version"
+          },
           "runbook_id": {
             "title": "Runbook Id",
             "type": "string"
@@ -18267,6 +18278,11 @@
             "default": false,
             "title": "Cost Withheld",
             "type": "boolean"
+          },
+          "day_zone": {
+            "default": "UTC",
+            "title": "Day Zone",
+            "type": "string"
           },
           "days": {
             "items": {

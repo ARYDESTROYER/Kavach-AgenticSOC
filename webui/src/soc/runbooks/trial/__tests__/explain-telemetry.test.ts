@@ -21,7 +21,7 @@ const P = V.progress!;
 function all(): Explanation[] {
   const out: Array<Explanation | null> = [];
   out.push(X.explainPairedMeter(P), X.explainDaysMeter(P), X.explainClassifiedMeter(P), X.explainProjection(P, 'On track for the target.'));
-  out.push(X.explainNeededAhead(P, 1), X.explainNeededBehind(P, 0), X.explainSampledLine(32, 31));
+  out.push(X.explainNeededAhead(P, 1), X.explainNeededBehind(P, 0), X.explainSampledLine(V.trial.counters, 31));
   out.push(X.explainPairedDifference(T.paired_difference));
   for (const arm of [T.normal_outcomes!, T.trial_outcomes!]) {
     for (const close of [true, false]) for (const threat of [true, false]) out.push(X.explainOutcomeCell(arm, 'The trial', close, threat));
@@ -101,7 +101,16 @@ describe('the trial explanations', () => {
     expect(X.explainPairedMeter(P).summary).toBe('31 of the target of 100 paired cases.');
     expect(X.explainNeededAhead(P, 1)?.summary).toBe('Trial ahead needs the trial right on at least 11 while the normal investigation is right on 1.');
     expect(X.explainNeededBehind(P, 0)?.summary).toBe('Trial behind needs the normal investigation right on at least 8 while the trial is right on 0.');
-    expect(X.explainSampledLine(32, 31).summary).toBe('32 sampled cases: 31 paired, 1 not in the comparison.');
+    // On the funnel's terms: 36 sampled, 31 paired, 5 not in the comparison (4 the same by
+    // construction and 1 left out, the cases the panel below lists).
+    const line = X.explainSampledLine(V.trial.counters, 31);
+    expect(line.summary).toBe('36 sampled cases: 31 paired, 5 not in the comparison.');
+    expect(line.steps.map((s) => [s.label, s.result])).toEqual([
+      ['Not in the comparison', '5'],
+      ['Same by construction', '4'],
+      ['Recorded, not paired', '1'],
+    ]);
+    expect(X.explainSampledLine({ sampled: 10, identical: 1, recorded: 7 }, 5).steps.at(-1)).toMatchObject({ label: 'Sampled, not recorded', result: '2' });
     const steps = X.explainProjection(P, 'On track.').steps;
     expect(steps.map((s) => s.result)).toEqual(['1.7 a day', '41']);
   });

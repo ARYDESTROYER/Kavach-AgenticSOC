@@ -341,3 +341,25 @@ def test_the_telemetry_route_reads_each_store_once_and_caches(monkeypatch) -> No
         assert client.get("/api/runbooks/acme-reads/trial/telemetry").status_code == 200
         assert calls == before and labels.reads == [2_000]
         print(f"telemetry over 2,000 records: {elapsed * 1000:.0f} ms (measured, not asserted)")
+
+
+def test_the_telemetry_names_the_operator_zone_its_days_are_in() -> None:
+    """The Over time caption prints the zone the day series is in (SPEC 5.2, D24): the
+    telemetry carries ``SlaPolicy.timezone``, UTC when unset, with or without a trial."""
+    from fastapi.testclient import TestClient
+
+    from tests.round19_trial_helpers import start_trial
+    from tests.test_runbook_trial_api import _app
+
+    holder: dict[str, Any] = {}
+    with TestClient(_app(holder)) as client:
+        state = client.app.state.tlsoc
+        start_trial(client, "acme-zone-utc")
+        unset = client.get("/api/runbooks/acme-zone-utc/trial/telemetry")
+        assert unset.status_code == 200, unset.text
+        assert unset.json()["day_zone"] == "UTC"
+        state.prefs.sla.timezone = "America/Los_Angeles"
+        start_trial(client, "acme-zone-la")
+        response = client.get("/api/runbooks/acme-zone-la/trial/telemetry")
+        assert response.status_code == 200, response.text
+        assert response.json()["day_zone"] == "America/Los_Angeles"

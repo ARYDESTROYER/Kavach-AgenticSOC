@@ -196,7 +196,7 @@ export function PerformanceView({ data, noneLive }: { data: RunbookPerformance; 
       ) : null}
       <div className={cn('grid min-w-0 items-start xl:grid-cols-2', PANEL_GAP)}>
         <Panel as="section" title="Steps" caption="Median minutes per step, in step order" data-performance-steps="">
-          {data.steps.length ? (
+          {stepsRead(data) ? (
             <Bars
               items={data.steps.map((s) => ({
                 key: s.step_id,
@@ -262,19 +262,32 @@ export function PerformanceView({ data, noneLive }: { data: RunbookPerformance; 
         )}
       </Panel>
       <Panel as="section" title="With and without a completed run" caption="Comparison, not cause" data-performance-cohorts="">
-        <p className="text-sm text-foreground">
-          {'Median time to resolve with a completed run: '}
-          <Figure explanation={explainCohorts(withRun.mttr_p50_minutes, withRun.cases, without.mttr_p50_minutes, without.cases, p)}>
-            {withRun.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(withRun.mttr_p50_minutes)} min`}
-          </Figure>
-          {` over ${plural(withRun.cases, 'case')}; `}
-          {without.cases === 0
-            ? 'every guided case people handled had a completed run.'
-            : `without: ${without.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(without.mttr_p50_minutes)} min`} over ${plural(without.cases, 'case')}.`}
-        </p>
+        {withRun.cases + without.cases === 0 ? (
+          <p className="text-sm text-muted-foreground">No case was guided by this runbook in this window.</p>
+        ) : (
+          <p className="text-sm text-foreground">
+            {'Median time to resolve with a completed run: '}
+            <Figure explanation={explainCohorts(withRun.mttr_p50_minutes, withRun.cases, without.mttr_p50_minutes, without.cases, p)}>
+              {withRun.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(withRun.mttr_p50_minutes)} min`}
+            </Figure>
+            {` over ${plural(withRun.cases, 'case')}; `}
+            {without.cases === 0
+              ? 'every guided case people handled had a completed run.'
+              : `without: ${without.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(without.mttr_p50_minutes)} min`} over ${plural(without.cases, 'case')}.`}
+          </p>
+        )}
       </Panel>
     </div>
   );
+}
+
+/**
+ * Whether the Steps panel has anything to show: a step with a median or a skip. With no
+ * completed run every step reads "Not enough runs", so the panel says it once instead, as
+ * Phases does.
+ */
+export function stepsRead(data: { steps: ReadonlyArray<{ median_minutes: number | null; skipped: number }> }): boolean {
+  return data.steps.some((s) => s.median_minutes != null || s.skipped > 0);
 }
 
 export interface PerformancePanelProps {

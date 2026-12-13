@@ -10,19 +10,24 @@
  */
 import { Panel, PANEL_GAP } from '@/design-system';
 import { cn } from '@/lib/cn';
-import { formatDay as formatDayIn } from '@/lib/time';
 import type { RunbookTrialReading, RunbookTrialTelemetry } from '@/lib/types-runbooks';
-import { MultiSeriesTrend } from '@/soc/components/charts-soc';
+import { categorical } from '@/soc/components/palette';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
+import { formatCalendarDay } from '../shared/dates';
 import { explainDayPoint, explainReadingChange, explainTestOverTime } from './explain-telemetry';
-import { ChartPanel } from './TrialCharts';
+import { ARM_COLOUR, ChartPanel, TrialDayLines } from './TrialCharts';
 import { TrialFigure } from './parts';
 import { DAY_HIDDEN_TEXT, READING_LABEL } from './text';
 
-/** An operator day (`YYYY-MM-DD`) as "25 Nov" (the year only when not this year). */
+/** An operator day (`YYYY-MM-DD`) as "25 Nov" (the year only when not this year), the date it names. */
 export function dayLabel(day: string): string {
-  return formatDayIn(`${day}T00:00:00Z`, { zone: 'utc', year: 'auto' });
+  return formatCalendarDay(day, { year: 'auto' });
+}
+
+/** The caption of the day series, naming the zone the days are in (an older server sends none: UTC). */
+export function overTimeCaption(zone: string | null | undefined): string {
+  return `Days in ${zone || 'UTC'}, the day the case caps use; the spend cap counts the UTC day.`;
 }
 
 /** The days the reading changed, oldest first. */
@@ -39,7 +44,7 @@ export function readingChanges(t: RunbookTrialTelemetry): Array<{ day: string; r
 
 export function TrialOverTime({ t }: { t: RunbookTrialTelemetry }) {
   const days = t.days;
-  const caption = 'Days in the operator time zone, the day the case caps use; the spend cap counts the UTC day.';
+  const caption = overTimeCaption(t.day_zone);
   if (!days.length) {
     return (
       <Panel as="section" title="Over time" caption={caption} data-trial-over-time="">
@@ -68,12 +73,12 @@ export function TrialOverTime({ t }: { t: RunbookTrialTelemetry }) {
         caption={caption}
         testId="per-day"
         chart={
-          <MultiSeriesTrend
+          <TrialDayLines
             data={perDay}
             series={[
-              { key: 'matched', label: 'Matched' },
-              { key: 'sampled', label: 'Sampled' },
-              { key: 'paired', label: 'Paired' },
+              { key: 'matched', label: 'Matched', colour: categorical(0) },
+              { key: 'sampled', label: 'Sampled', colour: categorical(1) },
+              { key: 'paired', label: 'Paired', colour: categorical(2) },
             ]}
             height={220}
             ariaLabel={`Matched, sampled and paired cases on each of ${days.length.toLocaleString()} days`}
@@ -127,13 +132,14 @@ export function TrialOverTime({ t }: { t: RunbookTrialTelemetry }) {
         testId="test-over-time"
         empty={days.some((d) => d.b != null) ? null : 'No day has a stored reading yet.'}
         chart={
-          <MultiSeriesTrend
+          <TrialDayLines
             data={tests}
             series={[
-              { key: 'b', label: 'Normal right' },
-              { key: 'c', label: 'Trial right' },
+              { key: 'b', label: 'Normal right', colour: ARM_COLOUR.normal() },
+              { key: 'c', label: 'Trial right', colour: ARM_COLOUR.trial() },
             ]}
             height={200}
+            curve="stepAfter"
             ariaLabel="Cumulative right calls on classified disagreements, the normal investigation and the trial, by day"
           />
         }

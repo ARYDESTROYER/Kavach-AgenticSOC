@@ -50,7 +50,7 @@ export function rowLabel(group: RunbookTrialBreakdownKey, row: RunbookTrialBreak
 const COLUMNS: ReadonlyArray<{ key: keyof RunbookTrialBreakdownRow; label: string }> = [
   { key: 'paired', label: 'Paired' },
   { key: 'blinded', label: 'Hidden' },
-  { key: 'discordant', label: 'Disagreed' },
+  { key: 'discordant', label: 'Differed' },
   { key: 'trial_right', label: 'Trial right' },
   { key: 'normal_right', label: 'Normal right' },
   { key: 'normal_close', label: 'Normal would close' },

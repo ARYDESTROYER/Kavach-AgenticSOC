@@ -82,6 +82,16 @@ function Funnel({ t }: { t: RunbookTrialTelemetry }) {
   );
 }
 
+/** The Limits card's names: the Settings labels, so a figure here reads as the setting it is. */
+export const LIMIT_LABEL = {
+  spentToday: 'Spent today (UTC)',
+  dailySpend: 'Daily trial spend cap (UTC day)',
+  casesPerDay: 'Cases per trial per day',
+  shadowRuns: 'Separate investigations per day',
+  headroom: 'Stop trials at this share of the daily budget',
+  capDays: 'Days a cap was reached',
+} as const;
+
 function Limits({ t, view }: { t: RunbookTrialTelemetry; view: RunbookTrialView }) {
   const l = t.limits;
   const settings = view.trial?.settings;
@@ -90,34 +100,28 @@ function Limits({ t, view }: { t: RunbookTrialTelemetry; view: RunbookTrialView 
       <TrialFigure explanation={explainLimit(label, value, snapshot)}>{value}</TrialFigure>
     </TrialFact>
   );
-  const skips = Object.entries(l.skips).filter(([, n]) => n > 0);
+  const skipped = Object.values(l.skips).reduce((sum, n) => sum + (n > 0 ? n : 0), 0);
   return (
     <Panel as="section" title="Limits" data-trial-limits="">
       <div className="space-y-3">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
           {t.cost_withheld ? null : (
-            <TrialFact label="Spent today (UTC)">
+            <TrialFact label={LIMIT_LABEL.spentToday}>
               <TrialFigure explanation={explainSpentToday(l.trials_spent_today_usd, l.daily_spend_usd)}>{money(l.trials_spent_today_usd)}</TrialFigure>
             </TrialFact>
           )}
-          {t.cost_withheld ? null : fact('Daily spend cap, all trials', money(l.daily_spend_usd), false)}
-          {fact('Cases a day, this trial', (settings?.max_cases_per_day ?? l.max_cases_per_day).toLocaleString(), true)}
-          {fact('Separate investigations a day, all trials', l.max_shadow_runs_per_day.toLocaleString(), false)}
-          {fact('Budget headroom', percent(l.budget_headroom), false)}
-          {fact('Days a cap was reached', l.cap_days.toLocaleString(), true)}
+          {t.cost_withheld ? null : fact(LIMIT_LABEL.dailySpend, money(l.daily_spend_usd), false)}
+          {fact(LIMIT_LABEL.casesPerDay, (settings?.max_cases_per_day ?? l.max_cases_per_day).toLocaleString(), true)}
+          {fact(LIMIT_LABEL.shadowRuns, l.max_shadow_runs_per_day.toLocaleString(), false)}
+          {fact(LIMIT_LABEL.headroom, percent(l.budget_headroom), false)}
+          {fact(LIMIT_LABEL.capDays, l.cap_days.toLocaleString(), true)}
         </dl>
-        {skips.length ? (
-          <ul className="space-y-1 text-sm">
-            {skips.map(([reason, n]) => (
-              <li key={reason} className="flex items-baseline justify-between gap-3">
-                <span className="text-muted-foreground">{reasonLabel(reason)}</span>
-                <TrialFigure explanation={explainSkip(reason, n)}>{n.toLocaleString()}</TrialFigure>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">No case was skipped for a limit.</p>
-        )}
+        {/* The skipped cases are counted once, under Sampled in the funnel above. */}
+        <p className="text-sm text-muted-foreground" data-trial-limits-skips="">
+          {skipped
+            ? `${plural(skipped, 'matched case')} ${skipped === 1 ? 'was' : 'were'} not sampled for a limit; the funnel above names each limit.`
+            : 'No case was skipped for a limit.'}
+        </p>
       </div>
     </Panel>
   );
