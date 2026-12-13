@@ -45,6 +45,11 @@ export type ClusterExplanation = {
   origin_role?: 'alert' | 'event' | 'mixed' | null;
   cluster_id?: string;
   input_count?: number;
+  /**
+   * How many of `input_count` members the case still lists (Round 19): an Event activity case
+   * keeps the newest references and counts every member, so it can list fewer than it counts.
+   */
+  input_listed?: number;
   input_refs?: string[];
   input_refs_truncated?: number;
   source_count?: number;
@@ -170,6 +175,10 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   const noun = data.origin_role === 'event' ? 'event' : data.origin_role === 'mixed' ? 'record' : 'alert';
   const inputs = (data.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(data.input_count || 0));
+  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
+  // when it lists fewer than it counts.
+  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
+  const partlyListed = listed !== null && listed > 0 && listed < inputCount ? listed : null;
   const observed = Math.max(0, Number(correlation.observed_count || 0));
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(data.source_breakdown || {}).filter(([, count]) => count > 0);
@@ -242,6 +251,11 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
               ))}
               {inputCount > 3 ? <Badge variant="outline">+{inputCount - 3}</Badge> : null}
             </div>
+          ) : null}
+          {partlyListed !== null ? (
+            <p className="mt-2 text-xs text-muted-foreground" data-testid="cluster-inputs-partly-listed">
+              {`The case lists its newest ${partlyListed.toLocaleString('en-US')} of ${inputCount.toLocaleString('en-US')} ${noun}s; every one is counted.`}
+            </p>
           ) : null}
         </NodeCard>
 

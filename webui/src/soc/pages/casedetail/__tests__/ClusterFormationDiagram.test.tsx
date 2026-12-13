@@ -103,6 +103,21 @@ describe('ClusterFormationDiagram', () => {
     }
   });
 
+  it('counts every member and says when the case lists only its newest (leftover L14)', () => {
+    const big: ClusterExplanation = { ...data, origin_role: 'event', input_count: 1_520, input_listed: 1_000 };
+    const { unmount } = render(<ClusterFormationDiagram data={big} />);
+    const section = screen.getByRole('region', { name: 'How this case was clustered' });
+    expect(section).toHaveTextContent('1520 inputs');
+    expect(within(section).getByText('1520 matched signals')).toBeInTheDocument();
+    expect(within(section).getByTestId('cluster-inputs-partly-listed')).toHaveTextContent(
+      'The case lists its newest 1,000 of 1,520 events; every one is counted.',
+    );
+    unmount();
+    // Every member listed (or an older server that does not say): no line.
+    render(<ClusterFormationDiagram data={{ ...data, input_listed: 3 }} />);
+    expect(screen.queryByTestId('cluster-inputs-partly-listed')).toBeNull();
+  });
+
   it('keeps the visible flow free of dashes used as punctuation', () => {
     const { container } = render(<ClusterFormationDiagram data={data} />);
     expect(container.textContent ?? '').not.toMatch(/[\u2013\u2014]/);
