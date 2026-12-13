@@ -42,7 +42,11 @@ import { toast } from 'sonner';
 
 import { api, type MemoryPatch } from '@/lib/api';
 import type { MemoryEntry } from '@/lib/types';
-import { fmtNumber, formatTimestamp, humanizeAge, humanizeToken } from '@/lib/format';
+import { fmtNumber, humanizeToken } from '@/lib/format';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { useStripDensity } from '@/soc/components/strip-density';
+import { TimeText } from '@/soc/components/TimeText';
 import { errorMessage } from '@/lib/errorMessage';
 import { cn } from '@/lib/cn';
 
@@ -79,7 +83,7 @@ import { LoadError } from '@/soc/components/LoadError';
 import { Field } from '@/soc/components/Field';
 import { HelpTip } from '@/soc/components/HelpTip';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
-import { LoadingState, Panel } from '@/design-system';
+import { Panel } from '@/design-system';
 import { TagInput, usePendingTagDraft } from '@/soc/components/TagInput';
 import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
 
@@ -156,7 +160,7 @@ function SourceBadge({ source, author }: { source?: string; author?: string }) {
         </TooltipTrigger>
         <TooltipContent>
           {agent
-            ? 'Written by an agent. It remains untrusted until an authorized operator approves it.'
+            ? 'Written by an agent. It remains untrusted until an authorised operator approves it.'
             : 'Authored by a human operator and approved at creation.'}
         </TooltipContent>
       </Tooltip>
@@ -432,11 +436,8 @@ function MemoryRow({
                   Inactive
                 </Badge>
               ) : null}
-              <span
-                className="text-xs text-muted-foreground"
-                title={formatTimestamp(entry.updated_at || entry.created_at)}
-              >
-                Updated {humanizeAge(entry.updated_at || entry.created_at)}
+              <span className="text-xs text-muted-foreground">
+                Updated <TimeText kind="relative" value={entry.updated_at || entry.created_at} detail />
               </span>
             </div>
           </div>
@@ -794,6 +795,7 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
   // of zeroed KPI tiles + an interactive add-card whose new rows would be invisible.
   const showLoadFail = !!error && entries.length === 0;
   const initialLoading = loading && entries.length === 0;
+  const stripDensity = useStripDensity();
   const filtered = filteredSorted.length !== stats.total;
 
   return (
@@ -802,16 +804,16 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
         <PageHeader title="Memory" help={PAGE_HELP} controls={refreshAction} />
       )}
 
-      {/* summary strip */}
+      {/* summary strip: there from the first paint, a loading numeral in each tile until
+          the facts land (Round 19 UIX 5.0), at the page's shared strip density. */}
       {showLoadFail ? null : initialLoading ? (
-        <LoadingState
-          layout="panel"
-          shape="panel"
-          label="Loading memory"
-          description="Preparing durable facts and operator context."
-        />
+        <KpiStrip label="Memory summary" density={stripDensity} data-testid="memory-summary">
+          {['Total facts', 'Active', 'Operator-authored', 'Agent-authored'].map((label) => (
+            <KpiTile key={label} label={label} value={<LoadingNumeral />} sub="Loading" />
+          ))}
+        </KpiStrip>
       ) : (
-        <KpiStrip label="Memory summary" density="compact" data-testid="memory-summary">
+        <KpiStrip label="Memory summary" density={stripDensity} data-testid="memory-summary">
           <KpiTile label="Total facts" value={fmtNumber(stats.total)} />
           <KpiTile
             label="Active"
@@ -826,6 +828,14 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
           />
         </KpiStrip>
       )}
+      {!showLoadFail && initialLoading ? (
+        <DelayedLoadingState
+          layout="panel"
+          shape="panel"
+          label="Loading memory"
+          description="Preparing durable facts and operator context."
+        />
+      ) : null}
 
       {showLoadFail || initialLoading || !canManage ? null : (
         <AddMemoryCard categories={categoryFacet} onAdded={onAdded} />

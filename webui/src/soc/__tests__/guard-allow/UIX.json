@@ -33,11 +33,6 @@
       "max": 2
     },
     {
-      "rule": "arbitrary-text-size",
-      "file": "soc/components/BaselineGauge.tsx",
-      "max": 2
-    },
-    {
       "rule": "uppercase-tracking",
       "file": "soc/components/BudgetCard.tsx",
       "max": 1

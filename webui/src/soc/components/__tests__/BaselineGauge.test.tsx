@@ -162,7 +162,7 @@ describe('BaselineGauge on the Round 14 grammar (BL2, BL4, F13)', () => {
   it('renders the overview as a KpiStrip of counts with seasonality as context text', () => {
     render(<BaselineStatsOverview stats={STATS} />);
     const strip = screen.getByRole('group', { name: 'Baseline summary' });
-    expect(strip).toHaveAttribute('data-kpi-strip', 'compact');
+    expect(strip).toHaveAttribute('data-kpi-strip', 'comfortable');
     expect(strip.textContent).not.toMatch(/Seasonality/);
     expect(screen.getByText('Baseline on')).toBeInTheDocument();
     expect(screen.getByText('observations per bucket')).toBeInTheDocument();

@@ -65,6 +65,7 @@ vi.mock('@/soc/auth', () => ({
 
 vi.mock('@/soc/hooks/useMediaQuery', () => ({
   useMediaQuery: mediaQueryMock,
+  useIsMobile: () => false,
 }));
 
 vi.mock('sonner', () => ({
@@ -281,7 +282,8 @@ describe('Tuning page', () => {
     const healthStrip = screen.getByTestId('tuning-health-strip');
     expect(healthStrip).toHaveAttribute('role', 'group');
     expect(healthStrip).toHaveAttribute('aria-label', 'Health summary');
-    expect(healthStrip).toHaveAttribute('data-kpi-strip', 'compact');
+    // Round 19 (UIX 5.0): the shared strip density, comfortable from 768px.
+    expect(healthStrip).toHaveAttribute('data-kpi-strip', 'comfortable');
     expect(healthStrip).toHaveClass('surface-panel');
     for (const label of ['Needs attention', 'Collecting evidence', 'Within target']) {
       expect(within(healthStrip).getByText(label)).toBeInTheDocument();
@@ -410,7 +412,7 @@ describe('Tuning page', () => {
       screen.getByRole('complementary', { name: 'Detail for rule auth-brute' }),
     ).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search monitored rules' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search rules' }), {
       target: { value: 'different-rule' },
     });
     await waitFor(() => expect(screen.queryByRole('complementary')).not.toBeInTheDocument());

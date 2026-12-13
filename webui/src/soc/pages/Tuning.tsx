@@ -23,7 +23,6 @@ import {
   Loader2,
   Play,
   Radar,
-  Search,
   ShieldCheck,
   Undo2,
   X,
@@ -34,7 +33,6 @@ import {
   DASH,
   fmtNumber,
   fmtPercent,
-  humanizeAge,
   humanizeToken,
 } from '@/lib/format';
 import { errorMessage } from '@/lib/errorMessage';
@@ -43,7 +41,6 @@ import { useNavigateOptional, type Navigate } from '@/soc/router';
 
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
-import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
 import { Switch } from '@/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
@@ -80,7 +77,9 @@ import { RuleLink, RuleSheetHost } from '@/soc/components/RuleLink';
 import { Field } from '@/soc/components/Field';
 import { NumberField } from '@/soc/components/NumberField';
 import { LabeledSlider } from '@/soc/components/LabeledSlider';
-import { SegmentedControl } from '@/soc/components/SegmentedControl';
+import { FilterBar } from '@/soc/components/FilterBar';
+import { useStripDensity } from '@/soc/components/strip-density';
+import { TimeText } from '@/soc/components/TimeText';
 import { EffectiveConfigPreview } from '@/soc/components/rules/EffectiveConfigPreview';
 import { StickySaveBar } from '@/soc/components/SettingsGrid';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
@@ -120,7 +119,7 @@ type RuleState = 'attention' | 'collecting' | 'within';
 type RuleFilter = 'all' | RuleState;
 
 const RULE_FILTERS: Array<{ value: RuleFilter; label: string }> = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'All states' },
   { value: 'attention', label: 'Needs attention' },
   { value: 'collecting', label: 'Collecting' },
   { value: 'within', label: 'Within target' },
@@ -513,6 +512,7 @@ function TuningBody({ onNavigate }: TuningProps) {
   } | null>(null);
   const [ruleQuery, setRuleQuery] = React.useState('');
   const [ruleFilter, setRuleFilter] = React.useState<RuleFilter>('all');
+  const stripDensity = useStripDensity();
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(10);
 
@@ -866,9 +866,7 @@ function TuningBody({ onNavigate }: TuningProps) {
         header: 'Applied / result',
         cell: (row) => (
           <div className="space-y-1">
-            <span className="block text-xs tabular-nums text-muted-foreground">
-              {humanizeAge(row.applied_at ?? null)}
-            </span>
+            <TimeText kind="relative" value={row.applied_at ?? null} className="block text-xs text-muted-foreground" />
             {isLedgerRowActive(row) ? (
               <Badge variant="info">Active</Badge>
             ) : (
@@ -988,7 +986,7 @@ function TuningBody({ onNavigate }: TuningProps) {
             </TabsList>
 
             <TabsContent value="operations" className={TAB_BODY}>
-              <KpiStrip label="Health summary" density="compact" data-testid="tuning-health-strip">
+              <KpiStrip label="Health summary" density={stripDensity} data-testid="tuning-health-strip">
                 {kpis.map((kpi) => (
                   <KpiTile key={kpi.label} label={kpi.label} value={fmtNumber(kpi.value)} context={kpi.sub} />
                 ))}
@@ -1005,29 +1003,39 @@ function TuningBody({ onNavigate }: TuningProps) {
                 }
                 className="space-y-4"
               >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="relative min-w-0 sm:w-64">
-                      <Search
-                        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden
-                      />
-                      <Input
-                        value={ruleQuery}
-                        onChange={(event) => setRuleQuery(event.target.value)}
-                        placeholder="Search rules"
-                        aria-label="Search monitored rules"
-                        className="pl-9"
-                      />
-                    </div>
-                    <SegmentedControl
-                      aria-label="Filter rules by state"
-                      size="sm"
-                      value={ruleFilter}
-                      onValueChange={setRuleFilter}
-                      options={RULE_FILTERS}
-                      className="max-w-full overflow-x-auto"
-                    />
-                </div>
+                {/* One filter bar (Round 19 UIX 5.10, sweep 7): the search, then the state as
+                    the primary filter. */}
+                <FilterBar
+                  aria-label="Rule filters"
+                  data-testid="tuning-filter-bar"
+                  search={{ value: ruleQuery, onChange: setRuleQuery, label: 'Search rules' }}
+                  filters={[
+                    {
+                      id: 'state',
+                      label: 'State',
+                      active: ruleFilter !== 'all',
+                      control: ({ placement }) => (
+                        <Select value={ruleFilter} onValueChange={(value) => setRuleFilter(value as RuleFilter)}>
+                          <SelectTrigger aria-label="State" className={placement === 'bar' ? 'h-8 w-44' : 'h-9 w-full'}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {RULE_FILTERS.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ),
+                    },
+                  ]}
+                  activeCount={(ruleFilter !== 'all' ? 1 : 0) + (ruleQuery.trim() ? 1 : 0)}
+                  onClearAll={() => {
+                    setRuleQuery('');
+                    setRuleFilter('all');
+                  }}
+                />
 
                 {approvalChangeCount ? (
                   <section
@@ -1457,9 +1465,12 @@ function RuleList({
                     opens a gap ("analyst - confirmed", [uib] TU2). */}
                 <span className="mt-1 block text-xs text-muted-foreground">
                   <span className="tabular-nums">{fmtNumber(rule.total)}</span> analyst-confirmed cases
-                  {lastTunedByRule.get(rule.rule_id)
-                    ? ` · tuned ${humanizeAge(lastTunedByRule.get(rule.rule_id))}`
-                    : ''}
+                  {lastTunedByRule.get(rule.rule_id) ? (
+                    <>
+                      {' · tuned '}
+                      <TimeText kind="relative" value={lastTunedByRule.get(rule.rule_id)} />
+                    </>
+                  ) : null}
                 </span>
               </span>
 
@@ -2054,9 +2065,13 @@ function SchedulerHealth({ health }: { health: SchedulerHealthResponse | null })
                 </dl>
                 <p className="max-w-xs text-xs leading-relaxed text-muted-foreground md:text-right">
                   {worker.last_error ||
-                    (worker.last_attempt_at
-                      ? `Last attempted ${humanizeAge(worker.last_attempt_at)}`
-                      : 'No attempt recorded yet')}
+                    (worker.last_attempt_at ? (
+                      <>
+                        Last attempted <TimeText kind="relative" value={worker.last_attempt_at} detail />
+                      </>
+                    ) : (
+                      'No attempt recorded yet'
+                    ))}
                 </p>
               </article>
             );
