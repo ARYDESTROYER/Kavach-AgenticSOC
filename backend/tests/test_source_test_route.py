@@ -358,8 +358,8 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
 # and C15 read the mappings, the feeds and the settings. Two more expected warnings are exact
 # (Round 19 leftover L9, so the documented list cannot drift): C6, because the ECS event logs
 # feed's pattern (logs-demo-ecs-*) always covers the alerts indices the more specific Detections
-# feed reads, and C13, because user.name is set on about two thirds of the ECS event logs (64 to
-# 66% of the last 24 hours at every hour of the day, under the 80% bar; source.ip, checked
+# feed reads, and C13, because user.name is set on about two thirds of the ECS event logs (63 to
+# 66% of the last 24 hours at any hour of the week, under the 80% bar; source.ip, checked
 # before it, stays near 84%). Set membership where EVT's feeds or the corpus's day and business
 # hours may move it: C18 samples the newest events, which carry a user, a source address and a
 # host or not by the hour.
