@@ -101,6 +101,9 @@ export function windowWords(seconds: number): string {
  * severity 90", "At least 5 events in 2 minutes · source severity 50 to 75" (the source's own scale,
  * never the case's severity band). A trigger recorded before those
  * fields existed reads as its stored sentence; Evidence keeps the stored sentence in full.
+ * A case built from event records (`origin_role` `event`) reads "Every occurrence is
+ * clustered": a signal, not the rule's mode, sends event clusters to an investigation
+ * (Round 19 EVR), so it never claims an investigation the case may not have had.
  * Our own words from an enum and numbers (#9); empty when nothing was recorded.
  */
 export function detectionLead(c: Case): string {
@@ -112,7 +115,7 @@ export function detectionLead(c: Case): string {
   const windowSeconds = triggerNumber(t.window_seconds);
   const observed = triggerNumber(t.observed_count);
   let how = '';
-  if (mode === 'every') how = 'Every occurrence is investigated';
+  if (mode === 'every') how = c.origin_role === 'event' ? 'Every occurrence is clustered' : 'Every occurrence is investigated';
   else if (mode === 'threshold' && n !== null && n > 0 && windowSeconds !== null && windowSeconds > 0) {
     how = `At least ${Math.round(n).toLocaleString('en-US')} event${n === 1 ? '' : 's'} in ${windowWords(windowSeconds)}`;
   } else if (mode === 'never') how = 'Investigated on request';

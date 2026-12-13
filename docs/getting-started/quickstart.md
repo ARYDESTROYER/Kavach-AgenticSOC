@@ -108,7 +108,7 @@ activity. A badge in the header marks the workspace as a demo. Select a screensh
 open it full size.
 
 <figure markdown="span">
-[![Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart.](../assets/screenshots/hero-overview-light.webp#only-light) ](../assets/screenshots/hero-overview-light.webp)
+[![Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart.](../assets/screenshots/hero-overview-light.webp#only-light) ](../assets/screenshots/hero-overview-light.webp)
 [![Agentic SOC Cyber Defence Center dashboard in dark mode with case KPIs, a noise reduction flow and a human versus AI chart.](../assets/screenshots/hero-overview-dark.webp#only-dark) ](../assets/screenshots/hero-overview-dark.webp)
 <figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.</figcaption>
 </figure>
@@ -242,10 +242,10 @@ backend restart; environment secrets remain the durable deployment tier.
 - **Audit log** records state-changing analyst and agent actions.
 
 The screenshots below come from the demo. On **Sources**, each connected source shows
-its type, status, enabled switch, last event, and protocol.
+its type, status, enabled switch, last event, its last 24 hours and its last test.
 
 <figure markdown="span">
-[![Sources page listing six connected demo sources, all ready and enabled: Splunk, QRadar, Wazuh, syslog and Entra ID over push, and Elasticsearch (ECS logs) read by pull with a read-only key, with source counts and alert totals above.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
+[![Sources page listing six connected demo sources, all ready and enabled, each with its last event, its last 24 hours and its last test, where Elasticsearch (ECS logs) reads 6 warnings, below the figures 6 of 6 sources enabled, 434 events in 24 hours, 41 cases opened and 0 needing attention.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
 <figcaption>Sources in the demo: six connected sources, all ready.</figcaption>
 </figure>
 

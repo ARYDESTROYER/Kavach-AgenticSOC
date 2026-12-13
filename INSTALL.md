@@ -144,12 +144,12 @@ Change the ports with `BACKEND_PORT` and `WEBUI_PORT`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-overview-dark.webp">
-  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp">
+  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp">
 </picture>
 
 *The demo opens on the Cyber Defence Center with synthetic cases, the noise reduction flow and
 the Human vs AI split. The **Demo mode** badge in the header shows that triage runs in the
-isolated demo store. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.*
+isolated demo store. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.*
 
 > [!WARNING]
 > `Admin` / `Admin@123` is a demo credential. Never expose the demo on a network, never reuse

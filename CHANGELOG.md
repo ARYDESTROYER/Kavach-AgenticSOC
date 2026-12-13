@@ -106,7 +106,9 @@ History is reconstructed from `git log`.
   rows show a dashed circle and the event count, and a held row reads "Budget wait" or
   "Slot wait". A case shows "No SLA: event activity", says why it waits, and **Why is this
   waiting?** shows the decision as recorded (**At the time**) beside a reading with today's
-  settings. From an Event activity case with one rule a person can **Suppress similar**
+  settings. On a case built from event records, the Summary's Activity reads "Every
+  occurrence is clustered", never "investigated", since a signal, not the rule's mode, sends
+  it to an investigation. From an Event activity case with one rule a person can **Suppress similar**
   (a pending suppression proposal from a sample of the case's own events, read from its own
   source), **Send this rule's event clusters to an investigation** (the auto-forward
   allowlist; not offered when the case's value is a module, see the integration review
@@ -479,14 +481,19 @@ History is reconstructed from `git log`.
 
 - **Version 0.2.1, documentation line 0.2** (Rounds 17, 18 and 19). A Testing candidate for
   the first 0.2 patch, with its release page ([Agentic SOC 0.2.1](docs/releases/0.2.1.md)) and its
-  What's new notes: three updates, the newest for Round 19, the Round 18 one with three
-  highlights (investigate a value from chat, the visual case Summary and a round of interface
-  fixes) and the Round 17 one with three (runbook trials, the sign-in code step and longer
-  runbooks), with light and dark screenshots of four of the Round 17 and 18 highlights from
-  the seeded Demo. Round 18 folds into
-  the same untagged candidate: no version change. The Case Manager screenshot (README and
-  Quickstart) shows the Round 18 Summary, the Sources screenshot the six Demo sources, and
-  the Runbooks screenshot (README) counts the runbook in trial. The upgrade from 0.2.0 is
+  What's new notes: three updates, the Round 19 one with six highlights (runbook trials you
+  can start, read in six sections and move back, a page and a fuller Test connection for each
+  source, the Logs explorer, Event activity in Case Manager, source keys bound to their
+  address, and times in your zone with a steadier Console), the Round 18 one with three
+  (investigate a value from chat, the visual case Summary and a round of interface fixes) and
+  the Round 17 one with three (runbook trials, the sign-in code step and longer runbooks),
+  with light and dark screenshots of eight highlights from the seeded Demo, four of them from
+  Round 19 (16 images in all). Round 18 folds into
+  the same untagged candidate: no version change. The README and Help Center screenshots of
+  the Overview (light and dark), Case Manager, Sources, Runbooks, the Dashboards library and
+  the Audit log show the Round 19 Console: Case Manager the Round 18 Summary beside the Event
+  activity scope, Sources each source's last 24 hours and last test, and Runbooks the Trials
+  panel. The upgrade from 0.2.0 is
   additive: one new key-value namespace, `runbook_trials`, and no SQL migration, index,
   table, updater protocol, signed plan schema or frozen Compose base change. Round 19 folds
   into the same candidate too: one more key-value namespace, `source_tests`, and the
