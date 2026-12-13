@@ -1,0 +1,112 @@
+"""Round 19 TRIAL: the Demo trial data (SPEC section 6).
+
+The Demo trial's records spread over its days, its day documents carry their reading
+snapshots, the records carry the Round 19 fields, and two display-only runbooks show the
+Trial a change chooser, the Move back to trial preview and a draft's Start trial, while
+staying out of the Demo's published catalog (no Demo case is guided or matched by them,
+so the Demo pins hold).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from fastapi.testclient import TestClient
+
+from app.config import Preferences
+from app.engine import demo_runbook_trial as demo_trial
+from app.engine import runbook_trial as RT
+
+from tests.test_runbook_trial_demo import SEED, _seeded, client, demo  # noqa: F401 - fixtures
+
+RID = demo_trial.DEMO_TRIAL_RUNBOOK_ID
+
+
+def test_the_records_span_the_trials_days() -> None:
+    cases, now_ms = _seeded()
+    now = datetime.fromtimestamp(now_ms / 1000, tz=timezone.utc)
+    meta = demo_trial.demo_trial_meta(seed=SEED, now=now, content_hash="h")
+    started = now - timedelta(days=demo_trial.DEMO_TRIAL_DAYS)
+    records = demo_trial.demo_trial_records(meta, cases, seed=SEED, prefs=Preferences(), started=started, now=now)
+    again = demo_trial.demo_trial_records(meta, cases, seed=SEED, prefs=Preferences(), started=started, now=now)
+    assert [r.model_dump() for r in records] == [r.model_dump() for r in again]
+    assert len({r.day for r in records}) >= 12
+    for record in records:
+        assert meta.started_at <= record.sampled_at <= (now - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
+        assert record.entity_kind and record.live.calls == 4 and record.live.tools == {"enrich": 1, "es_query": 2}
+        if record.shadow.status == "ok":
+            assert record.shadow.tools in ({"enrich": 1, "es_query": 3}, {"es_query": 1})
+
+
+def test_the_day_documents_carry_counts_skips_and_snapshots(demo: TestClient) -> None:
+    state = demo.app.state.tlsoc
+    meta = demo.portal.call(state.runbook_trials.current, RID)
+    assert meta is not None
+    assert meta.counters.skipped.get("above_rate", 0) >= 2 and meta.counters.skipped.get("cap_trial") == 1
+    assert meta.counters.cap_days == 1 and meta.counters.spend_usd == 0.0
+    assert set(meta.counters.roles) == {"router", "investigator"} and "demo-model" in meta.counters.models
+    telemetry = demo.get(f"/api/runbooks/{RID}/trial/telemetry").json()
+    days = telemetry["days"]
+    assert len(days) >= demo_trial.DEMO_TRIAL_DAYS
+    assert sum(1 for d in days if d["recorded"]) >= 12
+    assert any(d["cap_reached"] for d in days)
+    snaps = [d for d in days if d["reading"] is not None]
+    assert snaps and snaps[-1]["reading_paired"] >= 1
+    funnel = {step["key"]: step for step in telemetry["funnel"]}
+    assert funnel["sampled"]["reasons"]["cap_trial"] == 1
+    assert funnel["matched"]["count"] == funnel["sampled"]["count"] + sum(funnel["sampled"]["reasons"].values())
+    assert telemetry["breakdowns"]["entity_kind"]
+    assert [s["step_id"] for s in telemetry["step_use"]] == ["hosts-ports", "previous-scans"]
+    assert telemetry["step_use"][0]["investigator_tool"] == "es_query"
+    assert telemetry["step_use"][1]["investigator_tool"] is None
+
+
+def test_the_display_only_runbooks_are_listed_and_never_published_to_the_catalog(demo: TestClient) -> None:
+    state = demo.app.state.tlsoc
+    rows = {r["id"]: r for r in demo.get("/api/runbooks").json()["runbooks"]}
+    assert rows[demo_trial.DEMO_TUNED_ID]["state"] == "published"
+    assert rows[demo_trial.DEMO_SENDER_ID]["draft_version"] == 2
+    published = demo.portal.call(state.runbook_library_view.published_catalog)
+    ids = {p.runbook.id for p in published}
+    assert demo_trial.DEMO_TUNED_ID not in ids and demo_trial.DEMO_SENDER_ID not in ids
+    tuned = demo.get(f"/api/runbooks/{demo_trial.DEMO_TUNED_ID}").json()
+    assert tuned["return_to_trial"]["eligible"] is True
+    assert [v["version"] for v in tuned["versions"]] == [2, 1]
+    sender = demo.get(f"/api/runbooks/{demo_trial.DEMO_SENDER_ID}").json()
+    assert sender["trial_eligibility"]["eligible"] is True
+    preview = demo.get(f"/api/runbooks/{demo_trial.DEMO_TUNED_ID}/trial/preview",
+                       params={"mode": "return"}).json()
+    assert preview["version"] == 3 and preview["live_version"] == 2
+    options = {o["meanwhile"]: o for o in preview["meanwhile_options"]}
+    assert options["previous"]["available"] is True and options["previous"]["version"] == 1
+    assert options["none"]["available"] is True
+    performance = demo.get(f"/api/runbooks/{demo_trial.DEMO_TUNED_ID}/performance").json()
+    assert performance["runs"]["started"] == 0
+    # A write is still refused in Demo Mode.
+    response = demo.post(f"/api/runbooks/{demo_trial.DEMO_TUNED_ID}/return-to-trial", json={
+        "expected_revision": tuned["revision"], "version": 2, "content_hash": tuned["live"]["content_hash"],
+        "reason": "why"})
+    assert response.status_code == 409 and response.json()["detail"]["code"] == "runbook_demo_readonly"
+
+
+def test_the_draft_of_the_sender_checks_copy_is_eligible() -> None:
+    now = datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc)
+    record = demo_trial.demo_display_runbooks(now)[demo_trial.DEMO_SENDER_ID]
+    draft = record.runbook.draft
+    assert draft is not None and draft.version == 2
+    eligibility = RT.trial_eligibility(draft.definition, runbook_id=demo_trial.DEMO_SENDER_ID, version=2,
+                                       origin="operator", prefs=Preferences(), state="draft")
+    assert eligibility.eligible, eligibility.message
+
+
+def test_the_trial_helpers_never_change_the_seeded_cases() -> None:
+    """The Demo trial helpers read the seeded cases (``demo_generator`` output); they
+    never change them, so the existing Demo pins hold."""
+    cases, now_ms = _seeded()
+    before = [c.model_dump() for c in cases]
+    now = datetime.fromtimestamp(now_ms / 1000, tz=timezone.utc)
+    meta = demo_trial.demo_trial_meta(seed=SEED, now=now, content_hash="h")
+    records = demo_trial.demo_trial_records(meta, cases, seed=SEED, prefs=Preferences(),
+                                            started=now - timedelta(days=demo_trial.DEMO_TRIAL_DAYS), now=now)
+    demo_trial.demo_trial_days(meta, records, now=now, zone="UTC")
+    assert [c.model_dump() for c in cases] == before

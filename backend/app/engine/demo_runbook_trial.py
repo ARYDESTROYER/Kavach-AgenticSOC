@@ -18,6 +18,23 @@ trial can never be started there. To show the feature, a Demo enable builds:
   deterministically from the case, at no cost (the Demo model is $0). People's labels
   are read from the seeded cases when the figures are computed, as for a real trial.
 
+Round 19 adds, for the telemetry and the Move back to trial path (SPEC section 6):
+
+* the records spread over the trial's days (each record's day from its place in the
+  population, its time of day from its rank), with the Round 19 record fields (severity,
+  source, entity kind, calls, tokens and tool kinds per arm) and the trial's spend by
+  model and role and its Lookup dry run by step;
+* one day document per day of the trial (matched, sampled, separate investigations,
+  benign shortcuts, a few skips and one day the trial's cap was reached) with that
+  day's reading snapshot, computed over the records up to that day with today's seeded
+  labels;
+* two display-only operator runbooks (:func:`demo_display_runbooks`), held in the Demo
+  view only and left out of its published catalog, so neither guides nor matches a Demo
+  case and no Demo pin changes: ``brute-force-tuned`` (two published versions, for the
+  Trial a change chooser and the Move back to trial dialog) and
+  ``phishing-sender-checks`` (a published version and an eligible draft, for the draft's
+  Start trial dialog).
+
 Real trials are never touched: the real store, the real library and the real trial
 service are not read or written here, and the real service pauses while Demo Mode is
 on. ``decide()`` is reached only read-only, through ``replay.scoring.offline_decision``
@@ -34,6 +51,7 @@ from typing import Any, Iterable, Mapping
 from ..models import (
     RunbookRef,
     RunbookTrialCounters,
+    RunbookTrialSpendCell,
     RunbookTrialIncumbent,
     RunbookTrialLiveArm,
     RunbookTrialLookupCounts,
@@ -71,6 +89,22 @@ DEMO_TRIAL_MAX_CASES_PER_DAY = 60
 #: How many of the seeded cases the router would have closed on its benign shortcut
 #: (a pair the runbook cannot change: shown apart, at no cost).
 DEMO_IDENTICAL = 4
+#: Round 19: the hours of the day (UTC) the Demo records are spread over, the day of the
+#: trial its daily cap was reached on (day 9), and the skips seeded every third day.
+DEMO_DAY_HOURS = (8, 20)
+DEMO_CAP_DAY = 8
+DEMO_ABOVE_RATE_EVERY = 3
+DEMO_ABOVE_RATE_SKIPS = 2
+DEMO_MODEL = "demo-model"
+#: Round 19: the two display-only operator runbooks (never in the Demo's published
+#: catalog, so they never guide or match a Demo case).
+DEMO_TUNED_ID = "brute-force-tuned"
+DEMO_TUNED_BASE_ID = "brute-force-password-spray"
+DEMO_TUNED_TITLE = "Brute force with lockout checks"
+DEMO_SENDER_ID = "phishing-sender-checks"
+DEMO_SENDER_BASE_ID = "phishing-suspicious-email"
+DEMO_SENDER_TITLE = "Phishing with sender checks"
+DEMO_DISPLAY_ONLY: frozenset[str] = frozenset({DEMO_TUNED_ID, DEMO_SENDER_ID})
 
 
 def _iso(moment: datetime) -> str:
@@ -159,9 +193,13 @@ class DemoRunbookLibraryView:
     add the Demo runbooks; every other attribute is the real library's (its writes
     refuse in Demo Mode, ``409 runbook_demo_readonly``)."""
 
-    def __init__(self, real: Any, extra: Mapping[str, Any]) -> None:
+    def __init__(self, real: Any, extra: Mapping[str, Any],
+                 display_only: frozenset[str] = DEMO_DISPLAY_ONLY) -> None:
         self._real = real
         self._extra = dict(extra)
+        #: Round 19: Demo runbooks shown in the library only, never in the published
+        #: catalog (they guide and match no Demo case).
+        self._display_only = frozenset(display_only)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._real, name)
@@ -210,7 +248,7 @@ class DemoRunbookLibraryView:
         published = tuple(p for p in await self._real.published_catalog() if p.runbook.id not in self._extra)
         extra = tuple(
             PublishedRunbook(runbook=r.runbook, live=r.runbook.live, revision=r.revision)
-            for r in self._extra.values() if r.runbook.live is not None
+            for rid, r in self._extra.items() if r.runbook.live is not None and rid not in self._display_only
         )
         return published + extra
 
@@ -249,6 +287,37 @@ def _seconds(seed: int, salt: str, case_id: str, low: int, high: int) -> float:
     return float(low + int(_rank(seed, salt, case_id)[:6], 16) % span)
 
 
+def _sampled_moment(index: int, total: int, *, seed: int, case_id: str, started: datetime,
+                    now: datetime) -> datetime:
+    """Round 19: record ``index`` of ``total`` is spread over the trial's days (its day
+    from its place in the population, ``floor(index * DEMO_TRIAL_DAYS / total)`` days
+    after the start day), at a time of day from its rank between 08:00 and 20:00 UTC,
+    at most one minute before ``now``."""
+    start_day = started.astimezone(timezone.utc).date()
+    offset = (index * DEMO_TRIAL_DAYS) // max(1, total)
+    low, high = DEMO_DAY_HOURS
+    minutes = int(_rank(seed, "t", case_id)[:6], 16) % ((high - low) * 60)
+    moment = datetime(start_day.year, start_day.month, start_day.day, tzinfo=timezone.utc) + timedelta(
+        days=offset, hours=low, minutes=minutes)
+    return max(started, min(moment, now - timedelta(minutes=1)))
+
+
+def _severity(case: Any, prefs: Any) -> str | None:
+    try:
+        from .priority import band_of_case
+
+        band = band_of_case(case, prefs)
+    except Exception:  # noqa: BLE001 - an attribute, never an answer
+        band = getattr(case, "severity_band", None)
+    return str(band)[:16] if band else None
+
+
+def _entity_kind(case: Any) -> str | None:
+    entity = getattr(case, "entity", None)
+    kind = getattr(getattr(entity, "type", None), "value", getattr(entity, "type", None))
+    return str(kind)[:32] if kind else None
+
+
 def demo_trial_records(
     trial: RunbookTrialMeta,
     cases: Iterable[Any],
@@ -256,6 +325,7 @@ def demo_trial_records(
     seed: int,
     prefs: Any,
     started: datetime,
+    now: datetime | None = None,
 ) -> list[RunbookTrialRecord]:
     """One record per case of the Demo trial's population (pure and deterministic for a
     seed). The normal arm is the case as it stands; the trial arm is illustrative:
@@ -272,11 +342,17 @@ def demo_trial_records(
     * every other case the same call, with this version's guidance read.
     """
     from .analyst_outcomes import analyst_confirmed_outcome
+    from .auto_close_review import operator_day, operator_zone
     from .precedent import case_rule_identity
     from .runbook_trial import trial_score
     from .runbook_trial_shadow import live_action
 
-    population = demo_trial_population(cases, started=started)
+    now = now or (started + timedelta(days=DEMO_TRIAL_DAYS))
+    zone = operator_zone(prefs)
+    population = sorted(
+        demo_trial_population(cases, started=started),
+        key=lambda c: (str(getattr(c, "created_at", "")), _rank(seed, "order", str(c.case_id))),
+    )
     closes = [c for c in population if live_action(c) == "close"]
     ordered = sorted(closes, key=lambda c: _rank(seed, "pick", c.case_id))
     labelled_fp = [c for c in ordered if analyst_confirmed_outcome(c)[0] == "false_positive"]
@@ -290,10 +366,10 @@ def demo_trial_records(
     review_pick = newest[0].case_id if newest else None
 
     records: list[RunbookTrialRecord] = []
-    for case in population:
+    total = len(population)
+    for index, case in enumerate(population):
         case_id = str(case.case_id)
-        created = _parse(getattr(case, "created_at", None)) or started
-        sampled = created + timedelta(minutes=3)
+        sampled = _sampled_moment(index, total, seed=seed, case_id=case_id, started=started, now=now)
         action = live_action(case)
         verdict = _verdict(case)
         confidence = float(getattr(case, "confidence", 0.0) or 0.0)
@@ -307,6 +383,9 @@ def demo_trial_records(
             seconds=live_seconds,
             runbook_consulted=case_id not in identical,
             consultation_path="router_benign_shortcut" if case_id in identical else "investigator",
+            # Round 19: the live run's calls, tokens and tool kinds (illustrative).
+            calls=4, tokens=7_200 + int(_rank(seed, "tok", case_id)[:4], 16) % 2_601,
+            tools={"enrich": 1, "es_query": 2},
         )
         # The Demo model is $0, so the separate investigations of the Demo cost nothing
         # (the normal arm keeps each seeded case's own simulated cost).
@@ -341,13 +420,22 @@ def demo_trial_records(
             shadow = _shadow(verdict or "FALSE_POSITIVE", min(0.99, confidence + 0.02), risk, prefs,
                              cost=shadow_cost, seconds=shadow_seconds,
                              shadow_id=f"case-{_rank(seed, 'sh', case_id)[:12]}")
+        if shadow.status == "ok":
+            # One rank-chosen fifth of the separate investigations ran one query only.
+            fifth = int(_rank(seed, "tools", case_id)[:4], 16) % 5 == 0
+            shadow = shadow.model_copy(update={
+                "tools": {"es_query": 1} if fifth else {"enrich": 1, "es_query": 3},
+            })
         records.append(RunbookTrialRecord(
             record_id=f"rbt-{_rank(seed, 'rec', case_id)[:16]}",
             trial_id=trial.trial_id, case_id=case_id,
-            case_number=str(getattr(case, "case_number", "") or ""),
-            sampled_at=_iso(sampled), day=sampled.date().isoformat(), rate=1.0,
+            case_number=str(getattr(case, "case_number", "") or "")[:48],
+            sampled_at=_iso(sampled), day=operator_day(sampled, zone), rate=1.0,
             score=trial_score(trial.trial_id, case_id),
             rule=str(case_rule_identity(case) or "")[:256], tier=3,
+            severity=_severity(case, prefs),
+            source_id=str(getattr(case, "source_id", None) or "")[:64] or None,
+            entity_kind=_entity_kind(case),
             incumbent=RunbookTrialIncumbent(
                 runbook_id=str(getattr(case, "runbook_id", None) or DEMO_TRIAL_BASE_ID),
                 version=getattr(case, "runbook_version", None) or 1, status="matched",
@@ -380,6 +468,167 @@ def _shadow(verdict: str, confidence: float, risk: float, prefs: Any, *, cost: f
         cost_usd=cost, calls=4, tokens=7_800, seconds=seconds, runbook_consulted=True,
         consultation_path="investigator", retrieval_observation_status="measured",
     )
+
+
+def _day_end(day: str, now: datetime) -> datetime:
+    """The end of an operator day (as a UTC instant, never after ``now``)."""
+    try:
+        moment = datetime.fromisoformat(f"{day}T23:59:00+00:00")
+    except ValueError:
+        return now
+    return min(moment, now)
+
+
+def demo_trial_days(trial: RunbookTrialMeta, records: list[RunbookTrialRecord], *, now: datetime,
+                    zone: str) -> dict[str, dict[str, Any]]:
+    """Round 19: the Demo trial's day documents (pure): for every operator day from the
+    trial's first to today, its matched, sampled, separate investigation and benign
+    shortcut counts from that day's records, two ``above_rate`` skips every third day,
+    and one ``cap_trial`` skip with ``cap_reached`` on day 9 (the snapshot is added by
+    the seed)."""
+    from .auto_close_review import operator_day
+
+    started = _parse(trial.started_at) or now
+    first = datetime.fromisoformat(operator_day(started, zone)).date()
+    last = datetime.fromisoformat(operator_day(now, zone)).date()
+    out: dict[str, dict[str, Any]] = {}
+    index = 0
+    day = first
+    while day <= last:
+        key = day.isoformat()
+        members = [r for r in records if r.day == key]
+        identical = sum(1 for r in members if r.shadow.status == "identical")
+        skipped: dict[str, int] = {}
+        if index % DEMO_ABOVE_RATE_EVERY == DEMO_ABOVE_RATE_EVERY - 1:
+            skipped["above_rate"] = DEMO_ABOVE_RATE_SKIPS
+        if index == DEMO_CAP_DAY:
+            skipped["cap_trial"] = 1
+        out[key] = {
+            "population": len(members) + sum(skipped.values()), "sampled": len(members),
+            "shadows": len(members) - identical, "identical": identical, "skipped": skipped,
+            "cap_reached": index == DEMO_CAP_DAY,
+        }
+        index += 1
+        day += timedelta(days=1)
+    return out
+
+
+def demo_trial_spend(records: list[RunbookTrialRecord], definition: Any) -> dict[str, Any]:
+    """Round 19: the Demo trial's spend counters (the Demo model costs nothing): calls
+    and tokens by model and by role, and the Lookup dry run by step (each record's
+    first Lookup step returned data, its second was empty)."""
+    shadows = [r for r in records if r.shadow.status not in ("identical", "pending")]
+    calls = sum(int(r.shadow.calls) for r in shadows)
+    tokens = sum(int(r.shadow.tokens) for r in shadows)
+    router_calls = len(shadows)
+    router_tokens = 1_200 * router_calls
+    steps = [str(getattr(s, "id", "") or "") for s in (getattr(definition, "steps", None) or [])
+             if getattr(s, "kind", "") == "lookup"][:12]
+    lookup_steps: dict[str, dict[str, int]] = {
+        step: {"ok": 0, "empty": 0, "partial": 0, "error": 0, "not_applicable": 0} for step in steps
+    }
+    for record in records:
+        if record.lookups is None or not steps:
+            continue
+        lookup_steps[steps[0]]["ok"] += 1
+        if len(steps) > 1:
+            lookup_steps[steps[1]]["empty"] += 1
+    return {
+        "spend_usd": 0.0,
+        "models": {DEMO_MODEL: RunbookTrialSpendCell(calls=calls, tokens=tokens, cost_usd=0.0)},
+        "roles": {
+            "router": RunbookTrialSpendCell(calls=router_calls, tokens=router_tokens, cost_usd=0.0),
+            "investigator": RunbookTrialSpendCell(calls=max(0, calls - router_calls),
+                                                  tokens=max(0, tokens - router_tokens), cost_usd=0.0),
+        },
+        "lookup_steps": {k: v for k, v in lookup_steps.items() if any(v.values())},
+    }
+
+
+def _copy_definition(base_id: str, runbook_id: str, title: str, *, extra_step: Any) -> Any:
+    from .runbook_model import builtin_runbook
+
+    base = builtin_runbook(base_id)
+    if base is None:  # pragma: no cover - the built-ins ship with the package
+        raise LookupError(base_id)
+    defn = base.definition.model_copy(deep=True)
+    steps = list(defn.steps)
+    if extra_step is not None:
+        steps.insert(1, extra_step)
+    return defn.model_copy(update={"id": runbook_id, "title": title, "steps": steps,
+                                   "owner": "SOC detection engineering"})
+
+
+def demo_display_runbooks(now: datetime) -> dict[str, Any]:
+    """Round 19: the two display-only Demo operator runbooks (``StoredRunbookRecord``),
+    held in memory on the Demo stack and left out of its published catalog:
+
+    * ``brute-force-tuned``: version 1 published 40 days before Demo start by
+      :data:`DEMO_TRIAL_AUTHOR` and superseded by version 2, published 12 days before by
+      :data:`DEMO_TRIAL_STARTER`; no draft (the Trial a change chooser and the Move back
+      to trial dialog);
+    * ``phishing-sender-checks``: version 1 published 20 days before by
+      :data:`DEMO_TRIAL_AUTHOR` and a draft version 2 by :data:`DEMO_TRIAL_STARTER` with
+      one more step, eligible for a trial (the draft's Start trial dialog)."""
+    from ..models import RunbookStep
+    from ..stores.runbook_library import StoredRunbook, StoredRunbookRecord
+    from .runbook_catalog import new_version, with_editors
+
+    lockout = RunbookStep(
+        id="lockout-state", phase="triage", kind="check", title="Check the lockout state",
+        instructions="Check whether the targeted accounts are locked out, and since when.",
+        benign_if="No account was locked out and no attempt succeeded.",
+    )
+    tuned_v1_defn = _copy_definition(DEMO_TUNED_BASE_ID, DEMO_TUNED_ID, DEMO_TUNED_TITLE, extra_step=None)
+    tuned_v2_defn = _copy_definition(DEMO_TUNED_BASE_ID, DEMO_TUNED_ID, DEMO_TUNED_TITLE, extra_step=lockout)
+    v1_at = _iso(now - timedelta(days=40))
+    v2_at = _iso(now - timedelta(days=12))
+    tuned_v1 = new_version(tuned_v1_defn, number=1, state="superseded", author=DEMO_TRIAL_AUTHOR, now=v1_at)
+    tuned_v1 = tuned_v1.model_copy(update={"published_by": DEMO_TRIAL_AUTHOR, "published_at": v1_at,
+                                           "superseded_at": v2_at})
+    tuned_v2 = new_version(tuned_v2_defn, number=2, state="published", author=DEMO_TRIAL_STARTER, now=v2_at)
+    tuned_v2 = tuned_v2.model_copy(update={"published_by": DEMO_TRIAL_STARTER, "published_at": v2_at})
+    tuned = StoredRunbook(
+        id=DEMO_TUNED_ID, origin="operator", versions=[tuned_v1, tuned_v2],
+        derived_from=RunbookRef(id=DEMO_TUNED_BASE_ID, version=1),
+        last_reviewed_at=v2_at, last_reviewed_by=DEMO_TRIAL_STARTER,
+        created_at=v1_at, created_by=DEMO_TRIAL_AUTHOR, updated_at=v2_at, updated_by=DEMO_TRIAL_STARTER,
+    )
+    tuned = with_editors(with_editors(tuned, 1, [DEMO_TRIAL_AUTHOR]), 2, [DEMO_TRIAL_STARTER])
+    sender_step = RunbookStep(
+        id="sender-domain-age", phase="triage", kind="check", title="Check the sender domain's age",
+        instructions="Check when the sender's domain was registered; a domain under 30 days old is a warning sign.",
+    )
+    sender_v1_defn = _copy_definition(DEMO_SENDER_BASE_ID, DEMO_SENDER_ID, DEMO_SENDER_TITLE, extra_step=None)
+    sender_v2_defn = _copy_definition(DEMO_SENDER_BASE_ID, DEMO_SENDER_ID, DEMO_SENDER_TITLE,
+                                      extra_step=sender_step)
+    s1_at = _iso(now - timedelta(days=20))
+    draft_at = _iso(now - timedelta(days=2))
+    sender_v1 = new_version(sender_v1_defn, number=1, state="published", author=DEMO_TRIAL_AUTHOR, now=s1_at)
+    sender_v1 = sender_v1.model_copy(update={"published_by": DEMO_TRIAL_AUTHOR, "published_at": s1_at})
+    sender_v2 = new_version(sender_v2_defn, number=2, state="draft", author=DEMO_TRIAL_STARTER, now=draft_at)
+    sender = StoredRunbook(
+        id=DEMO_SENDER_ID, origin="operator", versions=[sender_v1, sender_v2],
+        derived_from=RunbookRef(id=DEMO_SENDER_BASE_ID, version=1),
+        last_reviewed_at=s1_at, last_reviewed_by=DEMO_TRIAL_AUTHOR,
+        created_at=s1_at, created_by=DEMO_TRIAL_AUTHOR, updated_at=draft_at, updated_by=DEMO_TRIAL_STARTER,
+    )
+    sender = with_editors(with_editors(sender, 1, [DEMO_TRIAL_AUTHOR]), 2, [DEMO_TRIAL_STARTER])
+    return {
+        DEMO_TUNED_ID: StoredRunbookRecord(runbook=tuned, revision=1),
+        DEMO_SENDER_ID: StoredRunbookRecord(runbook=sender, revision=1),
+    }
+
+
+def demo_runbooks(now: datetime) -> dict[str, Any]:
+    """Every Demo-only runbook the Demo stack holds in memory (Round 19): the runbook in
+    trial and the two display-only ones."""
+    from ..stores.runbook_library import StoredRunbookRecord
+
+    return {
+        DEMO_TRIAL_RUNBOOK_ID: StoredRunbookRecord(runbook=demo_trial_runbook(now), revision=1),
+        **demo_display_runbooks(now),
+    }
 
 
 def demo_trial_meta(*, seed: int, now: datetime, content_hash: str) -> RunbookTrialMeta:
@@ -418,7 +667,7 @@ async def seed_demo_runbook_trial(
         started = _parse(meta.started_at) or now
         cases = list(cases)
         by_id = {str(c.case_id): c for c in cases}
-        records = demo_trial_records(meta, cases, seed=seed, prefs=prefs, started=started)
+        records = demo_trial_records(meta, cases, seed=seed, prefs=prefs, started=started, now=now)
         if review is not None:
             for index, item in enumerate(records):
                 if (item.shadow.status == "ok" and item.live.action == "close"
@@ -438,20 +687,46 @@ async def seed_demo_runbook_trial(
         for item in stored:
             if item.excluded and item.exclusion_reason:
                 excluded[item.exclusion_reason] = excluded.get(item.exclusion_reason, 0) + 1
-        counters = RunbookTrialCounters(population=len(records), sampled=len(records), recorded=len(stored),
-                                        identical=len(identical), excluded=excluded)
         # The reading as the Trial view computes it, stored on the trial so the library row
         # and the governance strip show it before anyone opens the view.
         from . import runbook_trial_stats as stats
+        from .auto_close_review import operator_zone
 
         labels = {
             item.case_id: stats.label_from_case(by_id[item.case_id], review="pending" if item.review_id else None)
             for item in stored if item.case_id in by_id
         }
+        days = demo_trial_days(meta, records, now=now, zone=operator_zone(prefs))
+        skips: dict[str, int] = {}
+        for entry in days.values():
+            for reason, count in entry["skipped"].items():
+                skips[reason] = skips.get(reason, 0) + int(count)
+        counters = RunbookTrialCounters(
+            population=len(records) + sum(skips.values()), sampled=len(records), recorded=len(stored),
+            identical=len(identical), excluded=excluded, skipped=skips,
+            cap_days=sum(1 for entry in days.values() if entry.get("cap_reached")),
+            **demo_trial_spend(stored, version.definition),
+        )
         seeded = meta.model_copy(update={"counters": counters})
+        # Each day's reading snapshot, over the records up to that day (today's labels).
+        for day, entry in sorted(days.items()):
+            upto = [item for item in stored if item.day <= day]
+            snap_figures = stats.figures(seeded, upto, labels, now=_day_end(day, now), include_cost=False)
+            entry["snap"] = {
+                "at": _iso(_day_end(day, now)), "paired": int(snap_figures.disagreements.paired),
+                "b": int(snap_figures.test.b), "c": int(snap_figures.test.c),
+                "reading": snap_figures.reading.reading,
+            }
+
+            def change(doc: Any, entry: dict[str, Any] = entry) -> Any:
+                doc.trials[meta.trial_id] = dict(entry)
+                doc.shadows = int(doc.shadows) + int(entry["shadows"])
+                return doc
+
+            await store.update_day(day, change)
         figures = stats.figures(seeded, stored, labels, now=now, include_cost=False)
         update = {"counters": counters, "last_reading": figures.reading.reading,
-                  "last_paired": int(figures.disagreements.paired)}
+                  "last_paired": int(figures.disagreements.paired), "reading_at": _iso(now)}
         await store.update_current(meta.runbook_id, meta.trial_id,
                                    lambda current: current.model_copy(update=update))
         return len(stored)
@@ -461,8 +736,9 @@ async def seed_demo_runbook_trial(
 
 
 __all__ = [
-    "DEMO_IDENTICAL", "DEMO_TRIAL_AUTHOR", "DEMO_TRIAL_BASE_ID", "DEMO_TRIAL_DAYS",
-    "DEMO_TRIAL_RUNBOOK_ID", "DEMO_TRIAL_STARTER", "DEMO_TRIAL_TITLE", "DemoRunbookLibraryView",
+    "DEMO_DISPLAY_ONLY", "DEMO_IDENTICAL", "DEMO_SENDER_ID", "DEMO_TRIAL_AUTHOR", "DEMO_TRIAL_BASE_ID",
+    "DEMO_TRIAL_DAYS", "DEMO_TRIAL_RUNBOOK_ID", "DEMO_TRIAL_STARTER", "DEMO_TRIAL_TITLE", "DEMO_TUNED_ID",
+    "DemoRunbookLibraryView", "demo_display_runbooks", "demo_runbooks", "demo_trial_days", "demo_trial_spend",
     "demo_trial_definition", "demo_trial_meta", "demo_trial_population", "demo_trial_records",
     "demo_trial_rules", "demo_trial_runbook", "seed_demo_runbook_trial",
 ]
