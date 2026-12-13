@@ -823,12 +823,13 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   action).
 - ☐ **Events routing** (EVR): an estimate in the events share so runs in progress cannot
   overshoot it (S); batched baseline writes (S); per-feed routing overrides (M); a compact row
-  projection for the case list (S); chat's open case search and status-group breakdown, the
-  **Top detection rules** table's **Open now** and the rule sheet's **Still open** leaving
-  open Event activity out, as the other open figures do (S); the module decision carried on
-  the case (rule provenance), so a feed's own rule field is seen (S). The Overview **Open
-  cases** number without Event activity is done (the integration review), and so are chat's
-  `case_stats` open figures and the dashboards' open case breakdown charts (its leftovers).
+  projection for the case list (S); chat's status-group breakdown, the **Top detection
+  rules** table's **Open now** and the rule sheet's **Still open** leaving open Event activity
+  out, as the other open figures do (S); the module decision carried on the case (rule
+  provenance), so a feed's own rule field is seen (S). The Overview **Open cases** number
+  without Event activity is done (the integration review), and so are chat's `case_stats`
+  open figures, chat's open case search (its rows and figures) and the dashboards' open case
+  breakdown charts (its leftovers).
   Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
 - ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); rows with less
   markup if the 2,000-row scroll check fails on a quiet machine (S); a windowed phone list

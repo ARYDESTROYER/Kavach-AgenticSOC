@@ -1142,6 +1142,7 @@ def test_state_stays_bounded() -> None:
 # --------------------------------------------------------------------------- #
 # Failure isolation, object scope, case chips, thread line
 # --------------------------------------------------------------------------- #
+@pytest.mark.real_starter_budgets
 async def test_a_family_that_raises_or_sleeps_is_skipped(app_state, as_alice, established, monkeypatch, caplog) -> None:
     now = datetime.now(UTC)
 
@@ -1329,6 +1330,7 @@ async def test_a_context_failure_still_answers_with_the_static_set(app_state, mo
 # --------------------------------------------------------------------------- #
 # Review A-1 / A-2 regressions
 # --------------------------------------------------------------------------- #
+@pytest.mark.real_starter_budgets
 async def test_a_slow_population_read_does_not_drop_the_population_families(
         app_state, as_alice, monkeypatch) -> None:
     # The shared read is not part of a family's own 0.8 s (§3.13 "after the shared
@@ -1354,6 +1356,7 @@ async def test_a_slow_population_read_does_not_drop_the_population_families(
     assert status.degraded is False
 
 
+@pytest.mark.real_starter_budgets
 async def test_a_population_read_past_the_build_bound_skips_only_its_families(
         app_state, as_alice, established, monkeypatch) -> None:
     now = datetime.now(UTC)
