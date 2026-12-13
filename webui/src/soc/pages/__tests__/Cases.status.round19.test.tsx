@@ -177,6 +177,22 @@ describe('Cases loading geometry (Round 19)', () => {
     expect(screen.getByTestId('cases-count-total')).toHaveTextContent('3 cases · all time');
   });
 
+  it('holds the filter band and, in Demo mode, the Demo line in place before the first page', async () => {
+    // Mounted only once the rows arrived, the two pushed the table 70px down (CLS, P0 (g)).
+    demoState.active = true;
+    let release: (value: unknown) => void = () => undefined;
+    listCasesMock.mockImplementation(() => new Promise((resolve) => (release = resolve)));
+    renderCases();
+    await waitFor(() => expect(screen.getByTestId('cases-demo-notice')).toBeInTheDocument());
+    expect(screen.getByTestId('cases-filter-band')).toBeInTheDocument();
+    await act(async () => {
+      release({ cases: CASES.map((c) => ({ ...c, case_id: `demo-${c.case_id}`, tags: ['demo'] })), total: CASES.length });
+    });
+    await screen.findByText('Brute force on vpn');
+    expect(screen.getByTestId('cases-demo-notice')).toBeInTheDocument();
+    expect(screen.getByTestId('cases-filter-band')).toBeInTheDocument();
+  });
+
   it('reads the dash in every tile beside the error on a failed first load', async () => {
     listCasesMock.mockRejectedValue(new Error('down'));
     renderCases();

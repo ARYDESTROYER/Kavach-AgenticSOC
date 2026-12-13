@@ -1656,8 +1656,9 @@ export default function Cases({
       ? `${total.toLocaleString()} ${caseNoun(total)}${ruleScope}`
       : undefined;
   const narrowed = filteredSorted.length !== cases.length;
-  const demoRows = cases.some(isDemoCase);
-  const pageEmpty = (loading || Boolean(error)) && cases.length === 0;
+  // The Demo line and the filter band hold their places through a first load (Round 19
+  // UIX P0 (g)): mounted only once the rows arrived, they pushed the table 70px down.
+  const demoRows = cases.some(isDemoCase) || (firstLoad && demoActive);
   // The strip keeps its place through a first load (loading numerals) and a failed one
   // (each tile reads the dash beside the error), so nothing moves when the data lands.
   const stripState: 'loading' | 'failed' | 'ready' = firstLoad
@@ -2121,24 +2122,22 @@ export default function Cases({
               These cases are synthetic, not from a real environment.
             </DemoNotice>
           ) : null}
-          {pageEmpty ? null : (
-            <FilterBar
-              aria-label="Case filters"
-              data-testid="cases-filter-band"
-              className="px-4 pb-3 xl:px-5 3xl:px-6"
-              search={{
-                value: filters.search,
-                onChange: (value) => setFilter('search', value),
-                label: 'Search cases',
-                placeholder: 'Search by ID, title, entity, rule or tag',
-                compactPlaceholder: 'Search cases',
-              }}
-              filters={filterControls}
-              chips={filterChips}
-              activeCount={filterChips.length}
-              onClearAll={clearAll}
-            />
-          )}
+          <FilterBar
+            aria-label="Case filters"
+            data-testid="cases-filter-band"
+            className="px-4 pb-3 xl:px-5 3xl:px-6"
+            search={{
+              value: filters.search,
+              onChange: (value) => setFilter('search', value),
+              label: 'Search cases',
+              placeholder: 'Search by ID, title, entity, rule or tag',
+              compactPlaceholder: 'Search cases',
+            }}
+            filters={filterControls}
+            chips={filterChips}
+            activeCount={filterChips.length}
+            onClearAll={clearAll}
+          />
           {isMobile ? (
             <CasePhoneList
               rows={phoneRows}

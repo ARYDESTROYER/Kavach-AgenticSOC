@@ -341,6 +341,349 @@ Measured 2026-12-13T04:16:46.083Z (before), 1x CPU, 3 runs, scale column (2,000 
 | scale | routeReady | 5: audit, cases, investigate, overview, standup |
 | scale | tbt | 3: audit, cases, overview |
 
-## After
+## After (UIX P0)
 
-Filled in by UIX P0 (g).
+The same recipe on `r19/uix` after P0 (a) to (g) (commits `a0f23542` to `2425d38c`, plus the Cases fix made in
+(g)), built stamped (entry chunk 314,907 B, 3,196 B under the base). The whole Demo column was measured from
+05:05Z (load average 5.4 falling to 2.4) and the scale column from 05:17Z (2.4 to 2.2); after the Cases fix below,
+Cases and Audit were measured again from 05:26Z (load 3.3 to 3.0, with the Audit custom range overlays the script
+now opens) and merged with `--report`, so their rows come from the second run. 1x CPU, 3 runs, both themes.
+
+What changed, against the before tables:
+
+- **Route header and route ready.** The route transition enters only (no exit animation and no
+  `AnimatePresence` wait), so a route's header shows in 37 to 160 ms (before: 244 to 480 ms) on every page but
+  Overview's light run (315 ms, its own heavy first render).
+- **Cases.** CLS 0.065 to 0.000: the strip, the filter band and (in Demo mode) the Demo line hold their places
+  through the first load. A probe of the layout shifts showed the band and the Demo line, mounted only once the
+  rows arrived, pushing the table 70 px down (0.0241). Cold ready 545 to 376 ms (light).
+- **axe.** 0 violations on every page and every measured overlay, both themes (before: Auto-tuning
+  `target-size`, 10 nodes; now `RuleLink target="block"`).
+- **Reduced motion.** No transform changes between frames and no CSS transform animations on any surface.
+
+### Demo column
+
+#### light
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 1020 | 315 | 416 | 0.000 | 277 | 299 |  | loader 3 |
+| dashboards | UIX | 556 | 46 | 55 | 0.018 | 86 | 36 |  | busy 3 |
+| standup | UIX | 473 | 63 | 177 | 0.000 | 65 | 17 |  | loader 3 |
+| cases | UIX | 376 | 115 | 184 | 0.000 | 94 | 44 | 112 | loader 3 |
+| case_manager | EVR | 570 | 123 | 535 | 0.040 | 132 | 145 | 136 | loader 3 |
+| campaigns | UIX | 388 | 56 | 63 | 0.000 | 68 | 18 |  | loader 3 |
+| logs | EVT | 542 | 160 | 181 | 0.015 | 181 | 150 | 48 | loader 3 |
+| chat | backlog | 397 | 91 | 128 | 0.103 | 0 | 0 |  | loader 3 |
+| investigate | UIX | 375 | 47 | 50 | 0.000 | 0 | 0 |  | loader 3 |
+| reports | backlog | 228 | 41 | 48 | 0.000 | 0 | 0 |  | loader 3 |
+| approvals | UIX | 261 | 47 | 50 | 0.000 | 0 | 0 |  | loader 3 |
+| knowledge | UIX | 435 | 103 | 151 | 0.000 | 140 | 104 |  | loader 3 |
+| runbooks | TRIAL | 337 | 67 | 112 | 0.054 | 0 | 0 |  | loader 1, busy 2 |
+| memory | UIX | 265 | 41 | 46 | 0.000 | 0 | 0 |  | loader 3 |
+| personas | UIX | 204 | 37 | 45 | 0.000 | 0 | 0 |  | loader 3 |
+| metrics | UIX | 231 | 48 | 83 | 0.000 | 0 | 0 |  | loader 3 |
+| team | UIX | 163 | 45 | 56 | 0.000 | 0 | 0 |  | loader 3 |
+| effectiveness | UIX | 236 | 60 | 66 | 0.138 | 0 | 0 |  | loader 3 |
+| cost | UIX | 320 | 63 | 81 | 0.000 | 0 | 0 |  | loader 3 |
+| models | UIX | 279 | 82 | 102 | 0.000 | 71 | 21 |  | loader 3 |
+| baseline | UIX | 156 | 40 | 44 | 0.000 | 0 | 0 |  | loader 3 |
+| jobs | backlog | 191 | 43 | 49 | 0.000 | 0 | 0 |  | loader 3 |
+| inbox | UIX | 213 | 45 | 55 | 0.000 | 0 | 0 |  | loader 3 |
+| whats_new | UIX | 139 | 51 | 55 | 0.000 | 0 | 0 |  | loader 3 |
+| sources | SRC | 219 | 60 | 65 | 0.000 | 0 | 0 |  | loader 3 |
+| audit | UIX | 275 | 40 | 79 | 0.002 | 0 | 0 |  | loader 3 |
+| tuning | UIX | 278 | 54 | 73 | 0.010 | 0 | 0 |  | busy 3 |
+| settings | backlog | 247 | 39 | 61 | 0.000 | 0 | 0 |  | loader 3 |
+| settings_rules | backlog | 340 | 54 | 59 | 0.000 | 59 | 9 |  | loader 3 |
+| users | UIX | 273 | 46 | 54 | 0.001 | 0 | 0 |  | loader 3 |
+| roles | UIX | 263 | 49 | 54 | 0.087 | 0 | 0 |  | loader 3 |
+| docs | UIX | 114 | 39 | 55 | 0.020 | 0 | 0 |  | loader 3 |
+| account | backlog | 313 | 106 | 126 | 0.000 | 124 | 74 |  | loader 3 |
+
+#### dark
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 415 | 133 | 152 | 0.000 | 119 | 69 |  | loader 3 |
+| dashboards | UIX | 165 | 40 | 44 | 0.018 | 0 | 0 |  | busy 3 |
+| standup | UIX | 374 | 50 | 121 | 0.000 | 0 | 0 |  | loader 3 |
+| cases | UIX | 393 | 107 | 218 | 0.000 | 85 | 35 | 128 | loader 3 |
+| case_manager | EVR | 296 | 73 | 183 | 0.025 | 55 | 6 | 104 | loader 3 |
+| campaigns | UIX | 241 | 40 | 46 | 0.000 | 0 | 0 |  | loader 3 |
+| logs | EVT | 386 | 42 | 143 | 0.015 | 132 | 88 | 48 | loader 3 |
+| chat | backlog | 277 | 57 | 74 | 0.102 | 0 | 0 |  | loader 3 |
+| investigate | UIX | 312 | 37 | 41 | 0.000 | 0 | 0 |  | loader 3 |
+| reports | backlog | 222 | 43 | 47 | 0.000 | 0 | 0 |  | loader 3 |
+| approvals | UIX | 261 | 38 | 43 | 0.001 | 60 | 10 |  | loader 3 |
+| knowledge | UIX | 336 | 111 | 141 | 0.000 | 91 | 41 |  | loader 3 |
+| runbooks | TRIAL | 371 | 66 | 122 | 0.054 | 0 | 0 |  | loader 2, busy 1 |
+| memory | UIX | 227 | 41 | 45 | 0.000 | 0 | 0 |  | loader 3 |
+| personas | UIX | 202 | 38 | 43 | 0.000 | 0 | 0 |  | loader 3 |
+| metrics | UIX | 352 | 50 | 92 | 0.000 | 0 | 0 |  | loader 3 |
+| team | UIX | 461 | 62 | 72 | 0.000 | 75 | 25 |  | loader 3 |
+| effectiveness | UIX | 395 | 64 | 79 | 0.155 | 0 | 0 |  | loader 3 |
+| cost | UIX | 361 | 67 | 85 | 0.000 | 60 | 13 |  | loader 3 |
+| models | UIX | 225 | 69 | 78 | 0.000 | 0 | 0 |  | loader 3 |
+| baseline | UIX | 185 | 42 | 46 | 0.000 | 0 | 0 |  | loader 3 |
+| jobs | backlog | 199 | 41 | 48 | 0.000 | 0 | 0 |  | loader 3 |
+| inbox | UIX | 213 | 42 | 45 | 0.000 | 0 | 0 |  | loader 3 |
+| whats_new | UIX | 114 | 51 | 55 | 0.000 | 0 | 0 |  | loader 3 |
+| sources | SRC | 308 | 63 | 68 | 0.104 | 0 | 0 |  | loader 3 |
+| audit | UIX | 244 | 39 | 82 | 0.001 | 0 | 0 |  | loader 3 |
+| tuning | UIX | 355 | 51 | 58 | 0.011 | 69 | 19 |  | busy 3 |
+| settings | backlog | 267 | 38 | 49 | 0.000 | 0 | 0 |  | loader 3 |
+| settings_rules | backlog | 184 | 44 | 48 | 0.000 | 0 | 0 |  | loader 3 |
+| users | UIX | 233 | 39 | 50 | 0.001 | 0 | 0 |  | loader 3 |
+| roles | UIX | 245 | 54 | 64 | 0.088 | 0 | 0 |  | loader 3 |
+| docs | UIX | 140 | 44 | 55 | 0.000 | 0 | 0 |  | loader 3 |
+| account | backlog | 531 | 100 | 106 | 0.000 | 141 | 91 |  | loader 3 |
+
+#### axe, light
+
+| Surface | Violations (nodes) |
+|---|---|
+| overview | 0 |
+| dashboards | 0 |
+| standup | 0 |
+| cases | 0 |
+| case_manager | 0 |
+| campaigns | 0 |
+| logs | 0 |
+| chat | 0 |
+| investigate | 0 |
+| reports | 0 |
+| approvals | 0 |
+| knowledge | 0 |
+| runbooks | 0 |
+| memory | 0 |
+| personas | 0 |
+| metrics | 0 |
+| team | 0 |
+| effectiveness | 0 |
+| cost | 0 |
+| models | 0 |
+| baseline | 0 |
+| jobs | 0 |
+| inbox | 0 |
+| whats_new | 0 |
+| sources | 0 |
+| audit | 0 |
+| tuning | 0 |
+| settings | 0 |
+| settings_rules | 0 |
+| users | 0 |
+| roles | 0 |
+| docs | 0 |
+| account | 0 |
+| overlay: audit_inspector | 0 |
+| overlay: rule_sheet | 0 |
+| overlay: team_person_sheet | 0 |
+| overlay: metric_samples_sheet | 0 |
+| overlay: range_custom | 0 |
+| overlay: range_custom_error | 0 |
+| overlay: release_popover | 0 |
+| overlay: filter_sheet_whats_new | not measured (overlay not found) |
+| overlay: filter_sheet_tuning | not measured (overlay not found) |
+| overlay: filter_sheet_models | not measured (overlay not found) |
+| overlay: approvals_group_open | not measured (overlay not found) |
+| overlay: phone_controls_sheet | 0 |
+
+#### axe, dark
+
+| Surface | Violations (nodes) |
+|---|---|
+| overview | 0 |
+| dashboards | 0 |
+| standup | 0 |
+| cases | 0 |
+| case_manager | 0 |
+| campaigns | 0 |
+| logs | 0 |
+| chat | 0 |
+| investigate | 0 |
+| reports | 0 |
+| approvals | 0 |
+| knowledge | 0 |
+| runbooks | 0 |
+| memory | 0 |
+| personas | 0 |
+| metrics | 0 |
+| team | 0 |
+| effectiveness | 0 |
+| cost | 0 |
+| models | 0 |
+| baseline | 0 |
+| jobs | 0 |
+| inbox | 0 |
+| whats_new | 0 |
+| sources | 0 |
+| audit | 0 |
+| tuning | 0 |
+| settings | 0 |
+| settings_rules | 0 |
+| users | 0 |
+| roles | 0 |
+| docs | 0 |
+| account | 0 |
+| overlay: audit_inspector | 0 |
+| overlay: rule_sheet | 0 |
+| overlay: team_person_sheet | 0 |
+| overlay: metric_samples_sheet | 0 |
+| overlay: range_custom | 0 |
+| overlay: range_custom_error | 0 |
+| overlay: release_popover | 0 |
+| overlay: filter_sheet_whats_new | not measured (overlay not found) |
+| overlay: filter_sheet_tuning | not measured (overlay not found) |
+| overlay: filter_sheet_models | not measured (overlay not found) |
+| overlay: approvals_group_open | not measured (overlay not found) |
+| overlay: phone_controls_sheet | 0 |
+
+#### Reduced motion, light
+
+| Surface | Samples | Non-identity samples | CSS transform animations |
+|---|---|---|---|
+| overview | 9 | 0 | 0 |
+| dashboards | 20 | 0 | 0 |
+| standup | 16 | 0 | 0 |
+| cases | 15 | 0 | 0 |
+| case_manager | 11 | 0 | 0 |
+| campaigns | 20 | 0 | 0 |
+| logs | 15 | 0 | 0 |
+| chat | 19 | 0 | 0 |
+| investigate | 19 | 0 | 0 |
+| reports | 20 | 0 | 0 |
+| approvals | 20 | 0 | 0 |
+| knowledge | 14 | 0 | 0 |
+| runbooks | 20 | 0 | 0 |
+| memory | 19 | 0 | 0 |
+| personas | 20 | 0 | 0 |
+| metrics | 19 | 0 | 0 |
+| team | 20 | 0 | 0 |
+| effectiveness | 19 | 0 | 0 |
+| cost | 19 | 0 | 0 |
+| models | 17 | 0 | 0 |
+| baseline | 20 | 0 | 0 |
+| jobs | 19 | 0 | 0 |
+| inbox | 20 | 0 | 0 |
+| whats_new | 19 | 0 | 0 |
+| sources | 20 | 0 | 0 |
+| audit | 17 | 0 | 0 |
+| tuning | 20 | 0 | 0 |
+| settings | 20 | 0 | 0 |
+| settings_rules | 20 | 0 | 0 |
+| users | 20 | 0 | 0 |
+| roles | 19 | 0 | 0 |
+| docs | 20 | 0 | 0 |
+| account | 16 | 0 | 0 |
+| overlay: audit_inspector | 18 | 0 | 0 |
+| overlay: rule_sheet | 9 | 0 | 0 |
+| overlay: command_palette | 5 | 0 | 0 |
+
+#### Reduced motion, dark
+
+| Surface | Samples | Non-identity samples | CSS transform animations |
+|---|---|---|---|
+| overview | 18 | 0 | 0 |
+| dashboards | 21 | 0 | 0 |
+| standup | 16 | 0 | 0 |
+| cases | 11 | 0 | 0 |
+| case_manager | 7 | 0 | 0 |
+| campaigns | 20 | 0 | 0 |
+| logs | 13 | 0 | 0 |
+| chat | 20 | 0 | 0 |
+| investigate | 19 | 0 | 0 |
+| reports | 20 | 0 | 0 |
+| approvals | 19 | 0 | 0 |
+| knowledge | 13 | 0 | 0 |
+| runbooks | 20 | 0 | 0 |
+| memory | 20 | 0 | 0 |
+| personas | 20 | 0 | 0 |
+| metrics | 18 | 0 | 0 |
+| team | 20 | 0 | 0 |
+| effectiveness | 19 | 0 | 0 |
+| cost | 19 | 0 | 0 |
+| models | 20 | 0 | 0 |
+| baseline | 20 | 0 | 0 |
+| jobs | 19 | 0 | 0 |
+| inbox | 19 | 0 | 0 |
+| whats_new | 20 | 0 | 0 |
+| sources | 20 | 0 | 0 |
+| audit | 17 | 0 | 0 |
+| tuning | 20 | 0 | 0 |
+| settings | 20 | 0 | 0 |
+| settings_rules | 20 | 0 | 0 |
+| users | 19 | 0 | 0 |
+| roles | 19 | 0 | 0 |
+| docs | 20 | 0 | 0 |
+| account | 15 | 0 | 0 |
+| overlay: audit_inspector | 17 | 0 | 0 |
+| overlay: rule_sheet | 9 | 0 | 0 |
+| overlay: command_palette | 7 | 0 | 0 |
+
+#### Budget failures (UIX pages only; summary)
+
+| Column | Measure | UIX pages over budget |
+|---|---|---|
+| Demo | cls | 2: effectiveness, roles |
+| Demo | coldReady | 5: dashboards, knowledge, overview, standup, team |
+| Demo | inp | 1: cases |
+| Demo | longTask | 1: overview |
+| Demo | routeHeader | 3: cases, knowledge, overview |
+| Demo | routeReady | 2: cases, overview |
+| Demo | tbt | 2: knowledge, overview |
+
+### Scale column
+
+#### light
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 970 | 172 | 211 | 0.000 | 145 | 119 |  | loader 3 |
+| standup | UIX | 548 | 45 | 125 | 0.000 | 50 | 0 |  | loader 3 |
+| cases | UIX | 507 | 64 | 166 | 0.033 | 121 | 74 | 136 | loader 3 |
+| case_manager | EVR | 611 | 165 | 293 | 0.025 | 88 | 46 | 112 | loader 3 |
+| investigate | UIX | 559 | 41 | 48 | 0.000 | 0 | 0 |  | loader 3 |
+| audit | UIX | 681 | 189 | 254 | 0.001 | 176 | 133 | 104 | loader 3 |
+
+#### dark
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 652 | 160 | 225 | 0.000 | 126 | 76 |  | loader 3 |
+| standup | UIX | 519 | 44 | 93 | 0.000 | 61 | 11 |  | loader 3 |
+| cases | UIX | 461 | 108 | 172 | 0.033 | 91 | 41 | 120 | loader 3 |
+| case_manager | EVR | 647 | 109 | 213 | 0.025 | 90 | 65 | 96 | loader 3 |
+| investigate | UIX | 432 | 43 | 47 | 0.000 | 0 | 0 |  | loader 3 |
+| audit | UIX | 583 | 252 | 357 | 0.001 | 226 | 176 | 112 | loader 3 |
+
+#### Budget failures (UIX pages only; summary)
+
+| Column | Measure | UIX pages over budget |
+|---|---|---|
+| scale | cls | 1: cases |
+| scale | coldReady | 5: audit, cases, investigate, overview, standup |
+| scale | inp | 1: cases |
+| scale | longTask | 1: audit |
+| scale | routeHeader | 3: audit, cases, overview |
+| scale | routeReady | 1: audit |
+| scale | tbt | 2: audit, overview |
+
+### Reading the remaining failures
+
+- **Overview** (cold ready, long task, total blocking time, route header in light): its loading and first render
+  are part 2's item (i).
+- **Knowledge** (route header 103 to 111 ms, cold ready 435 ms, blocking time 104 ms): part 2's item (j).
+- **Agent effectiveness** (CLS 0.138 to 0.155) and **Roles** (CLS 0.087): part 2's items (l) and (k).
+- **Cases** in the Demo column sits at the line under the shared load: route header 107 to 115 ms against 100,
+  route ready 218 ms against 200 (dark), INP 112 to 128 ms against 120. At scale its CLS is 0.033: the "Showing
+  the newest 200 of 2,000 cases" notice appears above the queue with the first page and moves it 86 px. Moving
+  that notice into the queue panel's header, or holding its line while the first page loads, is part 2's, with
+  item (i).
+- **Audit at scale** (500 rows per page): the first page's render is one long task of 176 to 226 ms; route header
+  189 to 252 ms. The Demo column is well inside every budget (route header 39 to 50 ms, CLS 0.002).
+- **Dashboards, Standup, Team, Investigate** (cold ready 432 to 559 ms against 400 to 500): the cold load under a
+  load average of 3 to 5; their route figures are inside budget. The orchestrator re-measures on an idle machine.
+- Overlays "not measured (overlay not found)": the filter sheets of What's new, Auto-tuning and Models and the
+  Approvals "Group" select arrive with part 2's items (j) and (k).
+

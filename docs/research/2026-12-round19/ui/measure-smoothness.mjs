@@ -756,10 +756,14 @@ const AXE_OVERLAYS = [
       const trigger = page.locator('main button[aria-label$=", time range"]').first();
       if (!(await trigger.count())) return false;
       await trigger.click();
+      // The shared picker shows its Custom range form in the panel (Round 19 UIF); an
+      // older control opens it from a Custom item.
+      const zone = page.locator('[data-testid="custom-range-zone"]').first();
+      if (await zone.waitFor({ timeout: 1500 }).then(() => true, () => false)) return true;
       const custom = page.getByRole('menuitem', { name: /^Custom/ }).or(page.getByRole('button', { name: /^Custom/ })).first();
       if (!(await custom.count())) return false;
       await custom.click();
-      return page.locator('[data-testid="custom-range-zone"]').first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+      return zone.waitFor({ timeout: 3000 }).then(() => true, () => false);
     },
   ],
   [
