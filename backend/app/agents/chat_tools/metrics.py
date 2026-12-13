@@ -913,8 +913,8 @@ class SocMetricsTool(ChatTool):
         if alerts is not None and any(v for v in alerts if v is not None):
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="series", title="Records ingested over time", title_trusted=True,
-                data={**base, "series": [{"key": "alerts", "label": "Alerts", "values": alerts}]},
-                provenance="code", window=f"alerts counted from {alerts_from} · {label}" if alerts_from else label,
+                data={**base, "series": [{"key": "alerts", "label": "Records", "values": alerts}]},
+                provenance="code", window=f"records counted from {alerts_from} · {label}" if alerts_from else label,
             ))
         if any(v is not None for v in fp):
             artifacts.append(Artifact(
@@ -1276,7 +1276,7 @@ class SocMetricsTool(ChatTool):
         overall = finite(reduction.get("overall_pct"))
         withheld: str | None = None
         if alerts_unmeasured:
-            withheld = "alerts not measured in this window"
+            withheld = "records not measured in this window"
         elif alerts_partial:
             withheld = (f"alert counters start {alerts_from}" if alerts_from
                         else "alert counters cover part of the window")
@@ -1285,10 +1285,10 @@ class SocMetricsTool(ChatTool):
         if withheld and overall is not None:
             overall = None
         if alerts_unmeasured:
-            caption = f"{mw.label} · alerts not measured" + (
+            caption = f"{mw.label} · records not measured" + (
                 f", alert counters start {alerts_from}" if alerts_from else "")
         else:
-            caption = f"{mw.label} · alerts counted from {alerts_from}" if alerts_from else None
+            caption = f"{mw.label} · records counted from {alerts_from}" if alerts_from else None
         artifacts = [
             Artifact(id="a1", kind="funnel", title="Noise reduction", title_trusted=True,
                      data={"stages": [label for _k, label in order],
@@ -1334,7 +1334,7 @@ class SocMetricsTool(ChatTool):
         if page_note:
             observation["case_stages_scope"] = page_note
         head = _headed("Noise funnel", mw.label)
-        alerts_text = ("alerts not measured in this window" if alerts_unmeasured
+        alerts_text = ("records not measured in this window" if alerts_unmeasured
                        else f"{fmt_int(total('ingested'))} records ingested")
         if load_ok:
             summary = (f"{head}: {alerts_text}{'; ' if alerts_unmeasured else ' -> '}"
@@ -1345,7 +1345,7 @@ class SocMetricsTool(ChatTool):
             summary = f"{head}: {alerts_text}; case stages not measured (the case store did not answer)"
         notes: list[str] = []
         if alerts_unmeasured:
-            note = "alerts not measured in this window" + (
+            note = "records not measured in this window" + (
                 f" (alert counters start {alerts_from})" if alerts_from else "")
             if load_ok:
                 note += ", so the overall reduction is not given"

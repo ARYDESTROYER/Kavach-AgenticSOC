@@ -249,7 +249,7 @@ async def test_an_all_time_funnel_never_mixes_all_time_cases_with_newer_alerts()
     # The case-only reduction (both halves from one population) is still given.
     assert _kpi(out, "human_reduction")["value"] is not None
     funnel = next(a for a in out.artifacts if a.kind == "funnel")
-    assert "alerts counted from" in (funnel.window or "")
+    assert "records counted from" in (funnel.window or "")
     assert "overall reduction is not given" in out.summary
     assert "alert counters cover only from" in (out.coverage or "")
     assert out.summary.startswith("Noise funnel, all time")
@@ -303,14 +303,14 @@ def _assert_alert_half_not_measured(out: Any) -> None:
     assert stages["ingested"] is None and stages["clustered"] is None, stages
     funnel = next(a for a in out.artifacts if a.kind == "funnel")
     assert funnel.data["values"][:2] == [None, None], funnel.data
-    assert "alerts not measured" in (funnel.window or "")
+    assert "records not measured" in (funnel.window or "")
     assert out.observation["alert_stages_not_measured"] is True
     assert "not measured" in out.observation["alert_stages_note"]
     assert "count only from" not in out.observation["alert_stages_note"]
     assert out.observation["reduction_pct"]["overall"] is None
-    assert "alerts not measured in this window" in out.summary
+    assert "records not measured in this window" in out.summary
     assert "0 alerts" not in out.summary and "alert counters cover only" not in out.summary
-    assert "alerts not measured in this window" in (out.coverage or "")
+    assert "records not measured in this window" in (out.coverage or "")
     assert_artifacts_render(out)
 
 
@@ -331,9 +331,9 @@ async def test_a_past_window_before_the_counters_began_reports_alerts_not_measur
     assert stages["cases"] == 5 and stages["needs_human"] == 5
     assert out.observation["reduction_pct"]["before_human"] is not None   # the case-only figure stays
     overall = _kpi(out, "overall_reduction")
-    assert overall["value"] is None and overall["context"] == "alerts not measured in this window"
-    assert out.observation["overall_reduction_withheld"] == "alerts not measured in this window"
-    assert out.summary.startswith(f"Noise funnel, {year}: alerts not measured in this window; 5 cases"), out.summary
+    assert overall["value"] is None and overall["context"] == "records not measured in this window"
+    assert out.observation["overall_reduction_withheld"] == "records not measured in this window"
+    assert out.summary.startswith(f"Noise funnel, {year}: records not measured in this window; 5 cases"), out.summary
     assert "so the overall reduction is not given" in (out.coverage or "")
 
     # The case store failing too: both halves say "not measured", neither reads 0.
@@ -341,7 +341,7 @@ async def test_a_past_window_before_the_counters_began_reports_alerts_not_measur
                                       window=str(year))
     assert down.ok and down.observation["case_store_unavailable"] is True
     assert {s["key"]: s["total"] for s in down.observation["stages"]}["ingested"] is None
-    assert "alerts not measured in this window; case stages not measured" in down.summary
+    assert "records not measured in this window; case stages not measured" in down.summary
 
     # A window the counters reach keeps its measured alert half.
     live = await SocMetricsTool().run(make_ctx(cases=cases, noise=noise), kind="noise_funnel", window="now-24h")
@@ -374,7 +374,7 @@ def test_demo_noise_answer_never_narrates_unmeasured_alerts_as_zero() -> None:
                   "reduction_pct": {"overall": None, "before_human": 60.0},
                   "counters": {"available": True, "incomplete": True},
                   "alert_stages_not_measured": True,
-                  "overall_reduction_withheld": "alerts not measured in this window"}
+                  "overall_reduction_withheld": "records not measured in this window"}
     _header, body = final_of(plan_turn(prompt("Show the noise funnel",
                                               [call("soc_metrics", unmeasured, artifacts=NOISE_ARTS)])))
     assert "records were not measured; 5 cases opened, and **2 needed a human**" in body, body
@@ -451,7 +451,9 @@ async def test_trend_buckets_before_the_counters_began_are_not_measured_never_ze
     assert out.observation["buckets"][-1].get("alerts_from")
     chart = next(a for a in out.artifacts if a.title == "Records ingested over time")
     assert chart.data["series"][0]["values"] == alerts
-    assert (chart.window or "").startswith("alerts counted from ")
+    # Round 19 integration review BE-SEAM-11: the counter counts every record, events included.
+    assert chart.data["series"][0]["label"] == "Records" and chart.data["series"][0]["key"] == "alerts"
+    assert (chart.window or "").startswith("records counted from ")
     assert out.summary.startswith("Trends by month, all time")
     assert_artifacts_render(out)
 
