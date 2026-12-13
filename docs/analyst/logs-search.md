@@ -20,12 +20,13 @@ The page reads, from the top:
 - **The query bar**: type a query (see [The query language](#the-query-language)) and
   press Enter. **Query syntax** opens a short cheat sheet.
 - **The source strip**: one chip per source with the number of events it matched, or
-  what happened to it: *Not searched* (the reason is in its tooltip, for example "The
-  query names other sources."), *Did not answer in 8 s*, *Could not be read*, *Does not
-  allow patterns* or *Left out after row 200*. A source searched over the events it keeps
-  in memory says *Held in memory*. **Try again** runs the whole search again from the
-  first row. **Queries sent** shows the KQL and the Query DSL each source was sent, with
-  Copy.
+  what happened to it: *Not searched* (select the **?** beside it for the reason, for
+  example "The query names other sources."), *Did not answer in 8 s*, *Could not be read*,
+  *Does not allow patterns* or *Left out after row 200*. A source searched over the events
+  it keeps in memory says *Held in memory*. **Try again** runs the whole search again from
+  the first row. The name of a source that was not searched or did not answer opens its
+  page in **Sources** on **Test**, to find out why. **Queries sent** shows the KQL and the
+  Query DSL each source was sent, with Copy.
 - **The field sidebar** (shown from 1,400 pixels wide; **Show fields** brings it back
   on a narrower screen, and on a phone it is behind **Fields**): the common fields first
   (`source.ip`, `destination.ip`, `user.name`, `host.name`, `event.action`,
