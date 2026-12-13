@@ -1,0 +1,178 @@
+"""Round 19 EVR (4.10, D16, C02, C03): ``GET /api/cases`` Event activity scope and compact rows.
+
+``activity=only|exclude`` is exact on the Elasticsearch store (in memory), on SQLite and on the queue
+scan path; a share-deferred event cluster is not Event activity; the 400 messages; ``compact=true``
+drops the member lists (the worst case shrinks by at least 120,000 bytes); the ``member_count`` sort
+puts legacy rows last; the echo keys. Offline."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app.api.routes import _queue_is_event_activity
+from app.constants import CaseStatus, EntityType, SourceSurface, Verdict
+from app.engine.events_routing import EVENTS_SHARE_REASON_DAILY, NO_SIGNAL_REASON, is_event_activity
+from app.es.fake import InMemoryESClient
+from app.models import Case, Entity
+from app.stores.cases import CaseStore
+
+
+def _case(i: int, **kw) -> Case:
+    base = dict(
+        case_id=f"case-{i:03d}", cluster_signature=f"sig-{i}", source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value=f"10.0.0.{i}"), status=CaseStatus.OPEN,
+        created_at=f"2026-12-01T00:00:{i:02d}+00:00",
+    )
+    base.update(kw)
+    return Case(**base)
+
+
+def _corpus() -> list[Case]:
+    return [
+        _case(1, origin_role="event", awaiting_reason=NO_SIGNAL_REASON, member_count=300,
+              member_event_ids=[f"a{j}" for j in range(5)]),
+        _case(2, origin_role="event", awaiting_reason=NO_SIGNAL_REASON, member_count=40),
+        _case(3, origin_role="event", awaiting_reason=EVENTS_SHARE_REASON_DAILY, member_count=9),  # C02
+        _case(4, origin_role="event", awaiting_reason=NO_SIGNAL_REASON, assignee="alice", member_count=7),
+        _case(5, origin_role="alert", member_count=2),
+        _case(6, origin_role="event", verdict=Verdict.FALSE_POSITIVE, awaiting_reason=NO_SIGNAL_REASON),
+        _case(7, origin_role="event", awaiting_reason=NO_SIGNAL_REASON, status=CaseStatus.CLOSED),
+        _case(8),  # legacy, no origin
+        _case(9, origin_role="event", awaiting_reason=""),
+    ]
+
+
+EXPECTED_ONLY = {"case-001", "case-002"}
+
+
+def test_the_corpus_agrees_with_the_shared_rule() -> None:
+    assert {c.case_id for c in _corpus() if is_event_activity(c)} == EXPECTED_ONLY
+    for case in _corpus():
+        assert _queue_is_event_activity(case.model_dump(mode="json")) is is_event_activity(case)
+
+
+@pytest.mark.asyncio
+async def test_only_and_exclude_on_the_elasticsearch_store() -> None:
+    store = CaseStore(InMemoryESClient())
+    for case in _corpus():
+        await store.save(case)
+    only, total = await store.list(activity="only", limit=50)
+    assert {c.case_id for c in only} == EXPECTED_ONLY and total == 2
+    rest, total = await store.list(activity="exclude", limit=50)
+    assert {c.case_id for c in rest} == {c.case_id for c in _corpus()} - EXPECTED_ONLY and total == 7
+    windowed, total, exact = await store.list_window(
+        activity="only", status_group="active", limit=50)
+    assert {c.case_id for c in windowed} == EXPECTED_ONLY and total == 2
+    by_count, _ = await store.list(activity="only", sort_field="member_count", sort_order="desc", limit=50)
+    assert [c.case_id for c in by_count] == ["case-001", "case-002"]
+
+
+@pytest.mark.asyncio
+async def test_only_and_exclude_on_sqlite() -> None:
+    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+    engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+    await create_all(engine)
+    try:
+        store = SqlCaseRepository(engine)
+        for case in _corpus():
+            await store.save(case)
+        only, total = await store.list(activity="only", limit=50)
+        assert {c.case_id for c in only} == EXPECTED_ONLY and total == 2
+        rest, total = await store.list(activity="exclude", limit=50)
+        assert total == 7 and not ({c.case_id for c in rest} & EXPECTED_ONLY)
+        windowed, total, _exact = await store.list_window(activity="only", status_group="active", limit=50)
+        assert {c.case_id for c in windowed} == EXPECTED_ONLY
+        ordered, _ = await store.list(sort_field="member_count", sort_order="desc", limit=50)
+        counts = [c.member_count for c in ordered]
+        assert counts[:4] == [300, 40, 9, 7]
+        assert ordered[-1].case_id in {"case-006", "case-007", "case-008", "case-009"}
+    finally:
+        await engine.dispose()
+
+
+def test_the_member_count_sort_puts_legacy_rows_last_on_elasticsearch() -> None:
+    import asyncio
+
+    async def run():
+        es = InMemoryESClient()
+        store = CaseStore(es)
+        for case in _corpus():
+            await store.save(case)
+        # A legacy row stored without the field at all.
+        legacy = _case(10).model_dump(mode="json")
+        legacy.pop("member_count", None)
+        await es.index_doc("tlsoc-agent-cases", legacy, doc_id="case-010", refresh=True)
+        ordered, _ = await store.list(sort_field="member_count", sort_order="desc", limit=50)
+        return [c.case_id for c in ordered]
+
+    ids = asyncio.run(run())
+    assert ids[0] == "case-001" and ids[-1] == "case-010"
+
+
+# --------------------------------------------------------------------------- #
+# The route
+# --------------------------------------------------------------------------- #
+def _seed(client) -> None:
+    state = client.app.state.tlsoc
+    for case in _corpus():
+        client.portal.call(state.cases.save, case)
+
+
+def test_the_route_only_exclude_echoes_and_errors(client) -> None:
+    _seed(client)
+    res = client.get("/api/cases", params={"activity": "Only", "limit": 50})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert {c["case_id"] for c in body["cases"]} == EXPECTED_ONLY and body["total"] == 2
+    assert body["activity_applied"] == "only"
+    assert body["events_routing"] == {"mode": "signal", "changed_on_upgrade": False}
+    assert all("origin_role" in c and "member_count" in c and "routing" in c for c in body["cases"])
+    res = client.get("/api/cases", params={"activity": "exclude", "status_group": "active", "limit": 50})
+    assert res.status_code == 200 and not ({c["case_id"] for c in res.json()["cases"]} & EXPECTED_ONLY)
+    res = client.get("/api/cases", params={"activity": "nope"})
+    assert res.status_code == 400
+    assert res.json()["detail"] == "unknown activity 'nope'; expected one of ['exclude', 'only']"
+    res = client.get("/api/cases", params={"activity": "only", "review": "pending"})
+    assert res.status_code == 400
+    assert res.json()["detail"] == "activity and review are mutually exclusive; send one"
+    assert client.get("/api/cases", params={"compact": "maybe"}).status_code == 422
+
+
+def test_the_route_scan_path_agrees(client) -> None:
+    """A search term sends the request through the exact queue scan."""
+    _seed(client)
+    res = client.get("/api/cases", params={"activity": "only", "q": "10.0.0", "limit": 50})
+    assert res.status_code == 200, res.text
+    assert {c["case_id"] for c in res.json()["cases"]} == EXPECTED_ONLY
+    res = client.get("/api/cases", params={"activity": "only", "q": "10.0.0",
+                                           "sort_field": "member_count", "limit": 50})
+    assert [c["case_id"] for c in res.json()["cases"]] == ["case-001", "case-002"]
+
+
+def test_compact_drops_the_member_lists(client) -> None:
+    _seed(client)
+    full = client.get("/api/cases", params={"limit": 50}).json()
+    assert any(c["member_event_ids"] for c in full["cases"])
+    res = client.get("/api/cases", params={"limit": 50, "compact": "true"})
+    body = res.json()
+    assert body["compact_applied"] is True
+    for row in body["cases"]:
+        assert "member_event_ids" not in row and "member_event_keys" not in row
+        assert "member_event_millis" not in row and "member_count" in row
+
+
+def test_the_compact_worst_case_shrinks_by_at_least_120000_bytes(client) -> None:
+    """C03: 1,000 keys of 80 characters and 1,000 ids of 40 (with their times)."""
+    state = client.app.state.tlsoc
+    worst = _case(50, origin_role="event", awaiting_reason=NO_SIGNAL_REASON,
+                  member_event_keys=[("k" * 70) + f"{i:010d}" for i in range(1000)],
+                  member_event_ids=[("i" * 30) + f"{i:010d}" for i in range(1000)],
+                  member_event_millis=[1_765_000_000_000 + i for i in range(1000)])
+    client.portal.call(state.cases.save, worst)
+    full = client.get("/api/cases", params={"limit": 1, "activity": "only"}).content
+    compact = client.get("/api/cases", params={"limit": 1, "activity": "only", "compact": "true"}).content
+    assert len(full) - len(compact) >= 120_000
+    assert json.loads(compact)["cases"][0]["member_count"] == 1000

@@ -56,6 +56,32 @@ _REINVESTIGATE_FAILED = (
 )
 
 
+#: Round 19 (EVR, C14): the item failure of a bulk reinvestigation of Event activity while the
+#: events share is reached (a fixed sentence, never an exception text).
+_EVENT_ACTIVITY_SHARE_REACHED = (
+    "The day's AI spend reached the share of the budget for event clusters, so this one was not "
+    "investigated."
+)
+
+
+async def _refuse_event_activity_over_share(state: Any, case: Any) -> None:
+    """Fail a bulk reinvestigation item when the case is Event activity and the events share is
+    reached (before its audit row and rebuild). Fail open: no routing context, no refusal."""
+    from .events_routing import is_event_activity
+
+    if not is_event_activity(case):
+        return
+    ctx = getattr(getattr(state, "real_pipeline", None), "routing_signals", None)
+    if ctx is None:
+        return
+    try:
+        share = await ctx.share_tracker(state.prefs).state()
+    except Exception:  # noqa: BLE001 - fail open
+        return
+    if share.reached:
+        raise RuntimeError(_EVENT_ACTIVITY_SHARE_REACHED)
+
+
 class JobCancelled(RuntimeError):
     """Cooperative cancellation observed at a durable handler boundary."""
 
@@ -735,6 +761,9 @@ class JobRunner:
                 job.params.get("model"),
                 ("router", "investigator", "formatter"),
             )
+            # Round 19 (EVR, C14): a bulk run over Event activity respects the events share, so
+            # clearing a big scope in one click cannot spend the alerts' part of the budget.
+            await _refuse_event_activity_over_share(self.state, case)
             await self.state.control_audit.record(
                 action_type=ActionType.DECISION,
                 surface=case.source_surface.value,
