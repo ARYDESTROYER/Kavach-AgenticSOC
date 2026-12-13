@@ -63,7 +63,7 @@ vi.mock('@/lib/api', () => {
     },
   };
 });
-vi.mock('@/lib/api-sources', () => ({ getEventsRouting: routingMock }));
+vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: routingMock }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }, Toaster: () => null }));
 vi.mock('@/soc/sources/add/AddSourceFlow', () => ({
   default: ({ open }: { open: boolean }) => (open ? <div data-testid="add-flow-stub">Add a source</div> : null),
@@ -257,6 +257,14 @@ describe('Sources list (Round 19)', () => {
     renderSources();
     await screen.findByText('Quiet ES');
     expect(screen.getByText('Role not declared')).toBeInTheDocument();
+  });
+
+  it('lists every source without the badge when the routing read fails', async () => {
+    routingMock.mockReset().mockRejectedValue(new Error('403'));
+    renderSources();
+    await screen.findByText('Quiet ES');
+    expect(screen.getByText('Prod ES')).toBeInTheDocument();
+    expect(screen.queryByText('Role not declared')).toBeNull();
   });
 
   it('the inline switch round-trips through the upsert', async () => {

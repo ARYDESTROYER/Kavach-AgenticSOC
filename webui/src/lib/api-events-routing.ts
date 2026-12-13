@@ -1,6 +1,8 @@
 /**
- * Round 19 (EVR, SPEC 5.1 and 4.14): the events routing client. Lazy-only: imported by
- * the Case Manager, the case's Event activity tools and the Settings Event routing group,
+ * Round 19 (EVR, SPEC 5.1 and 4.14): the events routing client, the one home of
+ * `getEventsRouting`. Lazy-only: imported by the Case Manager, the case's Event activity
+ * tools, the Settings Event routing group and the Sources list and source page (the "Role
+ * not declared" badge and the mode-aware Events help, which treat a failed read as none),
  * never by an entry module.
  *
  * * `GET /api/events-routing` (`cases:read`; source names need `sources:read`): the

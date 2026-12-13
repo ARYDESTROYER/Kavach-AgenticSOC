@@ -14,14 +14,9 @@ import { ArrowLeft, ArrowUpRight, MoreHorizontal, Play, Power, Star, Trash2 } fr
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
-import {
-  getEventsRouting,
-  getSourceInsights,
-  getSourceTestReport,
-  runSourceTestGroup,
-  type EventsRoutingInfo,
-} from '@/lib/api-sources';
-import type { ConnectorManifest, SourceHealthRow, SourceInstance } from '@/lib/types';
+import { getEventsRouting } from '@/lib/api-events-routing';
+import { getSourceInsights, getSourceTestReport, runSourceTestGroup } from '@/lib/api-sources';
+import type { ConnectorManifest, EventsRoutingSummary, SourceHealthRow, SourceInstance } from '@/lib/types';
 import type { SourceInsights, SourceTestReport } from '@/lib/types-sources';
 import { SourceMark } from '@/design-system/source-mark';
 import { StatusDot } from '@/design-system/status-dot';
@@ -154,7 +149,7 @@ function SourcePageBody({
   const [insights, setInsights] = React.useState<SourceInsights | null>(null);
   const [insightsError, setInsightsError] = React.useState(false);
   const [stored, setStored] = React.useState<SourceTestReport | null>(null);
-  const [routing, setRouting] = React.useState<EventsRoutingInfo | null>(null);
+  const [routing, setRouting] = React.useState<EventsRoutingSummary | null>(null);
   const loadInsights = React.useCallback(async () => {
     setInsightsError(false);
     try {
@@ -173,7 +168,11 @@ function SourcePageBody({
   React.useEffect(() => {
     void loadInsights();
     void loadStored();
-    void getEventsRouting().then(setRouting);
+    // The badge and the mode-aware help are extras: a viewer without `cases:read`, or a
+    // failed read, leaves them out and the page works.
+    void getEventsRouting()
+      .catch(() => null)
+      .then(setRouting);
   }, [loadInsights, loadStored]);
 
   // The Configuration draft (lives here so tab switches and Test fixes keep it).

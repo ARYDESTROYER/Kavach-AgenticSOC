@@ -32,11 +32,11 @@ vi.mock('@/lib/api-sources', async () => {
     ...actual,
     getSourceInsights: insightsMock,
     getSourceTestReport: reportMock,
-    getEventsRouting: routingMock,
     saveSourceAtomic: saveMock,
     runSourceTestGroup: runMock,
   };
 });
+vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: routingMock }));
 vi.mock('@/lib/api-audit', () => ({ listAuditPage: vi.fn().mockResolvedValue({ records: [], next_cursor: null }) }));
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
