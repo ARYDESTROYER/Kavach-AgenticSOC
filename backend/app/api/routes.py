@@ -711,6 +711,50 @@ async def _repair_audit_store_keys(
                      "(%d dropped since start): %s", names, total, exc)
 
 
+_DEPLOYMENT_KEY_FIELDS = ("es_api_key", "es_mgmt_api_key")
+
+
+def _refuse_keys_left_at_old_deployment_address(state: AppState, updates: dict[str, Any]) -> None:
+    """SEC-5 (D38, #1): moving the deployment's Elasticsearch address to another
+    endpoint never takes the keys entered for the old one along. The request names the
+    read and management keys for the new address, or clears them, in the same request,
+    and no source may hold its own key for the deployment's address (a source with no
+    URL of its own and its own key), since that key would follow the move. Otherwise
+    ``422 deployment_key_required`` and nothing changes."""
+    if "es_url" not in updates:
+        return
+    from ..es.source_connection import KEY_FIELD, endpoint_of
+
+    old_url = str(getattr(state.secrets, "es_url", "") or "").strip()
+    new_url = str(updates.get("es_url") or "").strip()
+    old_end, new_end = endpoint_of(old_url), endpoint_of(new_url)
+    same = (old_end == new_end) if (old_end is not None and new_end is not None) else (
+        old_url.lower() == new_url.lower())
+    if same:
+        return
+    missing = [name for name in _DEPLOYMENT_KEY_FIELDS
+               if getattr(state.secrets, name, None) and name not in updates]
+    riding = sorted(
+        src.id for src in state.prefs.sources
+        if not str((src.config or {}).get("es_url") or "").strip()
+        and (state.secrets.source_secrets(src.id).get(KEY_FIELD) or (src.config or {}).get(KEY_FIELD))
+    )
+    if not missing and not riding:
+        return
+    parts = []
+    if missing:
+        parts.append("Enter the Elasticsearch keys for this address, or clear them, in the same request.")
+    if riding:
+        named = ", ".join(f"'{sid}'" for sid in riding[:5]) + (" and others" if len(riding) > 5 else "")
+        parts.append(f"Sources {named} use this deployment's address with a key of their own: "
+                     "give them their own address or clear their key first.")
+    raise HTTPException(status_code=422, detail={
+        "code": "deployment_key_required",
+        "message": " ".join(parts) + " A key is never sent to a new address.",
+        "keys": missing, "sources": riding,
+    })
+
+
 @router.post("/setup/secrets")
 async def setup_secrets(
     body: SecretsUpdate,
@@ -727,6 +771,7 @@ async def setup_secrets(
     updates = body.model_dump(exclude_unset=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No secret values provided")
+    _refuse_keys_left_at_old_deployment_address(state, updates)
     # Round 14 (SPEC §3.6): audited before it applies, recording the key NAMES only.
     def _row(names: dict[str, Any]) -> dict[str, Any]:
         return {

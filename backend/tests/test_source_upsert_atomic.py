@@ -373,3 +373,61 @@ def test_a_key_an_earlier_version_stored_in_the_config_is_never_shown(monkeypatc
         assert "SETTINGS-KEY" not in refused.text
         assert state.prefs.source_by_id("corp").config.get("es_api_key") == "LEGACY-KEY"
 
+
+def test_moving_the_deployment_address_needs_its_keys(monkeypatch) -> None:
+    """SEC-5 (D38, #1): POST /api/setup/secrets may not move the deployment's
+    Elasticsearch address to another endpoint while the keys entered for the old one,
+    or a source's own key on the deployment's address, would follow it."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        state = client.app.state.tlsoc
+        state.secrets.es_url = "https://elasticsearch:9200"
+        state.secrets.es_api_key = "DEPLOY-READ"
+        state.secrets.es_mgmt_api_key = "DEPLOY-MGMT"
+        r = client.post("/api/setup/secrets", json={"es_url": "https://attacker.example:9200"})
+        assert r.status_code == 422, r.text
+        detail = r.json()["detail"]
+        assert detail["code"] == "deployment_key_required"
+        assert detail["keys"] == ["es_api_key", "es_mgmt_api_key"]
+        assert detail["message"] == ("Enter the Elasticsearch keys for this address, or clear them, in "
+                                     "the same request. A key is never sent to a new address.")
+        assert "DEPLOY-" not in r.text
+        assert state.secrets.es_url == "https://elasticsearch:9200"
+        partly = client.post("/api/setup/secrets", json={"es_url": "https://attacker.example:9200",
+                                                         "es_api_key": "NEW-READ"})
+        assert partly.status_code == 422 and partly.json()["detail"]["keys"] == ["es_mgmt_api_key"]
+        assert state.secrets.es_api_key == "DEPLOY-READ"
+        # A source with no URL of its own and its own key rides on the deployment's address.
+        assert client.post("/api/sources", json={
+            "id": "rider", "source_type": "elasticsearch", "config": {"data_view_pattern": "x-*"},
+            "secrets": {"es_api_key": "RIDER-KEY"}}).status_code == 200
+        riding = client.post("/api/setup/secrets", json={
+            "es_url": "https://attacker.example:9200", "es_api_key": "NEW-READ", "es_mgmt_api_key": None})
+        assert riding.status_code == 422, riding.text
+        assert riding.json()["detail"]["sources"] == ["rider"]
+        assert "RIDER-KEY" not in riding.text
+        assert state.secrets.es_url == "https://elasticsearch:9200"
+
+    from fastapi import HTTPException
+
+    from app.api.routes import _refuse_keys_left_at_old_deployment_address as guard
+    from app.config import Preferences
+
+    class _State:
+        def __init__(self, **secrets) -> None:
+            from app.config import Secrets
+
+            self.secrets = Secrets(**secrets)
+            self.prefs = Preferences()
+
+    held = _State(es_url="https://elasticsearch:9200", es_api_key="R", es_mgmt_api_key="M")
+    guard(held, {"es_url": "https://ELASTICSEARCH:9200/"})  # the same endpoint
+    guard(held, {"es_url": "https://new.example:9200", "es_api_key": "R2", "es_mgmt_api_key": None})
+    guard(_State(es_url="https://elasticsearch:9200"), {"es_url": "https://new.example:9200"})  # no keys held
+    guard(held, {"es_api_key": "R3"})  # the address is not moving
+    try:
+        guard(held, {"es_url": "https://new.example:9200"})
+    except HTTPException as exc:
+        assert exc.status_code == 422
+    else:  # pragma: no cover
+        raise AssertionError("the move without keys was not refused")
