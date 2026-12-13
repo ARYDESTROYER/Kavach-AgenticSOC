@@ -517,7 +517,21 @@ protocol, signed plan schema or frozen Compose base. Read these before upgrading
   an Error finding. Saving the primary source no longer rewrites the deployment's own
   Elasticsearch connection, and choosing the deployment's connection on a source clears
   that source's own key. Open **Sources** after the upgrade and run **Test now** on each source
-  (see [Sources](../sources/index.md)).
+  (see [Sources](../sources/index.md)). Scripts and API clients change too:
+    - Changing only `es_url` through `POST /api/setup/secrets` now needs the read and
+      management keys for the new address in the same request, or clears them; otherwise it
+      answers `422 deployment_key_required` and changes nothing.
+    - A source key (`es_api_key`) sent in a source's config moves to the in-memory secret tier
+      on the source's next save, so it is entered again after a restart like every other
+      source key. `PUT /api/settings` refuses a key in a source's config with `422
+      source_secret_in_settings`; enter it on the source's page.
+    - A secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no
+      longer cleared by sending it empty or leaving it out. Clear it with `secrets:
+      {"<field>": null}` on `POST /api/sources`.
+    - A webhook that holds a source key in its config and is turned into a pull type needs
+      the key for its address, or `secrets: {"es_api_key": null}`, in the same save.
+    - Write an IPv4 source address as four decimal numbers (`10.0.0.5`). A number in another
+      form, and a URL with a backslash, a space or an unusual character, is refused.
 - **Event clusters go to an investigation on a signal.** Only a deployment with a feed
   explicitly declared as **Events** changes: its event clusters now go to an investigation
   when a signal fires instead of on the routing score, and the rest wait as Event activity in
