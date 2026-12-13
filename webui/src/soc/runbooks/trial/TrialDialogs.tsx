@@ -22,7 +22,9 @@ import * as React from 'react';
 
 import { Callout } from '@/design-system';
 import { getRunbookTrialPreview } from '@/lib/api-runbooks';
+import { cn } from '@/lib/cn';
 import type { RunbookTrialPreview, RunbookTrialView } from '@/lib/types-runbooks';
+import { DemoNotice } from '@/soc/components/DemoNotice';
 import { NumberField } from '@/soc/components/NumberField';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
@@ -31,11 +33,16 @@ import { Textarea } from '@/ui/textarea';
 
 import { RUNBOOK_LIMITS } from '../shared/labels';
 import { runbookFailure } from '../shared/errors';
+import { explainEstimatedCost, explainEstimatedDays } from './explain-telemetry';
+import { TrialFigure } from './parts';
 import {
+  DEMO_RUNBOOKS_TEXT,
   READING_LABEL,
   TRIAL_SCOPE_TEXT,
   TRIAL_STATEMENT,
+  decimal,
   disagreementSentence,
+  money,
   percent,
   plural,
   publishNeedsReason,
@@ -85,6 +92,58 @@ export function spendText(p: RunbookTrialPreview): string {
   return `${cap}.`;
 }
 
+/**
+ * The days and the cost a trial's target takes at recent volume (Round 19, SPEC §5.1): the
+ * server's paired cases a day, recomputed here for the target and the minimum the dialog
+ * holds (`days = max(min_days, ceil(target / per_day))`, `cost = target x median`). `null`
+ * when no case a day reached the trial.
+ */
+export function trialEstimates(
+  p: RunbookTrialPreview,
+  target: number,
+  minDays: number,
+): { perPaired: number; days: number | null; cost: number | null } {
+  const perPaired = p.estimated_paired_per_day ?? Math.min(p.per_day, p.settings.max_cases_per_day);
+  const days = perPaired > 0 ? Math.max(minDays, Math.ceil(target / perPaired)) : null;
+  const cost = p.median_case_cost_usd != null && days != null ? target * p.median_case_cost_usd : null;
+  return { perPaired, days, cost };
+}
+
+/** The estimate lines of the Start trial and Move back to trial dialogs, each figure explained. */
+export function TrialEstimates({ preview, target, minDays }: { preview: RunbookTrialPreview; target: number | null; minDays: number | null }) {
+  if (target == null || minDays == null || preview.scoped) return null;
+  const { perPaired, days, cost } = trialEstimates(preview, target, minDays);
+  if (days == null) {
+    return (
+      <p className="text-muted-foreground" data-trial-estimate="none">
+        {`No case in the last ${plural(preview.days, 'day')} to test against yet.`}
+      </p>
+    );
+  }
+  const perDay = preview.per_day > 0 && preview.per_day < 1 ? 'less than one' : decimal(preview.per_day);
+  return (
+    <div className="space-y-1 text-foreground" data-trial-estimate="">
+      <p>
+        {`At about ${perDay} matched cases a day, and at most ${preview.settings.max_cases_per_day.toLocaleString()} sampled a day, the target of ${target.toLocaleString()} paired cases takes about `}
+        <TrialFigure explanation={explainEstimatedDays(target, perPaired, days, minDays)}>{plural(days, 'day')}</TrialFigure>
+        {` (at least the minimum of ${minDays.toLocaleString()}).`}
+      </p>
+      {preview.median_case_cost_usd != null && cost != null ? (
+        <p>
+          {`A normal investigation of these cases cost a median of ${money(preview.median_case_cost_usd)}; at that rate the target costs about `}
+          <TrialFigure explanation={explainEstimatedCost(target, preview.median_case_cost_usd, cost)}>{money(cost)}</TrialFigure>
+          .
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** A submit held back in Demo mode: it keeps focus and points at the Demo line (soft-disabled). */
+export function heldBack(on: boolean, describedBy: string): { 'aria-disabled'?: true; 'aria-describedby'?: string; className?: string } {
+  return on ? { 'aria-disabled': true, 'aria-describedby': describedBy, className: cn('cursor-not-allowed opacity-50') } : {};
+}
+
 // --------------------------------------------------------------------------- //
 // Start trial
 // --------------------------------------------------------------------------- //
@@ -97,9 +156,11 @@ export interface StartTrialDialogProps {
   onStart: (settings: { target_pairs: number; min_days: number }) => Promise<boolean>;
   busy: boolean;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Round 19: Demo mode opens the dialog with the preview and holds the submit back. */
+  demo?: boolean;
 }
 
-export function StartTrialDialog({ open, onOpenChange, runbookId, version, onStart, busy, returnFocusRef }: StartTrialDialogProps) {
+export function StartTrialDialog({ open, onOpenChange, runbookId, version, onStart, busy, returnFocusRef, demo = false }: StartTrialDialogProps) {
   const [preview, setPreview] = React.useState<RunbookTrialPreview | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [target, setTarget] = React.useState<number | null>(null);
@@ -127,6 +188,7 @@ export function StartTrialDialog({ open, onOpenChange, runbookId, version, onSta
   const atLimit = !!preview && preview.active_trials >= preview.max_active_trials;
   const canStart = eligible && !atLimit && target != null && minDays != null && !busy;
   const settings = preview?.settings;
+  const demoId = React.useId();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -202,10 +264,16 @@ export function StartTrialDialog({ open, onOpenChange, runbookId, version, onSta
                   empty="keep"
                 />
               </div>
+              <TrialEstimates preview={preview} target={target} minDays={minDays} />
               <p className="text-xs text-muted-foreground">
                 Each separate investigation is one more AI investigation of the case, inside the daily AI budget. While the trial runs this version cannot be edited; stop the trial to edit it.
               </p>
             </>
+          ) : null}
+          {demo ? (
+            <div id={demoId}>
+              <DemoNotice>{DEMO_RUNBOOKS_TEXT}</DemoNotice>
+            </div>
           ) : null}
         </div>
         <DialogFooter>
@@ -214,12 +282,13 @@ export function StartTrialDialog({ open, onOpenChange, runbookId, version, onSta
           </Button>
           <Button
             type="button"
-            disabled={!canStart}
+            disabled={!demo && !canStart}
             aria-busy={busy || undefined}
             onClick={async () => {
-              if (target == null || minDays == null) return;
+              if (demo || target == null || minDays == null) return;
               if (await onStart({ target_pairs: target, min_days: minDays })) onOpenChange(false);
             }}
+            {...heldBack(demo, demoId)}
             data-start-trial=""
           >
             Start trial
@@ -242,9 +311,11 @@ export interface StopTrialDialogProps {
   onStop: (reason: string) => Promise<boolean>;
   busy: boolean;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Round 19: Demo mode opens the dialog and holds the submit back. */
+  demo?: boolean;
 }
 
-export function StopTrialDialog({ open, onOpenChange, version, thenEdit = false, onStop, busy, returnFocusRef }: StopTrialDialogProps) {
+export function StopTrialDialog({ open, onOpenChange, version, thenEdit = false, onStop, busy, returnFocusRef, demo = false }: StopTrialDialogProps) {
   const [reason, setReason] = React.useState('');
   React.useEffect(() => {
     if (open) setReason('');
@@ -271,17 +342,24 @@ export function StopTrialDialog({ open, onOpenChange, version, thenEdit = false,
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
+        {demo ? (
+          <div id={`${id}-demo`}>
+            <DemoNotice>{DEMO_RUNBOOKS_TEXT}</DemoNotice>
+          </div>
+        ) : null}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
             type="button"
-            disabled={!reason.trim() || busy}
+            disabled={!demo && (!reason.trim() || busy)}
             aria-busy={busy || undefined}
             onClick={async () => {
+              if (demo) return;
               if (await onStop(reason.trim())) onOpenChange(false);
             }}
+            {...heldBack(demo, `${id}-demo`)}
             data-stop-trial=""
           >
             {thenEdit ? 'Stop trial and edit' : 'Stop trial'}

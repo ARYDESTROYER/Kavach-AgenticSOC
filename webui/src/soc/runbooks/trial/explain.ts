@@ -271,18 +271,19 @@ export function explainTrialPeople(kind: 'false_positive' | 'threat' | 'resolve'
 
 /** One count of a breakdown table (by the guidance the normal investigation had, or by rule). */
 export function explainTrialGroupCell(
-  column: 'paired' | 'discordant' | 'trial_right' | 'normal_right' | 'waiting',
+  column: 'paired' | 'discordant' | 'trial_right' | 'normal_right' | 'waiting' | 'hidden',
   group: string,
-  row: { paired: number; discordant: number; trial_right: number; normal_right: number; waiting?: number },
+  row: { paired: number; discordant: number; trial_right: number; normal_right: number; waiting?: number; blinded?: number },
 ): Explanation {
   const classified = row.trial_right + row.normal_right;
-  const value = column === 'waiting' ? (row.waiting ?? 0) : row[column];
+  const value = column === 'waiting' ? (row.waiting ?? 0) : column === 'hidden' ? (row.blinded ?? 0) : row[column];
   const titles = {
     paired: 'Paired',
     discordant: 'Differed',
     trial_right: 'Trial right',
     normal_right: 'Normal right',
     waiting: 'Waiting',
+    hidden: 'Hidden',
   } as const;
   const summaries = {
     paired: `${plural(value, 'paired case')} ${group}.`,
@@ -290,6 +291,7 @@ export function explainTrialGroupCell(
     trial_right: `${value.toLocaleString()} of the ${plural(classified, 'classified disagreement')} ${group}: the trial closed a false positive, or did not close a threat.`,
     normal_right: `${value.toLocaleString()} of the ${plural(classified, 'classified disagreement')} ${group}: the normal investigation closed a false positive, or did not close a threat.`,
     waiting: `${value.toLocaleString()} of the ${plural(row.discordant, 'disagreement')} ${group} are not classified yet and can still be.`,
+    hidden: `${value.toLocaleString()} of ${plural(row.paired, 'paired case')} ${group} are hidden while open or in review; the answer columns count only the others.`,
   } as const;
   const formulas = {
     paired: 'count of paired cases in this group',
@@ -297,6 +299,7 @@ export function explainTrialGroupCell(
     trial_right: 'count of classified disagreements in this group where the trial was right',
     normal_right: 'count of classified disagreements in this group where the normal investigation was right',
     waiting: 'disagreements in this group not classified yet, case open or review pending',
+    hidden: 'paired cases in this group still open, or closed with a review pending',
   } as const;
   return trialCount({
     metric: `trial_group_${column}`,

@@ -38,6 +38,10 @@ const mocks = vi.hoisted(() => ({
   getRunbookTrialPreview: vi.fn(),
   startRunbookTrial: vi.fn(),
   stopRunbookTrial: vi.fn(),
+  // Round 19: telemetry, Move back to trial, Performance.
+  getRunbookTrialTelemetry: vi.fn(),
+  returnRunbookToTrial: vi.fn(),
+  getRunbookPerformance: vi.fn(),
 }));
 
 vi.mock('@/lib/api-runbooks', () => ({
@@ -63,6 +67,9 @@ vi.mock('@/lib/api-runbooks', () => ({
   getRunbookTrialPreview: mocks.getRunbookTrialPreview,
   startRunbookTrial: mocks.startRunbookTrial,
   stopRunbookTrial: mocks.stopRunbookTrial,
+  getRunbookTrialTelemetry: mocks.getRunbookTrialTelemetry,
+  returnRunbookToTrial: mocks.returnRunbookToTrial,
+  getRunbookPerformance: mocks.getRunbookPerformance,
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -161,6 +168,9 @@ beforeEach(() => {
     people: null, incumbents: [], per_rule: [], lookups: null, separate: null, previous: [], cost_withheld: false,
     spend_usd: null, generated_at: '2026-12-01T00:00:00Z',
   });
+  // Round 19: telemetry and Performance never settle unless a test says so.
+  mocks.getRunbookTrialTelemetry.mockReturnValue(new Promise(() => undefined));
+  mocks.getRunbookPerformance.mockReturnValue(new Promise(() => undefined));
   mocks.validateRunbook.mockResolvedValue({ issues: [], prompt_chars: 1_234, prompt_budget: 6_000 });
   mocks.previewRunbookMatch.mockResolvedValue({
     considered: 120,
@@ -270,7 +280,9 @@ describe('who may edit', () => {
     const refs = Array.from(document.querySelectorAll('[data-runbook-link="https"]'));
     expect(refs.map((a) => a.getAttribute('href'))).toEqual(['https://attack.mitre.org/techniques/T1110/']);
     expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate to customise' }));
+    // Round 19: the reason line under the strip offers the same action as the header.
+    expect(document.querySelector('[data-trial-reason="builtin"] [data-duplicate-link]')).toBeTruthy();
+    fireEvent.click(within(document.querySelector('[data-editor-actions]') as HTMLElement).getByRole('button', { name: 'Duplicate to customise' }));
     await waitFor(() => expect(mocks.duplicateRunbook).toHaveBeenCalledWith('brute-force-password-spray', { expected_revision: 3 }));
     await waitFor(() => expect(onOpenRunbook).toHaveBeenCalledWith('brute-force-password-spray-custom', expect.anything()));
   });
@@ -278,11 +290,12 @@ describe('who may edit', () => {
   it('reads only in Demo Mode: the write action is shown disabled with the Demo sentence', async () => {
     mocks.demo = true;
     renderEditor();
-    const note = await screen.findByText('Runbooks cannot be edited in Demo Mode.');
+    // Round 19: the one Demo line (UIF DemoNotice), "Demo mode: Runbooks can be read, not changed."
+    const note = await screen.findByText('Runbooks can be read, not changed.', { exact: false });
     const save = screen.getByRole('button', { name: 'Save draft' });
     expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(save).toHaveAccessibleDescription('Runbooks cannot be edited in Demo Mode.');
-    expect(note.closest('p')).toHaveAttribute('id', save.getAttribute('aria-describedby'));
+    expect(save).toHaveAccessibleDescription('Demo mode: Runbooks can be read, not changed.');
+    expect(note.closest('[id]')).toHaveAttribute('id', save.getAttribute('aria-describedby'));
     fireEvent.click(save);
     expect(mocks.saveRunbookDraft).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
@@ -296,7 +309,7 @@ describe('who may edit', () => {
     expect(await screen.findByText('Built-in runbooks are read only and are updated with Agentic SOC releases.')).toBeInTheDocument();
     const duplicate = screen.getByRole('button', { name: 'Duplicate to customise' });
     expect(duplicate).toHaveAttribute('aria-disabled', 'true');
-    expect(duplicate).toHaveAccessibleDescription('Runbooks cannot be edited in Demo Mode.');
+    expect(duplicate).toHaveAccessibleDescription('Demo mode: Runbooks can be read, not changed.');
     fireEvent.click(duplicate);
     expect(mocks.duplicateRunbook).not.toHaveBeenCalled();
     expect(screen.queryByText(/Duplicate one to customise it/)).toBeNull();

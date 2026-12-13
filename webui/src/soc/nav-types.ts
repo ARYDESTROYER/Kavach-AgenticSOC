@@ -117,6 +117,19 @@ export type NavOpts = {
   review?: string;
   /** Runbooks: the runbook the editor opens, or `new`. */
   id?: string;
+  /*
+   * Runbooks (Round 19 TRIAL, SPEC §5): in-memory requests only. The router never writes
+   * them to the hash (an href carries `id` alone), so a refresh, a new tab or a typed link
+   * opens the runbook on its default view and the library at its top.
+   */
+  /** Runbooks: the editor view to open (`edit`, `preview`, `source`, `trial`, `performance`). */
+  runbookView?: 'edit' | 'preview' | 'source' | 'trial' | 'performance';
+  /** Runbooks: the Trial view's sub-view to open. */
+  trialTab?: 'overview' | 'outcomes' | 'breakdowns' | 'over_time' | 'sample' | 'cases';
+  /** Runbooks: a dialog to open once after load (cleared by the editor after use). */
+  runbookAction?: 'start-trial' | 'return-to-trial' | 'stop-trial';
+  /** Runbooks library: the panel to scroll to and focus (`trials`). */
+  runbookPanel?: 'trials';
   /** Audit log: the scope (`people`, `agent` or `all`). */
   scope?: string;
   /** Audit log: the server-side search text (untrusted, bounded, control-free). */

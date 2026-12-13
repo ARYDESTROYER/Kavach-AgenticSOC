@@ -1070,6 +1070,14 @@ export type RunbookErrorCode =
   | 'runbook_trial_reason_required'
   /** 409: the settings require a trial before an operator version is published. */
   | 'runbook_trial_required'
+  /**
+   * Round 19: 503, Move back to trial wrote the library but the trial could not start (the
+   * detail says `reverted` and `trial`); 503 a trial read failed; 400 a records cursor that
+   * this server did not issue for these filters.
+   */
+  | 'runbook_trial_not_started'
+  | 'runbook_trial_unavailable'
+  | 'runbook_trial_cursor_invalid'
   /** 409 on a case close sent with `require_open_steps_reason` (see {@link RunbookStepsOpenDetail}). */
   | 'runbook_steps_open'
   /** 410: an old-shape write (`/api/playbooks*`, `{id, content}` bodies, run-playbook). */
