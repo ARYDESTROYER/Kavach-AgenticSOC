@@ -1,7 +1,7 @@
 /**
  * Round 19 (EVT SPEC 5.8): the ONE event sheet. Logs, a source's Browse, a case's Evidence
  * and a chat answer's "Matching events" open an event here (it replaces the Round 18
- * `LogEventSheet`, which is now a re-export of this module).
+ * `LogEventSheet`, which is gone).
  *
  * The sheet is an inspector (`SideSheet kind="inspector"`, width `record`): beside the list
  * from 1280px, so the list stays live. It reads the event again through `GET
