@@ -163,5 +163,30 @@ def test_case_figures_count_one_window(client) -> None:
             assert sum(d["count"] for d in cases["per_day"]) == cases["opened_7d"]
             assert sum(cases["by_verdict"].values()) == cases["opened_7d"], (sid, cases)
             assert sum(d["open_now"] for d in cases["per_day"]) == cases["open_now"]
+            assert cases["event_activity_open"] == 0, (sid, cases)
+        # Round 19 integration (SRC 4.11, R-EVR-2 wired): the Demo Elasticsearch source holds the
+        # three seeded Event activity cases; they are open, counted apart and split by origin.
+        cases = client.get("/api/sources/demo-elastic/insights").json()["cases"]
+        assert cases["event_activity_open"] == 3 and cases["by_origin"].get("event") == 3, cases
+        assert cases["open_now"] >= cases["event_activity_open"]
     finally:
         client.post("/api/demo/disable")
+
+
+def test_deleting_a_source_clears_only_its_own_counters(client) -> None:
+    """Round 19 integration (SRC S19, R-EVR-1 wired): deleting a source drops its per-source
+    sub-blocks through the counter store's ``clear_source``; another source's history and the
+    pooled totals stay."""
+    assert client.post("/api/sources", json={"id": "s2", "source_type": "elasticsearch",
+                                             "config": {"data_view_pattern": "y-*"}}).status_code == 200
+    state = client.app.state.tlsoc
+    hour = str(to_millis(now_utc()) // HOUR_MS)
+    doc = {"buckets": {hour: {"ingested": {"low": 7}, "by_source": {
+        "s1": {"ingested": {"low": 3}, "events_ingested_total": 3},
+        "s2": {"ingested": {"low": 4}, "events_ingested_total": 1}}}},
+        "since": (now_utc() - timedelta(days=10)).isoformat()}
+    client.portal.call(state.kv.put, NOISE_NS, NOISE_KEY, doc)
+    assert client.delete("/api/sources/s1").status_code == 200
+    after = client.portal.call(state.kv.get, NOISE_NS, NOISE_KEY)
+    bucket = after["buckets"][hour]
+    assert set(bucket["by_source"]) == {"s2"} and bucket["ingested"] == {"low": 7}

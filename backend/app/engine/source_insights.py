@@ -406,17 +406,17 @@ async def _cases_part(state: Any, source_id: str) -> dict[str, Any]:
     by_origin = None
     event_activity_open = None
     try:
-        from .case_aggregate import CASE_GROUP_FIELDS
-
-        if "origin_role" in CASE_GROUP_FIELDS:
-            # R-EVR-2: when EVR's aggregate accepts the origin role, split it out.
-            origin = await aggregate_cases(state.cases, CaseAggregateSpec(
-                window=window, filters={"source": [source_id]}, group_by=("origin_role",), metrics=("count",),
-                prefs=state.prefs))
-            by_origin = {str((g.get("key") or {}).get("origin_role")): int((g.get("metrics") or {}).get("count") or 0)
-                         for g in origin.groups}
+        # R-EVR-2: EVR's aggregate splits the origin role out and counts open Event activity
+        # (``event_activity_open``) over the same cases, so Open cases reads ``open_now`` less it.
+        origin = await aggregate_cases(state.cases, CaseAggregateSpec(
+            window=window, filters={"source": [source_id]}, group_by=("origin_role",),
+            metrics=("count", "event_activity_open"), prefs=state.prefs))
+        by_origin = {str((g.get("key") or {}).get("origin_role")): int((g.get("metrics") or {}).get("count") or 0)
+                     for g in origin.groups}
+        event_activity_open = int((origin.totals or {}).get("event_activity_open") or 0)
     except Exception:  # noqa: BLE001
         by_origin = None
+        event_activity_open = None
     return {"available": True, "reason": None, "zone": zone, "opened_7d": int(per_day.total),
             "open_now": sum(d["open_now"] for d in days),
             "event_activity_open": event_activity_open, "auto_closed_7d": int(totals.get("auto_closed") or 0),

@@ -1301,9 +1301,9 @@ async def delete_source(
     # neither feeds case_manager.decide() (#3) nor recomputes a cluster_signature (#4) —
     # and best-effort, so a counter glitch never fails a delete that already succeeded.
     #
-    # Round 19 (SRC S19): only THIS source's counters go (EVR's ``clear_source``); before
-    # it lands no counter is cleared, since clearing the whole document wiped every
-    # other source's volume history.
+    # Round 19 (SRC S19): only THIS source's counters go (EVR's ``clear_source``), since
+    # clearing the whole document wiped every other source's volume history. A counter
+    # store without it (a stand-in) clears nothing.
     try:
         clear_source = getattr(state.noise_counters, "clear_source", None)
         if callable(clear_source):
