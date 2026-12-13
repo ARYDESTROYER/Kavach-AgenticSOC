@@ -123,6 +123,13 @@ def test_demo_held_volume(client) -> None:
         assert body["polls"] == {"available": False, "reason": "demo_never_polled"}
         # SRC-X18: the feed card reads the configured auto-investigate value.
         assert body["feeds"][0]["auto_investigate"] is True
+        # Review DEMO-4: the declared feeds, as Configuration and the Logs rows read them,
+        # never one "All data" row with no role.
+        from app.engine.demo_elastic import DEMO_ELASTIC_FEEDS
+
+        feeds = [(f["feed_id"], f["role"], f["label"], f["pattern"]) for f in body["feeds"]]
+        assert feeds == [(f["id"], f["role"], f["label"], f["pattern"]) for f in DEMO_ELASTIC_FEEDS]
+        assert all(f["cursor_key"] is None and f["cursor_millis"] is None for f in body["feeds"])
         health = client.get("/api/sources/health").json()["sources"]
         row = next(r for r in health if r["source_id"] == "demo-elastic")
         assert row["volume_unit"] == "held" and len(row["volume_24h"]) == 24

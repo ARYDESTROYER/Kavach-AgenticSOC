@@ -465,6 +465,29 @@ async def _feeds_part(state: Any, src: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _demo_feeds(row: dict[str, Any], demo_auto: bool) -> list[dict[str, Any]]:
+    """The Demo Elasticsearch source's feed rows, as :func:`_feeds_part` builds them from
+    its declared ``index_patterns`` (review DEMO-4), with no cursor (Demo mode never polls
+    the copy). The single "All data" row only when no feed is declared."""
+    from ..config import IndexPattern
+
+    config = row.get("config") or {}
+    feeds: list[IndexPattern] = []
+    for item in config.get("index_patterns") or []:
+        if isinstance(item, dict) and item.get("pattern"):
+            try:
+                feeds.append(IndexPattern.model_validate(item))
+            except Exception:  # noqa: BLE001 (a malformed entry is skipped, as the parser does)
+                continue
+    if not feeds:
+        return [{"feed_id": "", "pattern": str(config.get("data_view_pattern") or ""), "label": "All data",
+                 "role": "legacy", "enabled": True, "auto_investigate": demo_auto, "interval_s": None,
+                 "cursor_key": None, "cursor_millis": None, "lag_seconds": None}]
+    return [{"feed_id": f.id, "pattern": f.pattern, "label": f.label or f.pattern, "role": f.role.value,
+             "enabled": f.enabled, "auto_investigate": f.effective_auto_investigate(), "interval_s": None,
+             "cursor_key": None, "cursor_millis": None, "lag_seconds": None} for f in feeds]
+
+
 async def _bounded(coro: Any) -> Any:
     try:
         return await asyncio.wait_for(coro, PART_TIMEOUT_S)
@@ -517,10 +540,7 @@ async def build_insights(state: Any, source_id: str) -> dict[str, Any] | None:
         # polls the copy, which the page says beside the feed.
         auto_cfg = (row.get("config") or {}).get("auto_correlate")
         demo_auto = True if auto_cfg is None else str(auto_cfg).strip().lower() not in ("false", "0", "no", "off")
-        feeds = [{"feed_id": "", "pattern": str((row.get("config") or {}).get("data_view_pattern") or ""),
-                  "label": "All data", "role": "legacy", "enabled": True, "auto_investigate": demo_auto,
-                  "interval_s": None, "cursor_key": None, "cursor_millis": None, "lag_seconds": None}] \
-            if is_elastic else []
+        feeds = _demo_feeds(row, demo_auto) if is_elastic else []
         report = await source_test_store_for(state._demo.kv).report(source_id)
         receiver = None if is_elastic else {"state": "route" if row.get("source_type") in ("webhook", "hec")
                                              else "running", "since": None, "error": None, "restarts": 0,
