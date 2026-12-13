@@ -1050,14 +1050,17 @@ class AppState:
             return 0
 
     async def _seed_demo_inbox(self, demo_stack, cases, seed: int, now_ms: int) -> int:
-        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): four notifications per
+        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): up to four notifications per
         recipient (a system line, an assignment, a mention and an escalation on seeded
         cases) in the Demo stack's own inbox, never the real one. Recipients are the
         accounts (sorted by user name, at most 50) with auth on, else the shared
-        ``default`` bucket. One ``fanout`` call writes them all. Returns the number of
-        notifications written. Never raises."""
+        ``default`` bucket. The mention is a real message on the case's thread, written
+        first with its audit row as the thread route writes them; without it there is no
+        mention notification. One ``fanout`` call writes the notifications. Returns the
+        number of notifications written. Never raises."""
         try:
-            from .engine.demo_inbox import build_demo_notifications
+            from .constants import ActionType, NotificationCategory
+            from .engine.demo_inbox import build_demo_notifications, demo_mention_message
 
             if self.secrets.auth_enabled:
                 users = await self.users.list()
@@ -1069,6 +1072,23 @@ class AppState:
             if not recipients:
                 return 0
             notes = build_demo_notifications(seed, now_ms, list(cases), recipients)
+            message = demo_mention_message(seed, now_ms, list(cases), recipients)
+            if message is not None:
+                try:
+                    await demo_stack.case_threads.append(message)
+                except Exception as exc:  # noqa: BLE001 - no message, no mention
+                    logger.warning("demo inbox mention message not written: %s", exc)
+                    notes = [n for n in notes if n.category != NotificationCategory.MENTION.value]
+                else:
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.THREAD_POST, ts=message.created_at, surface="case",
+                            actor=message.author, actor_type="human", outcome="success",
+                            case_id=message.case_id,
+                            result_summary=f"thread post (human) mentions={len(message.mentions)}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention audit row not written: %s", exc)
             if not notes:
                 return 0
             pending = iter(notes)

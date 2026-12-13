@@ -1,15 +1,20 @@
 """Round 19 UIX SPEC 4.4: the Demo inbox.
 
-Four notifications per recipient (a system line, an assignment, a mention and an
+Up to four notifications per recipient (a system line, an assignment, a mention and an
 escalation on seeded cases), built purely and deterministically by
 ``engine/demo_inbox.build_demo_notifications`` and written by one ``fanout`` call into
 the Demo stack's own inbox when Demo Mode is turned on. The real inbox is never
-written; a reset re-seeds once into a fresh Demo inbox."""
+written; a reset re-seeds once into a fresh Demo inbox.
+
+Round 19 integration review DEMO-7: every item says what the seeded data holds. The
+assignment names the case's owner and is dated when the owner took it, the mention is a
+real thread message by a teammate that mentions the accounts it is sent to (none with
+auth off), and the escalation is dated when the case was escalated."""
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import FastAPI
@@ -17,84 +22,136 @@ from fastapi.testclient import TestClient
 
 from app.config import Secrets
 from app.constants import CaseStatus, EntityType, NotificationCategory, SourceSurface
+from app.engine.demo_generator import demo_assignment_moment
 from app.engine.demo_inbox import (
-    DEMO_INBOX_AGES_MS,
+    DEMO_MENTION_AGE_MS,
     DEMO_MENTION_BODY,
+    DEMO_MENTION_BODY_OTHER,
     DEMO_SYSTEM_BODY,
     DEMO_SYSTEM_TITLE,
     build_demo_notifications,
+    demo_mention_message,
 )
 from app.es.fake import InMemoryESClient
 from app.llm.providers import MockProvider
-from app.models import Case, Entity
+from app.models import Case, Entity, StatusHistoryEntry
 from app.state import AppState
 
 NOW_MS = int(datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc).timestamp() * 1000)
+NOW = datetime.fromtimestamp(NOW_MS / 1000, tz=timezone.utc)
 
 
-def _case(case_id: str, number: str, status: CaseStatus, title: str = "", **extra) -> Case:
+def _iso(days: float) -> str:
+    return (NOW - timedelta(days=days)).isoformat()
+
+
+def _case(case_id: str, number: str, status: CaseStatus, title: str = "", *,
+          entity: EntityType = EntityType.IP, **extra) -> Case:
     case = Case(
         case_id=case_id, case_number=number, cluster_signature=f"sig-{case_id}",
         source_surface=SourceSurface.AUTOMATED_SCAN, status=status,
-        entity=Entity(type=EntityType.IP, value="203.0.113.9"),
-        title=title or f"Suspicious activity on {case_id}",
+        entity=Entity(type=entity, value="srv-web01" if entity == EntityType.HOST else "203.0.113.9"),
+        title=title or f"Suspicious activity on {case_id}", created_at=_iso(5),
     )
     for key, value in extra.items():
         object.__setattr__(case, key, value)
     return case
 
 
+def _escalated(case_id: str, number: str, title: str, days: float, **extra) -> Case:
+    return _case(case_id, number, CaseStatus.ESCALATED, title, status_history=[
+        StatusHistoryEntry(from_status="new", to_status="escalated", by="system", at=_iso(days))], **extra)
+
+
 def _cases() -> list[Case]:
     # Listed out of order: the builder orders them by case number.
     return [
-        _case("c-esc-2", "CASE-000030", CaseStatus.ESCALATED, "Second escalation"),
+        _escalated("c-esc-2", "CASE-000030", "Second escalation", 2.0),
         _case("c-closed", "CASE-000001", CaseStatus.CLOSED),
-        _case("c-open", "CASE-000010", CaseStatus.OPEN, "x" * 120),
-        _case("c-esc-1", "CASE-000020", CaseStatus.ESCALATED, "First escalation"),
+        _case("c-unowned", "CASE-000005", CaseStatus.OPEN, "Nobody owns this"),
+        _case("c-bot", "CASE-000006", CaseStatus.ON_HOLD, "Owned by the automation", assignee="auto-triage"),
+        _case("c-open", "CASE-000010", CaseStatus.OPEN, "x" * 120, assignee="farhan.qureshi"),
+        _escalated("c-esc-1", "CASE-000020", "First escalation", 3.0),
+        _escalated("c-esc-host", "CASE-000025", "Host escalation", 4.0, entity=EntityType.HOST,
+                   assignee="meera.pillai"),
         _case("c-nonum", "", CaseStatus.ESCALATED),
     ]
 
 
-def test_four_items_with_ids_categories_states_and_order() -> None:
+def _ms(iso: str) -> int:
+    return int(datetime.fromisoformat(iso).timestamp() * 1000)
+
+
+def test_four_items_say_what_the_seed_holds() -> None:
     notes = build_demo_notifications(7, NOW_MS, _cases(), ["alice"])
-    # Built oldest first: the case items, then the system line at the enable instant.
-    assert [n.id for n in notes] == [f"ntf-demo-7-{n}-alice" for n in (2, 3, 4, 1)]
-    assert [n.category for n in notes] == [
+    by_n = {n.id.split("-")[3]: n for n in notes}
+    assert set(by_n) == {"1", "2", "3", "4"}
+    assigned, mention, escalated, system = by_n["2"], by_n["3"], by_n["4"], by_n["1"]
+    assert [assigned.category, mention.category, escalated.category, system.category] == [
         NotificationCategory.ASSIGNMENT.value, NotificationCategory.MENTION.value,
         NotificationCategory.CASE_ESCALATED.value, NotificationCategory.SYSTEM.value,
     ]
-    assert [n.state for n in notes] == ["seen", "unseen", "unseen", "read"]
-    assigned, mention, escalated, system = notes
+    assert [assigned.state, mention.state, escalated.state, system.state] == ["seen", "unseen", "unseen", "read"]
     assert (system.title, system.body, system.case_id) == (DEMO_SYSTEM_TITLE, DEMO_SYSTEM_BODY, None)
     assert system.ref == {} and system.read_at == system.created_at
-    # Item 2: the first open case by case number (CASE-000010, open).
-    assert assigned.case_id == "c-open" and assigned.title == "CASE-000010 was assigned to you"
+    # Item 2: the first open case a person owns, named by its owner (alice does not own it),
+    # dated when the owner took it (the instant its Team activity row records).
+    assert assigned.case_id == "c-open" and assigned.title == "CASE-000010 was assigned to farhan.qureshi"
     assert len(assigned.body) == 80 and assigned.body.endswith("…")
-    # Item 3: the first escalated case not used by item 2.
-    assert mention.case_id == "c-esc-1"
-    assert mention.title == "A teammate mentioned you on CASE-000020"
-    assert mention.body == DEMO_MENTION_BODY
-    # Item 4: the next escalated case.
-    assert escalated.case_id == "c-esc-2" and escalated.title == "CASE-000030 was escalated"
-    assert escalated.body == "The agent escalated it for an analyst: Second escalation."
-    for note in notes[:3]:
-        assert note.ref == {"demo": True} and note.url is None and note.read_at is None
-    created = [datetime.fromisoformat(n.created_at) for n in notes]
-    assert created == sorted(created)  # built oldest first
-    ages = [NOW_MS - int(dt.timestamp() * 1000) for dt in created]
-    assert ages == [DEMO_INBOX_AGES_MS[n - 1] for n in (2, 3, 4, 1)]
-    assert ages == [130 * 60_000, 26 * 60_000, 4 * 60_000, 0]
+    open_case = next(c for c in _cases() if c.case_id == "c-open")
+    assert _ms(assigned.created_at) == int(demo_assignment_moment(open_case, now_millis=NOW_MS).timestamp() * 1000)
+    # Item 3: a real message by a teammate on an escalated host case, mentioning alice.
+    assert mention.case_id == "c-esc-host"
+    assert mention.title == "meera.pillai mentioned you on CASE-000025"
+    assert mention.body == f"@alice {DEMO_MENTION_BODY}"
+    message = demo_mention_message(7, NOW_MS, _cases(), ["alice"])
+    assert message is not None and message.case_id == "c-esc-host" and message.author == "meera.pillai"
+    assert message.mentions == ["alice"] and message.body == mention.body
+    assert mention.ref == {"demo": True, "message_id": message.id}
+    assert _ms(mention.created_at) == NOW_MS - DEMO_MENTION_AGE_MS == _ms(message.created_at)
+    # Item 4: the next escalated case, dated when it was escalated.
+    assert escalated.case_id == "c-esc-1" and escalated.title == "CASE-000020 was escalated"
+    assert escalated.body == "The agent escalated it for an analyst: First escalation."
+    assert _ms(escalated.created_at) == _ms(_iso(3.0))
+    for note in (assigned, mention, escalated):
+        assert note.url is None and note.read_at is None and note.ref.get("demo") is True
+    # Built oldest first, so one fanout lists the newest (the system line, at the enable
+    # instant) first.
+    created = [_ms(n.created_at) for n in notes]
+    assert created == sorted(created) and created[-1] == NOW_MS and notes[-1] is system
 
 
-def test_the_system_line_is_stamped_at_the_enable_instant() -> None:
-    # "Demo mode is on" must not read "1d ago" moments after Demo mode was turned on.
-    system = build_demo_notifications(7, NOW_MS, _cases(), ["alice"])[-1]
-    assert system.title == DEMO_SYSTEM_TITLE
-    assert int(datetime.fromisoformat(system.created_at).timestamp() * 1000) == NOW_MS
-    # It is the only item even with no seeded cases, still at the enable instant.
-    only = build_demo_notifications(7, NOW_MS, [], ["alice"])
-    assert [n.category for n in only] == ["system"]
-    assert int(datetime.fromisoformat(only[0].created_at).timestamp() * 1000) == NOW_MS
+def test_the_owner_reads_assigned_to_you() -> None:
+    notes = build_demo_notifications(7, NOW_MS, _cases(), ["alice", "farhan.qureshi"])
+    titles = {n.recipient: n.title for n in notes if n.category == "assignment"}
+    assert titles == {"alice": "CASE-000010 was assigned to farhan.qureshi",
+                      "farhan.qureshi": "CASE-000010 was assigned to you"}
+
+
+def test_a_case_nobody_owns_is_never_called_assigned() -> None:
+    cases = [c for c in _cases() if c.case_id != "c-open"]
+    notes = build_demo_notifications(7, NOW_MS, cases, ["alice"])
+    assigned = [n for n in notes if n.category == "assignment"]
+    # The unowned case and the automation's case are skipped; the host escalation is owned.
+    assert [n.case_id for n in assigned] == ["c-esc-host"]
+    assert assigned[0].title == "CASE-000025 was assigned to meera.pillai"
+    # The mention then goes to another escalated case, with words that do not name a host.
+    mention = next(n for n in notes if n.category == "mention")
+    assert mention.case_id == "c-esc-1" and mention.body == f"@alice {DEMO_MENTION_BODY_OTHER}"
+
+
+def test_with_no_account_there_is_no_mention() -> None:
+    notes = build_demo_notifications(7, NOW_MS, _cases(), ["default"])
+    assert [n.category for n in notes if n.category == "mention"] == []
+    assert demo_mention_message(7, NOW_MS, _cases(), ["default"]) is None
+    assert {n.category for n in notes} == {"assignment", "case_escalated", "system"}
+
+
+def test_the_mention_goes_only_to_the_accounts_it_names() -> None:
+    notes = build_demo_notifications(1, NOW_MS, _cases(), ["alice", "bob"])
+    mentions = [n for n in notes if n.category == "mention"]
+    assert [n.recipient for n in mentions] == ["alice", "bob"]
+    assert mentions[0].body == f"@alice @bob {DEMO_MENTION_BODY}"
 
 
 def test_deterministic_and_no_approval_item() -> None:
@@ -106,30 +163,38 @@ def test_deterministic_and_no_approval_item() -> None:
 
 def test_item_major_order_for_several_recipients() -> None:
     notes = build_demo_notifications(1, NOW_MS, _cases(), ["alice", "bob"])
-    assert [(n.id.split("-")[3], n.recipient) for n in notes] == [
-        ("2", "alice"), ("2", "bob"), ("3", "alice"), ("3", "bob"),
-        ("4", "alice"), ("4", "bob"), ("1", "alice"), ("1", "bob"),
-    ]
+    items = [(n.id.split("-")[3], n.recipient) for n in notes]
+    # Item-major (each item's recipients together), the items oldest first.
+    assert items == [(k, r) for k in ("2", "4", "3", "1") for r in ("alice", "bob")]
 
 
 def test_an_event_activity_case_is_skipped() -> None:
     cases = _cases()
-    cases.append(_case("c-event", "CASE-000005", CaseStatus.OPEN, origin_role="event"))
+    cases.append(_case("c-event", "CASE-000002", CaseStatus.OPEN, origin_role="event", assignee="asha.iyer"))
     notes = build_demo_notifications(1, NOW_MS, cases, ["alice"])
-    assert notes[0].case_id == "c-open"  # CASE-000005 is earlier but event activity
+    assert next(n for n in notes if n.category == "assignment").case_id == "c-open"
 
 
 def test_a_missing_case_leaves_its_item_out() -> None:
-    only_open = [_case("c-open", "CASE-000010", CaseStatus.OPEN)]
+    only_open = [_case("c-open", "CASE-000010", CaseStatus.OPEN, assignee="asha.iyer")]
     notes = build_demo_notifications(1, NOW_MS, only_open, ["alice"])
     assert [n.category for n in notes] == ["assignment", "system"]
     assert build_demo_notifications(1, NOW_MS, [], ["alice"])[0].category == "system"
     assert len(build_demo_notifications(1, NOW_MS, [], ["alice"])) == 1
 
 
+def test_the_system_line_is_stamped_at_the_enable_instant() -> None:
+    # "Demo mode is on" must not read "1d ago" moments after Demo mode was turned on.
+    system = build_demo_notifications(7, NOW_MS, _cases(), ["alice"])[-1]
+    assert system.title == DEMO_SYSTEM_TITLE
+    assert _ms(system.created_at) == NOW_MS
+    only = build_demo_notifications(7, NOW_MS, [], ["alice"])
+    assert [n.category for n in only] == ["system"] and _ms(only[0].created_at) == NOW_MS
+
+
 def test_titles_are_plain_text() -> None:
     hostile = '<img src=x onerror="alert(1)">'
-    cases = [_case("c-open", "CASE-000010", CaseStatus.OPEN, hostile)]
+    cases = [_case("c-open", "CASE-000010", CaseStatus.OPEN, hostile, assignee="asha.iyer")]
     note = build_demo_notifications(1, NOW_MS, cases, ["alice"])[0]
     assert note.body == hostile  # stored verbatim as data; the Console renders text
 
@@ -166,6 +231,31 @@ def _items(c: TestClient, store, user: str) -> list:
     return c.portal.call(lambda: store.list_for_user(user, limit=200))[0]
 
 
+def _check_against_the_seed(c: TestClient, state: AppState, items: list) -> None:
+    """Each case item says what its seeded case holds (DEMO-7)."""
+    now_ms = None
+    for note in items:
+        if note.case_id is None:
+            now_ms = _ms(note.created_at)
+            continue
+        case = c.portal.call(state.cases.get, note.case_id)
+        assert case is not None and case.case_number in note.title
+        if note.category == "assignment":
+            assert case.assignee and note.title.endswith(f"was assigned to {case.assignee}"), note.title
+            assert _ms(note.created_at) == int(
+                demo_assignment_moment(case, now_millis=now_ms or _ms(items[0].created_at)).timestamp() * 1000)
+        elif note.category == "case_escalated":
+            moves = [e.at for e in case.status_history if e.to_status == "escalated"]
+            assert moves and _ms(note.created_at) == _ms(moves[-1])
+        elif note.category == "mention":
+            thread = c.portal.call(state.case_threads.list_for_case, note.case_id)
+            message = next(m for m in thread if m.id == note.ref["message_id"])
+            assert note.recipient in message.mentions and f"@{note.recipient}" in message.body
+            assert note.title == f"{message.author} mentioned you on {case.case_number}"
+            if "host" in message.body:
+                assert case.entity.type == EntityType.HOST
+
+
 def test_auth_off_seeds_the_default_bucket_in_one_fanout_and_never_the_real_inbox(
     monkeypatch,
 ) -> None:
@@ -187,27 +277,27 @@ def test_auth_off_seeds_the_default_bucket_in_one_fanout_and_never_the_real_inbo
             demo_inbox = state.inbox
             assert demo_inbox is not real
             items = _items(c, demo_inbox, "default")
-            assert len(items) == 4
-            # Newest first: the system line (the enable instant), then the escalation, the
-            # mention and the assignment.
-            assert [n.category for n in items] == [
-                "system", "case_escalated", "mention", "assignment"]
-            assert calls == [4]  # one fanout, the (item, recipient) pairs
+            # With auth off there is no account to mention: the system line, the assignment
+            # and the escalation, newest first (the system line at the enable instant).
+            assert len(items) == 3
+            assert items[0].category == "system"
+            assert {n.category for n in items} == {"system", "case_escalated", "assignment"}
+            created = [_ms(n.created_at) for n in items]
+            assert created == sorted(created, reverse=True)
+            assert calls == [3]  # one fanout, the (item, recipient) pairs
             seed = state.prefs.demo.seed
-            assert {n.id for n in items} == {f"ntf-demo-{seed}-{k}-default" for k in (1, 2, 3, 4)}
-            for note in items[1:]:
-                case = c.portal.call(state.cases.get, note.case_id)
-                assert case is not None and case.case_number in note.title
+            assert {n.id for n in items} == {f"ntf-demo-{seed}-{k}-default" for k in (1, 2, 4)}
+            _check_against_the_seed(c, state, list(reversed(items)))
             assert _items(c, real, "default") == []
             # The Inbox route answers the Demo items.
             body = c.get("/api/notifications/inbox").json()
-            assert body["total"] == 4
+            assert body["total"] == 3
             assert [i["id"] for i in body["items"]] == [n.id for n in items]
             unread = c.get("/api/notifications/inbox/unread-count").json()
-            assert unread.get("count", unread.get("unread")) == 3  # seen plus two unseen
+            assert unread.get("count", unread.get("unread")) == 2  # the seen and the unseen one
             # A reset re-seeds once into a fresh Demo inbox.
             c.portal.call(state.reset_demo)
-            assert len(_items(c, state.inbox, "default")) == 4
+            assert len(_items(c, state.inbox, "default")) == 3
         finally:
             c.portal.call(state.disable_demo)
         assert _items(c, real, "default") == []
@@ -226,10 +316,25 @@ def test_auth_on_seeds_every_account_sorted() -> None:
         c.portal.call(state.enable_demo)
         try:
             names = sorted(u.username.lower() for u in c.portal.call(state.users.list))
+            mentioned: set[str] = set()
             for name in names:
-                assert len(_items(c, state.inbox, name)) == 4, name
+                items = _items(c, state.inbox, name)
+                assert len(items) == 4, name
+                assert {n.category for n in items} == {"system", "assignment", "mention", "case_escalated"}
+                _check_against_the_seed(c, state, list(reversed(items)))
+                mentioned.add(next(n for n in items if n.category == "mention").ref["message_id"])
             assert _items(c, state.inbox, "default") == []
             assert isinstance(template, User)
+            # One message mentions every account, and the thread post is audited by its author.
+            (message_id,) = mentioned
+            mention = next(n for n in _items(c, state.inbox, names[0]) if n.category == "mention")
+            thread = c.portal.call(state.case_threads.list_for_case, mention.case_id)
+            message = next(m for m in thread if m.id == message_id)
+            assert message.mentions == names and message.author_type == "human"
+            rows = c.portal.call(state.audit.records_for_case, mention.case_id)
+            posts = [r for r in rows if str(r.get("action_type")) == "thread_post"]
+            assert [(r.get("actor"), r.get("result_summary")) for r in posts] == [
+                (message.author, f"thread post (human) mentions={len(names)}")]
         finally:
             c.portal.call(state.disable_demo)
 
