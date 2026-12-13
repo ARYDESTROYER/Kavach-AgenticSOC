@@ -558,7 +558,9 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
       </div>
 
       {manifest ? (
-        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-5">
+        // A sheet is solid (ui-standard "Materials"): its sticky footer is the sheet's own
+        // opaque fill, never a translucent blur.
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 sm:px-5">
           <Button type="button" variant="ghost" onClick={back} disabled={index === 0 || (Boolean(existing) && index <= 1) || step === 'delivery'}>
             <ArrowLeft className="size-4" aria-hidden />
             Back

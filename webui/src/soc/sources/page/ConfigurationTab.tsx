@@ -218,7 +218,8 @@ export function ConfigurationTab({
       </div>
 
       {!readOnly ? (
-        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-card/95 px-3 py-2.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/85">
+        // The save bar is one sticky, opaque hairline bar (ui-standard "Forms"), as Settings' is.
+        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-sm">
           <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
             {dirty ? 'Unsaved changes' : 'No unsaved changes'}
           </p>
