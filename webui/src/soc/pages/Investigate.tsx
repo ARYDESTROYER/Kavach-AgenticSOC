@@ -32,19 +32,12 @@ import type { LucideIcon } from 'lucide-react';
 
 import type { Case, Entity, Evidence } from '@/lib/types';
 import { api, ApiError } from '@/lib/api';
-import { DASH, fmtMoney, humanizeAge, humanizeToken } from '@/lib/format';
+import { DASH, fmtMoney, humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/ui/select';
 import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
 
 import { PageHeader } from '@/soc/components/PageHeader';
@@ -57,8 +50,10 @@ import {
   VerdictBadge,
   RiskBadge,
   ConfidenceBadge,
-  StatusBadge,
+  CaseStatus,
 } from '@/soc/components/badges';
+import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
+import { TimeText } from '@/soc/components/TimeText';
 
 import { CaseDetail } from '@/soc/pages/CaseDetail';
 import { useOptionalAuth } from '@/soc/auth';
@@ -85,15 +80,11 @@ const ENTITY_OPTIONS: EntityOption[] = [
   { id: 'host', label: 'Host', placeholder: 'e.g. web-prod-01', icon: Monitor },
 ];
 
-interface LookbackOption {
-  value: string;
-  label: string;
-}
-
-const LOOKBACK_OPTIONS: LookbackOption[] = [
-  { value: 'now-24h', label: 'Last 24 hours' },
-  { value: 'now-7d', label: 'Last 7 days' },
-  { value: 'now-30d', label: 'Last 30 days' },
+/** The lookbacks a run offers (Round 19: the shared time range control); the value sent is `from`. */
+const LOOKBACKS: readonly TimeRange[] = [
+  { from: 'now-24h', to: 'now', label: 'Last 24 hours' },
+  { from: 'now-7d', to: 'now', label: 'Last 7 days' },
+  { from: 'now-30d', to: 'now', label: 'Last 30 days' },
 ];
 
 /** A finished run in the session history. */
@@ -115,8 +106,12 @@ function entityIcon(t: EntityType): LucideIcon {
  *  (`WIDEN_LADDER` in backend/app/engine/case_cluster.py), in every source it can read. */
 export const WIDEST_SEARCH_WORDS = 'the last 365 days';
 
+function lookbackFor(value: string): TimeRange {
+  return LOOKBACKS.find((o) => o.from === value) ?? LOOKBACKS[0];
+}
+
 function lookbackLabelFor(value: string): string {
-  return LOOKBACK_OPTIONS.find((o) => o.value === value)?.label ?? value;
+  return LOOKBACKS.find((o) => o.from === value)?.label ?? value;
 }
 
 /** Round a factor to at most two decimals for the bar-list value label. */
@@ -213,7 +208,9 @@ const ResultCard: React.FC<{ c: Case; onOpen?: (caseId: string) => void }> = ({
               <span>{DASH}</span>
             )}
             <span aria-hidden>·</span>
-            <span>updated {humanizeAge(c.updated_at || c.created_at)}</span>
+            <span>
+              updated <TimeText kind="relative" value={c.updated_at || c.created_at} />
+            </span>
           </p>
         </div>
         {onOpen && c.case_id ? (
@@ -230,7 +227,7 @@ const ResultCard: React.FC<{ c: Case; onOpen?: (caseId: string) => void }> = ({
           <VerdictBadge verdict={c.verdict} />
           <RiskBadge score={c.risk_score} />
           <ConfidenceBadge confidence={c.confidence} />
-          <StatusBadge status={c.status} />
+          <CaseStatus status={c.status} />
         </div>
 
         {/* Summary */}
@@ -387,6 +384,7 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
   } | null>(null);
   const [runningEntity, setRunningEntity] = React.useState<Entity | null>(null);
   const [emptySubmit, setEmptySubmit] = React.useState(false);
+  const entityRef = React.useRef<HTMLInputElement>(null);
   const [openCaseId, setOpenCaseId] = React.useState<string | null>(null);
 
   // Hydrate the in-session history from sessionStorage so it survives a soft
@@ -425,7 +423,7 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
       .then((s) => {
         if (cancelled) return;
         const lb = s?.prefs?.investigate_lookback;
-        if (typeof lb === 'string' && LOOKBACK_OPTIONS.some((o) => o.value === lb)) {
+        if (typeof lb === 'string' && LOOKBACKS.some((o) => o.from === lb)) {
           setLookback(lb);
         }
       })
@@ -446,6 +444,8 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
     const value = entityValue.trim();
     if (!value) {
       setEmptySubmit(true);
+      // Round 19 (UIX SPEC 5.8): the press also moves focus to the field it names.
+      entityRef.current?.focus();
       return;
     }
     if (loading) return;
@@ -545,6 +545,7 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
           <div className="space-y-1.5 md:col-span-4">
             <Label htmlFor="investigate-entity">{selected.label} value</Label>
             <Input
+              ref={entityRef}
               id="investigate-entity"
               placeholder={selected.placeholder}
               value={entityValue}
@@ -565,21 +566,16 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
             ) : null}
           </div>
 
-          {/* Lookback */}
-          <div className="space-y-1.5 md:col-span-2">
-            <Label>Lookback</Label>
-            <Select value={lookback} onValueChange={setLookback}>
-              <SelectTrigger aria-label="Lookback window">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LOOKBACK_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {/* Lookback (Round 19, UIX SPEC 5.8): the shared time range control with this
+              page's three ranges; the value sent stays the range's `from`. */}
+          <div role="group" aria-labelledby="investigate-lookback-label" className="space-y-1.5 md:col-span-2">
+            <Label id="investigate-lookback-label">Lookback</Label>
+            <TimeRangePicker
+              className="w-full [&>button]:w-full [&>button]:justify-between"
+              value={lookbackFor(lookback)}
+              presets={LOOKBACKS}
+              onChange={(range) => setLookback(range.from)}
+            />
           </div>
 
           {/* Run: the invisible md-only spacer reserves the label row so the button lines
@@ -593,10 +589,12 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
             <Button
               className="w-full"
               onClick={() => void run()}
-              disabled={loading || (!entityValue.trim() && !emptySubmit)}
+              // Busy, not idle (Round 19): an empty press says what is missing and
+              // moves focus to the field.
+              disabled={loading}
             >
-              <Play className="size-4" />
-              {loading ? 'Running…' : 'Run investigation'}
+              <Play className="size-4" aria-hidden />
+              {loading ? 'Running' : 'Run investigation'}
             </Button>
           </div>
         </div>

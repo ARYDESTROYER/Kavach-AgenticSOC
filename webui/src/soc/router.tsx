@@ -141,7 +141,7 @@ const NAV_ID = /^[\w.:-]{1,128}$/;
 const navId = re(NAV_ID);
 // No space: a hand-typed `+05:00` reaches URLSearchParams as a space and must fail
 // closed (pageHash writes `+` as `%2B`, which round-trips).
-const navTime = re(/^(now(-\d{1,5}[mhdw])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
+const navTime = re(/^(now(-\d{1,5}[smhdwM])?(\/[smhdwM])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
 const severity = re(/^(info|low|medium|high|critical)$/);
 const logText = text(512);
 /** "Rule is": the exact rule value, 256 characters, spaces and any letters allowed. */

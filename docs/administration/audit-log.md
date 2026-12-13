@@ -35,7 +35,8 @@ Enter, or narrow the list with the time range and the filters below. Each runs o
 across the whole log, never only on the rows already loaded.
 
 - **Time range.** The header offers the last hour, 24 hours, 7 days (the default), 30
-  days and 90 days. **Custom** sets a start and an end in UTC, to the minute.
+  days and 90 days, calendar ranges such as Yesterday, and **Custom range**, all in your
+  time zone.
 - **Search.** The search box matches the event name, the actor, the target and the stored
   summaries. You can narrow with qualifiers, which become filters (shown as chips) rather
   than search text:
@@ -95,7 +96,7 @@ least 10,000".
 
 | Column | Holds |
 |---|---|
-| Time | When the event was recorded. The column header menu switches between UTC and your local time (remembered in this browser) and between newest and oldest first. |
+| Time | When the event was recorded, in your time zone. The column header menu switches between UTC and your local time, which sets your **Appearance** time zone for every page, and between newest and oldest first. If you chose UTC on this page before times followed Appearance, the page asks once: **Use UTC everywhere** or **Keep local time**. |
 | Outcome | Success, Failed, Denied, Partial or Not recorded, always as a word with a glyph. An investigation shown in part reads Not known (see below). |
 | Event | The event's friendly name. |
 | Actor | The person, AI agent or system, with a glyph for its kind. |

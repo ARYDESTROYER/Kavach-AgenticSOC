@@ -35,6 +35,7 @@ import { AUDIT_COUNT_CAP, AUDIT_EXPORT_REAUTH_PURPOSE, countAudit, submitAuditEx
 import { errorMessage } from '@/lib/errorMessage';
 import type { BackgroundJob } from '@/lib/types';
 import type { AuditCount, AuditExportJobParams } from '@/lib/types-audit';
+import type { ViewerZone } from '@/lib/time';
 import { Callout, LoadingState } from '@/design-system';
 import { useCan } from '@/soc/components/Can';
 import { Button } from '@/ui/button';
@@ -190,6 +191,8 @@ export interface AuditExportDialogProps {
   onOpenJobs: () => void;
   /** Where focus goes when the dialog closes (the Export button). */
   returnFocusRef?: React.RefObject<HTMLElement>;
+  /** The viewer's zone, which a calendar range ("Yesterday") is rounded in (Round 19). */
+  zone?: ViewerZone;
 }
 
 /** The job was accepted, then a status check or the download failed: the file is in Jobs. */
@@ -248,6 +251,7 @@ export function AuditExportDialog({
   filterWords,
   onOpenJobs,
   returnFocusRef,
+  zone = 'local',
 }: AuditExportDialogProps) {
   const canViewCost = useCan('cost', 'view');
   const [range, setRange] = React.useState<AbsoluteRange | null>(null);
@@ -286,7 +290,7 @@ export function AuditExportDialog({
   React.useEffect(() => {
     if (!open) return undefined;
     const now = Date.now();
-    const resolved = absoluteRange(view, now);
+    const resolved = absoluteRange(view, now, zone);
     setRange(resolved);
     setNarrowed(false);
     setSubmitError(null);
