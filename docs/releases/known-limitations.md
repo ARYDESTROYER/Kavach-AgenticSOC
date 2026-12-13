@@ -677,14 +677,15 @@ endpoint.
 
 ### Per-source keys from the environment are bound to a source id
 
-A per-source key supplied through the environment (`CONNECTOR_SECRETS`, not yet documented
-or forwarded by the bundled Compose file) is bound to a source id, not to an address.
+A per-source key supplied through the environment (`CONNECTOR_SECRETS`, which the bundled
+Compose file does not forward; see the [configuration reference](../reference/configuration.md))
+is bound to a source id, not to an address.
 Whatever source is created under that id uses it: at once when no saved source holds the id
 (after a sources reset, for example), and after a Delete from the next restart. Every other
 key goes only to the address it was saved for.
 
 **Required change:** none; give such a source a new id when its address changes. ROADMAP
-section K item 4 documents these keys and binds them to an address.
+section K item 4 forwards these keys and binds them to an address.
 
 ### Other connector secrets sent in a config stay in the stored document
 

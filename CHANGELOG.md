@@ -268,8 +268,8 @@ History is reconstructed from `git log`.
   their number ("Resolved case CASE-000048"; `case_label` and `case_closed_at` on `GET
   /api/rag/documents`) with a Resolved cases tile; Roles says what each built-in role is for
   and marks a changed built-in **Modified** (`modified_builtin_roles` on `GET /api/roles`);
-  persona labels are in sentence case; the Demo Inbox starts with items per person on seeded
-  cases (three with sign-in on, two with it off; see the integration review fixes below);
+  persona labels are in sentence case; the Demo Inbox starts with three items per person
+  with sign-in on and two with it off (see the integration review fixes below);
   Models and Auto-tuning gain filter bars, What's new a filter bar and a **Welcome screen**
   panel, and the Help Center page a **Browse all guides** link.
 
@@ -900,11 +900,11 @@ History is reconstructed from `git log`.
   states. Chat's trends chart, its note and the noise funnel say records and record counters
   where the counter counts records. An Event activity case's Evidence says "Events received",
   "53 events" and "Input events" (records, for a case built from both kinds). The Demo inbox
-  shows only what the product sends: an assignment only to the account that owns the case
-  (none in the stock Demo), a mention that is a real thread message by a teammate with its
-  activity entry and delivery rows (never mentioning its author, and absent with sign-in
-  off), and the escalation dated when it happened, so it holds three items with sign-in on
-  and two with it off.
+  shows only what the product sends: an item in the Assignments category only for the
+  account that owns the case it names (none in the stock Demo), a mention that is a real
+  thread message by a teammate with its activity entry and delivery rows (never mentioning
+  its author, and absent with sign-in off), and the escalation dated when it happened, so it
+  holds three items with sign-in on and two with it off.
 
 - **Logs on push sources, source figures and Demo data** (Round 19, the integration review;
   problems in this round's new code, fixed before release). Search in Logs and the entity
@@ -1057,9 +1057,9 @@ History is reconstructed from `git log`.
     write that removes a source clears its in-memory credentials, as Delete does. A sources
     reset restores the in-memory source credentials to a copy of the environment's values, so
     a key set later under an environment-provided id never survives the next reset.
-  - **No key in a source's config.** A source key (`es_api_key`) sent in any source's config
-    goes to the in-memory secret tier, never the stored document, and `PUT /api/settings`
-    refuses one (`422 source_secret_in_settings`: "Source 'corp' carries a key in its
+  - **No key in a source's config.** A new or changed source key (`es_api_key`) sent in any
+    source's config goes to the in-memory secret tier, never the stored document, and `PUT
+    /api/settings` refuses one (`422 source_secret_in_settings`: "Source 'corp' carries a key in its
     settings. Enter a source's key on its source page."). Every response that lists sources
     (`GET /api/sources`, the save and delete answers, `GET` and `PUT /api/settings`, `GET
     /api/settings/sources`) leaves out the source key and every config field the connector
@@ -1092,9 +1092,11 @@ History is reconstructed from `git log`.
   clears that source's own key. For scripts and API clients:
   - a client that changed only `es_url` through `POST /api/setup/secrets` must now send the
     read and management keys too, or clear them (`422 deployment_key_required`);
-  - a client that put `es_api_key` in a source's config gets it moved into the in-memory
-    secret tier on its next save, so it is entered again after a restart like every other
-    source key, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`);
+  - a new or changed source key (`es_api_key`) sent in a source's config goes to the
+    in-memory secret tier at that save, so it is entered again after a restart like every
+    other source key, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`);
+    a key stored in a config before the upgrade keeps working, unseen, until it is replaced
+    or cleared;
   - a secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no
     longer cleared by sending it empty or leaving it out; clear it with `secrets:
     {"<field>": null}` on `POST /api/sources`;

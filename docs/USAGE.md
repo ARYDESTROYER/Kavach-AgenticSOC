@@ -252,8 +252,8 @@ one audited write (`POST /api/sources` with `secrets` and `expected_updated_at`)
 You can add multiple sources and mark one pull source **primary** (the agent's main
 read surface). Secret values are never returned; the source record exposes only
 configured field names, and every answer that lists sources leaves out the config fields
-the connector marks secret. A key sent in a source's config goes to the in-memory secret
-tier, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`). A key is only
+the connector marks secret. A new or changed key sent in a source's config goes to the
+in-memory secret tier, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`). A key is only
 ever sent to the address it was saved for (a per-source key supplied through the
 environment is bound to its source id instead; see the known limitations).
 

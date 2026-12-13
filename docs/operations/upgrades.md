@@ -519,12 +519,13 @@ protocol, signed plan schema or frozen Compose base. Read these before upgrading
   that source's own key. Open **Sources** after the upgrade and run **Test now** on each source
   (see [Sources](../sources/index.md)). Scripts and API clients change too:
     - Changing only `es_url` through `POST /api/setup/secrets` now needs the read and
-      management keys for the new address in the same request, or clears them; otherwise it
-      answers `422 deployment_key_required` and changes nothing.
-    - A source key (`es_api_key`) sent in a source's config moves to the in-memory secret tier
-      on the source's next save, so it is entered again after a restart like every other
-      source key. `PUT /api/settings` refuses a key in a source's config with `422
-      source_secret_in_settings`; enter it on the source's page.
+      management keys for the new address in the same request, or a null for each to clear
+      it; otherwise it answers `422 deployment_key_required` and changes nothing.
+    - A new or changed source key (`es_api_key`) sent in a source's config goes to the
+      in-memory secret tier at that save, so it is entered again after a restart like every
+      other source key. A key stored in a config before the upgrade keeps working, unseen,
+      until it is replaced or cleared. `PUT /api/settings` refuses a new key in a source's
+      config with `422 source_secret_in_settings`; enter it on the source's page.
     - A secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no
       longer cleared by sending it empty or leaving it out. Clear it with `secrets:
       {"<field>": null}` on `POST /api/sources`.
