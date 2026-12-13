@@ -940,10 +940,10 @@ budget headroom, trials running at once, require a trial before publishing); no 
    record `i` the day `started_day + floor(i x DEMO_TRIAL_DAYS / n)` with a time of day from `_rank(seed, "t",
    case_id)` within 08:00 to 20:00 UTC, clamped to at most one minute before now. Records then span at least 12
    distinct days of the 18. The linked cases keep their own creation times (limitation 11).
-   As built (integration review DEMO-3): a record is never sampled before its case existed. Its moment is at least three
-   minutes after the case was created and at most one minute before now (a case created within the last minute is
-   sampled at its creation), so the records sit on their cases' days: most on the Demo's last day, about 5 distinct days
-   in the seeded Demo, not 12.
+   As built (integration review DEMO-3): a record is never sampled before its case was created. Its moment is moved to
+   at least three minutes after the case's creation and to at most one minute before now, and never before the creation,
+   so a case created when Demo mode started (the tuning cases among them) is sampled at its creation. The records sit on
+   their cases' days: most on the Demo's last day, about 5 distinct days in the seeded Demo, not 12.
 2. **Day docs.** For each day of the trial, seed `day:<slot>` entries with `population`, `sampled`, `shadows`,
    `identical` from the records of that day, two `above_rate` skips on every third day, one `cap_trial` skip with
    `cap_reached` on day 9, and a `snap` computed by `stats.figures` over the records up to that day with today's seeded

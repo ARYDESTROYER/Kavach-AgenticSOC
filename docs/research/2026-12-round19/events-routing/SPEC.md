@@ -724,6 +724,12 @@ and `lib/explain/risk.ts`; UIX adopts them in `Cases.tsx` and `Investigate.tsx`.
   Approvals, or the refusal sentence), "Send this rule's event clusters to an investigation" (`settings:manage`, single-rule cases;
   confirm "Clusters of this rule will go to an investigation whatever their signals. You can remove the rule in Settings."),
   "Set asset criticality" (a link to Settings, Correlation, risk, auto-close, the asset editor anchor).
+  As built (integration review BE-SEAM-1, DEMO-2): the quoted confirm and button wording are superseded for module
+  values. The allowlist confirm names the value and says it reaches every source ("Every event cluster whose rule value is
+  ..., from every source, will go to an investigation whatever its signals."). When the triage read's `rule_kind` is
+  `module` (the case's value came from the default rule field `event.module` of an Elasticsearch-family source), the action
+  is not offered, a person with `settings:manage` sees why, and the route refuses it with `409 rule_is_module`; Suppress
+  similar stays, and its confirm and the proposal's rationale name the module.
 - SLA (C11): with `sla_not_tracked`, `CaseHeaderMeta.tsx` and the Summary `SituationBand` read "No SLA: event activity" with an
   Explain "Event activity has no SLA. When someone assigns, acknowledges or investigates it, its clocks start from that moment."
 - Summary Scope (`ScopeModule.tsx`, `scope-model.ts`): the caption gains `memberRetentionText` when the case evicted, with an

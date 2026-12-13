@@ -333,6 +333,12 @@ and message fields, the seven `log_message` fallbacks, `destination.ip`, `destin
 `event.outcome`, the requested columns and, with an entity term, `entity_fields(prefs, kind, role)` paths. Budget:
 mean at most 600 bytes a row, at most 120 KB for 200 rows (JSON as sent).
 
+As built (integration review DEMO-8): the compact row adds `rule_id` beside `rule` and `rule_kind`. When `rule`
+shows the event's own rule name (`rule_kind: name`) and the rule identity cases and the rule sheet count by
+(`RawEvent.rule`) differs from it and is not the module, `rule_id` carries that identity. The Console shows the name
+and opens the rule sheet on `rule_id`, and `RuleLink` gains a `label` prop so the link's accessible name holds both
+the shown name and the rule it opens.
+
 ### 4.4 Targets, reads and bounds
 
 `explore_targets(state)` lists the sources visible in the active view, exactly as `GET /api/logs` does: Demo on,
@@ -862,6 +868,18 @@ Shortcuts never fire inside an input, a textarea or a contenteditable, or with C
   over the rows' window plus or minus one minute (each part only when it has 1 to 20 values; more leaves that part
   out, as today); each entity gains "Search in Logs" (`conditionText('@{kind}', v)`, 7 days).
 - **Chat** (`TableView.tsx`): the lazy import becomes `EventSheet`; nothing else in chat changes.
+
+As built (integration review CON-1, CON-2, DEMO-12): Source Browse is gone. `SourceLogsSheet.tsx` was never rendered
+once SRC rewrote the Sources list, so it was deleted; the source page's **Events** tab is the one source surface. It
+reads `/search` with `q = conditionText('@source', id)` over the last 24 hours, 25 rows, lane `browse`, and draws them
+in `EventTable` (time, level, rule, message), so a module is never shown as a rule; a source the explorer cannot
+search (`unknown_source`, `logs_no_sources`) is not read and the tab says "This source cannot list its events." Case
+Evidence names each day of its events, the first one too (CON-3).
+
+As built (integration review DEMO-1, DEMO-9): a push ring is matched in Python, so `@role` and the entity keywords
+(`@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url`) are decided per row by `evaluate` (`CompileContext.python_eval`)
+instead of being refused or compiled to match nothing: `@role` reads each row's role as the Role split counts it, and
+an entity keyword reads the row's entity fields, so Search in Logs finds a push-source case's own events.
 
 ### 5.13 States, smoothness, phone, dark, Demo, permission
 

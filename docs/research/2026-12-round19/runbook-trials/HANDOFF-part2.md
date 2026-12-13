@@ -30,6 +30,15 @@ All of SPEC section 10 part 1, in must, should and could order; nothing on the b
 Every sample below was captured from the seeded Demo signed in as `Admin` (a Super admin, so every cost field is
 present). They live in `samples/` beside this page.
 
+As built (integration review DEMO-3 and BE-SEAM-7): the samples predate two fixes and were not captured again, since no
+script in the repository produces them. The Demo trial's daily cap is now its capped day's separate investigations (28
+on the seeded Demo, where `trial-scanner-triage-tuned.json` and `trial-telemetry-scanner-triage-tuned.json` read
+`max_cases_per_day` 60), its records sit on the days their cases were created (never before), and its skips and cap
+day fall on days with records, so the day fields and per-day counts in those two samples and in
+`trial-records-*.json` differ from today's Demo. The Start trial and Move back previews leave open Event activity out
+of their read, population, pace and median cost, so the two `trial-preview-*.json` figures can differ too. The shapes
+are unchanged.
+
 | Request | Sample | Console type |
 |---|---|---|
 | `GET /api/runbooks/scanner-triage-tuned/trial` | `samples/trial-scanner-triage-tuned.json` | `RunbookTrialView` |
