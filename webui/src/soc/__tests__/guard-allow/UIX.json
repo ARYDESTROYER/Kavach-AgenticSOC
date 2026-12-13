@@ -111,11 +111,6 @@
       "rule": "direct-date-format",
       "file": "soc/pages/team/team-format.ts",
       "max": 2
-    },
-    {
-      "rule": "direct-date-format",
-      "file": "soc/whats-new/notes.ts",
-      "max": 1
     }
   ]
 }

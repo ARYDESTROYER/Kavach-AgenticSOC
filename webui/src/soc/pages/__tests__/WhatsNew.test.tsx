@@ -105,6 +105,14 @@ describe('the release tracker', () => {
     render(<WhatsNew />);
     expect(screen.getByRole('heading', { level: 1, name: "What's new" })).toBeInTheDocument();
     expect(screen.getByTestId('whats-new-release-line')).toHaveTextContent(/^Running v\d+\.\d+\.\d+ · (Testing|Stable)$/);
+    // Round 19 (UIX 5.11): the header holds only the release line; the welcome screen's
+    // switch and button live in their own panel at the bottom of the page.
+    const header = screen.getByRole('heading', { level: 1, name: "What's new" }).closest('[data-page-header]') as HTMLElement;
+    expect(within(header).queryByRole('switch')).toBeNull();
+    expect(within(header).queryByRole('button', { name: 'Show the welcome screen' })).toBeNull();
+    const welcome = screen.getByTestId('whats-new-welcome-panel');
+    expect(within(welcome).getByRole('switch', { name: "Show What's new after updates" })).toBeInTheDocument();
+    expect(within(welcome).getByRole('button', { name: 'Show the welcome screen' })).toBeInTheDocument();
     const rail = screen.getByRole('navigation', { name: 'Releases' });
     expect(within(rail).getAllByRole('button').map((b) => b.textContent)).toEqual([
       expect.stringContaining('Agentic SOC 0.3.0'),
@@ -143,13 +151,18 @@ describe('the release tracker', () => {
 
   it('filters by area and by search, and says how many remain', async () => {
     render(<WhatsNew />);
-    const filters = screen.getByRole('group', { name: 'Filter by area' });
-    expect(within(filters).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Cases', 'Administration', 'Chat']);
-    await userEvent.click(within(filters).getByRole('button', { name: 'Chat' }));
-    expect(within(filters).getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true');
+    // Round 19 (UIX 5.11): one filter bar, the area a Select (no toggle buttons).
+    const filters = screen.getByRole('group', { name: 'Highlight filters' });
+    const areaSelect = within(filters).getByRole('combobox', { name: 'Area' });
+    expect(areaSelect).toHaveTextContent('All areas');
+    await userEvent.click(areaSelect);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['All areas', 'Cases', 'Administration', 'Chat']);
+    await userEvent.click(screen.getByRole('option', { name: 'Chat' }));
+    expect(areaSelect).toHaveTextContent('Chat');
     expect(highlightIds()).toEqual(['chat-fix']);
     expect(screen.getByText('1 highlight')).toBeInTheDocument();
-    await userEvent.click(within(filters).getByRole('button', { name: 'All' }));
+    await userEvent.click(areaSelect);
+    await userEvent.click(screen.getByRole('option', { name: 'All areas' }));
     await userEvent.type(screen.getByLabelText('Search this release'), 'alt+6');
     expect(highlightIds()).toEqual(['tabs']);
     await userEvent.clear(screen.getByLabelText('Search this release'));

@@ -270,7 +270,7 @@ describe('Approvals (Round 14 Overview grammar)', () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /^approve$/i }));
     await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('Suppression approved. It is now live.'));
-    expect(await screen.findByText('No pending proposals')).toBeInTheDocument();
+    expect(await screen.findByText('No approvals waiting')).toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(/\u2014/);
   });
 
@@ -305,7 +305,9 @@ describe('Approvals (Round 14 Overview grammar)', () => {
     listProposalsMock.mockResolvedValue({ proposals: [SUPPRESSION, ackProposal('prop-f', 'demo-hitl-f')] });
     renderPage();
     await screen.findByRole('region', { name: 'Pending proposals' });
-    await userEvent.click(screen.getByRole('switch', { name: 'Group by source or rule' }));
+    // Round 19 (UIX 5.11): grouping is a Select labelled Group.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+    await userEvent.click(screen.getByRole('option', { name: 'By source or rule' }));
     const queue = screen.getByRole('region', { name: 'Pending proposals' });
     expect(within(queue).getByRole('heading', { level: 3, name: 'source.ip == 10.0.0.9' })).toBeInTheDocument();
     expect(within(queue).getByRole('heading', { level: 3, name: 'Automation · demo-seed-approval' })).toBeInTheDocument();

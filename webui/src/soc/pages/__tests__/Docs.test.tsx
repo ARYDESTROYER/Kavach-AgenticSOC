@@ -37,6 +37,11 @@ describe('Help Center', () => {
       'Version 0.1.8 · docs 0.1 · Testing',
     );
     expect(screen.queryByText('Documentation for this installation')).not.toBeInTheDocument();
+    // Round 19 (UIX 5.12, sweep 10): "Browse all guides" is a panel link, not a button.
+    const browse = screen.getByRole('link', { name: 'Browse all guides' });
+    expect(browse).toHaveAttribute('data-panel-link', '');
+    expect(browse.className).toContain('text-primary');
+    expect(browse.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('defaults to product guidance and opens versioned articles on the same origin', () => {

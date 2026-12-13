@@ -238,6 +238,26 @@ export const ROLE_LABELS: Record<string, string> = {
   auditor: 'Auditor',
 };
 
+/**
+ * What each built-in role can do by default (Round 19 UIX 5.12), written against the
+ * default matrix (`rbac/policy.py` DEFAULT_MATRIX) and shown as "By default: ...". A role
+ * an operator changed is marked Modified (`modified_builtin_roles` on GET /api/roles).
+ */
+export const ROLE_DESCRIPTIONS: Record<string, string> = {
+  super_admin: 'every permission, including people, roles and the role-based access switch.',
+  soc_manager: "every case, source, setting, runbook and approval, plus people, the audit log and the team's work.",
+  analyst_tier2: 'works and closes cases, reinvestigates, and runs runbooks.',
+  analyst_tier1: 'works cases and runs runbooks; cannot close a case.',
+  responder: 'works cases, runs runbooks and approves proposed changes; cannot close a case.',
+  auditor: "reads cases, sources, settings, the audit log and the team's work, and exports the audit log; changes nothing.",
+};
+
+/** A built-in role's default description as the roster shows it ("By default: ..."). */
+export function roleDefaultDescription(role: string): string {
+  const sentence = ROLE_DESCRIPTIONS[role];
+  return sentence ? `By default: ${sentence}` : '';
+}
+
 /** The six immutable built-in role names. */
 export const BUILTIN_ROLES = new Set(Object.keys(ROLE_LABELS));
 

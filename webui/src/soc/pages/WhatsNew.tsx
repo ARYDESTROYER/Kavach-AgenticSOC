@@ -13,15 +13,17 @@
  * navigation. Every string renders as text.
  */
 import * as React from 'react';
-import { ArrowUpRight, ChevronRight, Search, X } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { docsArticleUrl } from '@/lib/docs-url';
 import { CONSOLE_RELEASE_IDENTITY, resolveReleasePresentation } from '@/lib/release';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
-import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
+import { Panel } from '@/design-system/panel';
+import { FilterBar } from '@/soc/components/FilterBar';
 import { Switch } from '@/ui/switch';
 import { useAuth } from '@/soc/auth';
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -134,24 +136,11 @@ export default function WhatsNew(): React.ReactElement {
         title="What's new"
         help={PAGE_HELP}
         actions={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="text-sm text-muted-foreground" data-testid="whats-new-release-line">
-              {`Running v${release.version} · ${release.channelLabel}`}
-            </span>
-            <div className="flex items-center gap-2">
-              <Switch
-                id="whats-new-page-auto"
-                checked={autoOn}
-                onCheckedChange={(on) => void patchMisc({ whats_new_auto: on })}
-              />
-              <Label htmlFor="whats-new-page-auto" className="text-sm font-normal text-foreground">
-                Show What&apos;s new after updates
-              </Label>
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => setWelcome(true)}>
-              Show the welcome screen
-            </Button>
-          </div>
+          // The header keeps only the release line (Round 19 UIX 5.11); the welcome screen's
+          // controls live in their own panel at the bottom of the page.
+          <span className="text-sm text-muted-foreground" data-testid="whats-new-release-line">
+            {`Running v${release.version} · ${release.channelLabel}`}
+          </span>
         }
       />
 
@@ -200,56 +189,47 @@ export default function WhatsNew(): React.ReactElement {
               </div>
             </section>
 
-            <div className="flex flex-col gap-3 border-y border-border/70 py-3 lg:flex-row lg:items-center lg:justify-between">
-              <div role="group" aria-label="Filter by area" className="flex flex-wrap gap-1.5">
-                {(['all', ...areas] as const).map((option) => (
-                  <Button
-                    key={option}
-                    type="button"
-                    size="sm"
-                    variant={area === option ? 'secondary' : 'ghost'}
-                    aria-pressed={area === option}
-                    onClick={() => setArea(option)}
-                    className={cn('h-8', area === option ? 'font-semibold text-foreground' : 'text-muted-foreground')}
-                  >
-                    {option === 'all' ? 'All' : AREA_LABEL[option]}
-                  </Button>
-                ))}
-              </div>
-              <div className="relative w-full lg:w-72">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden
-                />
-                <label htmlFor="whats-new-search" className="sr-only">
-                  Search this release
-                </label>
-                <Input
-                  id="whats-new-search"
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search this release"
-                  className="h-9 pl-9 pr-9"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    aria-label="Clear the search"
-                    onClick={() => setQuery('')}
-                    className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                ) : null}
-              </div>
-            </div>
+            {/* One filter bar (Round 19 UIX 5.11, sweep 7): the search, then the area as the
+                primary filter. The area control keeps one font weight. */}
+            <FilterBar
+              aria-label="Highlight filters"
+              data-testid="whats-new-filter-bar"
+              variant="band"
+              search={{ value: query, onChange: setQuery, label: 'Search this release' }}
+              filters={[
+                {
+                  id: 'area',
+                  label: 'Area',
+                  active: area !== 'all',
+                  control: ({ placement }) => (
+                    <Select value={area} onValueChange={(value) => setArea(value as HighlightArea | 'all')}>
+                      <SelectTrigger aria-label="Area" className={placement === 'bar' ? 'h-8 w-48' : 'h-9 w-full'}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All areas</SelectItem>
+                        {areas.slice(0, 10).map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {AREA_LABEL[option]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ),
+                },
+              ]}
+              activeCount={(area !== 'all' ? 1 : 0) + (query.trim() ? 1 : 0)}
+              onClearAll={() => {
+                setArea('all');
+                setQuery('');
+              }}
+            />
             <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite" aria-atomic="true">
               {shown === 1 ? '1 highlight' : `${shown.toLocaleString('en-US')} highlights`}
             </p>
 
             {visible.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No highlight matches. Clear the search or choose All.</p>
+              <p className="text-sm text-muted-foreground">No highlight matches. Clear the search or choose All areas.</p>
             ) : (
               visible.map(({ update, highlights }) => (
                 <section key={update.id} aria-labelledby={`update-${update.id}`} className="space-y-1">
@@ -312,6 +292,29 @@ export default function WhatsNew(): React.ReactElement {
           </div>
         </div>
       )}
+
+      <Panel title="Welcome screen" data-testid="whats-new-welcome-panel">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <Label htmlFor="whats-new-page-auto" className="text-sm font-medium text-foreground">
+              Show What&apos;s new after updates
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              After an update, the welcome screen opens once with the new highlights.
+            </p>
+          </div>
+          <Switch
+            id="whats-new-page-auto"
+            checked={autoOn}
+            onCheckedChange={(on) => void patchMisc({ whats_new_auto: on })}
+          />
+        </div>
+        <div className="mt-3 border-t border-border/70 pt-3">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setWelcome(true)}>
+            Show the welcome screen
+          </Button>
+        </div>
+      </Panel>
 
       {welcome ? <WhatsNewHost force onDone={() => setWelcome(false)} /> : null}
     </PageContainer>

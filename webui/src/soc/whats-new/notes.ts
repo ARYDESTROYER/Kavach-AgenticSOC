@@ -12,6 +12,7 @@
  */
 import rawNotes from './release-notes.gen.json';
 import { navDest, NAV_ITEMS, navVisible, type PageId } from '../nav';
+import { formatDay } from '@/lib/time';
 
 export type HighlightKind = 'new' | 'improved' | 'fixed' | 'removed' | 'security';
 export type HighlightArea =
@@ -192,11 +193,13 @@ export function clearMarkerBeforeClose(): void {
   markerBeforeClose = null;
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
-/** `25 Nov 2026` for an ISO date (read as a calendar date, never shifted by a time zone). */
+/**
+ * `25 Nov 2026` for an ISO date (read as a calendar date in UTC through `@/lib/time`, so it
+ * is never shifted a day by the viewer's zone).
+ */
 export function shortDate(value: string | null): string | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? null : DATE_FORMAT.format(date);
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== value) return null;
+  return formatDay(ms, { zone: 'utc' });
 }

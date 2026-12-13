@@ -42,8 +42,6 @@ import {
   caseLabel,
   fmtNumber,
   fmtPercent,
-  formatTimestamp,
-  humanizeAge,
   humanizeUntil,
   humanizeToken,
 } from '@/lib/format';
@@ -54,7 +52,8 @@ import { toast } from 'sonner';
 import { Button } from '@/ui/button';
 import { Badge } from '@/ui/badge';
 import { Checkbox } from '@/ui/checkbox';
-import { Switch } from '@/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
+import { TimeText } from '@/soc/components/TimeText';
 import { Callout, LoadingState, Panel, PANEL_PADDING_X } from '@/design-system';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 
@@ -485,8 +484,8 @@ function ProposalRow({
               {status === 'approved' && band === 'automation_ack' ? 'Acknowledged' : humanizeToken(proposal.status)}
             </Badge>
           ) : null}
-          <span className="text-sm text-muted-foreground" title={formatTimestamp(proposal.created_at)}>
-            Drafted {humanizeAge(proposal.created_at)}
+          <span className="text-sm text-muted-foreground">
+            Drafted <TimeText kind="relative" value={proposal.created_at} detail />
             {proposal.created_by ? ` by ${proposal.created_by}` : ''}
           </span>
           {proposal.expires_at && !decided ? (
@@ -497,7 +496,9 @@ function ProposalRow({
                   Expires {humanizeUntil(proposal.expires_at)}
                 </Badge>
               </TooltipTrigger>
-              <TooltipContent>Expires {formatTimestamp(proposal.expires_at)}</TooltipContent>
+              <TooltipContent>
+                Expires <TimeText kind="dayTime" value={proposal.expires_at} />
+              </TooltipContent>
             </Tooltip>
           ) : null}
         </div>
@@ -656,9 +657,7 @@ function ProposalRow({
               {proposal.decided_at ? (
                 <>
                   {' '}
-                  <time dateTime={proposal.decided_at} title={formatTimestamp(proposal.decided_at)}>
-                    {humanizeAge(proposal.decided_at)}
-                  </time>
+                  <TimeText kind="relative" value={proposal.decided_at} detail />
                 </>
               ) : null}
             </p>
@@ -951,12 +950,16 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
         ]}
       />
       {proposals.length > 0 ? (
-        // Not a <label>: a native label does not forward clicks to a Radix Switch (a
-        // <button role="switch">); the Switch is self-labelled via aria-label.
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Switch checked={groupBy} onCheckedChange={setGroupBy} aria-label="Group by source or rule" />
-          Group by source or rule
-        </div>
+        // Grouping is a Select labelled Group (Round 19 UIX 5.11), as on the Inbox.
+        <Select value={groupBy ? 'source' : 'none'} onValueChange={(value) => setGroupBy(value === 'source')}>
+          <SelectTrigger aria-label="Group" className="h-8 w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">None</SelectItem>
+            <SelectItem value="source">By source or rule</SelectItem>
+          </SelectContent>
+        </Select>
       ) : null}
     </div>
   );
@@ -979,10 +982,10 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
         <EmptyState
           compact
           icon={Flag}
-          title={statusFilter === 'pending' ? 'No pending proposals' : 'No proposals yet'}
+          title={statusFilter === 'pending' ? 'No approvals waiting' : 'No proposals yet'}
           description={
             statusFilter === 'pending'
-              ? 'Nothing needs sign-off. Tuning proposals appear only when analyst-confirmed outcomes support a bounded change or when more human evidence is required; model verdicts and auto-closed cases do not count as confirmation.'
+              ? 'Proposed tuning and rule changes appear here for review.'
               : 'No proposal history exists yet. Suppressions, durable memories, evidence-grounded tuning changes and automation reviews appear here before an operator decision.'
           }
           action={

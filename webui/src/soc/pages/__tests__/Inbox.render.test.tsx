@@ -382,10 +382,9 @@ describe('Inbox page (read-state)', () => {
     renderInbox();
     await screen.findByText('Case escalated: brute force');
 
-    // The group toggle is a SegmentedControl — a single-select value picker built on
-    // Radix RadioGroup (role="radio"), not a tab surface. Drive it with userEvent.
-    const byCat = screen.getByRole('radio', { name: /by category/i });
-    await userEvent.click(byCat);
+    // Round 19 (UIX 5.11): grouping is a Select labelled Group in the panel title row.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+    await userEvent.click(screen.getByRole('option', { name: 'By category' }));
     // Each category is its own panel, titled by its curated label (case_escalated).
     const group = await screen.findByRole('region', { name: /escalations/i });
     expect(group).toHaveClass('surface-panel');
@@ -414,6 +413,6 @@ describe('Inbox page (read-state)', () => {
     listMock.mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 });
     renderInbox();
     const panel = await screen.findByRole('region', { name: 'Notifications' });
-    expect(await within(panel).findByText('Your inbox is empty')).toBeInTheDocument();
+    expect(await within(panel).findByText('Nothing in your inbox')).toBeInTheDocument();
   });
 });

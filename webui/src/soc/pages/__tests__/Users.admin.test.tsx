@@ -254,6 +254,8 @@ describe('Users admin page', () => {
     expect(await screen.findByText('alice')).toBeInTheDocument();
     expect(screen.getByText('bob')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load users")).not.toBeInTheDocument();
+    // Round 19 (UIX 5.12): one primary beside an icon refresh in the header.
+    expect(screen.getByRole('button', { name: 'Refresh users' })).toHaveAttribute('data-refresh-display', 'icon');
     // The roles a new account can take are the built-in ones, and no summary is shown.
     fireEvent.click(screen.getByRole('button', { name: 'Add user' }));
     const dialog = await screen.findByRole('dialog');

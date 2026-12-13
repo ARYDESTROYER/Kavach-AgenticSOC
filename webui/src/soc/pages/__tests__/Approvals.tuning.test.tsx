@@ -91,6 +91,6 @@ describe('Approvals tuning proposals', () => {
 
     await waitFor(() => expect(approveMock).toHaveBeenCalledWith('proposal-tuning-1'));
     await waitFor(() => expect(screen.queryByText('demo_noisy_scanner')).not.toBeInTheDocument());
-    expect(screen.getByText('No pending proposals')).toBeInTheDocument();
+    expect(screen.getByText('No approvals waiting')).toBeInTheDocument();
   });
 });

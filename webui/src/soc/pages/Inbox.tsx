@@ -31,7 +31,9 @@ import {
 import { toast } from 'sonner';
 
 import { useNavigateOptional, type Navigate } from '@/soc/router';
-import { humanizeAge, humanizeToken } from '@/lib/format';
+import { humanizeToken } from '@/lib/format';
+import { TimeText } from '@/soc/components/TimeText';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { errorMessage } from '@/lib/errorMessage';
 import { api } from '@/lib/api';
 import { useEventStream } from '@/lib/useEventStream';
@@ -199,9 +201,7 @@ const InboxRow: React.FC<{
             </Badge>
           ) : null}
           {unread ? <span className="text-xs font-medium text-primary">New</span> : null}
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-            {humanizeAge(item.created_at)}
-          </span>
+          <TimeText kind="relative" value={item.created_at} detail className="ml-auto shrink-0 text-xs text-muted-foreground" />
         </div>
 
         {/* UNTRUSTED title/body → PLAIN TEXT, never markup (#9) */}
@@ -610,16 +610,16 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
           { value: 'unread', label: 'Unread' },
         ]}
       />
-      <SegmentedControl<GroupMode>
-        aria-label="Group inbox"
-        size="sm"
-        value={groupMode}
-        onValueChange={setGroupMode}
-        options={[
-          { value: 'feed', label: 'Feed' },
-          { value: 'category', label: 'By category' },
-        ]}
-      />
+      {/* Grouping is a Select labelled Group (Round 19 UIX 5.11), as on Approvals. */}
+      <Select value={groupMode} onValueChange={(value) => setGroupMode(value as GroupMode)}>
+        <SelectTrigger aria-label="Group" className="h-8 w-36">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="feed">Feed</SelectItem>
+          <SelectItem value="category">By category</SelectItem>
+        </SelectContent>
+      </Select>
       <Button variant="outline" size="sm" onClick={() => void markAllRead()} disabled={total === 0}>
         <CheckCheck className="size-4" aria-hidden />
         Mark all read
@@ -704,11 +704,11 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
               <EmptyState
                 compact
                 icon={InboxIcon}
-                title={unreadOnly ? 'No unread notifications' : 'Your inbox is empty'}
+                title={unreadOnly ? 'No unread notifications' : 'Nothing in your inbox'}
                 description={
                   unreadOnly
                     ? 'You are all caught up. Choose All to see read notifications.'
-                    : 'Notifications about cases, mentions, assignments and approvals will appear here.'
+                    : 'Case escalations, assignments, mentions and finished jobs appear here.'
                 }
                 action={
                   unreadOnly ? (
