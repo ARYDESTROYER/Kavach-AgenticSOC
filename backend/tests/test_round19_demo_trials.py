@@ -57,10 +57,23 @@ def test_no_record_is_sampled_before_its_case_existed() -> None:
         assert sampled >= born, (record.case_number, record.sampled_at)
         if born + timedelta(minutes=demo_trial.DEMO_SAMPLED_AFTER_MINUTES) <= latest:
             assert sampled >= born + timedelta(minutes=demo_trial.DEMO_SAMPLED_AFTER_MINUTES)
-        assert sampled <= latest
+        # A case created within the last minute is sampled at its creation.
+        assert sampled <= latest if born <= latest else sampled == born
     first_case_day = min(created[r.case_id] for r in records).date().isoformat()
     days = demo_trial.demo_trial_days(meta, records, now=now, zone="UTC")
-    assert all(doc["sampled"] == 0 for day, doc in days.items() if day < first_case_day)
+    # No day matches or samples a case before the Demo's cases existed, and the
+    # illustrative skips fall only on days that have records.
+    assert all(doc["population"] == 0 and doc["sampled"] == 0 and not doc["skipped"] and not doc["cap_reached"]
+               for day, doc in days.items() if day < first_case_day)
+    assert all(doc["sampled"] > 0 for doc in days.values() if doc["population"] > 0)
+    record_days = {r.day for r in records}
+    assert all(day in record_days for day, doc in days.items() if doc["skipped"])
+    # The cap is reached on one day, a day with separate investigations, which holds
+    # exactly the cap the seed gives the trial; no other day passes it.
+    capped = [doc for doc in days.values() if doc["cap_reached"]]
+    assert len(capped) == 1 and capped[0]["sampled"] > 0 and capped[0]["skipped"].get("cap_trial") == 1
+    cap = demo_trial.demo_trial_cap(days)
+    assert capped[0]["shadows"] == cap and all(doc["shadows"] <= cap for doc in days.values())
 
 
 def test_the_day_documents_carry_counts_skips_and_snapshots(demo: TestClient) -> None:
@@ -74,7 +87,12 @@ def test_the_day_documents_carry_counts_skips_and_snapshots(demo: TestClient) ->
     days = telemetry["days"]
     assert len(days) >= demo_trial.DEMO_TRIAL_DAYS
     assert sum(1 for d in days if d["recorded"]) >= 3
-    assert any(d["cap_reached"] for d in days)
+    # Review DEMO-3: the cap is reached on a day with records, which holds exactly the
+    # trial's cases a day; no day matches a case without a record of that day.
+    capped = [d for d in days if d["cap_reached"]]
+    assert len(capped) == 1 and capped[0]["recorded"] > 0
+    assert capped[0]["shadows"] == meta.settings.max_cases_per_day
+    assert all(d["recorded"] > 0 for d in days if d["population"])
     snaps = [d for d in days if d["reading"] is not None]
     assert snaps and snaps[-1]["reading_paired"] >= 1
     funnel = {step["key"]: step for step in telemetry["funnel"]}
