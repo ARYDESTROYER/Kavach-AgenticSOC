@@ -406,19 +406,28 @@ async def _cases_part(state: Any, source_id: str) -> dict[str, Any]:
     by_origin = None
     event_activity_open = None
     try:
-        # R-EVR-2: EVR's aggregate splits the origin role out and counts open Event activity
-        # (``event_activity_open``) over the same cases, so Open cases reads ``open_now`` less it.
+        # R-EVR-2: EVR's aggregate splits the origin role out over the seven days.
         origin = await aggregate_cases(state.cases, CaseAggregateSpec(
             window=window, filters={"source": [source_id]}, group_by=("origin_role",),
-            metrics=("count", "event_activity_open"), prefs=state.prefs))
+            metrics=("count",), prefs=state.prefs))
         by_origin = {str((g.get("key") or {}).get("origin_role")): int((g.get("metrics") or {}).get("count") or 0)
                      for g in origin.groups}
-        event_activity_open = int((origin.totals or {}).get("event_activity_open") or 0)
+        # Open cases reads ``open_now`` less the open Event activity. Both are the stock now,
+        # whenever the case was opened (review DEMO-10), so the event activity waiting is
+        # read over every open case of the source, not the seven days.
+        waiting = await aggregate_cases(state.cases, CaseAggregateSpec(
+            window=resolve_window("all", tz=zone, now=window.now),
+            filters={"source": [source_id], "status_group": ["active"]},
+            metrics=("event_activity_open",), prefs=state.prefs))
+        event_activity_open = int((waiting.totals or {}).get("event_activity_open") or 0)
     except Exception:  # noqa: BLE001
         by_origin = None
         event_activity_open = None
+    # Open cases is the window-exempt stock (every case from this source open now, whenever
+    # it was opened; review DEMO-10). The per-day ``open_now`` counts only that day's cohort
+    # and stays for the bars.
     return {"available": True, "reason": None, "zone": zone, "opened_7d": int(per_day.total),
-            "open_now": sum(d["open_now"] for d in days),
+            "open_now": int(totals.get("open_now") or 0),
             "event_activity_open": event_activity_open, "auto_closed_7d": int(totals.get("auto_closed") or 0),
             "by_verdict": verdicts, "per_day": days, "by_origin": by_origin, "exact": bool(per_day.exact)}
 

@@ -162,7 +162,8 @@ def test_case_figures_count_one_window(client) -> None:
             assert len(cases["per_day"]) == 7
             assert sum(d["count"] for d in cases["per_day"]) == cases["opened_7d"]
             assert sum(cases["by_verdict"].values()) == cases["opened_7d"], (sid, cases)
-            assert sum(d["open_now"] for d in cases["per_day"]) == cases["open_now"]
+            # Open cases is the stock now (review DEMO-10): at least the seven days' open cohort.
+            assert cases["open_now"] >= sum(d["open_now"] for d in cases["per_day"])
             assert cases["event_activity_open"] == 0, (sid, cases)
         # Round 19 integration (SRC 4.11, R-EVR-2 wired): the Demo Elasticsearch source holds the
         # three seeded Event activity cases; they are open, counted apart and split by origin.
@@ -171,6 +172,48 @@ def test_case_figures_count_one_window(client) -> None:
         assert cases["open_now"] >= cases["event_activity_open"]
     finally:
         client.post("/api/demo/disable")
+
+
+def test_open_cases_count_every_open_case_whenever_it_was_opened(client) -> None:
+    """Round 19 review DEMO-10: Open cases is the window-exempt stock, so a case opened
+    ten days ago and still open counts, as does its event activity waiting; the per-day
+    bars keep the seven days' cohort."""
+    from app.constants import CaseStatus, EntityType, SourceSurface, Verdict
+    from app.engine.events_routing import NO_SIGNAL_REASON
+    from app.models import Case, Entity
+
+    state = client.app.state.tlsoc
+    now = now_utc()
+
+    def case(cid: str, days_ago: float, **kw: Any) -> Case:
+        base: dict[str, Any] = dict(
+            case_id=cid, cluster_signature=f"sig-{cid}", source_surface=SourceSurface.AUTOMATED_SCAN,
+            entity=Entity(type=EntityType.IP, value="10.0.0.9"), status=CaseStatus.OPEN, source_id="s1",
+            created_at=(now - timedelta(days=days_ago)).isoformat())
+        base.update(kw)
+        return Case(**base)
+
+    corpus = [
+        case("old-open", 10),
+        case("old-waiting", 12, origin_role="event", awaiting_reason=NO_SIGNAL_REASON),
+        case("old-closed", 11, status=CaseStatus.CLOSED, verdict=Verdict.FALSE_POSITIVE),
+        case("new-open", 0.1),
+        case("new-waiting", 0.2, origin_role="event", awaiting_reason=NO_SIGNAL_REASON),
+        case("new-closed", 0.3, status=CaseStatus.CLOSED, verdict=Verdict.FALSE_POSITIVE),
+        case("other-source", 10, source_id="s2"),
+    ]
+
+    async def seed() -> None:
+        for c in corpus:
+            await state.cases.save(c)
+
+    client.portal.call(seed)
+    source_insights.reset_caches()
+    cases = client.get("/api/sources/s1/insights").json()["cases"]
+    assert cases["opened_7d"] == 3
+    assert sum(d["open_now"] for d in cases["per_day"]) == 2
+    assert cases["open_now"] == 4, cases
+    assert cases["event_activity_open"] == 2, cases
 
 
 def test_deleting_a_source_clears_only_its_own_counters(client) -> None:
