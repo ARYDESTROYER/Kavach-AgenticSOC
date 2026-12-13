@@ -256,11 +256,18 @@ const FEED_MAPPING_KEYS: (keyof FieldMappingsExtra)[] = [
   'rule_field',
 ];
 
-/** One feed row as its stored `index_patterns` entry (only non-default fields written). */
+/**
+ * One feed row as its stored `index_patterns` entry (only non-default fields written). A
+ * feed whose role was never declared (a disabled legacy entry, which a save does not ask
+ * about) is stored without `role`, so it stays undeclared and keeps the Round 10 routing
+ * until someone chooses its role (D40, D41); a save never declares it as Events by itself.
+ */
 export function feedToWire(row: FeedRow): IndexPattern {
   const pattern = row.pattern.trim();
+  // The routing an undeclared feed keeps reads it as events (the backend's default).
   const role = row.role ?? 'events';
-  const wire: IndexPattern = { pattern, role, auto_correlate: derivedAutoInvestigate({ role, correlate: row.correlate }) };
+  const wire: IndexPattern = { pattern, auto_correlate: derivedAutoInvestigate({ role, correlate: row.correlate }) };
+  if (row.role != null) wire.role = row.role;
   const id = (row.id || slugPattern(pattern)).trim();
   if (id) wire.id = id;
   if (row.label.trim()) wire.label = row.label.trim();

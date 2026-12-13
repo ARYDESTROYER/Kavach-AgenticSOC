@@ -107,6 +107,26 @@ describe('feeds (D40)', () => {
     expect(feedToWire(d.feeds[0])).toEqual({ pattern: 'alerts-*', role: 'alerts', auto_correlate: true, id: 'alerts' });
   });
 
+  it('saves a disabled feed without a role as still not declared, never as Events (BE-SEAM-9)', () => {
+    const d = draftFrom(
+      ES,
+      saved({ index_patterns: [{ pattern: 'winlogbeat-*', id: 'win', enabled: false }, { pattern: 'alerts-*', role: 'alerts' }] }),
+    );
+    expect(d.feeds[0]).toMatchObject({ role: null, enabled: false });
+    // A disabled feed is not asked for its role, so the source saves...
+    expect(draftProblems({ ...d, config: { es_url: 'https://x:9200' } }, ES).map((p) => p.field)).not.toContain('feed-0-role');
+    // ...and the feed is stored with no role: it stays undeclared (D40, D41).
+    const [win, alerts] = draftConfig(d, ES).index_patterns as Array<Record<string, unknown>>;
+    expect(win).toEqual({ pattern: 'winlogbeat-*', id: 'win', enabled: false, auto_correlate: true });
+    expect('role' in win).toBe(false);
+    expect(alerts.role).toBe('alerts');
+    // Read back, it is still not declared, and turning it on asks for its role.
+    const again = draftFrom(ES, saved({ index_patterns: [win] }));
+    expect(again.feeds[0].role).toBeNull();
+    const on = { ...again, config: { es_url: 'https://x:9200' }, feeds: [{ ...again.feeds[0], enabled: true }] };
+    expect(draftProblems(on, ES).map((p) => p.field)).toContain('feed-0-role');
+  });
+
   it('keeps an un-fed source un-fed, its pattern in data_view_pattern', () => {
     const d = draftFrom(ES, saved({ data_view_pattern: 'logs-demo-*' }));
     expect(d.feeds).toEqual([]);
