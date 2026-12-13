@@ -317,6 +317,16 @@ async def _r6(state: Any, t: ReceiverTarget) -> SourceTestCheck:
 async def run_receiver(state: Any, t: ReceiverTarget, *, only: str | None = None) -> GroupOutcome:
     want = (lambda cid: only is None or cid == only)
     checks: list[SourceTestCheck] = []
+    if t.demo:
+        # The Demo push sources simulate their senders (SPEC section 6): R1, or R4 for
+        # the syslog simulator, says so, and R6 reads the simulator's ring.
+        first = "R4" if "syslog" in (t.source_type, str(t.config.get("protocol") or "").lower()) or \
+            str(t.config.get("protocol") or "").upper().startswith("RFC") else "R1"
+        if want(first):
+            checks.append(_check(first, "receiver", "info", DEMO_SENDER))
+        if want("R6"):
+            checks.append(await _r6(state, t))
+        return GroupOutcome(checks=checks)
     if t.source_type in HTTP_TYPES:
         r2 = _r2(t)
         if want("R1"):

@@ -187,6 +187,15 @@ def fmt_n(value: Any) -> str:
         return "0"
 
 
+def plural(n: Any, word: str, many: str | None = None) -> str:
+    """``N word`` with the plural form when N is not one (``1 index``, ``8 indices``)."""
+    try:
+        one = int(round(float(n))) == 1
+    except (TypeError, ValueError):
+        one = False
+    return f"{fmt_n(n)} {word if one else (many or word + 's')}"
+
+
 def _pct(part: int | float, whole: int | float) -> int:
     if not whole:
         return 0
@@ -1395,11 +1404,12 @@ def _c7(tf: str, tf_resp: Any, caps_resp: Any, caps: Mapping[str, Any] | None) -
     remediation = f"Choose a time field. Date fields here: {choices}." if choices else \
         "Choose a time field that every index maps as a date."
     if total and dated and len(dated) >= total:
-        return _check("C7", "indices", "pass", f"{quote(tf)} is a date in all {fmt_n(total)} matched indices.",
+        where = "the matched index" if total == 1 else f"all {fmt_n(total)} matched indices"
+        return _check("C7", "indices", "pass", f"{quote(tf)} is a date in {where}.",
                       evidence=evidence), True
     if dated:
         return _check("C7", "indices", "warn",
-                      f"{quote(tf)} is a date in {fmt_n(len(dated))} of {fmt_n(total)} matched indices.",
+                      f"{quote(tf)} is a date in {fmt_n(len(dated))} of {plural(total, 'matched index', 'matched indices')}.",
                       remediation=("The others are not read in time order. Choose a time field every index "
                                    "has, or narrow the pattern."), evidence=evidence, fixes=fixes), True
     if family == "absent" or not others:
@@ -1647,21 +1657,24 @@ async def _c6_c13(runner: CallRunner, target: SourceTestTarget, feeds: list[Feed
             statuses6.append(("warn", f"{quote(feed.pattern)} holds no events in the last {word}. "
                                       "Index details need view_index_metadata.", None))
         elif closed_n and closed_n == len(indices):
-            statuses6.append(("warn", f"{fmt_n(closed_n)} matched indices are closed and are not read.", None))
+            statuses6.append(("warn", f"{plural(closed_n, 'matched index', 'matched indices')} closed and not "
+                                      "read.", None))
         elif hidden_n and not open_n:
             statuses6.append(("warn", f"{quote(feed.pattern)} matches only hidden indices, which the poller "
                                       "does not read.", None))
         elif is_date and total == 0 and indices:
-            statuses6.append(("warn", f"{quote(feed.pattern)} matches {fmt_n(len(indices))} indices, but none has "
-                                      f"an event in the last {word}.", None))
+            statuses6.append(("warn", f"{quote(feed.pattern)} matches {plural(len(indices), 'index', 'indices')}, "
+                                      f"but none has an event in the last {word}.", None))
         elif closed_n:
-            statuses6.append(("warn", f"{fmt_n(closed_n)} matched indices are closed and are not read.", None))
+            statuses6.append(("warn", f"{plural(closed_n, 'matched index', 'matched indices')} closed and not "
+                                      "read.", None))
         else:
-            ds_words = f" ({fmt_n(len(streams))} data streams)" if streams else ""
-            tail = f"; {fmt_n(total)} events in the last {word}." if is_date else \
-                f"; {fmt_n(total)} events (the time field is not a date, so no window applies)."
-            statuses6.append(("pass", f"{quote(feed.pattern)} matches {fmt_n(open_n or len(indices))} open "
-                                      f"indices{ds_words}{tail}", None))
+            ds_words = f" ({plural(len(streams), 'data stream')})" if streams else ""
+            tail = f"; {plural(total, 'event')} in the last {word}." if is_date else \
+                f"; {plural(total, 'event')} (the time field is not a date, so no window applies)."
+            statuses6.append(("pass", f"{quote(feed.pattern)} matches "
+                                      f"{plural(open_n or len(indices), 'open index', 'open indices')}{ds_words}{tail}",
+                              None))
         if want_c13:
             c13_rows.append(_c13_feed(feed, resp, total, mapping_paths, st, target))
     # Overlap between feeds.
@@ -1736,7 +1749,7 @@ async def _c6_c13(runner: CallRunner, target: SourceTestTarget, feeds: list[Feed
 
 def _c13_feed(feed: FeedUnderTest, resp: Any, total: int, mapping_paths: list[tuple[str, str, str]],
               st: _IndicesState, target: SourceTestTarget) -> dict[str, Any]:
-    label = feed.label or feed.pattern
+    label = feed.pattern if not feed.feed_id else (feed.label or feed.pattern)
     rows: list[dict[str, Any]] = []
     findings: list[tuple[str, str, str | None, list[SourceTestFix]]] = []
     caps = st.caps or {}
@@ -2220,15 +2233,15 @@ def _c8(ctx: _DataContext) -> SourceTestCheck:
         if newest is None:
             findings.append(("warn", f"{p} holds no events yet.", f"Check that the shipper writes to {p}."))
         elif age is not None and age < -300:
-            findings.append(("warn", f"The newest event in {p} is {fmt_n(-age / 60)} minutes in the future.",
+            findings.append(("warn", f"The newest event in {p} is {plural(-age / 60, 'minute')} in the future.",
                              "Check the shipper's clock and time zone: local times labelled UTC look like this."))
         elif age is not None and age <= max(2 * f.interval_s, 300):
-            findings.append(("pass", f"Newest event {fmt_n(max(0, age))} seconds ago in {p}.", None))
+            findings.append(("pass", f"Newest event {plural(max(0, age), 'second')} ago in {p}.", None))
         elif age is not None and age <= 3600:
-            findings.append(("info", f"Newest event {fmt_n(age / 60)} minutes ago. Quiet sources are normal; "
+            findings.append(("info", f"Newest event {plural(age / 60, 'minute')} ago. Quiet sources are normal; "
                                      f"check the shipper if {p} is usually busy.", None))
         else:
-            findings.append(("warn", f"The newest event in {p} is {fmt_n((age or 0) / 3600)} hours old.",
+            findings.append(("warn", f"The newest event in {p} is {plural((age or 0) / 3600, 'hour')} old.",
                              f"Check that the shipper is running and writing to {p}."))
     worst = max(findings, key=lambda x: _rank(x[0]))
     return _check("C8", "data", worst[0], worst[1], remediation=worst[2], evidence={"feeds": feeds_ev},
@@ -2324,7 +2337,7 @@ def _c10(ctx: _DataContext) -> SourceTestCheck:
         return _check("C10", "data", "info", "No events in the last 24 hours.", evidence=evidence, calls=_calls(ctx))
     busiest = max(hourly[-24:])
     return _check("C10", "data", "pass",
-                  f"About {fmt_n(total_24h / 24)} events per hour in the last 24 hours ({fmt_n(total_24h)} in all; "
+                  f"About {plural(total_24h / 24, 'event')} per hour in the last 24 hours ({fmt_n(total_24h)} in all; "
                   f"the busiest hour held {fmt_n(busiest)}).", evidence=evidence, calls=_calls(ctx))
 
 
@@ -2523,7 +2536,8 @@ def _c18(ctx: _DataContext) -> SourceTestCheck:
                       f"{missing[worst_word]} of {len(samples)} samples have no {worst_word}. They correlate by {fallback}.",
                       evidence=evidence, calls=calls)
     return _check("C18", "data", "pass",
-                  f"{len(samples)} samples from {feeds_with} feeds. Normalisation filled {fmt_n(avg)} OCSF fields "
+                  f"{plural(len(samples), 'sample')} from {plural(feeds_with, 'feed')}. Normalisation filled "
+                  f"{fmt_n(avg)} OCSF fields "
                   "on average.", evidence=evidence, calls=calls)
 
 
@@ -2568,11 +2582,12 @@ def _c22(ctx: _DataContext) -> SourceTestCheck:
         names = ", ".join(quote(h) for h in sorted(quiet)[:5])
         more = " ..." if len(quiet) > 5 else ""
         return _check("C22", "data", "warn",
-                      f"{fmt_n(len(quiet))} hosts that reported in the last 7 days have sent nothing for 24 hours: "
+                      f"{plural(len(quiet), 'host')} that reported in the last 7 days "
+                      f"{'has' if len(quiet) == 1 else 'have'} sent nothing for 24 hours: "
                       f"{names}{more}", remediation="Check the shipper or agent on those hosts.",
                       evidence=evidence, calls=_calls(ctx))
     return _check("C22", "data", "pass",
-                  f"{lead}{fmt_n(len(h24))} hosts reported in the last 24 hours ({fmt_n(len(hosts))} in 7 days; "
+                  f"{lead}{plural(len(h24), 'host')} reported in the last 24 hours ({fmt_n(len(hosts))} in 7 days; "
                   f"{fmt_n(len(new))} new).", evidence=evidence, calls=_calls(ctx))
 
 
@@ -2609,7 +2624,7 @@ def _c23(ctx: _DataContext) -> SourceTestCheck:
     first = next(r for r in rows_ev if r["dataset"] or r["module"] or r["category"] or r["product"])
     n = len(first["dataset"] or first["module"] or first["category"] or first["product"])
     return _check("C23", "data", "pass",
-                  f"{quote(best[0])} holds {n} datasets in the last {word}; the largest is {quote(best[1])} "
+                  f"{quote(best[0])} holds {plural(n, 'dataset')} in the last {word}; the largest is {quote(best[1])} "
                   f"({_pct(best[2], best[3])}%).", evidence={"feeds": rows_ev}, calls=_calls(ctx))
 
 
@@ -2672,19 +2687,19 @@ async def _c16(runner: CallRunner, target: SourceTestTarget, feeds: list[FeedUnd
                      "cursor_millis": cursor.timestamp_millis if polled else None, "cold_start": not polled,
                      "from_millis": cursor.timestamp_millis if polled else cold_from, "count": count,
                      "at_least": at_least, "body": _cap_body(body)})
-        n_words = f"at least {fmt_n(10_000)}" if at_least else fmt_n(count)
+        n_words = f"at least {fmt_n(10_000)} events" if at_least else plural(count, "event")
         p = quote(f.pattern)
         if target.demo:
             findings.append(("info", "Demo mode never polls this source into cases.", None))
         elif not target.enabled:
             findings.append(("info", f"This source is turned off, so it is not polled. Once on, the next poll "
-                                     f"reads {n_words} events.", None))
+                                     f"reads {n_words}.", None))
         elif polled:
             catch = ""
             if count > 32_000 or at_least:
                 per_poll = max(1, f.prefs.poll_batch_size * 64)
                 catch = f" It takes {fmt_n(math.ceil(max(count, 10_000) / per_poll))} polls to catch up."
-            findings.append(("pass", f"The next poll of {p} reads {n_words} events newer than "
+            findings.append(("pass", f"The next poll of {p} reads {n_words} newer than "
                                      f"{_iso(cursor.timestamp_millis)}.{catch}", None))
         else:
             older = False
@@ -2706,7 +2721,7 @@ async def _c16(runner: CallRunner, target: SourceTestTarget, feeds: list[FeedUnd
                                  "This is by design. Older events stay searchable in chat and Logs."))
             else:
                 findings.append(("pass", f"{p} has not been polled. The first poll reads events from the last "
-                                         f"{lookback} minutes: {n_words} events.", None))
+                                         f"{lookback} minutes: {n_words}.", None))
     if not findings:
         return _check("C16", group, "skipped", "Not run: no feed to test.", calls=rec, duration_ms=timer.ms())
     worst = max(findings, key=lambda x: _rank(x[0]))

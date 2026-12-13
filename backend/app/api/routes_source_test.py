@@ -236,7 +236,9 @@ async def test_source(
             source_type = ""
         if not source_type or reg.get(SourceType(source_type)) is None:
             raise _error(400, "source_type_unknown", "This connector type is not known.")
-    is_receiver = reg.is_receiver(SourceType(source_type))
+    # A Demo push source simulates its vendor's sender: it is tested as a receiver
+    # whatever its vendor type (SPEC section 6).
+    is_receiver = True if demo_push else reg.is_receiver(SourceType(source_type))
     if (body.group == "receiver") != bool(is_receiver):
         raise _error(422, "source_test_group_mismatch", "That group does not apply to this kind of source.")
     if body.check is not None and body.check not in engine.GROUP_CHECKS.get(body.group, ()):

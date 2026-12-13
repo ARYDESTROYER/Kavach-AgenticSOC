@@ -299,6 +299,45 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
         client.post("/api/demo/disable")
 
 
+# Sources SPEC section 6: the seeded Demo's pinned statuses, with EVT's date line on the
+# Demo client (R-EVT-1, wired at integration) set here the same way.
+DEMO_PINS = {
+    "C1": "info", "C2": "info", "C3": "pass", "C4": "pass", "C5": "not_permitted",
+    "C6": "pass", "C7": "pass", "C11": "pass", "C12": "pass", "C13": "warn",
+    "C8": "warn", "C9": "info", "C10": "pass", "C14": "info", "C15": "info",
+    "C18": "warn", "C22": "warn", "C23": "pass", "C16": "info", "C17": "pass", "C21": "pass",
+}
+
+
+def test_demo_elastic_pinned_statuses_and_receivers(client) -> None:
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        state._demo.elastic.client.log_date_fields = {"@timestamp", "event.created", "event.ingested"}
+        run = "d" * 32
+        seen: dict[str, str] = {}
+        for group in st.GROUP_ORDER:
+            r = client.post("/api/sources/test", json={"group": group, "source_id": "demo-elastic", "run_id": run})
+            assert r.status_code == 200, r.text
+            assert r.json()["demo"] is True and r.json()["stop_reason"] is None
+            seen.update({c["id"]: c["status"] for c in r.json()["checks"]})
+        assert {k: seen.get(k) for k in DEMO_PINS} == DEMO_PINS
+        preview = client.post("/api/sources/test", json={"group": "preview", "source_id": "demo-elastic"})
+        c16 = {c["id"]: c for c in preview.json()["checks"]}["C16"]
+        assert c16["summary"] == "Demo mode never polls this source into cases."
+        # The Demo's push sources answer the receiver group without binding anything.
+        for sid in ("demo-splunk", "demo-syslog"):
+            r = client.post("/api/sources/test", json={"group": "receiver", "source_id": sid})
+            assert r.status_code == 200, r.text
+            checks = {c["id"]: c for c in r.json()["checks"]}
+            assert "R6" in checks
+            first = checks.get("R1") or checks.get("R4")
+            assert first is not None and first["status"] == "info"
+            assert first["summary"] == "Demo mode simulates this sender; no listener is bound."
+    finally:
+        client.post("/api/demo/disable")
+
+
 def test_rbac_read_only_cannot_test_and_cases_mask(monkeypatch) -> None:
     secrets = Secrets(anthropic_api_key=None, openai_api_key=None, auth_enabled=True,
                       auth_jwt_secret="src-rbac-secret", auth_seed_admin=True)

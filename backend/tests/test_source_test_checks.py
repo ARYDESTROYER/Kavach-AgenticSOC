@@ -360,7 +360,7 @@ async def test_newline_in_key_name_stays_one_line(es) -> None:
 async def test_indices_pass(es) -> None:
     r = await _run(_target(es, _saved()), "indices")
     assert _c(r, "C11").status == "pass" and "No conflicts on mapped fields." in _c(r, "C11").summary
-    assert _c(r, "C7").summary == "'@timestamp' is a date in all 1 matched indices."
+    assert _c(r, "C7").summary == "'@timestamp' is a date in the matched index."
     c6 = _c(r, "C6")
     assert c6.status == "pass" and "events in the last 24 hours" in c6.summary
     assert c6.evidence["feeds"][0]["indices"][0]["events"] == 40
@@ -458,7 +458,7 @@ async def test_data_group_pass(es) -> None:
     sample = _c(r, "C18").evidence["samples"][0]
     assert sample["raw_json"].startswith("{") and sample["ocsf"]["filled"]
     assert _c(r, "C22").status in ("pass", "warn") and _c(r, "C22").evidence["hosts_7d"] == 4
-    assert _c(r, "C23").summary == "'logs-app-*' holds 1 datasets in the last 24 hours; the largest is 'auth.log' (100%)."
+    assert _c(r, "C23").summary == "'logs-app-*' holds 1 dataset in the last 24 hours; the largest is 'auth.log' (100%)."
 
 
 async def test_c8_ages(es) -> None:
