@@ -232,26 +232,21 @@ async def explore_parse(
 
     async def work() -> dict[str, Any]:
         parsed = fg.parse(body.q)
-        if not parsed.ok:
-            return parsed.as_dict()
         targets = lx.explore_targets(state)
-        if not targets:
+        if parsed.ast is None or not targets:
             return parsed.as_dict()
         now = lx.server_now_ms()
         window = lx.Window(now - lx.EXPLORE_WINDOW_MAX_DAYS * 86_400_000, now, now)
         async with contextlib.AsyncExitStack() as stack:
-            try:
-                req = await lx.prepare(state, stack, q=body.q, window=window,
-                                       timeout_s=lx.clamp_timeout(None, "parse"), targets=targets,
-                                       compile_query=False)
-            except lx.ExploreError as exc:
-                if exc.code != "logs_query_invalid":
-                    raise
-                out = parsed.as_dict()
-                out["issues"] = exc.extra.get("issues") or []
-                out["ok"] = False
-                return out
-            return req.query_parse()
+            prepared = await lx.open_all(state, stack, parsed, window=window,
+                                         timeout_s=lx.clamp_timeout(None, "parse"), targets=targets)
+        # The conditions that parsed are checked even beside a syntax error, so a person
+        # sees every problem at once.
+        issues = [*parsed.issues, *fg.check_query(parsed, lx.source_infos(prepared), now_ms=window.now_ms)]
+        out = parsed.as_dict()
+        out["issues"] = [i.as_dict() for i in sorted(issues, key=lambda i: (i.start, i.end))]
+        out["ok"] = not any(i.severity == "error" for i in issues)
+        return out
 
     return await _guarded(actor, "parse", None, work)
 

@@ -110,6 +110,7 @@ def test_an_event_is_read_by_index_and_id(client) -> None:
     assert body["raw"]["source"]["ip"] == "203.0.113.7"
     assert body["raw"]["message"] == HOSTILE and body["row"]["message"] == HOSTILE  # plain data, never markup
     assert "_raw" not in body["row"] and body["row"]["source_id"] == "ecs"
+    assert body["row"]["role"] == "events" and body["row"]["feed_id"] == ""  # Round 19 (EVT SPEC 4.3)
     other = client.get("/api/logs/event", params={"source_id": "ecs", "id": "e1", "index": OTHER}).json()
     assert other["raw"]["source"]["ip"] == "10.0.0.1"
 

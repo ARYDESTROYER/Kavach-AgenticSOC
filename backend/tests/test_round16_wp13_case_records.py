@@ -181,6 +181,8 @@ def test_events_keep_only_the_case_member_keys(client) -> None:
     assert [r["in_evidence"] for r in page["rows"]] == [[1], [0, 1]]
     # The /api/logs row contract.
     assert {"id", "ts", "source_ip", "user", "host", "rule", "severity", "message", "_raw"} <= set(page["rows"][0])
+    # Round 19 (EVT SPEC 4.3): case event rows carry the feed's role and id too.
+    assert page["rows"][0]["role"] == "events" and page["rows"][0]["feed_id"] == ""
 
 
 def test_html_looking_values_stay_plain_strings(client) -> None:

@@ -487,6 +487,25 @@ async def prepare(
     targets = explore_targets(state) if targets is None else targets
     if not targets:
         raise ExploreError(503, "logs_no_sources", "No source can be searched yet. Add a source in Sources.")
+    prepared = await open_all(state, stack, parsed, window=window, timeout_s=timeout_s, targets=targets,
+                              need_indices=need_indices)
+    issues = list(parsed.issues) + fg.check_query(parsed, source_infos(prepared), now_ms=window.now_ms)
+    errors = [i for i in issues if i.severity == "error"]
+    if errors:
+        raise ExploreError(400, "logs_query_invalid", "The query has a problem. See the marked part.",
+                           issues=[i.as_dict() for i in issues])
+    request = Request(parsed, window, prepared, issues, timeout_s, fg.entity_match_of(parsed))
+    if compile_query:
+        compile_all(request)
+    return request
+
+
+async def open_all(
+    state: Any, stack: contextlib.AsyncExitStack, parsed: fg.ParsedQuery, *, window: Window, timeout_s: float,
+    targets: list[ExploreTarget], need_indices: bool = False,
+) -> list[Prepared]:
+    """Open every target and read what validation and the compile need (each source
+    degrades alone: a failure or a timeout is recorded on it, never raised)."""
     base_prefs = state.execution_prefs
     need_indices = need_indices or fg.names_virtual(parsed.ast, "@role") or fg.names_virtual(parsed.ast, "@feed")
     prepared = [Prepared(t) for t in targets]
@@ -508,15 +527,7 @@ async def prepare(
         p.took_ms = int((time.monotonic() - started) * 1000)
 
     await asyncio.gather(*(_one(p) for p in prepared))
-    issues = list(parsed.issues) + fg.check_query(parsed, source_infos(prepared), now_ms=window.now_ms)
-    errors = [i for i in issues if i.severity == "error"]
-    if errors:
-        raise ExploreError(400, "logs_query_invalid", "The query has a problem. See the marked part.",
-                           issues=[i.as_dict() for i in issues])
-    request = Request(parsed, window, prepared, issues, timeout_s, fg.entity_match_of(parsed))
-    if compile_query:
-        compile_all(request)
-    return request
+    return prepared
 
 
 def compile_all(request: Request) -> None:
@@ -906,8 +917,20 @@ async def read_rows(
     return SourceRead(list(result.events), total, relation, size, body, complete)
 
 
-def _guarded(coro: Awaitable[Any], timeout_s: float) -> Awaitable[Any]:
-    return asyncio.wait_for(coro, timeout=timeout_s)
+def _guarded(coro: Awaitable[Any], timeout_s: float, p: Prepared | None = None) -> Awaitable[Any]:
+    """``coro`` under the read deadline; with ``p``, its time is added to the source's
+    ``took_ms`` whether it answers or fails."""
+    if p is None:
+        return asyncio.wait_for(coro, timeout=timeout_s)
+
+    async def _timed() -> Any:
+        started = time.monotonic()
+        try:
+            return await asyncio.wait_for(coro, timeout=timeout_s)
+        finally:
+            p.took_ms += int((time.monotonic() - started) * 1000)
+
+    return _timed()
 
 
 async def search(
@@ -949,7 +972,7 @@ async def search(
         if p.error is not None or p.skipped or (pos is not None and pos.d) or remaining <= 0:
             continue
         reads.append((p, _guarded(read_rows(p, request, sort=sort, size=size, position=pos, columns=columns,
-                                            start_ms=since_ms), request.timeout_s)))
+                                            start_ms=since_ms), request.timeout_s, p)))
     outcomes = await asyncio.gather(*(coro for _p, coro in reads), return_exceptions=True)
     candidates: list[tuple[int, int, str, str, Any, Prepared]] = []
     source_reads: dict[str, SourceRead] = {}
@@ -957,6 +980,7 @@ async def search(
     for (p, _coro), outcome in zip(reads, outcomes):
         sid = p.target.source_id
         status = statuses[sid]
+        status["took_ms"] = p.took_ms
         if isinstance(outcome, BaseException):
             kind = _classify(outcome)
             logger.info("log explorer: reading %s failed: %s", sid, type(outcome).__name__)
@@ -1261,7 +1285,7 @@ async def histogram(request: Request, *, split: str, zone: str) -> dict[str, Any
         if p.error is not None or p.skipped:
             continue
         if p.target.mode == "native":
-            jobs.append((p, _guarded(_native_histogram(p, request, split, name, zone_name), request.timeout_s)))
+            jobs.append((p, _guarded(_native_histogram(p, request, split, name, zone_name), request.timeout_s, p)))
         else:
             jobs.append((p, _completed(_ring_histogram(p, request, split, starts))))
     outcomes = await asyncio.gather(*(job for _p, job in jobs), return_exceptions=True)
@@ -1274,6 +1298,7 @@ async def histogram(request: Request, *, split: str, zone: str) -> dict[str, Any
     plain_total = 0
     for (p, _job), outcome in zip(jobs, outcomes):
         status = statuses[p.target.source_id]
+        status["took_ms"] = p.took_ms
         if isinstance(outcome, BaseException):
             status.update(ok=False, error=_classify(outcome))
             partial = True
@@ -1451,7 +1476,7 @@ async def field_stats(request: Request, *, paths: Sequence[str], top: Sequence[s
         if p.error is not None or p.skipped:
             continue
         if p.target.mode == "native":
-            jobs.append((p, _guarded(_native_fields(p, request, paths, top), request.timeout_s)))
+            jobs.append((p, _guarded(_native_fields(p, request, paths, top), request.timeout_s, p)))
         else:
             jobs.append((p, _completed(_ring_fields(p, paths, top))))
     outcomes = await asyncio.gather(*(job for _p, job in jobs), return_exceptions=True)
@@ -1475,9 +1500,10 @@ async def field_stats(request: Request, *, paths: Sequence[str], top: Sequence[s
             into["present"] += int(entry.get("present") or 0)
             if entry.get("present"):
                 into["sources"].append(p.target.source_id)
-            basis = entry.get("basis") or "exact"
-            if _BASIS_RANK[basis] > _BASIS_RANK[into["basis"]]:
-                into["basis"] = basis
+                # The basis of a field is the weakest of the sources that hold it.
+                basis = entry.get("basis") or "exact"
+                if _BASIS_RANK[basis] > _BASIS_RANK[into["basis"]]:
+                    into["basis"] = basis
             for item in entry.get("top") or []:
                 into["top"][item["value"]] = into["top"].get(item["value"], 0) + int(item["count"])
             if entry.get("other_count") is not None:
@@ -1671,7 +1697,7 @@ async def values(request: Request, *, field_name: str, prefix: str) -> dict[str,
         if isinstance(outcome, BaseException):
             basis = "partial"
             continue
-        if p.target.mode == "ring":
+        if p.target.mode == "ring" and outcome["values"]:
             any_ring = True
         if not outcome["complete"]:
             basis = "partial"

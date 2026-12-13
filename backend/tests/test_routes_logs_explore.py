@@ -204,6 +204,14 @@ def test_parse_catalog_and_fixed_values_write_nothing(client) -> None:
     assert len(_rows(client)) == 1
 
 
+def test_parse_reports_syntax_and_field_problems_together(client) -> None:
+    parsed = client.post("/api/logs/explore/parse", json={"q": "event.outcom:failure AND (user.name:alice"}).json()
+    assert parsed["ok"] is False
+    assert [(i["code"], i["start"], i["end"]) for i in parsed["issues"]] == [
+        ("unknown_field", 0, 12), ("unclosed_paren", 25, 26)]
+    assert _rows(client) == []
+
+
 def test_error_codes(client) -> None:
     def err(path: str, body: dict) -> dict:
         r = client.post(f"/api/logs/explore/{path}", json=body)

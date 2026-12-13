@@ -1314,6 +1314,7 @@ def check_query(
         if s.caps:
             known_paths.update(s.caps)
     seen: set[tuple[str, int, int]] = set()
+    absent_reported: set[str] = set()
 
     def add(code: str, start: int, end: int, **params: Any) -> None:
         key = (code, start, end)
@@ -1348,7 +1349,9 @@ def check_query(
                 add("unknown_field", cond.field.start, cond.field.end, f=quoted_value(name),
                     suggestions=suggest_fields(name, known_paths))
             continue
-        if absent:
+        if absent and name not in absent_reported:
+            # Once per field, for all such sources, on its first condition.
+            absent_reported.add(name)
             add("field_absent", cond.field.start, cond.field.end, f=quoted_value(name), k=len(absent),
                 n=len(sources), names=names_text([s.name for s in absent]),
                 source_ids=[s.source_id for s in absent])

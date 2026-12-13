@@ -279,3 +279,10 @@ def test_names_text_caps_at_three() -> None:
     assert fg.names_text(["A"]) == "A"
     assert fg.names_text(["A", "B", "C"]) == "A, B and C"
     assert fg.names_text(["A", "B", "C", "D", "E"]) == "A, B, C and 2 more"
+
+
+def test_field_absent_is_reported_once_per_field() -> None:
+    parsed = _ok("user.name:alice or user.name:bob")
+    issues = fg.check_query(parsed, [_src({"user.name": ["keyword"]}, "a", "Alpha"), _src({"x": ["keyword"]}, "b",
+                                                                                          "Beta")], now_ms=0)
+    assert [i.code for i in issues] == ["field_absent"] and issues[0].start == 0

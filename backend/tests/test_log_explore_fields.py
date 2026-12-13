@@ -144,3 +144,15 @@ def test_fixed_values() -> None:
     assert [v["value"] for v in lx.fixed_values("@feed", targets, {"x": ["ecs-alerts", "ecs-logs"]}, "")] == [
         "ecs-alerts", "ecs-logs"]
     assert lx.fixed_values("@rule", targets, {}, "") is None
+
+
+async def test_the_basis_comes_from_the_sources_that_hold_the_field() -> None:
+    client = _client()
+    events = [ring_event("r1", BASE_MS, other="x")]
+    result = await run([native_target("a", client, order=0), ring_target("p", events, order=1)], frm=FRM, to=TO,
+                       call=lambda req: lx.field_stats(req, paths=[], top=["user.name"]))
+    field = result["fields"][0]
+    assert field["basis"] == "exact" and field["sources"] == ["a"]
+    values = await run([native_target("a", client, order=0), ring_target("p", events, order=1)], frm=FRM, to=TO,
+                       call=lambda req: lx.values(req, field_name="user.name", prefix=""))
+    assert values["basis"] == "exact"
