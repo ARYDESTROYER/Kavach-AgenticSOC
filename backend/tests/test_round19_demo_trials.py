@@ -61,6 +61,17 @@ def test_the_day_documents_carry_counts_skips_and_snapshots(demo: TestClient) ->
     assert telemetry["step_use"][1]["investigator_tool"] is None
 
 
+def test_demo_records_name_their_seeded_source(demo: TestClient) -> None:
+    from app.engine.demo_generator import DEMO_SOURCE_NAMES
+
+    page = demo.get(f"/api/runbooks/{RID}/trial/records").json()
+    named = [r for r in page["records"] if r["source_id"] in DEMO_SOURCE_NAMES]
+    assert named and all(r["source_label"] == DEMO_SOURCE_NAMES[r["source_id"]] for r in named)
+    telemetry = demo.get(f"/api/runbooks/{RID}/trial/telemetry").json()
+    rows = [row for row in telemetry["breakdowns"]["source"] if row["key"] in DEMO_SOURCE_NAMES]
+    assert rows and all(row["label"] == DEMO_SOURCE_NAMES[row["key"]] for row in rows)
+
+
 def test_the_display_only_runbooks_are_listed_and_never_published_to_the_catalog(demo: TestClient) -> None:
     state = demo.app.state.tlsoc
     rows = {r["id"]: r for r in demo.get("/api/runbooks").json()["runbooks"]}

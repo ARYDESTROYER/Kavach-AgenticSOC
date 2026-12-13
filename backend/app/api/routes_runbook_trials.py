@@ -929,7 +929,7 @@ def _answer_match(record: Any, label: Any, filters: dict[str, str]) -> bool:
 
 def source_labels_for(state: AppState, granted: bool) -> dict[str, str]:
     """Each source id's display name for a viewer with ``sources:read`` (else none, and
-    the Console shows the id)."""
+    the Console shows the id). In Demo Mode the seeded Demo sources are named too."""
     if not granted:
         return {}
     prefs = getattr(state, "execution_prefs", None) or state.prefs
@@ -938,6 +938,11 @@ def source_labels_for(state: AppState, granted: bool) -> dict[str, str]:
         sid = str(getattr(source, "id", "") or "")
         if sid:
             out[sid] = str(getattr(source, "display_name", "") or sid)
+    if getattr(state, "demo_active", False):
+        from ..engine.demo_generator import DEMO_SOURCE_NAMES
+
+        for sid, name in DEMO_SOURCE_NAMES.items():
+            out.setdefault(sid, name)
     return out
 
 
