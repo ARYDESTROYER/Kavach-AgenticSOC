@@ -15,8 +15,8 @@
   confirmed findings) was fixed in five groups with five more items found on the way (47 in
   all): the key-address rule closed on every path, open Event activity out of the open
   figures (chat's `case_stats` and the open breakdown charts too after the review's
-  leftovers; chat's open case list and its open-and-closed split, the top rules' **Open now**
-  and the rule sheet's **Still open** still count it), the lifecycle clocks starting when a case left Event activity,
+  leftovers; chat's open-and-closed split, the top rules' **Open now**, the rule sheet's
+  **Still open** and chat's open filter asked for `event_activity_open` still count it), the lifecycle clocks starting when a case left Event activity,
   module values never allowlisted as rules (`rule_kind`, `409 rule_is_module`), Logs search
   on push sources, the source Events tab on the one event table, the Demo's role split and
   Inbox, and time zones. **EVR**, event logs beside alerts: a cluster

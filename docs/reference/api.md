@@ -677,10 +677,11 @@ the audit rows of a request carry the same id.
 
 `GET /api/metrics/breakdown` returns exact case or usage counts grouped by one field, or
 by two as a cross-tab, over a window. The built-in dashboards read it; it uses the same
-aggregation engine as chat's exact case counts, so the two agree. Chat's open filter and its
-`open_now` leave open Event activity out, as this endpoint does with `activity=exclude`;
-asked for `event_activity_open`, chat's open filter keeps it in. Some chat figures still
-count it (see the
+aggregation engine as chat's exact case counts, so the two agree. Chat's open filter (its
+case counts, and its case search's rows and figures) and its `open_now` leave open Event
+activity out, as this endpoint does with `activity=exclude`; asked for `event_activity_open`,
+chat's case counts with the open filter keep it in. Chat's split into open and closed cases
+still counts it (see the
 [known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity)).
 
 | Parameter | Meaning |
@@ -1084,8 +1085,9 @@ A cluster from a feed declared as Events goes to an investigation only when a si
 - Audit actions `routing.forwarded` (before a run, only for feeds declared as Events) and
   `routing.events_share_reached` (once per UTC day).
 - Open Event activity is left out of the Active Risk Index, which states
-  `event_activity_excluded` when it left any out, of the posture's `open_now`, and of the
-  open figures the Console draws except the **Top detection rules** table's **Open now** and the
+  `event_activity_excluded` when it left any out, of the posture's `open_now`, of chat's open
+  filter (its case counts, and its case search's rows and figures, so an answer's open count
+  and its open list agree), and of the open figures the Console draws except the **Top detection rules** table's **Open now** and the
   rule sheet's **Still open** (see the
   [known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity));
   `GET /api/metrics` carries `event_activity_open` (the open

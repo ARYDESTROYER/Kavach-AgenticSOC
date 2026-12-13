@@ -1315,11 +1315,14 @@ too, so its answer can say whether the case is your only one and list your other
 Asked right after you assign a case, it already counts and lists that case: the count
 and the list always describe the same cases.
 
-Chat's open counts and **Open now** leave open [Event activity](case-manager.md#event-activity)
-out, as the Case Manager's **Active** scope does. Asked how many open cases are Event
-activity, chat counts every open case and names the Event activity among them. A list of
-open cases, and a split into open and closed cases, still include open Event activity, as
-the Cases list does without its **Active** filter.
+Chat's open counts, its lists of open cases and **Open now** leave open
+[Event activity](case-manager.md#event-activity) out, as the Case Manager's **Active** scope
+does, so an answer's open count and its open list always describe the same cases. Asked how
+many open cases are Event activity, chat counts every open case and names the Event activity
+among them. A split into open and closed cases, and the **Still open** figure of a case list
+that holds open and closed cases, still include open Event activity, as the Cases list does
+without its **Active** filter; a list of cases with one status (for example open) includes it
+too. The Case Manager's **Event activity** scope lists it.
 
 The shift report names the 5 most overdue open cases and the 5 closest to their response
 target (nearest first), each with who has it; its totals count every one. An answer from

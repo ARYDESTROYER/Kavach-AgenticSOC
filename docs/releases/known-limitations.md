@@ -601,10 +601,12 @@ queue.
 Every open-case count that stands for open work leaves open Event activity out, as the Case
 Manager's **Active** scope does. A few lists and figures still count it:
 
-- Chat's case search with the open filter lists and counts open Event activity, as the
-  Cases list does without its **Active** filter, and a chat breakdown by open and closed
-  cases counts it in the open row. Chat's case counts with the open filter, its **Open
-  now** and its posture answer leave it out.
+- A chat breakdown by open and closed cases counts open Event activity in the open row, and
+  a chat case search without the open filter counts it in its **Still open** figure (every
+  match with an open status). Chat's case counts and case search with the open filter (the
+  list's rows and every figure), its **Open now** and its posture answer leave it out, so
+  one answer's open count and its open list agree; a case search with a status filter lists
+  open Event activity with the other cases of that status.
 - Asked for the open Event activity count itself, chat's case counts with the open filter
   count every open case, open Event activity included, and chat is told that this count
   minus the open Event activity is the Active scope.

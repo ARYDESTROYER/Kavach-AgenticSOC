@@ -510,11 +510,12 @@ History is reconstructed from `git log`.
   board's **Open cases by status** among them), a source page's **Open cases**, the Active
   Risk Index (the dashboard and chat's posture answers; its explanation says how many it
   left out), the SLA and aging figures, the attention queue, chat's home-card SLA counts,
-  and chat's `case_stats` open filter and `open_now` leave open Event activity out; a case
-  that leaves Event activity counts again. A source page's Cases panel reports open Event
-  activity on its own line. Chat's open case list and its open-and-closed split, the **Top
-  detection rules** table's **Open now** and the rule sheet's **Still open** still count it (see the known
-  limitations).
+  chat's open filter (`case_stats` and `search_cases`: the open case list's rows and every
+  figure, so one answer's open count and its open list agree) and `open_now` leave open
+  Event activity out; a case that leaves Event activity counts again. A source page's Cases
+  panel reports open Event activity on its own line. Chat's open-and-closed split, the **Top
+  detection rules** table's **Open now**, the rule sheet's **Still open** and chat's open
+  filter asked for `event_activity_open` still count it (see the known limitations).
 
 - **The Sources editor dialog is retired** (Round 19, SRC). Adding a source is the stepped
   Add flow and editing one is its page's **Configuration** tab; the first-run wizard's source

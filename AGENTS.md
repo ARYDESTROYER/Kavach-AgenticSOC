@@ -2099,8 +2099,8 @@ a retelling — do not re-derive round detail from here.
   config with `422 source_secret_in_settings`, and the deployment's keys kept at its address
   with `422 deployment_key_required`); open Event activity is left out of the open figures,
   chat's `case_stats` and the open breakdown charts included after the review's leftovers
-  (chat's open case list and its open-and-closed split, the top rules' **Open now** and the
-  rule sheet's **Still open** still count it), and MTTA, dwell, MTTR, the response trend and Team activity's time to
+  (chat's open-and-closed split, the top rules' **Open now**, the rule sheet's **Still open**
+  and chat's open filter asked for `event_activity_open` still count it), and MTTA, dwell, MTTR, the response trend and Team activity's time to
   acknowledge start when a case left it; a module value reads as **Module** and is never
   allowlisted as a detection rule (`rule_kind` on the triage read, `409 rule_is_module`); Logs
   search reads push sources; a source's Events tab uses the one event table and
