@@ -11,6 +11,8 @@
  *   single-rule case): puts the rule on the auto-forward allowlist. The confirm names the
  *   value and says it covers every source; the server refuses a value read from the default
  *   rule field (event.module), which names a module, not a detection rule (`rule_is_module`).
+ *   When the triage read already says so (`ruleIsModule`), the action is not offered and a
+ *   short note says why, and Suppress similar names the module, as the Logs explorer does.
  * * **Set asset criticality**: a link to the Settings asset editor.
  *
  * Both writes are audited by the server before anything is saved. The server's refusal
@@ -35,6 +37,11 @@ import { useNavigateOptional } from '@/soc/router';
 
 export interface EventActivityActionsProps {
   caseRecord: Case;
+  /**
+   * The case's rule values name the module that logged the events (the triage read's
+   * `rule_kind: module`), not a detection rule (the integration review DEMO-2).
+   */
+  ruleIsModule?: boolean;
   /** Injectable for tests. */
   draftSuppression?: (caseId: string) => Promise<EventActivitySuppressionResult>;
   allowlistRule?: (caseId: string) => Promise<EventActivityAllowlistResult>;
@@ -65,15 +72,24 @@ export function allowlistConfirmText(rule: string): string {
   );
 }
 
-export function suppressConfirmText(ruleCount: number): string {
+export function suppressConfirmText(ruleCount: number, module = false): string {
+  const noun = module ? 'module' : 'rule';
   if (ruleCount === 1) {
-    return 'Draft a suppression proposal from this case\'s rule? It covers the field and value most of its events share. A person approves it in Approvals before it applies.';
+    return `Draft a suppression proposal from this case's ${noun}? It covers the field and value most of its events share. A person approves it in Approvals before it applies.`;
   }
-  return `This case's events come from ${ruleCount.toLocaleString('en-US')} rules. A suppression proposal needs a case whose events come from exactly one rule.`;
+  return `This case's events come from ${ruleCount.toLocaleString('en-US')} ${noun}s. A suppression proposal needs a case whose events come from exactly one ${noun}.`;
 }
+
+/**
+ * Why the allowlist action is not offered for a module (the integration review DEMO-2): the
+ * server's refusal, said before the click.
+ */
+export const MODULE_NOTE =
+  'These events carry no detection rule: their rule value names the module that logged them, so their clusters are not sent to an investigation from here. A module can be added to the allowlist in Settings.';
 
 export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   caseRecord,
+  ruleIsModule = false,
   draftSuppression = draftEventActivitySuppression,
   allowlistRule = allowlistEventActivityRule,
 }) => {
@@ -82,7 +98,14 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   const rules = caseRules(caseRecord);
   const singleRule = rules.length === 1;
   const canSuppress = hasPermission('cases', 'write');
-  const canAllowlist = hasPermission('settings', 'manage') && singleRule;
+  const canManage = hasPermission('settings', 'manage');
+  const canAllowlist = canManage && singleRule && !ruleIsModule;
+  // Said only to a person who could otherwise have used the action.
+  const moduleNote = canManage && ruleIsModule ? (
+    <p className="text-xs text-muted-foreground" data-testid="event-activity-module-note">
+      {MODULE_NOTE}
+    </p>
+  ) : null;
   const [pending, setPending] = React.useState<Pending>(null);
   const [busy, setBusy] = React.useState(false);
   const [outcome, setOutcome] = React.useState<Outcome>(null);
@@ -117,6 +140,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
   if (!canSuppress && !canAllowlist) {
     return (
       <div className="space-y-1" data-testid="event-activity-actions">
+        {moduleNote}
         <AssetLink onOpen={() => navigate('settings', { section: 'detection', anchor: 'detection-asset' })} />
       </div>
     );
@@ -158,6 +182,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
         ) : null}
         <AssetLink onOpen={() => navigate('settings', { section: 'detection', anchor: 'detection-asset' })} />
       </div>
+      {moduleNote}
       {outcome ? (
         <p
           role={outcome.kind === 'error' ? 'alert' : 'status'}
@@ -186,7 +211,7 @@ export const EventActivityActions: React.FC<EventActivityActionsProps> = ({
           if (!open && !busy) setPending(null);
         }}
         title="Suppress similar event clusters?"
-        description={suppressConfirmText(rules.length)}
+        description={suppressConfirmText(rules.length, ruleIsModule)}
         confirmLabel="Draft proposal"
         hideConfirm={!singleRule}
         busy={busy}

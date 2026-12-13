@@ -288,16 +288,26 @@ def test_a_module_value_is_not_allowlisted_from_a_case(client) -> None:
     assert again.status_code == 200 and again.json()["added"] is False
 
 
+def _with_triage(client):
+    from app.api.routes_triage import router
+
+    client.app.include_router(router)
+    return client
+
+
 def test_the_seeded_demo_refuses_its_module_values(client) -> None:
     """The seeded Demo's Event activity cases come from the Demo Elasticsearch source, whose rule
-    field is event.module: none of their values goes on the allowlist from a case."""
+    field is event.module: none of their values goes on the allowlist from a case, and the triage
+    read names them as modules before anyone clicks (the repair of DEMO-2)."""
     state = client.app.state.tlsoc
+    _with_triage(client)
     assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
     try:
         rows = client.get("/api/cases", params={"activity": "only", "limit": 50}).json().get("cases") or []
         assert rows
         codes = []
         for row in rows:
+            assert client.get(f"/api/cases/{row['case_id']}/triage").json()["rule_kind"] == "module"
             resp = client.post(f"/api/cases/{row['case_id']}/event-activity/allowlist")
             assert resp.status_code == 409, (row["case_id"], resp.text)
             codes.append(resp.json()["detail"]["code"])
@@ -305,6 +315,29 @@ def test_the_seeded_demo_refuses_its_module_values(client) -> None:
         assert not (state.execution_prefs.auto_forward_allowlist or [])
     finally:
         client.post("/api/demo/disable")
+
+
+def test_a_module_value_is_named_as_a_module_before_the_click_and_in_the_proposal(client, _sample) -> None:
+    """Round 19 integration review (BE-SEAM-1, DEMO-2, repair): the triage read says whether the
+    case's rule values name a module (``rule_kind``), so the Console labels them Module and does
+    not offer the allowlist action; the suppression drafted from such a case names the module in
+    its rationale, never "rule". A source with a detection rule field reads ``rule`` as before."""
+    _with_triage(client)
+    _seed(client, _case("ea1", rule_ids=["endpoint"]), prefs=_rule_prefs(client, None))
+    assert client.get("/api/cases/ea1/triage").json()["rule_kind"] == "module"
+    resp = client.post("/api/cases/ea1/event-activity/suppression")
+    assert resp.status_code == 200, resp.text
+    proposal = resp.json()["proposal"]
+    assert "module endpoint" in proposal["rationale"] and "rule endpoint" not in proposal["rationale"]
+    assert proposal["payload"]["rationale"] == proposal["rationale"]
+
+    _seed(client, _case("ea2"), prefs=_rule_prefs(client))
+    assert client.get("/api/cases/ea2/triage").json()["rule_kind"] == "rule"
+    resp = client.post("/api/cases/ea2/event-activity/suppression")
+    assert resp.status_code == 200, resp.text
+    assert "rule web-scan" in resp.json()["proposal"]["rationale"]
+    # The not-found shell says nothing about it.
+    assert client.get("/api/cases/missing/triage").json()["rule_kind"] is None
 
 
 def test_the_allowlist_refusals(client) -> None:

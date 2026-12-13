@@ -8,7 +8,13 @@ import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/lib/api';
 import type { Case } from '@/lib/types';
 
-import { EventActivityActions, allowlistConfirmText, caseRules, suppressConfirmText } from '../EventActivityActions';
+import {
+  EventActivityActions,
+  MODULE_NOTE,
+  allowlistConfirmText,
+  caseRules,
+  suppressConfirmText,
+} from '../EventActivityActions';
 
 expect.extend(toHaveNoViolations);
 
@@ -128,6 +134,39 @@ describe('EventActivityActions', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('come from 2 rules');
     expect(within(dialog).queryByRole('button', { name: 'Draft proposal' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer the allowlist for a module and says why before the click (DEMO-2)', async () => {
+    const allow = vi.fn();
+    const draft = vi.fn(async () => ({ ok: true, proposal: { id: 'prop-2' } as never }));
+    render(
+      <EventActivityActions
+        caseRecord={{ ...CASE, rule_ids: ['endpoint'] }}
+        ruleIsModule
+        allowlistRule={allow}
+        draftSuppression={draft}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Send this rule/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('event-activity-module-note')).toHaveTextContent(MODULE_NOTE);
+    // Suppress similar stays, worded on the Logs explorer's vocabulary.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Suppress similar' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(suppressConfirmText(1, true));
+    expect(dialog).toHaveTextContent("from this case's module?");
+    expect(allow).not.toHaveBeenCalled();
+    expect(suppressConfirmText(3, true)).toContain('come from 3 modules');
+  });
+
+  it('says the module note only to a settings manager', () => {
+    mocks.permissions = new Set(['cases:write']);
+    const { rerender } = render(<EventActivityActions caseRecord={CASE} ruleIsModule />);
+    expect(screen.queryByTestId('event-activity-module-note')).not.toBeInTheDocument();
+    mocks.permissions = new Set(['settings:manage']);
+    rerender(<EventActivityActions caseRecord={CASE} ruleIsModule />);
+    expect(screen.getByTestId('event-activity-module-note')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send this rule/ })).not.toBeInTheDocument();
   });
 
   it('links to the asset criticality editor', async () => {

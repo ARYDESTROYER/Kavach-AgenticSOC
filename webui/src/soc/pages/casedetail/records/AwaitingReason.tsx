@@ -41,6 +41,12 @@ const EventActivityActions = React.lazy(() => import('./EventActivityActions'));
 
 export interface AwaitingReasonProps {
   caseRecord: Case;
+  /**
+   * Round 19 (the integration review DEMO-2): the case's rule values name the module that logged
+   * the events (the triage read's `rule_kind`), so the Event activity tools do not offer the
+   * allowlist action.
+   */
+  ruleIsModule?: boolean;
   /** Injectable for tests. */
   load?: (caseId: string, signal?: AbortSignal) => Promise<CaseForwarding>;
 }
@@ -351,7 +357,11 @@ export const ForwardingDetails: React.FC<{
   );
 };
 
-export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load = getCaseForwarding }) => {
+export const AwaitingReason: React.FC<AwaitingReasonProps> = ({
+  caseRecord,
+  load = getCaseForwarding,
+  ruleIsModule = false,
+}) => {
   const reason = awaitingReasonOf(caseRecord);
   const zone = useViewerZone();
   const [open, setOpen] = React.useState(false);
@@ -430,7 +440,7 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load
       </Popover>
       {activity ? (
         <React.Suspense fallback={null}>
-          <EventActivityActions caseRecord={caseRecord} />
+          <EventActivityActions caseRecord={caseRecord} ruleIsModule={ruleIsModule} />
         </React.Suspense>
       ) : null}
     </div>

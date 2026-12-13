@@ -2272,6 +2272,14 @@ export interface paths {
          *     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
          *     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
          *     and when the store cannot answer.
+         *
+         *     Round 19 (the integration review BE-SEAM-1, DEMO-2) adds ``rule_kind``: ``module`` when
+         *     the case's rule values were read from the default rule field (``event.module``) of an
+         *     Elasticsearch-family source, so they name the module that logged the events (the Logs
+         *     explorer's ``rule_kind: module``), else ``rule``. It is decided from the source's
+         *     configuration only (``routes_event_activity._rule_is_module``, the check the Event
+         *     activity allowlist refuses on): no log read, never stored; ``null`` on the not-found
+         *     shell. The Console labels such values Module and does not offer the allowlist action.
          */
         get: operations["case_triage_api_cases__case_id__triage_get"];
         put?: never;

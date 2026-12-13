@@ -199,14 +199,24 @@ async def case_triage(
     created_at, relationship}``. ``relationship`` is a list of our own tokens
     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
-    and when the store cannot answer."""
+    and when the store cannot answer.
+
+    Round 19 (the integration review BE-SEAM-1, DEMO-2) adds ``rule_kind``: ``module`` when
+    the case's rule values were read from the default rule field (``event.module``) of an
+    Elasticsearch-family source, so they name the module that logged the events (the Logs
+    explorer's ``rule_kind: module``), else ``rule``. It is decided from the source's
+    configuration only (``routes_event_activity._rule_is_module``, the check the Event
+    activity allowlist refuses on): no log read, never stored; ``null`` on the not-found
+    shell. The Console labels such values Module and does not offer the allowlist action."""
+    from .routes_event_activity import _rule_is_module
+
     prefs = state.execution_prefs
     case = await state.cases.get(case_id)
     if case is None:
         return {
             "case_id": case_id, "found": False, "chips": _empty_chips(),
             "auto_close_policy": None, "sla": None, "mitre": [], "mitre_total": 0,
-            "related": [],
+            "related": [], "rule_kind": None,
         }
     chips = derive_triage(case, prefs)
     techniques = _mitre_techniques(case, prefs)
@@ -219,6 +229,7 @@ async def case_triage(
         "mitre": techniques[:TRIAGE_MITRE_MAX],
         "mitre_total": len(techniques),
         "related": await _related_cases(state.cases, case),
+        "rule_kind": "module" if _rule_is_module(state, case) else "rule",
     }
     # Round 19 (EVR, C11): an additive key when the case has no SLA by design.
     not_tracked = sla_not_tracked(case)

@@ -9,7 +9,9 @@
   proposer's guards all hold (single rule, a literal and prevalent field and value, the
   allow and deny lists); only the verdict requirement is waived, because Event activity
   has no verdict. Audit first: the ``proposal`` row is written before the proposal is
-  stored. Approval stays in Approvals (``proposals:approve``).
+  stored. Approval stays in Approvals (``proposals:approve``). A value read from the
+  default rule field (``event.module``) is named in the rationale as a module, never as a
+  rule (the integration review BE-SEAM-1).
 * ``POST /api/cases/{case_id}/event-activity/allowlist`` (``settings:manage``): puts the
   case's single rule on ``auto_forward_allowlist`` through the audited settings write
   (``settings.updated`` before the save is visible); a rule already there answers with
@@ -18,7 +20,8 @@
   events, not a detection rule (the Logs explorer's ``rule_kind: module``), and allowlisting
   it from one case would send every event cluster of that module, from every source, to an
   investigation: the route refuses it with ``409 rule_is_module`` (the integration review
-  BE-SEAM-1, DEMO-2). Settings still takes a module deliberately.
+  BE-SEAM-1, DEMO-2). Settings still takes a module deliberately. The triage read carries the
+  same decision as ``rule_kind`` so the Console does not offer the action for a module.
 
 Nothing here imports ``engine.case_manager`` or makes a model call (#3, #6), and no
 case is changed. Every sentence is fixed text; case values are never interpolated into
@@ -228,7 +231,7 @@ async def draft_event_activity_suppression(
     source = _ReadCounter(resolved)
     proposal = await draft_suppression_proposal(
         case, source=source, prefs=state.execution_prefs, event_activity=True,
-        created_by=actor or "analyst",
+        created_by=actor or "analyst", rule_is_module=_rule_is_module(state, case),
     )
     if proposal is None:
         if source.returned == 0:

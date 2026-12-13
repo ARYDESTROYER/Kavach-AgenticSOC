@@ -283,6 +283,12 @@ describe('AwaitingReason on an Event activity case', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('passes a module case to the tools, which do not offer the allowlist (DEMO-2)', async () => {
+    render(<AwaitingReason caseRecord={activityCase({ rule_ids: ['endpoint'] })} ruleIsModule />);
+    expect(await screen.findByTestId('event-activity-module-note')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send this rule/ })).not.toBeInTheDocument();
+  });
+
   it('shows no tools for a share-deferred cluster (it is in Active)', async () => {
     render(<AwaitingReason caseRecord={activityCase({ awaiting_reason: EVENTS_SHARE_REASON_DAILY })} />);
     expect(screen.getByText(/^Waiting for budget room\./)).toBeInTheDocument();
