@@ -41,6 +41,7 @@ from ..es.source_connection import (
     SourceConnection,
     parse_url,
     reserved_address,
+    url_problem,
 )
 from ..models import Cursor
 from ..models_sources import (
@@ -635,7 +636,7 @@ def _url_problem_sentence(url: str) -> str:
         return "The URL cannot be used: it must start with https:// or http://."
     parsed = parse_url(text)
     if parsed is None:
-        return "The URL cannot be used: it has no host name."
+        return url_problem(text)
     if parsed.scheme == "http" and parsed.port_defaulted:
         return "The URL cannot be used: an http address needs a port, for example http://elasticsearch:9200."
     return "The URL cannot be used: it must start with https:// or http://."

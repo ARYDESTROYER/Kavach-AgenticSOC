@@ -11,6 +11,9 @@ for.** A saved key merges into a draft only when the draft's endpoint (scheme, h
 and port) equals the saved one; the deployment's read key goes only to the
 deployment's own endpoint; a key lost at restart is never replaced by another key
 (S20). An ``http`` address drops the TLS settings, which the driver would refuse (S21).
+The address compared is the address the client connects to: a URL the driver could
+read as another host is refused, and a client is built from the parts compared, never
+from the text as typed.
 
 Nothing here reads the network or a secret store: the caller passes what it holds.
 """
@@ -18,6 +21,7 @@ Nothing here reads the network or a secret store: the caller passes what it hold
 from __future__ import annotations
 
 import ipaddress
+import socket
 from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 from urllib.parse import urlsplit
@@ -30,6 +34,7 @@ __all__ = [
     "parse_url",
     "reserved_address",
     "resolve_source_connection",
+    "url_problem",
 ]
 
 #: The one connection secret an Elasticsearch-family source carries.
@@ -58,11 +63,21 @@ class ParsedUrl:
     host: str
     port: int
     port_defaulted: bool
+    path: str = ""
 
     @property
     def endpoint(self) -> str:
         host = f"[{self.host}]" if ":" in self.host else self.host
         return f"{self.scheme}://{host}:{self.port}"
+
+    @property
+    def driver_url(self) -> str:
+        """The URL a client is built from, rebuilt from these parts (no userinfo), so
+        the address the driver connects to is the one the checks compared. A port that
+        was not given stays out, as the driver reads that itself."""
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        port = "" if self.port_defaulted else f":{self.port}"
+        return f"{self.scheme}://{host}{port}{self.path}"
 
 
 @dataclass(frozen=True)
@@ -92,11 +107,64 @@ class SourceConnection:
         return self.problem is None and self.key_origin != "none" and self.kind != "demo"
 
 
+def _ambiguous(text: str) -> bool:
+    """A backslash, whitespace or a control character: parsers disagree on where such a
+    URL's address ends (``https://a.example\\@b.corp`` is ``b.corp`` to ``urlsplit``
+    and ``a.example`` to the driver), so it is never used."""
+    return any(ch == "\\" or ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)
+
+
+def _driver_agrees(text: str, scheme: str, host: str, port: int) -> bool:
+    """Whether the driver's URL parser (``urllib3``, which ``elastic_transport`` uses)
+    reads the same scheme, host and port as ``urlsplit`` does."""
+    try:
+        from urllib3.util import parse_url as driver_parse
+    except ImportError:  # pragma: no cover (no driver, so no client is ever built)
+        return True
+    try:
+        other = driver_parse(text)
+    except Exception:  # noqa: BLE001 (a URL the driver cannot read is not used)
+        return False
+    other_scheme = (other.scheme or "").lower()
+    other_host = (other.host or "").strip("[]").lower()
+    other_port = other.port if other.port is not None else (443 if other_scheme == "https" else 80)
+    return other_scheme == scheme and other_host == host and other_port == port
+
+
+_NUMERIC_CHARS = frozenset("0123456789abcdefx.")
+
+
+def _numeric_ipv4(host: str) -> ipaddress.IPv4Address | None:
+    """The IPv4 address the system resolver reads ``host`` as when it is a number in
+    any form it accepts (``2852039166``, ``0xa9fea9fe``, ``0251.0376.0251.0376``,
+    ``169.254.43518``), a trailing dot included; ``None`` for a name."""
+    text = host.strip().strip("[]").lower().rstrip(".")
+    if not text or not set(text) <= _NUMERIC_CHARS:
+        return None
+    try:
+        return ipaddress.IPv4Address(socket.inet_aton(text))
+    except (OSError, ValueError):
+        return None
+
+
+def _unusual_number(host: str) -> bool:
+    """A numeric address not written as the usual four decimal numbers: the checks
+    would read it as a name while the system resolver connects to the number (SEC-4)."""
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return _numeric_ipv4(host) is not None
+    return False
+
+
 def parse_url(url: str) -> ParsedUrl | None:
     """``scheme``, lower-cased ``host`` and ``port`` (443 or 80 by default) of ``url``,
-    without its userinfo; ``None`` when it is not an ``http``/``https`` URL with a host."""
+    without its userinfo; ``None`` when it is not an ``http``/``https`` URL with a host,
+    or when its address could be read more than one way (SEC-1): a backslash, a space
+    or a control character, any URL the driver would read as another address, or a
+    numeric address in an unusual form the system resolver reads as a number (SEC-4)."""
     text = (url or "").strip()
-    if not text:
+    if not text or _ambiguous(text):
         return None
     try:
         parts = urlsplit(text)
@@ -105,12 +173,40 @@ def parse_url(url: str) -> ParsedUrl | None:
         port = parts.port
     except ValueError:
         return None
-    if scheme not in ("http", "https") or not host:
+    if scheme not in ("http", "https") or not host or _unusual_number(host):
         return None
     defaulted = port is None
-    return ParsedUrl(scheme=scheme, host=host,
-                     port=int(port if port is not None else (443 if scheme == "https" else 80)),
-                     port_defaulted=defaulted)
+    effective_port = int(port if port is not None else (443 if scheme == "https" else 80))
+    if not _driver_agrees(text, scheme, host, effective_port):
+        return None
+    return ParsedUrl(scheme=scheme, host=host, port=effective_port, port_defaulted=defaulted,
+                     path=parts.path or "")
+
+
+def url_problem(url: str) -> str:
+    """The sentence for a URL :func:`parse_url` refuses."""
+    text = (url or "").strip()
+    if not text.lower().startswith(("https://", "http://")):
+        return "The URL cannot be used: it must start with https:// or http://."
+    if _ambiguous(text):
+        return _AMBIGUOUS_SENTENCE
+    try:
+        parts = urlsplit(text)
+        host = parts.hostname
+        _ = parts.port
+    except ValueError:
+        return "The URL cannot be used: its host or port is not valid."
+    if not host:
+        return "The URL cannot be used: it has no host name."
+    if _unusual_number(host):
+        return _NUMBER_SENTENCE
+    return _AMBIGUOUS_SENTENCE
+
+
+_AMBIGUOUS_SENTENCE = ("The URL cannot be used: its address can be read more than one way. "
+                       "Remove any backslash, space or unusual character from it.")
+_NUMBER_SENTENCE = ("The URL cannot be used: its address is a number in an unusual form. "
+                    "Write an IPv4 address as four numbers separated by dots, for example 10.0.0.5.")
 
 
 def endpoint_of(url: str | None, *, deployment_url: str | None = None) -> str | None:
@@ -124,11 +220,19 @@ def endpoint_of(url: str | None, *, deployment_url: str | None = None) -> str | 
 
 
 def reserved_address(host: str) -> bool:
-    """True when ``host`` is a literal address in a reserved link-local range."""
+    """True when ``host`` is a literal address in a reserved link-local range, an IPv4
+    address written as IPv4-mapped IPv6 (``::ffff:169.254.169.254``) or as a number in
+    another form the system resolver accepts (``2852039166``) included (SEC-4)."""
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address | None
     try:
         addr = ipaddress.ip_address(host.strip("[]"))
     except ValueError:
+        addr = _numeric_ipv4(host)
+    if addr is None:
         return False
+    mapped = getattr(addr, "ipv4_mapped", None)
+    if mapped is not None:
+        addr = mapped
     return any(addr in net for net in _RESERVED)
 
 
@@ -252,8 +356,7 @@ def resolve_source_connection(
     if parsed is None:
         return SourceConnection(
             kind="own", endpoint=None, key_origin="none", url=url, lost_secrets=lost,
-            problem=(PROBLEM_URL_INVALID,
-                     "The URL cannot be used: it must start with https:// or http://."))
+            problem=(PROBLEM_URL_INVALID, url_problem(target_url)))
     if reserved_address(parsed.host):
         return SourceConnection(
             kind="own", endpoint=parsed.endpoint, key_origin="none", url=url, lost_secrets=lost,
@@ -276,7 +379,8 @@ def resolve_source_connection(
             problem=(PROBLEM_CREDENTIAL_MISSING, "No key is saved for this address."))
 
     overrides: dict[str, Any] = {
-        "es_url": target_url,
+        # Rebuilt from the parts compared above, never the text as typed (SEC-1).
+        "es_url": parsed.driver_url,
         "es_api_key": own_key,
         "es_mgmt_api_key": None,
     }

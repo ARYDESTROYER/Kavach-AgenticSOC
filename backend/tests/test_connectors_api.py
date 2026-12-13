@@ -72,11 +72,15 @@ def test_connector_test_uses_exact_draft_without_persisting(client, monkeypatch)
     )
     captured = {}
 
-    def client_for_source(source):
-        captured["source"] = source
-        return draft_es, False
+    def client_factory(secrets):
+        # Round 19 (SEC-2): the route builds the draft's client from the connection it
+        # resolved, through the source test's client factory.
+        captured["secrets"] = secrets
+        return draft_es
 
-    monkeypatch.setattr(state, "es_client_for_source", client_for_source)
+    from app.engine import source_test as source_test_engine
+
+    monkeypatch.setattr(source_test_engine, "CLIENT_FACTORY", client_factory)
     before_sources = list(state.prefs.sources)
     before_secrets = dict(state.secrets.connector_secrets)
 
@@ -94,8 +98,9 @@ def test_connector_test_uses_exact_draft_without_persisting(client, monkeypatch)
     assert response.status_code == 200, response.text
     assert response.json()["ok"] is True
     assert response.json()["sample_count"] == 1
-    assert captured["source"].config["data_view_pattern"] == "draft-events-*"
-    assert captured["source"].config["es_api_key"] == "request-only-key"
+    assert captured["secrets"].es_url == "https://draft.example:9200"
+    assert captured["secrets"].es_api_key == "request-only-key"
+    assert captured["secrets"].es_mgmt_api_key is None
     assert state.prefs.sources == before_sources
     assert state.secrets.connector_secrets == before_secrets
 

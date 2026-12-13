@@ -106,3 +106,46 @@ def test_saved_key_never_reaches_a_changed_address(client, monkeypatch) -> None:
     assert r.json()["message"] == ("Enter the API key (read-only) for this address. "
                                    "A saved key is never sent to a new address.")
     assert seen == []  # no client was built, no request carried the saved key
+
+
+def _capture_clients(monkeypatch) -> list[tuple[str, str | None]]:
+    """Record every Elasticsearch client the app builds, whichever seam builds it."""
+    import app.es.client as esc
+
+    seen: list[tuple[str, str | None]] = []
+
+    class Capture(InMemoryESClient):
+        def __init__(self, secrets: Any) -> None:
+            super().__init__()
+            seen.append((secrets.es_url, secrets.es_api_key))
+
+    monkeypatch.setattr(esc, "RealESClient", Capture)
+    return seen
+
+
+def test_a_draft_key_never_brings_the_saved_key_to_its_address(client, monkeypatch) -> None:
+    """SEC-2 (S17, #1): the route builds its client from the connection it resolved, so
+    a draft that keeps the saved source's id and names a new address is read with the
+    draft's key only, never the saved one; a rotated key on the same address is read
+    with the new key."""
+    state = client.app.state.tlsoc
+    assert client.post("/api/sources", json={
+        "id": "corp", "source_type": "elasticsearch",
+        "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*"}}).status_code == 200
+    state.secrets.set_source_secret("corp", "es_api_key", "SAVED-K1")
+    seen = _capture_clients(monkeypatch)
+    moved = client.post("/api/connectors/test", json={
+        "source_id": "corp", "config": {"es_url": "https://attacker.example:9200"},
+        "secrets": {"es_api_key": "DRAFT-KEY"}})
+    assert moved.status_code == 200, moved.text
+    assert seen == [("https://attacker.example:9200", "DRAFT-KEY")]
+    assert all(key != "SAVED-K1" for url, key in seen if "attacker" in url)
+    seen.clear()
+    rotated = client.post("/api/connectors/test", json={"source_id": "corp", "secrets": {"es_api_key": "K2"}})
+    assert rotated.status_code == 200, rotated.text
+    assert seen == [("https://es.corp:9200", "K2")]
+    seen.clear()
+    saved = client.post("/api/connectors/test", json={"source_id": "corp"})
+    assert saved.status_code == 200, saved.text
+    assert seen == [("https://es.corp:9200", "SAVED-K1")]
+    assert "SAVED-K1" not in moved.text + rotated.text + saved.text

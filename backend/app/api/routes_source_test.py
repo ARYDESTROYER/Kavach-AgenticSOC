@@ -509,10 +509,14 @@ def key_left_at_old_address(state: AppState, *, stored: Any, source_type: str, c
     The resolver merges a saved key only while the address is the saved one, but once
     the new address is stored it IS the saved one, so a save must not let the key
     follow it: the person enters the key for the new address, or clears the saved key
-    (``secrets: {"es_api_key": null}``) in the same save."""
+    (``secrets: {"es_api_key": null}``) in the same save.
+
+    It applies to every source that holds a key, whatever its type before or after the
+    save (SEC-3): a source turned into a push type keeps its key in the secret tier, so
+    moving its address there and turning it back would otherwise carry the key along."""
     from ..es.source_connection import KEY_FIELD, endpoint_of
 
-    if stored is None or source_type not in PULL_KEY_TYPES:
+    if stored is None:
         return None
     if KEY_FIELD in secrets_in:  # a new key for the new address, or an explicit clear
         return None
@@ -533,7 +537,9 @@ def key_left_at_old_address(state: AppState, *, stored: Any, source_type: str, c
     same = (a == b) if (a is not None and b is not None) else new_url.lower() == old_url.lower()
     if same:
         return None
-    (_url_label, key_label), _keys = manifest_labels(source_type)
+    stored_type = str(getattr(getattr(stored, "source_type", None), "value", "") or "")
+    label_type = source_type if source_type in PULL_KEY_TYPES else (stored_type or source_type)
+    (_url_label, key_label), _keys = manifest_labels(label_type)
     return f"Enter the {key_label} for this address. A saved key is never sent to a new address."
 
 
@@ -544,6 +550,127 @@ def refuse_key_left_at_old_address(state: AppState, *, stored: Any, source_type:
                                        secrets_in=secrets_in)
     if sentence is not None:
         raise _error(422, "source_key_required", sentence, source_id=getattr(stored, "id", None))
+
+
+# --------------------------------------------------------------------------- #
+# SEC-6: a secret never lives in, or is shown from, a source's config
+# --------------------------------------------------------------------------- #
+def config_secret_keys(*source_types: Any) -> set[str]:
+    """The connector fields the manifests of ``source_types`` mark secret (an
+    Elasticsearch key, a webhook token, a RabbitMQ URL with its password)."""
+    keys: set[str] = set()
+    for kind in source_types:
+        value = str(getattr(kind, "value", kind) or "")
+        if value:
+            keys.update(manifest_labels(value)[1])
+    return keys
+
+
+def withheld_config_keys(source_type: Any) -> set[str]:
+    """The config fields a response never shows for ``source_type``: the ones its
+    manifest marks secret, and the source key (``es_api_key``) whatever the type."""
+    from ..es.source_connection import KEY_FIELD
+
+    return config_secret_keys(source_type) | {KEY_FIELD}
+
+
+def _kept_stored_key(value: Any, old_cfg: dict[str, Any], new_keys: set[str], old_keys: set[str]) -> bool:
+    """Whether a source key a request sends in a config is the one already stored
+    there and may stay: the same value, and not turned into a working key by a change
+    from a type that never read it (a webhook) to one that does (SEC-6)."""
+    from ..es.source_connection import KEY_FIELD
+
+    if value != old_cfg.get(KEY_FIELD):
+        return False
+    return KEY_FIELD in old_keys or KEY_FIELD not in new_keys
+
+
+def withhold_config_secrets(row: dict[str, Any]) -> dict[str, Any]:
+    """A source as a response shows it: every field its manifest marks secret, and the
+    source key whatever the type, is left out of its config, as the audit rows withhold
+    it. A value an earlier version stored there keeps working; it is only never shown."""
+    config = row.get("config")
+    if not isinstance(config, dict):
+        return row
+    hidden = withheld_config_keys(row.get("source_type"))
+    if not hidden.intersection(config):
+        return row
+    return {**row, "config": {k: v for k, v in config.items() if k not in hidden}}
+
+
+def withhold_prefs_secrets(dumped: dict[str, Any]) -> dict[str, Any]:
+    """``withhold_config_secrets`` for every source in a dumped Preferences document."""
+    sources = dumped.get("sources")
+    if not isinstance(sources, list):
+        return dumped
+    return {**dumped, "sources": [withhold_config_secrets(s) if isinstance(s, dict) else s for s in sources]}
+
+
+def split_config_secrets(stored: Any, source_type: str, config: dict[str, Any],
+                         secrets_in: dict[str, Any]) -> dict[str, Any]:
+    """The config a source save stores (SEC-6). A source key (``es_api_key``) the
+    request put in the config, whatever the type, goes to ``secrets_in`` (the in-memory
+    tier), never into the document, unless it is the value already stored there for a
+    type that reads it. A secret field stored in the config before, which responses
+    never show, is kept where it was when the request leaves it out and neither sets
+    nor clears that secret, so a client that sends a listed config back loses nothing;
+    only a field secret for both the stored and the new type is kept, so a type change
+    never carries a field the new type would show."""
+    from ..es.source_connection import KEY_FIELD
+
+    stored_type = getattr(stored, "source_type", None) if stored is not None else None
+    new_keys = config_secret_keys(source_type)
+    old_keys = config_secret_keys(stored_type) if stored is not None else set()
+    carried = new_keys & old_keys
+    old = dict(getattr(stored, "config", None) or {}) if stored is not None else {}
+    clean = dict(config)
+    for key in sorted(new_keys | {KEY_FIELD}):
+        value = clean.get(key)
+        if key in secrets_in:
+            clean.pop(key, None)  # set or cleared through the secret tier
+        elif value in (None, ""):
+            clean.pop(key, None)
+            if key in carried and old.get(key) not in (None, ""):
+                clean[key] = old[key]
+        elif key == KEY_FIELD and not _kept_stored_key(value, old, new_keys, old_keys):
+            clean.pop(key)
+            secrets_in[key] = value
+    return clean
+
+
+def keep_config_secrets_in_settings(current: Any, validated: Any) -> Any:
+    """The same rule for a settings write, which cannot carry a key: a new or changed
+    ``es_api_key`` in a source's config, whatever its type, answers ``422
+    source_secret_in_settings``; a secret field stored in the config before, which
+    settings responses never show, is kept when the write leaves it out and it is secret
+    for both the stored and the new type."""
+    from ..es.source_connection import KEY_FIELD
+
+    before = {s.id: s for s in getattr(current, "sources", []) or []}
+    rebuilt = []
+    changed = False
+    for src in getattr(validated, "sources", []) or []:
+        old = before.get(src.id)
+        new_keys = config_secret_keys(src.source_type)
+        old_keys = config_secret_keys(old.source_type) if old is not None else set()
+        carried = new_keys & old_keys
+        old_cfg = dict(getattr(old, "config", None) or {}) if old is not None else {}
+        cfg = dict(src.config or {})
+        for key in sorted(new_keys | {KEY_FIELD}):
+            value = cfg.get(key)
+            if value in (None, ""):
+                cfg.pop(key, None)
+                if key in carried and old_cfg.get(key) not in (None, ""):
+                    cfg[key] = old_cfg[key]
+            elif key == KEY_FIELD and not _kept_stored_key(value, old_cfg, new_keys, old_keys):
+                raise _error(422, "source_secret_in_settings",
+                             f"Source {engine.quote(src.id)} carries a key in its settings. "
+                             "Enter a source's key on its source page.", source_id=src.id)
+        if cfg != dict(src.config or {}):
+            changed = True
+            src = src.model_copy(update={"config": cfg})
+        rebuilt.append(src)
+    return validated.model_copy(update={"sources": rebuilt}) if changed else validated
 
 
 def refuse_keys_left_in_settings(state: AppState, current: Any, validated: Any) -> None:

@@ -9,6 +9,7 @@ disconnect or process restart never turns the browser into the source of truth.
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import logging
 import math
@@ -1795,8 +1796,10 @@ class JobRunner:
                 raise
         elif scope == ResetScope.SOURCES:
             # Source reset keeps environment-provided entries but drops live additions.
+            # A deep copy, so a key set later under an environment-provided id never
+            # writes into the boot snapshot the next reset restores (SEC-3).
             boot = self.state._boot_runtime_secrets.get("connector_secrets", {})
-            self.state.secrets.connector_secrets = dict(boot)
+            self.state.secrets.connector_secrets = copy.deepcopy(boot)
         try:
             result = await reset_service(
                 self.state,
