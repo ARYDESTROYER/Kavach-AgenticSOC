@@ -267,6 +267,8 @@ def demo_client(secrets, mock_provider):
 
     from app.api.routes import router
     from app.api.routes_case_events import router as events_router
+    from app.api.routes_event_activity import router as event_activity_router
+    from app.api.routes_metrics import router as metrics_router
     from app.es.fake import InMemoryESClient
     from app.state import AppState
     from tests.conftest import mount_moved_routers
@@ -285,6 +287,8 @@ def demo_client(secrets, mock_provider):
     api = FastAPI(lifespan=lifespan)
     api.include_router(router)
     api.include_router(events_router)
+    api.include_router(event_activity_router)
+    api.include_router(metrics_router)
     mount_moved_routers(api)
     with TestClient(api) as c:
         yield c
@@ -350,6 +354,39 @@ def test_the_seeded_demo_seeds_three_event_activity_cases(demo_client) -> None:
                         and "process" in (event.get("category") or []) and "start" in (event.get("type") or [])):
                     starts[name] = starts.get(name, 0) + 1
         assert station == min(starts, key=lambda h: (-starts[h], h)), (station, starts)
+    finally:
+        client.post("/api/demo/disable")
+
+
+def test_the_seeded_demo_counts_its_event_activity_in_the_noise_flow(demo_client) -> None:
+    """The seeded Demo writes the role split the pipeline writes with every tick (Round 19
+    integration review BE-SEAM-4, CON-7, DEMO-5): the Event activity cases' members are the
+    records from feeds declared as Events, each case one event cluster held with no signal. So
+    the noise flow has its Event activity lane, the alert reduction counts the alert feeds only,
+    and the Event routing panel counts the clusters Case Manager and Settings show."""
+    client = demo_client
+    assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
+    try:
+        body = client.get("/api/cases", params={"activity": "only", "limit": 50}).json()
+        rows = body.get("cases") or body.get("items") or []
+        assert len(rows) == 3
+        members = sum(int(r["member_count"]) for r in rows)
+        assert client.get("/api/events-routing").json()["counts"]["event_activity_open"] == 3
+        for hours in (1, 24, 168):
+            funnel = client.get("/api/metrics/noise-reduction", params={"window_hours": hours}).json()
+            split = funnel["role_split"]
+            assert split["available"] is True and split["events_ingested"] == members, (hours, split)
+            assert split["events_clustered"] == 3, (hours, split)
+            lane = funnel["event_lane"]
+            assert lane == {"records": members, "clusters": 3, "event_activity_open": 3,
+                            "forwarded_on_signal": 0, "held": 3}, (hours, lane)
+            reduction = funnel["alert_reduction"]
+            assert reduction["basis"] == "alert_feeds", (hours, reduction)
+            assert reduction["records"] == split["other_ingested"] > 0
+            days = funnel["routing_by_day"]
+            assert sum(d["no_signal"] for d in days) == 3, (hours, days)
+            assert sum(d["event_clusters"] for d in days) == 3, (hours, days)
+            assert all(not d["by_signal"] for d in days), days
     finally:
         client.post("/api/demo/disable")
 

@@ -4322,6 +4322,13 @@ class AppState:
             ingested = nc.count_events_by_band(preseed_raws, "ocsf_0_100")
             clustered = nc.zero_bands()
             case_events = nc.zero_bands()
+            # Round 19 (EVR, 4.8): the role split the pipeline writes with every tick. The Event
+            # activity cases' members are the records from feeds declared as Events, each case one
+            # event cluster, each held with no signal, so the noise flow's Event activity lane, the
+            # alert reduction's basis and the Event routing panel agree with Case Manager.
+            events_ingested = nc.zero_bands()
+            events_clustered = nc.zero_bands()
+            no_signal = 0
             cutoff_ms = now_ms - 24 * 60 * 60 * 1000
             try:
                 band_prefs = demo_stack._demo_prefs()  # noqa: SLF001 — same module owner
@@ -4340,12 +4347,20 @@ class AppState:
                 # Round 19 (EVR): an Event activity case counts every member it attached.
                 count = int(case.member_count or 0) if case.origin_role == "event" else 0
                 case_events[band] += max(1, len(members), count)
+                if case.origin_role == "event":
+                    events_ingested[band] += max(1, len(members), count)
+                    events_clustered[band] += 1
+                    if getattr(case.routing, "gate", None) == "no_signal":
+                        no_signal += 1
             ingested = nc.merge_bands(ingested, case_events)
             await demo_stack.noise_counters.record({
                 "ingested": ingested,
                 "clustered": clustered,
                 "suppressed": 0,
                 "ignored": 0,
+                "events_ingested": events_ingested,
+                "events_clustered": events_clustered,
+                "routing": {"no_signal": no_signal},
             })
         except Exception as exc:  # noqa: BLE001 — metrics never block demo enable
             logger.warning("demo coherent funnel seed failed: %s", exc)
