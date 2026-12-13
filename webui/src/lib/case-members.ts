@@ -83,6 +83,12 @@ export function isEventActivity(c: Case | null | undefined): boolean {
 export const EVENT_ACTIVITY_VERDICT_LINE =
   'Event activity: no signal sent these events to an investigation. The case facts say why and what you can do.';
 
+/** The same line's lead, when a control that opens the case facts follows it (X12). */
+export const EVENT_ACTIVITY_VERDICT_LEAD = 'Event activity: no signal sent these events to an investigation.';
+
+/** The control that opens the case facts from the Summary line. */
+export const EVENT_ACTIVITY_FACTS_LINK = 'Why it waits and what you can do';
+
 /** The stored reason is a budget or cap hold (`deferred:`), which stays in Active. */
 export function isDeferredReason(reason: string): boolean {
   return reason.startsWith(DEFERRED_PREFIX);

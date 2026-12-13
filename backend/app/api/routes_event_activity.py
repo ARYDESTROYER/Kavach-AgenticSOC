@@ -45,6 +45,9 @@ _FALLBACK_PAGE = 500
 EVENT_ACTIVITY_REQUIRED = "This action needs an open Event activity case."
 SINGLE_RULE_REQUIRED = "This action needs a case whose events come from exactly one rule."
 SUPPRESSION_NOT_DERIVABLE = "No safe field and value covers most of these events."
+EVENTS_NOT_READABLE = (
+    "The events of this case cannot be read back from their source, so no proposal can be drafted."
+)
 
 
 def _error(status: int, code: str, message: str) -> HTTPException:
@@ -85,12 +88,15 @@ async def get_events_routing(
     _=Depends(require_permission("cases", "read")),
 ) -> dict[str, Any]:
     """The routing summary the Settings group, the Event activity intro and the Sources
-    page read. Never a 500 for the count: a store failure reads ``null``."""
+    page read. Never a 500 for the count: a store failure reads ``null``. In Demo Mode no
+    source is listed as undeclared: the Demo sources are fixed simulators the viewer cannot
+    edit, and the Demo settings hold no ``sources`` (which would otherwise read as the
+    implicit deployment connection the Demo does not show)."""
     prefs = state.execution_prefs
     cfg = prefs.events_routing
     names = await has_permission(request, "sources", "read")
     undeclared = []
-    for src in undeclared_role_sources(prefs):
+    for src in ([] if state.demo_active else undeclared_role_sources(prefs)):
         row = src.to_dict()
         if not names:
             row["name"] = ""
@@ -121,6 +127,57 @@ async def _event_activity_case(state: AppState, case_id: str) -> tuple[Case, str
     return case, rules[0]
 
 
+class _ReadCounter:
+    """Wraps the sample source and counts the events its ``fetch_by_ids`` returned, so a refusal can
+    tell "nothing could be read" from "nothing safe to suppress on"."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self.returned = 0
+
+    async def fetch_by_ids(self, prefs: Any, ids: list[str], size: int) -> Any:
+        result = await self._inner.fetch_by_ids(prefs, ids, size)
+        self.returned += len(getattr(result, "events", None) or [])
+        return result
+
+
+class _PushRingSample:
+    """A push source's in-memory live-tail ring read by id (the newest events it still holds)."""
+
+    def __init__(self, events: list[Any]) -> None:
+        self._events = events
+
+    async def fetch_by_ids(self, prefs: Any, ids: list[str], size: int) -> Any:
+        from ..connectors.base import SearchResult
+
+        wanted = set(ids)
+        found = [ev for ev in self._events if getattr(ev, "id", None) in wanted][: max(0, int(size))]
+        return SearchResult(events=found, total=len(found))
+
+
+def _suppression_source(state: AppState, case: Case) -> Any | None:
+    """The case's OWN source for the member sample (never the deployment's primary source): the Demo
+    adapter in Demo Mode, else the configured pull connector (``_resolve_source``, the case events
+    route's resolution), else a push source's live-tail ring. None when nothing can read them."""
+    from ..engine.log_rows import BUFFER_FILTER_SCAN
+    from .routes_case_events import _resolve_source
+
+    if state.demo_active:
+        return (state.demo_source_connector(case.source_id or "")
+                or state.demo_source_connector("demo-splunk"))
+    source, reason = _resolve_source(state, case)
+    if source is not None:
+        return source
+    if reason == "push_source_not_retrievable" and case.source_id:
+        try:
+            ring = state.ingest_service.recent_events_for_source(case.source_id, BUFFER_FILTER_SCAN)
+        except Exception:  # noqa: BLE001 - no ring reads as nothing to read
+            ring = []
+        if ring:
+            return _PushRingSample(list(ring))
+    return None
+
+
 @router.post("/cases/{case_id}/event-activity/suppression")
 async def draft_event_activity_suppression(
     case_id: str,
@@ -134,15 +191,17 @@ async def draft_event_activity_suppression(
 
     case, _rule = await _event_activity_case(state, case_id)
     actor = _actor(request)
-    source = state.log_source
-    if state.demo_active:
-        source = (state.demo_source_connector(case.source_id or "")
-                  or state.demo_source_connector("demo-splunk"))
+    resolved = _suppression_source(state, case)
+    if resolved is None:
+        raise _error(422, "events_not_readable", EVENTS_NOT_READABLE)
+    source = _ReadCounter(resolved)
     proposal = await draft_suppression_proposal(
         case, source=source, prefs=state.execution_prefs, event_activity=True,
         created_by=actor or "analyst",
     )
     if proposal is None:
+        if source.returned == 0:
+            raise _error(422, "events_not_readable", EVENTS_NOT_READABLE)
         raise _error(422, "suppression_not_derivable", SUPPRESSION_NOT_DERIVABLE)
     context = _request_audit_context(request)
     summary = (f"drafted suppression proposal {proposal.id} from event activity "

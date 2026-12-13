@@ -14,7 +14,9 @@ import { explainEventLaneFigure } from '@/lib/explain/events';
 import { formatDay } from '@/lib/time';
 import type { NoiseReduction } from '@/lib/types';
 import { ExplainTrigger } from '@/design-system/explain';
+import { Button } from '@/ui/button';
 import { useViewerZone } from '@/soc/appearance';
+import { useNavigateOptional } from '@/soc/router';
 
 /** "of which 12,000 from event feeds" (and " from 6 Dec 2026" when the split is partial). */
 export function roleSplitText(data: NoiseReduction, zone: 'local' | 'utc' = 'local'): string | null {
@@ -39,6 +41,7 @@ const LANE: ReadonlyArray<{ key: 'records' | 'clusters' | 'event_activity_open' 
 
 export function NoiseEventLane({ data }: { data: NoiseReduction }) {
   const zone = useViewerZone();
+  const navigate = useNavigateOptional();
   const split = roleSplitText(data, zone);
   const lane = data.event_lane ?? null;
   if (!split && !lane) return null;
@@ -55,7 +58,20 @@ export function NoiseEventLane({ data }: { data: NoiseReduction }) {
           data-testid="noise-event-lane"
           className="@container/lane rounded-md border border-border/70 px-3 py-2"
         >
-          <p className="text-xs font-medium text-foreground">Event activity</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-xs font-medium text-foreground">Event activity</p>
+            {/* A link button, not PanelLink: the panel-link module would join the preload list
+                of every route that draws the noise flow, in the entry chunk (D36). */}
+            <Button
+              variant="link"
+              size="sm"
+              data-testid="noise-event-lane-open"
+              className="h-auto min-h-6 px-0 text-xs"
+              onClick={() => navigate('case_manager', { queueScope: 'events' })}
+            >
+              Open Event activity
+            </Button>
+          </div>
           <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-2 @[32rem]/lane:grid-cols-4">
             {LANE.map(({ key, label }) => (
               <div key={key} className="flex min-w-0 flex-col" data-lane-figure={key}>

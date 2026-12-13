@@ -41,7 +41,13 @@ def _corpus() -> list[Case]:
         _case(7, origin_role="event", awaiting_reason=NO_SIGNAL_REASON, status=CaseStatus.CLOSED),
         _case(8),  # legacy, no origin
         _case(9, origin_role="event", awaiting_reason=""),
+        # A legacy candidate (no origin) held below the routing floor: open, no verdict, no
+        # decider, no assignee and a reason that is not a deferral. It stays in Active.
+        _case(11, awaiting_reason="available-signal routing score 35.7 is below the auto-investigate floor 70"),
     ]
+
+
+LEGACY_CANDIDATE = "case-011"
 
 
 EXPECTED_ONLY = {"case-001", "case-002"}
@@ -61,10 +67,13 @@ async def test_only_and_exclude_on_the_elasticsearch_store() -> None:
     only, total = await store.list(activity="only", limit=50)
     assert {c.case_id for c in only} == EXPECTED_ONLY and total == 2
     rest, total = await store.list(activity="exclude", limit=50)
-    assert {c.case_id for c in rest} == {c.case_id for c in _corpus()} - EXPECTED_ONLY and total == 7
+    assert {c.case_id for c in rest} == {c.case_id for c in _corpus()} - EXPECTED_ONLY and total == 8
     windowed, total, exact = await store.list_window(
         activity="only", status_group="active", limit=50)
     assert {c.case_id for c in windowed} == EXPECTED_ONLY and total == 2
+    active, _total, _exact = await store.list_window(
+        activity="exclude", status_group="active", limit=50)
+    assert LEGACY_CANDIDATE in {c.case_id for c in active}
     by_count, _ = await store.list(activity="only", sort_field="member_count", sort_order="desc", limit=50)
     assert [c.case_id for c in by_count] == ["case-001", "case-002"]
 
@@ -82,15 +91,68 @@ async def test_only_and_exclude_on_sqlite() -> None:
         only, total = await store.list(activity="only", limit=50)
         assert {c.case_id for c in only} == EXPECTED_ONLY and total == 2
         rest, total = await store.list(activity="exclude", limit=50)
-        assert total == 7 and not ({c.case_id for c in rest} & EXPECTED_ONLY)
+        # EVR-RC-1: the legacy candidate (no origin_role) is kept; SQL NULL must not drop it.
+        assert {c.case_id for c in rest} == {c.case_id for c in _corpus()} - EXPECTED_ONLY and total == 8
         windowed, total, _exact = await store.list_window(activity="only", status_group="active", limit=50)
         assert {c.case_id for c in windowed} == EXPECTED_ONLY
+        active, _total, _exact = await store.list_window(
+            activity="exclude", status_group="active", limit=50)
+        assert LEGACY_CANDIDATE in {c.case_id for c in active}
         ordered, _ = await store.list(sort_field="member_count", sort_order="desc", limit=50)
         counts = [c.member_count for c in ordered]
         assert counts[:4] == [300, 40, 9, 7]
-        assert ordered[-1].case_id in {"case-006", "case-007", "case-008", "case-009"}
+        assert ordered[-1].case_id in {"case-006", "case-007", "case-008", "case-009", LEGACY_CANDIDATE}
     finally:
         await engine.dispose()
+
+
+def _postgres_url() -> str:
+    import os
+
+    for name in ("POSTGRES_TEST_DB_URL", "STATE_DB_URL"):
+        candidate = (os.environ.get(name) or "").strip()
+        if candidate.startswith("postgresql"):
+            return candidate
+    return ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not _postgres_url(), reason="no PostgreSQL configured (POSTGRES_TEST_DB_URL)")
+async def test_only_and_exclude_on_postgresql() -> None:
+    """EVR-RC-1 on the PostgreSQL lane: ``NOT`` of the predicate keeps a row with no origin."""
+    import uuid
+
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+    admin = create_async_engine(_postgres_url(), isolation_level="AUTOCOMMIT")
+    database = f"tlsoc_test_{uuid.uuid4().hex[:16]}"
+    try:
+        async with admin.connect() as conn:
+            await conn.execute(text(f'CREATE DATABASE "{database}"'))
+        url = make_url(_postgres_url()).set(database=database)
+        engine = build_async_engine(url.render_as_string(hide_password=False))
+        try:
+            await create_all(engine)
+            store = SqlCaseRepository(engine)
+            for case in _corpus():
+                await store.save(case)
+            only, total = await store.list(activity="only", limit=50)
+            assert {c.case_id for c in only} == EXPECTED_ONLY and total == 2
+            rest, total = await store.list(activity="exclude", limit=50)
+            assert {c.case_id for c in rest} == {c.case_id for c in _corpus()} - EXPECTED_ONLY and total == 8
+            active, _total, _exact = await store.list_window(
+                activity="exclude", status_group="active", limit=50)
+            assert LEGACY_CANDIDATE in {c.case_id for c in active}
+        finally:
+            await engine.dispose()
+            async with admin.connect() as conn:
+                await conn.execute(text(f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)'))
+    finally:
+        await admin.dispose()
 
 
 @pytest.mark.asyncio
@@ -131,6 +193,7 @@ def test_the_route_only_exclude_echoes_and_errors(client) -> None:
     assert all("origin_role" in c and "member_count" in c and "routing" in c for c in body["cases"])
     res = client.get("/api/cases", params={"activity": "exclude", "status_group": "active", "limit": 50})
     assert res.status_code == 200 and not ({c["case_id"] for c in res.json()["cases"]} & EXPECTED_ONLY)
+    assert LEGACY_CANDIDATE in {c["case_id"] for c in res.json()["cases"]}
     res = client.get("/api/cases", params={"activity": "nope"})
     assert res.status_code == 400
     assert res.json()["detail"] == "unknown activity 'nope'; expected one of ['exclude', 'only']"

@@ -317,11 +317,6 @@ function scopeFlow(
 }
 
 /**
- * The Scope reading. From the events read when it is ready (counts per value and role),
- * else from the case's own record (the primary entity, the rule values recorded at
- * scoring) with the reason the events are not drawn.
- */
-/**
  * Round 19 (EVR, SPEC 5.3): how many member references a busy case keeps against every
  * event it attached, when it dropped some ("The case keeps its newest 1,000 of 100,000
  * events."), else null. `push`: the case's source is a push source, which keeps only its
@@ -343,6 +338,11 @@ export function scopeRetention(c: Case, read: EventsReadState | null | undefined
   return { retained, total, text, push };
 }
 
+/**
+ * The Scope reading. From the events read when it is ready (counts per value and role),
+ * else from the case's own record (the primary entity, the rule values recorded at
+ * scoring) with the reason the events are not drawn.
+ */
 export function scopeReading(c: Case, read: EventsReadState | null | undefined): ScopeReading {
   const primary = primaryOf(c);
   if (read?.status === 'ready' && read.rows.length) {

@@ -112,6 +112,23 @@ async def test_undeclared_roles_keep_round_ten_in_signal_mode(app_state) -> None
     assert held.origin_role is None
     assert held.awaiting_reason.startswith("available-signal routing score")
     assert held.routing is not None and held.routing.role_declared is False
+    # X7: an undeclared forward is the Round 10 behaviour: no ``routing.forwarded`` row calls it an
+    # event cluster.
+    rows = await app_state.audit.records(limit=500)
+    assert not [r for r in rows if r.get("action") == "routing.forwarded"]
+
+
+@asyncio_mark
+async def test_a_declared_forward_writes_one_routing_forwarded_row(app_state) -> None:
+    prefs = routing_prefs(base=app_state.prefs)
+    prefs.auto_forward_allowlist = ["r1"]
+    stats = await handle_clusters(
+        [measured_entities()[2]], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+        source_surface=SourceSurface.AUTOMATED_SCAN,
+    )
+    assert stats["investigated"] == 1
+    rows = [r for r in await app_state.audit.records(limit=500) if r.get("action") == "routing.forwarded"]
+    assert len(rows) == 1 and rows[0]["tool_input"]["routing"]["role_declared"] is True
 
 
 # --------------------------------------------------------------------------- #

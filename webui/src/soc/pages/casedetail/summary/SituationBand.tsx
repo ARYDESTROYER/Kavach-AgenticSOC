@@ -37,7 +37,12 @@ import { RiskExplain } from '../explain/RiskExplain';
 import type { FpPolicy } from '../shared';
 import { caseRiskFactors } from '../SignalProfile';
 import { NO_SLA_EVENT_ACTIVITY } from '../triageReads';
-import { EVENT_ACTIVITY_VERDICT_LINE, isEventActivity } from '@/lib/case-members';
+import {
+  EVENT_ACTIVITY_FACTS_LINK,
+  EVENT_ACTIVITY_VERDICT_LEAD,
+  EVENT_ACTIVITY_VERDICT_LINE,
+  isEventActivity,
+} from '@/lib/case-members';
 import { explainNoSla } from '@/lib/explain/events';
 import type { AssetRangeReading, SlaReadingWire } from '@/lib/explain/builders';
 import { aiRunLine } from './AiSummaryModule';
@@ -154,12 +159,15 @@ function VerdictInstrument({
   policy,
   aiRun,
   onOpenRecord,
+  onOpenFacts,
 }: {
   c: Case;
   rationale: CaseRationale | null;
   policy: FpPolicy | undefined;
   aiRun: InvestigationView | null;
   onOpenRecord?: (opener: HTMLElement | null) => void;
+  /** Opens the case facts inspector (the waiting card and the Event activity tools). */
+  onOpenFacts?: () => void;
 }) {
   const gate = gateReading(c, policy);
   const d = decisionSummary(c, rationale, policy);
@@ -223,7 +231,26 @@ function VerdictInstrument({
         </>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground" data-testid="summary-gate-caption">
-          {runLine ?? (isEventActivity(c) ? EVENT_ACTIVITY_VERDICT_LINE : 'The AI has not assessed this case yet.')}
+          {runLine ??
+            (isEventActivity(c) ? (
+              onOpenFacts ? (
+                <>
+                  {`${EVENT_ACTIVITY_VERDICT_LEAD} `}
+                  <button
+                    type="button"
+                    data-testid="summary-open-facts"
+                    className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={onOpenFacts}
+                  >
+                    {EVENT_ACTIVITY_FACTS_LINK}
+                  </button>
+                </>
+              ) : (
+                EVENT_ACTIVITY_VERDICT_LINE
+              )
+            ) : (
+              'The AI has not assessed this case yet.'
+            ))}
         </p>
       )}
       <div
@@ -545,6 +572,8 @@ export interface SituationBandProps {
   assetRange?: AssetRangeReading | null;
   aiRun?: InvestigationView | null;
   onOpenDecisionRecord?: (opener: HTMLElement | null) => void;
+  /** Opens the case facts inspector (Event activity's waiting card and tools, X12). */
+  onOpenFacts?: () => void;
   className?: string;
 }
 
@@ -557,6 +586,7 @@ export function SituationBand({
   assetRange = null,
   aiRun = null,
   onOpenDecisionRecord,
+  onOpenFacts,
   className,
 }: SituationBandProps) {
   const now = useMinuteNow();
@@ -588,7 +618,14 @@ export function SituationBand({
           data-band-cells={cells}
         >
           <div className="flex min-w-0">
-            <VerdictInstrument c={c} rationale={rationale} policy={policy} aiRun={aiRun} onOpenRecord={onOpenDecisionRecord} />
+            <VerdictInstrument
+              c={c}
+              rationale={rationale}
+              policy={policy}
+              aiRun={aiRun}
+              onOpenRecord={onOpenDecisionRecord}
+              onOpenFacts={onOpenFacts}
+            />
           </div>
           <div
             className={cn(

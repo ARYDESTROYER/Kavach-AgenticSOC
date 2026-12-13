@@ -172,20 +172,37 @@ def test_settings_writes_answer_422(client, body, detail) -> None:
 
 
 def test_changed_on_upgrade_clears_on_an_explicit_mode_save_and_is_kept_otherwise(client) -> None:
+    """C34 as re-pinned in the EVR fix round (X16): the Console's Save sends the whole
+    ``events_routing`` block, mode included, so the mode clears the note only when it CHANGES; an
+    admin who keeps the upgrade's mode clears it with ``changed_on_upgrade: false``. A body never sets
+    it to true."""
     state = client.app.state.tlsoc
-    flagged = state.prefs.model_copy(deep=True)
-    flagged.events_routing.changed_on_upgrade = True
-    client.portal.call(state.update_prefs, flagged)  # the TestClient owns the loop
+
+    def flag() -> None:
+        flagged = state.prefs.model_copy(deep=True)
+        flagged.events_routing.changed_on_upgrade = True
+        client.portal.call(state.update_prefs, flagged)  # the TestClient owns the loop
+
+    flag()
     res = client.put("/api/settings", json={"events_routing": {"severity_signal": "critical"}})
     assert res.status_code == 200, res.text
     assert state.prefs.events_routing.changed_on_upgrade is True
     assert state.prefs.events_routing.severity_signal == "critical"
-    # A body cannot set it.
-    res = client.put("/api/settings", json={"events_routing": {"changed_on_upgrade": False}})
+    # The whole block with the SAME mode (a severity edit saved from the Console): kept.
+    block = {**state.prefs.events_routing.model_dump(mode="json"), "asset_cooldown_hours": 12}
+    res = client.put("/api/settings", json={"events_routing": block})
     assert res.status_code == 200 and state.prefs.events_routing.changed_on_upgrade is True
-    res = client.put("/api/settings", json={"events_routing": {"mode": "signal"}})
+    assert state.prefs.events_routing.asset_cooldown_hours == 12
+    # A changed mode clears it.
+    res = client.put("/api/settings", json={"events_routing": {"mode": "volume"}})
     assert res.status_code == 200 and state.prefs.events_routing.changed_on_upgrade is False
     res = client.put("/api/settings", json={"events_routing": {"changed_on_upgrade": True}})
+    assert res.status_code == 200 and state.prefs.events_routing.changed_on_upgrade is False
+    # Keeping the upgrade's mode: ``changed_on_upgrade: false`` with the same mode clears it.
+    res = client.put("/api/settings", json={"events_routing": {"mode": "signal"}})
+    flag()
+    res = client.put("/api/settings", json={"events_routing": {**block, "mode": "signal",
+                                                                 "changed_on_upgrade": False}})
     assert res.status_code == 200 and state.prefs.events_routing.changed_on_upgrade is False
 
 

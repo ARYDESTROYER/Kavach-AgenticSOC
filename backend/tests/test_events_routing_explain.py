@@ -164,6 +164,36 @@ async def test_the_explainer_agrees_with_the_ingest_gate_on_500_clusters() -> No
     assert agreed == 500
 
 
+@pytest.mark.parametrize("verdict, decider, expected_gate", [
+    (None, None, "events_share"),          # an open legacy candidate infers ``event``: held by the share
+    ("FALSE_POSITIVE", None, "forwarded"),  # a legacy case with a verdict keeps no origin: not share-limited
+    (None, "analyst", "forwarded"),         # a person's case keeps no origin either
+])
+def test_the_explainer_reads_a_stored_legacy_case_like_ingest(verdict, decider, expected_gate) -> None:
+    """RC-6: with the stored case, the explainer's events-share rule is ingest's ``share_subject``."""
+    from app.constants import CaseStatus, DecisionBy, Verdict
+    from app.engine.events_routing import share_subject
+    from app.models import Case, Entity
+
+    prefs = routing_prefs(mode="signal")
+    prefs.auto_forward_allowlist = ["rule-a"]  # forwarded on a signal unless the share holds it
+    ip = "203.0.113.200"
+    cluster = cluster_from_events(EntityType.IP, ip, events(ip, 6, rules=("rule-a",), id_prefix="leg"))
+    legacy = Case(
+        case_id="case-leg", cluster_signature=cluster.signature, source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value=ip), status=CaseStatus.OPEN,
+        verdict=Verdict(verdict) if verdict else None,
+        decision_by=DecisionBy(decider) if decider else None,
+    )
+    assert legacy.origin_role is None
+    share = EventsShareState(share=0.6, applies=True, reached=True, window="daily", limit_usd=6.0,
+                             spent_usd=7.0, monthly_limit_usd=None, reason="applies")
+    explanation = explain_forwarding(cluster, prefs, share=share, existing_origin=legacy.origin_role,
+                                     existing_case=legacy)
+    assert (explanation.gate == "events_share") is share_subject(legacy, cluster)
+    assert explanation.gate == expected_gate
+
+
 def test_the_gate_mapping_table() -> None:
     """RouteDecision gate to explainer gate (4.5): alert, allowlist, signal and volume forward;
     no_signal and risk_floor hold; the share holds an eligible event-born cluster."""

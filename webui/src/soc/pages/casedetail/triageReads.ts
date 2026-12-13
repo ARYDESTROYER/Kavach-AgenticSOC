@@ -63,6 +63,7 @@ export function triageSla(response: unknown): SlaReadingWire | null {
   return {
     clock: typeof sla.clock === 'string' ? sla.clock : 'response',
     start_at: str(sla.start_at),
+    start_source: str(sla.start_source),
     anchor: typeof sla.anchor === 'string' ? sla.anchor : 'created',
     responded_at: str(sla.responded_at),
     target_minutes: num(sla.target_minutes) ?? null,

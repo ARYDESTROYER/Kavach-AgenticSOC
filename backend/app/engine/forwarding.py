@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import fnmatch
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..config import Preferences
 from ..constants import IndexRole
@@ -281,21 +282,26 @@ def explain_forwarding(
     share=None,
     existing_origin: str | None = None,
     asset_cooldown=None,
+    existing_case: Any = None,
 ) -> ForwardingExplanation:
     """Explain, read-only, WHICH gate decided auto-investigation for ``cluster``.
 
     Walks the SAME ordered gates as :func:`app.engine.ingest.handle_clusters` and
     returns a :class:`ForwardingExplanation` naming the FIRST deciding gate. Advisory
-    only — it NEVER calls ``decide()`` and never mutates anything (#3).
+    only: it NEVER calls ``decide()`` and never mutates anything (#3).
 
     Round 19 (EVR, 4.5), all optional so every earlier caller keeps working: ``readings``
     (:class:`~app.engine.events_routing.SignalReadings`; None reads ``not_read``), ``share``
     (an :class:`~app.engine.events_routing.EventsShareState`), ``existing_origin`` (the stored
-    case's ``origin_role``, standing in for the case in the share rule) and ``asset_cooldown``."""
+    case's ``origin_role``, standing in for the case in the share rule) and ``asset_cooldown``.
+    ``existing_case`` (the stored case itself) takes precedence over ``existing_origin``: the share
+    rule then reads exactly what ingest reads (a legacy case keeps no origin once it has a verdict
+    or a person's decision)."""
     from .events_routing import (
         cluster_origin_role,
         merge_origin_role,
         route_decision,
+        share_subject,
     )
 
     sid = cluster.source_id
@@ -410,7 +416,10 @@ def explain_forwarding(
     # 8) The events share (Round 19 EVR, D15): an eligible event-born cluster waits.
     if (
         share is not None and getattr(share, "reached", False)
-        and _share_subject(existing_origin, cluster, merge_origin_role)
+        and (
+            share_subject(existing_case, cluster) if existing_case is not None
+            else _share_subject(existing_origin, cluster, merge_origin_role)
+        )
     ):
         pct = int(round(float(share.share) * 100))
         budget_words = "the daily budget" if share.window != "monthly" else "the 30-day budget"

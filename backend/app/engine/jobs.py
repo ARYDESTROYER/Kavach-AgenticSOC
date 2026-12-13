@@ -66,16 +66,20 @@ _EVENT_ACTIVITY_SHARE_REACHED = (
 
 async def _refuse_event_activity_over_share(state: Any, case: Any) -> None:
     """Fail a bulk reinvestigation item when the case is Event activity and the events share is
-    reached (before its audit row and rebuild). Fail open: no routing context, no refusal."""
+    reached (before its audit row and rebuild). Fail open: no routing context, no refusal. The active
+    stack's pipeline and settings are read (Demo: the Demo routing context over the Demo settings, so
+    the tenant's real spend never refuses a Demo case)."""
     from .events_routing import is_event_activity
 
     if not is_event_activity(case):
         return
-    ctx = getattr(getattr(state, "real_pipeline", None), "routing_signals", None)
+    pipeline = getattr(state, "pipeline", None) or getattr(state, "real_pipeline", None)
+    ctx = getattr(pipeline, "routing_signals", None)
     if ctx is None:
         return
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
     try:
-        share = await ctx.share_tracker(state.prefs).state()
+        share = await ctx.share_tracker(prefs).state()
     except Exception:  # noqa: BLE001 - fail open
         return
     if share.reached:

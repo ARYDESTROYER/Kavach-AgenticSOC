@@ -3274,7 +3274,10 @@ export interface paths {
         /**
          * Get Events Routing
          * @description The routing summary the Settings group, the Event activity intro and the Sources
-         *     page read. Never a 500 for the count: a store failure reads ``null``.
+         *     page read. Never a 500 for the count: a store failure reads ``null``. In Demo Mode no
+         *     source is listed as undeclared: the Demo sources are fixed simulators the viewer cannot
+         *     edit, and the Demo settings hold no ``sources`` (which would otherwise read as the
+         *     implicit deployment connection the Demo does not show).
          */
         get: operations["get_events_routing_api_events_routing_get"];
         put?: never;
@@ -9226,7 +9229,9 @@ export interface components {
          *     read by the forwarding route ("At the time") and the deferred drain (``rank``). Numbers and fixed
          *     words only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six
          *     ``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)
-         *     so a dynamic mapping is float from the first document.
+         *     so a dynamic mapping is float from the first document. ``held`` names what held a cluster the gate
+         *     would have sent (``share``: the events share of the AI budget; ``cap``: the per-tick investigation
+         *     cap); None when nothing held it (or a record written before the field).
          */
         CaseRouting: {
             /**
@@ -9243,6 +9248,8 @@ export interface components {
              * @default
              */
             gate: string;
+            /** Held */
+            held?: ("share" | "cap") | null;
             /**
              * Mode
              * @default

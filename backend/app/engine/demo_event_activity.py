@@ -47,6 +47,7 @@ from .events_routing import (
     candidate_summary,
     counterpart_addresses,
     event_activity_entry,
+    events_share_state,
     route_decision,
     routing_record,
 )
@@ -70,12 +71,13 @@ ReadEvents = Callable[[int, int], Awaitable[list[RawEvent]]]
 # --------------------------------------------------------------------------- #
 # The Demo routing context
 # --------------------------------------------------------------------------- #
-class _OffShare:
-    """The Demo events share: never applies (reason ``off``), never reached, never audited."""
+class _DemoShare:
+    """The Demo events share: read from the Demo settings with the Demo's spend, which is $0 (its model
+    is a deterministic mock), so it says what the Budget card says (it applies, with room) and never
+    writes an audit row."""
 
     def __init__(self, prefs: Preferences) -> None:
-        share = float(getattr(prefs.budget, "events_share", 0.6) or 0.0)
-        self._state = EventsShareState(share, False, False, None, None, None, None, "off")
+        self._state = events_share_state(budget=prefs.budget, day_spent=0.0, month_spent=0.0)
 
     def invalidate(self) -> None:
         return None
@@ -106,7 +108,7 @@ class DemoRoutingContext(EventRoutingContext):
         return SignalReadings(anomaly=anomaly, reputation=reputation)
 
     def share_tracker(self, prefs: Preferences) -> Any:  # type: ignore[override]
-        return _OffShare(prefs)
+        return _DemoShare(prefs)
 
     def asset_cooldown(self, signature: str, *, hours: int = 24) -> bool:
         return False

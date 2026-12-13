@@ -160,7 +160,14 @@ async def test_the_demo_routing_context_is_deterministic_and_free() -> None:
     assert (readings.anomaly.n, readings.anomaly.target) == (DEMO_ANOMALY_OBSERVED, DEMO_ANOMALY_TARGET)
     assert readings.reputation.state == "read"
     assert (readings.reputation.addresses, readings.reputation.cached, readings.reputation.over) == (3, 0, 0)
+    # The Demo spends nothing: with the default budget the share applies with room, as the Budget card
+    # says (EVR-X15); with the budget off it reads off.
     share = await ctx.share_tracker(_prefs()).state()
+    assert share.applies is True and share.reached is False and share.reason == "applies"
+    assert share.window == "daily" and share.limit_usd == 6.0 and share.spent_usd == 0.0
+    off = _prefs()
+    off.budget.enabled = False
+    share = await ctx.share_tracker(off).state()
     assert share.applies is False and share.reached is False and share.reason == "off"
     ctx.note_asset_forward(cluster.signature)
     assert ctx.cooldown_for(_prefs())(cluster.signature) is False

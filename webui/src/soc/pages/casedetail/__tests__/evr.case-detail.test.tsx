@@ -96,6 +96,28 @@ describe('No SLA for Event activity', () => {
     );
   });
 
+  it('heads an Event activity case "Not sent to the AI" and opens the case facts from the line (X12)', async () => {
+    const onOpenFacts = vi.fn();
+    render(
+      <TooltipProvider>
+        <SituationBand c={activityCase()} rationale={null} onOpenFacts={onOpenFacts} />
+      </TooltipProvider>,
+    );
+    expect(screen.getByTestId('summary-verdict-word')).toHaveTextContent('Not sent to the AI');
+    expect(screen.getByTestId('summary-verdict-word')).not.toHaveTextContent('Awaiting AI');
+    screen.getByRole('button', { name: 'Why it waits and what you can do' }).click();
+    expect(onOpenFacts).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps "Awaiting AI" for an alert case the AI has not assessed', () => {
+    render(
+      <TooltipProvider>
+        <SituationBand c={activityCase({ origin_role: 'alert' })} rationale={null} />
+      </TooltipProvider>,
+    );
+    expect(screen.getByTestId('summary-verdict-word')).toHaveTextContent('Awaiting AI');
+  });
+
   it('leaves an ordinary case without a reading as before', () => {
     render(
       <TooltipProvider>

@@ -124,6 +124,11 @@ export function awaitingWords(reason: string, opts: AwaitingWordsOptions = {}): 
   return text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? '' : '.');
 }
 
+/** Whether the waiting words need the "Waiting:" label (not when they open with "Waiting"). */
+export function waitingLabel(words: string): boolean {
+  return !/^waiting\b/i.test(words.trim());
+}
+
 /** What each forwarding gate means, in plain words. */
 export const GATE_WORDS: Record<string, string> = {
   ignored: 'Every event belongs to a feed set to be ignored.',
@@ -148,6 +153,45 @@ export const RECORDED_GATE_WORDS: Record<string, string> = {
   risk_floor: 'The routing score was below the floor for an automatic investigation.',
   events_share: 'Held: event investigations had reached their share of the AI budget.',
 };
+
+/** What held a cluster the gate sent (`CaseRouting.held`), in words. */
+export const HELD_WORDS: Readonly<Record<'share' | 'cap', string>> = {
+  share: 'event investigations had reached their share of the AI budget',
+  cap: 'the limit on automatic investigations per poll was reached',
+};
+
+/** How a recorded forward was sent, as the opening of a held sentence. */
+const SENT_OPENING: Readonly<Record<string, string>> = {
+  alert: 'An alerts-role detection sent it',
+  allowlist: 'A rule on the auto-forward allowlist sent it',
+  volume: 'Its routing score reached the floor',
+};
+
+/**
+ * The hold of a recorded decision: the record's `held`, or, for a record written before the
+ * field, the stored waiting reason (a share or cap deferral) when the recorded gate sent it.
+ */
+export function recordedHold(
+  recorded: { gate: string; held?: 'share' | 'cap' | null },
+  reason?: string | null,
+): 'share' | 'cap' | null {
+  if (recorded.held === 'share' || recorded.held === 'cap') return recorded.held;
+  const sent = ['alert', 'allowlist', 'signal', 'volume'].includes(recorded.gate);
+  const text = (reason ?? '').trim();
+  if (!sent || !text.startsWith('deferred:')) return null;
+  return text === EVENTS_SHARE_REASON_DAILY || text === EVENTS_SHARE_REASON_MONTHLY ? 'share' : 'cap';
+}
+
+/** "A signal fired (High or critical event), but the investigation was held: ..." */
+export function heldSentence(gate: string, fired: readonly string[], hold: 'share' | 'cap'): string {
+  const opening =
+    gate === 'signal' || (fired.length && !SENT_OPENING[gate])
+      ? fired.length
+        ? `A signal fired (${firedWords(fired)})`
+        : 'A signal fired'
+      : SENT_OPENING[gate] ?? 'It would have gone to an investigation';
+  return `${opening}, but the investigation was held: ${HELD_WORDS[hold]}.`;
+}
 
 /** The fired signals in words, in their order ("Critical asset, Baseline anomaly"). */
 export function firedWords(fired: readonly string[]): string {
@@ -179,8 +223,8 @@ export const SignalList: React.FC<{ signals: readonly CaseForwardingSignal[] }> 
             <SignalGlyph state={s.state} />
             <span className="min-w-0">
               <span className="text-foreground">{SIGNAL_WORDS[s.signal] ?? s.signal}</span>
-              <span className="sr-only">{`: ${SIGNAL_STATE_WORDS[s.state] ?? s.state}.`}</span>
-              <span className="text-muted-foreground">{` ${s.sentence}`}</span>
+              <span className="sr-only">{` (${SIGNAL_STATE_WORDS[s.state] ?? s.state})`}</span>
+              <span className="text-muted-foreground">{`: ${s.sentence}`}</span>
             </span>
           </li>
         ))}
@@ -188,6 +232,33 @@ export const SignalList: React.FC<{ signals: readonly CaseForwardingSignal[] }> 
     </div>
   );
 };
+
+/**
+ * The signals as recorded at the time (X18): each with its state in the Console's words (the
+ * record keeps states and numbers, never a sentence). Drawn under "At the time" when today's
+ * walk has no signals to show (a push source, or events that cannot be read back).
+ */
+export const RecordedSignalList: React.FC<{
+  signals: ReadonlyArray<{ signal: string; state: string }>;
+}> = ({ signals }) => (
+  <div className="space-y-1" data-testid="awaiting-recorded-signals">
+    <p className="font-medium text-foreground">Signals checked</p>
+    <ul className="space-y-1">
+      {signals.map((s) => (
+        <li key={s.signal} className="flex gap-1.5" data-signal={s.signal} data-signal-state={s.state}>
+          <SignalGlyph state={s.state} />
+          <span className="min-w-0">
+            <span className="text-foreground">{SIGNAL_WORDS[s.signal] ?? s.signal}</span>
+            <span className="text-muted-foreground">{`: ${SIGNAL_STATE_WORDS[s.state] ?? s.state}`}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+/** Today's walk could not run because the case's source is a push source (X18). */
+export const PUSH_SOURCE_WORDS = "Push sources cannot be read back, so today's walk is not available.";
 
 /** The events share line under today's walk, for an event-born cluster (SPEC 5.5). */
 function shareLine(data: CaseForwarding, zone: ViewerZone): string | null {
@@ -198,17 +269,36 @@ function shareLine(data: CaseForwarding, zone: ViewerZone): string | null {
   return eventsShareSentence({ share: { ...share, reached_at: null }, dailyCap, monthlyCap, zone });
 }
 
-export const ForwardingDetails: React.FC<{ data: CaseForwarding; zone?: ViewerZone }> = ({ data, zone = 'local' }) => {
+export const ForwardingDetails: React.FC<{
+  data: CaseForwarding;
+  zone?: ViewerZone;
+  /** The case's stored waiting reason: dates a hold on a record written before `held`. */
+  awaitingReason?: string | null;
+}> = ({ data, zone = 'local', awaitingReason = null }) => {
   const recorded = data.recorded ?? null;
   const signals = data.signals ?? [];
   // In signal mode the routing score belongs to the asset row (its server sentence);
   // volume mode, and a server before 0.2.1, keep the line.
   const signalMode = data.routing_mode === 'signal' && signals.length > 0;
   const share = shareLine(data, zone);
+  const push = data.gate === 'unknown' && data.unknown_reason === 'push_source';
+  const hold = recorded ? recordedHold(recorded, awaitingReason) : null;
+  const recordedLine = recorded
+    ? hold
+      ? heldSentence(recorded.gate, recorded.fired, hold)
+      : RECORDED_GATE_WORDS[recorded.gate] ?? GATE_WORDS[recorded.gate] ?? 'Recorded.'
+    : null;
+  const gateLine = push ? PUSH_SOURCE_WORDS : GATE_WORDS[data.gate] ?? data.sentence;
+  // X6: the list under it repeats the server's no-signal and sent-on-a-signal sentences, and a
+  // gate line the "At the time" block already said is not said twice.
+  const sentenceRepeats = push || (signalMode && (data.gate === 'no_signal' || data.gate === 'forwarded'));
+  const gateRepeats = recordedLine !== null && gateLine === recordedLine;
   const today = (
     <>
-      <p className="text-foreground">{GATE_WORDS[data.gate] ?? data.sentence}</p>
-      {data.sentence && GATE_WORDS[data.gate] ? <p className="text-muted-foreground">{data.sentence}</p> : null}
+      {gateRepeats ? null : <p className="text-foreground">{gateLine}</p>}
+      {data.sentence && GATE_WORDS[data.gate] && !sentenceRepeats ? (
+        <p className="text-muted-foreground">{data.sentence}</p>
+      ) : null}
       {!signalMode && typeof data.routing_total === 'number' && typeof data.risk_floor === 'number' ? (
         <p className="text-muted-foreground" data-testid="awaiting-routing">
           {`Routing score ${score(data.routing_total)} against a floor of ${score(data.risk_floor)}${
@@ -240,14 +330,18 @@ export const ForwardingDetails: React.FC<{ data: CaseForwarding; zone?: ViewerZo
     );
   }
   const decided = recorded.decided_at ? formatDayTime(recorded.decided_at, { zone }) : null;
+  const recordedSignals = (recorded.signals ?? []).filter((sig) => sig && typeof sig.signal === 'string');
   return (
     <div className="space-y-3 text-xs" data-testid="awaiting-forwarding">
       <section className="space-y-1" data-testid="awaiting-recorded" aria-label="At the time">
         <p className="font-medium text-foreground">{decided ? `At the time (${decided})` : 'At the time'}</p>
-        <p className="text-foreground">{RECORDED_GATE_WORDS[recorded.gate] ?? GATE_WORDS[recorded.gate] ?? 'Recorded.'}</p>
-        {recorded.fired.length ? (
+        <p className="text-foreground" data-testid="awaiting-recorded-gate">
+          {recordedLine}
+        </p>
+        {recorded.fired.length && !hold ? (
           <p className="text-muted-foreground">{`Signals that fired: ${firedWords(recorded.fired)}.`}</p>
         ) : null}
+        {!signals.length && recordedSignals.length ? <RecordedSignalList signals={recordedSignals} /> : null}
       </section>
       <section className="space-y-2 border-t border-border/60 pt-2" data-testid="awaiting-today" aria-label="With today's settings">
         <p className="font-medium text-foreground">With today&apos;s settings</p>
@@ -299,12 +393,14 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load
   ) : null;
   if (caseRecord.verdict || !reason) return hold;
   const activity = isEventActivity(caseRecord);
+  const words = awaitingWords(reason, { decidedAtMs: caseRecord.routing?.decided_at_ms ?? null, zone });
   return (
     <div className="space-y-1" data-testid="awaiting-reason">
       {hold}
-      <p className="text-xs text-muted-foreground">
-        <span className="text-foreground">Waiting: </span>
-        {awaitingWords(reason, { decidedAtMs: caseRecord.routing?.decided_at_ms ?? null, zone })}
+      <p className="text-xs text-muted-foreground" data-testid="awaiting-words">
+        {/* A sentence that starts "Waiting for ..." says it already (X14). */}
+        {waitingLabel(words) ? <span className="text-foreground">Waiting: </span> : null}
+        {words}
       </p>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -329,7 +425,7 @@ export const AwaitingReason: React.FC<AwaitingReasonProps> = ({ caseRecord, load
               {state.message}
             </p>
           ) : null}
-          {state.kind === 'ready' ? <ForwardingDetails data={state.data} zone={zone} /> : null}
+          {state.kind === 'ready' ? <ForwardingDetails data={state.data} zone={zone} awaitingReason={reason} /> : null}
         </PopoverContent>
       </Popover>
       {activity ? (

@@ -45,7 +45,7 @@ from ..constants import (
     ActionType,
 )
 from ..models import Cluster, RawEvent
-from ..utils import dotted_get, now_utc, to_millis
+from ..utils import dotted_get, iso_now, now_utc, to_millis
 
 logger = logging.getLogger("tlsoc.engine.events_routing")
 
@@ -579,11 +579,13 @@ def pure_signals_decide(decision: RouteDecision) -> bool:
     return decision.forward or decision.mode != "signal"
 
 
-def routing_record(decision: RouteDecision, *, now_ms: int) -> dict[str, Any]:
+def routing_record(decision: RouteDecision, *, now_ms: int, held: str | None = None) -> dict[str, Any]:
     """The routing decision as recorded on the case and the audit (C08): ``signals`` reduced to
     ``{signal, state, value, threshold}`` with every number a float. A dict in the :class:`CaseRouting`
-    shape (numbers and fixed words only, #9)."""
-    return {
+    shape (numbers and fixed words only, #9). ``held`` (``share`` or ``cap``) names what held a cluster
+    the gate sent; the key is written only when set, so a record of a forward or a hold by a gate keeps
+    its earlier shape."""
+    record = {
         "mode": decision.mode,
         "gate": decision.gate,
         "forwarded_by": decision.forwarded_by,
@@ -596,17 +598,23 @@ def routing_record(decision: RouteDecision, *, now_ms: int) -> dict[str, Any]:
             for s in decision.signals
         ],
     }
+    if held in ("share", "cap"):
+        record["held"] = held
+    return record
 
 
 def record_changed(stored: Any, record: dict[str, Any], *, now_ms: int, max_age_ms: int = 86_400_000) -> bool:
     """Whether a candidate's stored routing record should be replaced by ``record``: none stored, the
-    gate or the fired set changed, or the stored one is older than 24 hours (4.4 step 7)."""
+    gate, the fired set or the hold changed, or the stored one is older than 24 hours (4.4 step 7)."""
     if stored is None:
         return True
     gate = getattr(stored, "gate", None) if not isinstance(stored, dict) else stored.get("gate")
     fired = getattr(stored, "fired", None) if not isinstance(stored, dict) else stored.get("fired")
+    held = getattr(stored, "held", None) if not isinstance(stored, dict) else stored.get("held")
     at = getattr(stored, "decided_at_ms", 0) if not isinstance(stored, dict) else stored.get("decided_at_ms", 0)
     if gate != record.get("gate") or list(fired or []) != list(record.get("fired") or []):
+        return True
+    if (held or None) != (record.get("held") or None):
         return True
     try:
         return now_ms - int(at or 0) > max_age_ms
@@ -890,6 +898,8 @@ class EventsShareTracker:
                 logger.warning("events share: budget status read failed (%s); not limiting", exc)
                 day = month = None
         self._state = events_share_state(budget=budget, day_spent=day, month_spent=month)
+        if self._ctx is not None:
+            self._ctx.observe_share(self._state)
         return self._state
 
     async def note_reached(self, state: EventsShareState) -> None:
@@ -951,6 +961,10 @@ class EventRoutingContext:
     _cooldown: "collections.OrderedDict[str, float]" = field(
         default_factory=collections.OrderedDict, init=False, repr=False)
     _share_noted_day: str | None = field(default=None, init=False, repr=False)
+    #: When the share was last reached after a reading with room (ISO, this process), so the Budget
+    #: card names the newest stop of the day even when the once-a-day audit row names an earlier one.
+    share_reached_at: str | None = field(default=None, init=False, repr=False)
+    _share_room_seen: bool = field(default=True, init=False, repr=False)
 
     def __post_init__(self) -> None:
         self._reads_left = int(self.reads_per_tick)
@@ -1051,9 +1065,25 @@ class EventRoutingContext:
         while len(self._cooldown) > ASSET_COOLDOWN_MAX:
             self._cooldown.popitem(last=False)
 
+    def observe_share(self, state: EventsShareState) -> None:
+        """A share reading with room arms the next reach to record its own time."""
+        if not state.reached:
+            self._share_room_seen = True
+
+    def reached_at_today(self) -> str | None:
+        """The newest reach of the share in this process today (ISO), or None."""
+        at = self.share_reached_at
+        if at and at[:10] == now_utc().strftime("%Y-%m-%d"):
+            return at
+        return None
+
     async def note_share_reached(self, state: EventsShareState) -> None:
-        """The ``routing.events_share_reached`` row, once per UTC day per process (no amounts, C24)."""
+        """The ``routing.events_share_reached`` row, once per UTC day per process (no amounts, C24). Each
+        reach after a reading with room records its time in memory (``share_reached_at``)."""
         day = now_utc().strftime("%Y-%m-%d")
+        if self._share_room_seen or not (self.share_reached_at or "").startswith(day):
+            self.share_reached_at = iso_now()
+            self._share_room_seen = False
         if self._share_noted_day == day:
             return
         self._share_noted_day = day

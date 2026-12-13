@@ -112,6 +112,8 @@ def test_no_sla_for_event_activity_and_clocks_start_when_it_left() -> None:
     assert reading.start_source == "event_activity_left"
     assert reading.response.state == "ok"  # 30 of 60 minutes, not 600
     assert case_sla_reading(left, prefs, now=NOW)["state"] == "ok"
+    # X11: the triage reading names what started the clock, so the Explain does not say "opened".
+    assert case_sla_reading(left, prefs, now=NOW)["start_source"] == "event_activity_left"
     legacy = _activity(origin_role=None)
     assert sla_not_tracked(legacy) is None and case_sla_reading(legacy, prefs, now=NOW) is not None
 

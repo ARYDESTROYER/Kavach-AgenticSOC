@@ -4,8 +4,8 @@
 document; a live edit asking for an impossible value must answer 422 instead of being silently
 repaired. :func:`reject_out_of_range_events_routing` reads the REQUEST BODY (never the merged
 document), like ``_reject_out_of_range_runbooks``. :func:`keep_changed_on_upgrade` applies the one
-rule for ``events_routing.changed_on_upgrade``: it clears when an admin saves ``mode`` explicitly,
-and a body can never set it.
+rule for ``events_routing.changed_on_upgrade``: it clears when an admin changes ``mode`` or keeps it
+explicitly, and a body can never set it.
 """
 
 from __future__ import annotations
@@ -65,15 +65,23 @@ def reject_out_of_range_events_routing(body: Any) -> None:
 
 
 def keep_changed_on_upgrade(body: Any, merged: dict[str, Any], current: Any) -> None:
-    """Set ``merged["events_routing"]["changed_on_upgrade"]`` by the one rule (C34): ``False`` when the
-    body carries ``events_routing.mode`` (the admin chose; ``settings.updated`` audits it), otherwise
-    the stored value (the body can never set it)."""
+    """Set ``merged["events_routing"]["changed_on_upgrade"]`` by the one rule (C34): it clears when an
+    admin chooses the mode, that is when the body's ``events_routing.mode`` differs from the stored
+    mode, or when the body carries ``events_routing.changed_on_upgrade: false`` (the admin keeps the
+    mode the upgrade chose); ``settings.updated`` audits either. Otherwise the stored value. A body
+    can never set it to true, and saving another routing field (the Console sends the whole block,
+    mode included) never clears it."""
     block = merged.get("events_routing")
     if not isinstance(block, dict):
         return
+    stored_block = getattr(current, "events_routing", None)
+    stored = bool(getattr(stored_block, "changed_on_upgrade", False))
+    stored_mode = getattr(stored_block, "mode", None)
     body_block = body.get("events_routing") if isinstance(body, dict) else None
-    if isinstance(body_block, dict) and "mode" in body_block:
-        block["changed_on_upgrade"] = False
-    else:
-        stored = getattr(getattr(current, "events_routing", None), "changed_on_upgrade", False)
-        block["changed_on_upgrade"] = bool(stored)
+    cleared = False
+    if isinstance(body_block, dict):
+        if "mode" in body_block and body_block["mode"] != stored_mode:
+            cleared = True
+        elif body_block.get("changed_on_upgrade") is False:
+            cleared = True
+    block["changed_on_upgrade"] = stored and not cleared

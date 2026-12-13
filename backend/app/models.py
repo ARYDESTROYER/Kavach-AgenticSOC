@@ -2078,7 +2078,9 @@ class CaseRouting(BaseModel):
     read by the forwarding route ("At the time") and the deferred drain (``rank``). Numbers and fixed
     words only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six
     ``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)
-    so a dynamic mapping is float from the first document."""
+    so a dynamic mapping is float from the first document. ``held`` names what held a cluster the gate
+    would have sent (``share``: the events share of the AI budget; ``cap``: the per-tick investigation
+    cap); None when nothing held it (or a record written before the field)."""
 
     mode: str = ""
     gate: str = ""
@@ -2088,6 +2090,7 @@ class CaseRouting(BaseModel):
     role_declared: bool = True
     decided_at_ms: int = 0
     signals: list[dict[str, Any]] = Field(default_factory=list)
+    held: Literal["share", "cap"] | None = None
 
 
 class Case(BaseModel):

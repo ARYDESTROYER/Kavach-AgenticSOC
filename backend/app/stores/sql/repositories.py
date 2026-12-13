@@ -230,12 +230,16 @@ def _case_order_by(sort_field: str, sort_order: str) -> list[Any]:
 
 def _sql_event_activity() -> Any:
     """Round 19 (EVR, 4.10): the Event activity predicate over the JSON document (SQLite and
-    PostgreSQL). Mirrors :func:`app.engine.events_routing.is_event_activity`."""
+    PostgreSQL). Mirrors :func:`app.engine.events_routing.is_event_activity`.
+
+    Every term is two-valued (never SQL NULL): an absent ``origin_role`` (a legacy case or one
+    from a feed with no declared role) reads ``""``, so ``NOT`` of the predicate keeps that row
+    in Active instead of dropping it as unknown."""
     doc = readable_json(CaseRow.doc)
     reason = func.coalesce(doc["awaiting_reason"].as_string(), "")
     return and_(
         CaseRow.status.in_(list(_OPEN_STATUSES)),
-        doc["origin_role"].as_string() == "event",
+        func.coalesce(doc["origin_role"].as_string(), "") == "event",
         doc["verdict"].as_string().is_(None),
         doc["decision_by"].as_string().is_(None),
         func.coalesce(doc["assignee"].as_string(), "") == "",

@@ -29,10 +29,14 @@ export function eventActivityScopeName(count: number | null): string {
 }
 
 /**
- * The scope segment's label. From a 34rem queue it reads "Event activity" with the badge;
- * narrower, the dashed circle and the badge; below a 22.5rem queue the glyph alone. The
- * accessible name is one string in every form, "Event activity, {n} not investigated"
- * (the visible parts are hidden from assistive technology, so no browser splits it).
+ * The scope segment's label. From a 40rem queue it reads "Event activity" with the count in a
+ * badge; narrower, the dashed circle with the count beside it as a bare number (no pill, so it
+ * fits the five segments at every desktop and phone width). The word needs 40rem because the
+ * band's first row also holds Live, Refresh and the sort control: measured with
+ * `measure-phone-fit.mjs`, the row overflows by about 70px at a 28rem queue (see PHONE-FIT.md).
+ * The accessible name is one string in every form, "Event activity, {n} not investigated" (the
+ * visible parts are hidden from assistive technology, so no browser splits it), and the tooltip
+ * says the same.
  */
 export const EventActivityScopeLabel: React.FC<{ count: number | null }> = ({ count }) => {
   const n = count ?? 0;
@@ -41,15 +45,15 @@ export const EventActivityScopeLabel: React.FC<{ count: number | null }> = ({ co
       <TooltipTrigger asChild>
         <span data-testid="case-queue-events-scope" className="inline-flex items-center">
           <span className="sr-only">{eventActivityScopeName(count)}</span>
-          <CircleDashed aria-hidden className="size-3.5 shrink-0 @[34rem]/queue:hidden" />
-          <span aria-hidden className="hidden @[34rem]/queue:inline">
+          <CircleDashed aria-hidden className="size-3.5 shrink-0 @[40rem]/queue:hidden" />
+          <span aria-hidden className="hidden @[40rem]/queue:inline">
             Event activity
           </span>
           {n > 0 ? (
             <span
               aria-hidden
               data-testid="case-queue-events-badge"
-              className="ml-1.5 hidden rounded-sm bg-muted px-1.5 py-px text-2xs font-medium tabular-nums text-muted-foreground @[22.5rem]/queue:inline"
+              className="ml-1 text-2xs font-medium tabular-nums text-muted-foreground @[40rem]/queue:ml-1.5 @[40rem]/queue:rounded-sm @[40rem]/queue:bg-muted @[40rem]/queue:px-1.5 @[40rem]/queue:py-px"
             >
               {eventActivityBadge(n)}
             </span>
@@ -87,6 +91,9 @@ export const EVENT_ACTIVITY_BULK_LIMIT_TEXT = 'Investigate up to 25 event cluste
 const INTRO_TAIL =
   'Nothing here has an AI verdict, and none of it counts toward Active or the SLA. Open one to read its events, tune it, start an investigation or close it.';
 
+/** Cases held under the other mode keep their stored reason until an attach re-routes them (X17). */
+export const ROUTING_CHANGE_NOTE = 'Cases held before a routing change keep their reason until new events arrive.';
+
 /** The intro's first sentence by routing mode (SPEC 5.2). */
 export function eventActivityIntroText(mode: 'signal' | 'volume' | null, floor: number | null): string {
   if (mode === 'volume') {
@@ -94,7 +101,7 @@ export function eventActivityIntroText(mode: 'signal' | 'volume' | null, floor: 
       floor !== null
         ? `Correlated event clusters whose routing score is below the floor of ${floor.toLocaleString('en-US', { maximumFractionDigits: 2 })}.`
         : 'Correlated event clusters whose routing score is below the floor for an automatic investigation.';
-    return `${lead} ${INTRO_TAIL}`;
+    return `${lead} ${ROUTING_CHANGE_NOTE} ${INTRO_TAIL}`;
   }
   return `Correlated event clusters that no signal sent to an investigation. ${INTRO_TAIL}`;
 }

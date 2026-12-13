@@ -2554,12 +2554,13 @@ def _members_for(existing: Case | None, cluster: Cluster, buffer: Any, case_id: 
     activity attach buffer holds for this case (taken, so they are saved with this build)."""
     pending: list[Any] = []
     overflow = 0
+    floor = 0
     if buffer is not None and case_id:
         try:
-            pending, overflow = buffer.take(case_id)
+            pending, overflow, floor = buffer.take(case_id)
         except Exception:  # noqa: BLE001 - a buffer glitch never breaks a build
-            pending, overflow = [], 0
-    return merge_members(existing, cluster, extra=pending, extra_count=overflow)
+            pending, overflow, floor = [], 0, 0
+    return merge_members(existing, cluster, extra=pending, extra_count=overflow, extra_floor_millis=floor)
 
 
 def _member_case_fields(

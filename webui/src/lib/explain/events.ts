@@ -65,6 +65,7 @@ export function explainEventActivityCount(input: {
     caveats: [
       'A case leaves Event activity for Active once it has a verdict, an assignee or a person\'s decision, and its SLA starts then.',
       'A cluster a signal sent that waits for budget room or a free slot stays in Active.',
+      'Cases held before a routing change keep their reason until new events arrive.',
     ],
   });
 }
@@ -134,7 +135,7 @@ export function explainEventsShare(input: { share: number; sentence: string }): 
     inputs: [{ key: 'share', label: 'Share', value: display, source: 'budget.events_share' }],
     caveats: [
       'Alert spend counts toward the share; investigations of alerts keep the rest of the budget.',
-      'A person\'s Investigate or Reinvestigate is never stopped by the share.',
+      'Investigate or Reinvestigate on one case is never stopped by the share; a bulk Reinvestigate of Event activity is.',
     ],
   });
 }
@@ -226,6 +227,13 @@ export function explainRoutingFigure(input: {
       { key: input.key, label: t.title, value: count(input.value), source: `noise counters ${t.counter}` },
       { key: 'days', label: 'Days in the window', value: count(input.days), source: 'routing_by_day' },
     ],
-    caveats: ['Hours before the upgrade to 0.2.1 carry no routing counters.'],
+    caveats: [
+      'Hours before the upgrade to 0.2.1 carry no routing counters.',
+      ...(input.key === 'forwarded'
+        ? [
+            'A cluster the events share or the per-poll cap held, and a later drain sent, is counted where it was held, not here.',
+          ]
+        : []),
+    ],
   });
 }

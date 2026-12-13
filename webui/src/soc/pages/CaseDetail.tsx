@@ -2041,6 +2041,15 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   }, [setInspectorOpen]);
   const toggleInspectorRef = React.useRef(toggleInspector);
   toggleInspectorRef.current = toggleInspector;
+  // Round 19 (EVR, X12): the Summary's Event activity line opens the facts (never closes them).
+  const openInspector = React.useCallback(() => {
+    const probe = probeRef.current;
+    if (probe && elementShown(probe)) {
+      setInspectorOpen(true);
+      return;
+    }
+    setDetailsOpen(true);
+  }, [setInspectorOpen]);
   // W: the live trace, while an AI run is under way.
   const watchAiRun = React.useCallback(() => {
     setTab('investigation');
@@ -2852,6 +2861,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           onOpenCampaign={onNavigate ? () => onNavigate('campaigns') : undefined}
                           onOpenDecisionRecord={(opener) => openSummarySheet('decision', opener)}
                           onOpenBuildStory={(opener) => openSummarySheet('story', opener)}
+                          onOpenFacts={openInspector}
                         />
                       </TabPanelMotion>
                     </TabsContent>

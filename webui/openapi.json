@@ -2833,7 +2833,7 @@
         "type": "object"
       },
       "CaseRouting": {
-        "description": "Round 19 (EVR, C08): the events routing decision as recorded when it was made.\n\nWritten by the ingest gate and the candidate registration (``engine/events_routing.routing_record``),\nread by the forwarding route (\"At the time\") and the deferred drain (``rank``). Numbers and fixed\nwords only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six\n``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)\nso a dynamic mapping is float from the first document.",
+        "description": "Round 19 (EVR, C08): the events routing decision as recorded when it was made.\n\nWritten by the ingest gate and the candidate registration (``engine/events_routing.routing_record``),\nread by the forwarding route (\"At the time\") and the deferred drain (``rank``). Numbers and fixed\nwords only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six\n``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)\nso a dynamic mapping is float from the first document. ``held`` names what held a cluster the gate\nwould have sent (``share``: the events share of the AI budget; ``cap``: the per-tick investigation\ncap); None when nothing held it (or a record written before the field).",
         "properties": {
           "decided_at_ms": {
             "default": 0,
@@ -2862,6 +2862,21 @@
             "default": "",
             "title": "Gate",
             "type": "string"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "enum": [
+                  "share",
+                  "cap"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held"
           },
           "mode": {
             "default": "",
@@ -28371,7 +28386,7 @@
     },
     "/api/events-routing": {
       "get": {
-        "description": "The routing summary the Settings group, the Event activity intro and the Sources\npage read. Never a 500 for the count: a store failure reads ``null``.",
+        "description": "The routing summary the Settings group, the Event activity intro and the Sources\npage read. Never a 500 for the count: a store failure reads ``null``. In Demo Mode no\nsource is listed as undeclared: the Demo sources are fixed simulators the viewer cannot\nedit, and the Demo settings hold no ``sources`` (which would otherwise read as the\nimplicit deployment connection the Demo does not show).",
         "operationId": "get_events_routing_api_events_routing_get",
         "responses": {
           "200": {

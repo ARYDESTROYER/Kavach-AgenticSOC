@@ -23,6 +23,8 @@ import { formatDay } from '@/lib/time';
 import type { EventsRoutingSummary, NoiseRoutingDay } from '@/lib/types';
 import { ExplainTrigger } from '@/design-system/explain';
 import { Panel } from '@/design-system';
+import { useNavigateOptional } from '@/soc/router';
+import { Button } from '@/ui/button';
 import { categorical, token } from './palette';
 
 /** The signals in their display order, then the routing score (declared feeds in volume mode). */
@@ -118,9 +120,24 @@ const FIGURES: ReadonlyArray<{ key: 'forwarded' | 'no_signal' | 'deferred_share'
   { key: 'deferred_cap', label: 'Deferred by the per-poll cap' },
 ];
 
+/** Days with any routing count (a line needs two to draw a segment). */
+function activeDays(days: readonly NoiseRoutingDay[]): number {
+  return days.filter(
+    (d) =>
+      n(d.no_signal) + n(d.deferred_share) + n(d.deferred_cap) +
+        Object.values(d.by_signal ?? {}).reduce<number>((sum, v) => sum + n(v), 0) >
+      0,
+  ).length;
+}
+
+export const ROUTING_EMPTY_TEXT = 'No event clusters in this window.';
+export const ROUTING_UNDECLARED_ONLY_TEXT = 'No feed declared as Events sent records in this window.';
+export const ROUTING_NONE_SENT_TEXT = 'None sent on a signal in this window.';
+
 export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPanelProps) {
   const windowHours = Math.max(24, Math.round(hours || 24));
   const [mode, setMode] = React.useState<'signal' | 'volume' | null>(null);
+  const navigate = useNavigateOptional();
 
   React.useEffect(() => {
     let live = true;
@@ -139,13 +156,27 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
   let body: React.ReactNode;
   {
     const totals = routingTotals(days);
+    // Only feeds declared as Events count here: a window whose routing came only from feeds that
+    // declare no role (routed on the routing score as before 0.2.1) is empty, and says why.
     const empty = totals.forwarded + totals.noSignal + totals.deferredShare + totals.deferredCap === 0 &&
-      days.every((d) => !n(d.by_signal?.volume) && !n(d.undeclared_volume));
+      days.every((d) => !n(d.by_signal?.volume));
+    const undeclaredOnly = empty && days.some((d) => n(d.undeclared_volume) > 0);
     if (empty) {
       body = (
-        <p className="text-sm text-muted-foreground" data-testid="event-routing-empty">
-          No event clusters in this window.
-        </p>
+        <div className="space-y-1" data-testid="event-routing-empty">
+          <p className="text-sm text-muted-foreground">{undeclaredOnly ? ROUTING_UNDECLARED_ONLY_TEXT : ROUTING_EMPTY_TEXT}</p>
+          {undeclaredOnly ? (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto min-h-6 px-0"
+              data-testid="event-routing-set-role"
+              onClick={() => navigate('settings', { section: 'advanced', anchor: 'advanced-event-routing' })}
+            >
+              Sources that do not declare a role
+            </Button>
+          ) : null}
+        </div>
       );
     } else {
       const rows: Array<Record<string, number | string>> = routingRows(days).map((row) => ({
@@ -159,6 +190,8 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
         deferred_cap: totals.deferredCap,
       };
       const series = ROUTING_SERIES.filter(({ key }) => rows.some((row) => n(row[key]) > 0));
+      // One day of data draws the line as a dot (a single point is no segment).
+      const fewDays = activeDays(days) < 2;
       body = (
         <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4" data-testid="event-routing-figures">
@@ -173,6 +206,11 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
               </div>
             ))}
           </dl>
+          {series.length === 0 ? (
+            <p className="text-sm text-muted-foreground" data-testid="event-routing-none-sent">
+              {ROUTING_NONE_SENT_TEXT}
+            </p>
+          ) : (
           <div
             role="img"
             aria-label={`Event clusters sent to an investigation per UTC day, by signal: ${fmtNumber(totals.forwarded)} in the window.`}
@@ -202,6 +240,8 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
               </ResponsiveContainer>
             </div>
           </div>
+          )}
+          {series.length ? (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Chart key">
             {series.map(({ key, label }) => (
               <li key={key} className="inline-flex items-center gap-1.5">
@@ -214,6 +254,7 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
               </li>
             ))}
           </ul>
+          ) : null}
           <div
             role="img"
             aria-label={`New event activity per UTC day: ${fmtNumber(totals.noSignal)} in the window.`}
@@ -236,7 +277,7 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
                     stroke={token('foreground')}
                     strokeWidth={1.5}
                     strokeDasharray="4 3"
-                    dot={false}
+                    dot={fewDays ? { r: 3, fill: token('foreground'), strokeWidth: 0 } : false}
                     isAnimationActive={false}
                   />
                 </ComposedChart>
@@ -278,7 +319,22 @@ export function EventRoutingPanel({ hours, days, loadSummary }: EventRoutingPane
     }
   }
   return (
-    <Panel title="Event routing" caption={caption} data-testid="event-routing-panel">
+    <Panel
+      title="Event routing"
+      caption={caption}
+      data-testid="event-routing-panel"
+      actions={
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto min-h-6 px-0"
+          data-testid="event-routing-open-activity"
+          onClick={() => navigate('case_manager', { queueScope: 'events' })}
+        >
+          Open Event activity
+        </Button>
+      }
+    >
       {mode === 'volume' ? (
         <p className="mb-3 text-sm text-muted-foreground" data-testid="event-routing-volume">
           Event routing is on the routing score.

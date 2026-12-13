@@ -230,6 +230,25 @@ describe('the Event activity scope', () => {
     expect(within(radio).getByTestId('case-queue-events-badge')).toHaveTextContent('2');
   });
 
+  it('words a share-held event cluster in Active short beside a clock, the full words in its title (X14)', async () => {
+    const held = {
+      ...eventCase(3, 9),
+      title: 'Held event cluster',
+      awaiting_reason: 'deferred: event investigations reached their share of the daily AI budget',
+    } as Case;
+    dataset = [ALERT_CASE, held];
+    render(<CaseManager />);
+    const title = await screen.findByText('Held event cluster');
+    const row = title.closest('[data-testid="case-queue-row"]') as HTMLElement;
+    const words = within(row).getByTestId('case-queue-status-words');
+    expect(words).toHaveAttribute('title', 'Waiting for budget room');
+    expect(words).toHaveTextContent('Budget wait');
+    expect(within(row).getByTestId('case-queue-waiting-glyph')).toBeInTheDocument();
+    // The accessible name keeps the whole words.
+    const names = Array.from(row.querySelectorAll('[aria-label]')).map((el) => el.getAttribute('aria-label') ?? '');
+    expect(names.some((name) => name.includes('Waiting for budget room'))).toBe(true);
+  });
+
   it('is not offered while nothing waits there', async () => {
     dataset = [ALERT_CASE];
     render(<CaseManager />);
@@ -304,6 +323,8 @@ describe('the Event activity scope', () => {
       expect(intro).toHaveTextContent('Correlated event clusters whose routing score is below the floor of 70.'),
     );
     expect(intro).toHaveTextContent('Since version 0.2.1 event clusters go to an investigation on a signal, not on volume.');
+    // X17: a case held under signal routing keeps its no-signal reason after the change.
+    expect(intro).toHaveTextContent('Cases held before a routing change keep their reason until new events arrive.');
     await user.click(within(intro).getByRole('button', { name: 'Event routing settings' }));
     expect(mocks.navigate).toHaveBeenCalledWith('settings', { section: 'advanced', anchor: 'advanced-event-routing' });
   });

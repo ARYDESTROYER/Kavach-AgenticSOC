@@ -48,6 +48,12 @@ export const UPGRADE_NOTE =
 
 export const SIGNAL_ONLY_NOTE = 'Used only when event clusters go on a signal.';
 
+export const ATTACH_SAVE_HELP =
+  'A busy Event activity case gathers new events and saves them this often (sooner when its routing changes), in either routing mode.';
+
+export const SHARE_ROW_HELP =
+  'Investigations of event clusters stop at this share of the budget, so alerts keep the rest. Change it on Models, in the Cost & budget tab.';
+
 const SEVERITY_OPTIONS = [
   { value: 'high', label: 'High and critical' },
   { value: 'critical', label: 'Critical only' },
@@ -84,7 +90,9 @@ export interface EventRoutingGroupProps {
 export function EventRoutingGroup({ prefs, persistedPrefs, update, onNavigate, loadSummary }: EventRoutingGroupProps) {
   const routing: EventsRoutingConfig = { ...EVENTS_ROUTING_DEFAULTS, ...(prefs.events_routing ?? {}) };
   const saved = persistedPrefs ?? prefs;
-  const changedOnUpgrade = Boolean(saved.events_routing?.changed_on_upgrade);
+  // The note shows while the saved settings carry it and the draft has not kept the mode (X16).
+  const changedOnUpgrade =
+    Boolean(saved.events_routing?.changed_on_upgrade) && prefs.events_routing?.changed_on_upgrade !== false;
   const set = (patch: Partial<EventsRoutingConfig>) => update({ events_routing: { ...(prefs.events_routing ?? {}), ...patch } });
   const volume = routing.mode === 'volume';
   const floor = finite((prefs as Record<string, unknown>).auto_investigate_risk_floor);
@@ -129,7 +137,24 @@ export function EventRoutingGroup({ prefs, persistedPrefs, update, onNavigate, l
       ) : null}
       {changedOnUpgrade ? (
         <SettingRow variant="block">
-          <Callout intent="intro" title="Changed on upgrade" data-testid="event-routing-upgrade-callout">
+          <Callout
+            intent="intro"
+            title="Changed on upgrade"
+            data-testid="event-routing-upgrade-callout"
+            action={
+              volume ? undefined : (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0"
+                  data-testid="event-routing-keep-signal"
+                  onClick={() => set({ changed_on_upgrade: false })}
+                >
+                  Keep On a signal
+                </Button>
+              )
+            }
+          >
             {UPGRADE_NOTE}
           </Callout>
         </SettingRow>
@@ -207,26 +232,22 @@ export function EventRoutingGroup({ prefs, persistedPrefs, update, onNavigate, l
         />
       </SettingRow>
       <SettingRow variant="field" controlWidth="9rem">
+        {/* The attach buffer serves Event activity in both modes (X9), so this one stays enabled. */}
         <NumPref
           label="Save busy event activity at most every"
           unit="s"
-          help={
-            volume
-              ? SIGNAL_ONLY_NOTE
-              : 'A busy Event activity case gathers new events and saves them this often, sooner when its routing changes.'
-          }
+          help={ATTACH_SAVE_HELP}
           value={routing.attach_save_seconds}
           min={30}
           max={3600}
           step={30}
-          disabled={volume}
           onChange={(value) => set({ attach_save_seconds: Math.round(value) })}
         />
       </SettingRow>
       <SettingRow
         variant="status"
         label="Event share of the AI budget"
-        help="Investigations of event clusters stop at this share of the budget, so alerts keep the rest."
+        help={SHARE_ROW_HELP}
         status={
           <span className="text-sm font-medium tabular-nums text-foreground" data-testid="event-routing-share">
             {sharePct}
@@ -235,11 +256,35 @@ export function EventRoutingGroup({ prefs, persistedPrefs, update, onNavigate, l
         action={
           onNavigate ? (
             <Button variant="outline" size="sm" onClick={() => onNavigate('models', { tab: 'cost' })}>
-              Change on Models
+              Open Models
             </Button>
           ) : undefined
         }
       />
+      {onNavigate ? (
+        <SettingRow
+          variant="status"
+          label="Open Event activity"
+          help="Event clusters no signal sent to an investigation, waiting in Case Manager."
+          status={
+            <span className="text-sm font-medium tabular-nums text-foreground" data-testid="event-routing-open-count">
+              {typeof summary?.counts?.event_activity_open === 'number'
+                ? summary.counts.event_activity_open.toLocaleString('en-US')
+                : 'Not read yet'}
+            </span>
+          }
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="event-routing-open-activity"
+              onClick={() => onNavigate('case_manager', { queueScope: 'events' })}
+            >
+              Open in Case Manager
+            </Button>
+          }
+        />
+      ) : null}
     </SettingsGroup>
   );
 }

@@ -108,6 +108,8 @@ export interface SummaryPanelProps {
   onOpenDecisionRecord?: (opener: HTMLElement | null) => void;
   /** Open "How this case was built" beside the case; the opener gets focus back. */
   onOpenBuildStory?: (opener: HTMLElement | null) => void;
+  /** Round 19 (EVR, X12): open the case facts inspector (an Event activity case's waiting card and tools). */
+  onOpenFacts?: () => void;
 }
 
 /** The related cases correlation linked to this one (never itself). */
@@ -138,6 +140,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
   onOpenCampaign,
   onOpenDecisionRecord,
   onOpenBuildStory,
+  onOpenFacts,
 }) => {
   const terminal = isTerminalStatus(c.status);
   const now = useMinuteNow();
@@ -204,6 +207,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
                     assetRange={assetRange}
                     aiRun={aiRun}
                     onOpenDecisionRecord={onOpenDecisionRecord}
+                    onOpenFacts={onOpenFacts}
                     className={spans[id]}
                   />
                 );

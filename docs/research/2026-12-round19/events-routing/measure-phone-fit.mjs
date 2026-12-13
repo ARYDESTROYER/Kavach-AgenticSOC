@@ -14,10 +14,17 @@
  *   F3  the scope's name is whole for assistive technology: the Event activity radio is named
  *       "Event activity, {n} not investigated" whatever the glyph, word or badge on screen;
  *   F4  every Event activity row shows its event count: each row's count ("312 events") sits
- *       inside its row, never cut by the row's edge (the word "Event activity" may give way).
+ *       inside its row, never cut by the row's edge (the word "Event activity" may give way);
+ *   F5  the scope segment shows how many wait to a sighted user at every layout (its count is on
+ *       screen beside the glyph), and its word "Event activity" from a 40rem (640px) queue, the
+ *       width where the word fits beside Live, Refresh and the sort control (the EVR fix round,
+ *       findings RC-3 and X3).
  *
  * Layouts:
  *
+ *   desktop-wide   2560x1440 with the queue dragged to its widest (680px, stored before load)
+ *   desktop-2560   2560x1440, a wide desktop (the queue grows with the window)
+ *   desktop-1920   1920x1080
  *   desktop-1440   1440x900, the queue at its default width beside the case
  *   desktop-1280   1280x800, the split's narrowest width
  *   phone-390      390x844
@@ -37,12 +44,15 @@
  *   node docs/research/2026-12-round19/events-routing/measure-phone-fit.mjs \
  *     [--url http://127.0.0.1:5173] [--api http://127.0.0.1:8088] [--user Admin] \
  *     [--password Admin@123] [--themes light,dark] \
- *     [--layouts desktop-1440,desktop-1280,phone-390,phone-360] [--json]
+ *     [--layouts desktop-wide,desktop-2560,desktop-1920,desktop-1440,desktop-1280,phone-390,phone-360] [--json]
  */
 import { createRequire } from 'node:module';
 import process from 'node:process';
 
 const LAYOUTS = {
+  'desktop-wide': { width: 2560, height: 1440, phone: false, queuePx: 680 },
+  'desktop-2560': { width: 2560, height: 1440, phone: false },
+  'desktop-1920': { width: 1920, height: 1080, phone: false },
   'desktop-1440': { width: 1440, height: 900, phone: false },
   'desktop-1280': { width: 1280, height: 800, phone: false },
   'phone-390': { width: 390, height: 844, phone: true },
@@ -189,12 +199,20 @@ async function measureBand(page, layout) {
     const scope = row?.querySelector('[role="radiogroup"]');
     const after = scope?.nextElementSibling;
     const free = scope && after ? Math.round(after.getBoundingClientRect().left - scope.getBoundingClientRect().right - 6) : null;
+    const queue = document.querySelector('[data-testid="case-queue-content"]');
+    const label = document.querySelector('[data-testid="case-queue-events-scope"]');
+    const badge = label?.querySelector('[data-testid="case-queue-events-badge"]');
+    const word = label ? [...label.querySelectorAll('span')].find((s) => s.textContent === 'Event activity' && !s.classList.contains('sr-only')) : null;
+    const shown = (el) => Boolean(el) && el.getBoundingClientRect().width > 0;
     return {
       bandScroll: row ? row.scrollWidth : null,
       bandClient: row ? row.clientWidth : null,
       free,
       docScroll: doc.scrollWidth,
       viewport,
+      queue: queue ? Math.round(queue.getBoundingClientRect().width) : null,
+      badgeShown: shown(badge),
+      wordShown: shown(word),
     };
   }, layout.width);
 }
@@ -234,6 +252,15 @@ async function run(args) {
           deviceScaleFactor: 1,
           colorScheme: theme,
         });
+        if (layout.queuePx) {
+          await context.addInitScript((px) => {
+            try {
+              window.localStorage.setItem('soc.caseManager.queueWidth', String(px));
+            } catch {
+              /* storage off: the default width */
+            }
+          }, layout.queuePx);
+        }
         const page = await context.newPage();
         const result = { theme, layout: name, checks: {} };
         try {
@@ -264,6 +291,12 @@ async function run(args) {
             : { pass: true, skipped: 'not a phone layout' };
           result.checks.F3 = { pass: named === 1, name: accessible };
           result.checks.F4 = { pass: rows.length > 0 && rows.every((r) => r.fits), rows };
+          const wantWord = (active.queue ?? 0) >= 640;
+          result.checks.F5 = {
+            pass: active.badgeShown && events.badgeShown && active.wordShown === wantWord && events.wordShown === wantWord,
+            queue: active.queue,
+            shows: `${active.wordShown ? 'word and count' : 'glyph and count'}${active.badgeShown ? '' : ' (count hidden)'}`,
+          };
         } catch (error) {
           result.error = String(error?.message ?? error).split('\n')[0];
         }
@@ -278,16 +311,16 @@ async function run(args) {
 }
 
 function report(results) {
-  const lines = ['| Theme | Layout | F1 band, scroll/client and room left (Active; Event activity) | F2 page | F3 name | F4 counts |', '|---|---|---|---|---|---|'];
+  const lines = ['| Theme | Layout | F1 band, scroll/client and room left (Active; Event activity) | F2 page | F3 name | F4 counts | F5 segment (queue width) |', '|---|---|---|---|---|---|---|'];
   for (const r of results) {
     if (r.error) {
-      lines.push(`| ${r.theme} | ${r.layout} | error: ${r.error} | | | |`);
+      lines.push(`| ${r.theme} | ${r.layout} | error: ${r.error} | | | | |`);
       continue;
     }
-    const { F1, F2, F3, F4 } = r.checks;
+    const { F1, F2, F3, F4, F5 } = r.checks;
     const mark = (check) => (check.pass ? 'pass' : 'FAIL');
     lines.push(
-      `| ${r.theme} | ${r.layout} | ${mark(F1)} (${F1.active}; ${F1.events}) | ${F2.skipped ? 'n/a' : `${mark(F2)} (${F2.active}, ${F2.events})`} | ${mark(F3)} "${F3.name}" | ${mark(F4)} (${F4.rows.length} rows) |`,
+      `| ${r.theme} | ${r.layout} | ${mark(F1)} (${F1.active}; ${F1.events}) | ${F2.skipped ? 'n/a' : `${mark(F2)} (${F2.active}, ${F2.events})`} | ${mark(F3)} "${F3.name}" | ${mark(F4)} (${F4.rows.length} rows) | ${mark(F5)} ${F5.shows} (${F5.queue}px) |`,
     );
   }
   return lines.join('\n');

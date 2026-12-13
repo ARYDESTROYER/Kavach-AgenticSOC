@@ -57,6 +57,7 @@ import {
   Circle,
   CircleDashed,
   CircleSlash,
+  Clock,
   Columns3,
   Eye,
   HelpCircle,
@@ -191,6 +192,7 @@ import {
   scopeSummary,
   QUEUE_SORT_LABEL,
   QUEUE_EVENT_WAITING,
+  QUEUE_EVENT_WAITING_SHORT,
   EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX,
   queueEventState,
   queueSortOptions,
@@ -622,6 +624,8 @@ const QueueRow: React.FC<{
       {runMark ??
         (!jobGlyph && eventState === 'event_activity' ? (
           <CircleDashed data-testid="case-queue-event-activity-glyph" className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+        ) : !jobGlyph && eventState ? (
+          <Clock data-testid="case-queue-waiting-glyph" className="size-3 shrink-0 text-muted-foreground" aria-hidden />
         ) : !jobGlyph && StatusGlyph ? (
           <StatusGlyph className="size-3 shrink-0 text-muted-foreground" aria-hidden />
         ) : null)}
@@ -633,6 +637,12 @@ const QueueRow: React.FC<{
           <span className="hidden truncate @[26rem]/queue:inline">Event activity</span>
           <span className="hidden shrink-0 whitespace-pre @[26rem]/queue:inline">{' · '}</span>
           <span className="shrink-0 whitespace-nowrap tabular-nums">{eventCount}</span>
+        </span>
+      ) : eventState && eventState !== 'event_activity' ? (
+        // Held by the events share or the per-poll cap: short words below a 30rem queue (X14).
+        <span data-testid="case-queue-status-words" className={cn('inline-flex min-w-0', run && RUN_MARK_WORDS)} title={statusText}>
+          <span className="truncate @[30rem]/queue:hidden">{QUEUE_EVENT_WAITING_SHORT[eventState]}</span>
+          <span className="hidden truncate @[30rem]/queue:inline">{statusText}</span>
         </span>
       ) : item.status || eventState ? (
         <span data-testid="case-queue-status-words" className={cn('truncate', run && RUN_MARK_WORDS)} title={statusText}>
@@ -2928,11 +2938,19 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                           <StatusDot
                             tone="success"
                             data-testid="case-manager-live"
-                            // Dot only (no gap, no margin) until the word shows.
-                            className="gap-0 text-xs @[28rem]/queue:mr-1 @[28rem]/queue:gap-1.5"
+                            // Dot only (no gap, no margin) until the word shows; beside the fifth
+                            // scope (Event activity) the word waits for a 36rem queue, so the
+                            // segment's count keeps room at 1920 wide (PHONE-FIT.md).
+                            className={
+                              offerEvents
+                                ? 'gap-0 text-xs @[36rem]/queue:mr-1 @[36rem]/queue:gap-1.5'
+                                : 'gap-0 text-xs @[28rem]/queue:mr-1 @[28rem]/queue:gap-1.5'
+                            }
                             title="Live updates are on"
                           >
-                            <span className="sr-only @[28rem]/queue:not-sr-only">Live</span>
+                            <span className={offerEvents ? 'sr-only @[36rem]/queue:not-sr-only' : 'sr-only @[28rem]/queue:not-sr-only'}>
+                              Live
+                            </span>
                           </StatusDot>
                         ) : null}
                         {/* Below a 400px queue the scope fills the row, so Refresh and
@@ -2956,8 +2974,13 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                               aria-label={`${QUEUE_SORT_LABEL[sort]}, sort and view options`}
                             >
                               <ArrowDownUp className="size-3.5" aria-hidden />
-                              {/* The sort's name once the queue has room for it (31rem). */}
-                              <span className="hidden @[31rem]/queue:inline">{QUEUE_SORT_LABEL[sort]}</span>
+                              {/* The sort's name once the queue has room for it (31rem; 36rem
+                                  beside the fifth scope, Event activity: measured in
+                                  PHONE-FIT.md, its longer "Most events" overflowed a 32.5rem
+                                  queue by 32px). */}
+                              <span className={offerEvents ? 'hidden @[36rem]/queue:inline' : 'hidden @[31rem]/queue:inline'}>
+                                {QUEUE_SORT_LABEL[sort]}
+                              </span>
                               <ChevronDown className="hidden size-3.5 @[31rem]/queue:block" aria-hidden />
                             </Button>
                           </DropdownMenuTrigger>

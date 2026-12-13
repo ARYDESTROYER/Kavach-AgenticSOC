@@ -173,6 +173,16 @@ export const QUEUE_EVENT_WAITING: Readonly<Record<Exclude<QueueEventState, 'even
   free_slot: 'Waiting for a free slot',
 };
 
+/**
+ * The short row words beside a clock glyph in a narrow queue (below 30rem), so the default
+ * desktop queue never cuts them to "Waitin..."; the title and the accessible name keep the
+ * full words (X14).
+ */
+export const QUEUE_EVENT_WAITING_SHORT: Readonly<Record<Exclude<QueueEventState, 'event_activity'>, string>> = {
+  budget_room: 'Budget wait',
+  free_slot: 'Slot wait',
+};
+
 /** The fields the queue search has always matched, case-folded (the instant pre-filter). */
 export function queueHaystack(c: Case): string {
   return [

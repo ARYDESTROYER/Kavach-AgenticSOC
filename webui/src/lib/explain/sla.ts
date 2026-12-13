@@ -65,6 +65,8 @@ export interface SlaClockWire {
 export interface SlaReadingWire {
   clock: 'response' | 'resolution' | string;
   start_at: string | null;
+  /** Round 19 (EVR): what started the clock (`event_activity_left` for a case that left Event activity). */
+  start_source?: 'detected_at' | 'created_at' | 'event_activity_left' | string | null;
   anchor: 'created' | 'acknowledged' | 'status_history' | string;
   responded_at: string | null;
   target_minutes: number | null;
@@ -205,7 +207,15 @@ export function explainSla(reading: SlaReadingWire | null | undefined): Explanat
     { key: 'target', label: `${kind} target`, value: minutesText(target), source: 'SLA policy' },
   ];
   if (reading.start_at) {
-    inputs.push({ key: 'start_at', label: 'Clock started', value: reading.start_at, source: 'Detected or opened' });
+    inputs.push({
+      key: 'start_at',
+      label: 'Clock started',
+      value: reading.start_at,
+      source:
+        reading.start_source === 'event_activity_left'
+          ? 'When someone picked it up from Event activity'
+          : 'Detected or opened',
+    });
   }
   if (kind === 'Response') {
     inputs.push({

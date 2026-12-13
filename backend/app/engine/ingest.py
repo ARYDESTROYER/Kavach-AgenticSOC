@@ -338,8 +338,9 @@ async def _attach_cluster_to(
         new_count = case_member_count(existing) + buffer.pending_count(case_id)
         if not buffer.due(existing, new_count=new_count, save_seconds=seconds):
             return True
-    pending, overflow = buffer.take(case_id) if (buffer is not None and case_id) else ([], 0)
-    merge = merge_members(existing, cluster, extra=pending, extra_count=overflow)
+    pending, overflow, pending_floor = buffer.take(case_id) if (buffer is not None and case_id) else ([], 0, 0)
+    merge = merge_members(existing, cluster, extra=pending, extra_count=overflow,
+                          extra_floor_millis=pending_floor)
     if reason_changed:
         existing.awaiting_reason = awaiting_reason
         if is_candidate_summary(existing.summary):
@@ -577,7 +578,11 @@ async def handle_clusters(
                 forwarded = investigated_this_tick < cap
             capped = eligible and not share_blocked and not forwarded
             now_millis = _now_ms()
-            record = routing_record(decision, now_ms=now_millis) if (event_routed and gates_pass) else None
+            record = (
+                routing_record(decision, now_ms=now_millis,
+                               held="share" if share_blocked else "cap" if capped else None)
+                if (event_routed and gates_pass) else None
+            )
             # The non-reentrant per-signature lock is already held → call the ``_locked``
             # pipeline internals (they perform the find→save WITHOUT re-acquiring, so no
             # self-deadlock). Falls back to the public method for a pipeline that predates
@@ -599,8 +604,11 @@ async def handle_clusters(
                 if record is not None and "routing" in params:
                     kwargs["routing"] = record
                 if record is not None:
-                    # Audit first (#2, 4.7): the forward of an event cluster, before the run.
-                    await _audit_forwarded(pipeline, cluster, existing, decision, record, source_surface)
+                    # Audit first (#2, 4.7): the forward of an event cluster from a feed declared as
+                    # Events, before the run. A feed that declares no role routes as before 0.2.1
+                    # (C01), with no new row: its record stays on the case only.
+                    if decision.role_declared:
+                        await _audit_forwarded(pipeline, cluster, existing, decision, record, source_surface)
                     _count_routing(routing_counts, decision, deferred=None)
                     if decision.mode == "signal" and decision.forward and decision.gate in ("signal", "allowlist"):
                         stats["forwarded_on_signal"] += 1
@@ -661,13 +669,22 @@ async def handle_clusters(
                 fn = getattr(pipeline, "_register_candidate_locked", None) or pipeline.register_candidate
                 await _register_candidate(fn, cluster, source_surface, prefs, reason, routing=record)
                 stats["candidates"] += 1
-    # Round 19 (EVR, C05): over the attach buffer's bound, the largest pending case saves first.
+    # Round 19 (EVR, C05): over the attach buffer's bound, the largest pending case saves first; a case
+    # whose save came due by time saves now, even when this pass brought it no new event (the poll
+    # manager does the same once per tick, so a quiet case is never held past the interval).
     buffer = getattr(pipeline, "event_attach_buffer", None)
     if buffer is not None and getattr(buffer, "over_limit", lambda: False)():
         try:
             await buffer.flush_over_limit(cases, pipeline)
         except Exception as exc:  # noqa: BLE001 - a flush never breaks ingest
             logger.warning("attach buffer flush failed: %s", exc)
+    flush_due = getattr(buffer, "flush_due", None) if buffer is not None else None
+    if callable(flush_due) and len(buffer):
+        seconds = int(getattr(getattr(prefs, "events_routing", None), "attach_save_seconds", 120) or 120)
+        try:
+            await flush_due(cases, pipeline, save_seconds=seconds)
+        except Exception as exc:  # noqa: BLE001 - a flush never breaks ingest
+            logger.warning("attach buffer due flush failed: %s", exc)
     return stats
 
 

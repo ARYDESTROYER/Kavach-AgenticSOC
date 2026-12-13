@@ -1072,12 +1072,28 @@ _SHARE_REACHED_TTL = 60.0
 
 
 async def _events_share_reached_at(state: AppState) -> str | None:
-    """The newest ``routing.events_share_reached`` audit row of the UTC day (ISO), or None. One
-    bounded audit read, cached 60 seconds; a failed read reads None."""
-    import time as _time
+    """When the events share was last reached today (ISO), or None.
 
+    The routing context's in-memory time comes first: it names the newest reach of the day, also after
+    the share was released and reached again. Without one (a restart), the newest
+    ``routing.events_share_reached`` audit row of the UTC day, looked up by its action (one row, never
+    a window of decision rows other runs can push it out of), cached 60 seconds; a failed read reads
+    None."""
+    import time as _time
+    from datetime import datetime, timezone
+
+    from ..audit.query import Eq, TsRange, all_of
     from ..utils import now_utc
 
+    ctx = getattr(getattr(state, "real_pipeline", None), "routing_signals", None)
+    reached_today = getattr(ctx, "reached_at_today", None)
+    if callable(reached_today):
+        try:
+            at_now = reached_today()
+        except Exception:  # noqa: BLE001 - advisory
+            at_now = None
+        if at_now:
+            return at_now
     day = now_utc().strftime("%Y-%m-%d")
     cached = _SHARE_REACHED_CACHE
     if cached["day"] == day and _time.monotonic() - float(cached["read"] or 0.0) < _SHARE_REACHED_TTL:
@@ -1085,18 +1101,17 @@ async def _events_share_reached_at(state: AppState) -> str | None:
     at: str | None = None
     try:
         audit = getattr(state, "_real_audit", None) or getattr(state, "audit", None)
-        rows = (
-            await audit.records(
-                limit=50, action_type="decision", surface="automated_scan", ts_from=f"{day}T00:00:00Z",
+        if audit is not None:
+            start = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            page = await audit.search_page(
+                all_of(Eq("action", "routing.events_share_reached"), TsRange(gte=start)),
+                order="desc", limit=1, count=False,
             )
-            if audit is not None else []
-        )
-        for row in rows or []:
-            action = row.get("action") if isinstance(row, dict) else getattr(row, "action", None)
-            ts = row.get("ts") if isinstance(row, dict) else getattr(row, "ts", None)
-            ts = ts.isoformat() if hasattr(ts, "isoformat") else (str(ts) if ts else None)
-            if action == "routing.events_share_reached" and ts and ts[:10] == day:
-                if at is None or ts > at:
+            for hit in page.hits:
+                doc = hit.doc if isinstance(hit.doc, dict) else {}
+                ts = doc.get("ts")
+                ts = ts.isoformat() if hasattr(ts, "isoformat") else (str(ts) if ts else None)
+                if ts and ts[:10] == day and (at is None or ts > at):
                     at = ts
     except Exception:  # noqa: BLE001 - the time is advisory
         at = None

@@ -77,24 +77,28 @@ in **Settings → Advanced → Event routing**; see
 [Event routing](../automation/index.md#event-routing).
 
 - **Offered when there is something there.** The scope appears beside Active and Mine
-  while it holds cases, with a badge counting them (up to 99, then "99+"). In a narrow
-  queue it shows a dashed circle and the badge; its name always reads "Event activity, 12
-  not investigated". A link from Settings or the Metrics page can open it; a reload opens
-  Active.
+  while it holds cases, with their count (up to 99, then "99+"). At the default queue
+  widths it shows a dashed circle and the count; a queue widened to 640 px or more shows
+  the words **Event activity** and the count in a badge. Its name always reads "Event
+  activity, 12 not investigated". **Open Event activity** on the Overview's noise flow and
+  on the Metrics Event routing panel, and **Open in Case Manager** in Settings, open it; a
+  reload opens Active.
 - **What counts.** An open case built only from event records, with no AI verdict, no
   decision, no owner and a hold reason that is not a budget or slot wait. Event activity is
   not in Active, the SLA, aging or the backlog figures. The scope line, for example "312
   event clusters · 50 loaded", explains its count when you point at it. A cluster a signal
   sent that waits for budget room or a free investigation slot stays in Active and reads
-  **Waiting for budget room** or **Waiting for a free slot**.
+  **Waiting for budget room** or **Waiting for a free slot** (**Budget wait** or **Slot
+  wait** beside a clock in a narrow queue).
 - **The rows.** Each row reads **Event activity · 312 events**; in a narrow queue the dashed
   circle and **312 events** stay and the words give way. The scope sorts by **Most
   events** by default, or **Latest**. A row that gains events updates in place and does
   not move; the order refreshes on **N new cases · Show**, Refresh or a sort change.
-- **Open one.** The Summary says "Event activity: no signal sent these events to an
-  investigation", and the case facts (`]`) hold the waiting card: **Why is this waiting?**
-  shows the decision **At the time** it was made, then the six signals
-  **With today's settings**. Under it, three tools tune clusters like it, one case and one
+- **Open one.** The Summary reads **Not sent to the AI** and "Event activity: no signal
+  sent these events to an investigation", with **Why it waits and what you can do**, which
+  opens the case facts (`]`). They hold the waiting card: **Why is this waiting?** shows
+  the decision **At the time** it was made (and, when a signal fired but the events share
+  or the per-poll cap held it, says so), then the six signals **With today's settings**. Under it, three tools tune clusters like it, one case and one
   rule at a time: **Suppress similar** drafts a pending suppression proposal for Approvals,
   **Send this rule's event clusters to an investigation** puts the case's rule on the
   auto-forward allowlist (`settings:manage`), and **Set asset criticality** opens the asset

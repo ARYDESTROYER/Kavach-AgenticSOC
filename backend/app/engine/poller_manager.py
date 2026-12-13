@@ -430,6 +430,7 @@ class PollerManager:
                 result["drained"] = await self._drain_deferred(
                     prefs, older_than=tick_started_at, limit=remaining
                 )
+                await self._flush_due_attaches(prefs)
                 return result
             except Exception as exc:  # noqa: BLE001 — capture then propagate (loop shields)
                 self._safe_record_fail(self._primary, exc)
@@ -471,7 +472,23 @@ class PollerManager:
             older_than=tick_started_at,
             limit=total_headroom,
         )
+        await self._flush_due_attaches(prefs)
         return agg
+
+    async def _flush_due_attaches(self, prefs: Preferences) -> int:
+        """Round 19 (EVR, C05): save every Event activity case whose buffered events came due while no
+        new event arrived for it (a quiet case never holds them past ``attach_save_seconds``). Once per
+        tick, after the drain; never raises."""
+        pipeline = getattr(self._state, "real_pipeline", None)
+        buffer = getattr(pipeline, "event_attach_buffer", None)
+        if buffer is None or not len(buffer):
+            return 0
+        seconds = int(getattr(getattr(prefs, "events_routing", None), "attach_save_seconds", 120) or 120)
+        try:
+            return await buffer.flush_due(self._state.real_cases, pipeline, save_seconds=seconds)
+        except Exception as exc:  # noqa: BLE001 - a flush never breaks a tick
+            logger.warning("attach buffer: due flush failed: %s", exc)
+            return 0
 
     async def _drain_deferred(
         self,

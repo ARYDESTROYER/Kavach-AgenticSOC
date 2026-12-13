@@ -83,17 +83,26 @@ are not affected.
   volume, so busy, healthy machines are investigated too.
 
 An upgrade that finds a declared Events feed switches to On a signal and says so in
-Settings until an admin saves the mode. A source whose feeds declare no role keeps
+Settings until an admin changes the mode or chooses **Keep On a signal**; saving another
+routing setting leaves the note in place. A source whose feeds declare no role keeps
 the routing score, and Settings names it; set each feed's role on its source page to
-use signal routing for its events.
+use signal routing for its events. The group also shows how many cases wait in Event
+activity, with **Open in Case Manager**.
 
-Each routing decision is recorded on the case when it is made. **Why is this
-waiting?** shows that record beside a reading with today's settings. An Event activity
-case keeps its newest 1,000 event references and counts every event it attached. It
-leaves Event activity once it has a verdict, an assignee, or a person's decision, and
-its response clock starts then. From an Event activity case with one rule a person
-can draft a pending suppression proposal (approved in [Approvals](approvals.md)) or
-put the rule on the auto-forward allowlist.
+Each routing decision is recorded on the case when it is made, with what held it when a
+signal fired but the events share or the per-poll cap kept the investigation waiting.
+**Why is this waiting?** shows that record (**At the time**) beside a reading with
+today's settings; for a push source, which cannot be read back, it shows the signals as
+recorded instead. An Event activity case keeps its newest 1,000 event references and
+counts every event it attached once, also when a poll re-reads them; a quiet case saves
+the events it gathered at most **Save busy event activity at most every** later, in
+either routing mode. It leaves Event activity once it has a verdict, an assignee, or a
+person's decision, and its response clock starts then. From an Event activity case with
+one rule a person can draft a pending suppression proposal (approved in
+[Approvals](approvals.md)) from a sample of the case's own events, read from its own
+source, or put the rule on the auto-forward allowlist. Only forwards from feeds declared
+as Events write a `routing.forwarded` audit row; a feed that declares no role is routed
+and audited as before version 0.2.1.
 
 Routing never changes how a case is scored or decided: the close or escalate decision
 stays with the deterministic case manager.

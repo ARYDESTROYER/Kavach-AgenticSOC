@@ -51,6 +51,9 @@ export interface CaseForwarding {
   /** `ignored`, `suppressed`, `background_scan`, `severity_floor`, `auto_correlate`,
    * `risk_floor`, `forwarded`, or `unknown` when the events are no longer readable. */
   gate: string;
+  /** Round 19 (EVR): why the gates could not be walked (gate `unknown`): a push source has nothing
+   * to read back, or the events are gone. Absent on an older server. */
+  unknown_reason?: 'push_source' | 'not_retrievable' | null;
   forwarded: boolean;
   dropped: boolean;
   /** The server's own sentence over configuration and flags (no log text). */
@@ -107,6 +110,8 @@ export interface CaseForwardingRecorded {
   rank: number;
   role_declared: boolean;
   decided_at: string | null;
+  /** What held a cluster the gate sent (the events share or the per-tick cap), or null. */
+  held?: 'share' | 'cap' | null;
 }
 
 export function getCaseForwarding(caseId: string, signal?: AbortSignal): Promise<CaseForwarding> {

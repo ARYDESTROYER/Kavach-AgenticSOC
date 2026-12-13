@@ -187,3 +187,150 @@ async def test_chat_last_attach_reads_the_hourly_entry(app_state) -> None:
     attach = [e for e in stored.history if e.get("event") == "attach"]
     assert len(attach) == 1 and attach[0]["attaches"] == 1 and attach[0]["added_events"] == 3
     assert _last_attach(stored) is not None
+
+
+# --------------------------------------------------------------------------- #
+# EVR fix round: re-reads never inflate the count (RC-2), a failed save keeps the bound (RC-5),
+# a quiet case saves on time (X4).
+# --------------------------------------------------------------------------- #
+def test_a_window_re_read_of_evicted_entries_is_counted_once() -> None:
+    """RC-2: the same 1,500 events re-read on four ticks inside the save interval count 1,500 once."""
+    from app.engine.case_members import merge_members
+
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    entries = [(f"k{i}", f"e{i}", 10_000 + i) for i in range(1500)]
+    for _tick in range(4):
+        buf.add("case-1", entries)
+        assert buf.pending_count("case-1") == 1500
+        assert len(buf) == 1000
+    taken = buf.take("case-1")
+    assert len(taken.entries) == 1000 and taken.overflow == 500
+    assert taken.floor_millis == 10_000 + 499
+    assert len(buf) == 0
+    # The save: a case holding 2,000 members gains exactly 1,500.
+    from app.models import Case, Entity
+
+    case = Case(case_id="case-1", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+                entity=Entity(type=EntityType.IP, value=IP), member_count=2000,
+                member_event_keys=[f"old{i}" for i in range(1000)],
+                member_event_ids=[f"old{i}" for i in range(1000)],
+                member_event_millis=[1_000 + i for i in range(1000)], member_floor_millis=999)
+    merge = merge_members(case, None, extra=taken.entries, extra_count=taken.overflow,
+                          extra_floor_millis=taken.floor_millis)
+    assert merge.count == 3500 and merge.added == 1500
+    # The stored floor covers the buffer's evictions, so a later re-read of them adds nothing (the
+    # attach-path test below re-reads through real keys).
+    assert merge.floor_millis == 10_000 + 499
+
+
+@asyncio_mark
+async def test_re_reads_inside_the_interval_raise_the_saved_count_by_the_events_once(app_state, monkeypatch) -> None:
+    """RC-2 through the attach path: four re-reads of 1,500 new events, then the due save."""
+    from app.utils import now_utc, to_millis
+
+    clock = _Clock()
+    app_state.pipeline.event_attach_buffer = EventAttachBuffer(clock=clock)
+    prefs = routing_prefs(base=app_state.prefs)
+    t0 = to_millis(now_utc()) - 3_000_000
+    first = cluster_from_events(EntityType.IP, IP, events(IP, 2000, id_prefix="r0", start_ms=t0, span_s=1000))
+    await handle_clusters([first], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+                          source_surface=SourceSurface.AUTOMATED_SCAN)
+    case = (await app_state.cases.list(limit=5))[0][0]
+    assert is_event_activity(case) and case.member_count == 2000
+    burst = events(IP, 1500, id_prefix="w", start_ms=t0 + 1_200_000, span_s=1000)
+    for _tick in range(4):
+        clock.t += 20
+        await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, burst),
+                             pipeline=app_state.pipeline, prefs=prefs)
+    assert app_state.pipeline.event_attach_buffer.pending_count(case.case_id) == 1500
+    clock.t += 120
+    await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, burst),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    stored = await app_state.cases.get(case.case_id)
+    assert stored.member_count == 3500
+    # And the next re-read after the save adds nothing.
+    clock.t += 200
+    await attach_cluster(app_state.cases, stored, cluster_from_events(EntityType.IP, IP, burst),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    await app_state.pipeline.event_attach_buffer.flush_all(app_state.cases, app_state.pipeline)
+    assert (await app_state.cases.get(case.case_id)).member_count == 3500
+
+
+class _FailingGet:
+    def __init__(self, inner) -> None:
+        self._inner = inner
+
+    async def get(self, case_id):
+        raise RuntimeError("store down")
+
+    async def save(self, case):
+        await self._inner.save(case)
+
+
+@asyncio_mark
+async def test_a_failed_save_keeps_the_overflow_and_the_bound() -> None:
+    """RC-5: a failed re-read puts the entries back with their overflow; over the limit the case is
+    dropped with ``take`` so ``len`` stays right and the buffer keeps buffering."""
+    from app.es.fake import InMemoryESClient
+    from app.stores.cases import CaseStore
+
+    store = _FailingGet(CaseStore(InMemoryESClient()))
+    buf = EventAttachBuffer(clock=lambda: 0.0, max_entries=1500)
+    buf.add("case-a", [(f"a{i}", f"a{i}", 100 + i) for i in range(1200)])
+    assert buf.pending_count("case-a") == 1200 and len(buf) == 1000
+    assert await buf.flush_case(store, None, "case-a") is False
+    assert buf.pending_count("case-a") == 1200 and len(buf) == 1000  # overflow kept
+    buf.add("case-b", [(f"b{i}", f"b{i}", 100 + i) for i in range(600)])
+    assert buf.over_limit()
+    await buf.flush_over_limit(store, None)
+    assert not buf.over_limit()
+    assert len(buf) == sum(len(buf.peek(c)[0]) for c in buf.case_ids())
+    assert "case-a" not in buf.case_ids() and buf.pending_count("case-b") == 600
+
+
+@asyncio_mark
+async def test_a_quiet_event_activity_case_saves_when_its_interval_passes(app_state, monkeypatch) -> None:
+    """X4: one burst, then no events for longer than ``attach_save_seconds``: the next poll tick (or any
+    ingest pass) saves the held events."""
+    clock = _Clock()
+    app_state.pipeline.event_attach_buffer = EventAttachBuffer(clock=clock)
+    prefs = routing_prefs(base=app_state.prefs)
+    case = await _register(app_state, prefs)
+    clock.t += 10
+    await handle_clusters([cluster_from_events(EntityType.IP, IP, events(IP, 5, id_prefix="burst"))], prefs,
+                          cases=app_state.cases, pipeline=app_state.pipeline,
+                          source_surface=SourceSurface.AUTOMATED_SCAN)
+    assert (await app_state.cases.get(case.case_id)).member_count == 60
+    clock.t += 121
+    # An ingest pass for another entity (or an empty one) saves the due case.
+    stats = await handle_clusters([], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+                                  source_surface=SourceSurface.AUTOMATED_SCAN)
+    assert stats["clusters"] == 0
+    assert (await app_state.cases.get(case.case_id)).member_count == 65
+    assert len(app_state.pipeline.event_attach_buffer) == 0
+
+
+@asyncio_mark
+async def test_the_poll_manager_flushes_due_attaches_once_per_tick() -> None:
+    """X4 on a quiet tick: the manager's helper saves a case whose interval passed."""
+    from types import SimpleNamespace
+
+    from app.engine.poller_manager import PollerManager
+
+    calls: list[int] = []
+
+    class _Buf:
+        def __len__(self) -> int:
+            return 1
+
+        async def flush_due(self, cases, pipeline, *, save_seconds):
+            calls.append(save_seconds)
+            return 1
+
+    prefs = routing_prefs()
+    prefs.events_routing.attach_save_seconds = 45
+    pipeline = SimpleNamespace(event_attach_buffer=_Buf())
+    manager = PollerManager.__new__(PollerManager)
+    manager._state = SimpleNamespace(real_pipeline=pipeline, real_cases=object())
+    assert await manager._flush_due_attaches(prefs) == 1
+    assert calls == [45]

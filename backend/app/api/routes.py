@@ -9407,14 +9407,29 @@ async def case_forwarding(
     )
     if cluster is None:
         # No member events retrievable (e.g. purged logs) — return an honest,
-        # non-erroring "unknown" gate rather than fabricating a decision.
+        # non-erroring "unknown" gate rather than fabricating a decision. Round 19 (EVR,
+        # X18): a push source has nothing to read back at all, said as such
+        # (``unknown_reason``), so minutes-old events are not called "no longer retrievable".
+        from .routes_case_events import _resolve_source
+
+        try:
+            _src, why = _resolve_source(state, case)
+        except Exception:  # noqa: BLE001 - the reason is advisory
+            why = None
+        push = why == "push_source_not_retrievable"
         return {
             "case_id": case_id,
             "gate": "unknown",
+            "unknown_reason": "push_source" if push else "not_retrievable",
             "forwarded": False,
             "dropped": False,
-            "sentence": "The originating events for this case are no longer retrievable, "
-                        "so the forwarding decision cannot be reconstructed.",
+            "sentence": (
+                "This case's events came from a push source, which cannot be read back, so the "
+                "gates cannot be walked again with today's settings."
+                if push else
+                "The originating events for this case are no longer retrievable, "
+                "so the forwarding decision cannot be reconstructed."
+            ),
             "source_id": case.source_id,
             "is_alert": False,
             "notes": [],
@@ -9441,15 +9456,17 @@ async def case_forwarding(
     share = None
     cooldown = None
     if ctx is not None:
+        # The active stack's settings (Demo: the Demo copy, so the Demo share reads the Demo budget).
+        live_prefs = state.execution_prefs
         try:
-            readings = await ctx.readings(cluster, state.prefs)
-            share = await ctx.share_tracker(state.prefs).state()
-            cooldown = ctx.cooldown_for(state.prefs)
+            readings = await ctx.readings(cluster, live_prefs)
+            share = await ctx.share_tracker(live_prefs).state()
+            cooldown = ctx.cooldown_for(live_prefs)
         except Exception as exc:  # noqa: BLE001 - an explanation never fails on a reading
             logger.debug("forwarding readings failed for %s: %s", case_id, exc)
     explanation = explain_forwarding(
         cluster, state.prefs, readings=readings, share=share,
-        existing_origin=case.origin_role, asset_cooldown=cooldown,
+        existing_origin=case.origin_role, asset_cooldown=cooldown, existing_case=case,
     )
     out = {"case_id": case_id, **explanation.to_dict(), "recorded": _recorded_routing(case)}
     if share is not None:
@@ -9459,7 +9476,8 @@ async def case_forwarding(
 
 def _recorded_routing(case: Case) -> dict[str, Any] | None:
     """Round 19 (EVR, C08): ``case.routing`` as the forwarding route returns it ("At the time"):
-    ``{mode, gate, fired, signals, rank, decided_at}`` (ISO from ``decided_at_ms``), or None."""
+    ``{mode, gate, fired, signals, rank, decided_at, held}`` (ISO from ``decided_at_ms``; ``held``
+    ``share`` or ``cap`` when a hold kept a sent cluster waiting), or None."""
     record = getattr(case, "routing", None)
     if record is None:
         return None
@@ -9473,6 +9491,7 @@ def _recorded_routing(case: Case) -> dict[str, Any] | None:
         "rank": int(record.rank),
         "role_declared": bool(record.role_declared),
         "decided_at": _millis_to_iso(at) if at > 0 else None,
+        "held": getattr(record, "held", None),
     }
 
 

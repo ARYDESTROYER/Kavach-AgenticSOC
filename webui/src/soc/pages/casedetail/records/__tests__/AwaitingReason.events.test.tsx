@@ -164,8 +164,80 @@ describe('ForwardingDetails', () => {
       'anomaly',
       'asset',
     ]);
-    expect(items[4]).toHaveTextContent('Baseline anomaly: Learning.');
+    expect(items[4]).toHaveTextContent('Baseline anomaly (Learning): the baseline');
     expect(items[4]).toHaveTextContent('120 of 504 observations');
+    // X6: the signal's name and its sentence are separated.
+    expect(items[0]).toHaveTextContent('Allowlisted rule (Did not fire): no rule is on the auto-forward allowlist');
+  });
+
+  it('says each thing once: no repeated gate line or server sentence beside the list (X6)', () => {
+    render(<ForwardingDetails data={forwarding()} zone="utc" />);
+    const forwardingBox = screen.getByTestId('awaiting-forwarding');
+    expect(within(forwardingBox).getAllByText(GATE_WORDS.no_signal)).toHaveLength(1);
+    expect(forwardingBox).not.toHaveTextContent('Registered as a candidate');
+    // Volume mode keeps the server sentence (no list carries it).
+    render(
+      <ForwardingDetails
+        data={forwarding({ routing_mode: 'volume', signals: [], gate: 'risk_floor', sentence: 'Registered below the floor.', recorded: null })}
+        zone="utc"
+      />,
+    );
+    expect(screen.getByText('Registered below the floor.')).toBeInTheDocument();
+  });
+
+  it('says a held forward was held, never that it was sent (X1)', () => {
+    const held = { ...forwarding().recorded!, gate: 'signal', forwarded_by: 'severity', fired: ['severity'], held: 'share' as const };
+    const { rerender } = render(<ForwardingDetails data={forwarding({ gate: 'forwarded', recorded: held })} zone="utc" />);
+    const line = screen.getByTestId('awaiting-recorded-gate');
+    expect(line).toHaveTextContent(
+      'A signal fired (High or critical event), but the investigation was held: event investigations had reached their share of the AI budget.',
+    );
+    expect(screen.getByTestId('awaiting-recorded')).not.toHaveTextContent('Sent to an investigation');
+    // The per-poll cap.
+    rerender(<ForwardingDetails data={forwarding({ gate: 'forwarded', recorded: { ...held, held: 'cap' } })} zone="utc" />);
+    expect(screen.getByTestId('awaiting-recorded-gate')).toHaveTextContent(
+      'but the investigation was held: the limit on automatic investigations per poll was reached.',
+    );
+    // A record written before `held`: the stored deferral tells.
+    rerender(
+      <ForwardingDetails
+        data={forwarding({ gate: 'forwarded', recorded: { ...held, held: undefined } })}
+        zone="utc"
+        awaitingReason={EVENTS_SHARE_REASON_DAILY}
+      />,
+    );
+    expect(screen.getByTestId('awaiting-recorded-gate')).toHaveTextContent('held: event investigations had reached');
+  });
+
+  it('names a push source and draws the recorded signal states (X18)', () => {
+    render(
+      <ForwardingDetails
+        data={forwarding({
+          gate: 'unknown',
+          unknown_reason: 'push_source',
+          sentence: "This case's events came from a push source, which cannot be read back.",
+          signals: [],
+          events_share: null,
+          routing_total: null,
+          risk_floor: null,
+          recorded: {
+            ...forwarding().recorded!,
+            signals: [
+              { signal: 'anomaly', state: 'learning', value: 0, threshold: 504 },
+              { signal: 'reputation', state: 'off', value: null, threshold: null },
+            ],
+          },
+        })}
+        zone="utc"
+      />,
+    );
+    const box = screen.getByTestId('awaiting-forwarding');
+    expect(box).toHaveTextContent("Push sources cannot be read back, so today's walk is not available.");
+    expect(box).not.toHaveTextContent('no longer');
+    expect(within(box).queryAllByText(/push source, which cannot be read back/)).toHaveLength(0);
+    const list = screen.getByTestId('awaiting-recorded-signals');
+    expect(list).toHaveTextContent('Baseline anomaly: Learning');
+    expect(list).toHaveTextContent('Known bad address: Off');
   });
 
   it('keeps the routing line out of signal mode and in volume mode', () => {
@@ -214,6 +286,8 @@ describe('AwaitingReason on an Event activity case', () => {
   it('shows no tools for a share-deferred cluster (it is in Active)', async () => {
     render(<AwaitingReason caseRecord={activityCase({ awaiting_reason: EVENTS_SHARE_REASON_DAILY })} />);
     expect(screen.getByText(/^Waiting for budget room\./)).toBeInTheDocument();
+    // X14: the sentence says "Waiting" itself, so no "Waiting:" label is added before it.
+    expect(screen.getByTestId('awaiting-words')).not.toHaveTextContent('Waiting: Waiting');
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByTestId('event-activity-actions')).not.toBeInTheDocument();
   });

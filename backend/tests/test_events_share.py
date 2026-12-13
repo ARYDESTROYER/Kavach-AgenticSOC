@@ -97,6 +97,36 @@ async def test_an_event_cluster_waits_and_an_alert_runs_once_the_share_is_reache
     report = sla_metrics([held], prefs.sla, prefs=prefs)
     assert "event_activity_excluded" not in report
     assert held.routing is not None and held.routing.fired == ["severity"]
+    # X1: the record says the share held it (the gate alone reads "sent on a signal").
+    assert held.routing.gate == "signal" and held.routing.held == "share"
+
+
+@asyncio_mark
+async def test_a_cap_deferral_records_the_hold_and_a_released_one_replaces_it(app_state, monkeypatch) -> None:
+    """X1: a cluster the per-tick cap held records ``held: cap``; when a later tick sends it, the hold
+    change replaces the stored record."""
+    from app.engine.events_routing import record_changed, routing_record
+
+    _spend(app_state, monkeypatch, 0.0)
+    prefs = routing_prefs(base=app_state.prefs)
+    budget = InvestigationBudget(1)
+    await budget.try_claim()  # the tick's only slot is gone
+    stats = await handle_clusters(
+        [_signal_cluster("198.51.100.31")], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+        source_surface=SourceSurface.AUTOMATED_SCAN, investigation_budget=budget,
+    )
+    assert stats["deferred"] == 1
+    held = (await app_state.cases.list(limit=10))[0][0]
+    assert held.routing is not None and held.routing.held == "cap"
+    released = dict(held.routing.model_dump(mode="json"), held=None)
+    released.pop("held")
+    assert record_changed(held.routing, released, now_ms=held.routing.decided_at_ms) is True
+    from app.engine.events_routing import route_decision
+
+    # The key is written only when set, so a forward keeps the earlier record shape.
+    decision = route_decision(_signal_cluster("198.51.100.32"), prefs, routing_score=0.0, readings=None)
+    assert "held" not in routing_record(decision, now_ms=1)
+    assert routing_record(decision, now_ms=1, held="share")["held"] == "share"
 
 
 @pytest.mark.parametrize("budget_kw", [
@@ -308,3 +338,22 @@ async def test_the_bulk_job_fails_an_event_activity_item_while_the_share_is_reac
     await _refuse_event_activity_over_share(app_state, activity)
     _spend(app_state, monkeypatch, 9.0)
     await _refuse_event_activity_over_share(app_state, _deferred(2, origin="alert"))
+
+
+@asyncio_mark
+async def test_the_bulk_job_reads_the_demo_share_while_demo_mode_is_on(app_state, monkeypatch) -> None:
+    """RC-7: in Demo Mode the job asks the Demo routing context over the Demo settings, so the
+    tenant's real spend never refuses a Demo case."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+    from app.engine.jobs import _refuse_event_activity_over_share
+
+    await app_state.enable_demo(mode="seeded", seed=1337, history_days=1)
+    try:
+        _spend(app_state, monkeypatch, 9.0)  # the REAL share is reached
+        activity = _deferred(1, origin="event", reason=NO_SIGNAL_REASON)
+        await _refuse_event_activity_over_share(app_state, activity)  # no refusal in Demo
+    finally:
+        await app_state.disable_demo()
+    # Off Demo, the real share refuses again.
+    with pytest.raises(RuntimeError):
+        await _refuse_event_activity_over_share(app_state, _deferred(1, origin="event", reason=NO_SIGNAL_REASON))

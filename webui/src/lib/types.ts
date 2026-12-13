@@ -2518,6 +2518,8 @@ export interface CaseRouting {
   role_declared: boolean;
   decided_at_ms: number;
   signals: CaseRoutingSignal[];
+  /** What held a cluster the gate sent: the events share or the per-tick cap; absent or null otherwise. */
+  held?: 'share' | 'cap' | null;
 }
 
 /** One append-only lifecycle transition on a case (status timeline). */

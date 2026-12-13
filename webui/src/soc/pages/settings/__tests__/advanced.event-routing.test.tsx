@@ -13,7 +13,9 @@ import type { EventsRoutingSummary, Preferences } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import {
+  ATTACH_SAVE_HELP,
   EventRoutingGroup,
+  SHARE_ROW_HELP,
   SIGNAL_MODE_HELP,
   SIGNAL_ONLY_NOTE,
   UPGRADE_NOTE,
@@ -95,6 +97,30 @@ describe('Event routing settings', () => {
     expect(screen.getByTestId('event-routing-upgrade-callout')).toHaveTextContent(UPGRADE_NOTE);
   });
 
+  it('keeps the upgrade mode with one click and sends only the acknowledgement (X16)', async () => {
+    const saved = prefs({ events_routing: { mode: 'signal', changed_on_upgrade: true } });
+    const draft = prefs({ events_routing: { mode: 'signal', severity_signal: 'high', changed_on_upgrade: true } });
+    const { update, rerender } = renderGroup(draft, SUMMARY, saved);
+    await settle();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Keep On a signal' }));
+    expect(update).toHaveBeenCalledWith({
+      events_routing: expect.objectContaining({ mode: 'signal', changed_on_upgrade: false }),
+    });
+    // Kept in the draft: the note gives way before the Save.
+    rerender(
+      <TooltipProvider>
+        <EventRoutingGroup
+          prefs={prefs({ events_routing: { mode: 'signal', changed_on_upgrade: false } })}
+          persistedPrefs={saved}
+          update={update}
+          loadSummary={async () => SUMMARY}
+        />
+      </TooltipProvider>,
+    );
+    await settle();
+    expect(screen.queryByTestId('event-routing-upgrade-callout')).not.toBeInTheDocument();
+  });
+
   it('switches the mode and words its help', async () => {
     const { update, rerender } = renderGroup(prefs());
     await settle();
@@ -117,16 +143,27 @@ describe('Event routing settings', () => {
     expect(screen.getByRole('switch', { name: 'Detection rules mapped to ATT&CK count as a signal' })).toBeDisabled();
     expect(screen.getByLabelText('Asset criticality that counts as critical')).toBeDisabled();
     expect(screen.getByLabelText('Asset signal cooldown')).toBeDisabled();
-    expect(screen.getByLabelText('Save busy event activity at most every')).toBeDisabled();
-    expect(screen.getAllByText(SIGNAL_ONLY_NOTE).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText(SIGNAL_ONLY_NOTE).length).toBeGreaterThanOrEqual(3);
+    // X9: the attach buffer serves Event activity in volume mode too, so its interval stays editable.
+    expect(screen.getByLabelText('Save busy event activity at most every')).not.toBeDisabled();
+    expect(screen.getByText(ATTACH_SAVE_HELP)).toBeInTheDocument();
   });
 
-  it('shows the events share and sends the admin to Models', async () => {
+  it('shows the events share and says which Models tab changes it (X5)', async () => {
     const { onNavigate } = renderGroup(prefs({ budget: { events_share: 0.45 } }));
     await settle();
     expect(screen.getByTestId('event-routing-share')).toHaveTextContent('45%');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Change on Models' }));
+    expect(screen.getByText(SHARE_ROW_HELP)).toHaveTextContent('in the Cost & budget tab');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open Models' }));
     expect(onNavigate).toHaveBeenCalledWith('models', { tab: 'cost' });
+  });
+
+  it('opens Event activity in Case Manager with its count (X3)', async () => {
+    const { onNavigate } = renderGroup(prefs());
+    await settle();
+    expect(screen.getByTestId('event-routing-open-count')).toHaveTextContent('3');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open in Case Manager' }));
+    expect(onNavigate).toHaveBeenCalledWith('case_manager', { queueScope: 'events' });
   });
 
   it('is found by Settings search and owns events_routing', () => {

@@ -89,7 +89,8 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
     stored priority, the ITIL projection the case list shows), or ``None`` when the
     policy is off, the case has no priority with a target, or it has no readable start.
 
-    Keys: ``clock`` (``response`` or ``resolution``), ``start_at``, ``anchor``
+    Keys: ``clock`` (``response`` or ``resolution``), ``start_at``, ``start_source``
+    (``detected_at``, ``created_at`` or, Round 19, ``event_activity_left``), ``anchor``
     (``created``, ``acknowledged`` or ``status_history``), ``responded_at``,
     ``target_minutes``, ``due_at``, ``elapsed_minutes``, ``state``, ``priority``,
     ``priority_source`` (``case_record`` or ``priority_matrix``), plus ``running``,
@@ -120,6 +121,9 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
         return {
             "clock": clock.clock,
             "start_at": _iso(clock.start),
+            # Round 19 (EVR, X11): what started the clock: ``detected_at``, ``created_at`` or
+            # ``event_activity_left`` (the moment a person or a signal took it out of Event activity).
+            "start_source": reading.start_source or None,
             "anchor": _ANCHOR_BY_SOURCE.get(responded_source, "created"),
             "responded_at": _iso(responded),
             "target_minutes": clock.target_minutes,
