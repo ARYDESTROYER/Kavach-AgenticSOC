@@ -126,7 +126,15 @@ export interface LogExploreRow {
   feed_label?: string;
   level?: LogLevel;
   severity?: number | string;
+  /** The source's severity ceiling, when the read named it (case events, the event read). */
+  scale_max?: number;
   rule?: string;
+  /**
+   * Where `rule` came from: the event's own rule name, the source's rule field, or the
+   * default rule field `event.module` (`module`: it names the module that logged the event,
+   * so an events row draws no rule).
+   */
+  rule_kind?: 'name' | 'field' | 'module';
   source_ip?: string;
   dest_ip?: string;
   dest_port?: number | string;

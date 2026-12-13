@@ -58,7 +58,7 @@ describe('SourceLogsSheet on the explorer search', () => {
     expect(await screen.findByRole('heading', { name: 'Prod Elasticsearch: recent events' })).toBeInTheDocument();
     await screen.findAllByTestId('event-row');
     const body = search.mock.calls[0][0];
-    expect(body).toMatchObject({ q: '@source:"src-1"', size: SOURCE_BROWSE_ROWS, sort: 'desc', lane: 'rows' });
+    expect(body).toMatchObject({ q: '@source:"src-1"', size: SOURCE_BROWSE_ROWS, sort: 'desc', lane: 'browse' });
     expect(Date.parse(String(body.to)) - Date.parse(String(body.from))).toBe(86_400_000);
     expect(screen.getByTestId('source-browse-count')).toHaveTextContent('2 of 812 events');
     // Untrusted values stay text.
@@ -94,4 +94,27 @@ describe('SourceLogsSheet on the explorer search', () => {
     await screen.findAllByTestId('event-row');
     expect(search).toHaveBeenCalledTimes(2);
   });
+
+  it('says when the source is turned off, and still reads what it holds (RC-06)', async () => {
+    const search = vi.fn(async () => RESULT);
+    render(
+      <TooltipProvider>
+        <SourceLogsSheet source={{ ...source, enabled: false } as SourceInstance} onClose={vi.fn()} search={search} />
+      </TooltipProvider>,
+    );
+    expect(await screen.findByTestId('source-browse-off')).toHaveTextContent(
+      'This source is turned off, so nothing new arrives from it. These are the events it still holds.',
+    );
+    await screen.findAllByTestId('event-row');
+  });
+
+  it("puts focus on the event's heading when it opens in place of the list (R5)", async () => {
+    const user = userEvent.setup();
+    show();
+    const opens = await screen.findAllByRole('button', { name: /^Open event at / });
+    await user.click(opens[0]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Event' })));
+    expect(document.activeElement).not.toBe(document.body);
+  });
 });
+

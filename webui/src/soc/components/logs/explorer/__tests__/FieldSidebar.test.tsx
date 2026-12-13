@@ -94,4 +94,44 @@ describe('FieldSidebar', () => {
     expect(cutFromStart('a.very.long.path.that.keeps.going.until.the.end', 20)).toBe('…going.until.the.end');
     expect(cutFromStart('short.path', 20)).toBe('short.path');
   });
+
+  it('lists no empty field after a search that matched nothing, and waits for presence before listing (R15)', async () => {
+    const readFields = vi.fn(() => new Promise<LogFieldsResult>(() => undefined));
+    const { rerender } = render(
+      <FieldSidebar
+        catalog={CATALOG}
+        shown={null}
+        total={{ count: 200, relation: 'eq' }}
+        selected={[]}
+        base={{ q: '', from: 'a', to: 'b', now_ms: 1 }}
+        readFields={readFields}
+        onAddColumn={vi.fn()}
+        onRemoveColumn={vi.fn()}
+        onFilter={vi.fn()}
+        onExists={vi.fn()}
+      />,
+    );
+    // Presence not counted yet: the rows wait, and the section says it is counting.
+    expect(screen.queryByText('process.name')).toBeNull();
+    expect(screen.getAllByText('Counting the fields').length).toBeGreaterThan(0);
+    rerender(
+      <FieldSidebar
+        catalog={CATALOG}
+        shown={null}
+        total={{ count: 0, relation: 'eq' }}
+        selected={['empty.field']}
+        base={{ q: 'nothing', from: 'a', to: 'b', now_ms: 1 }}
+        readFields={readFields}
+        onAddColumn={vi.fn()}
+        onRemoveColumn={vi.fn()}
+        onFilter={vi.fn()}
+        onExists={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('logs-fields-none')).toBeInTheDocument();
+    expect(screen.queryByText('process.name')).toBeNull();
+    // A selected field stays listed.
+    expect(screen.getByText('empty.field')).toBeInTheDocument();
+  });
 });
+

@@ -95,7 +95,7 @@ function SourceBrowse({ source, search }: { source: SourceInstance; search: type
         from: new Date(now - 86_400_000).toISOString(),
         to: new Date(now).toISOString(),
         now_ms: now,
-        lane: 'rows',
+        lane: 'browse',
         sort: 'desc',
         size: SOURCE_BROWSE_ROWS,
       },
@@ -156,6 +156,11 @@ function SourceBrowse({ source, search }: { source: SourceInstance; search: type
           The newest events of the last 24 hours. Values are source data, shown as text and never run.
         </SheetDescription>
       </SheetHeader>
+      {source.enabled === false ? (
+        <p className="text-sm text-muted-foreground" data-testid="source-browse-off">
+          This source is turned off, so nothing new arrives from it. These are the events it still holds.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {status?.total ? (
           <span className="tabular-nums text-muted-foreground" data-testid="source-browse-count">

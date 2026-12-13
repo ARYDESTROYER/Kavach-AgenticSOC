@@ -11,7 +11,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ navigate: vi.fn(), copyText: vi.fn(async () => true) }));
+const h = vi.hoisted(() => ({ navigate: vi.fn(), copyText: vi.fn(async () => true), logsContext: vi.fn() }));
+vi.mock('@/lib/api-logs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-logs')>()),
+  logsContext: h.logsContext,
+}));
 vi.mock('@/soc/router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/soc/router')>()),
   useNavigateOptional: () => h.navigate,
@@ -209,5 +213,92 @@ describe('EventSheet', () => {
 
   it('keeps the Round 18 name as a re-export', () => {
     expect(LogEventSheet).toBe(EventSheet);
+  });
+});
+
+describe('EventSheet: review fixes (EVT review)', () => {
+  const NEXT = { source_id: 'demo-elastic', id: 'demo-es-0008', index: 'logs-demo-ecs-events-2026.12.07' };
+  const nextView: LogEventView = { ...VIEW, id: NEXT.id, row: { ...VIEW.row, message: 'the neighbour' }, raw: { message: 'the neighbour' } };
+
+  it('opens a surrounding row in place where the host has no list, with a way back (RC-03)', async () => {
+    const user = userEvent.setup();
+    h.logsContext.mockResolvedValue({
+      source_id: 'demo-elastic',
+      source_name: 'Elasticsearch (ECS logs)',
+      available: true,
+      anchor: { id: REF.id, index: REF.index, ts: '2026-12-07T19:19:26Z', ts_ms: Date.parse('2026-12-07T19:19:26Z'), source_id: 'demo-elastic', message: 'anchor' },
+      before: [],
+      after: [{ id: NEXT.id, index: NEXT.index, ts: '2026-12-07T19:19:30Z', ts_ms: Date.parse('2026-12-07T19:19:30Z'), source_id: 'demo-elastic', message: 'the neighbour' }],
+      before_more: false,
+      after_more: false,
+      same: 'source',
+    });
+    const load = vi.fn(async (ref: { id: string }) => (ref.id === NEXT.id ? nextView : VIEW));
+    show({ load });
+    const sheet = screen.getByTestId('log-event-sheet');
+    await within(sheet).findByTestId('log-event-facts');
+    await user.click(within(sheet).getByRole('button', { name: 'Surrounding events' }));
+    await within(sheet).findByTestId('surrounding-events');
+    const opens = await within(sheet).findAllByRole('button', { name: /^Open event at / });
+    await user.click(opens[1]);
+    await waitFor(() => expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ id: NEXT.id }), expect.any(AbortSignal)));
+    expect(await within(sheet).findByTestId('log-event-facts')).toHaveTextContent('the neighbour');
+    // Focus that fell with the surrounding table lands on the event's heading.
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'Event' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Back to the first event' }));
+    await waitFor(() => expect(within(sheet).getByTestId('log-event-facts')).toHaveTextContent('<script>alert(1)</script>'));
+  });
+
+  function Host({ load }: { load: (ref: { id: string }) => Promise<LogEventView> }) {
+    const refs = [REF, NEXT, { ...NEXT, id: 'demo-es-0009' }];
+    const [index, setIndex] = React.useState(0);
+    return (
+      <TooltipProvider>
+        <EventSheet
+          eventRef={refs[index]}
+          onOpenChange={() => undefined}
+          load={load as never}
+          onPrev={index > 0 ? () => setIndex(index - 1) : undefined}
+          onNext={index + 1 < refs.length ? () => setIndex(index + 1) : undefined}
+        />
+      </TooltipProvider>
+    );
+  }
+
+  it('keeps the event on screen and focus on Next while the next one loads (R5)', async () => {
+    const user = userEvent.setup();
+    let resolve: (view: LogEventView) => void = () => undefined;
+    const load = vi.fn((ref: { id: string }) => (ref.id === NEXT.id ? new Promise<LogEventView>((r) => (resolve = r)) : Promise.resolve(VIEW)));
+    render(<Host load={load} />);
+    const sheet = screen.getByTestId('log-event-sheet');
+    await within(sheet).findByTestId('log-event-facts');
+    const next = within(sheet).getByRole('button', { name: 'Next event' });
+    await user.click(next);
+    expect(within(sheet).getByTestId('event-sheet-ready')).toHaveAttribute('aria-busy', 'true');
+    expect(within(sheet).queryByText('Loading the event')).toBeNull();
+    expect(document.activeElement).toBe(next);
+    await act(async () => resolve(nextView));
+    expect(within(sheet).getByTestId('log-event-facts')).toHaveTextContent('the neighbour');
+  });
+
+  it('moves with [ and ] from the Close button too (R5)', async () => {
+    const load = vi.fn(async (ref: { id: string }) => (ref.id === NEXT.id ? nextView : VIEW));
+    render(<Host load={load} />);
+    const sheet = screen.getByTestId('log-event-sheet');
+    await within(sheet).findByTestId('log-event-facts');
+    const close = within(sheet).getByRole('button', { name: /close/i });
+    close.focus();
+    fireEvent.keyDown(close, { key: ']' });
+    await waitFor(() => expect(within(sheet).getByTestId('log-event-facts')).toHaveTextContent('the neighbour'));
+  });
+
+  it("names the level on the source's own scale, and a module as a module (RC-04, R7)", async () => {
+    const view: LogEventView = { ...VIEW, row: { ...VIEW.row, severity: 12, level: 'critical', scale_max: 15, rule: 'endpoint' } };
+    show({ load: vi.fn(async () => view), hint: { id: REF.id, ts: '', ts_ms: 0, source_id: 'demo-elastic', rule: 'endpoint', rule_kind: 'module', role: 'events' } });
+    const facts = await screen.findByTestId('log-event-facts');
+    expect(facts).toHaveTextContent('Critical');
+    expect(facts.querySelector('[title="Severity 12 on this source\'s 0 to 15 scale."]')).not.toBeNull();
+    expect(within(facts).getByText('Module')).toBeInTheDocument();
+    expect(within(facts).queryByText('Rule')).toBeNull();
   });
 });

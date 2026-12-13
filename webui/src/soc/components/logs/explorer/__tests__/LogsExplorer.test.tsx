@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   parseLogQuery: vi.fn(),
   logsValues: vi.fn(),
   getLogEvent: vi.fn(),
+  copyText: vi.fn(async () => true),
   demo: { active: false },
   mobile: { current: false },
   wide: { current: true },
@@ -47,6 +48,7 @@ vi.mock('@/soc/demo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/soc/demo')>()),
   useDemo: () => ({ active: h.demo.active, status: null, loading: false, refresh: vi.fn() }),
 }));
+vi.mock('@/lib/clipboard', () => ({ copyText: h.copyText, default: h.copyText }));
 vi.mock('@/soc/hooks/useMediaQuery', () => ({
   useIsMobile: () => h.mobile.current,
   useMediaQuery: () => h.wide.current,
@@ -386,14 +388,53 @@ describe('LogsExplorer: Live', () => {
     expect(h.searchLogs.mock.lastCall![0]).toMatchObject({ lane: 'live', to: 'now' });
     expect(screen.getAllByTestId('event-row')[0]).toHaveTextContent('newest');
     expect(screen.getByText('37 events between these rows are not shown.')).toBeInTheDocument();
-    // The pointer on the rows pauses it.
+    // The pointer on the rows pauses it: it only counts what waits (EVT review RC-09).
     const calls = h.searchLogs.mock.calls.length;
     fireEvent.pointerEnter(screen.getByTestId('logs-table').parentElement!.parentElement!);
-    expect(screen.getByText('Live paused while you read.')).toBeInTheDocument();
+    expect(screen.getByTestId('logs-live-paused')).toHaveTextContent('Live paused while you read.');
+    h.searchLogs.mockResolvedValue(result({ rows: [row(-9)], newer: { count: 7, relation: 'eq' }, more: false, cursor: null }));
     await act(async () => {
-      vi.advanceTimersByTime(12_000);
+      vi.advanceTimersByTime(5_100);
     });
-    expect(h.searchLogs.mock.calls.length).toBe(calls);
+    await waitFor(() => expect(screen.getByTestId('logs-live-paused')).toHaveTextContent('Live paused while you read. 6 new events.'));
+    expect(h.searchLogs.mock.calls.length).toBe(calls + 1);
+    expect(h.searchLogs.mock.lastCall![0]).toMatchObject({ lane: 'live', size: 1 });
+    expect(screen.getAllByTestId('event-row')).toHaveLength(8);
+  });
+
+  it('pauses while a row has focus, and flashes the rows it adds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    h.searchLogs.mockResolvedValueOnce(result({ rows: rows(5), more: false }));
+    show({ from: 'now-1h', to: 'now' });
+    await screen.findAllByTestId('event-row');
+    await turnOnLive(user);
+    h.searchLogs.mockResolvedValueOnce(result({ rows: [row(-1, { message: 'fresh' })], newer: { count: 1, relation: 'eq' }, more: false, cursor: null }));
+    await act(async () => {
+      vi.advanceTimersByTime(5_100);
+    });
+    await waitFor(() => expect(screen.getAllByTestId('event-row')[0]).toHaveTextContent('fresh'));
+    expect(screen.getAllByTestId('event-row')[0].className).toContain('motion-safe:bg-primary/10');
+    act(() => screen.getAllByRole('button', { name: /^Open event at / })[1].focus());
+    expect(screen.getByTestId('logs-live-paused')).toBeInTheDocument();
+  });
+
+  it('runs only with the newest rows first, and says why when the order is oldest first', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    h.searchLogs.mockResolvedValue(result({ rows: rows(5), more: false }));
+    show({ from: 'now-1h', to: 'now' });
+    await screen.findAllByTestId('event-row');
+    await turnOnLive(user);
+    await user.click(screen.getByRole('button', { name: /Change to oldest first/ }));
+    expect(await screen.findByTestId('logs-live-reason')).toHaveTextContent(
+      'Live adds the newest events on top, so it runs with Newest first.',
+    );
+    const calls = h.searchLogs.mock.calls.length;
+    await act(async () => {
+      vi.advanceTimersByTime(10_200);
+    });
+    expect(h.searchLogs.mock.calls.slice(calls).some(([body]) => body.lane === 'live')).toBe(false);
   });
 
   it('reads nothing while the tab is hidden, and stops after three failures', async () => {
@@ -415,17 +456,23 @@ describe('LogsExplorer: Live', () => {
       vi.advanceTimersByTime(5_100);
     });
     expect(await screen.findByText('Live could not refresh. It tries again in 5 seconds.')).toBeInTheDocument();
-    await act(async () => {
-      vi.advanceTimersByTime(10_200);
-    });
+    // One refresh at a time, as 5 seconds apart in a browser.
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(5_100);
+      });
+    }
     expect(await screen.findByText('Live stopped because the sources did not answer. Turn it on again to retry.')).toBeInTheDocument();
     visibility.mockRestore();
   });
 
-  it('offers no Live for a window fixed in the past', async () => {
+  it('offers no Live for a window fixed in the past, and says why when it is picked', async () => {
+    const user = userEvent.setup();
     show({ from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' });
     await screen.findAllByTestId('event-row');
-    expect(screen.getByText(/This linked window is fixed in the past/)).toBeInTheDocument();
+    expect(screen.queryByTestId('logs-live-reason')).toBeNull();
+    await turnOnLive(user);
+    expect(await screen.findByTestId('logs-live-reason')).toHaveTextContent(/This linked window is fixed in the past/);
   });
 });
 
@@ -441,5 +488,81 @@ describe('LogsExplorer: keys', () => {
     fireEvent.keyDown(document.body, { key: '?' });
     const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(dialog).getByText('Turn Live on or off')).toBeInTheDocument();
+  });
+});
+
+describe('LogsExplorer: review fixes (EVT review)', () => {
+  it('says "1 event" for one match (R9)', async () => {
+    h.searchLogs.mockResolvedValue(result({ rows: rows(1), total: { count: 1, relation: 'eq' }, more: false }));
+    show();
+    await screen.findAllByTestId('event-row');
+    expect(screen.getByTestId('logs-status')).toHaveTextContent('1 event');
+    expect(screen.getByTestId('logs-status')).not.toHaveTextContent('1 events');
+  });
+
+  it('keeps one tab stop in the table and g goes to the results (R6)', async () => {
+    show();
+    await screen.findAllByTestId('event-row');
+    const opens = screen.getAllByRole('button', { name: /^Open event at / });
+    expect(opens.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    fireEvent.keyDown(document.body, { key: 'g' });
+    expect(document.activeElement).toBe(opens[0]);
+    fireEvent.keyDown(opens[0], { key: 'j' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /^Open event at / })[1]));
+    const now = screen.getAllByRole('button', { name: /^Open event at / });
+    expect(now.filter((b) => b.tabIndex === 0)).toEqual([now[1]]);
+    expect(screen.getByRole('button', { name: 'Skip to the results' })).toBeInTheDocument();
+  });
+
+  it('keeps focus on Load 200 more while it loads (R5)', async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findAllByTestId('event-row');
+    let resolve: (r: LogExploreResult) => void = () => undefined;
+    h.searchLogs.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    const more = screen.getByTestId('logs-load-more');
+    await user.click(more);
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    expect(more).not.toBeDisabled();
+    expect(document.activeElement).toBe(more);
+    await act(async () => resolve(result({ rows: rows(20, 20), cursor: 'c2' })));
+    await waitFor(() => expect(screen.getAllByTestId('event-row')).toHaveLength(40));
+  });
+
+  it('keeps the field sidebar mounted while an event is open, and copies the view in the link (R14, R8)', async () => {
+    const user = userEvent.setup();
+    h.copyText.mockClear();
+    show();
+    await screen.findAllByTestId('event-row');
+    await user.type(screen.getByRole('searchbox', { name: 'Find a field' }), 'outcome');
+    await user.click(screen.getAllByRole('button', { name: /^Open event at / })[0]);
+    const sheet = await screen.findByTestId('log-event-sheet');
+    expect(screen.getByTestId('logs-sidebar')).toHaveClass('hidden');
+    await user.click(within(sheet).getByRole('button', { name: 'Copy link' }));
+    await waitFor(() => expect(h.copyText).toHaveBeenCalledTimes(1));
+    expect(decodeURIComponent(String(h.copyText.mock.calls[0][0]))).toMatch(/view=cols=time,source,level,rule,host,message;sort=desc/);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('log-event-sheet')).toBeNull());
+    expect(screen.getByTestId('logs-sidebar')).not.toHaveClass('hidden');
+    expect(screen.getByRole('searchbox', { name: 'Find a field' })).toHaveValue('outcome');
+  });
+
+  it('keeps the readable columns clear of the event sheet on a wide screen (R17)', async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findAllByTestId('event-row');
+    await user.click(screen.getAllByRole('button', { name: /^Open event at / })[0]);
+    await screen.findByTestId('log-event-sheet');
+    const heads = Array.from(document.querySelectorAll('[data-testid="logs-table"] thead th')).map((th) => th.textContent);
+    expect(heads).toEqual([expect.stringMatching(/^Time/), 'Level', 'Host', 'Message']);
+  });
+
+  it('contains the source chips so a phone never scrolls sideways (RC-05)', async () => {
+    h.mobile.current = true;
+    show();
+    await screen.findByTestId('event-phone-list');
+    const list = screen.getByRole('list', { name: 'Sources searched' });
+    expect(list.className.split(/\s+/)).toContain('relative');
+    expect(list.className).toContain('overflow-x-auto');
   });
 });

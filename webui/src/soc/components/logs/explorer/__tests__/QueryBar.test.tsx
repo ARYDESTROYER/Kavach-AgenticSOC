@@ -115,4 +115,22 @@ describe('QueryBar', () => {
     expect(familyGlyph('ip')).toEqual({ glyph: 'IP', word: 'address' });
     expect(familyGlyph('conflict').glyph).toBe('?');
   });
+
+  it('closes the suggestions on Enter so the problem lines show (RC-11)', () => {
+    const onSubmit = vi.fn();
+    render(
+      <Harness
+        initial=""
+        onSubmit={onSubmit}
+        parseQuery={async (q) => ({ q, ok: false, issues: [{ code: 'unclosed_paren', message: 'A ( is not closed.', start: 0, end: 1, severity: 'error' as const }] })}
+      />,
+    );
+    const input = screen.getByTestId('logs-query') as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: 'event', selectionStart: 5 } });
+    expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
 });
+

@@ -292,7 +292,12 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
               </span>
             ))}
           </div>
-          <span className="pointer-events-none absolute left-1 top-0 text-2xs tabular-nums text-muted-foreground">{max.toLocaleString('en-US')}</span>
+          {/* The scale names the tallest bar: none over the skeleton, which has no data. */}
+          {result && !firstLoad ? (
+            <span className="pointer-events-none absolute left-1 top-0 text-2xs tabular-nums text-muted-foreground" data-testid="logs-volume-max">
+              {max.toLocaleString('en-US')}
+            </span>
+          ) : null}
           {empty ? (
             <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">No events in this range</p>
           ) : null}

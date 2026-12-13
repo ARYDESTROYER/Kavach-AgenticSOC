@@ -152,7 +152,14 @@ export function eventRowFromLogRow(
   assign('feed_label', text(row.feed_label));
   assign('level', level);
   assign('severity', severity);
-  assign('rule', text(row.rule));
+  const scale = typeof row.scale_max === 'number' && Number.isFinite(row.scale_max) && row.scale_max > 0 ? row.scale_max : undefined;
+  assign('scale_max', scale);
+  // The detection's own name first, as Logs' rows read it (the explorer's compact row);
+  // a log read's `rule` is the source's rule field, which defaults to the module.
+  const ruleName = text(dottedGet(raw, 'rule.name'));
+  const kind = row.rule_kind === 'name' || row.rule_kind === 'field' || row.rule_kind === 'module' ? row.rule_kind : undefined;
+  assign('rule', ruleName ?? text(row.rule));
+  assign('rule_kind', ruleName ? 'name' : (kind as LogExploreRow['rule_kind']));
   assign('source_ip', text(row.source_ip));
   assign('dest_ip', text(row.dest_ip) ?? text(dottedGet(raw, 'destination.ip')));
   assign('dest_port', text(row.dest_port) ?? text(dottedGet(raw, 'destination.port')));

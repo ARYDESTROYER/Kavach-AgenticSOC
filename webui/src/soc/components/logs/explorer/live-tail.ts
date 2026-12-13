@@ -10,6 +10,9 @@ import type { LogExploreRow } from '@/lib/types-logs';
 export const LIVE_TAIL_FIXED_WINDOW_REASON =
   'This linked window is fixed in the past, so it never changes. Pick a time range to follow new events.';
 
+/** Why Live is off while the rows read oldest first (it adds the newest events on top). */
+export const LIVE_ASCENDING_REASON = 'Live adds the newest events on top, so it runs with Newest first.';
+
 /** How often Live asks for new events. */
 export const LIVE_INTERVAL_MS = 5_000;
 /** Rows held while Live runs (the oldest leave first). */

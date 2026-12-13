@@ -28,6 +28,8 @@ export interface EntityBandProps {
   /** The chart's first and last event of the run. */
   firstMs: number | null | undefined;
   lastMs: number | null | undefined;
+  /** The chart of this run is still reading: first and last seen belong to an older run. */
+  pending?: boolean;
   matched: LogHistogramResult | null;
   matchedError?: string | null;
   onRemove: () => void;
@@ -61,7 +63,7 @@ function explainMatched(rows: Array<{ label: string; count: number }>, total: nu
   };
 }
 
-export function EntityBand({ entity, firstMs, lastMs, matched, matchedError = null, onRemove }: EntityBandProps) {
+export function EntityBand({ entity, firstMs, lastMs, pending = false, matched, matchedError = null, onRemove }: EntityBandProps) {
   const time = useTimeFormat();
   const [announce, setAnnounce] = React.useState('');
   const kind = KIND_WORDS[entity.kind] ?? entity.kind;
@@ -80,9 +82,11 @@ export function EntityBand({ entity, firstMs, lastMs, matched, matchedError = nu
           <span className="text-muted-foreground">{ROLE_WORDS[entity.role] ?? ROLE_WORDS.any}</span>
         </p>
         <p className="text-xs text-muted-foreground">
-          {firstMs && lastMs
-            ? `First seen ${time.eventTime(firstMs)}, last seen ${time.eventTime(lastMs)} in this range`
-            : 'Not seen in this range'}
+          {pending
+            ? 'Finding when it was first and last seen'
+            : firstMs && lastMs
+              ? `First seen ${time.eventTime(firstMs)}, last seen ${time.eventTime(lastMs)} in this range`
+              : 'Not seen in this range'}
           {counts.length ? (
             <>
               {' · '}

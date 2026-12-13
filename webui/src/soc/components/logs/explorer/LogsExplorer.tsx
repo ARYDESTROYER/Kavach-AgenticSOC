@@ -63,11 +63,20 @@ import {
 import { useSourceTypes } from '../source-types';
 import { addCondition, addText, conjunctAt, removeConjunct, type ComposeResult } from './compose';
 import { EntityBand } from './EntityBand';
-import { explainPosition, explainTotal, totalText } from './explain';
-import { explorerOpts, readExplorerUrl } from './explorer-url';
+import { eventWord, eventsText, explainLiveRate, explainPosition, explainTotal, totalText } from './explain';
+import { explorerOpts, readExplorerUrl, viewText } from './explorer-url';
 import { FieldSidebar } from './FieldSidebar';
 import { MAX_WINDOW_DAYS } from './legacy-link';
-import { LIVE_INTERVAL_MS, LIVE_MAX_FAILURES, LIVE_TAIL_FIXED_WINDOW_REASON, liveRate, prependLive, windowEndsNow } from './live-tail';
+import {
+  LIVE_ASCENDING_REASON,
+  LIVE_INTERVAL_MS,
+  LIVE_MAX_FAILURES,
+  LIVE_TAIL_FIXED_WINDOW_REASON,
+  liveKey,
+  liveRate,
+  prependLive,
+  windowEndsNow,
+} from './live-tail';
 import { QueryBar } from './QueryBar';
 import { SourceStrip } from './SourceStrip';
 import { useExplorer } from './useExplorer';
@@ -163,11 +172,30 @@ export function visibleColumns(state: ColumnState | undefined, view: EventColumn
   return out.length ? out : [...DEFAULT_EVENT_COLUMNS];
 }
 
+/** The columns while the event is open beside the list (wide screens): the sheet covers the rest. */
+export const BESIDE_SHEET_COLUMNS: readonly EventColumnId[] = ['time', 'level', 'host', 'message'];
+/** From this width the event sheet sits beside the list (`ui/side-sheet`, inspector). */
+const BESIDE_SHEET_QUERY = '(min-width: 1280px)';
+/** The `record` sheet's width (`ui/sheet`, 35rem), kept clear on the list's right. */
+const BESIDE_SHEET_PAD = 'pr-[35rem]';
+
+/** Focus the table's tab stop (the keyboard's row, else the first row) or the phone list's first event. */
+export function focusResults(): boolean {
+  const target =
+    document.querySelector<HTMLElement>('[data-testid="logs-table"] [data-event-open][tabindex="0"]') ??
+    document.querySelector<HTMLElement>('[data-testid="logs-table"] [data-event-open]') ??
+    document.querySelector<HTMLElement>('[data-testid="event-phone-list"] button');
+  target?.focus();
+  return Boolean(target);
+}
+
 /** The keys of the `?` list. */
 const KEYS: ReadonlyArray<[string, string]> = [
   ['/', 'Focus the query'],
+  ['g', 'Go to the results (the first row, or the row last used)'],
   ['?', 'Show these keys'],
   ['j or Down, k or Up', 'Next or previous row'],
+  ['Right, Left', "Move between a row's time and its rule"],
   ['Enter or o', 'Open the event'],
   ['[ and ]', 'Previous or next event, with the event open'],
   ['f and F', 'Filter for or out the focused field of the event'],
@@ -199,6 +227,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const stripRef = React.useRef<HTMLDivElement>(null);
   const stripReserve = React.useMemo(() => readStripHeight(isPhone), [isPhone]);
   const wide = useMediaQuery('(min-width: 1400px)');
+  const besideSheet = useMediaQuery(BESIDE_SHEET_QUERY);
   const sourceTypes = useSourceTypes();
   const ruleSheet = useRuleSheet();
   const queryRef = React.useRef<HTMLInputElement | null>(null);
@@ -232,6 +261,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const [zoomStack, setZoomStack] = React.useState<TimeRange[]>([]);
   const [note, setNote] = React.useState('');
   const [refresh, setRefresh] = React.useState<RefreshValue>('off');
+  const refreshRef = React.useRef(refresh);
+  refreshRef.current = refresh;
   const [keysOpen, setKeysOpen] = React.useState(false);
   const [fieldsSheet, setFieldsSheet] = React.useState(false);
   const [sidebarChoice, setSidebarChoice] = React.useState<boolean | null>(() => readSidebarChoice());
@@ -243,7 +274,11 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const [viewOverride, setViewOverride] = React.useState<EventColumnId[] | null>(url.view?.columns ?? null);
   const baseColumns = React.useMemo(() => visibleColumns(columnState, viewOverride, false), [columnState, viewOverride]);
   const fieldColumns = React.useMemo(() => baseColumns.filter(isFieldColumn).map(fieldOfColumn), [baseColumns]);
-  const sidebarShown = !isPhone && (sidebarChoice ?? wide) && open === null;
+  // The sidebar stays mounted while an event is open (hidden), so its search, its expanded
+  // field and its counts survive the sheet, and the layout never switches between row and
+  // column on open and close.
+  const sidebarEnabled = !isPhone && (sidebarChoice ?? wide);
+  const sidebarShown = sidebarEnabled && open === null;
 
   const reads = useExplorer({
     q: applied.q,
@@ -254,7 +289,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     split,
     zone,
     ianaZone,
-    fieldsWanted: sidebarShown || fieldsSheet,
+    fieldsWanted: sidebarEnabled || fieldsSheet,
     retry,
   });
   const { search, chart, rows, run, setRows } = reads;
@@ -262,6 +297,12 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const entity =
     ranQuery?.entity && typeof (ranQuery.entity as LogQueryEntity).value === 'string' ? (ranQuery.entity as LogQueryEntity) : null;
   const columns = React.useMemo(() => visibleColumns(columnState, viewOverride, Boolean(entity)), [columnState, viewOverride, entity]);
+  // With the event open beside the list, the list keeps its readable columns clear of the sheet.
+  const sheetBeside = open !== null && besideSheet && !isPhone;
+  const tableColumns = React.useMemo<EventColumnId[]>(
+    () => (sheetBeside ? [...BESIDE_SHEET_COLUMNS] : columns),
+    [sheetBeside, columns],
+  );
   const sources = React.useMemo(() => search.data?.sources ?? [], [search.data]);
   // Remember the chips' height for the next visit's first draw.
   React.useEffect(() => {
@@ -388,7 +429,16 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   React.useEffect(() => {
     if (open) lastOpenIndex.current = open.index ?? null;
   }, [open]);
+  const focusQueryOnClose = React.useRef(false);
   const returnFocusToRow = (event: Event) => {
+    if (focusQueryOnClose.current) {
+      focusQueryOnClose.current = false;
+      if (queryRef.current) {
+        event.preventDefault();
+        queryRef.current.focus();
+        return;
+      }
+    }
     const index = lastOpenIndex.current;
     const button =
       index === null ? null : document.querySelector<HTMLElement>(`[data-testid="logs-table"] [data-event-open="${index}"]`);
@@ -412,10 +462,32 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     if (row) openRow(row, next);
   };
 
-  // Live (5.9).
+  // Live (5.9). It follows the newest events, so it runs on a window that ends now and with
+  // the rows Newest first; otherwise the reason shows beside the picker.
   const live = refresh === 'live';
-  const liveAllowed = windowEndsNow(applied.to);
+  const liveReason = !windowEndsNow(applied.to) ? LIVE_TAIL_FIXED_WINDOW_REASON : sort === 'asc' ? LIVE_ASCENDING_REASON : null;
+  const liveAllowed = liveReason === null;
+  const [liveNote, setLiveNote] = React.useState<string | null>(null);
+  const askLive = React.useCallback(
+    (value: RefreshValue) => {
+      if (value !== 'live' || liveReason === null) {
+        setLiveNote(null);
+        setRefresh(value);
+      } else {
+        setLiveNote(liveReason);
+      }
+    },
+    [liveReason],
+  );
+  // Turning to Oldest first or a fixed window while Live runs turns it off and says why.
+  React.useEffect(() => {
+    if (refresh === 'live' && liveReason) {
+      setRefresh('off');
+      setLiveNote(liveReason);
+    }
+  }, [refresh, liveReason]);
   const [livePaused, setLivePaused] = React.useState(false);
+  const [rowFocusPaused, setRowFocusPaused] = React.useState(false);
   const [liveState, setLiveState] = React.useState<{ failures: number; gap: { after: number; count: number; relation: string; from: string; to: string } | null; dropped: boolean; rate: { count: number; seconds: number } | null; waiting: number }>({
     failures: 0,
     gap: null,
@@ -423,12 +495,44 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     rate: null,
     waiting: 0,
   });
-  // Live waits while the person reads: the pointer on the rows, an event or a rule open.
-  const paused = livePaused || open !== null || ruleSheet.isOpen;
+  // The rows Live just added flash once (not with reduced motion).
+  const [flashKeys, setFlashKeys] = React.useState<ReadonlySet<string> | null>(null);
+  React.useEffect(() => {
+    if (!flashKeys) return undefined;
+    const timer = window.setTimeout(() => setFlashKeys(null), 1_500);
+    return () => window.clearTimeout(timer);
+  }, [flashKeys]);
+  // Live waits while the person reads: the pointer on the rows, a row focused, an event or a
+  // rule open. While it waits it only counts the new events, so the pause line can say how many.
+  const paused = livePaused || rowFocusPaused || open !== null || ruleSheet.isOpen;
+  const pausedRef = React.useRef(paused);
+  pausedRef.current = paused;
+  React.useEffect(() => {
+    if (!paused) setLiveState((prev) => (prev.waiting ? { ...prev, waiting: 0 } : prev));
+  }, [paused]);
+  // A focused row pauses Live too (a keyboard reader), until focus leaves the rows.
+  React.useEffect(() => {
+    const region = tableRegion.current;
+    if (!region || !live) return undefined;
+    const ROWS = '[data-testid="logs-table"] tbody, [data-testid="event-phone-list"]';
+    const onIn = (event: FocusEvent) => {
+      if ((event.target as HTMLElement | null)?.closest(ROWS)) setRowFocusPaused(true);
+    };
+    const onOut = (event: FocusEvent) => {
+      const next = event.relatedTarget as HTMLElement | null;
+      if (!next || !next.closest(ROWS)) setRowFocusPaused(false);
+    };
+    region.addEventListener('focusin', onIn);
+    region.addEventListener('focusout', onOut);
+    return () => {
+      region.removeEventListener('focusin', onIn);
+      region.removeEventListener('focusout', onOut);
+    };
+  }, [live]);
   const rowsRef = React.useRef(rows);
   rowsRef.current = rows;
   React.useEffect(() => {
-    if (!live || !liveAllowed || paused || search.phase !== 'ready') return undefined;
+    if (!live || !liveAllowed || search.phase !== 'ready') return undefined;
     let controller: AbortController | null = null;
     const tick = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -437,14 +541,27 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       const since = new Date(newest).toISOString();
       controller?.abort();
       controller = new AbortController();
+      const signal = controller.signal;
       const started = Date.now();
-      searchLogs({ q: run.q, from: since, to: 'now', lane: 'live', sort: 'desc', size: 200, since, columns: fieldColumns }, controller.signal)
+      const waiting = pausedRef.current;
+      searchLogs(
+        { q: run.q, from: since, to: 'now', lane: 'live', sort: 'desc', size: waiting ? 1 : 200, since, columns: waiting ? [] : fieldColumns },
+        signal,
+      )
         .then((res) => {
           const fresh = res.rows ?? [];
+          if (waiting) {
+            // Paused: count only. The rows held at the newest instant are already on screen.
+            const atNewest = held.filter((r) => r.ts_ms === newest).length;
+            const count = Math.max(0, (res.newer?.count ?? fresh.length) - atNewest);
+            setLiveState((prev) => ({ ...prev, failures: 0, waiting: count }));
+            return;
+          }
           const merged = prependLive(held, fresh);
           const newer = res.newer?.count ?? fresh.length;
           const oldestNew = fresh.length ? Math.min(...fresh.map((r) => r.ts_ms)) : null;
           setRows(merged.rows);
+          if (merged.added) setFlashKeys(new Set(merged.rows.slice(0, merged.added).map(liveKey)));
           setLiveState((prev) => ({
             failures: 0,
             dropped: prev.dropped || merged.dropped > 0,
@@ -459,7 +576,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
           }));
         })
         .catch((error: unknown) => {
-          if (isDroppedLogsError(error, controller?.signal)) return;
+          if (isDroppedLogsError(error, signal)) return;
           setLiveState((prev) => ({ ...prev, failures: prev.failures + 1 }));
         });
     };
@@ -468,12 +585,13 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       window.clearInterval(timer);
       controller?.abort();
     };
-  }, [live, liveAllowed, paused, search.phase, run, setRows, fieldColumns]);
+  }, [live, liveAllowed, search.phase, run, setRows, fieldColumns]);
   React.useEffect(() => {
     if (liveState.failures >= LIVE_MAX_FAILURES) setRefresh('off');
   }, [liveState.failures]);
   React.useEffect(() => {
     setLiveState({ failures: 0, gap: null, dropped: false, rate: null, waiting: 0 });
+    setLiveNote(null);
   }, [run]);
 
   // Page keys (5.11): `/`, `?` and Shift+L, never while typing or with a modifier held.
@@ -485,17 +603,19 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       if (event.key === '/') {
         event.preventDefault();
         queryRef.current?.focus();
+      } else if (event.key === 'g') {
+        if (focusResults()) event.preventDefault();
       } else if (event.key === '?') {
         event.preventDefault();
         setKeysOpen(true);
       } else if (event.key === 'L' && event.shiftKey) {
         event.preventDefault();
-        if (liveAllowed) setRefresh((r) => (r === 'live' ? 'off' : 'live'));
+        askLive(refreshRef.current === 'live' ? 'off' : 'live');
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [liveAllowed]);
+  }, [askLive]);
 
   const noSources = search.phase === 'error' && search.code === 'logs_no_sources';
   const searched = sources.filter((s) => !s.skipped);
@@ -526,7 +646,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             custom
             chrome="command"
             refresh={liveAllowed ? refresh : 'off'}
-            onRefreshChange={(value) => liveAllowed && setRefresh(value)}
+            onRefreshChange={askLive}
             refreshOptions={REFRESH}
             zone={zone}
           />
@@ -554,9 +674,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="logs-status" aria-live="polite">
       <span className="font-medium tabular-nums text-foreground">
         {search.data ? (
-          <ExplainTrigger explanation={explainTotal(shownTotal, sources, words)}>
-            {shownTotal?.relation === 'gte' ? `At least ${totalText(shownTotal).replace('+', '')} events` : `${totalText(shownTotal)} events`}
-          </ExplainTrigger>
+          <ExplainTrigger explanation={explainTotal(shownTotal, sources, words)}>{eventsText(shownTotal)}</ExplainTrigger>
         ) : (
           'Counting events'
         )}
@@ -617,9 +735,22 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="logs-live" aria-live="polite">
         {paused ? (
           <>
-            <span>Live paused while you read.</span>
-            {livePaused ? (
-              <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setLivePaused(false)}>
+            <span data-testid="logs-live-paused">
+              {`Live paused while you read.${
+                liveState.waiting ? ` ${liveState.waiting.toLocaleString('en-US')} new ${eventWord(liveState.waiting)}.` : ''
+              }`}
+            </span>
+            {livePaused || rowFocusPaused ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                onClick={() => {
+                  setLivePaused(false);
+                  setRowFocusPaused(false);
+                }}
+              >
                 Resume
               </Button>
             ) : null}
@@ -627,7 +758,19 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
         ) : liveState.failures > 0 ? (
           <span>Live could not refresh. It tries again in 5 seconds.</span>
         ) : liveState.rate ? (
-          <span>{`Live: about ${liveRate(liveState.rate.count, liveState.rate.seconds)} events a second.`}</span>
+          <span>
+            {'Live: '}
+            <ExplainTrigger
+              explanation={explainLiveRate(
+                liveState.rate.count,
+                liveState.rate.seconds,
+                liveRate(liveState.rate.count, liveState.rate.seconds),
+              )}
+            >
+              {`about ${liveRate(liveState.rate.count, liveState.rate.seconds)} events a second`}
+            </ExplainTrigger>
+            .
+          </span>
         ) : (
           <span>Live is on. New events appear at the top every 5 seconds.</span>
         )}
@@ -635,8 +778,10 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       </div>
     ) : refresh === 'off' && liveState.failures >= LIVE_MAX_FAILURES ? (
       <p className="text-xs text-muted-foreground">Live stopped because the sources did not answer. Turn it on again to retry.</p>
-    ) : !liveAllowed ? (
-      <p className="sr-only">{LIVE_TAIL_FIXED_WINDOW_REASON}</p>
+    ) : liveNote ? (
+      <p className="text-xs text-muted-foreground" data-testid="logs-live-reason" role="status">
+        {liveNote}
+      </p>
     ) : null;
 
   const gap = liveState.gap
@@ -644,7 +789,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
         afterIndex: liveState.gap.after,
         content: (
           <span className="flex flex-wrap items-center gap-2">
-            {`${liveState.gap.relation === 'gte' ? 'At least ' : ''}${liveState.gap.count.toLocaleString('en-US')} events between these rows are not shown.`}
+            {`${liveState.gap.relation === 'gte' ? 'At least ' : ''}${liveState.gap.count.toLocaleString('en-US')} ${eventWord(liveState.gap.count)} between these rows ${liveState.gap.count === 1 && liveState.gap.relation !== 'gte' ? 'is' : 'are'} not shown.`}
             <button
               type="button"
               className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -667,10 +812,11 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   ) : (
     <EventTable
       rows={rows}
-      columns={columns}
+      columns={tableColumns}
       caption="Events matching the query"
       onOpenEvent={openRow}
       openIndex={open?.index ?? null}
+      flashKeys={flashKeys}
       scaleMaxBySource={scaleMaxBySource}
       ruleOrigin="Logs"
       ruleWindow={{ from: applied.from, to: applied.to, label: rangeLabel }}
@@ -800,6 +946,13 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             window={search.data ? { from: reads.run.fromIso, to: reads.run.toIso, now_ms: reads.run.nowMs } : null}
             inputRef={queryRef}
           />
+          <button
+            type="button"
+            className="sr-only focus:not-sr-only focus:w-fit focus:rounded-sm focus:px-2 focus:py-1 focus:text-sm focus:text-primary focus:outline-none focus:ring-2 focus:ring-ring"
+            onClick={() => focusResults()}
+          >
+            Skip to the results
+          </button>
           <p className="sr-only" role="status">
             {note}
           </p>
@@ -826,11 +979,15 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
               {`${failed.length} of ${searched.length} sources did not answer, so these results leave them out.`}
             </Callout>
           ) : null}
-          <div className={cn('flex min-w-0 gap-4', sidebarShown ? 'flex-row' : 'flex-col')}>
-            {sidebarShown ? <aside className="w-60 shrink-0">{sidebar}</aside> : null}
+          <div className={cn('flex min-w-0 gap-4', sidebarEnabled ? 'flex-row' : 'flex-col')}>
+            {sidebarEnabled ? (
+              <aside className={cn('w-60 shrink-0', !sidebarShown && 'hidden')} data-testid="logs-sidebar">
+                {sidebar}
+              </aside>
+            ) : null}
             <div
               ref={tableRegion}
-              className="relative flex min-w-0 flex-1 flex-col gap-3"
+              className={cn('relative flex min-w-0 flex-1 flex-col gap-3', sheetBeside && BESIDE_SHEET_PAD)}
               aria-busy={refining || firstLoad}
               onPointerEnter={() => live && setLivePaused(true)}
               onPointerLeave={() => setLivePaused(false)}
@@ -841,6 +998,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                   entity={entity}
                   firstMs={chart.data?.first_ms}
                   lastMs={chart.data?.last_ms}
+                  pending={chart.phase === 'loading'}
                   matched={reads.matched.data}
                   matchedError={reads.matched.error}
                   onRemove={removeEntity}
@@ -893,7 +1051,18 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                     Showing the first 2,000 rows. Narrow the time range or the query to reach the rest.
                   </p>
                 ) : search.data?.more && rows.length ? (
-                  <Button type="button" variant="outline" size="sm" onClick={reads.loadMore} disabled={reads.more.phase === 'loading'}>
+                  // aria-disabled, not disabled: focus stays on the button while the rows load.
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (reads.more.phase !== 'loading') reads.loadMore();
+                    }}
+                    aria-disabled={reads.more.phase === 'loading' || undefined}
+                    className={cn(reads.more.phase === 'loading' && 'cursor-progress opacity-70')}
+                    data-testid="logs-load-more"
+                  >
                     {reads.more.phase === 'loading' ? 'Loading 200 more' : 'Load 200 more'}
                   </Button>
                 ) : null}
@@ -921,13 +1090,18 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
         <EventSheet
           eventRef={open?.ref ?? null}
           hint={open?.hint ?? null}
+          scaleMax={open ? scaleMaxBySource[open.ref.source_id] : undefined}
           onOpenChange={closeSheet}
-          onFilter={onFilter}
+          onFilter={(field, value, mode) => {
+            // The filter runs a new search and closes the sheet: focus goes to the query.
+            focusQueryOnClose.current = true;
+            onFilter(field, value, mode);
+          }}
           onAddColumn={addColumn}
           onPrev={open?.index ? () => step(-1) : undefined}
           onNext={open?.index !== null && open?.index !== undefined && open.index + 1 < rows.length ? () => step(1) : undefined}
           onOpenEvent={(ref, hint) => setOpen({ ref, hint, index: null })}
-          linkOpts={open ? explorerOpts(applied, { ev: eventKey(open.ref) }) : undefined}
+          linkOpts={open ? explorerOpts(applied, { ev: eventKey(open.ref), view: viewText({ columns, sort }) }) : undefined}
           onCloseAutoFocus={returnFocusToRow}
         />
         <SideSheet kind="task" open={fieldsSheet} onOpenChange={setFieldsSheet}>

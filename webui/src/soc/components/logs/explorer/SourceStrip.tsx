@@ -74,8 +74,10 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
   if (!sources.length) return null;
   return (
     <div className="min-w-0 space-y-1.5" data-testid="logs-source-strip">
-      {/* A phone keeps the chips on one scrolling line, so the results stay near the top. */}
-      <ul className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Sources searched">
+      {/* A phone keeps the chips on one scrolling line, so the results stay near the top. The
+          list is the containing block of the chips' visually hidden text, so that text never
+          widens the page (a phone scrolled sideways into blank space without it). */}
+      <ul className="relative -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Sources searched">
         {sources.map((status) => {
           const state = sourceStateOf(status, running);
           const name = status.source_name || status.source_id;

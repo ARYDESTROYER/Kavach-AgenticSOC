@@ -81,4 +81,10 @@ describe('VolumeChart', () => {
     expect(seriesColour('role', 'alerts', 0)).toBe('hsl(var(--chart-2))');
     expect(seriesColour('role', 'events', 0)).toBe('hsl(var(--chart-1))');
   });
+
+  it('prints no scale over the skeleton of a first load (R16)', () => {
+    show({ result: null, phase: 'loading' });
+    expect(screen.queryByTestId('logs-volume-max')).toBeNull();
+  });
 });
+

@@ -253,11 +253,12 @@ export function QueryBar({
   };
 
   const submit = () => {
+    // The list closes first, so a query's problem lines are never under it.
+    setListOpen(false);
     if (current && errors.length) {
       setBlocked(true);
       return;
     }
-    setListOpen(false);
     onSubmit(value);
   };
 

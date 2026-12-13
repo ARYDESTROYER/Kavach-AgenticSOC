@@ -31,7 +31,7 @@ vi.mock('@/lib/download-blob', () => ({ downloadBlob: h.downloadBlob }));
 
 import type { Case, CaseEventRow, CaseEventsPage, CaseUsagePage, CaseUsageRow } from '@/lib/types';
 import { searchJson } from '@/soc/components/JsonTree';
-import { CaseEvents, flattenRecord, logsHrefFor, retentionLine, timeParts } from '../CaseEvents';
+import { CaseEvents, logsHrefFor, retentionLine } from '../CaseEvents';
 import { CaseUsageButton, tierWords } from '../CaseUsageButton';
 import { optsFromHash } from '@/soc/router';
 import { AllFieldsSheet } from '../AllFieldsSheet';
@@ -232,19 +232,6 @@ describe('CaseEvents', () => {
     const { container } = render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1')]))} />);
     await screen.findAllByTestId('event-row');
     expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('splits a time into its date and clock for a narrow pane, and keeps other text whole', () => {
-    expect(timeParts('2026-11-20 10:00:05 UTC')).toEqual(['2026-11-20', '10:00:05 UTC']);
-    expect(timeParts('Time not recorded')).toEqual(['Time not recorded']);
-  });
-
-  it('flattens a record to paths and values', () => {
-    expect(flattenRecord({ a: { b: [1, 'x'] }, c: {} }).fields).toEqual([
-      { path: 'a.b[0]', text: '1' },
-      { path: 'a.b[1]', text: '"x"' },
-      { path: 'c', text: '{}' },
-    ]);
   });
 });
 

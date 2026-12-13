@@ -79,7 +79,9 @@ export function FieldSidebar({
   const [find, setFind] = React.useState('');
   const [hideEmpty, setHideEmpty] = React.useState(true);
   const [otherCount, setOtherCount] = React.useState(OTHER_BATCH);
-  const [otherStats, setOtherStats] = React.useState<Record<string, LogFieldStat>>({});
+  // Each Other field's presence and the run it was counted for: a new run keeps the last
+  // counts on screen until its own land, so a refinement never empties and refills the list.
+  const [otherStats, setOtherStats] = React.useState<Record<string, { base: string; stat: LogFieldStat }>>({});
   const [open, setOpen] = React.useState<string | null>(null);
   const [top, setTop] = React.useState<{ path: string; stat: LogFieldStat | null; error: string | null } | null>(null);
 
@@ -110,14 +112,13 @@ export function FieldSidebar({
   // A new run resets what was read for it.
   const baseKey = base ? `${base.q}\u0000${base.from}\u0000${base.to}\u0000${base.now_ms}` : '';
   React.useEffect(() => {
-    setOtherStats({});
     setTop(null);
   }, [baseKey]);
 
   // Presence of the Other fields shown (lane `fields-other`), per batch.
   React.useEffect(() => {
     if (!base || !otherKey) return undefined;
-    const paths = otherKey.split('\u0000').filter((p) => !(p in otherStats)).slice(0, 40);
+    const paths = otherKey.split('\u0000').filter((p) => otherStats[p]?.base !== baseKey).slice(0, 40);
     if (!paths.length) return undefined;
     const controller = new AbortController();
     readFields({ ...base, lane: 'fields-other', paths, top: [] }, controller.signal)
@@ -125,7 +126,7 @@ export function FieldSidebar({
         if (controller.signal.aborted) return;
         setOtherStats((prev) => {
           const next = { ...prev };
-          for (const stat of res.fields ?? []) next[stat.path] = stat;
+          for (const stat of res.fields ?? []) next[stat.path] = { base: baseKey, stat };
           return next;
         });
       })
@@ -153,13 +154,19 @@ export function FieldSidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseKey, open, readFields]);
 
-  const statOf = (path: string): LogFieldStat | undefined => shownStats[path] ?? otherStats[path];
+  const statOf = (path: string): LogFieldStat | undefined => shownStats[path] ?? otherStats[path]?.stat;
+  // Nothing matched: every field is empty in these events.
+  const noEvents = Boolean(total && total.relation !== 'gte' && (total.count ?? 0) === 0);
   const visible = (path: string) => {
     if (needle && !path.toLowerCase().includes(needle)) return false;
-    if (!hideEmpty) return true;
+    if (!hideEmpty || selected.includes(path)) return true;
+    if (noEvents) return false;
+    // A field whose presence is not counted yet waits (the section says it is counting).
     const stat = statOf(path);
-    return !stat || (stat.present ?? 0) > 0;
+    return stat !== undefined && (stat.present ?? 0) > 0;
   };
+  const counting = (paths: readonly string[]) =>
+    hideEmpty && !noEvents && Boolean(base) && paths.some((p) => (!needle || p.toLowerCase().includes(needle)) && !statOf(p) && !selected.includes(p));
 
   const row = (path: string) => {
     const stat = statOf(path);
@@ -300,14 +307,26 @@ export function FieldSidebar({
           <ul className="space-y-0.5">{selectedRows.map(row)}</ul>
         </section>
       ) : null}
+      {noEvents && hideEmpty ? (
+        <p className="text-xs text-muted-foreground" data-testid="logs-fields-none">
+          No event matches, so every field is empty. Turn off Hide empty fields to list them.
+        </p>
+      ) : null}
       <section aria-label="Common fields">
         <h3 className="mb-1 text-xs font-medium text-muted-foreground">Common fields</h3>
         <ul className="space-y-0.5">{commonRows.map(row)}</ul>
-        {!commonRows.length ? <p className="text-xs text-muted-foreground">No common field matches.</p> : null}
+        {counting(common) ? (
+          <p className="text-xs text-muted-foreground" data-testid="logs-fields-counting">
+            Counting the fields
+          </p>
+        ) : !commonRows.length ? (
+          <p className="text-xs text-muted-foreground">No common field matches.</p>
+        ) : null}
       </section>
       <section aria-label="Other fields">
         <h3 className="mb-1 text-xs font-medium text-muted-foreground">Other fields</h3>
         <ul className="space-y-0.5">{otherRows.map(row)}</ul>
+        {counting(otherShown.map((r) => r.path)) ? <p className="text-xs text-muted-foreground">Counting the fields</p> : null}
         {other.length > otherCount ? (
           <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs" onClick={() => setOtherCount((n) => n + OTHER_BATCH)}>
             Show 40 more

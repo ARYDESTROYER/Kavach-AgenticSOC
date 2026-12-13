@@ -15,6 +15,17 @@ export function totalText(total: LogTotal | null | undefined): string {
   return total?.relation === 'gte' ? `${n(count)}+` : n(count);
 }
 
+/** "event" for exactly one, else "events" (a floor of one reads "at least 1 event"). */
+export function eventWord(count: number): string {
+  return Math.round(count) === 1 ? 'event' : 'events';
+}
+
+/** "1 event", "4,812 events" or "At least 10,000 events". */
+export function eventsText(total: LogTotal | null | undefined): string {
+  const count = total?.count ?? 0;
+  return total?.relation === 'gte' ? `At least ${n(count)} ${eventWord(count)}` : `${n(count)} ${eventWord(count)}`;
+}
+
 /** "exact" or "at least". */
 export function exactWords(total: LogTotal | null | undefined): string {
   return total?.relation === 'gte' ? 'at least' : 'exact';
@@ -60,8 +71,8 @@ export function explainTotal(
     metric: 'logs_total',
     title: 'Total events',
     value: count,
-    display: `${totalText(total)} events`,
-    summary: `${n(count)} events match this query in ${windowWords}, counted by each source and added up.`,
+    display: `${totalText(total)} ${eventWord(count)}`,
+    summary: `${n(count)} ${eventWord(count)} ${count === 1 ? 'matches' : 'match'} this query in ${windowWords}, counted by each source and added up.`,
     formula: 'sum over sources of the events each one counted',
     inputs,
     steps: inputs.length
@@ -81,7 +92,7 @@ export function explainSourceTotal(s: LogExploreSourceStatus): Explanation {
     title: sourceName(s),
     value: count,
     display: totalText(s.total),
-    summary: `${sourceName(s)}: ${n(count)} events match (${exactWords(s.total)}). ${n(s.returned ?? 0)} of them are in the rows shown.`,
+    summary: `${sourceName(s)}: ${n(count)} ${eventWord(count)} ${count === 1 ? 'matches' : 'match'} (${exactWords(s.total)}). ${n(s.returned ?? 0)} of ${count === 1 ? 'it is' : 'them are'} in the rows shown.`,
     formula: 'the events the source counted for this query and window',
     inputs: [
       { key: 'count', label: 'Matching events', value: n(count), source: s.mode === 'ring' ? 'Held in memory' : 'Counted by the source' },
@@ -116,7 +127,7 @@ export function explainChart(intervalWords: string, splitWords: string, total: L
     metric: 'logs_chart',
     title: 'Events over time',
     value: total?.count ?? 0,
-    display: `${totalText(total)} events`,
+    display: `${totalText(total)} ${eventWord(total?.count ?? 0)}`,
     summary: `Each bar counts the matching events in one ${intervalWords} interval, split by ${splitWords}. The bars add up to ${totalText(total)}.`,
     formula: 'the smallest interval that gives at most 120 bars',
     inputs: [{ key: 'interval', label: 'Interval', value: intervalWords, source: 'Chosen for the window' }],
@@ -135,7 +146,7 @@ export function explainPresence(stat: LogFieldStat, total: LogTotal | null | und
     title: stat.path,
     value: present,
     display: percentText(present, whole),
-    summary: `${n(present)} of ${n(whole)} events have ${stat.path}.`,
+    summary: `${n(present)} of ${n(whole)} ${eventWord(whole)} ${present === 1 ? 'has' : 'have'} ${stat.path}.`,
     formula: 'present / total x 100',
     inputs: [
       { key: 'present', label: 'Events with the field', value: n(present), source: 'Counted by the sources' },
@@ -196,7 +207,7 @@ export function explainLiveRate(count: number, seconds: number, rate: string): E
     title: 'Live rate',
     value: rate,
     display: `about ${rate} events a second`,
-    summary: `${n(count)} new events in the last ${n(seconds)} seconds.`,
+    summary: `${n(count)} new ${eventWord(count)} in the last ${n(seconds)} seconds.`,
     formula: 'new events / seconds, to two significant figures',
     inputs: [
       { key: 'count', label: 'New events', value: n(count), source: 'Live' },

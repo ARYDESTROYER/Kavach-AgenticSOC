@@ -16,9 +16,16 @@
  *
  * Keys are handled on the sheet's own element, only with focus inside it, and never reach a
  * host's document listener (Case Manager's `[`, `/`, `j`, `k`): `[` and `]` move to the
- * previous or next event when the host offers them; on a focused field row `f` filters for
- * the value, `F` filters it out and `c` adds it as a column. Every value is untrusted source
- * data: text nodes, never markup, never a link. Nothing reaches a model.
+ * previous or next event when the host offers them (from anywhere in the sheet, its Close
+ * button included); on a focused field row `f` filters for the value, `F` filters it out and
+ * `c` adds it as a column. Every value is untrusted source data: text nodes, never markup,
+ * never a link. Nothing reaches a model.
+ *
+ * Moving to another event keeps the current one on screen, dimmed, until the next one lands,
+ * so focus stays on Previous or Next; when focus would fall to the page (a button that went
+ * away), it moves to the event's heading. A row of Surrounding events opens in the host
+ * (Logs moves its open row) or, where the host has no list to move (case Evidence, source
+ * Browse, chat), in place, with "Back to the first event".
  */
 import * as React from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, ExternalLink, Link2, ListTree, MoreHorizontal, RotateCw } from 'lucide-react';
@@ -63,6 +70,8 @@ import {
 } from './event-fields';
 import { LazyAskAi } from './LazyAskAi';
 import { LogLevelBadge } from './LogLevelBadge';
+import { shownRule } from './event-columns';
+import { useSourceNames } from './source-types';
 import { SurroundingEvents } from './SurroundingEvents';
 
 /** What a host already holds for the event (a case event row and its record). */
@@ -77,6 +86,8 @@ export interface EventSheetBodyProps {
   initial?: EventSheetInitial;
   /** The explorer row the event was opened from (its source name, feed and level). */
   hint?: LogExploreRow | null;
+  /** The source's severity ceiling, when the host knows it (Logs' source statuses). */
+  scaleMax?: number;
   /** On Logs: compose a filter into the query. Absent: the actions open Logs. */
   onFilter?: (field: string, value: string, mode: ConditionMode) => void;
   /** On Logs: add a field column. */
@@ -111,7 +122,8 @@ export interface EventSheetProps extends Omit<EventSheetBodyProps, 'eventRef' | 
 type Loaded =
   | { state: 'loading' }
   | { state: 'error'; message: string }
-  | { state: 'ready'; view: LogEventView };
+  /** `ref` and `hint` belong to `view`; `pending` while the next event is read. */
+  | { state: 'ready'; view: LogEventView; ref: LogEventRef; hint: LogExploreRow | null; pending?: boolean };
 
 type SheetView = 'table' | 'json';
 
@@ -172,10 +184,11 @@ interface Fact {
   title?: string;
 }
 
-export function EventSheetBody({
+function EventView({
   eventRef,
   initial,
   hint = null,
+  scaleMax,
   onFilter,
   onAddColumn,
   onPrev,
@@ -189,9 +202,15 @@ export function EventSheetBody({
 }: EventSheetBodyProps) {
   const time = useTimeFormat();
   const navigate = useNavigateOptional();
+  const sourceNames = useSourceNames();
   const [loaded, setLoaded] = React.useState<Loaded>(() =>
-    initial ? { state: 'ready', view: viewFromInitial(eventRef, initial) } : { state: 'loading' },
+    initial ? { state: 'ready', view: viewFromInitial(eventRef, initial), ref: eventRef, hint } : { state: 'loading' },
   );
+  const latest = React.useRef({ eventRef, hint });
+  latest.current = { eventRef, hint };
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  // Back from Surrounding events returns focus to the button that opened them.
+  const backToEvent = React.useRef(false);
   const [reload, setReload] = React.useState(0);
   const [announce, setAnnounce] = React.useState('');
   const [view, setView] = React.useState<SheetView>('table');
@@ -203,11 +222,12 @@ export function EventSheetBody({
   React.useEffect(() => {
     setSurrounding(false);
     if (initial && reload === 0) {
-      setLoaded({ state: 'ready', view: viewFromInitial(eventRef, initial) });
+      setLoaded({ state: 'ready', view: viewFromInitial(eventRef, initial), ref: eventRef, hint: latest.current.hint });
       return undefined;
     }
     const controller = new AbortController();
-    setLoaded({ state: 'loading' });
+    // The event on screen stays, dimmed, until the next one lands (focus stays on Next).
+    setLoaded((prev) => (prev.state === 'ready' ? { ...prev, pending: true } : { state: 'loading' }));
     let pending: Promise<LogEventView>;
     try {
       pending = load(eventRef, controller.signal);
@@ -217,7 +237,9 @@ export function EventSheetBody({
     }
     pending
       .then((next) => {
-        if (!controller.signal.aborted) setLoaded({ state: 'ready', view: next });
+        if (!controller.signal.aborted) {
+          setLoaded({ state: 'ready', view: next, ref: latest.current.eventRef, hint: latest.current.hint });
+        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setLoaded({ state: 'error', message: errorMessage(error, 'The event could not be loaded.') });
@@ -228,21 +250,48 @@ export function EventSheetBody({
   }, [refKey, load, reload]);
 
   const ready = loaded.state === 'ready' ? loaded.view : null;
+  const busy = loaded.state === 'ready' && Boolean(loaded.pending);
+  // The ref and hint of the event on screen (the next one may still be reading).
+  const shownRef = loaded.state === 'ready' ? loaded.ref : eventRef;
+  const shownHint = loaded.state === 'ready' ? loaded.hint : hint;
   const record = React.useMemo(() => (ready?.available ? ready.raw ?? {} : {}), [ready]);
   const row = React.useMemo<LogExploreRow | null>(() => {
-    if (!ready) return hint;
+    if (!ready) return shownHint;
     const fromView = eventRowFromView(ready);
-    return { ...fromView, ...(hint ?? {}), ...stripEmpty(fromView) };
-  }, [ready, hint]);
+    return { ...fromView, ...(shownHint ?? {}), ...stripEmpty(fromView) };
+  }, [ready, shownHint]);
+  const levelScale = row?.scale_max ?? scaleMax ?? 100;
+
+  // Focus that fell to the page (the control that held it went away) moves to the event's
+  // heading, or to the host's Back control when the sheet draws no heading.
+  React.useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (backToEvent.current && !surrounding) {
+      const opener = root?.querySelector<HTMLElement>('[data-surrounding-open]');
+      if (opener) {
+        backToEvent.current = false;
+        opener.focus({ preventScroll: true });
+        return;
+      }
+    }
+    const active = document.activeElement as (HTMLElement & { disabled?: boolean }) | null;
+    if (active && active !== document.body && active.isConnected && !active.disabled) return;
+    const target =
+      root?.querySelector<HTMLElement>('[data-event-heading]') ??
+      root?.querySelector<HTMLElement>('[data-event-back]') ??
+      root;
+    target?.focus({ preventScroll: true });
+  }, [refKey, surrounding, loaded.state, ready]);
   const ts = row ? row.ts_ms || Date.parse(row.ts) : null;
-  const sourceName = row?.source_name || ready?.source_name || hint?.source_name || eventRef.source_id;
+  const sourceName =
+    row?.source_name || ready?.source_name || shownHint?.source_name || sourceNames[shownRef.source_id] || shownRef.source_id;
   const flat = React.useMemo(() => flattenEvent(record), [record]);
   const needle = find.trim().toLowerCase();
   const fields = needle
     ? flat.fields.filter((f) => f.path.toLowerCase().includes(needle) || f.text.toLowerCase().includes(needle))
     : flat.fields;
 
-  const ownLink = linkOpts ?? logsOptsAround(eventRef, ts);
+  const ownLink = linkOpts ?? logsOptsAround(shownRef, ts);
   const filterAway = (field: string, value: string, mode: ConditionMode) => {
     const cond = conditionText(field, value, mode);
     if (!cond) return;
@@ -250,7 +299,7 @@ export function EventSheetBody({
       onFilter(field, value, mode);
       return;
     }
-    navigate('logs', logsOptsAround(eventRef, ts, cond));
+    navigate('logs', logsOptsAround(shownRef, ts, cond));
   };
   const addColumn = (path: string) => {
     if (onAddColumn) onAddColumn(path);
@@ -296,9 +345,13 @@ export function EventSheetBody({
         { label: 'Event id', value: row.id, mono: true },
         { label: 'Role and feed', value: roleAndFeed(row) },
         ...(row.level || row.severity !== undefined
-          ? [{ label: 'Level', value: <LogLevelBadge level={row.level} severity={row.severity} /> }]
+          ? [{ label: 'Level', value: <LogLevelBadge level={row.level} severity={row.severity} scaleMax={levelScale} /> }]
           : []),
-        ...(row.rule ? [{ label: 'Rule', value: <RuleLink rule={row.rule} sourceId={row.source_id} origin="Logs" /> }] : []),
+        ...(shownRule(row)
+          ? [{ label: 'Rule', value: <RuleLink rule={shownRule(row)} sourceId={row.source_id} origin="Logs" /> }]
+          : row.rule && row.rule_kind === 'module'
+            ? [{ label: 'Module', value: row.rule }]
+            : []),
         ...(row.source_ip ? [{ label: 'Source IP', value: row.source_ip, mono: true }] : []),
         ...(row.dest_ip
           ? [{ label: 'Destination', value: row.dest_port ? `${row.dest_ip}:${row.dest_port}` : row.dest_ip, mono: true }]
@@ -314,12 +367,15 @@ export function EventSheetBody({
   if (surrounding && row) {
     return (
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegates the sheet's keys of its focusable rows (SPEC 5.11); not itself a control
-      <div className="flex min-h-0 flex-col gap-3 p-5 pt-4" onKeyDown={onKeyDown}>
+      <div ref={rootRef} tabIndex={-1} className="flex min-h-0 flex-col gap-3 p-5 pt-4 outline-none" onKeyDown={onKeyDown}>
         {headless ? back : null}
         <SurroundingEvents
-          anchor={eventRef}
+          anchor={shownRef}
           anchorRow={row}
-          onBack={() => setSurrounding(false)}
+          onBack={() => {
+            setSurrounding(false);
+            backToEvent.current = true;
+          }}
           onOpenEvent={(ref, next) => {
             setSurrounding(false);
             onOpenEvent?.(ref, next);
@@ -331,11 +387,13 @@ export function EventSheetBody({
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegates the sheet's keys of its focusable rows (SPEC 5.11); not itself a control
-    <div className="flex min-h-0 flex-col gap-4 p-5 pt-4" onKeyDown={onKeyDown} data-testid="event-sheet-body">
+    <div ref={rootRef} tabIndex={-1} className="flex min-h-0 flex-col gap-4 p-5 pt-4 outline-none" onKeyDown={onKeyDown} data-testid="event-sheet-body">
       {back}
       {headless ? null : (
         <SheetHeader className="pr-12 text-left">
-          <SheetTitle>Event</SheetTitle>
+          <SheetTitle tabIndex={-1} data-event-heading="" className="outline-none">
+            Event
+          </SheetTitle>
           <SheetDescription>
             {row ? `${sourceName}, ${time.eventTime(ts)}. ` : null}
             Values are source data, shown as text and never run.
@@ -374,7 +432,11 @@ export function EventSheetBody({
         </Callout>
       ) : null}
       {ready?.available && row ? (
-        <>
+        <div
+          className={cn('flex min-w-0 flex-col gap-4', busy && 'opacity-60 motion-safe:transition-opacity')}
+          aria-busy={busy || undefined}
+          data-testid="event-sheet-ready"
+        >
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm" data-testid="log-event-facts">
             {facts.map((fact) => (
               <React.Fragment key={fact.label}>
@@ -464,13 +526,13 @@ export function EventSheetBody({
               <Link2 className="size-3.5" aria-hidden />
               Copy link
             </Button>
-            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setSurrounding(true)}>
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setSurrounding(true)} data-surrounding-open="">
               <ListTree className="size-3.5" aria-hidden />
               Surrounding events
             </Button>
             {onFilter ? null : (
               <Button asChild variant="ghost" size="sm" className="gap-1.5">
-                <a href={pageHash('logs', logsOptsAround(eventRef, ts))}>
+                <a href={pageHash('logs', logsOptsAround(shownRef, ts))}>
                   <ExternalLink className="size-3.5" aria-hidden />
                   Open in Logs
                 </a>
@@ -487,9 +549,41 @@ export function EventSheetBody({
               </span>
             ) : null}
           </div>
-        </>
+        </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The event body of the sheet. A row of Surrounding events opens in the host when the host
+ * moves its own list (`onOpenEvent`, Logs); otherwise it opens here, in place, with "Back to
+ * the first event" (case Evidence, source Browse, chat), so every host's sheet can walk the
+ * neighbours.
+ */
+export function EventSheetBody(props: EventSheetBodyProps) {
+  const hostKey = `${props.eventRef.source_id}\u0000${props.eventRef.index ?? ''}\u0000${props.eventRef.id}`;
+  const [inner, setInner] = React.useState<{ host: string; ref: LogEventRef; hint: LogExploreRow } | null>(null);
+  // A new event from the host (its Previous, Next or another row) drops the one opened here.
+  const shown = inner && inner.host === hostKey ? inner : null;
+  const openHere = React.useCallback((ref: LogEventRef, hint: LogExploreRow) => setInner({ host: hostKey, ref, hint }), [hostKey]);
+  const onOpenEvent = props.onOpenEvent ?? openHere;
+  if (!shown) return <EventView {...props} onOpenEvent={onOpenEvent} />;
+  return (
+    <EventView
+      {...props}
+      eventRef={shown.ref}
+      initial={undefined}
+      hint={shown.hint}
+      linkOpts={undefined}
+      onOpenEvent={onOpenEvent}
+      back={
+        <div className="flex flex-wrap items-center gap-1">
+          {props.back}
+          <EventBackButton label="Back to the first event" onClick={() => setInner(null)} />
+        </div>
+      }
+    />
   );
 }
 
@@ -582,6 +676,17 @@ export function EventSheet({ eventRef, onOpenChange, onCloseAutoFocus, ...body }
   React.useEffect(() => {
     if (eventRef) setShown(eventRef);
   }, [eventRef]);
+  // `[` and `]` from anywhere in the sheet, its Close button included (the sheet puts focus
+  // there when it opens); the body handles them first for focus inside it.
+  const onSheetKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (HOST_KEYS.has(event.key)) event.stopPropagation();
+    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+    const step = event.key === '[' ? body.onPrev : event.key === ']' ? body.onNext : undefined;
+    if (!step) return;
+    event.preventDefault();
+    step();
+  };
   return (
     <SideSheet kind="inspector" open={open} onOpenChange={onOpenChange}>
       <SideSheetContent
@@ -589,6 +694,7 @@ export function EventSheet({ eventRef, onOpenChange, onCloseAutoFocus, ...body }
         className="gap-0 overflow-y-auto p-0"
         data-testid="log-event-sheet"
         onCloseAutoFocus={onCloseAutoFocus}
+        onKeyDown={onSheetKeyDown}
       >
         {shown ? <EventSheetBody eventRef={shown} {...body} onWideChange={setWide} /> : null}
       </SideSheetContent>
@@ -599,7 +705,7 @@ export function EventSheet({ eventRef, onOpenChange, onCloseAutoFocus, ...body }
 /** A Back control for a host that shows the event in place (source Browse). */
 export function EventBackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit gap-1.5" onClick={onClick}>
+    <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit gap-1.5" onClick={onClick} data-event-back="">
       <ArrowLeft className="size-4" aria-hidden />
       {label}
     </Button>

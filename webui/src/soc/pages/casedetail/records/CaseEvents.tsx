@@ -35,7 +35,6 @@ import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 
 import { useAuth } from '@/soc/auth';
-import { leafText } from '@/soc/components/JsonTree';
 import { EventSheet } from '@/soc/components/logs/EventSheet';
 import { EventTable } from '@/soc/components/logs/EventTable';
 import { eventRowFromLogRow } from '@/soc/components/logs/event-fields';
@@ -62,42 +61,10 @@ export const UNAVAILABLE_WORDS: Record<CaseEventsUnavailableReason, string> = {
 const KEY_SEPARATOR = '\u001f';
 
 
-/** "2026-11-20 10:00:05 UTC" as the date and the time; any other text whole. */
-export function timeParts(text: string): string[] {
-  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d UTC)$/.exec(text);
-  return m ? [m[1], m[2]] : [text];
-}
-
 /** Whether a row is one of the cited ids (a bare id or an index-qualified key). */
 function rowMatches(row: CaseEventRow, ids: ReadonlySet<string>): boolean {
   if (ids.has(String(row.id))) return true;
   return Boolean(row.index) && ids.has(`${row.index}${KEY_SEPARATOR}${row.id}`);
-}
-
-/** Every leaf of a record as a dotted path and its printed value, at most `limit`. */
-export function flattenRecord(
-  value: unknown,
-  limit = 500,
-): { fields: Array<{ path: string; text: string }>; total: number } {
-  const fields: Array<{ path: string; text: string }> = [];
-  let total = 0;
-  const visit = (node: unknown, path: string, depth: number) => {
-    if (node !== null && typeof node === 'object' && depth < 12) {
-      const entries: Array<[string, unknown]> = Array.isArray(node)
-        ? node.map((item, i) => [`${path}[${i}]`, item])
-        : Object.entries(node).map(([k, v]) => [path ? `${path}.${k}` : k, v]);
-      if (!entries.length) {
-        total += 1;
-        if (fields.length < limit) fields.push({ path: path || '(record)', text: Array.isArray(node) ? '[]' : '{}' });
-      }
-      for (const [p, v] of entries) visit(v, p, depth + 1);
-      return;
-    }
-    total += 1;
-    if (fields.length < limit) fields.push({ path: path || '(record)', text: leafText(node) });
-  };
-  visit(value, '', 0);
-  return { fields, total };
 }
 
 /** A file-name-safe piece of an id. */

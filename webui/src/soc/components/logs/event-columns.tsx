@@ -35,9 +35,10 @@ export type EventColumnId =
   | `field:${string}`;
 
 /**
- * Logs' default columns: 104 + 132 + 96 + 152 + 112 + at least 220 = 816px. The time column
+ * Logs' default columns: 104 + 132 + 112 + 152 + 112 + at least 220 = 832px. The time column
  * is 16px wider than the spec's 88 so its header names a zone with an offset whole
- * ("Time (UTC+5:30)").
+ * ("Time (UTC+5:30)"), and the level column 16px wider than its 96 so "Critical" and the
+ * alert bell fit whole.
  */
 export const DEFAULT_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'source', 'level', 'rule', 'host', 'message'];
 /** The fixed columns the Columns menu offers, in its order. */
@@ -76,6 +77,10 @@ export interface EventCellContext {
   time: BoundTimeFormat;
   /** `{source_id: source_type}` for the source marks. */
   sourceTypes: Record<string, string>;
+  /** `{source_id: display name}`, for rows that carry only the id (case events). */
+  sourceNames?: Record<string, string>;
+  /** The Role column is shown, so the Level cell draws no second bell. */
+  roleShown?: boolean;
   /** The severity ceiling of a row's source. */
   scaleMax: (row: LogExploreRow) => number;
   /** The rule sheet's window and where it is ("Logs"). */
@@ -104,8 +109,17 @@ export function shortSourceName(name: string): string {
   return cut.length > 32 ? `${cut.slice(0, 31)}…` : cut;
 }
 
-function sourceLabel(row: LogExploreRow): string {
-  return row.source_name || row.source_id;
+function sourceLabel(row: LogExploreRow, ctx?: EventCellContext): string {
+  return row.source_name || ctx?.sourceNames?.[row.source_id] || row.source_id;
+}
+
+/**
+ * The rule a row shows: none when the value is the module that logged an event (the default
+ * rule field `event.module` on an events row), since that is not a detection rule.
+ */
+export function shownRule(row: LogExploreRow): string {
+  if (!row.rule || (row.rule_kind === 'module' && row.role !== 'alerts')) return '';
+  return row.rule;
 }
 
 /** "From the Detections feed." or the no-feeds sentence. */
@@ -146,11 +160,11 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     label: 'Source',
     header: () => 'Source',
     width: 132,
-    text: (row) => sourceLabel(row),
+    text: (row, ctx) => sourceLabel(row, ctx),
     cell: (row, ctx) => (
-      <span className="flex min-w-0 items-center gap-1.5" title={sourceLabel(row)}>
+      <span className="flex min-w-0 items-center gap-1.5" title={sourceLabel(row, ctx)}>
         <SourceMark sourceType={ctx.sourceTypes[row.source_id] ?? ''} decorative className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 truncate">{shortSourceName(sourceLabel(row))}</span>
+        <span className="min-w-0 truncate">{shortSourceName(sourceLabel(row, ctx))}</span>
       </span>
     ),
   },
@@ -158,12 +172,12 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     id: 'level',
     label: 'Level',
     header: () => 'Level',
-    width: 96,
-    text: (row) => `${row.level ?? ''}${row.role === 'alerts' ? ', alert' : ''}`,
+    width: 112,
+    text: (row, ctx) => `${row.level ?? ''}${row.role === 'alerts' && !ctx.roleShown ? ', alert' : ''}`,
     cell: (row, ctx) => (
       <span className="flex min-w-0 items-center gap-1">
         <LogLevelBadge level={row.level} severity={row.severity} scaleMax={ctx.scaleMax(row)} />
-        {row.role === 'alerts' ? (
+        {row.role === 'alerts' && !ctx.roleShown ? (
           <span className="inline-flex shrink-0 text-foreground" title={roleTooltip(row)} data-testid="event-alert-glyph">
             <BellRing className="size-3.5" aria-hidden />
             <span className="sr-only">, alert</span>
@@ -177,15 +191,15 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     label: 'Rule',
     header: () => 'Rule',
     width: 152,
-    text: (row) => plain(row.rule),
+    text: (row) => shownRule(row),
     cell: (row, ctx) =>
-      row.rule ? (
+      shownRule(row) ? (
         <RuleLink
-          rule={row.rule}
+          rule={shownRule(row)}
           window={ctx.ruleWindow}
           sourceId={row.source_id}
           origin={ctx.ruleOrigin}
-          title={row.rule}
+          title={shownRule(row)}
           className="block max-w-full truncate text-left"
         />
       ) : null,
@@ -291,7 +305,16 @@ export function eventColumn(id: EventColumnId): EventColumnDef {
   return FIXED_DEFS[id as keyof typeof FIXED_DEFS] ?? FIXED_DEFS.message;
 }
 
+/** The Level column without its bell (the Role column shows the alert instead): "Critical" fits whole. */
+export const LEVEL_WIDTH_WITHOUT_BELL = 96;
+
+/** A column's width among `ids`: Level is narrower where the Role column carries the bell. */
+export function eventColumnWidth(id: EventColumnId, ids: readonly EventColumnId[]): number | undefined {
+  if (id === 'level' && ids.includes('role')) return LEVEL_WIDTH_WITHOUT_BELL;
+  return eventColumn(id).width;
+}
+
 /** The pixel width the given columns need (Message at its minimum). */
 export function eventTableMinWidth(ids: readonly EventColumnId[]): number {
-  return ids.reduce((sum, id) => sum + (eventColumn(id).width ?? MESSAGE_MIN_WIDTH), 0);
+  return ids.reduce((sum, id) => sum + (eventColumnWidth(id, ids) ?? MESSAGE_MIN_WIDTH), 0);
 }

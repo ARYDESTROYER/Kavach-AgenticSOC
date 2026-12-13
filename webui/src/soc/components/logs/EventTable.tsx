@@ -20,8 +20,11 @@
  * view before focusing it.
  *
  * Keyboard: each row's time is its open button ("Open event at 21:12:35 from Splunk"); on
- * a row, `j` or Down and `k` or Up move, `Enter` or `o` opens, and the move is announced
- * ("Row 3 of 200: 21:12:35, Splunk, web_access"). Every value is untrusted source data
+ * a row, `j` or Down and `k` or Up move, `Enter` or `o` opens, Right and Left move between
+ * the row's time and its rule, and the move is announced ("Row 3 of 200: 21:12:35, Splunk,
+ * web_access"). The table is one tab stop (a roving tab index): only the keyboard's row (the
+ * first drawn row until one is chosen) is in the tab order, and a row's rule link is reached
+ * with Right, so Tab leaves the table in one press. Every value is untrusted source data
  * (#9): text nodes, never markup.
  */
 import * as React from 'react';
@@ -37,11 +40,12 @@ import {
   DEFAULT_EVENT_COLUMNS,
   MESSAGE_MIN_WIDTH,
   eventColumn,
+  eventColumnWidth,
   eventTableMinWidth,
   type EventCellContext,
   type EventColumnId,
 } from './event-columns';
-import { useSourceTypes } from './source-types';
+import { useSourceNames, useSourceTypes } from './source-types';
 
 export interface EventTableProps {
   rows: readonly LogExploreRow[];
@@ -55,7 +59,7 @@ export interface EventTableProps {
   onActiveIndexChange?: (index: number) => void;
   /** The row whose event is open in the sheet (marked and kept in view). */
   openIndex?: number | null;
-  /** Each source's severity ceiling (default 100). */
+  /** Each source's severity ceiling (default the row's own `scale_max`, else 100). */
   scaleMaxBySource?: Readonly<Record<string, number>>;
   /** Shown in one row under the header when there are no rows. */
   emptyText?: string;
@@ -67,12 +71,19 @@ export interface EventTableProps {
   /** The rule sheet's window and origin for the Rule column. */
   ruleWindow?: RuleSheetWindow;
   ruleOrigin?: string;
+  /** Rows Live just added (`liveKey`), drawn with a short highlight (not with reduced motion). */
+  flashKeys?: ReadonlySet<string> | null;
   /** A full-width row after row `afterIndex` (Live's gap row). */
   gap?: { afterIndex: number; content: React.ReactNode } | null;
   /** Keep the table's own box (default) or sit flush in a panel. */
   className?: string;
   /** A test id for the scroll box. */
   'data-testid'?: string;
+}
+
+/** The key that names an event across sources (Live's `liveKey`). */
+export function liveRowKey(row: LogExploreRow): string {
+  return `${row.source_id}\u001f${row.index ?? ''}\u001f${row.id}`;
 }
 
 /** The row's key: source, index and id, with the position as a tie-break. */
@@ -139,6 +150,10 @@ interface EventRowProps {
   index: number;
   active: boolean;
   open: boolean;
+  /** The row's time is the table's one tab stop. */
+  tabStop: boolean;
+  /** Live just added the row. */
+  flash: boolean;
   defs: ReturnType<typeof eventColumn>[];
   ctx: EventCellContext;
   heightClass: string;
@@ -156,6 +171,8 @@ const EventRow = React.memo(function EventRow({
   index,
   active,
   open,
+  tabStop,
+  flash,
   defs,
   ctx,
   heightClass,
@@ -166,15 +183,23 @@ const EventRow = React.memo(function EventRow({
 }: EventRowProps) {
   const { time } = ctx;
   const clock = time.clock(row.ts_ms || row.ts, { seconds: true });
-  const source = row.source_name || row.source_id;
+  const source = row.source_name || ctx.sourceNames?.[row.source_id] || row.source_id;
+  const rowRef = React.useRef<HTMLTableRowElement>(null);
+  // A row's other controls (its rule link) leave the tab order: Right reaches them.
+  React.useLayoutEffect(() => {
+    rowRef.current?.querySelectorAll<HTMLElement>('a, button:not([data-event-open])').forEach((el) => {
+      el.tabIndex = -1;
+    });
+  });
   return (
     <TableRow
+      ref={rowRef}
       data-testid="event-row"
       data-row-index={index}
       data-active={active ? '' : undefined}
       data-open={open ? '' : undefined}
       aria-rowindex={index + 2}
-      data-state={open ? 'selected' : undefined}
+      aria-current={open ? 'true' : undefined}
       className={cn(
         heightClass,
         openable && 'cursor-pointer',
@@ -182,6 +207,9 @@ const EventRow = React.memo(function EventRow({
         // forced colours by the outline fallback.
         'has-[:focus-visible]:bg-accent/60 has-[:focus-visible]:shadow-[inset_2px_0_0_0_hsl(var(--ring))]',
         open && 'shadow-[inset_2px_0_0_0_hsl(var(--ring))]',
+        // Live's new rows: a short wash that fades (no flash under reduced motion).
+        'motion-safe:transition-colors motion-safe:duration-1000',
+        flash && 'motion-safe:bg-primary/10',
       )}
       onClick={(event) => {
         if (!openable) return;
@@ -202,7 +230,7 @@ const EventRow = React.memo(function EventRow({
                 aria-label={`Open event at ${clock} from ${source}`}
                 aria-haspopup="dialog"
                 title={`${time.eventTime(row.ts_ms || row.ts)}\n${time.other(row.ts_ms || row.ts)}`}
-                tabIndex={openable ? 0 : -1}
+                tabIndex={openable && tabStop ? 0 : -1}
                 onFocus={() => onActivate(index)}
                 className="rounded-sm font-mono text-xs tabular-nums text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -249,12 +277,14 @@ export function EventTable({
   ruleWindow,
   ruleOrigin,
   gap = null,
+  flashKeys = null,
   className,
   'data-testid': testId,
 }: EventTableProps) {
   const time = useTimeFormat();
   const density = useTableDensity();
   const sourceTypes = useSourceTypes();
+  const sourceNames = useSourceNames();
   const [ownActive, setOwnActive] = React.useState<number | null>(null);
   const active = activeProp !== undefined ? activeProp : ownActive;
   const setActive = React.useCallback(
@@ -272,11 +302,13 @@ export function EventTable({
     () => ({
       time,
       sourceTypes,
-      scaleMax: (row) => scaleMaxBySource?.[row.source_id] ?? 100,
+      sourceNames,
+      roleShown: columns.includes('role'),
+      scaleMax: (row) => scaleMaxBySource?.[row.source_id] ?? row.scale_max ?? 100,
       ruleWindow,
       ruleOrigin,
     }),
-    [time, sourceTypes, scaleMaxBySource, ruleWindow, ruleOrigin],
+    [time, sourceTypes, sourceNames, columns, scaleMaxBySource, ruleWindow, ruleOrigin],
   );
   const defs = React.useMemo(() => columns.map(eventColumn), [columns]);
   const minWidth = eventTableMinWidth(columns);
@@ -488,6 +520,15 @@ export function EventTable({
     } else if (key === 'k' || key === 'ArrowUp') {
       event.preventDefault();
       if (index > 0) focusRow(index - 1);
+    } else if (key === 'ArrowRight' || key === 'ArrowLeft') {
+      // Between the row's time and its other controls (the rule link), in reading order.
+      const controls = Array.from(tr.querySelectorAll<HTMLElement>('button, a'));
+      const at = controls.findIndex((el) => el === target || el.contains(target));
+      const next = controls[at + (key === 'ArrowRight' ? 1 : -1)];
+      if (at >= 0 && next) {
+        event.preventDefault();
+        next.focus();
+      }
     } else if ((key === 'o' || (key === 'Enter' && !target.closest('a'))) && onOpenEvent) {
       // Enter on another control in the row (a rule link) keeps that control's meaning.
       if (key === 'Enter' && target.tagName === 'BUTTON' && !target.hasAttribute('data-event-open')) return;
@@ -540,6 +581,8 @@ export function EventTable({
         index={entry.index}
         active={active === entry.index}
         open={openIndex === entry.index}
+        tabStop={tabStop === entry.index}
+        flash={Boolean(flashKeys?.has(liveRowKey(rows[entry.index])))}
         defs={defs}
         ctx={ctx}
         heightClass={rowHeight}
@@ -561,6 +604,12 @@ export function EventTable({
     : drawAll || rows.length <= FIRST_DRAW
       ? end
       : entryOfRow[FIRST_DRAW] ?? end;
+  // The one tab stop: the keyboard's row when it is drawn, else the first drawn row.
+  const drawnRows = entries.slice(start, drawEnd).filter((e): e is Extract<TableEntry, { kind: 'row' }> => e.kind === 'row');
+  const tabStop =
+    active !== null && active !== undefined && drawnRows.some((e) => e.index === active)
+      ? active
+      : (drawnRows[0]?.index ?? null);
   const topPad = windowed ? starts[start] ?? 0 : 0;
   const bottomPad = windowed ? (starts[entries.length] ?? 0) - (starts[drawEnd] ?? 0) : 0;
   const spacer = (height: number, key: string) =>
@@ -593,9 +642,10 @@ export function EventTable({
         style={{ minWidth }}
       >
         <colgroup>
-          {defs.map((def) => (
-            <col key={def.id} style={def.width ? { width: def.width } : { minWidth: MESSAGE_MIN_WIDTH }} />
-          ))}
+          {defs.map((def) => {
+            const width = eventColumnWidth(def.id, columns);
+            return <col key={def.id} style={width ? { width } : { minWidth: MESSAGE_MIN_WIDTH }} />;
+          })}
         </colgroup>
         <TableHeader>
           <TableRow className="hover:bg-transparent" aria-rowindex={1}>

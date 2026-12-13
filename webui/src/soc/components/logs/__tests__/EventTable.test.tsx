@@ -65,7 +65,7 @@ describe('EventTable', () => {
     });
     const cells = within(screen.getByTestId('event-row')).getAllByRole('cell').map((td) => td.textContent);
     expect(cells.slice(1, 4)).toEqual(['Event', '10.41.0.53:53', '4720']);
-    expect(eventTableMinWidth(DEFAULT_EVENT_COLUMNS)).toBe(104 + 132 + 96 + 152 + 112 + 220);
+    expect(eventTableMinWidth(DEFAULT_EVENT_COLUMNS)).toBe(104 + 132 + 112 + 152 + 112 + 220);
     expect(eventColumn('field:a.b').label).toBe('a.b');
     expect(roleTooltip(row('x', { feed_id: '' }))).toBe('This source has no feeds, so its records read as events.');
   });
@@ -192,5 +192,74 @@ describe('LogLevelBadge', () => {
     expect(levelTooltip(null)).toBeUndefined();
     render(<LogLevelBadge severity={95} />);
     expect(screen.getByText('Critical')).toBeInTheDocument();
+  });
+});
+
+describe('EventTable: review fixes (EVT review)', () => {
+  it('is one tab stop, and Right reaches the rule link of the row (R6)', () => {
+    show({ onOpenEvent: vi.fn() });
+    const opens = screen.getAllByRole('button', { name: /^Open event at / });
+    expect(opens.map((b) => b.tabIndex)).toEqual([0, -1]);
+    const rule = screen.getByRole('button', { name: /Port scan/ });
+    expect(rule.tabIndex).toBe(-1);
+    opens[1].focus();
+    fireEvent.keyDown(opens[1], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(rule);
+    fireEvent.keyDown(rule, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(opens[1]);
+  });
+
+  it('marks the open row without the selected wash (R4)', () => {
+    show({ onOpenEvent: vi.fn(), openIndex: 1 });
+    const open = screen.getAllByTestId('event-row')[1];
+    expect(open).not.toHaveAttribute('data-state');
+    expect(open).toHaveAttribute('aria-current', 'true');
+    expect(open.className).toContain('shadow-[inset_2px_0_0_0_hsl(var(--ring))]');
+  });
+
+  it("draws no rule for an event's module, but keeps an alert's rule (R7)", () => {
+    render(
+      <TooltipProvider>
+        <EventTable
+          rows={[
+            row('a', { rule: 'dns', rule_kind: 'module' }),
+            row('b', { rule: 'Port scan', rule_kind: 'name', role: 'alerts' }),
+            row('c', { rule: 'endpoint', rule_kind: 'module', role: 'alerts' }),
+          ]}
+          caption="Events"
+        />
+      </TooltipProvider>,
+    );
+    const rows = screen.getAllByTestId('event-row');
+    expect(rows[0]).not.toHaveTextContent('dns');
+    expect(rows[1]).toHaveTextContent('Port scan');
+    expect(rows[2]).toHaveTextContent('endpoint');
+  });
+
+  it('gives Level room for "Critical" and the bell, and one bell when Role shows (R11, RC-12)', () => {
+    expect(eventColumn('level').width).toBe(112);
+    expect(eventTableMinWidth(['time', 'source', 'role', 'level', 'rule', 'message'])).toBe(104 + 132 + 72 + 96 + 152 + 220);
+    render(
+      <TooltipProvider>
+        <EventTable rows={[row('b', { role: 'alerts', level: 'critical' })]} columns={['time', 'role', 'level', 'message']} caption="Events" />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByTestId('event-alert-glyph')).toBeNull();
+  });
+
+  it("reads a row's level on its own ceiling when the host names none (RC-04)", () => {
+    render(
+      <TooltipProvider>
+        <EventTable rows={[row('w', { level: undefined, severity: 12, scale_max: 15 })]} caption="Events" />
+      </TooltipProvider>,
+    );
+    expect(screen.getAllByTestId('event-row')[0]).toHaveTextContent('Critical');
+  });
+
+  it('flashes the rows Live just added (R13)', () => {
+    show({ flashKeys: new Set(['demo-elastic\u001f\u001fa']) });
+    const rows = screen.getAllByTestId('event-row');
+    expect(rows[0].className).toContain('motion-safe:bg-primary/10');
+    expect(rows[1].className).not.toContain('motion-safe:bg-primary/10');
   });
 });
