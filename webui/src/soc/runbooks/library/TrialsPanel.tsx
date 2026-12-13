@@ -22,7 +22,6 @@ import { Button } from '@/ui/button';
 import { formatDay } from '../shared/dates';
 import { isCaseFiguresHidden, runbookFailure } from '../shared/errors';
 import { explainTrialsPanelReading } from '../trial/explain-telemetry';
-import { TrialMeter } from '../trial/parts';
 import { END_SHORT_LABEL, READING_LABEL, READING_TONE, TRIAL_SCOPE_TEXT, money } from '../trial/text';
 
 /** The heading id the Agent effectiveness link lands on (`runbookPanel: 'trials'`). */
@@ -86,15 +85,23 @@ function ReadingCell({ t }: { t: RunbookTrialListItem }) {
   );
 }
 
+/** "31 of 100 paired" over a thin bar; the bar is a progressbar named for its runbook. */
 function ProgressCell({ t }: { t: RunbookTrialListItem }) {
+  const share = t.target_pairs > 0 ? Math.max(0, Math.min(1, t.paired / t.target_pairs)) : 0;
   return (
-    <TrialMeter
-      label={`Paired cases of ${t.title || t.runbook_id}`}
-      value={t.paired}
-      max={t.target_pairs}
-      tone={t.paired >= t.target_pairs ? 'success' : 'info'}
-      text={`${t.paired.toLocaleString()} of ${t.target_pairs.toLocaleString()} paired`}
-    />
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="text-sm tabular-nums text-foreground">{`${t.paired.toLocaleString()} of ${t.target_pairs.toLocaleString()} paired`}</span>
+      <span
+        role="progressbar"
+        aria-label={`Paired cases of ${t.title || t.runbook_id}`}
+        aria-valuemin={0}
+        aria-valuemax={t.target_pairs}
+        aria-valuenow={Math.min(t.paired, t.target_pairs)}
+        className="block h-1.5 w-full max-w-[10rem] overflow-hidden rounded-full bg-muted"
+      >
+        <span className={cn('block h-full rounded-full', share >= 1 ? 'bg-success' : 'bg-info')} style={{ width: `${(share * 100).toFixed(1)}%` }} />
+      </span>
+    </span>
   );
 }
 

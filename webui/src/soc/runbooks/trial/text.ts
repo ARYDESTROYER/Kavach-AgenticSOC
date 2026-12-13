@@ -22,6 +22,8 @@ import type {
 } from '@/lib/types-runbooks';
 import type { StatusTone } from '@/design-system';
 
+import { ENTITY_TYPE_LABEL } from '../shared/labels';
+
 /** What a trial is, word for word on the Trial view and in the Start trial dialog. */
 export const TRIAL_STATEMENT =
   "A trial runs this runbook's guidance in a separate investigation beside the normal one, on the same new cases. It never changes a case, a verdict or what Agentic SOC decides. The normal investigation is the AI as it runs today, with whatever runbook guided it (none, an earlier version or another runbook). It measures the AI investigation only; the steps people follow are measured after you publish. Figures describe the trial's sampled cases.";
@@ -314,9 +316,15 @@ export const SKIP_LABEL: Readonly<Record<string, string>> = {
   queue_full: 'Too many separate investigations were waiting',
 };
 
-/** A skip or exclusion reason in words; an unknown one stays as it came (plain text). */
+/** Why a disagreement is not classified yet (the funnel's last step). */
+export const UNCLASSIFIED_LABEL: Readonly<Record<string, string>> = {
+  waiting: 'Waiting for a classification',
+  unlabelled: 'Closed without one, so it can no longer be classified',
+};
+
+/** A skip, exclusion or unclassified reason in words; an unknown one stays as it came (plain text). */
 export function reasonLabel(reason: string): string {
-  return SKIP_LABEL[reason] ?? EXCLUSION_LABEL[reason as RunbookTrialExclusion] ?? reason;
+  return SKIP_LABEL[reason] ?? EXCLUSION_LABEL[reason as RunbookTrialExclusion] ?? UNCLASSIFIED_LABEL[reason] ?? reason;
 }
 
 /** The match tier a record was guided at (`3` rule, `2` technique, `1` other, `0` fallback). */
@@ -420,3 +428,15 @@ export const ACTION_SHORT: Readonly<Record<RunbookTrialAction, string>> = {
   escalate: 'Escalate',
   person: 'Leave for a person',
 };
+
+/** A record's entity kind in words ("IP address"); an unknown kind stays as it came. */
+export function entityWord(kind: string | null | undefined): string {
+  if (!kind || kind === 'not_recorded') return 'Not recorded';
+  return ENTITY_TYPE_LABEL[kind as keyof typeof ENTITY_TYPE_LABEL] ?? kind;
+}
+
+/** A severity in sentence case ("High"); missing reads "Not recorded". */
+export function severityWord(severity: string | null | undefined): string {
+  if (!severity || severity === 'not_recorded') return 'Not recorded';
+  return severity.charAt(0).toUpperCase() + severity.slice(1);
+}

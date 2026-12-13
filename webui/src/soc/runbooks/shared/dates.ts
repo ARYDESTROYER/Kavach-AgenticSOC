@@ -1,11 +1,13 @@
 /**
- * Dates on runbook surfaces (Round 14, SPEC §4.10.5, §4.10.12): "Oct 29, 2026", the review
+ * Dates on runbook surfaces (Round 14, SPEC §4.10.5, §4.10.12): "29 Oct 2026", the review
  * due words ("in 4 days", "Due today", "Overdue") and a short published stamp. Times are
  * shown in the viewer's display zone. Pure helpers with an injectable clock for tests.
  *
  * Review dates are compared by calendar day in the viewer's zone, so a review due at
  * 00:30 tomorrow reads "in 1 day" at 23:00 today, never "Due today".
  */
+
+import { currentViewerZone, formatDay as formatDayIn } from '@/lib/time';
 
 const DAY_MS = 86_400_000;
 
@@ -31,15 +33,15 @@ export function calendarDaysFrom(ms: number, now: number): number {
   return Math.round((startOfDay(ms) - startOfDay(now)) / DAY_MS);
 }
 
-/** "Oct 29, 2026"; the stored text when it is not a date; "" when absent. */
+/**
+ * "29 Oct 2026" in the viewer's time zone (Round 19: through `@/lib/time`, the one time module,
+ * so a runbook date reads like every other date in the Console); the stored text when it is
+ * not a date; "" when absent.
+ */
 export function formatDay(iso: string | null | undefined): string {
   const ms = parse(iso);
   if (ms === null) return iso ?? '';
-  try {
-    return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  } catch {
-    return iso ?? '';
-  }
+  return formatDayIn(ms, { zone: currentViewerZone() });
 }
 
 export type ReviewDue = 'overdue' | 'today' | 'soon' | 'later';

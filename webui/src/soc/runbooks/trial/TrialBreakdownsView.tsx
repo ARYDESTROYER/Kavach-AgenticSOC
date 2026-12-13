@@ -19,10 +19,11 @@ import { BAR_FILL } from '@/soc/components/BarList';
 import { Button } from '@/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
+import { LOOKUP_TOOL_LABEL } from '../shared/labels';
 import { TOOL_LABEL, explainBreakdownRow, explainLookupStep, explainStepUse } from './explain-telemetry';
 import type { TrialCaseFilters } from './TrialRecords';
 import { TrialFigure } from './parts';
-import { ANSWERS_RULE_TEXT, INCUMBENT_LABEL, TIER_LABEL, plural } from './text';
+import { ANSWERS_RULE_TEXT, INCUMBENT_LABEL, TIER_LABEL, entityWord, plural, severityWord } from './text';
 
 const PAGE = 25;
 
@@ -40,6 +41,9 @@ export function rowLabel(group: RunbookTrialBreakdownKey, row: RunbookTrialBreak
   if (row.key === 'not_recorded') return 'Not recorded';
   if (group === 'tier') return TIER_LABEL[row.key] ?? row.key;
   if (group === 'incumbent') return INCUMBENT_LABEL[row.key as keyof typeof INCUMBENT_LABEL] ?? row.key;
+  // A severity and an entity kind are fixed words; every other label stays as it came.
+  if (group === 'severity') return severityWord(row.key);
+  if (group === 'entity_kind') return entityWord(row.key);
   return row.label || row.key;
 }
 
@@ -163,7 +167,11 @@ function StepUse({ t, stepTitles }: { t: RunbookTrialTelemetry; stepTitles: Read
                 <TableCell density="compact" className="[overflow-wrap:anywhere]">
                   {row.title || stepTitles.get(row.step_id) || row.step_id}
                 </TableCell>
-                <TableCell density="compact">{row.investigator_tool ? TOOL_LABEL[row.investigator_tool] ?? row.investigator_tool : row.lookup_tool}</TableCell>
+                <TableCell density="compact">
+                  {row.investigator_tool
+                    ? TOOL_LABEL[row.investigator_tool] ?? row.investigator_tool
+                    : LOOKUP_TOOL_LABEL[row.lookup_tool as keyof typeof LOOKUP_TOOL_LABEL] ?? row.lookup_tool}
+                </TableCell>
                 <TableCell density="compact" className="text-right tabular-nums">
                   {row.used && row.investigator_tool ? (
                     <TrialFigure explanation={explainStepUse(row)}>{`Used on ${row.used.count.toLocaleString()} of ${row.used.of.toLocaleString()}`}</TrialFigure>

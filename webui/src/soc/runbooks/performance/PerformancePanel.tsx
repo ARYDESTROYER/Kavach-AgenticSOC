@@ -181,7 +181,8 @@ export function PerformanceView({ data, noneLive }: { data: RunbookPerformance; 
             />
             <KpiTile
               label="Nine in ten within"
-              value={r.p90_minutes == null ? 'Needs 10 runs' : `${minutes(r.p90_minutes)} min`}
+              value={r.p90_minutes == null ? 'Not yet' : `${minutes(r.p90_minutes)} min`}
+              sub={r.p90_minutes == null ? 'Needs 10 completed runs' : undefined}
               explain={(numeral) => <ExplainTrigger explanation={explainMedianToComplete(null, r.median_minutes, r.completed, r.p90_minutes, p)}>{numeral}</ExplainTrigger>}
             />
           </KpiStrip>
@@ -265,7 +266,10 @@ export function PerformanceView({ data, noneLive }: { data: RunbookPerformance; 
           <Figure explanation={explainCohorts(withRun.mttr_p50_minutes, withRun.cases, without.mttr_p50_minutes, without.cases, p)}>
             {withRun.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(withRun.mttr_p50_minutes)} min`}
           </Figure>
-          {` over ${withRun.cases.toLocaleString()} cases; without: ${without.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(without.mttr_p50_minutes)} min`} over ${without.cases.toLocaleString()}.`}
+          {` over ${withRun.cases.toLocaleString()} cases; `}
+          {without.cases === 0
+            ? 'every guided case people handled had a completed run.'
+            : `without: ${without.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(without.mttr_p50_minutes)} min`} over ${without.cases.toLocaleString()}.`}
         </p>
       </Panel>
     </div>

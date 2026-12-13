@@ -18,6 +18,8 @@ vi.mock('@/lib/api-runbooks', () => ({
   getRunbookMetrics: mocks.getRunbookMetrics,
   exportRunbookMarkdown: mocks.exportRunbookMarkdown,
   importRunbook: vi.fn(),
+  // Round 19: the Trials panel reads its own list (never settles here).
+  getRunbookTrials: () => new Promise(() => undefined),
 }));
 vi.mock('@/lib/download-blob', () => ({ downloadBlob: mocks.downloadBlob }));
 vi.mock('@/soc/components/Can', async (importOriginal) => {

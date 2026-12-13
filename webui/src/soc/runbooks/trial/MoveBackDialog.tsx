@@ -296,7 +296,6 @@ export function MoveBackDialog({
               maxLength={RUNBOOK_LIMITS.reason}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              onBlur={() => setTouched(true)}
               aria-invalid={touched && reasonMissing ? true : undefined}
               aria-describedby={[counterHintId(reasonId), touched && reasonMissing ? errorId : null].filter(Boolean).join(' ')}
               data-move-back-reason=""

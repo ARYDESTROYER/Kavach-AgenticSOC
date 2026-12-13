@@ -40,12 +40,13 @@ import {
   ACTION_LABEL,
   ACTION_SHORT,
   EXCLUSION_LABEL,
-  HIDDEN_RULE,
   HIDDEN_UNTIL_CLOSED,
   INCUMBENT_LABEL,
   TIER_LABEL,
+  entityWord,
   money,
   plural,
+  severityWord,
   verdictWord,
 } from './text';
 
@@ -139,11 +140,11 @@ export function filterChipLabel(key: keyof TrialCaseFilters, value: string, labe
     case 'day':
       return `Day: ${formatDay(value)}`;
     case 'severity':
-      return `Severity: ${value === 'not_recorded' ? 'Not recorded' : value}`;
+      return `Severity: ${severityWord(value)}`;
     case 'source_id':
       return `Source: ${value === 'not_recorded' ? 'Not recorded' : labels.get(value) ?? value}`;
     case 'entity_kind':
-      return `Entity kind: ${value === 'not_recorded' ? 'Not recorded' : value}`;
+      return `Entity kind: ${entityWord(value)}`;
     case 'tier':
       return `Match tier: ${TIER_LABEL[value] ?? value}`;
     case 'incumbent':
@@ -334,7 +335,10 @@ export function TrialRecords({
   // ---- filter choices (from the telemetry; plain text) ---------------------------------- //
   const sourceLabels = new Map((telemetry?.breakdowns.source ?? []).map((r) => [r.key, r.label] as const));
   const choices = (key: 'rule' | 'severity' | 'source' | 'entity_kind') =>
-    (telemetry?.breakdowns[key] ?? []).map((r) => ({ value: r.key, label: r.key === 'not_recorded' ? 'Not recorded' : r.label || r.key }));
+    (telemetry?.breakdowns[key] ?? []).map((r) => ({
+      value: r.key,
+      label: key === 'severity' ? severityWord(r.key) : key === 'entity_kind' ? entityWord(r.key) : r.key === 'not_recorded' ? 'Not recorded' : r.label || r.key,
+    }));
   const dayChoices = [...(telemetry?.days ?? [])].reverse().map((d) => ({ value: d.day, label: formatDay(d.day) }));
 
   const set = (key: keyof TrialCaseFilters, value: string | null) => {
@@ -357,7 +361,7 @@ export function TrialRecords({
       active: current != null,
       control: ({ placement }) => (
         <Select value={current != null ? String(current) : ANY} onValueChange={(v) => set(id, v)}>
-          <SelectTrigger aria-label={label} className={placement === 'bar' ? 'h-9 w-40' : 'h-9 w-full'}>
+          <SelectTrigger aria-label={label} className={placement === 'bar' ? 'h-9 w-44' : 'h-9 w-full'}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -408,7 +412,7 @@ export function TrialRecords({
       cell: (r) => <TrialCaseLink caseId={r.case_id} label={r.case_number} />,
       text: (r) => r.case_number || r.case_id,
     },
-    { id: 'day', header: 'Day', width: '7.5rem', kind: 'time', cell: (r) => dayText(r), text: dayText },
+    { id: 'day', header: 'Day', width: '7rem', kind: 'time', cell: (r) => dayText(r), text: dayText },
     {
       id: 'rule',
       header: 'Rule',
@@ -416,7 +420,7 @@ export function TrialRecords({
       cell: (r) => <span className="font-mono text-xs">{r.rule || 'No rule recorded'}</span>,
       text: (r) => r.rule,
     },
-    { id: 'tier', header: 'Match tier', width: '8rem', cell: (r) => tierText(r), text: tierText },
+    { id: 'tier', header: 'Match tier', width: '7.5rem', cell: (r) => tierText(r), text: tierText },
     {
       id: 'normal',
       header: 'Normal investigation',
@@ -434,7 +438,7 @@ export function TrialRecords({
       text: (r) =>
         r.excluded && r.exclusion_reason ? `Left out: ${EXCLUSION_LABEL[r.exclusion_reason]}` : armText(r.with_trial, r, 'trial'),
     },
-    { id: 'people', header: "People's classification", width: '9.5rem', wrap: true, cell: (r) => peopleText(r), text: peopleText },
+    { id: 'people', header: 'People', width: '8rem', wrap: true, cell: (r) => peopleText(r), text: peopleText },
     {
       id: 'review',
       header: 'Review',
@@ -463,7 +467,6 @@ export function TrialRecords({
       as="section"
       title="Sampled cases"
       count={state === 'loading' ? undefined : total}
-      caption={HIDDEN_RULE}
       padding="none"
       data-trial-records=""
       actions={

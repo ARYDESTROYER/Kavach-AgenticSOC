@@ -1101,7 +1101,7 @@ describe('a retired runbook (wrb-02)', () => {
     const current = within(lifecycle).getByText('Retired').closest('[aria-current]') as HTMLElement;
     expect(current).toHaveAttribute('aria-current', 'step');
     expect(within(current).getByText('read only')).toBeInTheDocument();
-    expect(within(strip).getByText('v1, retired by asha on Nov 1, 2026')).toBeInTheDocument();
+    expect(within(strip).getByText('v1, retired by asha on 1 Nov 2026')).toBeInTheDocument();
     expect(within(strip).getByText('2 open cases still run v1')).toBeInTheDocument();
     expect(screen.getByText('Retired runbooks are read only. Restore it to make it match new cases again.')).toBeInTheDocument();
     expect(document.querySelector('[data-runbook-editor="read-only"]')).not.toBeNull();
@@ -1134,7 +1134,7 @@ describe('a retired runbook (wrb-02)', () => {
     renderEditor();
     expect(await screen.findByRole('heading', { level: 1, name: 'Password spray response' })).toBeInTheDocument();
     expect(mocks.getRunbookVersion).toHaveBeenCalledWith('my-runbook', 1, expect.anything());
-    expect(screen.getByRole('region', { name: 'Governance' })).toHaveTextContent('v1, retired by asha on Nov 1, 2026');
+    expect(screen.getByRole('region', { name: 'Governance' })).toHaveTextContent('v1, retired by asha on 1 Nov 2026');
     expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
   });
 
@@ -1225,7 +1225,7 @@ describe('a retired runbook (wrb-02)', () => {
     // The page shows the retired version; the draft is named, not hidden.
     expect(strip).toHaveTextContent('v2 draft by asha, kept while the runbook is retired');
     const notes = within(strip).getByRole('region', { name: 'Review notes' });
-    expect(within(notes).getByText('Sent back by mira on Nov 2, 2026')).toBeInTheDocument();
+    expect(within(notes).getByText('Sent back by mira on 2 Nov 2026')).toBeInTheDocument();
     expect(within(notes).getByText('Fix the owner step.')).toBeInTheDocument();
     expect(shownSummary()).toBe('Many failed sign-ins.');
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
@@ -1283,7 +1283,7 @@ describe('History', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'History' }));
     const sheet = await screen.findByRole('dialog');
     const list = within(sheet).getByRole('list', { name: 'Review notes on v1' });
-    expect(list).toHaveTextContent('Sent back by mira on Oct 25, 2026: Name the asset owner first.');
+    expect(list).toHaveTextContent('Sent back by mira on 25 Oct 2026: Name the asset owner first.');
     // The comparison reads v3 and v2 only.
     await waitFor(() => expect(mocks.getRunbookVersion).toHaveBeenCalledWith('my-runbook', 3));
     expect(mocks.getRunbookVersion).not.toHaveBeenCalledWith('my-runbook', 1);
@@ -1310,10 +1310,10 @@ describe('History', () => {
     const sheet = screen.getByRole('dialog');
     const items = within(within(sheet).getByRole('list', { name: 'Review notes on v2' })).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
-      'Sent back by you on Nov 4, 2026: Add the host owner step before isolation.',
-      'Sent back by priya on Oct 30, 2026: Name the asset owner first.',
+      'Sent back by you on 4 Nov 2026: Add the host owner step before isolation.',
+      'Sent back by priya on 30 Oct 2026: Name the asset owner first.',
     ]);
-    expect(within(sheet).getByText('Published by you on Oct 21, 2026')).toBeInTheDocument();
+    expect(within(sheet).getByText('Published by you on 21 Oct 2026')).toBeInTheDocument();
     // The comparison names the writers the same way, once both versions are read.
     expect(await within(sheet).findByText('v2 written by you.')).toBeInTheDocument();
     expect(within(sheet).getByText('v1 written by you, published by priya.')).toBeInTheDocument();
@@ -1404,7 +1404,7 @@ describe('the reason a version was sent back (wrb-04)', () => {
     renderEditor();
     const strip = await screen.findByRole('region', { name: 'Governance' });
     const box = within(strip).getByRole('region', { name: 'Review notes' });
-    expect(within(box).getByText('Sent back by mira on Nov 4, 2026')).toBeInTheDocument();
+    expect(within(box).getByText('Sent back by mira on 4 Nov 2026')).toBeInTheDocument();
     expect(within(box).getByText('Add the host owner step before isolation.')).toBeInTheDocument();
     expect(within(box).queryByText('Name the asset owner first.')).toBeNull();
     const toggle = within(box).getByRole('button', { name: 'Show all 2 notes' });
@@ -1423,7 +1423,7 @@ describe('the reason a version was sent back (wrb-04)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'History' }));
     const sheet = await screen.findByRole('dialog');
     const list = within(sheet).getByRole('list', { name: 'Review notes on v2' });
-    expect(list).toHaveTextContent('Sent back by mira on Nov 4, 2026: Add the host owner step before isolation.');
+    expect(list).toHaveTextContent('Sent back by mira on 4 Nov 2026: Add the host owner step before isolation.');
     expect(within(sheet).queryByRole('list', { name: 'Review notes on v1' })).toBeNull();
   });
 

@@ -45,6 +45,10 @@ vi.mock('@/lib/api-runbooks', () => ({
   getRunbookTrialPreview: vi.fn(),
   startRunbookTrial: vi.fn(),
   stopRunbookTrial: vi.fn(),
+  // Round 19: telemetry and Performance (never settle here).
+  getRunbookTrialTelemetry: () => new Promise(() => undefined),
+  getRunbookPerformance: () => new Promise(() => undefined),
+  returnRunbookToTrial: vi.fn(),
 }));
 
 vi.mock('@/soc/components/Can', async (importOriginal) => {
@@ -112,7 +116,8 @@ describe('managing procedures in the runbook editor', () => {
     renderEditor({ runbookId: 'brute-force-password-spray' });
     expect(await screen.findByText(/Built-in runbooks are read only/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Duplicate to customise' })).toBeInTheDocument();
+    // Round 19: the header action, and the same action in the trial reason line under the strip.
+    expect(screen.getAllByRole('button', { name: 'Duplicate to customise' })).toHaveLength(2);
     fireEvent.click(screen.getByRole('radio', { name: 'Source' }));
     const source = screen.getByLabelText('Markdown') as HTMLTextAreaElement;
     expect(source).toHaveAttribute('readonly');

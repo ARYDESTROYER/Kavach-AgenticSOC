@@ -891,26 +891,23 @@ function RunbookLibraryView({
       id: 'name',
       header: 'Name',
       wrap: true,
-      minWidth: '14rem',
+      minWidth: '12rem',
+      // Round 19: the phases and steps sit under the name, so the run columns fit at 1440px.
       cell: (r) => (
         <span className="flex min-w-0 flex-col gap-0.5">
           <RunbookTitleLink r={r} />
           <span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]" data-runbook-line="">
             {nameLine(r)}
           </span>
+          <span className="text-xs tabular-nums text-muted-foreground" data-runbook-steps="">
+            {stepsText(r)}
+          </span>
         </span>
       ),
       text: (r) => r.title,
     },
-    { id: 'applies', header: 'Applies to', width: '24%', wrap: true, cell: (r) => <AppliesTo r={r} /> },
-    { id: 'state', header: 'State', width: '8rem', wrap: true, cell: (r) => <StateCell r={r} />, text: stateText },
-    {
-      id: 'steps',
-      header: 'Steps',
-      width: '9.5rem',
-      cell: (r) => <span className="whitespace-nowrap tabular-nums">{stepsText(r)}</span>,
-      text: stepsText,
-    },
+    { id: 'applies', header: 'Applies to', minWidth: '12rem', wrap: true, cell: (r) => <AppliesTo r={r} /> },
+    { id: 'state', header: 'State', width: '9rem', wrap: true, cell: (r) => <StateCell r={r} />, text: stateText },
     ...(showRuns
       ? [
           {
@@ -927,7 +924,7 @@ function RunbookLibraryView({
           {
             id: 'completed',
             header: 'Completed',
-            width: '6.5rem',
+            width: '7.5rem',
             align: 'right' as const,
             kind: 'number' as const,
             sortable: true,
@@ -943,7 +940,7 @@ function RunbookLibraryView({
           {
             id: 'median',
             header: 'Median to complete',
-            width: '8rem',
+            width: '10rem',
             align: 'right' as const,
             sortable: true,
             cell: (r: RunbookSummary) => {
@@ -965,7 +962,7 @@ function RunbookLibraryView({
           {
             id: 'actions',
             header: <span className="sr-only">Actions</span>,
-            width: '3.5rem',
+            width: '4.25rem',
             cell: (r: RunbookSummary) => <RowMenu r={r} onAction={onAction} canPublish={canPublish} canCases={canCases} />,
           },
         ]

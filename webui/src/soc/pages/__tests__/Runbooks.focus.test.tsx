@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-runbooks', () => ({
   listRunbookLibrary: mocks.listRunbookLibrary,
+  // Round 19: the Trials panel reads its own list (never settles here unless a test says so).
+  getRunbookTrials: () => new Promise(() => undefined),
   getRunbookMetrics: mocks.getRunbookMetrics,
   importRunbook: vi.fn(),
   exportRunbookMarkdown: vi.fn(),

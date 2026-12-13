@@ -1,11 +1,5 @@
 {
   "package": "TRIAL",
   "note": "Round 19 UIF ratchet: files the TRIAL package owns. TRIAL moves its dates to @/lib/time and deletes each entry at 0.",
-  "entries": [
-    {
-      "rule": "direct-date-format",
-      "file": "soc/runbooks/shared/dates.ts",
-      "max": 1
-    }
-  ]
+  "entries": []
 }

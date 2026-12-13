@@ -29,9 +29,11 @@ import {
   INCUMBENT_LABEL,
   TIER_LABEL,
   decimal,
+  entityWord,
   money,
   percent,
   secondsText,
+  severityWord,
   verdictWord,
 } from './text';
 
@@ -123,11 +125,21 @@ export function CaseInspector({ record, onOpenChange, costWithheld }: CaseInspec
   const lookups = record?.lookups ?? null;
   return (
     <SideSheet kind="inspector" open={open} onOpenChange={onOpenChange}>
-      <SideSheetContent className="overflow-y-auto" data-trial-inspector="">
+      <SideSheetContent
+        className="overflow-y-auto"
+        data-trial-inspector=""
+        // Land on the case's title, not on the first figure (whose hover line would open).
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-inspector-title]')?.focus();
+        }}
+      >
         {record ? (
           <div className="space-y-5 p-6">
             <div className="space-y-1 pr-8">
-              <SheetTitle>{`Case ${record.case_number || record.case_id}`}</SheetTitle>
+              <SheetTitle tabIndex={-1} className="focus-visible:outline-none" data-inspector-title="">
+                {`Case ${record.case_number || record.case_id}`}
+              </SheetTitle>
               <SheetDescription>
                 {record.rule ? `Rule ${record.rule}. ` : ''}
                 Sampled {formatDay(record.sampled_at)}.
@@ -182,9 +194,9 @@ export function CaseInspector({ record, onOpenChange, costWithheld }: CaseInspec
               <dl className="divide-y divide-border/50">
                 <Fact label="Day">{record.day ? formatDay(record.day) : formatDay(record.sampled_at)}</Fact>
                 <Fact label="Match tier">{record.tier != null ? TIER_LABEL[String(record.tier)] ?? String(record.tier) : 'Not recorded'}</Fact>
-                <Fact label="Severity">{record.severity || 'Not recorded'}</Fact>
+                <Fact label="Severity">{severityWord(record.severity)}</Fact>
                 <Fact label="Source">{record.source_label || record.source_id || 'Not recorded'}</Fact>
-                <Fact label="Entity kind">{record.entity_kind || 'Not recorded'}</Fact>
+                <Fact label="Entity kind">{entityWord(record.entity_kind)}</Fact>
                 <Fact label="Guidance the normal investigation had">{INCUMBENT_LABEL[record.incumbent_kind]}</Fact>
                 <Fact label="People">{peopleWords(record)}</Fact>
                 <Fact label="Lookups dry run">

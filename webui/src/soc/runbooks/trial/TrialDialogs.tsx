@@ -71,6 +71,8 @@ function returnTo(ref: React.RefObject<HTMLElement | null> | undefined) {
 export function previewVolumeText(p: RunbookTrialPreview): string {
   if (p.scoped) return TRIAL_SCOPE_TEXT;
   if (p.considered === 0) return `No case in the last ${plural(p.days, 'day')} to test against yet.`;
+  // Round 19: cases there were, but none this version would have guided.
+  if (p.matched === 0 && !p.at_least) return `None of the ${p.considered.toLocaleString()} cases of the last ${plural(p.days, 'day')} would have been in this trial.`;
   const perDay = p.per_day < 1 && p.per_day > 0 ? 'less than one' : `about ${Math.round(p.per_day).toLocaleString()}`;
   return `${p.at_least ? 'At least ' : ''}${p.matched.toLocaleString()} of the ${p.considered.toLocaleString()} cases of the last ${plural(p.days, 'day')} would have been in this trial, ${perDay} a day.`;
 }
@@ -115,9 +117,12 @@ export function TrialEstimates({ preview, target, minDays }: { preview: RunbookT
   const { perPaired, days, cost } = trialEstimates(preview, target, minDays);
   if (days == null) {
     return (
-      <p className="text-muted-foreground" data-trial-estimate="none">
-        {`No case in the last ${plural(preview.days, 'day')} to test against yet.`}
-      </p>
+      // The volume line already says there was no case to test against.
+      preview.considered === 0 ? null : (
+        <p className="text-muted-foreground" data-trial-estimate="none">
+          No duration can be estimated until new cases match this version.
+        </p>
+      )
     );
   }
   const perDay = preview.per_day > 0 && preview.per_day < 1 ? 'less than one' : decimal(preview.per_day);

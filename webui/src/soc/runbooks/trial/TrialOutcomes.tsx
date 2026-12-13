@@ -9,6 +9,8 @@
  * count where either arm's answer is (the server sends the hidden counts, said beside each
  * figure). Every figure explains itself; values render as text (#9).
  */
+import type * as React from 'react';
+
 import { Panel, PANEL_GAP } from '@/design-system';
 import { cn } from '@/lib/cn';
 import type {
@@ -249,7 +251,18 @@ export function binsOf(d: RunbookTrialDistribution): HistogramBin[] {
   }));
 }
 
-export function DistributionPanel({ d, hidden, people = false }: { d: RunbookTrialDistribution; hidden: number; people?: boolean }) {
+export function DistributionPanel({
+  d,
+  hidden,
+  people = false,
+  extra = null,
+}: {
+  d: RunbookTrialDistribution;
+  hidden: number;
+  people?: boolean;
+  /** One more line under the facts (the risk score check). */
+  extra?: React.ReactNode;
+}) {
   const bins = binsOf(d);
   const n = d.n_normal + (people ? 0 : d.n_trial);
   const facts = people ? (
@@ -299,6 +312,7 @@ export function DistributionPanel({ d, hidden, people = false }: { d: RunbookTri
         <div className="space-y-1">
           {facts}
           {missing > 0 ? <p className="text-xs text-muted-foreground">{`Not recorded on ${plural(missing, 'older case')}.`}</p> : null}
+          {extra}
         </div>
       }
     />
@@ -366,15 +380,22 @@ export function TrialOutcomes({ t, onShowCases }: { t: RunbookTrialTelemetry; on
       <Matrices t={t} onShowCases={onShowCases} />
       <div className={cn('grid min-w-0 items-start xl:grid-cols-2', PANEL_GAP)}>
         {t.distributions.map((d) => (
-          <DistributionPanel key={d.metric} d={d} hidden={hidden} />
+          <DistributionPanel
+            key={d.metric}
+            d={d}
+            hidden={hidden}
+            extra={
+              d.metric === 'risk_score' ? (
+                <p className="text-sm text-foreground" data-trial-risk-differs="">
+                  {'Risk scores differ on '}
+                  <TrialFigure explanation={explainRiskDiffers(t.risk_differs, t.matrix_n)}>{plural(t.risk_differs, 'case')}</TrialFigure>.
+                </p>
+              ) : null
+            }
+          />
         ))}
       </div>
       <Calibration t={t} />
-      <p className="text-sm text-foreground" data-trial-risk-differs="">
-        {'Risk scores differ on '}
-        <TrialFigure explanation={explainRiskDiffers(t.risk_differs, t.matrix_n)}>{plural(t.risk_differs, 'case')}</TrialFigure>
-        .
-      </p>
     </div>
   );
 }
