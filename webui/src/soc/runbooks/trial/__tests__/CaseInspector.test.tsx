@@ -52,6 +52,8 @@ describe('the case inspector', () => {
     expect(within(arms).getByRole('columnheader', { name: 'Trial' })).toBeTruthy();
     const verdict = arms.querySelector('[data-inspector-row="verdict"]') as HTMLElement;
     expect(words(verdict)).toContain('False positive');
+    const status = arms.querySelector('[data-inspector-row="status"]') as HTMLElement;
+    expect(within(status).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Closed', 'Finished']);
     const tools = arms.querySelector('[data-inspector-row="tools"]') as HTMLElement;
     expect(tools.textContent).not.toMatch(/es_query|enrich\b/);
     expect(arms.querySelector('[data-inspector-row="cost"]')).toBeTruthy();

@@ -102,6 +102,17 @@ export const EXCLUSION_LABEL: Readonly<Record<RunbookTrialExclusion, string>> = 
   demo_paused: 'Demo Mode paused real trials while it waited or ran',
 };
 
+/** How the separate investigation of one case ended (its stored status), in words. */
+export const SHADOW_STATUS_LABEL: Readonly<Record<string, string>> = {
+  pending: 'Still running',
+  ok: 'Finished',
+  identical: 'The same by construction',
+  failed: 'Failed',
+  timeout: 'Timed out',
+  budget: 'Stopped by the AI budget',
+  kill_switch: 'Stopped by the kill switch',
+};
+
 export const INCUMBENT_LABEL: Readonly<Record<RunbookTrialIncumbentKind, string>> = {
   none: 'No runbook',
   earlier_version: 'An earlier version of this runbook',

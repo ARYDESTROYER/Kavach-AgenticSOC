@@ -16,6 +16,7 @@ import type * as React from 'react';
 import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
 import type { RunbookTrialRecordArmView, RunbookTrialRecordView } from '@/lib/types-runbooks';
+import { CaseStatus } from '@/soc/components/badges';
 import { SheetDescription, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 
@@ -27,6 +28,7 @@ import {
   EXCLUSION_LABEL,
   HIDDEN_RECORD_TEXT,
   INCUMBENT_LABEL,
+  SHADOW_STATUS_LABEL,
   TIER_LABEL,
   decimal,
   entityWord,
@@ -64,6 +66,9 @@ interface ArmRow {
   value: (arm: RunbookTrialRecordArmView, armLabel: string) => React.ReactNode;
 }
 
+/** The trial column's arm label, as the rows receive it. */
+const TRIAL_ARM = 'The trial';
+
 const num = (v: number | null | undefined) => (v == null ? 'Not recorded' : v.toLocaleString());
 
 function armRows(costWithheld: boolean): ArmRow[] {
@@ -82,7 +87,13 @@ function armRows(costWithheld: boolean): ArmRow[] {
         );
       },
     },
-    { key: 'status', label: 'Status', value: (a) => a.status ?? 'Not recorded' },
+    {
+      key: 'status',
+      label: 'Status',
+      // The normal investigation's case status, and how the separate investigation ended.
+      value: (a, armLabel) =>
+        !a.status ? 'Not recorded' : armLabel === TRIAL_ARM ? SHADOW_STATUS_LABEL[a.status] ?? a.status : <CaseStatus status={a.status} size="md" />,
+    },
     { key: 'confidence', label: 'Confidence', value: (a) => (a.confidence == null ? 'Not recorded' : percent(a.confidence)) },
     { key: 'risk', label: 'Risk score', value: (a) => (a.risk_score == null ? 'Not recorded' : decimal(a.risk_score)) },
     { key: 'time', label: 'Time', value: (a) => secondsText(a.seconds) },
@@ -181,7 +192,7 @@ export function CaseInspector({ record, onOpenChange, costWithheld }: CaseInspec
                         <td className="py-1.5 text-foreground [overflow-wrap:anywhere]">
                           {record.excluded && row.key === 'verdict'
                             ? `Left out: ${record.exclusion_reason ? EXCLUSION_LABEL[record.exclusion_reason] : 'not compared'}`
-                            : row.value(record.with_trial, 'The trial')}
+                            : row.value(record.with_trial, TRIAL_ARM)}
                         </td>
                       </tr>
                     ))}

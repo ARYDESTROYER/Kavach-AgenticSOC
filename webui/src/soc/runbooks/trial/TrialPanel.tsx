@@ -302,18 +302,22 @@ export function TrialPanel({
             {RATE_FROM_TEXT}
           </p>
           <div className={cn('grid min-w-0 items-start xl:grid-cols-2', PANEL_GAP)}>
-            <TrialDisagreements view={view} />
+            <TrialDisagreements
+              view={view}
+              extra={
+                vd && shown != null ? (
+                  <p className="text-sm text-muted-foreground" data-trial-same-verdict-different-decision="">
+                    {'Same verdict, different decision on '}
+                    <TrialFigure explanation={explainVerdictDecision('same_verdict_different_decision', vd.same_verdict_different_decision, telemetry.telemetry?.verdict_decision_hidden ?? 0)}>
+                      {vd.same_verdict_different_decision.toLocaleString()}
+                    </TrialFigure>
+                    {` of the ${plural(shown, 'case')} that can be shown.`}
+                  </p>
+                ) : null
+              }
+            />
             <TrialPeople view={view} />
           </div>
-          {vd && shown != null ? (
-            <p className="-mt-2 text-sm text-muted-foreground" data-trial-same-verdict-different-decision="">
-              {'Same verdict, different decision on '}
-              <TrialFigure explanation={explainVerdictDecision('same_verdict_different_decision', vd.same_verdict_different_decision, telemetry.telemetry?.verdict_decision_hidden ?? 0)}>
-                {vd.same_verdict_different_decision.toLocaleString()}
-              </TrialFigure>
-              {` of the ${plural(shown, 'case')} that can be shown.`}
-            </p>
-          ) : null}
           <div className={cn('grid min-w-0 items-start xl:grid-cols-2', PANEL_GAP)}>
             <TrialIncumbents view={view} titles={titles} />
             <TrialRules rows={view.per_rule ?? []} />
