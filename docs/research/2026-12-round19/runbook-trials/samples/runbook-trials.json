@@ -1,0 +1,30 @@
+{
+  "trials": [
+    {
+      "runbook_id": "scanner-triage-tuned",
+      "title": "Scanner triage with the approved scanner list",
+      "origin": "operator",
+      "trial_id": "trial-f9a956432b7d",
+      "version": 1,
+      "trial_origin": "start",
+      "phase": "collecting",
+      "started_at": "2026-11-25T03:19:05.217000Z",
+      "started_by": "asha.iyer",
+      "ended_at": null,
+      "ended_by": null,
+      "end_reason": null,
+      "reading": "not_enough_evidence",
+      "paired": 31,
+      "reading_at": "2026-12-13T03:19:05.217000Z",
+      "target_pairs": 100,
+      "min_days": 14,
+      "days_running": 18,
+      "spend_usd": 0.0,
+      "live_version": null
+    }
+  ],
+  "running": 1,
+  "max_active_trials": 5,
+  "cost_withheld": false,
+  "generated_at": "2026-12-13T03:19:13.519731+00:00"
+}

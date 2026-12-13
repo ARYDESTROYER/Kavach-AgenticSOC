@@ -1,0 +1,65 @@
+{
+  "version": 3,
+  "considered": 77,
+  "matched": 0,
+  "days": 30,
+  "per_day": 0.0,
+  "at_least": false,
+  "eligibility": {
+    "eligible": true,
+    "reason": null,
+    "message": ""
+  },
+  "settings": {
+    "target_pairs": 100,
+    "min_days": 14,
+    "max_days": 90,
+    "sample_rate": null,
+    "max_cases_per_day": 20,
+    "lookup_dry_run": true,
+    "disagreement_review": true
+  },
+  "max_shadow_runs_per_day": 100,
+  "daily_spend_usd": 1.0,
+  "budget_headroom": 0.8,
+  "headroom_daily": true,
+  "headroom_monthly": false,
+  "active_trials": 1,
+  "max_active_trials": 5,
+  "trials_enabled": true,
+  "scoped": false,
+  "estimated_paired_per_day": 0.0,
+  "estimated_days": null,
+  "median_case_cost_usd": null,
+  "estimated_cost_usd": null,
+  "live_version": 2,
+  "open_runs_on_live": 0,
+  "meanwhile_options": [
+    {
+      "meanwhile": "previous",
+      "available": true,
+      "version": 1,
+      "published_at": "2026-11-03T03:19:05.217000Z",
+      "published_by": "meera.pillai",
+      "over_guidance_budget": false,
+      "invalid": false,
+      "same_as_live": false,
+      "builtin_matches_again": null,
+      "builtin_title": "",
+      "message": "It becomes live again."
+    },
+    {
+      "meanwhile": "none",
+      "available": true,
+      "version": null,
+      "published_at": null,
+      "published_by": null,
+      "over_guidance_budget": false,
+      "invalid": false,
+      "same_as_live": false,
+      "builtin_matches_again": null,
+      "builtin_title": "",
+      "message": "Another runbook, the fallback, or no runbook applies, as for any case this runbook does not match."
+    }
+  ]
+}
