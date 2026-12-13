@@ -222,7 +222,7 @@ Audit inspector, to the row last shown) prevents the default in its own `onClose
 
 **One event viewer (Round 19).** An event opens in `EventSheet`
 (`soc/components/logs/EventSheet.tsx`, an inspector at `record` width) wherever it is listed:
-Logs, a source's Browse, a case's Evidence and a chat answer's matching events. No page keeps
+Logs, a source's Events tab, a case's Evidence and a chat answer's matching events. No page keeps
 its own event sheet or JSON dialog; a host passes what it already holds (`initial`) or a
 reference the sheet reads again. **Keep the current record, dimmed.** When Previous or Next
 (or `[` and `]`) asks for another record, the sheet keeps the one on screen, dimmed and marked
@@ -465,7 +465,7 @@ page.
   title is spliced into a sentence.
 
 **Event tables (Round 19).** `EventTable` (`soc/components/logs/EventTable.tsx`) is the one
-table of raw events (Logs, a source's Browse, a case's Evidence), on `DataTable`'s grammar
+table of raw events (Logs, a source's Events tab, a case's Evidence), on `DataTable`'s grammar
 with fixed row heights (38px, 30px compact), so loading, dimming or a swap never moves a
 row; above 400 rows only the rows in view (and 20 either side) are drawn. It is **one tab
 stop** (a roving tab index): only the keyboard's row (the first drawn row until one is

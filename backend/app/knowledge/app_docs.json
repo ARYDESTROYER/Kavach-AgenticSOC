@@ -3374,7 +3374,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "the-event-sheet",
    "heading": "The event sheet",
-   "text": "The **Rule** of an event is its detection rule. An ordinary event whose source names no\nrule shows the module that logged it as **Module** instead, and the table leaves its Rule\ncell empty, so a routine DNS or web event never reads as a rule.\n\nThe same sheet opens from a source's **Browse logs**, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
+   "text": "The **Rule** of an event is its detection rule. An ordinary event whose source names no\nrule shows the module that logged it as **Module** instead, and the table leaves its Rule\ncell empty, so a routine DNS or web event never reads as a rule.\n\nThe same sheet opens from a source's **Events** tab, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
    "console": []
   },
   {
@@ -3382,7 +3382,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "surrounding-events",
    "heading": "Surrounding events",
-   "text": "**Surrounding events** shows the events just before and after this one, with the event\nmarked **This event**. **Around** picks the **Same source**, **Same host** or **Same\nuser**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100\neach side). An event with no host or user says so and shows the source's events instead.\n**Back to the event** returns. Selecting one of the surrounding events opens it: on Logs\nit becomes the open row; in a case's Evidence, a source's Browse or a chat answer it\nopens in the same sheet, with **Back to the first event**.",
+   "text": "**Surrounding events** shows the events just before and after this one, with the event\nmarked **This event**. **Around** picks the **Same source**, **Same host** or **Same\nuser**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100\neach side). An event with no host or user says so and shows the source's events instead.\n**Back to the event** returns. Selecting one of the surrounding events opens it: on Logs\nit becomes the open row; in a case's Evidence, a source's Events tab or a chat answer it\nopens in the same sheet, with **Back to the first event**.",
    "console": []
   },
   {
@@ -3430,7 +3430,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "browse-one-source",
    "heading": "Browse one source",
-   "text": "From **Platform → Sources**, choose **Browse logs** on a source: a sheet with its newest\nevents of the last 24 hours (50 rows) in the same event table. Select a row to read the\nevent in place of the list, and **Back to recent events** to return. **Open in Logs**\nopens the explorer on that source. A source that is turned off can still be browsed: the\nsheet says that nothing new arrives from it and shows the events it still holds. An empty\nresult can mean a quiet source, a mapping mismatch or a source that has not received data;\ncheck source health before concluding that the pipeline is broken.\n\nA case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the\nlast 7 days with every event that holds the value in any role (`@ip:\"203.0.113.9\"`).",
+   "text": "From **Platform → Sources**, open a source and choose its **Events** tab: its newest 25\nevents of the last 24 hours in the same event table, with how many events it holds in that\ntime. Select a row to open the event sheet. **Open in Logs**, on the tab or in the source's\nrow menu on the Sources list, opens the explorer on that source. A source that is turned off\nstill shows its events: the tab says that nothing new arrives from it and shows the events\nit still holds. An empty result can mean a quiet source, a mapping mismatch or a source that\nhas not received data; check source health before concluding that the pipeline is broken.\n\nA case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the\nlast 7 days with every event that holds the value in any role (`@ip:\"203.0.113.9\"`).",
    "console": [
     "page:sources"
    ]

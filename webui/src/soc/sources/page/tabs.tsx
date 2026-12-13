@@ -3,8 +3,8 @@
  * tabs. Feeds: one card per feed with its cursor, lag and the last test's lines, "Preview
  * next poll" (C16 for that feed, the query with Copy), and for an un-fed source one card
  * with "Split into feeds". Fields: what the checks run in this page session saw (values are
- * never stored). Events: the newest 25 events of the last 24 hours, each opening the event
- * sheet. History: configuration changes, tests and key checks, then the polls, newest
+ * never stored). Events: the newest 25 events of the last 24 hours in the one event table,
+ * each opening the event sheet. History: configuration changes, tests and key checks, then the polls, newest
  * first. Every name and value is plain text (#9).
  */
 import * as React from 'react';
@@ -12,15 +12,21 @@ import { ArrowUpRight, Eye, Split } from 'lucide-react';
 
 import { listAuditPage } from '@/lib/api-audit';
 import type { LogEventRef } from '@/lib/api-log-event';
+import { isDroppedLogsError, searchLogs } from '@/lib/api-logs';
 import { runSourceTestGroup } from '@/lib/api-sources';
-import { api } from '@/lib/api';
-import type { SourceHealthRow, SourceInstance, SourceLogRow } from '@/lib/types';
+import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/errorMessage';
+import { conditionText } from '@/lib/query-text';
+import type { SourceHealthRow, SourceInstance } from '@/lib/types';
 import type { AuditRecord } from '@/lib/types-audit';
+import type { LogExploreResult } from '@/lib/types-logs';
 import type { SourceInsights, SourceTestCheck, SourceTestReport } from '@/lib/types-sources';
+import { LoadingState } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { Panel } from '@/design-system/panel';
 import { useTimeFormat } from '@/soc/appearance';
-import { SeverityWord } from '@/soc/components/SeverityWord';
+import { EventTable } from '@/soc/components/logs/EventTable';
+import type { EventColumnId } from '@/soc/components/logs/event-columns';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 
@@ -220,24 +226,67 @@ export function FieldsTab({ session, canManage }: { session: TestSession; canMan
 
 /* ----------------------------------------------------------------- Events --- */
 
-export function EventsTab({ source, health, onOpenLogs }: { source: SourceInstance; health?: SourceHealthRow; onOpenLogs: () => void }) {
-  const t = useTimeFormat();
-  const [rows, setRows] = React.useState<SourceLogRow[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+/** How many events the Events tab reads (the newest of the last 24 hours). */
+export const SOURCE_EVENTS_ROWS = 25;
+const SOURCE_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'level', 'rule', 'message'];
+
+type EventsRead =
+  | { state: 'loading'; previous: LogExploreResult | null }
+  | { state: 'ready'; result: LogExploreResult }
+  | { state: 'error'; message: string };
+
+/**
+ * The newest events of the last 24 hours, read through the Logs explorer's search with
+ * `@source:"<id>"` (so a turned-off source is still read, a push source reads its ring, and
+ * the read is audited as `logs.searched`) and drawn by the one `EventTable`, so an event reads
+ * here as it does in Logs (a module that logged an event is never shown as its rule).
+ */
+export function EventsTab({
+  source,
+  health,
+  onOpenLogs,
+  search = searchLogs,
+}: {
+  source: SourceInstance;
+  health?: SourceHealthRow;
+  onOpenLogs: () => void;
+  /** Injectable for tests. */
+  search?: typeof searchLogs;
+}) {
+  const name = source.display_name || source.id;
+  const query = conditionText('@source', source.id) ?? '';
+  const [read, setRead] = React.useState<EventsRead>({ state: 'loading', previous: null });
+  const [reload, setReload] = React.useState(0);
   const [open, setOpen] = React.useState<LogEventRef | null>(null);
-  const load = React.useCallback(async () => {
-    setError(null);
-    try {
-      const res = await api.sourceLogs(source.id, { limit: 25, from: 'now-24h' });
-      setRows(res.logs);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load events.');
-    }
-  }, [source.id]);
   React.useEffect(() => {
-    void load();
-  }, [load]);
-  const scale = typeof source.severity_scale_max === 'number' ? source.severity_scale_max : 100;
+    const controller = new AbortController();
+    setRead((prev) => ({ state: 'loading', previous: prev.state === 'ready' ? prev.result : null }));
+    const now = Date.now();
+    search(
+      {
+        q: query,
+        from: new Date(now - 86_400_000).toISOString(),
+        to: new Date(now).toISOString(),
+        now_ms: now,
+        lane: 'browse',
+        sort: 'desc',
+        size: SOURCE_EVENTS_ROWS,
+      },
+      controller.signal,
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) setRead({ state: 'ready', result });
+      })
+      .catch((error: unknown) => {
+        if (isDroppedLogsError(error, controller.signal)) return;
+        setRead({ state: 'error', message: errorMessage(error, 'The events could not be loaded.') });
+      });
+    return () => controller.abort();
+  }, [query, reload, search]);
+  const result = read.state === 'ready' ? read.result : read.state === 'loading' ? read.previous : null;
+  const rows = result?.rows ?? [];
+  const status = result?.sources?.find((s) => s.source_id === source.id);
+  const scale = status?.scale_max ?? (typeof source.severity_scale_max === 'number' ? source.severity_scale_max : 100);
   return (
     <Panel
       title="Newest events, last 24 hours"
@@ -250,62 +299,49 @@ export function EventsTab({ source, health, onOpenLogs }: { source: SourceInstan
         ) : null
       }
       padding="none"
+      data-testid="source-events"
     >
-      {error ? (
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-          <span>Could not load events. Try again.</span>
-          <Button type="button" size="sm" variant="outline" onClick={() => void load()}>
+      {source.enabled === false ? (
+        <p className="px-4 pt-3 text-sm text-muted-foreground" data-testid="source-events-off">
+          This source is turned off, so nothing new arrives from it. These are the events it still holds.
+        </p>
+      ) : null}
+      {status?.total ? (
+        <p className="px-4 pt-3 text-xs tabular-nums text-muted-foreground" data-testid="source-events-count">
+          {`${rows.length.toLocaleString('en-US')} of ${status.total.relation === 'gte' ? 'at least ' : ''}${(status.total.count ?? 0).toLocaleString('en-US')} events`}
+          {status.mode === 'ring' ? ', held in memory' : ''}
+        </p>
+      ) : null}
+      {status && (status.error || status.ok === false) ? (
+        <p className="px-4 pt-3 text-sm text-muted-foreground" role="status">
+          {status.error === 'timeout' ? 'The source did not answer in time.' : 'The source could not be read.'}
+        </p>
+      ) : null}
+      {read.state === 'error' ? (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+          <p role="alert" className="text-critical-text">
+            {read.message}
+          </p>
+          <Button type="button" size="sm" variant="outline" onClick={() => setReload((n) => n + 1)}>
             Try again
           </Button>
         </div>
-      ) : rows == null ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">Loading events</p>
-      ) : rows.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">No events in the last 24 hours.</p>
-      ) : (
-        <div className="relative max-w-full overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">The newest events of this source</caption>
-            <thead className="border-b border-border text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  {t.header('Time')}
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  Severity
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  Rule
-                </th>
-                <th scope="col" className="px-2 py-2 font-medium">
-                  Message
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-b border-border/60 last:border-b-0 hover:bg-muted/40">
-                  <td className="whitespace-nowrap px-4 py-1.5 align-top">
-                    <button
-                      type="button"
-                      className="rounded-sm font-mono text-xs text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => setOpen({ source_id: source.id, id: row.id, index: row.index ?? null })}
-                      aria-label={`View event ${t.eventTime(row.ts)}`}
-                    >
-                      {t.clock(row.ts, { seconds: true })}
-                    </button>
-                  </td>
-                  <td className="px-2 py-1.5 align-top">
-                    <SeverityWord severity={row.severity} scaleMax={scale} />
-                  </td>
-                  <td className="max-w-[14rem] truncate px-2 py-1.5 align-top text-xs text-foreground">{row.rule ?? ''}</td>
-                  <td className="max-w-[28rem] truncate px-2 py-1.5 align-top text-xs text-muted-foreground">{row.message}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      ) : null}
+      {read.state === 'loading' && !result ? <LoadingState label="Loading the events" layout="table" shape="rows" shapeRows={6} /> : null}
+      {result ? (
+        <div className={cn('p-3', read.state === 'loading' && 'opacity-60')} aria-busy={read.state === 'loading'}>
+          <EventTable
+            rows={rows}
+            columns={SOURCE_EVENT_COLUMNS}
+            caption={`The newest events of ${name}`}
+            scaleMaxBySource={{ [source.id]: scale }}
+            emptyText="No events in the last 24 hours."
+            ruleOrigin={name}
+            onOpenEvent={(row) => setOpen({ source_id: row.source_id, id: row.id, index: row.index ?? null })}
+            data-testid="source-events-table"
+          />
         </div>
-      )}
+      ) : null}
       <SourceEventSheet eventRef={open} onOpenChange={(o) => !o && setOpen(null)} />
     </Panel>
   );

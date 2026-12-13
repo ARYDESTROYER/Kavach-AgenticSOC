@@ -1,5 +1,5 @@
 /**
- * Round 19 (EVT SPEC 5.7, events.md 2.4): the ONE event table. Logs, a source's Browse and
+ * Round 19 (EVT SPEC 5.7, events.md 2.4): the ONE event table. Logs, a source's Events tab and
  * a case's Evidence draw their rows here, so an event reads the same everywhere: the time
  * in the viewer's zone (the zone in the header), the source with its mark, the level in
  * the one row severity grammar with a bell for an alert, the rule, the host and the

@@ -167,7 +167,7 @@ The **Rule** of an event is its detection rule. An ordinary event whose source n
 rule shows the module that logged it as **Module** instead, and the table leaves its Rule
 cell empty, so a routine DNS or web event never reads as a rule.
 
-The same sheet opens from a source's **Browse logs**, a case's **Evidence** and a chat
+The same sheet opens from a source's **Events** tab, a case's **Evidence** and a chat
 answer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on
 the event's source around the event's time.
 
@@ -178,7 +178,7 @@ marked **This event**. **Around** picks the **Same source**, **Same host** or **
 user**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100
 each side). An event with no host or user says so and shows the source's events instead.
 **Back to the event** returns. Selecting one of the surrounding events opens it: on Logs
-it becomes the open row; in a case's Evidence, a source's Browse or a chat answer it
+it becomes the open row; in a case's Evidence, a source's Events tab or a chat answer it
 opens in the same sheet, with **Back to the first event**.
 
 ## Live
@@ -259,13 +259,13 @@ asks chat about it.
 
 ## Browse one source
 
-From **Platform → Sources**, choose **Browse logs** on a source: a sheet with its newest
-events of the last 24 hours (50 rows) in the same event table. Select a row to read the
-event in place of the list, and **Back to recent events** to return. **Open in Logs**
-opens the explorer on that source. A source that is turned off can still be browsed: the
-sheet says that nothing new arrives from it and shows the events it still holds. An empty
-result can mean a quiet source, a mapping mismatch or a source that has not received data;
-check source health before concluding that the pipeline is broken.
+From **Platform → Sources**, open a source and choose its **Events** tab: its newest 25
+events of the last 24 hours in the same event table, with how many events it holds in that
+time. Select a row to open the event sheet. **Open in Logs**, on the tab or in the source's
+row menu on the Sources list, opens the explorer on that source. A source that is turned off
+still shows its events: the tab says that nothing new arrives from it and shows the events
+it still holds. An empty result can mean a quiet source, a mapping mismatch or a source that
+has not received data; check source health before concluding that the pipeline is broken.
 
 A case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the
 last 7 days with every event that holds the value in any role (`@ip:"203.0.113.9"`).
