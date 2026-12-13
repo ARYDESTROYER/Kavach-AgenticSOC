@@ -983,25 +983,28 @@ async def test_connector(
         return await _answer(ConnectionTest(ok=False, message=sentence, detail={"data_view": pattern, "error_kind": kind}),
                              source_id=getattr(saved, "id", None), target_id=target_id, name=name,
                              source_type=source_type.value, endpoint=conn.endpoint, draft=True, cfg_hash=cfg_hash)
-    resolved_config = dict(non_secret)
+    # The client is built from the connection resolved above, never resolved again: a
+    # second pass over a draft that kept the saved source's id would read the saved key
+    # from the secret tier and bind it to the draft's address (SEC-2, S17, #1).
+    connector_id = body.source_id or f"test-{source_type.value}"
     if conn.kind == "own":
-        for key in ("es_url", "es_api_key", "es_verify_certs", "es_ca_cert"):
-            if key in conn.overrides and conn.overrides[key] is not None:
-                resolved_config[key] = conn.overrides[key]
-            elif key in ("es_ca_cert",):
-                resolved_config.pop(key, None)
+        from ..engine import source_test as source_test_engine
+
+        try:
+            es_client = source_test_engine.CLIENT_FACTORY(state.secrets.model_copy(update=conn.overrides))
+        except Exception as exc:  # noqa: BLE001
+            from ..audit.changes import redact_text
+            from ..connectors.base import ConnectionTest
+
+            reason, _removed = redact_text(str(exc))
+            return await _answer(
+                ConnectionTest(ok=False, message=f"The connection settings cannot be used: {reason[:200]}.",
+                               detail={"data_view": pattern, "error_kind": "settings_unusable"}),
+                source_id=getattr(saved, "id", None), target_id=target_id, name=name,
+                source_type=source_type.value, endpoint=conn.endpoint, draft=True, cfg_hash=cfg_hash)
+        owned = True
     else:
-        for key in ("es_url", "es_verify_certs", "es_ca_cert"):
-            resolved_config.pop(key, None)
-    draft = SourceInstance(
-        id=(body.source_id or f"test-{source_type.value}"),
-        source_type=source_type,
-        display_name=name,
-        enabled=True,
-        ingest_mode=IngestMode.PULL,
-        config=resolved_config,
-    )
-    es_client, owned = state.es_client_for_source(draft)
+        es_client, owned = state.es, False
     try:
         from ..connectors.elastic import ElasticConnector
         from ..connectors.opensearch import OpenSearchConnector
@@ -1018,7 +1021,7 @@ async def test_connector(
                 detail=f"Draft connection testing is not implemented for {source_type.value}",
             )
         connector = connector_cls(
-            es_client, config=non_secret, connector_id=draft.id
+            es_client, config=non_secret, connector_id=connector_id
         )
         result = await connector.test_connection(state.prefs)
     finally:
