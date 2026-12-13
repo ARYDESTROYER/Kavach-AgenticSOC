@@ -141,6 +141,33 @@ def _demo_investigation_pace_off(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 0)
 
 
+#: The chat starter build's bounds while a test reads what the cards say (see
+#: ``_steady_starter_budgets``). Far above any build on test data, and still a bound: a
+#: family that never answers fails the test in seconds, not minutes.
+STEADY_STARTER_BUDGET_S = 30.0
+
+
+@pytest.fixture(autouse=True)
+def _steady_starter_budgets(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
+    """Autouse: the chat starter build's wall-clock bounds are raised for the suite.
+
+    The starter build bounds each family and the whole build by the event loop's clock
+    (``FAMILY_TIMEOUT_S`` 0.8 s, ``BUILD_TIMEOUT_S`` 1.5 s) and leaves out a family still
+    running when they pass (SPEC-chat §3.13): its card is then simply absent. A test that
+    reads what a card SAYS must not depend on how busy the machine is: a pause of the loop
+    (a full garbage collection late in a long run, a loaded machine) once skipped the "my
+    cases" family and failed a test that read its wording. So the bounds are raised here
+    (``STEADY_STARTER_BUDGET_S``) and a test of the bounds themselves opts out with
+    ``@pytest.mark.real_starter_budgets``; a test that sets its own bound still wins, as
+    its ``monkeypatch`` runs after this one."""
+    if request.node.get_closest_marker("real_starter_budgets") is not None:
+        return
+    from app.engine import chat_starters
+
+    monkeypatch.setattr(chat_starters, "FAMILY_TIMEOUT_S", STEADY_STARTER_BUDGET_S)
+    monkeypatch.setattr(chat_starters, "BUILD_TIMEOUT_S", STEADY_STARTER_BUDGET_S)
+
+
 @pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
@@ -161,6 +188,11 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "allow_network: opt this test out of the autouse offline network guard "
         "(it may make real outbound connections).",
+    )
+    config.addinivalue_line(
+        "markers",
+        "real_starter_budgets: keep the chat starter build's real wall-clock bounds "
+        "(FAMILY_TIMEOUT_S, BUILD_TIMEOUT_S) for a test of the bounds themselves.",
     )
 
 
