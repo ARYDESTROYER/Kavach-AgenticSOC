@@ -1196,7 +1196,7 @@ path updates; the Help Center page; the measurement script and `MEASURE.md`; Vit
 chart drag, chart keyboard and the Role and Source splits; entity band; autocomplete; Live with its gap row;
 keyboard shortcuts and the `?` list; the phone list layout.
 
-Screenshots under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/EVT/` (Logs idle at 1440 with Message
+Screenshots under the session scratchpad's `round19/shots/EVT/` (Logs idle at 1440 with Message
 visible, refining, query error, sheet Table and JSON, surrounding, entity band, Live paused and the gap row, empty,
 partial, phone, each in light and dark).
 

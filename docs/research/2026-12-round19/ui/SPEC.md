@@ -30,7 +30,7 @@ provides primitives only to those files.
 
 Code read on `c8cf92ca` (main checkout) and `r19/uif` at `07a1f17f`. Baseline figures were measured on a
 production build (`vite build`, served by `vite preview` against the seeded Demo backend, 1440x900, Chromium,
-unthrottled, this 4-CPU sandbox); raw probes in `/tmp/claude-0/s/579012011390/scratchpad/round19/uix/`.
+unthrottled, this 4-CPU sandbox); raw probes in the session scratchpad's `round19/uix/`.
 
 | # | Finding (sweep) | Verified at |
 |---|---|---|
@@ -839,7 +839,7 @@ and REC copies the tables.
    add contrast pairs); `npm run check:types` for `NavCounts`, the two RAG keys and `modified_builtin_roles`;
    `python scripts/check_docs.py`; `scripts/build_app_knowledge.py --check` after `npm run gen:console-map`; ruff
    fatal set; the backend files in 7.1.
-7. Seeded Demo screenshots under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX/`, light and dark,
+7. Seeded Demo screenshots under the session scratchpad's `round19/shots/UIX/`, light and dark,
    1440 and 390 unless noted: top bar (idle; release popover with the source section and the update row), Cases
    (loading, loaded, phone), Audit (custom range, Yesterday, compact density, the migration Callout), Team (custom
    days with the 92-day Callout), the Team person sheet and the metric samples sheet (1440 and 1280), Investigate

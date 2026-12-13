@@ -6,7 +6,7 @@ built P1, (h) to (n). This file is the acceptance checklist of SPEC 7.4 item 1: 
 assigns to UIX, where it was closed, and its screenshot, or why it is open. The wire shapes, the error sentences and
 the part 1 deviations are in `HANDOFF-part2.md`; the measured smoothness is in `MEASURE.md`.
 
-Screenshots are under `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX/` (seeded Demo, deviceScaleFactor 1,
+Screenshots are under the session scratchpad's `round19/shots/UIX/` (seeded Demo, deviceScaleFactor 1,
 `<page>-<width>-<theme>.png`). REC copies the ones the What's new entry needs.
 
 ## Commits
@@ -170,7 +170,7 @@ Measured 2026-12-13 on 4 CPUs shared with other agents (load average 1 to 9 over
   failed Cases load shows no count; the Audit Callout answer focuses the Time menu; the rule sheet's Yesterday sends
   the viewer's day; Team's menu shows no date math; the Investigate empty press reads "Enter an IP address to
   investigate."; the Inbox Group select keeps focus across a grouping change). The smoothness run and its reading
-  are in `MEASURE.md`, "Review fix round". Screenshots: `/tmp/claude-0/s/579012011390/scratchpad/round19/shots/UIX-final/`
+  are in `MEASURE.md`, "Review fix round". Screenshots: the session scratchpad's `round19/shots/UIX-final/`
   (light and dark, 1440 and 390, 78 files).
 
 ## Still open (for INT, REC or a later round)
