@@ -953,7 +953,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const buildInfo = deploymentUpdate.buildInfo;
   const hasUnsavedChanges = useHasUnsavedChanges();
   const [activationAttemptedJobId, setActivationAttemptedJobId] = React.useState<string | null>(null);
-  const { active: demoActive, refresh: refreshDemo } = useDemo();
+  const { active: demoActive, expected: demoExpected = false, refresh: refreshDemo } = useDemo();
   const profile = useAccountProfile(Boolean(username));
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   // The lazy palette mounts on its first open and stays mounted (see lazyCommandPalette).
@@ -1233,6 +1233,10 @@ export const AppShell: React.FC<AppShellProps> = ({
             'mode to see the real store health.',
         }
       : baseHv;
+  // Layout only (Round 19 INT, SRC 13): until the first demo read lands, the bar draws the
+  // pill as the last answer this browser saw would, so a reload does not shift the header
+  // when the answer arrives (the Demo chip reserves its own place the same way).
+  const healthPillHidden = demoExpected && baseHv.tone !== 'critical';
   const HealthIcon = hv.icon;
 
   // AGENT HEALTH (Round-12) — hoisted out of the Cyber Defence Center and into the shell,
@@ -1657,7 +1661,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 health, the health pill below steps aside (it used to repeat "Demo mode"
                 as a second chip), so the chip is also the one polite announcer of the
                 state at every width. Renders nothing when demo is off. */}
-            <DemoIndicator onNavigate={onNavigate} announce />
+            <DemoIndicator onNavigate={onNavigate} announce reserve />
 
             {/* Release identity is build-time first, then reconciled with the public
                 backend build-info endpoint. It never infers Stable from SemVer. */}
@@ -1701,7 +1705,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 tooltip and its accessible name. Not rendered while demo mode mutes
                 health: that state belongs to the demo chip, and two chips both reading
                 "Demo mode" said one thing twice. A real outage (critical) still shows. */}
-            {!isMobile && !demoMutedHealth ? (
+            {!isMobile && !healthPillHidden ? (
               <Popover>
                 <Tooltip>
                   <TooltipTrigger asChild>
