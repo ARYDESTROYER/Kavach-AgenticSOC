@@ -348,6 +348,38 @@ def test_demo_mode_hides_tenant_sources(client) -> None:
     assert _rows(client) == []
 
 
+def test_demo_search_in_logs_on_a_push_source_case_finds_its_own_events(client) -> None:
+    """Round 19 review DEMO-1: Search in Logs writes the entity keyword (``@user:"x"``);
+    a push source is matched in Python, so a Splunk case's own events are found."""
+    state = client.app.state.tlsoc
+    client.portal.call(lambda: state.enable_demo(mode="seeded", seed=1337))
+    try:
+        cases, _total = client.portal.call(lambda: state.cases.list(limit=500))
+        held = client.post("/api/logs/explore/search", json={"q": '@source:"demo-splunk"', "from": "now-7d",
+                                                             "to": "now", "size": 200})
+        assert held.status_code == 200, held.text
+        in_window = {row["id"] for row in held.json()["rows"]}
+        checked = 0
+        for case in cases:
+            if case.source_id != "demo-splunk" or case.entity.type.value != "user":
+                continue
+            ids = set(case.member_event_ids) & in_window
+            if not ids:
+                continue
+            q = f'@user:"{case.entity.value}"'
+            r = client.post("/api/logs/explore/search", json={"q": q, "from": "now-7d", "to": "now", "size": 200})
+            assert r.status_code == 200, r.text
+            body = r.json()
+            splunk = next(s for s in body["sources"] if s["source_id"] == "demo-splunk")
+            assert splunk["skipped"] is False and splunk["skipped_reason"] is None
+            found = {row["id"] for row in body["rows"] if row["source_id"] == "demo-splunk"}
+            assert ids <= found, (case.case_number, sorted(ids - found))
+            checked += 1
+        assert checked >= 1
+    finally:
+        client.portal.call(state.disable_demo)
+
+
 # --------------------------------------------------------------------------- #
 # Supersede and the in-flight bound
 # --------------------------------------------------------------------------- #

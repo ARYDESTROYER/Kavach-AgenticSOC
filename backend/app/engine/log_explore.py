@@ -466,6 +466,7 @@ async def _prepare_ring(p: Prepared, base_prefs: Any, window: Window | None) -> 
         source_id=p.target.source_id, source_name=p.target.source_name, caps=p.caps, prefs=base_prefs,
         scale_max=p.target.scale_max, push_role=p.target.push_role,
         free_text_fields=list(base_prefs.free_text_search_fields()), now_ms=window.now_ms if window else 0,
+        python_eval=True,
     )
 
 

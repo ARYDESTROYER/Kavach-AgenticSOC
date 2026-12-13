@@ -266,6 +266,57 @@ async def test_a_push_ring_is_filtered_before_projection() -> None:
     assert [w["code"] for w in result["query"]["issues"]] == ["python_match"]
 
 
+async def _ring_ids(targets: list[lx.ExploreTarget], q: str) -> tuple[list[str], dict[str, dict]]:
+    result = await run(targets, q, frm=FRM, to=TO, call=lambda req: lx.search(
+        req, sort="asc", size=50, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1}, signing_key=b"k"))
+    return [row["id"] for row in result["rows"]], {s["source_id"]: s for s in result["sources"]}
+
+
+async def test_entity_keywords_are_matched_per_row_on_a_push_ring() -> None:
+    """Round 19 review DEMO-1: a ring has no entity clauses, so an entity keyword is
+    decided per row in Python (``event_entity_roles``), never refused at compile."""
+    events = [ring_event("e1", BASE_MS, user="alice", src_ip="10.0.0.5"),
+              ring_event("e2", BASE_MS + 1_000, user="bob", src_ip="10.0.0.6"),
+              ring_event("e3", BASE_MS + 2_000, user="alice", src_ip="10.0.0.7")]
+    target = ring_target("p", events)
+    ids, status = await _ring_ids([target], "@user:alice")
+    assert ids == ["e1", "e3"]
+    assert status["p"]["skipped"] is False and status["p"]["skipped_reason"] is None
+    ids, _ = await _ring_ids([target], '@ip:"10.0.0.5"')
+    assert ids == ["e1"]
+    ids, _ = await _ring_ids([target], "NOT @user:alice")
+    assert ids == ["e2"]
+    ids, _ = await _ring_ids([target], '@user:alice AND @ip:"10.0.0.7"')
+    assert ids == ["e3"]
+    result = await run([target], "@user:alice", frm=FRM, to=TO, call=lambda req: lx.search(
+        req, sort="asc", size=5, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1}, signing_key=b"k"))
+    notes = [i for i in result["query"]["issues"] if i["code"] == "python_match"]
+    assert len(notes) == 1 and notes[0]["source_ids"] == ["p"]
+
+
+async def test_role_is_matched_per_row_on_a_push_ring() -> None:
+    """Round 19 review DEMO-9: ``@role`` on a ring follows each row's role (its push
+    role, else its index role), as the histogram's Role split counts it."""
+    events = [ring_event("e1", BASE_MS), ring_event("e2", BASE_MS + 1_000), ring_event("e3", BASE_MS + 2_000)]
+    events[0].index_role = "alerts"
+    events[1].index_role = "alerts"
+    plain = ring_target("p", events)
+    ids, status = await _ring_ids([plain], "@role:alerts")
+    assert ids == ["e1", "e2"] and status["p"]["skipped"] is False
+    ids, _ = await _ring_ids([plain], "@role:events")
+    assert ids == ["e3"]
+    ids, _ = await _ring_ids([plain], "NOT @role:alerts")
+    assert ids == ["e3"]
+    alerts = ring_target("q", [ring_event("a1", BASE_MS), ring_event("a2", BASE_MS + 1_000)], push_role="alerts")
+    ids, _ = await _ring_ids([alerts], "@role:alerts")
+    assert ids == ["a1", "a2"]
+    ids, _ = await _ring_ids([alerts], "@role:events")
+    assert ids == []
+    histogram = await run([plain], "", frm=FRM, to=TO, call=lambda req: lx.histogram(req, split="role", zone="UTC"))
+    split = {key: sum(b["counts"][key] for b in histogram["buckets"]) for key in ("alerts", "events")}
+    assert split == {"alerts": 2, "events": 1}
+
+
 async def test_the_python_match_note_names_only_the_rings_read() -> None:
     """EVT review R10: a ring source the query skips is not "searched in Agentic SOC"."""
     rings = [ring_target("p", [ring_event("e1", BASE_MS, user="alice")], order=0),
