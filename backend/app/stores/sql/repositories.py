@@ -263,6 +263,9 @@ class SqlCaseRepository(CaseRepository):
     #: on the ``cases`` realtime topic after every successful save.
     case_event_bus: Any = None
     publishes_case_events: bool = True
+    #: Round 19: :meth:`aggregate` applies :func:`_sql_event_activity` to the open stock
+    #: when a spec sets ``open_now_excludes_event_activity`` (see ``CaseRepository``).
+    aggregate_open_now_excludes_event_activity: bool = True
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -821,7 +824,10 @@ class SqlCaseRepository(CaseRepository):
         ``source_surface`` columns and the JSON fields ``verdict``, ``decision_by``,
         ``disposition``, ``assignee`` and ``source_id`` (``json_extract`` on SQLite,
         ``->>`` on PostgreSQL via SQLAlchemy's JSON accessor), filtered by the exact
-        filters, windowed on the canonical ``created_at`` column. Calendar buckets come
+        filters (and the ``event_activity`` filter, :func:`_sql_activity_clause`),
+        windowed on the canonical ``created_at`` column. A spec with
+        ``open_now_excludes_event_activity`` leaves open Event activity out of the open
+        stock and of a bucket's open part by the same predicate. Calendar buckets come
         from the UTC hour (``substr(created_at, 1, 13)``) folded into ``spec.window.tz``
         periods in Python — exact whenever every UTC hour maps into one local period
         (any whole-hour offset zone); otherwise, or when a non-canonical legacy
@@ -1111,11 +1117,15 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
         filters = normalise_case_filters(spec.filters or {})
     except ValueError:
         return None
-    if any(key not in _SQL_FILTER_FIELDS for key in filters):
+    if any(key not in _SQL_FILTER_FIELDS and key != "event_activity" for key in filters):
         return None
 
     clauses: list[Any] = []
     for key, values in filters.items():
+        if key == "event_activity":
+            # Round 19: the case list's ``activity`` predicate (one value, validated).
+            clauses.append(_sql_activity_clause(values[0]))
+            continue
         column = _SQL_FILTER_FIELDS[key]()
         if key == "status_group":
             statuses = sorted({s for v in values for s in CASE_STATUS_GROUPS.get(v, ())})
@@ -1141,11 +1151,13 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
         ),
     )
     want_open = "open_now" in metrics
+    # Round 19: Open now as the Case Manager Active scope counts it (open Event activity out).
+    open_excludes_activity = want_open and bool(getattr(spec, "open_now_excludes_event_activity", False))
     unit = spec.bucket
     zone, _ = zone_for(window.tz)
     group_cols = [_SQL_GROUP_FIELDS[name]().label(f"g{i}") for i, name in enumerate(group_by)]
     cols = list(group_cols)
-    if want_open:
+    if want_open and not open_excludes_activity:
         cols.append(CaseRow.status.label("st"))
     hour = func.substr(CaseRow.created_at, 1, 13).label("hr")
     if unit:
@@ -1202,7 +1214,10 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
                     bkey = bucket_of(mapping["hr"])
                     if bkey is False:
                         return None
-                opened = count if want_open and str(mapping["st"]) in active else 0
+                opened = (
+                    count if want_open and not open_excludes_activity and str(mapping["st"]) in active
+                    else 0
+                )
                 state.acc(gkey, bkey).add_counts(count, opened)
         state.total = int((await session.execute(
             select(func.count()).select_from(CaseRow).where(*clauses, *in_window)
@@ -1220,6 +1235,27 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
         )).one()
         if want_open:
             open_clauses = [*clauses, CaseRow.status.in_(sorted(active))]
+            if open_excludes_activity:
+                open_clauses.append(~_sql_event_activity())
+            if open_excludes_activity and unit:
+                # A bucket's open part: the window's cases that are open now and not open
+                # Event activity, the fold's ``_facts`` reading, counted per group and period.
+                part_cols = [*group_cols, hour]
+                stmt = (
+                    select(*part_cols, func.count().label("n"))
+                    .select_from(CaseRow)
+                    .where(*open_clauses, *in_window)
+                    .group_by(*part_cols)
+                )
+                for row in (await session.execute(stmt)).all():
+                    mapping = row._mapping
+                    gkey = tuple(
+                        _sql_group_value(name, mapping[f"g{i}"]) for i, name in enumerate(group_by)
+                    )
+                    bkey = bucket_of(mapping["hr"])
+                    if bkey is False:
+                        return None
+                    state.acc(gkey, bkey).add_counts(0, int(mapping["n"] or 0))
             state.open_total = int((await session.execute(
                 select(func.count()).select_from(CaseRow).where(*open_clauses)
             )).scalar() or 0)

@@ -378,6 +378,40 @@ async def test_chat_case_stats_open_filter_still_counts_open_event_activity_when
     plain = await CaseStatsTool().run(ctx, status_group="open", window="all")
     assert plain.ok and plain.observation["total"] == 4
     assert "left out" in plain.observation["status_group_note"]
+    assert "(open event clusters" not in plain.observation["status_group_note"]
+
+
+async def test_chat_case_stats_status_group_rows_say_the_active_row_keeps_event_activity(app_state) -> None:
+    """Round 19 (the verifiers' last code points, P2): grouped by ``status_group`` with no
+    filter, the active row counts every open case, open Event activity included, while
+    ``open_now`` leaves it out. The observation says so, so the model never reads the two
+    open figures as one."""
+    from app.agents.chat_tools.stats import ACTIVE_ROW_NOTE
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    ctx = make_ctx(cases=app_state.cases, prefs=app_state.execution_prefs)
+    grouped = await CaseStatsTool().run(ctx, group_by=["status_group"], metrics=["open_now"], window="all")
+    assert grouped.ok, grouped.error
+    note = grouped.observation["status_group_note"]
+    assert note == ACTIVE_ROW_NOTE
+    assert "open Event activity included" in note and "open_now" in note
+    rows = {g["key"]["status_group"]: g["metrics"] for g in grouped.observation["groups"]}
+    assert rows["Open"]["count"] == 5                      # c2, c3, c6, c7 and evt1
+    assert grouped.observation["totals"]["open_now"] == 4  # Open now leaves evt1 out
+    # With the open filter the Active scope note stands instead; with the closed filter
+    # there is no active row to explain.
+    active = await CaseStatsTool().run(ctx, group_by=["status_group"], status_group="open", window="all")
+    assert active.ok and active.observation["status_group_note"] != ACTIVE_ROW_NOTE
+    closed = await CaseStatsTool().run(ctx, group_by=["status_group"], status_group="closed", window="all")
+    assert closed.ok and "status_group_note" not in closed.observation
+    # Not grouped by it: no note.
+    flat = await CaseStatsTool().run(ctx, metrics=["open_now"], window="all")
+    assert flat.ok and "status_group_note" not in flat.observation
 
 
 async def test_then_cross_tab_is_exact_and_sums_to_its_first_field(app_state) -> None:

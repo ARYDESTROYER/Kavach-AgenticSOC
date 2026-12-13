@@ -98,8 +98,8 @@ function RelatedCaseLink({ row }: { row: RelatedClusterCase }) {
 
 function secondsLabel(seconds: number): string {
   if (seconds <= 0) return 'No persisted window';
-  if (seconds % 60 === 0) return `${seconds / 60} min window`;
-  return `${seconds} sec window`;
+  if (seconds % 60 === 0) return `${fmtNumber(seconds / 60)} min window`;
+  return `${fmtNumber(seconds)} sec window`;
 }
 
 function NodeCard({
@@ -175,11 +175,13 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   const noun = data.origin_role === 'event' ? 'event' : data.origin_role === 'mixed' ? 'record' : 'alert';
   const inputs = (data.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(data.input_count || 0));
-  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
-  // when it lists fewer than it counts.
-  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
-  const partlyListed = listed !== null && listed > 0 && listed < inputCount ? listed : null;
   const observed = Math.max(0, Number(correlation.observed_count || 0));
+  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
+  // when it lists fewer than it counts, none at all for an older case without member
+  // identities. An older server that does not say (no `input_listed`) keeps the old card.
+  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
+  const counted = inputCount || observed;
+  const partlyListed = listed !== null && listed < counted ? listed : null;
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(data.source_breakdown || {}).filter(([, count]) => count > 0);
   const related = (data.related_cases || []).filter((row) => row.case_id);
@@ -188,8 +190,9 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   // Middle-ellipsis keeps the distinguishing tail of a long id visible (CM-8); the full
   // id stays in the hover detail.
   const caseLabel = caseFullLabel ? middleEllipsis(caseFullLabel, 12, 6) : 'Opened case';
-  // The stored trigger sentence, as the Summary and Evidence show it (equal severity ends
-  // read as one value).
+  // The stored trigger sentence, verbatim as the Summary and Evidence show it (equal severity
+  // ends read as one value). It is a record, so its figures stay as stored (a threshold
+  // case's raw count, seconds and N) while the card's own figures use thousands separators.
   const correlationSummary = triggerSentenceText(correlation.reason) || [
     correlation.group_by ? `Grouped by ${humanizeToken(correlation.group_by)}` : '',
     correlation.window_seconds ? secondsLabel(correlation.window_seconds) : '',
@@ -221,8 +224,8 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
         <NodeCard
           icon={Bell}
           label={`Input ${noun}s`}
-          title={`${fmtNumber(inputCount || observed)} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
-          summary={sources.length ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
+          title={`${fmtNumber(counted)} matched signal${counted === 1 ? '' : 's'}`}
+          summary={sources.length ? `${fmtNumber(sources.length)} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
           hover={(
             <>
               <p className="text-sm font-semibold text-foreground">Persisted cluster inputs</p>
@@ -234,7 +237,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
                   {sources.map(([source, count]) => (
                     <li key={source} className="flex justify-between gap-3">
                       <span className="min-w-0 truncate font-mono text-muted-foreground">{source}</span>
-                      <span className="font-mono text-foreground">{count}</span>
+                      <span className="font-mono text-foreground">{fmtNumber(count)}</span>
                     </li>
                   ))}
                 </ul>
@@ -254,7 +257,9 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
           ) : null}
           {partlyListed !== null ? (
             <p className="mt-2 text-xs text-muted-foreground" data-testid="cluster-inputs-partly-listed">
-              {`The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(inputCount)} ${noun}s; every one is counted.`}
+              {partlyListed === 0
+                ? `The case lists none of its ${fmtNumber(counted)} ${noun}s; every one is counted.`
+                : `The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(counted)} ${noun}s; every one is counted.`}
             </p>
           ) : null}
         </NodeCard>
@@ -286,7 +291,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
         >
           <div className="mt-3 flex flex-wrap gap-1.5">
             {correlation.window_seconds ? <Badge variant="outline">{secondsLabel(correlation.window_seconds)}</Badge> : null}
-            {threshold ? <Badge variant="outline">threshold {threshold}</Badge> : null}
+            {threshold ? <Badge variant="outline">threshold {fmtNumber(threshold)}</Badge> : null}
           </div>
         </NodeCard>
 

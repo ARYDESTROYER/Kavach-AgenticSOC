@@ -99,4 +99,27 @@ describe('NoiseLineageView: the inputs a case counts and the ones it lists (left
       'The case lists its newest 1,000 of 1,520; every one is counted.',
     );
   });
+
+  it('does not call the inputs persisted when an older case lists none of them (verifier P7)', () => {
+    const data = lineage(LEAD);
+    data.rows[0].clustering = { ...data.rows[0].clustering, input_count: 5, input_listed: 0, input_refs: [] };
+    render(<NoiseLineageView data={data} loading={false} error={null} onRetry={vi.fn()} />);
+    const row = screen.getByTestId('noise-lineage-row');
+    expect(row).toHaveTextContent('5 signals');
+    expect(row).not.toHaveTextContent('persisted signals');
+    expect(row).not.toHaveTextContent('newest 0 of');
+    expect(screen.getByTestId('noise-lineage-partly-listed')).toHaveTextContent(
+      'The case lists none of its 5; every one is counted.',
+    );
+  });
+
+  it('keeps the old title when an older server does not say how many the case lists', () => {
+    const data = lineage(LEAD);
+    // The fixture's clustering has no input_listed, as an older server sends it.
+    expect(data.rows[0].clustering).not.toHaveProperty('input_listed');
+    data.rows[0].clustering = { ...data.rows[0].clustering, input_count: 5, input_refs: [] };
+    render(<NoiseLineageView data={data} loading={false} error={null} onRetry={vi.fn()} />);
+    expect(screen.getByTestId('noise-lineage-row')).toHaveTextContent('5 persisted signals');
+    expect(screen.queryByTestId('noise-lineage-partly-listed')).toBeNull();
+  });
 });

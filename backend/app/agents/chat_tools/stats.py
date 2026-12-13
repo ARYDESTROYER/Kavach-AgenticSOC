@@ -168,15 +168,22 @@ OPEN_NOW_NOTE = (
     "never present it as a share of the window's cases"
 )
 #: Round 19: the open filter (``status_group`` active) counts the Case Manager Active scope.
-ACTIVE_GROUP_NOTE = ("status_group active counts the Case Manager Active scope: open Event activity "
-                     "(open event clusters that no signal sent to an investigation) is left out of "
-                     "every figure")
+ACTIVE_GROUP_NOTE = ("status_group active counts the Case Manager Active scope, so open Event activity "
+                     "is left out of every figure. Open Event activity is an open case built from "
+                     "event records that no routing signal has sent to an investigation and nobody "
+                     "has picked up")
 #: ... unless ``event_activity_open`` is asked for: that figure is the open Event activity
 #: among the open cases, so the open filter keeps it in and says how to read the scope.
 ACTIVE_GROUP_ACTIVITY_NOTE = (
     "status_group active counts every open case here, open Event activity included, because "
     "event_activity_open was asked for: event_activity_open is the open Event activity among them, "
     "and count minus event_activity_open is the Case Manager Active scope"
+)
+#: Grouped by ``status_group`` without the open filter, the active row is every open case.
+ACTIVE_ROW_NOTE = (
+    "the status_group active row counts every open case, open Event activity included; Open now "
+    "(open_now) leaves open Event activity out, as the Case Manager Active scope does, so the two "
+    "can differ"
 )
 OPEN_NOW_BUCKET_NOTE = "in a bucketed row, open_now is the cases opened in that period that are still open"
 #: A chart draws at most this many points (SPEC P0-5): a finer bucket is coarsened.
@@ -1241,6 +1248,9 @@ def _outcome(
     if args.status_group == "active":
         observation["status_group_note"] = (
             ACTIVE_GROUP_ACTIVITY_NOTE if "event_activity_open" in metrics else ACTIVE_GROUP_NOTE)
+    elif args.status_group is None and "status_group" in fields:
+        # Round 19: without the open filter the active row keeps open Event activity in.
+        observation["status_group_note"] = ACTIVE_ROW_NOTE
     missing, missing_in_total, missing_note = missing_created_note(result)
     if missing:
         observation["missing_created"] = missing

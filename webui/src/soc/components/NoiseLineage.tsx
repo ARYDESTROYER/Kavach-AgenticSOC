@@ -137,11 +137,14 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
   const correlation = clustering.correlation || {};
   const refs = (clustering.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(clustering.input_count || 0));
-  // The case counts every member and keeps only its newest references (Round 19 leftover
-  // L14): the row then says how many it lists rather than calling them all persisted.
-  const listed = typeof clustering.input_listed === 'number' ? Math.max(0, clustering.input_listed) : null;
-  const partlyListed = listed !== null && listed > 0 && listed < inputCount ? listed : null;
   const observed = Math.max(0, Number(correlation.observed_count || 0));
+  // The case counts every member and keeps only its newest references (Round 19 leftover
+  // L14): the row then says how many it lists rather than calling them all persisted, none
+  // at all for an older case without member identities. An older server that does not say
+  // (no `input_listed`) keeps the old title.
+  const listed = typeof clustering.input_listed === 'number' ? Math.max(0, clustering.input_listed) : null;
+  const counted = inputCount || observed;
+  const partlyListed = listed !== null && listed < counted ? listed : null;
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(clustering.source_breakdown || {}).filter(
     ([, count]) => Number(count) > 0,
@@ -167,7 +170,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
           <FlowNode
             icon={Bell}
             eyebrow="Redacted record inputs"
-            title={`${fmtNumber(inputCount || observed)} ${partlyListed !== null ? '' : 'persisted '}signal${(inputCount || observed) === 1 ? '' : 's'}`}
+            title={`${fmtNumber(counted)} ${partlyListed !== null ? '' : 'persisted '}signal${counted === 1 ? '' : 's'}`}
             summary={
               sources.length
                 ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}`
@@ -186,7 +189,9 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
             ) : null}
             {partlyListed !== null ? (
               <p className="mt-2 text-xs text-muted-foreground" data-testid="noise-lineage-partly-listed">
-                {`The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(inputCount)}; every one is counted.`}
+                {partlyListed === 0
+                  ? `The case lists none of its ${fmtNumber(counted)}; every one is counted.`
+                  : `The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(counted)}; every one is counted.`}
               </p>
             ) : null}
           </FlowNode>
