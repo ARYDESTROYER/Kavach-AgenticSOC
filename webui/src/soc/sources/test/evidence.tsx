@@ -38,7 +38,7 @@ const n = (v: unknown) => {
 export function EvidenceTable({ head, rows, caption }: { head: string[]; rows: React.ReactNode[][]; caption: string }) {
   if (!rows.length) return null;
   return (
-    <div className="max-w-full overflow-x-auto rounded-md border border-border">
+    <div className="relative max-w-full overflow-x-auto rounded-md border border-border">
       <table className="w-full min-w-max text-left text-xs">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-muted/50 text-muted-foreground">
@@ -325,6 +325,8 @@ function C15View({ ev }: { ev: Ev }) {
 export function C22View({ ev }: { ev: Ev }) {
   const quiet = Array.isArray(ev.quiet) ? (ev.quiet as unknown[]).map(text) : [];
   const fresh = Array.isArray(ev.new_24h) ? (ev.new_24h as unknown[]).map(text) : [];
+  // A check that did not run has no counts to show; its summary says why.
+  if (num(ev.hosts_24h) == null && num(ev.hosts_7d) == null && !fresh.length && !quiet.length) return null;
   return (
     <div className="space-y-2 text-xs">
       <ExplainTrigger

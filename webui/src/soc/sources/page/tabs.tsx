@@ -263,7 +263,7 @@ export function EventsTab({ source, health, onOpenLogs }: { source: SourceInstan
       ) : rows.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">No events in the last 24 hours.</p>
       ) : (
-        <div className="max-w-full overflow-x-auto">
+        <div className="relative max-w-full overflow-x-auto">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">The newest events of this source</caption>
             <thead className="border-b border-border text-xs text-muted-foreground">

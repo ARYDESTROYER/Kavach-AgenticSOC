@@ -226,5 +226,9 @@ describe('SourcePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All sources' }));
     await waitFor(() => expect(screen.getByText('Leave without saving?')).toBeInTheDocument());
     expect(screen.getByText('Your changes to this source will be lost.')).toBeInTheDocument();
+    // Keep editing returns focus to the button that asked, not to the page body.
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByText('Leave without saving?')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'All sources' })).toHaveFocus());
   });
 });

@@ -191,6 +191,9 @@ function SourcePageBody({
   useUnsavedChanges(dirty && canManage && !demo);
   useNavigationBlocker(dirty && canManage && !demo, LEAVE);
   const [pendingBack, setPendingBack] = React.useState(false);
+  // Where focus goes back when a confirmation is cancelled (both open from code, not a trigger).
+  const backRef = React.useRef<HTMLButtonElement>(null);
+  const moreRef = React.useRef<HTMLButtonElement>(null);
   const back = () => (dirty && canManage && !demo ? setPendingBack(true) : navigate('sources'));
 
   // The page's test session (the Test and Fields tabs read the same run).
@@ -284,7 +287,7 @@ function SourcePageBody({
     <PageContainer variant="wide">
       <div className="space-y-5 pb-10">
         <header className="space-y-3 pt-2">
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={back}>
+          <Button ref={backRef} type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={back}>
             <ArrowLeft className="size-4" aria-hidden />
             All sources
           </Button>
@@ -336,7 +339,7 @@ function SourcePageBody({
               {canManage && !demo ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" size="icon" aria-label={`More actions for ${name}`} disabled={busy}>
+                    <Button ref={moreRef} type="button" variant="outline" size="icon" aria-label={`More actions for ${name}`} disabled={busy}>
                       <MoreHorizontal className="size-4" aria-hidden />
                     </Button>
                   </DropdownMenuTrigger>
@@ -475,6 +478,7 @@ function SourcePageBody({
       <ConfirmDialog
         open={pendingBack}
         onOpenChange={(o) => !o && setPendingBack(false)}
+        returnFocusRef={backRef}
         title={LEAVE.title}
         description={LEAVE.description}
         confirmLabel={LEAVE.confirmLabel}
@@ -488,6 +492,7 @@ function SourcePageBody({
       <ConfirmDialog
         open={confirmRemove}
         onOpenChange={(o) => !o && setConfirmRemove(false)}
+        returnFocusRef={moreRef}
         destructive
         busy={busy}
         title="Remove this source?"
