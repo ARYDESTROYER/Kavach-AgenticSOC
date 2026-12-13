@@ -11,6 +11,13 @@
  *              outside dismisses. Default width `default` (448px); `lg` (672px) for a long
  *              form.
  *
+ * Focus return (WCAG 2.4.3, both kinds): a sheet opened from a list row has no Radix
+ * `Dialog.Trigger`, so Radix alone would drop focus on the page body when it closes. The sheet
+ * remembers the element that had focus when it opened (and, beside the list, the last element
+ * focused outside it while open, the row that swapped the record) and hands focus back to it
+ * on close, while it is still on the page. A caller that returns focus itself prevents the
+ * default in its own `onCloseAutoFocus`, as the Audit inspector does.
+ *
  *   <SideSheet kind="inspector" open={open} onOpenChange={setOpen}>
  *     <SideSheetContent aria-describedby={undefined}>
  *       <SheetTitle>Audit record</SheetTitle>
@@ -93,6 +100,46 @@ function escapeBelongsToField(target: EventTarget | null): boolean {
   return Boolean(target.closest('input, textarea, select, [contenteditable="true"]')) && !target.closest('[data-sheet-kind]');
 }
 
+/**
+ * Where focus goes back when the sheet closes (see the module note): the opener, or beside the
+ * list the last element focused outside the sheet while it was open.
+ */
+function useReturnFocus(modal: boolean) {
+  const target = React.useRef<HTMLElement | null>(null);
+  const open = React.useRef(false);
+  React.useEffect(() => {
+    if (modal) return undefined;
+    const onFocusIn = (event: FocusEvent) => {
+      const el = event.target;
+      if (open.current && el instanceof HTMLElement && !el.closest('[data-sheet-kind]')) target.current = el;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, [modal]);
+  return {
+    /** On open, before Radix moves focus into the sheet: remember the opener. */
+    remember() {
+      open.current = true;
+      const active = document.activeElement;
+      target.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    },
+    /** On close, when the caller returned focus itself: drop the remembered element. */
+    forget() {
+      open.current = false;
+      target.current = null;
+    },
+    /** On close: focus the remembered element if it is still on the page (true when it did). */
+    restore(): boolean {
+      open.current = false;
+      const el = target.current;
+      target.current = null;
+      if (!el || !el.isConnected) return false;
+      el.focus();
+      return document.activeElement === el;
+    },
+  };
+}
+
 export interface SideSheetContentProps extends Omit<SheetContentProps, 'side' | 'size'> {
   /** The width; default the kind's (`record` for an inspector, `default` for a task). */
   width?: SheetSize;
@@ -100,8 +147,9 @@ export interface SideSheetContentProps extends Omit<SheetContentProps, 'side' | 
 
 /** The sheet panel, always on the right, with its kind's width and outside behaviour. */
 export const SideSheetContent = React.forwardRef<React.ElementRef<typeof SheetContent>, SideSheetContentProps>(
-  ({ width, className, onInteractOutside, onEscapeKeyDown, ...props }, ref) => {
+  ({ width, className, onInteractOutside, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
     const { kind, modal } = useSideSheet();
+    const returnFocus = useReturnFocus(modal);
     return (
       <SheetContent
         ref={ref}
@@ -124,6 +172,21 @@ export const SideSheetContent = React.forwardRef<React.ElementRef<typeof SheetCo
           // Radix hears Escape on the whole document: in a text field beside the sheet it
           // belongs to the field (a search box clearing its draft).
           if (!modal && escapeBelongsToField(event.target)) event.preventDefault();
+        }}
+        onOpenAutoFocus={(event) => {
+          // Focus is still on the opener here: Radix moves it into the sheet after this.
+          returnFocus.remember();
+          onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (event.defaultPrevented) {
+            returnFocus.forget();
+            return;
+          }
+          // Radix would focus a `Dialog.Trigger`, and with none (a row opened the sheet) the
+          // page body; the remembered element wins while it is on the page.
+          if (returnFocus.restore()) event.preventDefault();
         }}
         {...props}
       />

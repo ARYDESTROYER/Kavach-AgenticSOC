@@ -775,7 +775,7 @@
         "section": "customization"
       },
       "requires": null,
-      "blurb": "Your theme, saved views, and the organization terminology.",
+      "blurb": "Your theme, table density, time zone, saved views, and the organization terminology.",
       "keywords": [
         "theme",
         "dark mode",
@@ -794,7 +794,15 @@
         "frosted glass",
         "blur",
         "what's new",
-        "release notes"
+        "release notes",
+        "table density",
+        "density",
+        "compact",
+        "row height",
+        "time zone",
+        "timezone",
+        "utc",
+        "local time"
       ],
       "owned_keys": []
     },

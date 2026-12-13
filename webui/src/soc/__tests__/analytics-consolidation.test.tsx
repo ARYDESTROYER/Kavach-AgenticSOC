@@ -247,7 +247,7 @@ function readableText(root: HTMLElement): string {
 /** Pick a range in the page header's Overview pill. */
 async function pickRange(label: string) {
   await userEvent.click(screen.getByRole('button', { name: /, time range$/ }));
-  const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+  const group = await screen.findByRole('group', { name: 'Quick ranges' });
   await userEvent.click(within(group).getByRole('button', { name: new RegExp(`^${label}`) }));
 }
 

@@ -45,6 +45,15 @@ const CASES: ReadonlyArray<[query: string, sections: readonly string[]]> = [
   ['daily limit', ['chat_agent']],
   ['chat budget', ['chat_agent']],
   ['animated logo', ['chat_agent']],
+  // Round 19 (UIF-D5): the Appearance group's table density and time zone.
+  ['time zone', ['customization']],
+  ['timezone', ['customization']],
+  ['UTC', ['customization']],
+  ['local time', ['customization']],
+  ['table density', ['customization']],
+  ['density', ['customization']],
+  ['compact', ['customization']],
+  ['row height', ['customization']],
 ];
 
 describe('Round 12 settings are findable by the words operators use', () => {

@@ -18,7 +18,12 @@
  * Every formatter is defensive: `null`, `undefined`, an empty or unparseable value gives the
  * shared dash, never "Invalid Date".
  */
-import { DASH } from './format';
+/**
+ * The shared dash for a missing value (the same mark as `format.ts` `DASH`). Defined here, not
+ * imported, so `format.ts` (an entry module) can re-export `formatTimestamp` from this module
+ * without an import cycle, and this module stays out of the entry chunk.
+ */
+const DASH = '\u2014';
 
 /** The viewer's zone preference. */
 export type ViewerZone = 'local' | 'utc';
@@ -215,7 +220,11 @@ export function formatRelative(value: TimeInput, opts: { now?: number } = {}): s
  * A window with the zone printed once: "12 Dec 2026, 09:00 to 17:00 UTC" on one day,
  * "12 Dec, 09:00 to 13 Dec 2026, 17:00 UTC" within a year, both years otherwise. When the
  * two ends sit on different local offsets (a daylight saving change) each end names its own.
- * `compact: true` drops every year (a phone-width trigger label).
+ *
+ * `compact: true` is the phone-width form (a trigger label), short enough to show whole and
+ * always ending in the zone: a window within one day keeps its times ("12 Dec, 09:00 to
+ * 17:00 UTC+5:30"); a longer one names its days only ("10 to 12 Dec, UTC+5:30", "30 Nov to
+ * 2 Dec, UTC"), and the full form carries the times. Years are dropped.
  */
 export function formatRange(from: TimeInput, to: TimeInput, opts: ZoneOption & { compact?: boolean } = {}): string {
   const a = toMs(from);
@@ -228,12 +237,17 @@ export function formatRange(from: TimeInput, to: TimeInput, opts: ZoneOption & {
   const labelB = zoneLabel(zone, b);
   const clockA = formatClock(a, { zone, seconds: false });
   const clockB = formatClock(b, { zone, seconds: false });
-  const dayB = opts.compact ? `${pb.day} ${MONTHS[pb.month]}` : formatDay(b, { zone });
   const firstZone = labelA === labelB ? '' : ` ${labelA}`;
-  if (pa.year === pb.year && pa.month === pb.month && pa.day === pb.day && !firstZone) {
-    return `${dayB}, ${clockA} to ${clockB} ${labelB}`;
+  const sameDay = pa.year === pb.year && pa.month === pb.month && pa.day === pb.day;
+  if (opts.compact) {
+    if (sameDay) return `${pb.day} ${MONTHS[pb.month]}, ${clockA}${firstZone} to ${clockB} ${labelB}`;
+    const sameMonth = pa.year === pb.year && pa.month === pb.month;
+    const dayA = sameMonth ? `${pa.day}` : `${pa.day} ${MONTHS[pa.month]}`;
+    return `${dayA} to ${pb.day} ${MONTHS[pb.month]}, ${firstZone ? `${labelA} to ` : ''}${labelB}`;
   }
-  const dayA = opts.compact || pa.year === pb.year ? `${pa.day} ${MONTHS[pa.month]}` : formatDay(a, { zone });
+  const dayB = formatDay(b, { zone });
+  if (sameDay && !firstZone) return `${dayB}, ${clockA} to ${clockB} ${labelB}`;
+  const dayA = pa.year === pb.year ? `${pa.day} ${MONTHS[pa.month]}` : formatDay(a, { zone });
   return `${dayA}, ${clockA}${firstZone} to ${dayB}, ${clockB} ${labelB}`;
 }
 
@@ -247,6 +261,38 @@ export function otherZoneText(value: TimeInput, zone: ViewerZone): string {
   const other: ViewerZone = zone === 'utc' ? 'local' : 'utc';
   const name = other === 'utc' ? 'In UTC' : `In local time (${localZoneName()})`;
   return `${name}: ${formatEventTime(at, { zone: other })}`;
+}
+
+/* ------------------------------------------------- the viewer's zone outside React -- */
+
+/**
+ * The viewer's zone for code outside React (`formatTimestamp`): the `data-viewer-zone`
+ * attribute on `<html>`, which the prefs provider stamps when the preferences load and the
+ * Appearance group stamps on a change (`applyViewerZone`). Anything else reads as the default.
+ * React code reads the preference itself (`useViewerZone`, `soc/appearance.ts`).
+ */
+export function currentViewerZone(): ViewerZone {
+  if (typeof document === 'undefined') return DEFAULT_VIEWER_ZONE;
+  return document.documentElement.dataset.viewerZone === 'utc' ? 'utc' : DEFAULT_VIEWER_ZONE;
+}
+
+/** Stamp the viewer's zone on `<html>` for {@link currentViewerZone}. */
+export function applyViewerZone(zone: ViewerZone): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.viewerZone = zone === 'utc' ? 'utc' : DEFAULT_VIEWER_ZONE;
+}
+
+/**
+ * A record's time to the minute in the viewer's zone, zone printed ("12 Dec 2026, 21:26 UTC",
+ * "12 Dec 2026, 22:26 UTC+1"): the shape of {@link formatDayTime}, for the many call sites
+ * that format a stored ISO time outside a hook. Reached through `@/lib/format` (its old home,
+ * which re-exports it). Missing input is the dash; an unparseable string comes back as it was.
+ */
+export function formatTimestamp(iso?: string | null): string {
+  if (!iso) return DASH;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  return formatDayTime(ms, { zone: currentViewerZone() });
 }
 
 /* ------------------------------------------------------------ calendar helpers -- */
@@ -279,6 +325,19 @@ export function addMonths(value: TimeInput, months: number, zone: ViewerZone = D
   const lastDay = new Date(Date.UTC(p.year, p.month + months + 1, 0)).getUTCDate();
   const shifted = compose(zone, p.year, p.month + months, Math.min(p.day, lastDay), p.hour, p.minute);
   return shifted + p.second * 1000 + p.milli;
+}
+
+/**
+ * The instant `days` calendar days away in the zone, at the same wall-clock time. Across a
+ * daylight saving change a local day is 23 or 25 hours long, so a day is never a fixed
+ * 86,400,000 ms here (date math `now-1d` and `now-1w` move by calendar days, as
+ * Elasticsearch does in a zone).
+ */
+export function addDays(value: TimeInput, days: number, zone: ViewerZone = DEFAULT_VIEWER_ZONE): number {
+  const at = toMs(value) ?? Date.now();
+  if (zone === 'utc') return at + days * 86_400_000;
+  const p = parts(at, zone);
+  return compose(zone, p.year, p.month, p.day + days, p.hour, p.minute) + p.second * 1000 + p.milli;
 }
 
 /* ------------------------------------------------------------ date-time fields -- */

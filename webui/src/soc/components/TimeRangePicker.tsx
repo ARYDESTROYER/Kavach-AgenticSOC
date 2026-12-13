@@ -45,11 +45,15 @@
  * presets/labels are app-authored, never operator/log-derived).
  */
 import * as React from 'react';
-import { Clock, Timer } from 'lucide-react';
+import { Check, Clock, Timer } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { menuHighlight } from '@/lib/ui-recipes';
 import {
+  addDays,
   addMonths,
+  formatClock,
+  formatDay,
   formatDayTime,
   formatRange,
   fromZonedInput,
@@ -170,7 +174,12 @@ export const REFRESH_MS: Record<RefreshValue, number> = {
 
 /* -------------------------------------------------------- ES date-math parse -- */
 
-/** Unit to milliseconds for the fixed-length units of the date-math grammar. */
+/**
+ * Unit to milliseconds. Only `s`, `m` and `h` are fixed lengths in date math; a day or a week
+ * offset moves by calendar days in the zone (`addDays`), so a 23 or 25 hour day around a
+ * daylight saving change never empties or doubles a calendar range. `d` stays here for the
+ * fallback window and for rounding in UTC.
+ */
 const UNIT_MS: Record<string, number> = {
   s: 1_000,
   m: 60_000,
@@ -209,8 +218,8 @@ function roundDown(ms: number, unit: string, zone: ViewerZone): number {
 /**
  * Parse an ES date-math expression into epoch-ms. Supports the dashboard subset:
  *   - `now`
- *   - `now±<n><unit>` (e.g. `now-24h`, `now+30m`) with units s/m/h/d/w and `M` (calendar
- *     months)
+ *   - `now±<n><unit>` (e.g. `now-24h`, `now+30m`) with units s/m/h (fixed lengths) and d/w/M
+ *     (calendar days, weeks and months in `zone`, as Elasticsearch moves them)
  *   - a trailing rounding op `/<unit>` (e.g. `now-1d/d` = start of yesterday), in `zone`
  *   - a bare ISO-8601 / epoch-ms absolute anchor (falls back to `Date.parse`)
  * Returns `null` on anything unparseable (caller falls back to a default).
@@ -230,7 +239,15 @@ export function parseDateMath(expr: string, nowMs: number = Date.now(), zone: Vi
     const off = rest.match(/^([+-])(\d+)([smhdwM])/);
     if (off) {
       const n = (off[1] === '-' ? -1 : 1) * parseInt(off[2], 10);
-      ms = off[3] === 'M' ? addMonths(ms, n, zone) : ms + n * UNIT_MS[off[3]];
+      const unit = off[3];
+      ms =
+        unit === 'M'
+          ? addMonths(ms, n, zone)
+          : unit === 'w'
+            ? addDays(ms, 7 * n, zone)
+            : unit === 'd'
+              ? addDays(ms, n, zone)
+              : ms + n * UNIT_MS[unit];
       rest = rest.slice(off[0].length);
     }
     // Optional rounding: /<unit>
@@ -302,6 +319,23 @@ export function labelForRange(
 }
 
 /**
+ * The phone-width form of an absolute window (Round 19): short enough to show whole on a
+ * trigger and always ending in the zone ("10 to 12 Dec, UTC+5:30", "12 Dec, 09:00 to 17:00
+ * UTC"); `undefined` for a preset or date math, whose label is already short. The full label
+ * stays the trigger's description and tooltip.
+ */
+export function shortLabelForRange(from: string, to: string, zone: ViewerZone = 'local'): string | undefined {
+  if (isAbsolute(from) && isAbsolute(to)) {
+    return formatRange(parseDateMath(from), parseDateMath(to), { zone, compact: true });
+  }
+  if (isAbsolute(from) && to.trim() === 'now') {
+    const at = parseDateMath(from);
+    return `Since ${formatDay(at, { zone, year: 'auto' })}, ${formatClock(at, { zone, seconds: false })} ${zoneLabel(zone, at)}`;
+  }
+  return undefined;
+}
+
+/**
  * Parse a range from query params (a `URLSearchParams` or a raw query string). Returns
  * `fallback` (`DEFAULT_RANGE` unless given) when either bound is absent, so a bare URL
  * still yields a valid range. `presets` names a page's own ranges (Round 14).
@@ -319,7 +353,12 @@ export function parseRange(
   const from = params.get(FROM_KEY);
   const to = params.get(TO_KEY);
   if (!from || !to) return fallback;
-  return { from, to, label: labelForRange(from, to, presets, zone) };
+  const label = labelForRange(from, to, presets, zone);
+  // An absolute window read from a link gets the same phone-width form as one just applied
+  // (a named range keeps its own short label).
+  const named = [...presets, ...PRESETS, ...CALENDAR_PRESETS].some((p) => p.from === from && p.to === to);
+  const shortLabel = named ? undefined : shortLabelForRange(from, to, zone);
+  return shortLabel && shortLabel !== label ? { from, to, label, shortLabel } : { from, to, label };
 }
 
 /* ------------------------------------------------------------- auto-refresh -- */
@@ -452,14 +491,16 @@ export function shortRangeLabel(label: string): string {
  */
 const QUIET_CHROME = 'rounded-md border-input bg-transparent font-normal text-foreground shadow-none hover:bg-hover';
 
-function formatStamp(ms: number): string {
-  const d = new Date(ms);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
+/** The last-refreshed stamp in the zone, the zone printed ("14:35 UTC+5:30"). */
+export function formatStamp(ms: number, zone: ViewerZone = 'local'): string {
+  return `${formatClock(ms, { zone, seconds: false })} ${zoneLabel(zone, ms)}`;
 }
 
-/** One range button in a popover group. */
+/**
+ * One range button in a popover group. The current range carries the menus' 3:1 leading rule
+ * (`menuHighlight` on `data-selected`, a border that forced colours keep), never the bare wash
+ * alone (1.27:1 in light, 1.09:1 in dark).
+ */
 function RangeButton({
   range,
   active,
@@ -475,11 +516,13 @@ function RangeButton({
     <button
       type="button"
       aria-current={active || undefined}
+      data-selected={active ? 'true' : undefined}
       onClick={() => onPick(range)}
       className={cn(
         // 6px items inside the 10px popover (concentric radii, Round 12).
-        'flex items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors',
+        'relative flex items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+        menuHighlight,
         active ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground hover:bg-muted',
       )}
     >
@@ -497,10 +540,13 @@ function RangeButton({
 function CustomRangeForm({
   value,
   zone,
+  current,
   onApply,
 }: {
   value: TimeRange;
   zone: ViewerZone;
+  /** The trigger's range is this form's (an absolute window): marked current. */
+  current: boolean;
   onApply: (range: TimeRange) => void;
 }) {
   const id = React.useId();
@@ -534,17 +580,33 @@ function CustomRangeForm({
       from: new Date(fromMs).toISOString(),
       to: new Date(toMs).toISOString(),
       label: formatRange(fromMs, toMs, { zone }),
-      shortLabel: formatRange(fromMs, toMs, { zone, compact: true }),
+      shortLabel: shortLabelForRange(new Date(fromMs).toISOString(), new Date(toMs).toISOString(), zone),
     });
   };
 
   const invalid = error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
   const field = 'h-8 text-sm tabular-nums';
   return (
-    <form onSubmit={apply} aria-labelledby={`${id}-title`} className="flex flex-col gap-2" noValidate>
+    <form
+      onSubmit={apply}
+      aria-labelledby={`${id}-title`}
+      aria-current={current || undefined}
+      className="flex flex-col gap-2"
+      noValidate
+    >
       <div className="flex items-baseline justify-between gap-2">
-        <div id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
-          Custom range
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <span id={`${id}-title`} className="text-muted-foreground">
+            Custom range
+          </span>
+          {/* The window on the trigger is this form's: marked in words and a check (the
+              form carries `aria-current` for assistive technology). */}
+          {current ? (
+            <span className="inline-flex items-center gap-0.5 text-foreground" data-range-current="">
+              <Check className="size-3 shrink-0" aria-hidden="true" />
+              Current
+            </span>
+          ) : null}
         </div>
         <div className="text-xs text-muted-foreground" data-testid="custom-range-zone">
           {zoneLine}
@@ -648,6 +710,7 @@ export function TimeRangePicker({
   // when it is not the name.
   const describeWholeRange = shownLabel !== value.label;
   const descriptionId = React.useId();
+  const groupId = React.useId();
   const isActive = (p: TimeRange) => p.from === value.from && p.to === value.to;
   const customActive =
     custom && !presets.some(isActive) && !calendarRanges.some(isActive) && isAbsolute(value.from);
@@ -701,12 +764,14 @@ export function TimeRangePicker({
         >
           <div className={cn(twoColumns && 'grid grid-cols-2 gap-3')}>
             <div className="flex min-w-0 flex-col">
-              <div className="mb-2 text-xs font-medium text-muted-foreground">Quick ranges</div>
+              <div id={`${groupId}-quick`} className="mb-2 text-xs font-medium text-muted-foreground">
+                Quick ranges
+              </div>
               {/* A labelled GROUP of plain buttons, NOT a listbox/option composite (each
                   button is its own tab stop with Enter/Space activation and there is no
                   roving-tabindex/arrow navigation, so `listbox`/`option` would mis-announce
                   the interaction model). `aria-current` marks the active range for AT. */}
-              <div role="group" aria-label="Relative time ranges" className="flex flex-col gap-1">
+              <div role="group" aria-labelledby={`${groupId}-quick`} className="flex flex-col gap-1">
                 {presets.map((p) => (
                   <RangeButton
                     key={`${p.from}|${p.to}`}
@@ -720,8 +785,10 @@ export function TimeRangePicker({
             </div>
             {twoColumns ? (
               <div className="flex min-w-0 flex-col">
-                <div className="mb-2 text-xs font-medium text-muted-foreground">Calendar</div>
-                <div role="group" aria-label="Calendar time ranges" className="flex flex-col gap-1">
+                <div id={`${groupId}-calendar`} className="mb-2 text-xs font-medium text-muted-foreground">
+                  Calendar ranges
+                </div>
+                <div role="group" aria-labelledby={`${groupId}-calendar`} className="flex flex-col gap-1">
                   {calendarRanges.map((p) => (
                     <RangeButton key={`${p.from}|${p.to}`} range={p} active={isActive(p)} onPick={pick} />
                   ))}
@@ -731,7 +798,7 @@ export function TimeRangePicker({
           </div>
           {custom ? (
             <div className="border-t border-border pt-3">
-              <CustomRangeForm value={value} zone={zone} onApply={pick} />
+              <CustomRangeForm value={value} zone={zone} current={customActive} onApply={pick} />
             </div>
           ) : null}
         </PopoverContent>
@@ -783,7 +850,7 @@ export function TimeRangePicker({
 
       {lastRefreshedMs != null ? (
         <span className="hidden whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:inline">
-          · {formatStamp(lastRefreshedMs)}
+          · {formatStamp(lastRefreshedMs, zone)}
         </span>
       ) : null}
     </div>

@@ -6,7 +6,8 @@
  * (no scrim, an outside click or Escape in a field beside it never closes it) and modal
  * below; `kind="task"` is always modal.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import * as React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../sheet';
@@ -155,5 +156,93 @@ describe('SideSheet kind="task"', () => {
       </SideSheet>,
     );
     expect(tokens(screen.getByRole('dialog', { name: 'Edit source' }))).toContain('max-w-2xl');
+  });
+});
+
+/** A list whose rows open the sheet (no Radix trigger), as a record reader is opened. */
+function RowList({ kind, onClose }: { kind: 'inspector' | 'task'; onClose?: (event: Event) => void }) {
+  const [record, setRecord] = React.useState<string | null>(null);
+  return (
+    <>
+      {['Row 1', 'Row 2'].map((row) => (
+        <button key={row} type="button" onClick={() => setRecord(row)}>
+          {row}
+        </button>
+      ))}
+      <SideSheet kind={kind} open={record !== null} onOpenChange={(next) => (next ? undefined : setRecord(null))}>
+        <SideSheetContent aria-describedby={undefined} onCloseAutoFocus={onClose}>
+          <SheetTitle>{record ?? 'Record'}</SheetTitle>
+          <button type="button" onClick={() => setRecord(null)}>
+            Done
+          </button>
+        </SideSheetContent>
+      </SideSheet>
+    </>
+  );
+}
+
+function openFrom(name: string) {
+  const row = screen.getByRole('button', { name });
+  act(() => row.focus());
+  fireEvent.click(row);
+  return row;
+}
+
+describe('SideSheet focus return (UIF-D3, WCAG 2.4.3)', () => {
+  it.each([
+    ['inspector', true],
+    ['inspector', false],
+    ['task', true],
+    ['task', false],
+  ] as const)('a %s sheet (wide: %s) opened from a row hands focus back to that row on Escape', async (kind, wide) => {
+    atWidth(wide);
+    render(<RowList kind={kind} />);
+    const row = openFrom('Row 1');
+    const sheet = await screen.findByText('Done');
+    await waitFor(() => expect(sheet.closest('[data-sheet-kind]')?.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByText('Done')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it('beside the list, returns focus to the row that last swapped the record', async () => {
+    atWidth(true);
+    render(<RowList kind="inspector" />);
+    openFrom('Row 1');
+    await screen.findByText('Done');
+    const second = openFrom('Row 2');
+    expect(screen.getByRole('region', { name: 'Row 2' })).toBeInTheDocument();
+    // Back into the sheet, then close it from its own button.
+    const done = screen.getByRole('button', { name: 'Done' });
+    act(() => done.focus());
+    expect(document.activeElement).toBe(done);
+    fireEvent.click(done);
+    await waitFor(() => expect(screen.queryByText('Done')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(second));
+  });
+
+  it('leaves focus to a caller that returns it itself', async () => {
+    atWidth(false);
+    const elsewhere = document.createElement('button');
+    elsewhere.textContent = 'Elsewhere';
+    document.body.appendChild(elsewhere);
+    try {
+      render(
+        <RowList
+          kind="task"
+          onClose={(event) => {
+            event.preventDefault();
+            elsewhere.focus();
+          }}
+        />,
+      );
+      openFrom('Row 1');
+      await screen.findByText('Done');
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByText('Done')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(elsewhere));
+    } finally {
+      elsewhere.remove();
+    }
   });
 });

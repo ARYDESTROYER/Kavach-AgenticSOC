@@ -1115,7 +1115,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole(
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole(
         'button',
         { name: /Last 7 days/i },
       ),
@@ -1220,7 +1220,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', { name: /Last 7 days/i }),
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', { name: /Last 7 days/i }),
     );
     await waitFor(() => expect(within(screen.getByTestId('kpi-resolved-closed')).getByText('Loading 7 days')).toBeInTheDocument());
 

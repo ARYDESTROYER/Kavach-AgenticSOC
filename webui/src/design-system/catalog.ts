@@ -393,8 +393,8 @@ export const DESIGN_SYSTEM_CATALOG = {
       exportName: 'TimeText',
       purpose:
         'One instant on screen from @/lib/time: one order, the viewer zone (Appearance, local by default), the zone always printed',
-      variants: ['kind=event ("2026-12-12 21:26:31 UTC")', 'kind=dayTime (default)', 'kind=day', 'kind=clock (under a header that names the zone)', 'kind=relative'],
-      accessibility: ['a time element with an ISO dateTime', 'the same instant in the other zone as its title', 'tabular figures', 'an unparseable value reads as the dash'],
+      variants: ['kind=event ("2026-12-12 21:26:31 UTC")', 'kind=dayTime (default)', 'kind=day', 'kind=clock (under a header that names the zone)', 'kind=relative', 'detail: a tab stop with the shared tooltip (full instant and the other zone)'],
+      accessibility: ['a time element with an ISO dateTime', 'a relative or clock reading carries its full instant as screen reader text', 'never a native title: the detail is the shared tooltip on hover and keyboard focus', 'tabular figures', 'an unparseable value reads as the dash'],
     },
     {
       id: 'overlay.side-sheet',

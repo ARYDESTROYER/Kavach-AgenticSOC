@@ -899,7 +899,11 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
       : Math.min(ladderStart + fitStep, sizeSteps.length - 1);
     const scaleKey = sizeSteps.join(' ');
     const tileId = React.useId();
-    const stepStore = laddered ? inStrip?.steps : undefined;
+    // Only a FIGURE sets the strip's size (UIF-D9): a rolled count or a value with a digit in
+    // it ("7m", "12%"). A text placeholder ("Not measured", the dash) keeps its own ladder and
+    // never shrinks its neighbours, so a strip's size does not depend on which tile has data.
+    const showsFigure = /\d/.test(heroText);
+    const stepStore = laddered && showsFigure ? inStrip?.steps : undefined;
     React.useLayoutEffect(() => {
       stepStore?.report(tileId, scaleKey, ownStep);
     }, [stepStore, tileId, scaleKey, ownStep]);

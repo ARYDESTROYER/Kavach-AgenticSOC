@@ -222,7 +222,7 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     await waitFor(() => expect(fetchReportMock).toHaveBeenCalledWith(168));
     expect(standupMock).toHaveBeenCalledWith(168);
     await userEvent.click(await screen.findByRole('button', { name: 'Last 7d, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     // The handoff offers two ranges only.
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
       expect.stringContaining('Last 24 hours'),
@@ -461,7 +461,7 @@ describe('Standup review fixes (Round 14 W8a)', () => {
     render(<Standup onNavigate={vi.fn()} />);
     await waitFor(() => expect(pending.has(24)).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     await userEvent.click(within(group).getByRole('button', { name: /^Last 7 days/ }));
     await waitFor(() => expect(pending.has(168)).toBe(true));
 
@@ -483,7 +483,7 @@ describe('Standup review fixes (Round 14 W8a)', () => {
     expect(within(strip).getByTestId('kpi-delta-open')).toHaveTextContent('was 8');
     fetchReportMock.mockRejectedValue(new Error('Network error'));
     await userEvent.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     await userEvent.click(within(group).getByRole('button', { name: /^Last 7 days/ }));
     await waitFor(() => expect(fetchReportMock).toHaveBeenLastCalledWith(168));
 

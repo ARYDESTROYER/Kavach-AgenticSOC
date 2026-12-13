@@ -719,7 +719,7 @@ describe('Overview — Cyber Defence Center', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', { name: /Last 7 days/i }),
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', { name: /Last 7 days/i }),
     );
     await waitFor(() => expect(within(timing).getAllByText('Loading 7 days').length).toBeGreaterThan(0));
 

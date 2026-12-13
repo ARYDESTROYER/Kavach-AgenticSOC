@@ -214,7 +214,11 @@ closes it, and Escape in a text field beside it belongs to the field; below 1280
 modal. A **task** edits or confirms: always modal, with the scrim and focus trapped.
 Widths are named, never arbitrary: `record` (560px) for an inspector, `wide` (736px) for a
 reader with charts, `default` (448px) or `lg` (672px) for a task, `full` for the case
-sheet. The Audit inspector is the reference behaviour.
+sheet. The Audit inspector is the reference behaviour. When either kind closes, focus goes
+back where it came from (WCAG 2.4.3): a sheet opened from a list row has no Radix trigger,
+so `SideSheet` remembers the element focused when it opened (beside the list, the last row
+focused while it was open) and hands focus back to it; a page that returns focus itself (the
+Audit inspector, to the row last shown) prevents the default in its own `onCloseAutoFocus`.
 
 **Motion.** One spring vocabulary (`components/motion/variants.ts`): `SPRING_UI`
 (critically damped, `bounce: 0`, 0.3s visual duration) is the default for tabs,
@@ -345,8 +349,9 @@ never "+18613m") and `caseLabel(case)` (always the case number, never the intern
 **The guard and its allow-list.** Round 19 (UIF) widened the tracked-capitals rule to every
 product file under `soc/` and `ui/` and added two rules: `arbitrary-text-size` (any numeric
 `text-[...]` size there, outside the badge primitive) and `direct-date-format`
-(`toLocaleDateString`, `toLocaleTimeString` or `Intl.DateTimeFormat` in `soc/`; dates go
-through `@/lib/time`). Their offenders are exact entries in one allow file per Round 19
+(`toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat`, or a `toLocaleString`
+that formats a date, its options naming a date or time part or its receiver a `new
+Date(...)`, in `soc/` and `lib/format.ts`; dates go through `@/lib/time`). Their offenders are exact entries in one allow file per Round 19
 package by file ownership (`UIX.json`, `EVT.json`, `SRC.json`, `TRIAL.json`, `EVR.json`,
 and `backlog.json` for unowned files such as the chat answer blocks); an entry only goes
 down. `console-grammar.guard.test.ts` fails on: `eyebrow=` or
@@ -508,8 +513,10 @@ migrate.
 
 **Badges and disabled actions.** A dense badge (a table cell, a meta row, a panel title) is
 `Badge size="sm"` (`px-1.5 py-0 text-2xs`), never the padding by hand. A disabled primary
-button is neutral, muted fill and muted text at full opacity, so an idle form's disabled
-action is never the loudest thing on it; other variants keep half opacity. Where a form is
+button is neutral at full opacity: no fill, muted text and the decorative hairline edge, so
+an idle form's disabled action is never the loudest thing on it and never looks like an
+enabled secondary button (whose fill is the muted fill in both themes); other variants keep
+half opacity. Where a form is
 idle rather than invalid, prefer an enabled action that explains on press, or a disabled
 one with the reason beside it.
 
@@ -2402,17 +2409,27 @@ select it for the full arithmetic. The Explain kit renders it and computes nothi
 
 ## Theme and appearance
 
-**Times (Round 19).** Every instant goes through `@/lib/time`, in one British order with
-the zone always printed, in the value ("12 Dec 2026, 21:26 UTC", "2026-12-12 21:26:31
-UTC+1") or in the column header a clock cell sits under ("Time (UTC)"); a relative reading
-("5m ago") carries the full instant as its title. The zone is the viewer's Appearance
-choice (local by default); a time's title gives the same instant in the other zone
-(`TimeText`). Never `toLocaleDateString`, `toLocaleTimeString` or `Intl.DateTimeFormat`
-on a page: they drift with the browser locale and print no zone (the guard counts them).
+**Times (Round 19).** Every instant goes through `@/lib/time` (import it from there; `@/lib/format`
+re-exports only `formatTimestamp`), in one British order with the zone always printed, in
+the value ("12 Dec 2026, 21:26 UTC", "2026-12-12 21:26:31 UTC+1") or in the column header a
+clock cell sits under ("Time (UTC)"). The zone is the viewer's Appearance choice (local by
+default): React code reads it through `useViewerZone()` or `useTimeFormat()`, and
+`formatTimestamp` (a stored time to the minute, "12 Dec 2026, 21:26 UTC") reads it from
+`<html data-viewer-zone>`, which the prefs provider stamps. A relative reading ("5m ago")
+carries its full instant for a screen reader (`TimeText`), never in a native `title`; with
+`detail` the shared tooltip shows it and the same instant in the other zone, on hover and
+keyboard focus. Relative times use `formatRelative` (past and future: "5m ago", "in 3h");
+`humanizeUntil` is only for a deadline, where a past one reads "expired" (an approval's
+expiry). Never `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat` or a
+date's `toLocaleString` on a page: they drift with the browser locale and print no zone (the
+guard counts them). A day offset in date math (`now-1d`, `now-1w`) moves by calendar days in
+the zone, so Yesterday and Last week stay whole across a daylight saving change.
 
 **Appearance choices (Round 19, D24).** Settings, Account, Appearance holds the viewer's
 personal presentation choices beside Theme and Reduce transparency: **Table density**
-(Default, or Compact, which steps every `DataTable` one rung tighter) and **Time zone**
+(Default, or Compact, which steps every `DataTable` one rung tighter; the Case Manager
+queue, the Logs table and the audit log are not `DataTable`s and keep their spacing until
+their owners adopt `useTableDensity()`, so their copy never names them) and **Time zone**
 (Local, the device zone named with its offset, or UTC). Both live in `UserPrefs.misc`
 (`table_density`, `time_zone`; absent means the default), apply at once, follow the user
 across devices, and are read only through `soc/appearance.ts`, so an unknown stored value

@@ -59,31 +59,6 @@ export function humanizeUntil(iso?: string | null): string {
   return `in ${Math.round(months / 12)}y`;
 }
 
-/**
- * Render an ISO timestamp as a compact, human-readable local datetime, e.g.
- * "Jun 17, 2026, 07:13". Falls back to the raw string (then {@link DASH}).
- */
-export function formatTimestamp(iso?: string | null): string {
-  if (!iso) {
-    return DASH;
-  }
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) {
-    return iso;
-  }
-  try {
-    return new Date(ms).toLocaleString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
-}
-
 /** Common ISO-4217 currency CODE → symbol map (the backend sends codes, not symbols). */
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$',
@@ -215,3 +190,11 @@ export { caseLabel, fmtDuration, fmtOverage, type CaseLabelSource } from './form
  * reason as above: the entry chunk never carries it.
  */
 export { displayBand, displayScore, roundHalfUp } from './explain/rounding';
+
+/*
+ * Round 19 (UIF, D24): a stored ISO time to the minute, in the viewer's zone with the zone
+ * printed ("12 Dec 2026, 21:26 UTC"). It lives in the time module (`@/lib/time`, where every
+ * other time formatter is) and is only RE-EXPORTED here under its old name, for the reason
+ * above: the entry chunk never carries the time module.
+ */
+export { formatTimestamp } from './time';

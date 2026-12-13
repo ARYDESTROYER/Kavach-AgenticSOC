@@ -1,12 +1,16 @@
 /**
  * `@/lib/time` (Round 19 UIF): one order, one zone policy, the zone always printed.
  *
- * The local-zone cases hold in any host zone (see the note in that block).
+ * The local-zone cases hold in any host zone (see the note in that block). Real daylight
+ * saving cases, which need a pinned zone, are in `TimeRangePicker.dst.tz.test.ts`.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  addDays,
   addMonths,
+  applyViewerZone,
+  currentViewerZone,
   DEFAULT_VIEWER_ZONE,
   formatClock,
   formatDay,
@@ -14,6 +18,7 @@ import {
   formatEventTime,
   formatRange,
   formatRelative,
+  formatTimestamp,
   fromZonedInput,
   localZoneName,
   offsetLabel,
@@ -27,7 +32,7 @@ import {
   zoneLabel,
   zoneName,
 } from '../time';
-import { DASH } from '../format';
+import { DASH, formatTimestamp as formatTimestampFromFormat } from '../format';
 
 const AT = '2026-12-12T21:26:31.042Z'; // a Saturday
 const AT_MS = Date.parse(AT);
@@ -69,8 +74,21 @@ describe('UTC formatting', () => {
     expect(formatRange('2025-12-30T09:00:00Z', '2026-01-02T17:00:00Z', { zone: 'utc' })).toBe(
       '30 Dec 2025, 09:00 to 2 Jan 2026, 17:00 UTC',
     );
+  });
+  it('gives the phone a form that shows whole and ends in the zone', () => {
+    // Within one day the times stay; a longer window names its days (the full form has the
+    // times); years are dropped.
+    expect(formatRange('2026-12-12T09:00:00Z', '2026-12-12T17:00:00Z', { zone: 'utc', compact: true })).toBe(
+      '12 Dec, 09:00 to 17:00 UTC',
+    );
+    expect(formatRange('2026-12-10T09:00:00Z', '2026-12-12T17:30:00Z', { zone: 'utc', compact: true })).toBe(
+      '10 to 12 Dec, UTC',
+    );
+    expect(formatRange('2026-11-30T09:00:00Z', '2026-12-02T17:00:00Z', { zone: 'utc', compact: true })).toBe(
+      '30 Nov to 2 Dec, UTC',
+    );
     expect(formatRange('2025-12-30T09:00:00Z', '2026-01-02T17:00:00Z', { zone: 'utc', compact: true })).toBe(
-      '30 Dec, 09:00 to 2 Jan, 17:00 UTC',
+      '30 Dec to 2 Jan, UTC',
     );
   });
   it('names the zone in a header and in prose', () => {
@@ -171,8 +189,10 @@ describe('local zone', () => {
     try {
       expect(zoneLabel('local', july)).toBe('UTC-4');
       expect(zoneLabel('local', '2026-12-01T12:00:00Z')).toBe('UTC-5');
+      // Only the zone labels: the day and clock parts still come from the host zone, which
+      // this mock does not move (UIF-R5: an exact day failed east of UTC+12).
       expect(formatRange('2026-10-31T12:00:00Z', '2026-11-02T12:00:00Z', { zone: 'local' })).toMatch(
-        / UTC-4 to 2 Nov 2026, \d\d:\d\d UTC-5$/,
+        / UTC-4 to .* UTC-5$/,
       );
     } finally {
       spy.mockRestore();
@@ -193,9 +213,41 @@ describe('date-time fields', () => {
   });
 });
 
-describe('calendar months', () => {
+describe('calendar months and days', () => {
   it('moves by calendar months and clamps the day', () => {
     expect(new Date(addMonths('2026-03-31T10:00:00Z', -1, 'utc')).toISOString()).toBe('2026-02-28T10:00:00.000Z');
     expect(new Date(addMonths('2026-12-12T21:26:31Z', 1, 'utc')).toISOString()).toBe('2027-01-12T21:26:31.000Z');
+  });
+  it('moves by calendar days at the same wall-clock time', () => {
+    expect(new Date(addDays('2026-12-12T21:26:31.042Z', -1, 'utc')).toISOString()).toBe('2026-12-11T21:26:31.042Z');
+    expect(new Date(addDays('2026-02-27T10:00:00Z', 2, 'utc')).toISOString()).toBe('2026-03-01T10:00:00.000Z');
+    const local = addDays(AT, -7, 'local');
+    const d = new Date(AT_MS);
+    const back = new Date(local);
+    expect([back.getHours(), back.getMinutes(), back.getSeconds()]).toEqual([d.getHours(), d.getMinutes(), d.getSeconds()]);
+  });
+});
+
+describe('formatTimestamp: a stored time in the viewer zone (UIF-D2)', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.viewerZone;
+  });
+  it('reads the zone the prefs provider stamps on <html>, local by default', () => {
+    expect(currentViewerZone()).toBe('local');
+    expect(formatTimestamp(AT)).toBe(formatDayTime(AT, { zone: 'local' }));
+    applyViewerZone('utc');
+    expect(document.documentElement.dataset.viewerZone).toBe('utc');
+    expect(currentViewerZone()).toBe('utc');
+    expect(formatTimestamp(AT)).toBe('12 Dec 2026, 21:26 UTC');
+    document.documentElement.dataset.viewerZone = 'mars';
+    expect(currentViewerZone()).toBe('local');
+  });
+  it('keeps its old contract: the dash when missing, the input when unparseable', () => {
+    expect(formatTimestamp(undefined)).toBe(DASH);
+    expect(formatTimestamp('')).toBe(DASH);
+    expect(formatTimestamp('not a time')).toBe('not a time');
+  });
+  it('is the one @/lib/format re-exports', () => {
+    expect(formatTimestampFromFormat).toBe(formatTimestamp);
   });
 });

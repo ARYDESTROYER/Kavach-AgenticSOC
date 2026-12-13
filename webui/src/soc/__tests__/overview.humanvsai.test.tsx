@@ -451,7 +451,7 @@ describe('Overview — Human vs AI card', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );
@@ -513,7 +513,7 @@ describe('Overview — Human vs AI card', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );

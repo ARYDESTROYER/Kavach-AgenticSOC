@@ -1,12 +1,13 @@
 /**
  * The Appearance preferences (Round 19 UIF, D24): table density and the viewer's zone are
  * read from `UserPrefs.misc` through one reader each, an unknown value reads as the default,
- * and `TimeText` prints in the viewer's zone with the other zone as its title.
+ * and `TimeText` prints in the viewer's zone; its full instant and the other zone are never a
+ * mouse-only `title` (UIF-D11): screen reader text always, the shared tooltip with `detail`.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const misc: { current: Record<string, unknown> } = { current: {} };
@@ -79,26 +80,40 @@ describe('the Appearance hooks', () => {
 });
 
 describe('TimeText', () => {
-  it('prints in the viewer zone, with the other zone as its title and an ISO dateTime', () => {
+  it('prints in the viewer zone with an ISO dateTime and no native title', () => {
     misc.current = { time_zone: 'utc' };
     render(<TimeText value={AT} kind="event" />);
     const el = screen.getByText('2026-12-12 21:26:31 UTC');
     expect(el.tagName).toBe('TIME');
     expect(el).toHaveAttribute('dateTime', '2026-12-12T21:26:31.000Z');
-    expect(el.getAttribute('title')).toBe(
-      `In local time (${localZoneName()}): ${formatEventTime(AT, { zone: 'local' })}`,
-    );
+    expect(el).not.toHaveAttribute('title');
+    expect(el).not.toHaveAttribute('tabindex');
     expect(el.className).toContain('tabular-nums');
   });
   it('defaults to the local zone and a day with time', () => {
     render(<TimeText value={AT} />);
     expect(screen.getByText(/2026, \d\d:\d\d UTC[+-]\d/)).toBeInTheDocument();
   });
-  it('titles a relative reading with its full instant', () => {
+  it('gives a relative reading its full instant as screen reader text, not a title', () => {
     misc.current = { time_zone: 'utc' };
-    render(<TimeText value={Date.now() - 5 * 60_000} kind="relative" />);
-    const el = screen.getByText('5m ago');
-    expect(el.getAttribute('title')).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\nIn local time/);
+    const at = Date.now() - 5 * 60_000;
+    const { container } = render(<TimeText value={at} kind="relative" />);
+    const el = container.querySelector('time') as HTMLElement;
+    expect(el).not.toHaveAttribute('title');
+    expect(el.textContent).toBe(`5m ago, ${formatEventTime(at, { zone: 'utc' })}`);
+    const hidden = el.querySelector('.sr-only');
+    expect(hidden?.textContent).toBe(`, ${formatEventTime(at, { zone: 'utc' })}`);
+  });
+  it('with detail, is a tab stop whose shared tooltip shows the full instant and the other zone on focus', async () => {
+    misc.current = { time_zone: 'utc' };
+    const at = Date.parse(AT);
+    const { container } = render(<TimeText value={at} kind="clock" detail />);
+    const el = container.querySelector('time') as HTMLElement;
+    expect(el).toHaveAttribute('tabindex', '0');
+    expect(el).not.toHaveAttribute('title');
+    fireEvent.focus(el);
+    const tips = await screen.findAllByText(`In local time (${localZoneName()}): ${formatEventTime(AT, { zone: 'local' })}`);
+    expect(tips.length).toBeGreaterThan(0);
   });
   it('renders the dash, with no time element, for an unparseable value', () => {
     const { container } = render(<TimeText value="not a time" />);

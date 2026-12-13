@@ -23,7 +23,9 @@ import {
   parseDateMath,
   parseRange,
   resolveRange,
+  shortLabelForRange,
   shortRangeLabel,
+  formatStamp,
   type TimeRange,
 } from '../TimeRangePicker';
 import { localZoneName } from '@/lib/time';
@@ -119,14 +121,14 @@ describe('the calendar section', () => {
   it('is off unless a page asks for it', () => {
     render(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /, time range$/ }));
-    expect(screen.queryByRole('group', { name: 'Calendar time ranges' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Calendar ranges' })).toBeNull();
     expect(screen.queryByRole('form', { name: 'Custom range' })).toBeNull();
   });
   it('offers Today to This month and emits the picked range', () => {
     const onChange = vi.fn();
     render(<TimeRangePicker value={CALENDAR_PRESETS[0]} onChange={onChange} calendar />);
     fireEvent.click(screen.getByRole('button', { name: 'Today, time range' }));
-    const group = screen.getByRole('group', { name: 'Calendar time ranges' });
+    const group = screen.getByRole('group', { name: 'Calendar ranges' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Today',
       'Yesterday',
@@ -179,7 +181,7 @@ describe('the Custom range', () => {
       from: '2026-12-10T09:00:00.000Z',
       to: '2026-12-12T17:30:00.000Z',
       label: '10 Dec, 09:00 to 12 Dec 2026, 17:30 UTC',
-      shortLabel: '10 Dec, 09:00 to 12 Dec, 17:30 UTC',
+      shortLabel: '10 to 12 Dec, UTC',
     });
     expect(screen.queryByRole('form', { name: 'Custom range' })).toBeNull();
   });
@@ -218,5 +220,80 @@ describe('the Custom range', () => {
     expect(within(form).getByLabelText('From time')).toHaveValue('09:00');
     expect(within(form).getByLabelText('To date')).toHaveValue('2026-12-12');
     expect(within(form).getByLabelText('To time')).toHaveValue('17:30');
+  });
+  it('marks itself current, in words and for assistive technology, while its window is on the trigger (UIF-D10)', () => {
+    const range = parseRange('from=2026-12-10T09:00:00.000Z&to=2026-12-12T17:30:00.000Z', PRESETS, DEFAULT_RANGE, 'utc');
+    render(<TimeRangePicker value={range} onChange={vi.fn()} custom zone="utc" />);
+    fireEvent.click(screen.getByRole('button', { name: /, time range$/ }));
+    const form = screen.getByRole('form', { name: 'Custom range' });
+    expect(form).toHaveAttribute('aria-current', 'true');
+    expect(within(form).getByText('Current')).toBeInTheDocument();
+    expect(document.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+  it('is not current while a quick range is', () => {
+    render(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} custom zone="utc" />);
+    fireEvent.click(screen.getByRole('button', { name: /, time range$/ }));
+    const form = screen.getByRole('form', { name: 'Custom range' });
+    expect(form).not.toHaveAttribute('aria-current');
+    expect(within(form).queryByText('Current')).toBeNull();
+  });
+});
+
+describe('the current range marker (UIF-D10)', () => {
+  it('carries the menus\' 3:1 leading rule on the current row, not the bare wash alone', () => {
+    render(<TimeRangePicker value={CALENDAR_PRESETS[1]} onChange={vi.fn()} calendar />);
+    fireEvent.click(screen.getByRole('button', { name: /, time range$/ }));
+    const current = within(screen.getByRole('group', { name: 'Calendar ranges' })).getByRole('button', {
+      name: 'Yesterday',
+    });
+    expect(current).toHaveAttribute('aria-current', 'true');
+    expect(current).toHaveAttribute('data-selected', 'true');
+    expect(current).toHaveClass('menu-highlight', 'relative');
+    const other = within(screen.getByRole('group', { name: 'Calendar ranges' })).getByRole('button', { name: 'Today' });
+    expect(other).not.toHaveAttribute('data-selected');
+  });
+  it('names each group by its visible heading', () => {
+    render(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} calendar />);
+    fireEvent.click(screen.getByRole('button', { name: /, time range$/ }));
+    for (const name of ['Quick ranges', 'Calendar ranges']) {
+      const group = screen.getByRole('group', { name });
+      const heading = document.getElementById(group.getAttribute('aria-labelledby') as string);
+      expect(heading?.textContent?.trim()).toBe(name);
+    }
+  });
+});
+
+describe('the phone label of an absolute window (UIF-D7)', () => {
+  it('is short, keeps the zone, and is the same from a link as from Apply', () => {
+    expect(shortLabelForRange('2026-12-10T09:00:00.000Z', '2026-12-12T17:30:00.000Z', 'utc')).toBe('10 to 12 Dec, UTC');
+    expect(shortLabelForRange('2026-12-12T09:00:00.000Z', '2026-12-12T17:30:00.000Z', 'utc')).toBe(
+      '12 Dec, 09:00 to 17:30 UTC',
+    );
+    expect(shortLabelForRange('now-24h', 'now', 'utc')).toBeUndefined();
+    const linked = parseRange('from=2026-12-10T09:00:00.000Z&to=2026-12-12T17:30:00.000Z', PRESETS, DEFAULT_RANGE, 'utc');
+    expect(linked).toEqual({
+      from: '2026-12-10T09:00:00.000Z',
+      to: '2026-12-12T17:30:00.000Z',
+      label: '10 Dec, 09:00 to 12 Dec 2026, 17:30 UTC',
+      shortLabel: '10 to 12 Dec, UTC',
+    });
+    expect(parseRange('from=2026-12-12T09:00:00.000Z&to=now', PRESETS, DEFAULT_RANGE, 'utc').shortLabel).toMatch(
+      /^Since 12 Dec(?: 2026)?, 09:00 UTC$/,
+    );
+    expect(parseRange('from=now-24h&to=now').shortLabel).toBeUndefined();
+    expect(parseRange('from=now-1d%2Fd&to=now%2Fd').shortLabel).toBeUndefined();
+  });
+});
+
+describe('the last-refreshed stamp (UIF-D12)', () => {
+  it('prints the clock in the zone with the zone', () => {
+    const at = Date.UTC(2026, 11, 12, 9, 5);
+    expect(formatStamp(at, 'utc')).toBe('09:05 UTC');
+    expect(formatStamp(at, 'local')).toMatch(/^\d\d:\d\d UTC[+-]\d+(:\d\d)?$/);
+  });
+  it('follows the viewer zone on the picker', () => {
+    misc.current = { time_zone: 'utc' };
+    render(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} lastRefreshedMs={Date.UTC(2026, 11, 12, 9, 5)} />);
+    expect(screen.getByText('· 09:05 UTC')).toBeInTheDocument();
   });
 });

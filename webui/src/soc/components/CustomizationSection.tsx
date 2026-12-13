@@ -49,7 +49,7 @@ import {
   TIME_ZONE_PREF_KEY,
   type TableDensity,
 } from '@/soc/appearance';
-import { formatDayTime, localZoneName, zoneLabel, type ViewerZone } from '@/lib/time';
+import { applyViewerZone, formatDayTime, localZoneName, zoneLabel, type ViewerZone } from '@/lib/time';
 import { toast } from 'sonner';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
@@ -259,8 +259,8 @@ export const CustomizationSection: React.FC = () => {
         <div>
           <h3 className="text-sm font-semibold text-foreground">Table density</h3>
           <p className="text-sm text-muted-foreground">
-            How tightly rows sit in record tables such as Cases, Sources and the audit log.
-            Compact fits more rows on a screen. Saved to your account.
+            How tightly rows sit in the record tables, such as Cases, Sources, Users and
+            Runbooks. Compact fits more rows on a screen. Saved to your account.
           </p>
         </div>
         <SegmentedControl
@@ -278,17 +278,22 @@ export const CustomizationSection: React.FC = () => {
         <div>
           <h3 className="text-sm font-semibold text-foreground">Time zone</h3>
           <p className="text-sm text-muted-foreground" id="time-zone-help">
-            The zone times are shown in. Local is this device&apos;s zone ({localZone},{' '}
-            {zoneLabel('local', nowMs)}); UTC is Coordinated Universal Time. The zone is always
-            printed beside a time, and the other zone shows when you point at it. Saved to
-            your account.
+            The zone record times are shown in, such as when a case changed, a session
+            started or a file was added. Local is this device&apos;s zone ({localZone},{' '}
+            {zoneLabel('local', nowMs)}); UTC is Coordinated Universal Time. The zone is printed
+            beside each of these times. Saved to your account.
           </p>
         </div>
         <SegmentedControl
           aria-label="Time zone"
           aria-describedby="time-zone-help"
           value={zone}
-          onValueChange={(next) => void patchMisc({ [TIME_ZONE_PREF_KEY]: next })}
+          onValueChange={(next) => {
+            // Stamp <html> first, so the formatters outside React read the new zone in the
+            // re-render the optimistic patch causes.
+            applyViewerZone(next);
+            void patchMisc({ [TIME_ZONE_PREF_KEY]: next });
+          }}
           size="sm"
           options={ZONE_OPTIONS}
           className="max-w-full"

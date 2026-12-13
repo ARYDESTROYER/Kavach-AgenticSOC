@@ -13,7 +13,7 @@
  * (`aria-hidden`) — the badge TEXT already carries the meaning — and can be turned
  * off per call with `icon={false}` for the rare space-constrained inline use.
  */
-import { Bot, UserCheck, type LucideIcon } from 'lucide-react';
+import { Bot, Circle, UserCheck, type LucideIcon } from 'lucide-react';
 import { Badge, type BadgeProps } from '@/ui/badge';
 import { cn } from '@/lib/cn';
 import { DASH, humanizeToken, fmtPercent, toPercentValue, formatTimestamp } from '@/lib/format';
@@ -274,16 +274,16 @@ export function CaseStatus({ status, size = 'sm', className }: CaseStatusProps) 
       </span>
     );
   }
-  const Icon: LucideIcon | undefined = SEMANTIC_ICON[statusIconKey(key)];
+  // A status with no glyph of its own (the live `open`, a value the Console does not know)
+  // draws the neutral circle, as the Case Manager queue does: glyph plus words, always.
+  const Icon: LucideIcon = SEMANTIC_ICON[statusIconKey(key)] ?? Circle;
   const label = statusLabel(key);
   return (
     <span
       data-case-status={key.toLowerCase()}
       className={cn('inline-flex min-w-0 items-center gap-1 text-foreground', words, className)}
     >
-      {Icon ? (
-        <Icon className={cn('shrink-0 text-muted-foreground', size === 'md' ? 'size-3.5' : 'size-3')} aria-hidden />
-      ) : null}
+      <Icon className={cn('shrink-0 text-muted-foreground', size === 'md' ? 'size-3.5' : 'size-3')} aria-hidden />
       <span className="truncate" title={label}>
         {label}
       </span>

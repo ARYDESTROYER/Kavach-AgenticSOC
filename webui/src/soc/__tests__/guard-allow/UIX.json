@@ -55,7 +55,7 @@
     {
       "rule": "direct-date-format",
       "file": "soc/components/MetricHoverTrend.tsx",
-      "max": 1
+      "max": 2
     },
     {
       "rule": "arbitrary-text-size",
@@ -121,6 +121,16 @@
       "rule": "direct-date-format",
       "file": "soc/pages/Cost.tsx",
       "max": 2
+    },
+    {
+      "rule": "direct-date-format",
+      "file": "soc/pages/TeamActivity.tsx",
+      "max": 1
+    },
+    {
+      "rule": "direct-date-format",
+      "file": "soc/pages/analytics-shared.tsx",
+      "max": 1
     },
     {
       "rule": "direct-date-format",

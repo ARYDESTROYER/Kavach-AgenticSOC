@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { KpiStrip } from '../KpiStrip';
 import { createKpiStepStore, KpiStripContext, KpiTile } from '../KpiTile';
+import { DASH } from '@/lib/format';
 
 function numeral(tile: HTMLElement): HTMLElement {
   return tile.querySelector('[data-kpi-numeral]') as HTMLElement;
@@ -71,6 +72,33 @@ describe('a strip shares one numeral size', () => {
     const rung = (id: string) => (numeral(screen.getByTestId(id)).className.match(/kpi-numeral-fluid(?:-md|-sm)?\b/) ?? [''])[0];
     expect(rung('kpi-events')).toBe('kpi-numeral-fluid-sm');
     expect(rung('kpi-open')).toBe('kpi-numeral-fluid-sm');
+  });
+
+  it('never lets a text placeholder shrink the figures (UIF-D9)', () => {
+    render(
+      <KpiStrip label="Team summary">
+        <KpiTile label="Active people" value="1" testId="people" />
+        <KpiTile label="Closed" value="0" testId="closed" />
+        <KpiTile label="Median to acknowledge" value="Not measured" testId="median" />
+      </KpiStrip>,
+    );
+    const rung = (id: string) => (numeral(screen.getByTestId(id)).className.match(/kpi-numeral-fluid(?:-md|-sm)?\b/) ?? [''])[0];
+    // The figures keep the largest rung; the placeholder keeps its own, smaller one.
+    expect(rung('kpi-people')).toBe('kpi-numeral-fluid');
+    expect(rung('kpi-closed')).toBe('kpi-numeral-fluid');
+    expect(rung('kpi-median')).not.toBe('kpi-numeral-fluid');
+  });
+
+  it('still counts a figure written as text ("7m", "12%")', () => {
+    render(
+      <KpiStrip label="Spend summary" density="compact">
+        <KpiTile label="Total cost" value="$0.4480" testId="total" />
+        <KpiTile label="Median" value="7m" testId="median" />
+        <KpiTile label="Waiting" value={DASH} testId="waiting" />
+      </KpiStrip>,
+    );
+    expect(sizeOf('kpi-median')).toBe('text-2xl');
+    expect(sizeOf('kpi-waiting')).toBe('text-3xl');
   });
 
   it('leaves tiles outside a strip, and under a bare density provider, on their own size', () => {

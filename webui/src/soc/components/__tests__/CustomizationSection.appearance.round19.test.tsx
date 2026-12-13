@@ -47,7 +47,7 @@ import { ThemeProvider } from '../../theme';
 import { AuthProvider } from '../../auth';
 import { PrefsProvider } from '../../prefs';
 import { CustomizationSection } from '../CustomizationSection';
-import { localZoneName } from '@/lib/time';
+import { formatTimestamp, localZoneName } from '@/lib/time';
 import type { EffectivePrefs } from '@/lib/types';
 
 const EMPTY_EFFECTIVE: EffectivePrefs = {
@@ -68,9 +68,11 @@ beforeEach(() => {
   mocks.effective.mockResolvedValue({ ...EMPTY_EFFECTIVE });
   window.localStorage.clear();
   delete root.dataset.transparency;
+  delete root.dataset.viewerZone;
 });
 afterEach(() => {
   delete root.dataset.transparency;
+  delete root.dataset.viewerZone;
   window.localStorage.clear();
 });
 
@@ -121,6 +123,32 @@ describe('CustomizationSection: table density and time zone', () => {
     await waitFor(() => expect(mocks.putUser).toHaveBeenLastCalledWith({ misc: { time_zone: 'utc' } }));
     expect(within(zone).getByRole('radio', { name: 'UTC' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('time-zone-example').textContent).toMatch(/ UTC$/);
+    // The formatters outside React follow at once (UIF-D2): <html> carries the zone.
+    expect(root.dataset.viewerZone).toBe('utc');
+    expect(formatTimestamp('2026-12-12T21:26:31Z')).toBe('12 Dec 2026, 21:26 UTC');
+  });
+
+  it('stamps the stored zone on <html> when the prefs hydrate, and Local for anything else', async () => {
+    mocks.effective.mockResolvedValue({ ...EMPTY_EFFECTIVE, misc: { time_zone: 'utc' } });
+    const { unmount } = renderSection();
+    await waitFor(() => expect(root.dataset.viewerZone).toBe('utc'));
+    unmount();
+    mocks.effective.mockResolvedValue({ ...EMPTY_EFFECTIVE, misc: { time_zone: 'Mars/Base' } });
+    renderSection();
+    await waitFor(() => expect(root.dataset.viewerZone).toBe('local'));
+  });
+
+  it('says only what follows each choice (UIF-D2, UIF-D4)', async () => {
+    renderSection();
+    const density = await screen.findByRole('heading', { name: 'Table density', level: 3 });
+    const densityHelp = density.parentElement?.querySelector('p')?.textContent ?? '';
+    // The audit log is not a DataTable and does not follow the density.
+    expect(densityHelp).not.toMatch(/audit/i);
+    expect(densityHelp).toContain('Cases');
+    const zoneHelp = document.getElementById('time-zone-help')?.textContent ?? '';
+    // No tooltip promise: the record times print the zone, nothing shows on pointing.
+    expect(zoneHelp).not.toMatch(/point at/i);
+    expect(zoneHelp).toMatch(/zone is printed/);
   });
 
   it("shows the account's stored choices once the prefs hydrate", async () => {

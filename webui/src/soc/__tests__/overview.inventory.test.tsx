@@ -1438,7 +1438,7 @@ describe('Overview, Round 14: no band headers, one freshness stamp (SPEC §4.3)'
     noiseMock.mockRejectedValue(new Error('noise counters unavailable'));
     await userEvent.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await userEvent.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );

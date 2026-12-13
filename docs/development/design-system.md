@@ -83,15 +83,21 @@ reaches first paint) and each has a catalog entry:
   `formatDay`, `formatDayTime`, `formatRelative`, `formatRange`, zone labels and names,
   `otherZoneText` for a tooltip, and zone-aware calendar helpers. React code reads the
   viewer's zone through `useViewerZone()` or bound formatters through `useTimeFormat()`
-  (`soc/appearance.ts`), and `TimeText` (catalog id `data.time-text`) prints one instant.
-  The console grammar guard's `direct-date-format` rule keeps dates out of
-  `toLocaleDateString`, `toLocaleTimeString` and `Intl.DateTimeFormat` in `soc/`.
+  (`soc/appearance.ts`), and `TimeText` (catalog id `data.time-text`) prints one instant
+  (the full instant as screen reader text, the shared tooltip with `detail`, never a native
+  `title`). `formatTimestamp`, which `@/lib/format` re-exports under its old name, prints a
+  stored time in the viewer's zone read from `<html data-viewer-zone>` (the prefs provider
+  stamps it, so the entry never loads the module); import everything else from
+  `@/lib/time`. The console grammar guard's `direct-date-format` rule keeps dates out of
+  `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat` and a date's
+  `toLocaleString` in `soc/` and `lib/format.ts`.
 - `soc/appearance.ts`: the Appearance keys (`table_density`, `time_zone` in
   `UserPrefs.misc`), the pure readers (an unknown value reads as the default) and the
   hooks `useTableDensity()` and `useViewerZone()`.
 - `SideSheet` and `SideSheetContent` (`@/ui/side-sheet`, catalog id
   `overlay.side-sheet`): the two sheet kinds, `inspector` (non-modal from 1280px, modal
-  below, width `record`) and `task` (always modal). `ui/sheet` stays the first-paint
+  below, width `record`) and `task` (always modal). Both hand focus back to the element
+  that opened them (or, beside the list, the row last focused) when they close. `ui/sheet` stays the first-paint
   primitive and gains the named widths `record` (560px) and `wide` (736px).
 - `CaseStatus` (`soc/components/badges`, catalog id `feedback.case-status`): a case's
   status as glyph and sentence-case words, no chip and no colour. `StatusBadge` is kept
@@ -153,7 +159,8 @@ Routine operator surfaces are border-first and quiet:
   (non-modal from 1280px, no scrim, an outside click never closes it) and a `task` edits or
   confirms (modal, the scrim). Use `SideSheet` from `@/ui/side-sheet` for a new sheet;
   pick a named width (`record`, `wide`, `default`, `lg`), never an arbitrary `max-w-[...]`.
-- A disabled primary button is neutral (muted fill and text); a dense badge is
+- A disabled primary button is neutral (no fill, muted text, the hairline edge, so it never
+  reads as an enabled secondary); a dense badge is
   `Badge size="sm"`, never hand padding (`px-1.5 py-0 text-2xs`); a bar in a `BarList` is
   a solid fill on the muted track, never a gradient.
 - `DataTable` owns a single bounded hairline (or none on `Panel padding="none"` with

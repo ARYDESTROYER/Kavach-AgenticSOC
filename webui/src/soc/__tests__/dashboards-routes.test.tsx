@@ -382,7 +382,7 @@ describe('Board page', () => {
     );
     // Only the four whole windows are offered (no custom range).
     fireEvent.click(screen.getByRole('button', { name: 'Last 30d, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Last 24 hoursnow-24h',
       'Last 7 daysnow-7d',

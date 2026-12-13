@@ -29,10 +29,12 @@
  *   arbitrary-text-size    Round 19 (UIF): any numeric arbitrary text size (`text-[11px]`,
  *                          `text-[0.8125rem]`) in a product file under `soc/` or `ui/`
  *                          outside the badge primitive: the type scale has a step for it
- *   direct-date-format     Round 19 (UIF): `toLocaleDateString(`, `toLocaleTimeString(` or
- *                          `Intl.DateTimeFormat(` in a product file under `soc/`: times go
- *                          through `@/lib/time` (one order, the viewer's zone, the zone
- *                          printed)
+ *   direct-date-format     Round 19 (UIF): `toLocaleDateString(`, `toLocaleTimeString(`,
+ *                          `Intl.DateTimeFormat(`, or a `toLocaleString(` that formats a date
+ *                          (options naming a date or time part, or a `new Date(...)`
+ *                          receiver), in a product file under `soc/` or in `lib/format.ts`:
+ *                          times go through `@/lib/time` (one order, the viewer's zone, the
+ *                          zone printed)
  *   prototype-leftover     a prototype preview folder or a prototype data attribute, in
  *                          any file under `src` (styles and data included)
  *
@@ -352,6 +354,43 @@ function arbitraryTextSizeCount(code: string): number {
 /** Round 19 (UIF): a date formatted outside `@/lib/time`. */
 const DIRECT_DATE_FORMAT = /\.toLocale(?:Date|Time)String\(|\bIntl\.DateTimeFormat\(/g;
 
+/**
+ * A date part named in a `toLocaleString` options object (UIF-D8): `Date#toLocaleString` with
+ * options is the commonest direct date format, while a number's `toLocaleString` (grouping
+ * digits) names none of these.
+ */
+const DATE_PART_OPTION = /\b(?:dateStyle|timeStyle|year|month|day|weekday|hour|minute|second|hour12|timeZone|timeZoneName)\s*:/;
+/** A `new Date(...)` receiver ending right before a `.toLocaleString(` call. */
+const NEW_DATE_RECEIVER = /\bnew Date\((?:[^()]|\([^()]*\))*\)\s*$/;
+
+/** The text between the `(` that ends at `open` and its matching `)`. */
+function callArguments(code: string, open: number): string {
+  let depth = 1;
+  let at = open;
+  while (at < code.length && depth > 0) {
+    if (code[at] === '(') depth += 1;
+    else if (code[at] === ')') depth -= 1;
+    at += 1;
+  }
+  return code.slice(open, at - 1);
+}
+
+/**
+ * Direct date formats in one file: `toLocaleDateString(`, `toLocaleTimeString(`,
+ * `Intl.DateTimeFormat(`, and a `toLocaleString(` that formats a date (its options name a
+ * date or time part, or its receiver is `new Date(...)`).
+ */
+function directDateFormatCount(code: string): number {
+  let n = count(code, DIRECT_DATE_FORMAT);
+  for (const match of code.matchAll(/\.toLocaleString\(/g)) {
+    const at = match.index ?? 0;
+    const args = callArguments(code, at + match[0].length);
+    const receiver = code.slice(Math.max(0, at - 240), at);
+    if (DATE_PART_OPTION.test(args) || NEW_DATE_RECEIVER.test(receiver)) n += 1;
+  }
+  return n;
+}
+
 /** Product files under `soc/` or `ui/` (Round 19: the shared components, not only pages). */
 const SOC_UI_FILES = PRODUCT_FILES.filter((rel) => rel.startsWith('soc/') || rel.startsWith('ui/'));
 
@@ -455,8 +494,9 @@ const CHECKS: Record<Exclude<Rule, 'prototype-leftover'>, { files: () => string[
     count: (rel) => arbitraryTextSizeCount(lexed(rel).code),
   },
   'direct-date-format': {
-    files: () => PRODUCT_FILES.filter((rel) => rel.startsWith('soc/')),
-    count: (rel) => count(lexed(rel).code, DIRECT_DATE_FORMAT),
+    // `lib/format.ts` too: its old `formatTimestamp` formatted a date without a zone.
+    files: () => PRODUCT_FILES.filter((rel) => rel.startsWith('soc/') || rel === 'lib/format.ts'),
+    count: (rel) => directDateFormatCount(lexed(rel).code),
   },
 };
 
@@ -676,6 +716,29 @@ describe('console grammar guard: the detectors themselves', () => {
       ].join('\n'),
     ).code;
     expect(count(dates, DIRECT_DATE_FORMAT)).toBe(3);
+    expect(directDateFormatCount(dates)).toBe(3);
+  });
+
+  it('finds Date#toLocaleString with date options or a new Date receiver, never a number (UIF-D8)', () => {
+    const code = lex(
+      [
+        "new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });",
+        "new Date(ms).toLocaleString('en-US', {",
+        "  month: 'short',",
+        "  hour: '2-digit',",
+        '});',
+        'title={new Date(p.last_active).toLocaleString()}',
+        "stamp.toLocaleString(undefined, { year: 'numeric', day: 'numeric' });",
+        'new Date(Date.parse(iso)).toLocaleString();',
+        'count.toLocaleString();',
+        "total.toLocaleString('en-US');",
+        'v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });',
+        '// new Date(x).toLocaleString() in a comment',
+      ].join('\n'),
+    ).code;
+    expect(directDateFormatCount(code)).toBe(5);
+    expect(CHECKS['direct-date-format'].files()).toContain('lib/format.ts');
+    expect(CHECKS['direct-date-format'].files()).not.toContain('lib/time.ts');
   });
 
   it('reads the shared components under soc/ and ui/, not only pages (Round 19)', () => {

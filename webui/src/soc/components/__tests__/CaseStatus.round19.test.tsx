@@ -11,6 +11,7 @@ import { DASH } from '@/lib/format';
 describe('CaseStatus', () => {
   it.each([
     ['new', 'New'],
+    ['open', 'Open'],
     ['investigating', 'Investigating'],
     ['escalated', 'Escalated'],
     ['on_hold', 'On hold'],
@@ -28,8 +29,18 @@ describe('CaseStatus', () => {
     expect(root).toHaveClass('text-foreground', 'text-xs');
   });
 
-  it('draws a glyph for every known status (reopened with the investigating glyph)', () => {
-    for (const status of ['new', 'investigating', 'escalated', 'on_hold', 'resolved', 'closed', 'reopened']) {
+  it('draws a glyph for every status the backend sends (reopened with the investigating glyph)', () => {
+    for (const status of [
+      'new',
+      'open',
+      'needs_human',
+      'investigating',
+      'escalated',
+      'on_hold',
+      'resolved',
+      'closed',
+      'reopened',
+    ]) {
       const { container, unmount } = render(<CaseStatus status={status} />);
       const glyph = container.querySelector('svg');
       expect(glyph, status).not.toBeNull();
@@ -49,8 +60,15 @@ describe('CaseStatus', () => {
     const empty = render(<CaseStatus status={null} />);
     expect(empty.container.textContent).toBe(DASH);
     empty.unmount();
-    render(<CaseStatus status="weird_value" />);
+    const { container } = render(<CaseStatus status="weird_value" />);
     expect(screen.getByText('Weird value')).toBeInTheDocument();
+    // Never bare words: a status with no glyph of its own draws the neutral circle (UIF-D6).
+    expect(container.querySelector('svg')).toHaveClass('lucide-circle');
+  });
+
+  it('draws the neutral circle for open, the glyph the Case Manager queue falls back to', () => {
+    const { container } = render(<CaseStatus status="open" />);
+    expect(container.querySelector('svg')).toHaveClass('lucide-circle');
   });
 
   it('keeps a cut label whole on hover', () => {
