@@ -677,7 +677,11 @@ the audit rows of a request carry the same id.
 
 `GET /api/metrics/breakdown` returns exact case or usage counts grouped by one field, or
 by two as a cross-tab, over a window. The built-in dashboards read it; it uses the same
-aggregation engine as chat's exact case counts, so the two always agree.
+aggregation engine as chat's exact case counts, so the two agree. Chat's open filter and its
+`open_now` leave open Event activity out, as this endpoint does with `activity=exclude`;
+asked for `event_activity_open`, chat's open filter keeps it in. Some chat figures still
+count it (see the
+[known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity)).
 
 | Parameter | Meaning |
 | --- | --- |
@@ -689,7 +693,7 @@ aggregation engine as chat's exact case counts, so the two always agree.
 | `top` | Groups kept, 1 to 50 (default 10); the rest is one exact "other" row |
 | `filter_rule` | Cases only: count only cases carrying this exact rule value (1 to 256 characters, matched as stored) |
 | `status_group` | Cases only: `open` or `closed` |
-| `activity` | Cases only (Round 19): `exclude` leaves open Event activity out, as the Case Manager's Active scope does, and `only` keeps only it. The SOC operations board's **Unassigned** sends `exclude`, so it is a part of its **Open now** |
+| `activity` | Cases only (Round 19): `exclude` leaves open Event activity out, as the Case Manager's Active scope does, and `only` keeps only it. Without it the `open_now` column counts open Event activity. The SOC operations board's **Unassigned** and every dashboard chart over the open cases send `exclude`, so they agree with **Open now**; the **Top detection rules** table does not, so its **Open now** column counts open Event activity |
 
 Case rows carry two families that are never mixed: AI verdicts (`verdict_tp`,
 `verdict_fp`, `verdict_needs_human`) and the analyst outcome (`analyst_tp`, `analyst_fp`,
@@ -719,7 +723,7 @@ missing grant or a failing store degrades one section, never the sheet.
 
 | Section | Grant | Holds |
 | --- | --- | --- |
-| `alerts` | `sources:read` | The rule's events in the window: `count` with `count_relation` (`eq` or `gte`), first and last seen, a severity series by named level and the sources that answered |
+| `alerts` | `sources:read` | The rule's events in the window: `count` with `count_relation` (`eq` or `gte`), first and last seen, a severity series by named level, the sources that answered and `record_kind` (`alerts`, `events` or `records`, see below) |
 | `top_source_ips` | `sources:read` | The 10 source IPs with most events |
 | `top_targets` | `sources:read` | The 10 hosts and users with most events |
 | `cases` | `cases:read` | Every case the rule ever opened, all time whatever `window` is: count, still open, the analyst outcome and the 5 newest. Reused for up to 15 seconds |
@@ -735,6 +739,16 @@ each source's newest events) can come with an exact count. A source that answere
 part of its data (a failed shard, a timeout) keeps its native total as an "at least"
 floor, and the reasons say that part of the log store did not answer. No model call, no
 raw rows, no audit row.
+
+`alerts.record_kind` (Round 19, additive) says what the counted records are: `alerts` when
+every one comes from an alert feed, `events` when every one comes from a feed or push
+source that declares the events role, `records` when they are mixed or not known (a source
+without feeds, a feed or push source without a declared role). A source decides from the
+records it read when it read every match, else from the one role its feeds (or a push
+source's declared role) allow, so a source with both an Alerts and an Events feed and more
+than 200 matches says `records`. It is `null` when no count was read (no grant, no source
+to read, no source answered, or the section failed) and absent from an older server; the
+sheet then says alerts.
 
 `GET /api/logs` takes three exact filters, each optional: `rule` (an equality match
 against any rule identity of an event: its rule field, its rule name field or the suite's
@@ -1670,8 +1684,10 @@ changes a cluster signature, scores risk, or participates in the case decision. 
 object reports availability, input/source counts, a source breakdown, correlation
 mode/threshold/window/grouping/reason, opened-case status/verdict, and bounded related
 cases. Up to 12 member references are returned as stable one-way hashes, with a
-truncation count; raw source identifiers and alert payloads are excluded. Consumers
-must tolerate `available: false` or incomplete fields for older cases.
+truncation count; raw source identifiers and alert payloads are excluded. `input_count`
+counts every member, also beyond the 1,000 references an Event activity case keeps, and
+the additive `input_listed` (Round 19) says how many of them the case still lists.
+Consumers must tolerate `available: false` or incomplete fields for older cases.
 
 ## Application background jobs
 

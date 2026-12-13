@@ -110,7 +110,7 @@ open it full size.
 <figure markdown="span">
 [![Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart.](../assets/screenshots/hero-overview-light.webp#only-light) ](../assets/screenshots/hero-overview-light.webp)
 [![Agentic SOC Cyber Defence Center dashboard in dark mode with case KPIs, a noise reduction flow and a human versus AI chart.](../assets/screenshots/hero-overview-dark.webp#only-dark) ](../assets/screenshots/hero-overview-dark.webp)
-<figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.</figcaption>
+<figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.</figcaption>
 </figure>
 
 Continue with [Demo Mode](demo.md) for story generation, seeded mode, and reset

@@ -1225,8 +1225,10 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
   the key for the new address (`422 source_key_required`, also on `PUT /api/settings`),
   choosing the deployment's connection clears the source's own key, and saving the primary
   source never rewrites the deployment's own Elasticsearch connection. Moving the
-  deployment's `es_url` through `POST /api/setup/secrets` needs its keys in the same request
-  (`422 deployment_key_required`), a new or changed key sent in a source's config goes to the
+  deployment's `es_url` to another endpoint through `POST /api/setup/secrets` needs, in the
+  same request, the key for the new address or a null for each key the deployment holds,
+  and no source may use the deployment's address with a key of its own (`422
+  deployment_key_required`); a new or changed key sent in a source's config goes to the
   in-memory tier (`PUT /api/settings` refuses one, `422 source_secret_in_settings`), and an
   environment `CONNECTOR_SECRETS` key is bound to its source id, not an address.
 
@@ -2095,17 +2097,20 @@ a retelling — do not re-derive round detail from here.
   holds on every path (one address for the check and the client, link-local in any written
   form, the legacy test, type changes, settings removals and resets, no new key kept in a source's
   config with `422 source_secret_in_settings`, and the deployment's keys kept at its address
-  with `422 deployment_key_required`); open Event activity is left out of every open figure but
-  chat's `case_stats` and the open breakdown charts, and MTTA, dwell, MTTR, the response trend
-  and Team activity's time to acknowledge start when a case left it; a module value reads as
-  **Module** and is never allowlisted as a detection rule (`rule_kind` on the triage read, `409
-  rule_is_module`); Logs search reads push sources; a source's Events tab uses the one event
-  table and `SourceLogsSheet` is removed; the Demo writes its role split and sends only real
-  Inbox items; and every time names its zone. Five feature routers (53 in all), one KV
-  namespace (`source_tests`) and the
-  additive `member_count` mapping; `decide()`, `engine/risk.py` and `engine/signatures.py`
-  untouched (#3); no model call added (#6); no new index, table or dependency (#12). The round's
-  limitations are in `docs/releases/known-limitations.md` under Version 0.2.1.
+  with `422 deployment_key_required`); open Event activity is left out of the open figures,
+  chat's `case_stats` and the open breakdown charts included after the review's leftovers
+  (chat's open case list, the top rules' **Open now** and the rule sheet's **Still open**
+  still count it), and MTTA, dwell, MTTR, the response trend and Team activity's time to
+  acknowledge start when a case left it; a module value reads as **Module** and is never
+  allowlisted as a detection rule (`rule_kind` on the triage read, `409 rule_is_module`); Logs
+  search reads push sources; a source's Events tab uses the one event table and
+  `SourceLogsSheet` is removed; the Demo writes its role split and its Inbox follows what the
+  product sends; the rule sheet says alerts, events or records by what a rule matched
+  (`alerts.record_kind`); and every time names its zone. Five feature routers (53 in all),
+  one KV namespace (`source_tests`) and the additive `member_count` mapping; `decide()`,
+  `engine/risk.py` and `engine/signatures.py` untouched (#3); no model call added (#6); no new
+  index, table or dependency (#12). The round's limitations are in
+  `docs/releases/known-limitations.md` under Version 0.2.1.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

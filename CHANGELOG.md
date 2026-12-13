@@ -198,9 +198,9 @@ History is reconstructed from `git log`.
   Choose data, Map fields and Review and save; for a push source Choose a connector, Configure,
   Field mapping and Review and save, then **Check delivery** (the address, a `curl` example, the
   receiver checks, **Send a test event**, **Listen for the next event**, the parse preview and
-  **Use these mappings**). A feed's role is a required choice with the suggested role
-  pre-selected and its reason, and the Events help follows the routing mode. The first-run
-  wizard embeds the same flow.
+  **Use these mappings**). An enabled feed's role is a required choice with the suggested
+  role pre-selected and its reason, and the Events help follows the routing mode. The
+  first-run wizard embeds the same flow.
 
 - **Move back to trial** (Round 19, TRIAL). A publisher can withdraw the live version of an
   operator runbook and trial it again: its text is copied to the next version number, in
@@ -268,8 +268,8 @@ History is reconstructed from `git log`.
   their number ("Resolved case CASE-000048"; `case_label` and `case_closed_at` on `GET
   /api/rag/documents`) with a Resolved cases tile; Roles says what each built-in role is for
   and marks a changed built-in **Modified** (`modified_builtin_roles` on `GET /api/roles`);
-  persona labels are in sentence case; the Demo Inbox starts with three items per person
-  with sign-in on and two with it off (see the integration review fixes below);
+  persona labels are in sentence case; the stock Demo's Inbox starts with three items per
+  person with sign-in on and two with it off (see the integration review fixes below);
   Models and Auto-tuning gain filter bars, What's new a filter bar and a **Welcome screen**
   panel, and the Help Center page a **Browse all guides** link.
 
@@ -506,13 +506,15 @@ History is reconstructed from `git log`.
   its review). The Case Manager's Active scope, the Cases page's Active tile and filter, the
   Overview **Open cases** figure, its windowed snapshot and its drill-down, **Metrics →
   Operational** ("12 active and 3 in Event activity"), the SOC operations board's **Open
-  now** and **Unassigned**, a source page's **Open cases**, the Active Risk Index (the
-  dashboard and chat's posture answers; its explanation says how many it left out), the SLA
-  and aging figures, the attention queue and chat's home-card SLA counts leave open Event
-  activity out; a case that leaves Event activity counts again. A source page's Cases panel
-  reports open Event activity on its own line. Chat's `case_stats` open figures and a
-  dashboard case breakdown chart over the open cases (the SOC operations board's chart by
-  status among them) still count it (see the known limitations).
+  now** and **Unassigned**, every dashboard case breakdown chart over the open cases (the
+  board's **Open cases by status** among them), a source page's **Open cases**, the Active
+  Risk Index (the dashboard and chat's posture answers; its explanation says how many it
+  left out), the SLA and aging figures, the attention queue, chat's home-card SLA counts,
+  and chat's `case_stats` open filter and `open_now` leave open Event activity out; a case
+  that leaves Event activity counts again. A source page's Cases panel reports open Event
+  activity on its own line. Chat's open case list, the **Top detection rules** table's
+  **Open now** and the rule sheet's **Still open** still count it (see the known
+  limitations).
 
 - **The Sources editor dialog is retired** (Round 19, SRC). Adding a source is the stepped
   Add flow and editing one is its page's **Configuration** tab; the first-run wizard's source
@@ -900,11 +902,13 @@ History is reconstructed from `git log`.
   states. Chat's trends chart, its note and the noise funnel say records and record counters
   where the counter counts records. An Event activity case's Evidence says "Events received",
   "53 events" and "Input events" (records, for a case built from both kinds). The Demo inbox
-  shows only what the product sends: an item in the Assignments category only for the
-  account that owns the case it names (none in the stock Demo), a mention that is a real
-  thread message by a teammate with its activity entry and delivery rows (never mentioning
-  its author, and absent with sign-in off), and the escalation dated when it happened, so it
-  holds three items with sign-in on and two with it off.
+  follows what the product sends: an item in the Assignments category ("A case was assigned
+  to you"; a live case assignment writes no Inbox item) only for the account that owns the
+  case it names (none in the stock Demo), a mention that is a real thread message by a
+  teammate with its activity entry and delivery rows (never mentioning its author, and
+  absent with sign-in off), and the escalation dated when it happened. The stock Demo's
+  inbox therefore holds three items with sign-in on and two with it off, one of them the
+  system line, which names no case.
 
 - **Logs on push sources, source figures and Demo data** (Round 19, the integration review;
   problems in this round's new code, fixed before release). Search in Logs and the entity
@@ -937,6 +941,45 @@ History is reconstructed from `git log`.
   failed or was not searched to its page on **Test**. Saving a source no longer declares a
   disabled feed with no role as Events. The Active Risk Index explanation says how many open
   Event activity cases it left out, and the KPI glossary and its help say they are left out.
+
+- **The integration review's leftovers** (Round 19; problems in this round's new code, fixed
+  before release).
+  - **Open figures.** The SOC operations board's **Open cases by status** chart leaves open
+    Event activity out, as the **Open now** figure beside it does, so the board shows one
+    Open now. Chat's open figures follow Open now: `case_stats` with the open filter counts
+    the Case Manager Active scope, and `open_now` (in `case_stats` and in the posture answer)
+    leaves open Event activity out. Asked for `event_activity_open`, the open filter counts
+    every open case, open Event activity included, and chat is told that this count minus
+    `event_activity_open` is the Active scope. Without the open filter, the window's own
+    case count still counts every case.
+  - **Timing help.** The MTTA, MTTR and dwell help on the Overview, **Metrics →
+    Performance** and the dashboards' **Response timing** says that a case that left Event
+    activity is timed from when it left, and a close made while a case was Event activity is
+    not timed.
+  - **The allowlist action waits.** On an Event activity case, **Send this rule's event
+    clusters to an investigation** stays disabled until the case's triage read says whether
+    its rule value names a module.
+  - **Demo and source figures.** The Settings Demo panel reads the Demo Elasticsearch
+    source's figure as the events it holds ("N events held"), not as sent. A Demo push
+    source's 24-hour bars and its **Events in 24 hours** come from the same held events. A
+    source page's **Events** tab no longer offers **Open in Logs** when the source cannot
+    list its events. A real source that could list its events but is read while Demo mode
+    is on says that the Demo view reads only the Demo sources; a source without the browse
+    capability keeps "This source cannot list its events."
+  - **Words.** A rule link in a chat answer whose text is not the rule value is named "Open
+    rule <shown> (<value>)", so its accessible name holds what it shows (WCAG 2.5.3). The
+    events per minute, noise and Agent improvement reasons say record counters, as chat and
+    the Console do. The rule sheet words a rule's matched records by what they are: alerts
+    when every counted record comes from an alert feed, events when every one comes from a
+    feed that declares the events role, and records when they are mixed or not known (a
+    source without feeds, a feed without a declared role, or a push source without a
+    declared role). `GET /api/rules/summary` carries the additive `alerts.record_kind`.
+  - **Clustering.** **How this case was clustered** counts every member of an Event activity
+    case beyond the 1,000 references it keeps (`input_count` uses `member_count`; additive
+    `input_listed`). It says "The case lists its newest N of M events; every one is
+    counted.", and every figure on the card uses the same thousands separators. The Noise
+    lineage row says the same and calls the inputs persisted only when the case lists every
+    one.
 
 - **An open dropdown list no longer leaves focusable controls behind it** (Round 19, the
   integration). While a select's list is open the rest of the page is inert, so the
@@ -1090,8 +1133,11 @@ History is reconstructed from `git log`.
   Saving the primary source no longer rewrites the deployment's own Elasticsearch connection
   (the retired `SourceEditor` did), and choosing the deployment's connection on a source
   clears that source's own key. For scripts and API clients:
-  - a client that changed only `es_url` through `POST /api/setup/secrets` must now send the
-    read and management keys too, or clear them (`422 deployment_key_required`);
+  - a client that changes `es_url` to another endpoint through `POST /api/setup/secrets`
+    must now send, for each read or management key the deployment holds, the key for the
+    new address or a null to clear it, and no source may use the deployment's address with
+    a key of its own; otherwise it answers `422 deployment_key_required` and nothing
+    changes;
   - a new or changed source key (`es_api_key`) sent in a source's config goes to the
     in-memory secret tier at that save, so it is entered again after a restart like every
     other source key, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`);

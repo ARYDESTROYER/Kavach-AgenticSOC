@@ -13,11 +13,13 @@
   with two integration agents fixing the seams, folding into the same untagged **0.2.1**
   Testing candidate (no version change); an integration review of the merged tree (42
   confirmed findings) was fixed in five groups with five more items found on the way (47 in
-  all): the key-address rule closed on every path, open Event activity out of every open
-  figure but chat's `case_stats` and the open breakdown charts, the lifecycle clocks starting
-  when a case left Event activity, module values never allowlisted as rules (`rule_kind`,
-  `409 rule_is_module`), Logs search on push sources, the source Events tab on the one event
-  table, the Demo's role split and Inbox, and time zones. **EVR**, event logs beside alerts: a cluster
+  all): the key-address rule closed on every path, open Event activity out of the open
+  figures (chat's `case_stats` and the open breakdown charts too after the review's
+  leftovers; chat's open case list, the top rules' **Open now** and the rule sheet's **Still
+  open** still count it), the lifecycle clocks starting when a case left Event activity,
+  module values never allowlisted as rules (`rule_kind`, `409 rule_is_module`), Logs search
+  on push sources, the source Events tab on the one event table, the Demo's role split and
+  Inbox, and time zones. **EVR**, event logs beside alerts: a cluster
   from a feed declared as Events goes to an investigation only on a signal
   (`backend/app/engine/events_routing.py`, `events_routing.mode`, default `signal`; feeds
   that declare no role keep the Round 10 routing score), the rest wait in Case Manager's

@@ -518,9 +518,10 @@ protocol, signed plan schema or frozen Compose base. Read these before upgrading
   Elasticsearch connection, and choosing the deployment's connection on a source clears
   that source's own key. Open **Sources** after the upgrade and run **Test now** on each source
   (see [Sources](../sources/index.md)). Scripts and API clients change too:
-    - Changing only `es_url` through `POST /api/setup/secrets` now needs the read and
-      management keys for the new address in the same request, or a null for each to clear
-      it; otherwise it answers `422 deployment_key_required` and changes nothing.
+    - Changing `es_url` to another endpoint through `POST /api/setup/secrets` now needs,
+      for each read or management key the deployment holds, the key for the new address or
+      a null to clear it, and no source may use the deployment's address with a key of its
+      own; otherwise it answers `422 deployment_key_required` and changes nothing.
     - A new or changed source key (`es_api_key`) sent in a source's config goes to the
       in-memory secret tier at that save, so it is entered again after a restart like every
       other source key. A key stored in a config before the upgrade keeps working, unseen,

@@ -429,8 +429,9 @@ explorer's search (`POST /api/logs/explore/search` with `@source:"<id>"`, audite
 an event is never shown as its rule; each row opens the event sheet: the event as a table
 of fields or as JSON, and the events around it. A turned-off source is still read, and a
 source whose connector cannot list events is not read: the tab says "This source cannot
-list its events." (Before Round 19 the Sources list had a **Browse logs** sheet; it is
-removed.)
+list its events." and offers no **Open in Logs**, and a real source that could list its
+events but is read while Demo mode is on says that the Demo view reads only the Demo
+sources. (Before Round 19 the Sources list had a **Browse logs** sheet; it is removed.)
 
 The per-source route `GET /api/sources/{id}/logs?limit=&query=&from=&to=`
 (auth-protected) has no Console caller now and stays for scripts. How it produces rows
@@ -734,8 +735,10 @@ Alt+1 to Alt+6 move between the tabs; Alt+2, Alt+4 and Alt+5 changed meaning in 
 The **Threat context** section of the Evidence tab includes **How this case was clustered**, a read-only
 projection of persisted facts: Input alerts → Correlation cluster → Opened case (Input
 events for an Event activity case or one built from feeds declared as Events, Input
-records for one built from both kinds). Hover or focus a node for source counts, grouping, threshold/window, current status/verdict, and
-bounded related-case links. Alert references are stable one-way hashes and are
+records for one built from both kinds). For a case that keeps only its newest 1,000
+references, the diagram counts every member and says how many it lists. Hover or focus a
+node for source counts, grouping, threshold/window, current status/verdict, and bounded
+related-case links. Alert references are stable one-way hashes and are
 limited to 12; raw source identifiers and payloads are never returned. Older cases
 may show limited or unavailable cluster metadata rather than an invented
 reconstruction.
