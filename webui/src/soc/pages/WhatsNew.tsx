@@ -6,7 +6,7 @@
  * date. Each highlight shows its kind, summary, details and screenshot, with Open (when
  * the viewer may open that page), Read more and Copy link (`#/whats_new?v=&h=`). Items
  * newer than the marker the person had when the page opened read "New to you". The
- * header holds the personal switch and "Show the welcome screen".
+ * page ends with a Welcome screen panel: the personal switch and "Show the welcome screen".
  *
  * The notes are static content bundled with this installation (a lazy chunk), so the page
  * needs no permission and makes no request; only Open is gated, by the same rule as the
@@ -310,7 +310,7 @@ export default function WhatsNew(): React.ReactElement {
           />
         </div>
         <div className="mt-3 border-t border-border/70 pt-3">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setWelcome(true)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setWelcome(true)}>
             Show the welcome screen
           </Button>
         </div>

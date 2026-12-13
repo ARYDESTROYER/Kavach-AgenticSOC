@@ -687,3 +687,29 @@ What changed, against the before tables:
 - Overlays "not measured (overlay not found)": the filter sheets of What's new, Auto-tuning and Models and the
   Approvals "Group" select arrive with part 2's items (j) and (k).
 
+
+## Part 2 (UIX P1): axe
+
+Measured 2026-12-13 on the seeded Demo with `--axe --no-timing --themes light,dark` over the 23 UIX pages and the
+overlays, after items (h) to (n) (label `uix2-after`).
+
+- **Pages:** 0 violations on every UIX page in both themes (Overview, Dashboards, Standup, Cases, Campaigns, Entity
+  investigation, Approvals, Knowledge, Memory, Personas, Metrics, Team, Agent effectiveness, Cost, Models, Baseline,
+  Inbox, What's new, Audit, Auto-tuning, Users, Roles, Help Center).
+- **Overlays:** 0 in both themes for the Audit inspector, the rule sheet, the Team person sheet, the samples sheet,
+  the custom range and its error, the release popover, the filter sheets of What's new, Auto-tuning and Models, and
+  the phone console controls.
+- **The open "Group" select on Approvals:** `aria-hidden-focus` on 8 nodes in both themes. A Radix `Select` is a
+  modal listbox: while it is open it marks the shell `aria-hidden`, traps focus in the list (Tab does nothing) and
+  turns pointer events off outside it. axe treats `aria-hidden` content holding focusable controls as a failure unless
+  it detects a modal, and its modal detection sees dialogs, not listboxes; with a sheet or dialog open the same shell
+  passes. Every `Select` in the Console reads the same while open (the Models Provider, the Auto-tuning State, the
+  What's new Area, the Inbox Group). The remedy belongs to the shared primitive (`ui/select.tsx`, for example marking
+  the hidden shell `inert` while the list is open), which is not a UIX file; it is listed for INT.
+- **Keyboard and focus** (a scripted pass, 8 of 8): the Team range picker and person sheet, the rule sheet and the
+  samples sheet return focus to their opener; the Approvals Group select works from the keyboard and keeps focus on
+  its trigger; the What's new search is followed by Area; the Overview phone disclosure toggles `aria-expanded` and
+  its label and keeps focus.
+
+The timing columns are not re-measured here: the machine is shared with four other Demos (load average 3 to 5).
+The orchestrator re-measures the Demo and scale columns on an idle machine at INT.

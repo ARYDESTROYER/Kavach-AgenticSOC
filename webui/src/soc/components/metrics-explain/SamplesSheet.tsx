@@ -11,8 +11,9 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/cn';
-import { formatTimestamp } from '@/lib/format';
+import { formatClock, formatDay, zoneLabel, type ViewerZone } from '@/lib/time';
 import type { MetricExplainResponse, MetricExplainSample } from '@/lib/types-metrics-explain';
+import { useViewerZone } from '@/soc/appearance';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { RouteTextLink } from '@/soc/pages/analytics-shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
@@ -29,6 +30,15 @@ export interface SamplesSheetProps {
   data: MetricExplainResponse | null;
   /** Where focus goes when the sheet closes (the explain trigger). */
   onCloseAutoFocus?: (event: Event) => void;
+}
+
+/**
+ * A clock start or stop to the minute in the viewer's zone, "13 Dec, 06:58" (the year
+ * only when it is not this year). The zone is printed once above the table (Round 19 UIX),
+ * so the six columns fit the sheet without the zone repeated in every cell.
+ */
+export function sampleTime(value: string, zone: ViewerZone): string {
+  return `${formatDay(value, { zone, year: 'auto' })}, ${formatClock(value, { zone, seconds: false })}`;
 }
 
 /** The 0-based ranks the median interpolates between, for `n` sorted samples. */
@@ -49,6 +59,7 @@ function sorted(rows: readonly MetricExplainSample[], offset: number, sort: Sort
 
 export function SamplesSheet({ open, onOpenChange, title, data, onCloseAutoFocus }: SamplesSheetProps) {
   const [sort, setSort] = React.useState<SortKey>('time_asc');
+  const zone = useViewerZone();
   const rows = data?.samples ?? [];
   const offset = data?.samples_offset ?? 0;
   const median = data && data.hidden_by_scope === 0 ? new Set(medianRanks(data.visible_count)) : new Set<number>();
@@ -99,10 +110,15 @@ export function SamplesSheet({ open, onOpenChange, title, data, onCloseAutoFocus
               ))}
             </ul>
           ) : null}
-          <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Sort the cases">
-            {sortButton('time_asc', 'Shortest first')}
-            {sortButton('time_desc', 'Longest first')}
-            {sortButton('case', 'By case')}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sort the cases">
+              {sortButton('time_asc', 'Shortest first')}
+              {sortButton('time_desc', 'Longest first')}
+              {sortButton('case', 'By case')}
+            </div>
+            <p className="ml-auto text-xs text-muted-foreground" data-testid="metric-samples-zone">
+              Times in {zoneLabel(zone)}.
+            </p>
           </div>
           {/* Every cell keeps to one line (a case id or a date never breaks); at phone
               width the table scrolls sideways inside its own frame, not the page. */}
@@ -139,11 +155,11 @@ export function SamplesSheet({ open, onOpenChange, title, data, onCloseAutoFocus
                     <TableCell className="px-4 py-2 text-xs tabular-nums">{sampleMinutes(row)}</TableCell>
                     <TableCell className="px-4 py-2 text-xs text-muted-foreground">
                       <span className="block">{ANCHOR_WORDS[row.start_anchor ?? ''] ?? row.start_anchor ?? ''}</span>
-                      <span className="block tabular-nums">{row.start_at ? formatTimestamp(row.start_at) : ''}</span>
+                      <span className="block tabular-nums">{row.start_at ? sampleTime(row.start_at, zone) : ''}</span>
                     </TableCell>
                     <TableCell className="px-4 py-2 text-xs text-muted-foreground">
                       <span className="block">{ANCHOR_WORDS[row.anchor ?? ''] ?? row.anchor ?? ''}</span>
-                      <span className="block tabular-nums">{row.end_at ? formatTimestamp(row.end_at) : ''}</span>
+                      <span className="block tabular-nums">{row.end_at ? sampleTime(row.end_at, zone) : ''}</span>
                     </TableCell>
                     <TableCell className="px-4 py-2 text-xs text-muted-foreground">
                       {row.decided_by ? DECIDER_WORDS[row.decided_by] ?? row.decided_by : ''}

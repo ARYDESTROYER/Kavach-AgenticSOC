@@ -937,6 +937,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
   );
 
   /* ---- the queue's own controls, in its panel's title row (C7) ---- */
+  const groupLabelId = React.useId();
   const queueControls = (
     <div role="group" aria-label="Approval queue controls" className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <SegmentedControl<StatusFilter>
@@ -951,15 +952,20 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
       />
       {proposals.length > 0 ? (
         // Grouping is a Select labelled Group (Round 19 UIX 5.11), as on the Inbox.
-        <Select value={groupBy ? 'source' : 'none'} onValueChange={(value) => setGroupBy(value === 'source')}>
-          <SelectTrigger aria-label="Group" className="h-8 w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">None</SelectItem>
-            <SelectItem value="source">By source or rule</SelectItem>
-          </SelectContent>
-        </Select>
+        <span className="flex items-center gap-2">
+          <span id={groupLabelId} className="text-xs text-muted-foreground">
+            Group
+          </span>
+          <Select value={groupBy ? 'source' : 'none'} onValueChange={(value) => setGroupBy(value === 'source')}>
+            <SelectTrigger aria-labelledby={groupLabelId} className="h-8 w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="source">By source or rule</SelectItem>
+            </SelectContent>
+          </Select>
+        </span>
       ) : null}
     </div>
   );

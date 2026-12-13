@@ -301,11 +301,12 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
 
   // Declared widths make the table fixed-layout: every cell is one line (cut text keeps a
   // hover title) and a narrow screen scrolls the table sideways instead of wrapping words.
+  // The description is the one cell that wraps, so a built-in role's default reads whole.
   const columns: DataTableColumn<RoleRow>[] = [
     {
       id: 'name',
       header: 'Role',
-      minWidth: '10rem',
+      width: '11rem',
       text: (r) => roleLabel(r.name),
       cell: (r) => <span className="font-medium text-foreground">{roleLabel(r.name)}</span>,
     },
@@ -318,7 +319,8 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
     {
       id: 'description',
       header: 'Description',
-      minWidth: '12rem',
+      minWidth: '16rem',
+      wrap: true,
       // A built-in role says what it can do by default (Round 19 UIX 5.12), and a role an
       // operator changed is marked Modified. A custom role's description is plain text (#9).
       text: (r) =>

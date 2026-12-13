@@ -598,6 +598,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
 
   // The list's own view controls sit in its panel's title row (Round 14, C7); the page
   // header keeps the count, Refresh and the one page action (Preferences).
+  const groupLabelId = React.useId();
   const viewControls = (
     <div role="group" aria-label="Inbox controls" className="flex flex-wrap items-center gap-2">
       <SegmentedControl<'all' | 'unread'>
@@ -611,15 +612,20 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
         ]}
       />
       {/* Grouping is a Select labelled Group (Round 19 UIX 5.11), as on Approvals. */}
-      <Select value={groupMode} onValueChange={(value) => setGroupMode(value as GroupMode)}>
-        <SelectTrigger aria-label="Group" className="h-8 w-36">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="feed">Feed</SelectItem>
-          <SelectItem value="category">By category</SelectItem>
-        </SelectContent>
-      </Select>
+      <span className="flex items-center gap-2">
+        <span id={groupLabelId} className="text-xs text-muted-foreground">
+          Group
+        </span>
+        <Select value={groupMode} onValueChange={(value) => setGroupMode(value as GroupMode)}>
+          <SelectTrigger aria-labelledby={groupLabelId} className="h-8 w-36">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="feed">Feed</SelectItem>
+            <SelectItem value="category">By category</SelectItem>
+          </SelectContent>
+        </Select>
+      </span>
       <Button variant="outline" size="sm" onClick={() => void markAllRead()} disabled={total === 0}>
         <CheckCheck className="size-4" aria-hidden />
         Mark all read

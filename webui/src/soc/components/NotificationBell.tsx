@@ -64,7 +64,14 @@ import {
   markAllRead,
   type InboxItem,
 } from './NotificationBell.api';
-import { TimeText } from './TimeText';
+
+/**
+ * The bell is drawn on first paint, and the time module is lazy only (it never enters the
+ * entry chunk), so a row's relative time loads with the dropdown: opening it starts the
+ * import beside the inbox read, and the rows render once both have landed.
+ */
+const loadTimeText = () => import('./TimeText');
+const TimeText = React.lazy(() => loadTimeText().then((m) => ({ default: m.TimeText })));
 
 /** Poll cadence for the unread count (ms). The dropdown refetches on open. */
 const POLL_MS = 30000;
@@ -230,7 +237,9 @@ const InboxRow: React.FC<{ item: InboxItem }> = ({ item }) => {
           <span className={cn('min-w-0 break-words', unread ? 'font-medium' : '')}>
             {item.title || 'Notification'}
           </span>
-          <TimeText kind="relative" value={item.created_at} className="shrink-0 whitespace-nowrap text-2xs text-muted-foreground" />
+          <React.Suspense fallback={null}>
+            <TimeText kind="relative" value={item.created_at} className="shrink-0 whitespace-nowrap text-2xs text-muted-foreground" />
+          </React.Suspense>
         </span>
         {/* UNTRUSTED body → plain text, clamped. */}
         {item.body ? (
@@ -343,8 +352,10 @@ export function NotificationBell({
   const { unread, activeJobs, refresh } = useUnreadCount(loadRecent);
 
   React.useEffect(() => {
-    if (open) loadRecent();
-    else {
+    if (open) {
+      void loadTimeText();
+      loadRecent();
+    } else {
       recentSeqRef.current += 1;
       setLoading(false);
     }

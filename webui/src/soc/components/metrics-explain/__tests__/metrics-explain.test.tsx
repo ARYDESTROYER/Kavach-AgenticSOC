@@ -35,7 +35,7 @@ import {
   TIMING_DEFINITIONS,
   TIMING_FORMULA,
 } from '../builders';
-import { medianRanks } from '../SamplesSheet';
+import { medianRanks, sampleTime } from '../SamplesSheet';
 import { TimingExplain } from '../TimingExplain';
 
 const BLOCK: StatBlock = { p50: 20, p90: 52.7, mean: 26.5, max: 62, count: 4, available: true, reason: '' };
@@ -170,6 +170,12 @@ describe('metric explanation builders', () => {
  * lines must read the ranks of ALL the samples (from `samples_offset`). Reading the
  * ranks inside the listed run printed a median and a p90 that differ from the figure.
  */
+describe('samples sheet times (Round 19 UIX)', () => {
+  it('prints a clock start or stop to the minute in the zone, without repeating the zone', () => {
+    expect(sampleTime('2025-03-01T06:58:31Z', 'utc')).toBe('1 Mar 2025, 06:58');
+  });
+});
+
 describe('timing rank lines over a truncated list', () => {
   // 251 samples of 1..251 minutes: p50 is rank 125 (126 minutes), p90 rank 225 (226).
   const all = Array.from({ length: 251 }, (_, i) => i + 1);
