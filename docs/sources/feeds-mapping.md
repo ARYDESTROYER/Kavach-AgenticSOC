@@ -10,24 +10,43 @@ and how its records become canonical events.
 
 ## Feed roles
 
-One pull source can have multiple feeds. Each feed has its own pattern and cursor.
+One pull source can have multiple feeds. Each feed has its own pattern and cursor, and
+every feed needs a role: there is no default. The Console asks for a choice ("Choose a
+role for feed N") before it saves, and offers the role the source's test suggests,
+marked **(suggested)** with its reason, for example "Suggested: Alerts, because 87% of
+documents are event.kind: alert."
 
 | Role | Behavior |
 | --- | --- |
-| `alerts` | Source-native detections are prioritized for investigation, subject to global caps and budget |
-| `events` | Records are normalized, correlated, risk-scored, and admitted to investigation through deterministic routing |
-| `ignore` | The feed is muted and excluded from live processing |
+| **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |
+| **Events** (`events`) | Raw logs, normalized, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |
+| **Ignore** (`ignore`) | The feed is dropped at ingest: its events never form cases |
+
+The Events help on each feed follows the deployment's routing mode. With signal routing
+(the default), a cluster goes to an investigation when a signal fires: an allowlisted
+rule, a detection rule mapped to ATT&CK, a high or critical event, a known bad address, a
+baseline anomaly, or a critical asset with a sign beyond volume, not on volume. With
+volume routing, it goes when its routing score reaches the floor.
 
 An event-feed severity floor changes automatic forwarding; it does not silently drop
 below-floor events. Disabling correlation or auto-investigation can leave a visible
 candidate for manual review.
 
+A feed saved before roles were required, without one, reads as undeclared: the Sources
+list and the source page show **Role not declared** until a role is chosen and saved.
+
+A source with no feeds reads its whole pattern as one feed, shown as **All data (no
+feeds configured)**. **Split into feeds** makes two feeds from it: an Alerts feed for
+`event.kind:(alert OR signal)` and an Events feed for the rest. **Add one feed** makes a
+single feed you configure yourself.
+
 ## Feed settings
 
-The v0.1 feed model supports:
+Edit feeds on the source page's **Feeds** tab or in the Feeds section of
+**Configuration**. Each feed supports:
 
 - stable ID and human label;
-- index pattern;
+- index pattern, with **Check pattern** to count the indices and events it matches;
 - role and enabled state;
 - connector-native query filter;
 - per-feed field mapping and message field;
@@ -35,34 +54,48 @@ The v0.1 feed model supports:
 - correlation and auto-investigation controls; and
 - optional poll-interval override.
 
-Feed-level mapping wins over source-level mapping, which wins over global defaults.
+Feed-level mapping (under **Feed field mapping** on a feed) wins over source-level
+mapping, which wins over global defaults. **Preview next poll** on the Feeds tab shows
+what the next poll would read for each feed.
 Keep connector-native filters operator-authored and reviewable; they are not model
 instructions.
 
 ## Mapping priority
 
-Validate at least these source fields:
+Source-level mappings live in one place: the **Field mapping** section of the source's
+**Configuration** (and the Map fields step of the Add flow). Eight fields are mapped:
 
-| Meaning | Common paths |
-| --- | --- |
-| Time | `@timestamp`, `timestamp`, `event.created` |
-| Native ID | `event.id`, `_id`, `uuid` |
-| Rule | `rule.id`, `rule.name`, `alert.signature` |
-| Severity | `event.severity`, `severity`, `risk_score` |
-| User | `user.name`, `username`, `account` |
-| Host | `host.name`, `hostname`, `device.hostname` |
-| Source address | `source.ip`, `src_ip`, `client.ip` |
-| Message | `message`, `event.original`, `description` |
+| Meaning | Field | Common paths |
+| --- | --- | --- |
+| Time | Time field | `@timestamp`, `timestamp`, `event.created` |
+| Source address | Source IP | `source.ip`, `src_ip`, `client.ip` |
+| User | User | `user.name`, `username`, `account` |
+| Host | Host | `host.name`, `hostname`, `device.hostname` |
+| Rule | Rule | `rule.id`, `alert.signature` |
+| Rule name | Rule name | `rule.name` |
+| Severity | Severity | `event.severity`, `severity`, `risk_score` |
+| Message | Message | `message`, `event.original`, `description` |
 
-The OCSF mapper preserves the original record even when a field has no canonical
-home. Correct mapping is still essential because correlation, risk, filters, and
-case readability depend on canonical fields.
+Each field offers the fields a test of the source saw, with how often each is set and
+the first sample's value. A mapping that used to sit in **Advanced settings** shows
+"Moved from Advanced settings. Saving keeps it here." and is saved in this section from
+then on. Push receivers keep their Field mapping too.
+
+The native ID (`event.id`, `_id`, `uuid`) is not mapped; it is read from the record.
+The OCSF mapper preserves the original record even when a field has no canonical home.
+Correct mapping is still essential because correlation, risk, filters, and case
+readability depend on canonical fields. The test's **Mapping coverage** and **Entity
+coverage** checks report how often each mapped field is set in the data, and the
+source page's **Fields** tab shows what the last test saw.
 
 ## Use the sample analyzer
 
-Paste one representative synthetic or redacted record into the source editor. The
-analyzer flattens its field paths and deterministically suggests mapping overrides.
-It does not call a model and does not persist the pasted sample.
+**Field mapping** (on **Configuration** and in the Add flow) offers **Suggest from a
+sample record**: paste one representative synthetic or redacted record as JSON. The
+analyzer flattens its field paths, deterministically suggests mappings and fills only
+the mappings that are still empty. For a push receiver, **Preview parse**
+on **Check delivery** does the same from a pasted payload, with **Use these mappings**.
+Neither calls a model or persists the pasted sample.
 
 Review every suggestion, save only field names, then test against a separate record.
 Do not paste credentials, tokens, or unnecessary sensitive values.

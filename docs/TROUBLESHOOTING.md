@@ -222,67 +222,73 @@ the editor and completes the requested navigation.
 
 ## D. Connector "Test connection" fails
 
-**Symptom.** The wizard / Sources screen "Test connection"
-(`POST /api/connectors/test`) returns `ok:false` with a message.
+**Symptom.** **Test connection** in the Add a source flow, the setup wizard, a source's
+**Test** tab or **Test changes** on its **Configuration** tab shows **Problems found**, or
+stops early with a sentence such as "Fix the connection, then test again."
 
-> **A read-only key now reports SUCCESS, not a scary "unreachable".** For a pull
-> source the test runs the cheap **scoped read-only search first** and treats *that*
-> read as the authoritative gate — it no longer requires `ping()` (`HEAD /`), which
-> a least-privilege read-only key cannot do. A correctly-scoped read-only key
-> returns **`ok:true, mode:"read_only"`** with a green *"Read-only access verified —
-> N events readable in `<pattern>`. Cluster-monitor privilege not granted (expected
-> for a read-only key)."* If the key *also* has `cluster_monitor`, you get
-> **`ok:true, mode:"full", cluster_monitor:true`** ("Connection verified"). A failed
-> `ping()` alone is **no longer** a failure. (See `docs/USAGE.md` §2 "Test
-> connection".)
+The test runs in five groups, one request each (`POST /api/sources/test`): **Connection**
+(URL, Reach and TLS), **Identity and privileges** (Identity, Privileges, Cluster and
+version), **Indices and fields** (Field capabilities, Time field, Index resolution, Entity
+coverage, Mapping coverage), **Data and samples** (Freshness, Ingestion lag, Volume, Alerts
+versus events, Scope filters, Sample events, Reporting hosts, Datasets) and **Poll
+preview** (Poll preview, Point in time and window, Latency). A push receiver has one group,
+**Receiver checks** (Endpoint, Authentication, Signed request, Listener, Consumer, Recent
+deliveries). Open a failed check to see what it found, **What to do**, the requests it sent
+and **Re-run this check**. A read-only key that lacks the cluster `monitor` privilege is
+expected: **Cluster and version** reads **Not permitted**, which is not a failure.
 
-**Likely cause / fix (by source type) — when it genuinely returns `ok:false`:**
-- **Bad URL / unreachable** — for a pull source, the `es_url` (or equivalent) is
-  wrong or not routable from the backend container. Use the in-cluster container
-  name, not `localhost`.
-- **Bad key / auth** — the read-only API key is wrong, revoked, or under-scoped (a
-  `401`/`403` on the index when the scoped read runs). Re-mint it scoped to the log
-  pattern (read-only: `read`, `view_index_metadata`).
-- **TLS / cert** — a private CA isn't trusted: supply the CA PEM (`es_ca_cert`) or,
-  for a self-signed lab only, turn **"Verify TLS certificates" off** on the source
-  (`es_verify_certs:false`). This per-source setting now **actually applies** — the
-  backend builds a **per-source ES client** from the source's own
-  `es_verify_certs` / `es_ca_cert` / `es_url` / `es_api_key` (it used to fall back
-  to the global client, so a source-level `es_verify_certs:false` was ignored and
-  you'd see `CERTIFICATE_VERIFY_FAILED` despite it). The same per-source client
-  backs the **Browse logs** endpoint (§D2), so a TLS fix there fixes both.
-- **Field-mapping mismatch → connection OK but NO events.** "Test connection"
-  proves the scoped read is reachable + authorised; it does **not** prove your
-  `source_ip_field` / `user_field` / `host_field` / `rule_field` / `time_field`
-  match the source's actual fields. If the mapping is wrong, polling returns rows
-  but correlation/scope find nothing → no cases. Verify the field names against a
-  real document in the source and fix them on the source (`POST /api/sources`).
+**Likely cause and fix, by the sentence the test shows:**
+- **"The host name could not be resolved."** or **"The server refused the connection."**:
+  the URL is wrong or not routable from the backend container. Use the in-cluster
+  container name, not `localhost`.
+- **"The key was rejected (HTTP 401)."** or **"The key may not read these indices (HTTP
+  403)."**: the read-only API key is wrong, revoked or scoped to other indices. Create it
+  again with `read` and `view_index_metadata` on the log pattern; **How to create a
+  read-only key** on the connection fields shows the request.
+- **"Its key was lost when the backend restarted. Enter it again."**: the key was held in
+  memory only. Enter it again on **Configuration**, or set it in the deployment's `.env`
+  file.
+- **"The server's certificate is not trusted by this backend."**: supply the CA PEM in
+  **CA certificate** (paste the text or give a path mounted into the backend container),
+  or, for a self-signed lab only, turn **Verify TLS certificates** off on the source. The
+  backend builds a client per source from that source's own URL, key and TLS settings, so
+  the same fix applies to polling and to the **Events** tab.
+- **"This key has more access than Agentic SOC allows. Replace it, then test again."**:
+  the key is an `elastic` or `kibana_system` credential, a superuser, or can write, delete
+  or manage the log indices. Agentic SOC refuses to save such a key (`422
+  source_key_too_powerful`). Create a read-only key and enter it.
+- **"The server answered, but this backend reads Elasticsearch only."**: OpenSearch and the
+  Wazuh indexer are not read yet; their test stops at Identity. See the
+  [support matrix](sources/support-matrix.md).
+- **Time field: "'@timestamp' is 'keyword', not a date"** or **Index resolution: no index
+  matches**: fix the time field or the feed pattern; the later data checks are not run
+  until then. **Check pattern** on a feed counts what a pattern matches.
+- **Connection passes but no cases appear.** Read **Mapping coverage** and **Entity
+  coverage**: they report how often each mapped field (time, source IP, user, host, rule,
+  severity) is set in the data. A field set in no document means the mapping is wrong; the
+  **Field mapping** section lists the fields the test saw, with how often each is set.
 
-**How to confirm.** Test returns `ok:true` (with `mode:"read_only"` or `"full"`); a
-manual `POST /api/poll` returns non-zero `polled`/`new`, and `GET /api/cases`
-populates.
+**How to confirm.** The test reads **Ready** or **Warnings**; the source's **Overview**
+shows polls succeeding and events in the last 24 hours, and `GET /api/cases` fills.
+**Copy report** copies the whole result as Markdown for a ticket.
 
-### D2. "Browse logs" for a source is empty or errors
+### D2. A source's Events tab is empty or errors
 
-**Symptom.** The Sources → **Logs** flyout (`GET /api/sources/{id}/logs`) shows no
-rows, or returns `501` / `502`.
+**Symptom.** The **Events** tab on a source page (`GET /api/sources/{id}/logs`) shows no
+rows, or an error.
 
-**Likely cause / fix.**
-- **`501` (unsupported)** — the connector doesn't advertise the `browse`
-  capability; the "Logs" button only appears for connectors that do (all pull
-  connectors + every push receiver).
-- **`502` (read failure)** — a **pull** source's scoped read failed: same root
-  causes as §D (bad URL, under-scoped key, or **TLS** — set `es_verify_certs:false`
-  / supply `es_ca_cert` on the source; the browse endpoint uses the per-source ES
-  client, so the source-level TLS setting applies).
-- **Empty but `200`** — for a **pull** source, nothing matched the (bounded ≤200)
-  scoped search in the chosen time range / `query`; widen the time-range picker
-  window or clear the search box. For a **push** source, the in-memory live-tail
-  buffer (≤500/source) is empty until events arrive — and it is **reset on a backend
-  restart** (it is not persisted).
+**Likely cause and fix.**
+- **The connector cannot list events.** The tab says so; push receivers and pull
+  connectors that advertise the `browse` capability list events.
+- **A read failure on a pull source**: the same causes as section D (URL, key scope or
+  TLS). Run **Test now** and open the failed check.
+- **Empty without an error**: for a pull source, nothing in the last 24 hours matched the
+  feed patterns; check **Freshness** in the test. For a push source, the in-memory buffer
+  (at most 500 events per source) is empty until events arrive, and a backend restart
+  empties it.
 
-**How to confirm.** A pull source shows rows that match a known document; a push
-source shows new events as you send them (turn on the 10s **live tail**).
+**How to confirm.** A pull source lists rows matching a known document; a push source
+lists a test event after **Send a test event** on its **Test** tab.
 
 ### D3. Chat finds nothing for an IP, user or host that is in your logs
 
