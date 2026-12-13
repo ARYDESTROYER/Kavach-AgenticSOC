@@ -391,6 +391,42 @@ def test_the_seeded_demo_counts_its_event_activity_in_the_noise_flow(demo_client
         client.post("/api/demo/disable")
 
 
+def test_the_demo_forwarding_and_the_case_list_read_the_demo_settings(demo_client) -> None:
+    """In Demo Mode the forwarding explanation walks the gates with the Demo copy of the settings
+    the Demo Settings, the Event activity actions and the Demo pipeline use, and the case list
+    echoes the Demo routing mode (Round 19 integration review BE-SEAM-6). The tenant's settings
+    stay untouched."""
+    client = demo_client
+    assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        body = client.get("/api/cases", params={"activity": "only", "limit": 50}).json()
+        rows = body.get("cases") or body.get("items") or []
+        web = next(r for r in rows if r["entity"]["value"] == "srv-web03")
+        before = client.get(f"/api/cases/{web['case_id']}/forwarding").json()
+        allow = [s for s in before["signals"] if s["signal"] == "allowlist"]
+        assert allow and allow[0]["state"] != "fired", before["signals"]
+        added = client.post(f"/api/cases/{web['case_id']}/event-activity/allowlist").json()
+        assert added["added"] is True and added["rule"] in state.execution_prefs.auto_forward_allowlist
+        assert added["rule"] not in (state.prefs.auto_forward_allowlist or [])
+        after = client.get(f"/api/cases/{web['case_id']}/forwarding").json()
+        allow = [s for s in after["signals"] if s["signal"] == "allowlist"]
+        assert allow and allow[0]["state"] == "fired", after["signals"]
+        assert after["gate"] != "no_signal", after
+        # The Demo routing mode, not the tenant's, in the forwarding answer and the case list echo.
+        demo_prefs = state.execution_prefs
+        volume = demo_prefs.model_copy(update={"events_routing": demo_prefs.events_routing.model_copy(
+            update={"mode": "volume"})})
+        client.portal.call(state.update_execution_prefs, volume)
+        assert state.execution_prefs.events_routing.mode == "volume"
+        assert state.prefs.events_routing.mode == "signal"
+        echoed = client.get("/api/cases", params={"activity": "only", "limit": 50}).json()
+        assert echoed["events_routing"]["mode"] == "volume", echoed.get("events_routing")
+        assert client.get(f"/api/cases/{web['case_id']}/forwarding").json()["routing_mode"] == "volume"
+    finally:
+        client.post("/api/demo/disable")
+
+
 def _doc_ms(doc: dict) -> int:
     from datetime import datetime
 

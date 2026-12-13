@@ -8022,7 +8022,8 @@ async def list_cases(
         body["review_applied"] = review_filter
     if activity_filter:
         body["activity_applied"] = activity_filter
-        routing_cfg = state.prefs.events_routing
+        # The active stack's settings (Demo: the Demo copy its Settings and pipeline route with).
+        routing_cfg = state.execution_prefs.events_routing
         body["events_routing"] = {
             "mode": routing_cfg.mode, "changed_on_upgrade": bool(routing_cfg.changed_on_upgrade),
         }
@@ -9632,7 +9633,7 @@ async def case_forwarding(
             "risk_floor": None,
             "routing_gate_applied": False,
             # Round 19 (EVR, 4.5): the routing keys, and the decision as recorded.
-            "routing_mode": state.prefs.events_routing.mode,
+            "routing_mode": state.execution_prefs.events_routing.mode,
             "role_declared": False,
             "forwarded_by": None,
             "signals": [],
@@ -9648,9 +9649,10 @@ async def case_forwarding(
     readings = None
     share = None
     cooldown = None
+    # The active stack's settings (Demo: the Demo copy, so the Demo share reads the Demo budget and
+    # the gates are walked with the Demo routing settings and allowlist the Demo just changed).
+    live_prefs = state.execution_prefs
     if ctx is not None:
-        # The active stack's settings (Demo: the Demo copy, so the Demo share reads the Demo budget).
-        live_prefs = state.execution_prefs
         try:
             readings = await ctx.readings(cluster, live_prefs)
             share = await ctx.share_tracker(live_prefs).state()
@@ -9658,7 +9660,7 @@ async def case_forwarding(
         except Exception as exc:  # noqa: BLE001 - an explanation never fails on a reading
             logger.debug("forwarding readings failed for %s: %s", case_id, exc)
     explanation = explain_forwarding(
-        cluster, state.prefs, readings=readings, share=share,
+        cluster, live_prefs, readings=readings, share=share,
         existing_origin=case.origin_role, asset_cooldown=cooldown, existing_case=case,
     )
     out = {"case_id": case_id, **explanation.to_dict(), "recorded": _recorded_routing(case)}
