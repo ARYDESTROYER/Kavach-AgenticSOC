@@ -333,8 +333,11 @@ describe('row-level scope on (D16)', () => {
       </DashboardDataProvider>,
     );
     await settle();
-    // Let every lazy body mount and register what it reads.
-    await waitFor(() => expect(screen.getAllByText(/Silent sources|Sources reporting/).length).toBeGreaterThan(0));
+    // Let every lazy body mount and register what it reads. A cold run imports a dozen lazy
+    // widget modules first, which can take longer than waitFor's default second.
+    await waitFor(() => expect(screen.getAllByText(/Silent sources|Sources reporting/).length).toBeGreaterThan(0), {
+      timeout: 5000,
+    });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20));
     });
