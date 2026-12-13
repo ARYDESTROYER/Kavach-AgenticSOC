@@ -3945,7 +3945,7 @@
    "page": "analyst/kpi-glossary.md",
    "anchor": "active-risk-index",
    "heading": "Active Risk Index",
-   "text": "The **Active Risk Index** is the average deterministic risk score (0–100) across every\ncase that is currently **open**. Resolved and closed cases are excluded, and the index\nis not scoped to the selected time window: it describes the queue right now.\n\nThe gauge uses four bands:\n\n| Band | Index |\n| --- | --- |\n| Critical | 74 or higher |\n| High | 48 to 73 |\n| Medium | 22 to 47 |\n| Low | below 22 |\n\nWhen there are no open cases the gauge shows \"no open cases\" instead of a zero.",
+   "text": "The **Active Risk Index** is the average deterministic risk score (0–100) across every\ncase that is currently **open**. Resolved and closed cases are excluded, and the index\nis not scoped to the selected time window: it describes the queue right now. Open\n**Event activity** (event records that no signal sent\nto an investigation and that nobody picked up) is left out too, as Case Manager's\n**Active** scope leaves it out; a case that leaves Event activity counts again, and the\nindex's explanation says how many were left out.\n\nThe gauge uses four bands:\n\n| Band | Index |\n| --- | --- |\n| Critical | 74 or higher |\n| High | 48 to 73 |\n| Medium | 22 to 47 |\n| Low | below 22 |\n\nWhen there are no open cases the gauge shows \"no open cases\" instead of a zero.",
    "console": []
   },
   {

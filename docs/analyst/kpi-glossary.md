@@ -58,7 +58,11 @@ calculation** copies it as text. See [Explainable numbers](explainable-numbers.m
 
 The **Active Risk Index** is the average deterministic risk score (0–100) across every
 case that is currently **open**. Resolved and closed cases are excluded, and the index
-is not scoped to the selected time window: it describes the queue right now.
+is not scoped to the selected time window: it describes the queue right now. Open
+[**Event activity**](case-manager.md#event-activity) (event records that no signal sent
+to an investigation and that nobody picked up) is left out too, as Case Manager's
+**Active** scope leaves it out; a case that leaves Event activity counts again, and the
+index's explanation says how many were left out.
 
 The gauge uses four bands:
 
