@@ -40,7 +40,7 @@ Event logs, a Logs explorer, a page for each source and trial telemetry.
     - **Cases** lists the recorded cases with filters, a sort and **Download CSV**, and opens a case beside the list with the two investigations side by side.
     - A case's answers stay hidden while it can still be classified, and every figure explains itself on hover and on click.
     - The library has a **Trials** panel with the running trials and those that ended in the last 90 days, and sortable **Completed** and **Median to complete** columns.
-    - A published runbook has a **Performance** view: its runs, steps and phases, how runs were attached and the cases it guided, labelled **Comparison, not cause**.
+    - A published runbook has a **Performance** view: its runs, steps and phases, how runs were attached, the cases it guided, and the time to resolve with and without a completed run, labelled **Comparison, not cause**.
     - The person who started a trial gets an Inbox notice when its reading moves into **Trial ahead**, **Trial behind** or **No clear difference**.
 
 <figure markdown="span">
@@ -96,17 +96,17 @@ Event logs, a Logs explorer, a page for each source and trial telemetry.
     - Event activity is left out of Active, the SLA and aging figures and the attention queue. **Metrics** gains an **Event routing** panel, and the Overview's noise flow counts **Records ingested**.
 
 <figure markdown="span">
-[![Case Manager on the Event activity scope with three event clusters, the web server's open: Not sent to the AI and No SLA: event activity. Why this case is waiting says no signal fired at the time, lists the six signals with today's settings, and says event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-light.webp#only-light) ](../assets/releases/0.2.1/event-activity-light.webp)
-[![Case Manager on the Event activity scope with three event clusters, the web server's open: Not sent to the AI and No SLA: event activity. Why this case is waiting says no signal fired at the time, lists the six signals with today's settings, and says event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-dark.webp#only-dark) ](../assets/releases/0.2.1/event-activity-dark.webp)
+[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 52 events with every occurrence clustered. Why this case is waiting says no signal fired at the time, lists the six signals with today's settings, and says event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-light.webp#only-light) ](../assets/releases/0.2.1/event-activity-light.webp)
+[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 52 events with every occurrence clustered. Why this case is waiting says no signal fired at the time, lists the six signals with today's settings, and says event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-dark.webp#only-dark) ](../assets/releases/0.2.1/event-activity-dark.webp)
 <figcaption>An Event activity case and why it waits.</figcaption>
 </figure>
 
 - **A source key goes only to the address it was saved for** (Security). A saved source key, or this deployment's read key, is sent only to the address it was saved for, and a key with more access than Agentic SOC allows is refused. [Read more](../sources/pull.md#least-privilege-credential).
     - Changing a source's address needs the key for the new address in the same save. Without it nothing changes, and the save says: "Enter the API key (read-only) for this address. A saved key is never sent to a new address."
     - A key that is `elastic`, `kibana_system`, a superuser, or that can write, delete or manage the log indices is refused with what was found and what to do. A source already saved with one shows a banner on **Sources**.
-- **Times in your time zone and a steadier Console** (Improved, Platform). Every time names its zone, one range picker offers calendar and custom ranges, and pages hold their place while they load, on a desktop or a phone. [Read more](../administration/customization.md#personal-preferences).
-    - **Settings**, **Account**, **Appearance** adds **Time zone** (Local or UTC) and **Table density** (Default or Compact). Times print with their zone, and the Audit log follows your zone.
-    - One range picker offers quick ranges, **Calendar ranges** (Today, Yesterday, This week, Last week and This month) and a **Custom range**, on Logs, the Audit log, Team activity, Entity investigation and the rule sheet.
+- **Times in your time zone and a steadier Console** (Improved, Platform). Record times name their zone, more pages share one range picker, and pages hold their place while they load, on a desktop or a phone. [Read more](../administration/customization.md#personal-preferences).
+    - **Settings**, **Account**, **Appearance** adds **Time zone** (Local or UTC) and **Table density** (Default or Compact). Record times print with their zone, and the Audit log follows your zone.
+    - Logs, the Audit log, Team activity, Entity investigation and the rule sheet share one range picker. On Logs, the Audit log and the rule sheet it adds **Calendar ranges**, such as Today and Last week, and a **Custom range**. Team activity offers Today, Yesterday and whole days.
     - Pages hold their place while they load: the Overview and Metrics show no page-wide loading ring, and Agent effectiveness, Roles and the auto-close review keep their height.
     - Empty and failed states say what happened: a failed Cases load shows a dash, never a count of 0, and Entity investigation says what to enter.
     - On a phone the Overview shows four figures with **Show all figures (6)**, Logs and Sources list one row per item, and the Trial view's sections become a select.

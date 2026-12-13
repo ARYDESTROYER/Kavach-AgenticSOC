@@ -55,9 +55,10 @@ reduced-motion and increased-contrast settings.
 
 **Table density** and **Time zone**, also under **Settings → Account → Appearance**,
 are personal too. **Table density** is Default or Compact: Compact fits more rows on a
-screen in the record tables, such as Cases, Sources, Users, Sessions and Runbooks. Some
-lists keep their own spacing: the Case Manager queue, the Logs table and the audit log
-are not record tables of this kind yet. **Time zone** is Local (the device's zone, which
+screen in the record tables, such as Cases, Sources, Users, Sessions and Runbooks, the
+Logs table and the Audit log. The Case Manager queue follows it too, until you turn
+**Compact rows** on or off in the queue's own view menu; that browser then keeps the
+queue's own choice. **Time zone** is Local (the device's zone, which
 the setting names with its offset, for example "Europe/London, UTC+0") or UTC. Record
 times follow it, with the zone printed beside them ("12 Dec 2026, 21:26 UTC"): when a
 case changed and its timeline, the decision and the facts beside a case, screenshots,

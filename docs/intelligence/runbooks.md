@@ -389,12 +389,16 @@ Draft, then In review, then In trial, then Published; Move back to trial takes a
 - When the normal investigation closed a case and the trial would not have, a person may be
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
   without being told why.
-- The person who started the trial gets an Inbox notice when sampling stops, and one the
-  first time the trial would have closed a case people confirmed as a threat. Each follows
-  what that person could open now, checked as the Trial view checks them. When they could
-  not open it (row-level data scope applies, or the account is gone, disabled or without
-  the view's permissions), the first names no figure and does not invite a read of the
-  trial, and the second is not sent, because it would name the reading and a case they may not read. When that
+- The person who started the trial gets an Inbox notice when sampling stops, one the
+  first time the trial would have closed a case people confirmed as a threat, and one when
+  the reading moves into **Trial ahead**, **Trial behind** or **No clear difference** from
+  a different reading. The reading is worked out when the trial is read, so that notice
+  follows the read that moved it. When the missed-threat notice has already said **Trial
+  behind**, no reading notice repeats it. Each notice follows what that person could open
+  now, checked as the Trial view checks them. When they could not open it (row-level data
+  scope applies, or the account is gone, disabled or without the view's permissions), the
+  first names no figure and does not invite a read of the trial, and the other two are not
+  sent, because they name the reading, and the second a case they may not read. When that
   cannot be checked right now, the notice waits for the next read of the trial.
 
 ### Moving a published version back to trial

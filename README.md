@@ -168,7 +168,7 @@ What it is not:
 ## Screenshots
 
 All images are real captures of the Console. The product views show version 0.2.1 (the
-Workspace Chat and Settings views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+Workspace Chat, Settings and Help Center views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
