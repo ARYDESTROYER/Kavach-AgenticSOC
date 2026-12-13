@@ -220,6 +220,16 @@ so `SideSheet` remembers the element focused when it opened (beside the list, th
 focused while it was open) and hands focus back to it; a page that returns focus itself (the
 Audit inspector, to the row last shown) prevents the default in its own `onCloseAutoFocus`.
 
+**One event viewer (Round 19).** An event opens in `EventSheet`
+(`soc/components/logs/EventSheet.tsx`, an inspector at `record` width) wherever it is listed:
+Logs, a source's Browse, a case's Evidence and a chat answer's matching events. No page keeps
+its own event sheet or JSON dialog; a host passes what it already holds (`initial`) or a
+reference the sheet reads again. **Keep the current record, dimmed.** When Previous or Next
+(or `[` and `]`) asks for another record, the sheet keeps the one on screen, dimmed and marked
+busy, until the next one lands, so the reader never sees an empty sheet and focus stays on the
+control they pressed; only when that control goes away does focus move to the record's
+heading. Any inspector that steps through records follows the same rule.
+
 **Motion.** One spring vocabulary (`components/motion/variants.ts`): `SPRING_UI`
 (critically damped, `bounce: 0`, 0.3s visual duration) is the default for tabs,
 disclosure, row reflow and the bulk bar; `SPRING_PANE` (0.35s) for sheets, side panes
@@ -449,6 +459,21 @@ page.
   header, the `empty` row and the pager, so the reader can go back.
 - No pager for one page: the footer appears only when there is a second page, a page
   size that would change what is shown, or a selection to count.
+- A label read inside a sentence is sentence case there too: the table's loading status
+  reads "Loading cases" from `ariaLabel="Cases"` (`inSentence` in `DataTable.tsx`), and a
+  leading acronym keeps its capitals ("Loading RBAC roles"). Use `inSentence` wherever a
+  title is spliced into a sentence.
+
+**Event tables (Round 19).** `EventTable` (`soc/components/logs/EventTable.tsx`) is the one
+table of raw events (Logs, a source's Browse, a case's Evidence), on `DataTable`'s grammar
+with fixed row heights (38px, 30px compact), so loading, dimming or a swap never moves a
+row; above 400 rows only the rows in view (and 20 either side) are drawn. It is **one tab
+stop** (a roving tab index): only the keyboard's row (the first drawn row until one is
+chosen) is in the tab order, so Tab leaves the table in one press. On a row, `j` or Down
+and `k` or Up move, `Enter` or `o` opens the event, Right and Left move between the row's
+time (its open button) and its rule link, and each move is announced ("Row 3 of 200:
+21:12:35, Splunk, web_access"). A long keyboard list of records follows the same rule
+rather than putting every row's controls in the tab order.
 
 **Filters.** `FilterBar` is the only filter layout: the search, at most three primary
 filters (the rest behind "More filters", whose button counts the active ones), the
@@ -496,6 +521,11 @@ named for the record), one trailing action and the rest in the row menu. Rows ar
 divided by hairlines, never boxed: a list of bordered cards is not a list. The row opens
 its record from one control named by its title, whose hit area covers the row.
 
+**A link standing alone.** A link that stands alone in a row or a list (a rule name in the
+Auto-tuning or rule sheet lists) is at least a 24px box (WCAG 2.5.8): `RuleLink
+target="block"` (`block px-0 py-1`, no horizontal padding, so the text keeps its column
+edge), or another 24px box. A link inside a sentence keeps its line height.
+
 **Links that navigate.** A row, row action or Settings row that opens another Console
 page is an `<a href>`, and a plain click on it goes through the router
 (`useRouteLinkClick` in `soc/route-link.ts`), so a page's unsaved-changes guard is asked
@@ -508,8 +538,16 @@ action disabled, or the Settings row without a link.
 the status glyph and sentence-case words ("Investigating", "On hold", "Open · awaiting
 analyst"), no chip and no colour, `size="sm"` in a cell or row and `size="md"` in a record
 header. An ended case shows its outcome instead (the filled disposition badge); the AI
-verdict is an outline chip. `StatusBadge`, the tinted chip, is kept only while pages
-migrate.
+verdict is an outline chip. `StatusBadge`, the tinted chip, has no page left (the chat
+tables and the case's WhyPanel moved at the Round 19 integration); it stays exported for one
+release.
+
+**Severity in rows (Round 19, D43).** A row on Cases, Logs, case Evidence or a chat table
+shows severity as `SeverityWord`: the band's glyph and word in the band's text colour, no
+tinted chip. A log row's level is `LogLevelBadge` (`soc/components/logs/LogLevelBadge.tsx`),
+which renders `SeverityWord` and keeps the source's own reading in its tooltip ("Severity 12
+on this source's 0 to 15 scale."), so a source's scale is never lost; the word, never the
+colour alone, carries the meaning.
 
 **Badges and disabled actions.** A dense badge (a table cell, a meta row, a panel title) is
 `Badge size="sm"` (`px-1.5 py-0 text-2xs`), never the padding by hand. A disabled primary
@@ -1910,14 +1948,15 @@ own page instead.
   inside). Below `sm` the bar's gaps are 6px, so "Workspace" stays whole beside
   "v0.2.0 · Testing" on a 360px phone. The search field shrinks first, down to 11rem,
   and becomes its icon opener below 46rem of bar; below 62rem the chips
-  (Demo mode, platform health, update, source notice, account name) go icon-only, each
+  (Demo mode, platform health, update, account name) go icon-only, each
   with a tooltip and its full accessible name; below 72rem the product name leaves the
-  breadcrumb (the rail carries the logo); below 40rem appearance, the account menu and a
-  source notice move into the Console controls sheet. Width tiers cannot know which
+  breadcrumb (the rail carries the logo); below 40rem appearance and the account menu move
+  into the Console controls sheet. Since Round 19 a source notice is not a chip: it is a
+  "Source available" section of the release badge's popover, marked by a dot on the badge. Width tiers cannot know which
   chips are present, so the bar also measures itself (`useTopBarFold`,
   `soc/top-bar-fold.ts`): while the field would get less than 11rem, labels fold one at
-  a time, least important first (product name, account name, source, update, health,
-  Demo mode), and only when every label has folded may the field narrow further. The
+  a time, least important first (product name, account name, update, health, Demo
+  mode), and only when every label has folded may the field narrow further. The
   field reads by its own width (its own size container): the full placeholder from
   19rem, "Search…" and the shortcut from 9.5rem, below that only its icon, never a
   clipped word. Nothing in the bar wraps or squeezes:
@@ -1959,6 +1998,19 @@ canvas, only the word “Loading”, a page-local spinner, or several competing 
 animations. Keep usable content mounted during refresh and use the existing
 `LoadingBar`; do not add another animation dependency. Button-level progress remains
 local to the button it disables.
+
+**A first load keeps the page's geometry (Round 19).** A page draws its header, its KPI strip
+and each panel's frame before the data arrives, so nothing moves when it lands. A header count
+reads "Loading {noun}" until it has a number, never a zero. A KPI tile on a first load shows
+`LoadingNumeral` (`soc/components/LoadingNumeral.tsx`, a quiet bar the size of a numeral) with
+"Loading" under it; a tile whose figure is being replaced keeps KpiTile `pending`. A panel
+frame waiting for its data uses `DelayedLoadingState` (`soc/components/DelayedLoadingState.tsx`):
+the shared `LoadingState`, geometry kept but invisible and unannounced for its first 200ms
+(`useDelayedFlag`), so a fast load never flashes a ring and a slow one still says what it waits
+for. **Hold the height until the first answer.** A region whose height depends on the answer
+(the Logs source strip, the field lists beside the results) keeps its last known height, or
+one line, until the first answer arrives, then draws in one frame, rather than drawing empty
+and pushing the content below it down.
 
 Manual page and queue reloads use the shared `RefreshButton`. Keep its visible action
 label and fixed icon slot mounted while the request runs; indicate progress with the
@@ -2237,10 +2289,10 @@ are authoritative:
 
 - Preserve the familiar left-to-right lifecycle order and the current selected-window
   scope. Do not invent, relabel, or hide volume to make a branch look fuller.
-- **Alerts ingested**, **After clustering**, and **Cases opened** change unit. In Simple,
+- **Records ingested**, **After clustering**, and **Cases opened** change unit. In Simple,
   draw both transitions as real filled, tapered ribbons so the complete path is visible.
   Use the documented square-root display scale to keep later stages legible, disclose that
-  compression beside the graph, and keep exact counts plus alert/cluster/case units in the
+  compression beside the graph, and keep exact counts plus record/cluster/case units in the
   labels. Never present those mixed-unit ribbons as mathematically conserved.
 - In Simple, treat **Auto-cleared by AI**, optional **Closed by analyst policy**, and
   **Escalated** as the conserved split of opened cases. Split Escalated again into
@@ -2250,9 +2302,9 @@ are authoritative:
   authoritative arithmetic.
 - Every Simple stage label carries its exact count **and** a percentage; the count stays
   primary and the share is rendered quietly beside it. Simple uses exactly one share rule:
-  each stage's share of the stage it came from—clusters of alerts ingested, cases of
+  each stage's share of the stage it came from (clusters of records ingested, cases of
   clusters, the conserved case split of cases opened, and human closure of escalated
-  cases. That one rule governs **every surface Simple can render**. The flow band and the
+  cases). That one rule governs **every surface Simple can render**. The flow band and the
   narrow-width evidence rail are alternative presentations of the same flow and are never
   on screen together, so the rail repeats the graph's parent-relative shares—including the
   em-dash baseline—rather than Detailed's funnel-top arithmetic. That denominator must be
@@ -2424,6 +2476,10 @@ expiry). Never `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat`
 date's `toLocaleString` on a page: they drift with the browser locale and print no zone (the
 guard counts them). A day offset in date math (`now-1d`, `now-1w`) moves by calendar days in
 the zone, so Yesterday and Last week stay whole across a daylight saving change.
+`@/lib/time` is **lazy only**: the entry path never imports it (the entry chunk budget), so an
+entry module reaches a time through `@/lib/format`'s `formatTimestamp` re-export at most. A
+page whose times follow the viewer's zone reads and writes the zone only through
+`@/lib/time` and `soc/appearance.ts`; it never keeps a zone key or switch of its own.
 
 **Appearance choices (Round 19, D24).** Settings, Account, Appearance holds the viewer's
 personal presentation choices beside Theme and Reduce transparency: **Table density**
