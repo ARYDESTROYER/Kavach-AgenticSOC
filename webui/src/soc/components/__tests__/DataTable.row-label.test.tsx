@@ -176,11 +176,13 @@ function setSizes(el: HTMLElement, sizes: { scrollWidth: number; clientWidth: nu
 }
 
 describe('useOverflowRight', () => {
-  it('is shared from its hook module, so the Logs sheet does not import DataTable', () => {
+  it('is shared from its hook module, so a table that is not a DataTable can use it', () => {
     const src = path.resolve(__dirname, '..', '..', '..');
-    const sheet = fs.readFileSync(path.join(src, 'soc/components/UnifiedLogsSheet.tsx'), 'utf8');
-    expect(sheet).toMatch(/from '@\/soc\/hooks\/useOverflowRight'/);
-    expect(sheet).not.toMatch(/from '(@\/soc\/components|\.)\/DataTable'/);
+    // Round 19: the Logs table is the one EventTable, drawn on the ui/table primitives.
+    const table = fs.readFileSync(path.join(src, 'soc/components/logs/EventTable.tsx'), 'utf8');
+    expect(table).not.toMatch(/from '(@\/soc\/components|\.\.?)\/DataTable'/);
+    const hook = fs.readFileSync(path.join(src, 'soc/hooks/useOverflowRight.ts'), 'utf8');
+    expect(hook).toMatch(/export function useOverflowRight/);
   });
 
   it('reports more content to the right, and none once scrolled to the end', () => {

@@ -37,7 +37,7 @@ const PRIMARY_SURFACES = [
   "soc/pages/Tuning.tsx",
   "soc/pages/WhatsNew.tsx",
   "soc/pages/Workspace.tsx",
-  "soc/components/UnifiedLogsSheet.tsx",
+  "soc/components/logs/explorer/LogsExplorer.tsx",
 ] as const;
 
 const source = (relative: string) =>

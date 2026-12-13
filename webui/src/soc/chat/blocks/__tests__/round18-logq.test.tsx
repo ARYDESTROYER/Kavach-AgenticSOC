@@ -11,7 +11,7 @@
  * - A row with a raw event has a "View event" control (the row's click does the same)
  *   that opens the event in a side sheet read through `GET /api/logs/event`.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -170,7 +170,8 @@ describe('View event', () => {
       expect.anything(),
     );
     expect(await within(sheet).findByTestId('log-event-facts')).toHaveTextContent('appsrv02');
-    expect(within(sheet).getByRole('heading', { name: 'Raw event' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { name: 'Event' })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'JSON' }));
     expect(within(sheet).getByRole('button', { name: 'Copy JSON' })).toBeInTheDocument();
   });
 

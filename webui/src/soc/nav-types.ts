@@ -97,6 +97,13 @@ export type NavOpts = {
   logEntity?: string;
   logEntityKind?: string;
   logEntityRole?: string;
+  /**
+   * Logs (Round 19, EVT SPEC 5.10): `q` is the explorer's query as typed (shared with the
+   * Audit log's search key); `view` the columns and sort of a copied link
+   * (`cols=a,b;sort=asc`); `ev` the open event (`{source_id}|{index}|{id}`).
+   */
+  view?: string;
+  ev?: string;
   /*
    * Round 14 deep links (SPEC §2.2, §4.5.1, §4.6.6, §4.8.2, §4.10.12). Each is a durable
    * hash key of ONE page, validated by the router (`DEEP_LINK_KEYS` / `hashKeys` in

@@ -1,0 +1,84 @@
+/**
+ * Round 19 (EVT SPEC 5.4): the volume chart. Stacked bars from the server's buckets, the
+ * legend with counts, click a bar to read it, drag across bars to read the span, keyboard
+ * (Left, Right, Shift to extend, Enter, Escape), the split control and the Explain.
+ */
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { LogHistogramResult } from '@/lib/types-logs';
+
+import { VolumeChart, intervalWords, seriesColour } from '../VolumeChart';
+
+const RESULT: LogHistogramResult = {
+  interval: '1h',
+  interval_ms: 3_600_000,
+  series: [
+    { key: 'info', label: 'Info' },
+    { key: 'high', label: 'High' },
+  ],
+  buckets: [0, 1, 2, 3].map((i) => ({ start_ms: i * 3_600_000, counts: { info: i + 1, high: i === 2 ? 4 : 0 } })),
+  total: { count: 14, relation: 'eq' },
+  window: { from_ms: 0, to_ms: 4 * 3_600_000, from_iso: '', to_iso: '', now_ms: 0 },
+};
+
+function show(props: Partial<React.ComponentProps<typeof VolumeChart>> = {}) {
+  const onZoom = vi.fn();
+  const onSplit = vi.fn();
+  render(<VolumeChart result={RESULT} phase="ready" split="level" onSplit={onSplit} onZoom={onZoom} onRetry={vi.fn()} {...props} />);
+  return { onZoom, onSplit };
+}
+
+describe('VolumeChart', () => {
+  it('draws the bars and a legend with counts, and the Explain says how the bars add up', () => {
+    show();
+    expect(screen.getByTestId('logs-volume')).toHaveAttribute('data-ready');
+    const legend = screen.getByRole('list', { name: 'Legend' });
+    expect(legend).toHaveTextContent('Info10');
+    expect(legend).toHaveTextContent('High4');
+    expect(screen.getByRole('button', { name: /Events over time/ })).toBeInTheDocument();
+  });
+
+  it('reads a bucket from the keyboard, and a span with Shift', () => {
+    const { onZoom } = show();
+    const group = screen.getByRole('group', { name: 'Events over time' });
+    fireEvent.focus(group);
+    fireEvent.keyDown(group, { key: 'Home' });
+    fireEvent.keyDown(group, { key: 'ArrowRight' });
+    fireEvent.keyDown(group, { key: 'Enter' });
+    expect(onZoom).toHaveBeenLastCalledWith(3_600_000, 7_200_000);
+    fireEvent.keyDown(group, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(group, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(group, { key: 'Enter' });
+    expect(onZoom).toHaveBeenLastCalledWith(3_600_000, 4 * 3_600_000);
+  });
+
+  it('reads a dragged span with the pointer', () => {
+    const { onZoom } = show();
+    const group = screen.getByRole('group', { name: 'Events over time' });
+    group.getBoundingClientRect = () => ({ left: 0, width: 400, top: 0, height: 112, right: 400, bottom: 112, x: 0, y: 0, toJSON: () => ({}) });
+    // jsdom has no PointerEvent: a mouse event of the pointer type carries clientX.
+    const pointer = (type: string, clientX: number) => fireEvent(group, new MouseEvent(type, { bubbles: true, clientX, button: 0 }));
+    pointer('pointerdown', 10);
+    pointer('pointermove', 250);
+    pointer('pointerup', 250);
+    expect(onZoom).toHaveBeenLastCalledWith(0, 3 * 3_600_000);
+  });
+
+  it('switches the split, says when there is nothing and offers Try again on an error', () => {
+    const { onSplit } = show();
+    fireEvent.click(screen.getByRole('radio', { name: 'Role' }));
+    expect(onSplit).toHaveBeenCalledWith('role');
+    render(<VolumeChart result={{ ...RESULT, buckets: [{ start_ms: 0, counts: {} }] }} phase="ready" split="level" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
+    expect(screen.getByText('No events in this range')).toBeInTheDocument();
+    render(<VolumeChart result={null} phase="error" split="level" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
+    expect(screen.getByText('The chart could not be drawn.')).toBeInTheDocument();
+  });
+
+  it('names intervals and colours series by split', () => {
+    expect(intervalWords('15m')).toBe('15-minute');
+    expect(intervalWords('1h')).toBe('one-hour');
+    expect(seriesColour('role', 'alerts', 0)).toBe('hsl(var(--chart-2))');
+    expect(seriesColour('role', 'events', 0)).toBe('hsl(var(--chart-1))');
+  });
+});

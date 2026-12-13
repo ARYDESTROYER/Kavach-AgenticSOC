@@ -1,12 +1,13 @@
 /**
- * CaseEvents column widths (FXA1, acceptance gap events-table-message-column-cramped).
+ * CaseEvents column widths (FXA1, acceptance gap events-table-message-column-cramped), on
+ * the one event table since Round 19 (EVT SPEC 5.12).
  *
- * The Events table is a fixed layout: every column but Message has a declared width and
- * joins at a container width, and Message takes what is left. jsdom has no layout, so
- * this reads the declared widths and breakpoints from the rendered header and checks the
- * room Message keeps at every width where a column joins: at least 12rem, and about
- * 16rem at the default 1440 layout (a 48.7rem events container), where Source IP used
- * to leave it 84 px.
+ * The Events table is a fixed layout: every column but Message declares its width and
+ * Message takes the rest, never less than 220px (the table scrolls inside its own box
+ * before it squeezes the message). jsdom has no layout, so this reads the declared widths
+ * from the rendered column group: the case's six columns (time, source, role, level, rule,
+ * message) fit the default 1440 layout's events pane (a 48.7rem container, 779px) with the
+ * message at its minimum, so nothing scrolls there.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -45,57 +46,21 @@ const PAGE: CaseEventsPage = {
   rows: [ROW],
 };
 
-interface Column {
-  name: string;
-  /** Declared width in rem, or a share of the table width (0..1). */
-  rem: number;
-  share: number;
-  /** The container width (rem) from which it shows, and its width from there. */
-  from: number;
-  wideRem: number | null;
-}
-
-function columns(): Column[] {
-  return Array.from(document.querySelectorAll('[data-testid="case-events"] thead th')).map((th) => {
-    const cls = th.getAttribute('class') ?? '';
-    const rem = /(?:^|\s)w-\[(\d+(?:\.\d+)?)rem\]/.exec(cls);
-    const share = /(?:^|\s)w-\[(\d+)%\]/.exec(cls);
-    const from = /@\[(\d+(?:\.\d+)?)rem\]\/events:table-cell/.exec(cls);
-    const wide = /@\[\d+(?:\.\d+)?rem\]\/events:w-\[(\d+(?:\.\d+)?)rem\]/.exec(cls);
-    return {
-      name: th.textContent?.trim() ?? '',
-      rem: rem ? Number(rem[1]) : 0,
-      share: share ? Number(share[1]) / 100 : 0,
-      from: from ? Number(from[1]) : cls.includes('hidden') ? Number.POSITIVE_INFINITY : 0,
-      wideRem: wide ? Number(wide[1]) : null,
-    };
-  });
-}
-
-/** The room Message keeps in a container `width` rem wide. */
-function messageRoom(cols: Column[], width: number): number {
-  const wideFrom = 36; // the Time column widens with the Rule column
-  let used = 0;
-  for (const col of cols) {
-    if (col.name === 'Message' || width < col.from) continue;
-    const rem = col.wideRem !== null && width >= wideFrom ? col.wideRem : col.rem;
-    used += rem + col.share * width;
-  }
-  return width - used;
-}
-
-describe('CaseEvents columns (FXA1)', () => {
-  it('leave the message at least 12rem wherever a column joins, and about 16rem at 1440', async () => {
+describe('CaseEvents columns (FXA1, on the one event table)', () => {
+  it('shows the case columns and keeps the message at least 220px inside the 1440 pane', async () => {
     render(<CaseEvents caseId="case-1" load={vi.fn(async () => PAGE)} />);
-    await screen.findAllByTestId('case-event-row');
-    const cols = columns();
-    expect(cols.map((col) => col.name)).toEqual(['Time', 'Rule', 'Severity', 'Source IP', 'User', 'Host', 'Message']);
-    const breakpoints = [...new Set(cols.map((col) => col.from).filter((from) => Number.isFinite(from) && from > 0))];
-    expect(breakpoints.length).toBeGreaterThan(0);
-    for (const at of breakpoints) {
-      expect(messageRoom(cols, at), `message room at a ${at}rem container`).toBeGreaterThanOrEqual(12);
-    }
-    // The default 1440 layout (navigation expanded, queue at 340 px): a 779 px container.
-    expect(messageRoom(cols, 779 / 16)).toBeGreaterThanOrEqual(15);
+    await screen.findAllByTestId('event-row');
+    const heads = Array.from(document.querySelectorAll('[data-testid="case-events"] thead th')).map((th) => th.textContent);
+    expect(heads).toEqual([expect.stringMatching(/^Time \(/), 'Source', 'Role', 'Level', 'Rule', 'Message']);
+    const cols = Array.from(document.querySelectorAll('[data-testid="case-events"] colgroup col')) as HTMLElement[];
+    const widths = cols.map((col) => col.style.width);
+    expect(widths.slice(0, 5)).toEqual(['104px', '132px', '72px', '96px', '152px']);
+    // Message declares no width: it takes the rest, at least 220px.
+    expect(widths[5]).toBe('');
+    expect(cols[5].style.minWidth).toBe('220px');
+    const table = document.querySelector('[data-testid="case-events"] table') as HTMLElement;
+    const minWidth = Number.parseInt(table.style.minWidth, 10);
+    expect(minWidth).toBe(104 + 132 + 72 + 96 + 152 + 220);
+    expect(minWidth).toBeLessThanOrEqual(48.7 * 16);
   });
 });

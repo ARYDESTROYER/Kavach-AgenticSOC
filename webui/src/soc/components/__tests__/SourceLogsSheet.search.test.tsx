@@ -1,252 +1,97 @@
 /**
- * SourceLogsSheet — search must not refetch (or flash skeletons) on every keystroke;
- * a search fires only on Enter / Refresh (Round-6 sources finding 10).
+ * SourceLogsSheet (Round 19, EVT SPEC 5.12): a source's Browse reads the last 24 hours
+ * through the explorer's search with `@source:"<id>"` (written by the one serialiser), 50
+ * rows, draws them in the one event table, opens an event in place of the list ("Back to
+ * recent events", focus back on its row), and "Open in Logs" carries the same query.
  */
-import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
-const sourceLogs = vi.fn();
-vi.mock('@/lib/api', () => ({
-  api: { sourceLogs: (...a: unknown[]) => sourceLogs(...a) },
+vi.mock('@/lib/api-log-event', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-log-event')>()),
+  getLogEvent: vi.fn(async () => ({
+    source_id: 'src-1',
+    source_name: 'Prod Elasticsearch',
+    id: 'e1',
+    index: 'logs-1',
+    available: true,
+    reason: null,
+    ts: '2026-12-13T02:58:04Z',
+    row: { host: 'web-01', message: 'failed login' },
+    raw: { host: { name: 'web-01' } },
+  })),
 }));
 
-import { SOURCE_LOG_COLUMNS, SOURCE_LOGS_SHEET_WIDTH, SourceLogsSheet } from '../SourceLogsSheet';
 import type { SourceInstance } from '@/lib/types';
+import type { LogExploreResult } from '@/lib/types-logs';
+import { TooltipProvider } from '@/ui/tooltip';
+import { optsFromHash } from '@/soc/router';
 
-const source = {
-  id: 'es-1',
-  source_type: 'elasticsearch',
-  display_name: 'Prod ES',
-  ingest_mode: 'pull',
-  enabled: true,
-  is_primary: true,
-  config: {},
-} as unknown as SourceInstance;
+import { SOURCE_BROWSE_ROWS, SourceLogsSheet } from '../SourceLogsSheet';
 
-beforeEach(() => {
-  sourceLogs.mockReset().mockResolvedValue({ source_id: 'es-1', mode: 'search', count: 0, logs: [] });
-});
+const source = { id: 'src-1', source_type: 'elastic', display_name: 'Prod Elasticsearch', severity_scale_max: 15 } as SourceInstance;
 
-describe('SourceLogsSheet search (finding 10)', () => {
-  it('does not fire a request while typing — only Enter runs the search', async () => {
-    render(<SourceLogsSheet source={source} onClose={() => {}} />);
+const RESULT: LogExploreResult = {
+  rows: [
+    { id: 'e1', index: 'logs-1', ts: '2026-12-13T02:58:04Z', ts_ms: Date.parse('2026-12-13T02:58:04Z'), source_id: 'src-1', source_name: 'Prod Elasticsearch', level: 'high', severity: 12, host: 'web-01', message: '<b>failed login</b>', rule: 'auth.failed' },
+    { id: 'e2', index: 'logs-1', ts: '2026-12-13T02:57:04Z', ts_ms: Date.parse('2026-12-13T02:57:04Z'), source_id: 'src-1', source_name: 'Prod Elasticsearch', level: 'info', host: 'web-02', message: 'ok' },
+  ],
+  sources: [{ source_id: 'src-1', source_name: 'Prod Elasticsearch', ok: true, total: { count: 812, relation: 'eq' }, scale_max: 15 }],
+  total: { count: 812, relation: 'eq' },
+  window: { from_ms: 0, to_ms: 1, from_iso: '', to_iso: '', now_ms: 1 },
+  query: { q: '@source:"src-1"', ok: true },
+};
 
-    // The initial auto-load has settled.
-    await waitFor(() => expect(sourceLogs).toHaveBeenCalled());
-    const afterLoad = sourceLogs.mock.calls.length;
+function show(search = vi.fn(async () => RESULT)) {
+  render(
+    <TooltipProvider>
+      <SourceLogsSheet source={source} onClose={vi.fn()} search={search} />
+    </TooltipProvider>,
+  );
+  return search;
+}
 
-    const input = await screen.findByLabelText('Search log events');
-    fireEvent.change(input, { target: { value: 'failure' } });
-    fireEvent.change(input, { target: { value: 'failure login' } });
-
-    // Typing must NOT trigger any additional fetches.
-    expect(sourceLogs.mock.calls.length).toBe(afterLoad);
-
-    // Enter runs a single search, carrying the typed query.
-    fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(sourceLogs.mock.calls.length).toBe(afterLoad + 1));
-    const [, params] = sourceLogs.mock.calls[afterLoad];
-    expect(params).toMatchObject({ query: 'failure login' });
-  });
-});
-
-describe('SourceLogsSheet bound honesty', () => {
-  const ROW = {
-    id: 'evt-1',
-    ts: '2026-07-01T10:05:00Z',
-    source_ip: '10.0.0.5',
-    user: 'alice',
-    host: 'web-01',
-    rule: 'auth.failed_login',
-    severity: 72,
-    // UNTRUSTED — attacker-influenceable message with markup; must render as text.
-    message: '<img src=x onerror="alert(1)"> failed login',
-    _raw: { event: { action: 'login' } },
-  };
-
-  it('frames the window as "most recent N" and flags a truncated read', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1', mode: 'search', count: 1, total: 9000,
-      limit: 100, truncated: true, logs: [ROW],
-    });
-    const { container } = render(<SourceLogsSheet source={source} onClose={() => {}} />);
-
-    await waitFor(() => expect(screen.getByText(/most\s*recent/i)).toBeInTheDocument());
-    // Browse has no pagination, so a capped read says so instead of implying completeness.
-    expect(screen.getByText('(more exist)')).toBeInTheDocument();
-    // The mode in sentence case, never tracked capitals.
-    expect(screen.getByTestId('source-logs-window')).toHaveTextContent(/^Search · most recent 1/);
-    expect(screen.getByTestId('source-logs-window').innerHTML).not.toMatch(/uppercase/);
-    // #9: the untrusted message is text, never live markup.
-    expect(
-      screen.getByText('<img src=x onerror="alert(1)"> failed login'),
-    ).toBeInTheDocument();
-    expect(container.querySelector('img')).toBeNull();
+describe('SourceLogsSheet on the explorer search', () => {
+  it('reads the last 24 hours of the source, 50 rows, written by the one serialiser', async () => {
+    const search = show();
+    expect(await screen.findByRole('heading', { name: 'Prod Elasticsearch: recent events' })).toBeInTheDocument();
+    await screen.findAllByTestId('event-row');
+    const body = search.mock.calls[0][0];
+    expect(body).toMatchObject({ q: '@source:"src-1"', size: SOURCE_BROWSE_ROWS, sort: 'desc', lane: 'rows' });
+    expect(Date.parse(String(body.to)) - Date.parse(String(body.from))).toBe(86_400_000);
+    expect(screen.getByTestId('source-browse-count')).toHaveTextContent('2 of 812 events');
+    // Untrusted values stay text.
+    expect(screen.getByText('<b>failed login</b>')).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="source-browse"] b')).toBeNull();
+    // The columns of a Browse: time, level, rule, host, message.
+    const heads = screen.getAllByRole('columnheader').map((th) => th.textContent);
+    expect(heads).toEqual([expect.stringMatching(/^Time \(/), 'Level', 'Rule', 'Host', 'Message']);
+    // Open in Logs carries the same query.
+    window.location.hash = screen.getByRole('link', { name: 'Open in Logs' }).getAttribute('href') ?? '';
+    expect(optsFromHash()).toEqual({ q: '@source:"src-1"', from: 'now-24h', to: 'now' });
+    window.location.hash = '';
   });
 
-  it('omits the "more exist" claim when nothing was demonstrably cut', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'wh-1', mode: 'buffer', count: 1, limit: 100, truncated: false, logs: [ROW],
-    });
-    render(<SourceLogsSheet source={source} onClose={() => {}} />);
-
-    await waitFor(() => expect(screen.getByText(/most\s*recent/i)).toBeInTheDocument());
-    expect(screen.queryByText('(more exist)')).toBeNull();
-    // A push buffer is labelled as such: the time range and search never applied to it.
-    expect(screen.getByTestId('source-logs-window')).toHaveTextContent(/^Live tail · most recent 1/);
-    expect(screen.getByText(/in-memory live tail/i)).toBeInTheDocument();
-  });
-});
-
-describe('SourceLogsSheet rows on the Round 14 grammar (SPEC §4.9.4, [uib] SL1 to SL3)', () => {
-  const row = (id: string, ts: string, extra: Record<string, unknown> = {}) => ({
-    id,
-    ts,
-    source_ip: '10.0.0.5',
-    user: null,
-    host: null,
-    rule: 'auth.failed_login.very_long_rule_name_that_would_wrap',
-    severity: 72,
-    message: `event ${id}`,
-    _raw: {},
-    ...extra,
+  it('opens an event in place of the list and comes back to its row', async () => {
+    const user = userEvent.setup();
+    show();
+    const open = (await screen.findAllByRole('button', { name: /^Open event at / }))[0];
+    await user.click(open);
+    const sheet = screen.getByTestId('source-logs-sheet');
+    expect(await within(sheet).findByTestId('log-event-facts')).toHaveTextContent('web-01');
+    expect(within(sheet).queryByTestId('source-browse')).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Back to recent events' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /^Open event at / })[0]));
   });
 
-  it('shows the UTC time only, one date row per day, and the full stamp in the tooltip', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1',
-      mode: 'search',
-      count: 3,
-      limit: 100,
-      truncated: false,
-      logs: [
-        row('a', '2026-07-02T00:10:05Z'),
-        row('b', '2026-07-01T23:59:01Z'),
-        row('c', '2026-07-01T10:05:00Z'),
-      ],
-    });
-    render(<SourceLogsSheet source={source} onClose={() => {}} />);
-    const table = await screen.findByRole('table', { name: 'Log events' });
-    expect(within(table).getByRole('columnheader', { name: 'Time (UTC)' })).toBeInTheDocument();
-    const days = within(table).getAllByRole('rowheader');
-    expect(days.map((d) => d.textContent)).toEqual(['Jul 2, 2026', 'Jul 1, 2026']);
-    const cell = within(table).getByText('23:59:01');
-    expect(cell).toHaveAttribute('title', expect.stringContaining('2026-07-01 23:59:01 UTC'));
-    expect(cell.className).toMatch(/whitespace-nowrap/);
-    // The rule stays on one line, the full name in its tooltip.
-    const rule = within(table).getAllByText('auth.failed_login.very_long_rule_name_that_would_wrap')[0];
-    expect(rule.closest('td')).toHaveClass('truncate');
-  });
-
-  it('names the severity level on the source\'s own scale, with the raw score when it is not 0 to 100 (D23, 7 of 10 reads High)', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1', mode: 'search', count: 1, limit: 100, truncated: false,
-      logs: [row('d', '2026-07-01T10:05:00Z', { severity: 7 })],
-    });
-    render(<SourceLogsSheet source={{ ...source, severity_scale_max: 10 } as SourceInstance} onClose={() => {}} />);
-    const table = await screen.findByRole('table', { name: 'Log events' });
-    expect(within(table).getByText(/High/)).toHaveTextContent('High (7)');
-  });
-
-  it('shows the named level only on a 0 to 100 source, the score in the tooltip', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1', mode: 'search', count: 1, limit: 100, truncated: false,
-      logs: [row('e', '2026-07-01T10:05:00Z', { severity: 72 })],
-    });
-    render(<SourceLogsSheet source={source} onClose={() => {}} />);
-    const table = await screen.findByRole('table', { name: 'Log events' });
-    const badge = within(table).getByText(/High/);
-    expect(badge).toHaveTextContent(/^High$/);
-    expect(badge.closest('[title]')).toHaveAttribute('title', 'Severity 72 on a 0 to 100 scale');
-  });
-
-  it('uses the shared refresh control and has no em dash in its copy', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1', mode: 'buffer', count: 1, limit: 100, truncated: false,
-      logs: [row('f', '2026-07-01T10:05:00Z')],
-    });
-    render(<SourceLogsSheet source={source} onClose={() => {}} />);
-    await screen.findByRole('table', { name: 'Log events' });
-    expect(screen.getByRole('button', { name: 'Refresh log events' })).toHaveAttribute('data-refresh-display', 'icon');
-    const dialog = screen.getByRole('dialog');
-    const texts: string[] = [];
-    const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const t = (n.textContent ?? '').trim();
-      if (t && t !== '—') texts.push(t);
-    }
-    expect(texts.filter((t) => t.includes('—'))).toEqual([]);
-    expect(screen.getByRole('heading', { name: 'Logs from Prod ES' })).toBeInTheDocument();
-  });
-});
-
-describe('SourceLogsSheet layout: the message gets the width (SPEC §4.9.4, [uib] SL2)', () => {
-  const ROW = {
-    id: 'evt-9',
-    ts: '2026-07-01T10:05:00Z',
-    source_ip: '10.20.23.106',
-    user: null,
-    host: null,
-    rule: 'web_access',
-    severity: 40,
-    message: '10.20.23.106 - njo [01/Jul/2026] "GET /index.html HTTP/1.1" 200',
-    _raw: {},
-  };
-
-  it('keeps every column but Message narrow and fixed, Message the flexible one, on a wide sheet', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1', mode: 'search', count: 1, limit: 100, truncated: false, logs: [ROW],
-    });
-    render(<SourceLogsSheet source={source} onClose={() => {}} />);
-    const table = await screen.findByRole('table', { name: 'Log events' });
-    const header = (name: string) => within(table).getByRole('columnheader', { name });
-    expect(header('Time (UTC)')).toHaveClass('w-[6.5rem]', 'whitespace-nowrap');
-    expect(header('Source IP')).toHaveClass(SOURCE_LOG_COLUMNS.sourceIp);
-    expect(header('Rule')).toHaveClass(SOURCE_LOG_COLUMNS.rule);
-    expect(header('Severity')).toHaveClass(SOURCE_LOG_COLUMNS.severity);
-    expect(header('Raw event')).toHaveClass('w-[2.75rem]', 'px-2');
-    // Message declares no width: in a fixed table it takes everything the others leave.
-    expect(header('Message').className).not.toMatch(/\bw-/);
-    expect(SOURCE_LOG_COLUMNS).toEqual({
-      // The header "Time (UTC)" stays on one line.
-      time: 'w-[6.5rem] whitespace-nowrap',
-      sourceIp: 'w-[7.5rem]',
-      rule: 'w-[8rem]',
-      severity: 'w-[6.5rem]',
-      severityNative: 'w-[7.5rem]',
-      raw: 'w-[2.75rem] px-2',
-    });
-    // The sheet is wider than the old 48rem so Message keeps about half the table.
-    expect(screen.getByRole('dialog')).toHaveClass(SOURCE_LOGS_SHEET_WIDTH);
-    expect(SOURCE_LOGS_SHEET_WIDTH).toBe('sm:max-w-5xl');
-  });
-
-  it('widens the severity column only on a native (non 0 to 100) scale', async () => {
-    sourceLogs.mockResolvedValue({
-      source_id: 'es-1', mode: 'search', count: 1, limit: 100, truncated: false, logs: [{ ...ROW, severity: 7 }],
-    });
-    render(<SourceLogsSheet source={{ ...source, severity_scale_max: 10 } as SourceInstance} onClose={() => {}} />);
-    const table = await screen.findByRole('table', { name: 'Log events' });
-    expect(within(table).getByRole('columnheader', { name: 'Severity' })).toHaveClass(SOURCE_LOG_COLUMNS.severityNative);
-  });
-
-  it("hands the host's focus-return handler to the sheet, so closing it can restore focus", async () => {
-    const onCloseAutoFocus = vi.fn();
-    function Host() {
-      const [open, setOpen] = React.useState(true);
-      return (
-        <SourceLogsSheet
-          source={open ? source : null}
-          onClose={() => setOpen(false)}
-          onCloseAutoFocus={onCloseAutoFocus}
-        />
-      );
-    }
-    render(<Host />);
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(onCloseAutoFocus).toHaveBeenCalled());
+  it('says when the read failed, and tries again', async () => {
+    const user = userEvent.setup();
+    const search = vi.fn().mockRejectedValueOnce(new Error('Network down')).mockResolvedValueOnce(RESULT);
+    show(search);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findAllByTestId('event-row');
+    expect(search).toHaveBeenCalledTimes(2);
   });
 });

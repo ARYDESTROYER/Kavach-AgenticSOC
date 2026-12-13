@@ -1,0 +1,122 @@
+/**
+ * Round 19 (EVT SPEC 5.7): the one event table. Default columns, any column from the
+ * registry (field columns read `fields`), the role glyph on an alert, a fixed-height row
+ * with `data-testid="event-row"` and `aria-rowindex`, values as text, row keys (j, k, Enter,
+ * o) announced, and the open row marked.
+ */
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { axe, toHaveNoViolations } from 'jest-axe';
+
+import type { LogExploreRow } from '@/lib/types-logs';
+import { TooltipProvider } from '@/ui/tooltip';
+
+import { EventTable } from '../EventTable';
+import { DEFAULT_EVENT_COLUMNS, eventColumn, eventTableMinWidth, roleTooltip } from '../event-columns';
+import { LogLevelBadge, levelTooltip } from '../LogLevelBadge';
+
+expect.extend(toHaveNoViolations);
+
+const row = (id: string, over: Partial<LogExploreRow> = {}): LogExploreRow => ({
+  id,
+  ts: '2026-12-13T02:58:04Z',
+  ts_ms: Date.parse('2026-12-13T02:58:04Z'),
+  source_id: 'demo-elastic',
+  source_name: 'Elasticsearch (ECS logs)',
+  role: 'events',
+  feed_id: 'ecs-logs',
+  feed_label: 'ECS event logs',
+  level: 'info',
+  severity: 5,
+  host: 'ws-0155',
+  message: '<img src=x onerror=alert(1)>',
+  ...over,
+});
+
+function show(props: Partial<React.ComponentProps<typeof EventTable>> = {}) {
+  return render(
+    <TooltipProvider>
+      <EventTable rows={[row('a'), row('b', { role: 'alerts', feed_id: 'ecs-alerts', feed_label: 'Detections', level: 'high', rule: 'Port scan' })]} caption="Events" {...props} />
+    </TooltipProvider>,
+  );
+}
+
+describe('EventTable', () => {
+  it('draws the default columns with the zone in the time header, and every value as text', () => {
+    show();
+    const heads = screen.getAllByRole('columnheader').map((th) => th.textContent);
+    expect(heads).toEqual([expect.stringMatching(/^Time \(/), 'Source', 'Level', 'Rule', 'Host', 'Message']);
+    const rows = screen.getAllByTestId('event-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute('aria-rowindex', '2');
+    expect(within(rows[0]).getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+    // The alert carries the bell, with its feed in the tooltip and "alert" for a screen reader.
+    const glyph = within(rows[1]).getByTestId('event-alert-glyph');
+    expect(glyph).toHaveAttribute('title', 'From the Detections feed.');
+    expect(glyph).toHaveTextContent(', alert');
+    expect(within(rows[0]).queryByTestId('event-alert-glyph')).toBeNull();
+  });
+
+  it('draws any registry column, a field column from fields, and Message at least 220px', () => {
+    show({
+      columns: ['time', 'role', 'dest_ip', 'field:event.code', 'message'],
+      rows: [row('a', { dest_ip: '10.41.0.53', dest_port: 53, fields: { 'event.code': '4720' } })],
+    });
+    const cells = within(screen.getByTestId('event-row')).getAllByRole('cell').map((td) => td.textContent);
+    expect(cells.slice(1, 4)).toEqual(['Event', '10.41.0.53:53', '4720']);
+    expect(eventTableMinWidth(DEFAULT_EVENT_COLUMNS)).toBe(104 + 132 + 96 + 152 + 112 + 220);
+    expect(eventColumn('field:a.b').label).toBe('a.b');
+    expect(roleTooltip(row('x', { feed_id: '' }))).toBe('This source has no feeds, so its records read as events.');
+  });
+
+  it('opens a row from its time button, a click or the keys, and announces the moves', () => {
+    const onOpen = vi.fn();
+    show({ onOpenEvent: onOpen });
+    const first = screen.getAllByRole('button', { name: /^Open event at \d\d:58:04 from Elasticsearch \(ECS logs\)$/ })[0];
+    expect(screen.getAllByRole('button', { name: /^Open event at / })).toHaveLength(2);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'j' });
+    const second = screen.getAllByRole('button', { name: /^Open event at / })[1];
+    expect(document.activeElement).toBe(second);
+    expect(screen.getByText(/^Row 2 of 2: /)).toBeInTheDocument();
+    fireEvent.keyDown(second, { key: 'o' });
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'b' }), 1);
+    fireEvent.keyDown(second, { key: 'k' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.click(screen.getAllByTestId('event-row')[0].querySelectorAll('td')[4]);
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'a' }), 0);
+    // The rule link keeps its own meaning: it opens the rule, not the event.
+    onOpen.mockClear();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Open rule Port scan' }), { key: 'Enter' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('marks the open row, says when there is nothing, and draws a gap row', () => {
+    const { rerender } = show({ openIndex: 1, gap: { afterIndex: 0, content: '12 events between these rows are not shown.' } });
+    expect(screen.getAllByTestId('event-row')[1]).toHaveAttribute('data-open');
+    expect(screen.getByText('12 events between these rows are not shown.')).toBeInTheDocument();
+    rerender(
+      <TooltipProvider>
+        <EventTable rows={[]} caption="Events" emptyText="No events in the last 24 hours." />
+      </TooltipProvider>,
+    );
+    expect(screen.getByText('No events in the last 24 hours.')).toBeInTheDocument();
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = show({ onOpenEvent: vi.fn() });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('LogLevelBadge', () => {
+  it('reads the level in the one row grammar, with the raw reading on the source scale', () => {
+    const { container } = render(<LogLevelBadge level="high" severity={12} scaleMax={15} />);
+    expect(container).toHaveTextContent('High');
+    expect(container.firstElementChild).toHaveAttribute('title', "Severity 12 on this source's 0 to 15 scale.");
+    expect(levelTooltip(null)).toBeUndefined();
+    render(<LogLevelBadge severity={95} />);
+    expect(screen.getByText('Critical')).toBeInTheDocument();
+  });
+});
