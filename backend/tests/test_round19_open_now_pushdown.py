@@ -212,3 +212,77 @@ async def test_fold_reference_still_matches_on_the_same_store() -> None:
     pushed = await aggregate_cases(store, spec)
     assert (folded.method, pushed.method) == ("fold", "pushdown")
     assert folded.groups == pushed.groups and folded.totals == pushed.totals
+
+
+# --------------------------------------------------------------------------- #
+# Chat's open list: search_cases with the open filter is the Active scope too.
+# --------------------------------------------------------------------------- #
+async def _store_for(backend: str, cases: list[Case]) -> Any:
+    if backend == "es":
+        return await es_store(cases)
+    if backend == "sql":
+        return await sql_store(cases)
+    return MemoryRepo(cases)  # a third-party store: its listing takes no ``activity``
+
+
+@pytest.mark.parametrize("backend", ["es", "sql", "third_party"])
+async def test_search_cases_open_filter_lists_and_counts_the_active_scope(backend) -> None:
+    """Round 19 (chat's open list): ``search_cases`` with the open filter lists and counts the
+    Case Manager Active scope, as ``case_stats`` with the open filter and Open now count it,
+    so one answer's open count and its open list agree: no open Event activity in the rows
+    or in any figure. The bundled stores push ``activity=exclude`` into the listing; a
+    third-party store, whose listing takes no ``activity``, is listed from a case scan with
+    the same predicate. A status filter still lists open Event activity with its status,
+    and without a filter the open part of the list is by status and says so."""
+    from app.agents.chat_tools.cases import (
+        SEARCH_ACTIVE_NOTE,
+        SEARCH_OPEN_SPLIT_NOTE,
+        SearchCasesTool,
+        _lists_activity,
+    )
+
+    cases = corpus()
+    by_id = {c.case_id: c for c in cases}
+    store = await _store_for(backend, cases)
+    assert _lists_activity(store) is (backend != "third_party")
+    ctx = make_ctx(cases=store)
+    truth = open_stock_truth(cases)
+    assert sum(1 for c in cases if is_event_activity(c)) >= 6   # the reading is not vacuous
+
+    def in_active_scope(item: dict[str, Any]) -> bool:
+        case = by_id[item["case_id"]]
+        return case.status.value in _ACTIVE and not is_event_activity(case)
+
+    listed = await SearchCasesTool().run(ctx, status_group="open", limit=50)
+    assert listed.ok, listed.error
+    obs = listed.observation
+    assert (obs["count"], obs["exact"], obs["open"]) == (truth, True, truth)
+    assert obs["status_group_note"] == SEARCH_ACTIVE_NOTE and "open_note" not in obs
+    items = listed.artifacts[0].data["items"]
+    assert len(items) == 25 and obs["returned"] == 50
+    assert all(in_active_scope(row) for row in [*items, *obs["cases"]])
+    # The same answer's open count: case_stats with the open filter counts the same cases.
+    counted = await CaseStatsTool().run(ctx, status_group="open")
+    assert counted.ok, counted.error
+    assert counted.observation["total"] == obs["count"]
+
+    # A filter applied in memory (a rule) leaves open Event activity out the same way.
+    ruled = await SearchCasesTool().run(ctx, status_group="open", rule="r-b", limit=50)
+    assert ruled.ok, ruled.error
+    assert ruled.observation["count"] == open_stock_truth(cases, lambda c: "r-b" in c.rule_ids)
+    assert all(in_active_scope(row) for row in ruled.artifacts[0].data["items"])
+
+    # A status filter keeps open Event activity: it is listed with the other open cases.
+    status_open = await SearchCasesTool().run(ctx, status="open", limit=50)
+    assert status_open.ok, status_open.error
+    every_open = sum(1 for c in cases if c.status.value == "open")
+    assert status_open.observation["count"] == status_open.observation["open"] == every_open
+    assert every_open > open_stock_truth(cases, lambda c: c.status.value == "open")
+    assert "status_group_note" not in status_open.observation
+
+    # No filter: the open part of an open-and-closed list is by status, and says so.
+    plain = await SearchCasesTool().run(ctx, limit=50)
+    assert plain.ok, plain.error
+    assert plain.observation["count"] == len(cases)
+    assert plain.observation["open"] == sum(1 for c in cases if c.status.value in _ACTIVE) > truth
+    assert plain.observation["open_note"] == SEARCH_OPEN_SPLIT_NOTE
