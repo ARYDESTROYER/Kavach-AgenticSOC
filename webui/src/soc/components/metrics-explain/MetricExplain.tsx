@@ -37,6 +37,10 @@ export const FIGURE_READ_FAILED = 'The cases behind this figure could not be rea
 function populationCaveats(data: MetricExplainResponse): string[] {
   const out: string[] = [];
   if (data.population) out.push(`Cases counted: ${data.population}`);
+  const leftOut = data.event_activity_excluded;
+  if (typeof leftOut === 'number' && leftOut > 0) {
+    out.push(`Open Event activity left out: ${count(leftOut)} ${nounFor(leftOut, 'cases')}.`);
+  }
   if (data.truncated) {
     out.push(`Computed over the newest ${count(data.fetched)} of ${count(data.store_total)} cases.`);
   }
