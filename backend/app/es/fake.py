@@ -769,6 +769,7 @@ class InMemoryESClient(BaseESClient):
         # Sorting
         sort = body.get("sort")
         if sort:
+            missing = _sort_missing(sort)
             for clause in reversed(_normalise_sort(sort)):
                 field, order = clause
                 reverse = order == "desc"
@@ -776,6 +777,12 @@ class InMemoryESClient(BaseESClient):
                     key=lambda t, f=field: _sort_key(t[1], t[2], f),
                     reverse=reverse,
                 )
+                # An explicit ``missing`` places the documents without the field as
+                # Elasticsearch does, whatever the order (a stable second pass).
+                if missing.get(field) in ("_last", "_first"):
+                    last = missing[field] == "_last"
+                    matched.sort(key=lambda t, f=field, last=last: (
+                        (dotted_get(t[2], f) is None) == last))
 
         total = len(matched)
         relation = "eq"
@@ -1184,6 +1191,17 @@ def _normalise_sort(sort: Any) -> list[tuple[str, str]]:
             for field, spec in item.items():
                 order = spec.get("order", "asc") if isinstance(spec, dict) else str(spec)
                 out.append((field, order))
+    return out
+
+
+def _sort_missing(sort: Any) -> dict[str, str]:
+    """``{field: "_last" | "_first"}`` for each sort clause that states ``missing``."""
+    out: dict[str, str] = {}
+    for item in sort if isinstance(sort, list) else [sort]:
+        if isinstance(item, dict):
+            for field, spec in item.items():
+                if isinstance(spec, dict) and isinstance(spec.get("missing"), str):
+                    out[field] = spec["missing"]
     return out
 
 

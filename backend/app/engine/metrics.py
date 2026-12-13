@@ -30,7 +30,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, NamedTuple
+from typing import Any, Callable, Iterable, NamedTuple
 
 from ..constants import (
     SEVERITY_BANDS,
@@ -302,6 +302,27 @@ def retrieval_history(
     return base
 
 
+def _open_event_activity(case: Case) -> bool:
+    """Round 19 (EVR C12): an open Event activity case. Only a case with an ``event`` origin is
+    ever read, so a deployment without Event activity keeps every figure byte-identical."""
+    if getattr(case, "origin_role", None) != "event":
+        return False
+    from .events_routing import is_event_activity
+
+    return is_event_activity(case)
+
+
+def _risk_index_cases(cases: Iterable[Case]) -> list[Case]:
+    """The cases the Active Risk Index averages: scored, not resolved or closed, and not open
+    Event activity. One definition for ``compute_metrics`` and its explanation."""
+    return [
+        c for c in cases
+        if isinstance(c.risk_score, (int, float))
+        and (c.status.value if c.status else "") not in TERMINAL_CASE_STATUSES
+        and not _open_event_activity(c)
+    ]
+
+
 def compute_metrics(
     cases: list[Case],
     *,
@@ -356,13 +377,10 @@ def compute_metrics(
     # cases only — the single "how hot is the board right now?" instrument (the UI's
     # ActiveRiskIndex gauge reads this). Terminal (resolved/closed) cases are excluded
     # so a pile of cleared low-risk cases can't drag the headline down. 0.0 when the
-    # board is empty (honest zero, not a divide-by-zero).
-    active_risks = [
-        c.risk_score
-        for c in cases
-        if isinstance(c.risk_score, (int, float))
-        and (c.status.value if c.status else "") not in TERMINAL_CASE_STATUSES
-    ]
+    # board is empty (honest zero, not a divide-by-zero). Round 19 (EVR C12): open Event
+    # activity (no signal sent it, nobody picked it up) is not an active case, as the Case
+    # Manager's Active scope says, so it never dilutes the index.
+    active_risks = [c.risk_score for c in _risk_index_cases(cases)]
     active_risk_index = round(sum(active_risks) / len(active_risks), 1) if active_risks else 0.0
     active_risk_case_count = len(active_risks)
 
@@ -1966,11 +1984,13 @@ def explain_metric(
         return out
 
     if metric == "active_risk_index":
-        active = [
-            c for c in current
-            if isinstance(c.risk_score, (int, float))
-            and (c.status.value if c.status else "") not in TERMINAL_CASE_STATUSES
-        ]
+        active = _risk_index_cases(current)
+        # Round 19 (EVR C12): stated, like ``event_activity_excluded`` elsewhere, only when
+        # open Event activity was left out, so an explanation without any stays byte-identical.
+        left_out = sum(1 for c in current if _open_event_activity(c))
+        if left_out:
+            base["population"] += " Open Event activity is left out."
+            base["event_activity_excluded"] = left_out
         total = sum(float(c.risk_score) for c in active)
         count = len(active)
         ordered = sorted(active, key=lambda c: (-float(c.risk_score), c.case_id))

@@ -741,7 +741,16 @@ POPULATION_FIELDS: tuple[str, ...] = (
     "case_id", "case_number", "cluster_signature", "source_surface", "entity", "status",
     "verdict", "assignee", "risk_score", "created_at", "updated_at", "detected_at",
     "priority_level", "severity_band", "trigger_reason", "source_id", "status_history",
+    # Round 19 (EVR 4.11): what ``events_routing.is_event_activity`` reads, so the families that
+    # count attention work (the SLA card, "my cases past target") leave open Event activity out
+    # exactly as their answer's ``shift_report`` does.
+    "origin_role", "awaiting_reason", "decision_by",
 )
+#: An open case with an ``event`` origin that left Event activity starts its SLA clocks when it
+#: left (``metrics._CaseTimings.sla_start``, from its history, which the population read projects
+#: out). At most this many such cases are read whole, in one batch; over it, or when that read
+#: fails, the population is not ``complete``, so no family states a count over it.
+EVENT_ORIGIN_HISTORY_READ_LIMIT = 200
 #: A campaign is checked for growth only up to this many member cases (one batch read).
 CAMPAIGN_MEMBER_READ_LIMIT = 200
 #: Conversations the ``continue`` family looks at (the history rail's first page).
@@ -895,7 +904,38 @@ async def read_open_population(store: Any, *, limit: int | None = None) -> _Popu
     limit = OPEN_POPULATION_LIMIT if limit is None else int(limit)
     population, _ordered = await _read_newest(store, limit=limit, statuses=OPEN_CASE_STATUSES,
                                               fields=POPULATION_FIELDS)
+    await _read_left_event_activity(store, population)
     return population
+
+
+async def _read_left_event_activity(store: Any, population: _Population) -> None:
+    """Replace each open case that left Event activity with its whole document (its history
+    holds when it left, which starts its SLA clocks; see :data:`EVENT_ORIGIN_HISTORY_READ_LIMIT`).
+    A case still in Event activity, or without an ``event`` origin, is never read again."""
+    from .events_routing import is_event_activity
+
+    left = [i for i, case in enumerate(population.cases)
+            if getattr(case, "origin_role", None) == "event" and not is_event_activity(case)]
+    if not left:
+        return
+    if len(left) > EVENT_ORIGIN_HISTORY_READ_LIMIT:
+        population.complete = False
+        return
+    ids = [str(population.cases[i].case_id) for i in left]
+    try:
+        batch = getattr(store, "get_many", None)
+        found: dict[str, Any] = dict(await batch(ids)) if callable(batch) else {
+            cid: await store.get(cid) for cid in ids}
+    except Exception:  # noqa: BLE001 -- the counts are then not stated, never wrong
+        logger.debug("event-origin history read failed", exc_info=True)
+        population.complete = False
+        return
+    for i in left:
+        whole = found.get(str(population.cases[i].case_id))
+        if whole is None:
+            population.complete = False
+            continue
+        population.cases[i] = whole
 
 
 #: Families whose reading is too costly for every build (a 5,000-case page, a 7-day

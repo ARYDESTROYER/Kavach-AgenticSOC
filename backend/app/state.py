@@ -983,27 +983,19 @@ class AppState:
         connector's own poll read), numbered after the other seeded cases and saved in the Demo
         store. A corpus without such records seeds none. Never raises."""
         try:
-            from .engine.demo_event_activity import DemoRoutingContext, build_demo_event_activity
-            from .models import Cursor
+            from .engine.demo_event_activity import (
+                DemoRoutingContext,
+                build_demo_event_activity,
+                connector_reader,
+            )
 
             elastic = getattr(demo_stack, "elastic", None)
             if elastic is None:
                 return []
             dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
-            connector = elastic.connector
-
-            async def _read(start_ms: int, _end_ms: int) -> list:
-                cursor = Cursor(timestamp_millis=int(start_ms))
-                feeds = connector.feeds()
-                if not feeds:
-                    return list((await connector.poll_scan(dprefs, cursor, int(start_ms))).events)
-                out: list = []
-                for feed in feeds:
-                    out.extend((await connector.poll_feed_scan(dprefs, feed, cursor, int(start_ms))).events)
-                return out
-
             context = getattr(demo_stack.pipeline, "routing_signals", None) or DemoRoutingContext()
-            cases = await build_demo_event_activity(_read, now_ms, dprefs, context=context)
+            cases = await build_demo_event_activity(connector_reader(elastic.connector, dprefs), now_ms,
+                                                    dprefs, context=context)
             if not cases:
                 return []
             await demo_stack.number_seeded_cases(cases)

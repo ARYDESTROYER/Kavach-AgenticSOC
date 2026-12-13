@@ -211,6 +211,155 @@ async def test_the_state_seeds_through_the_connector_and_numbers_after_the_other
     assert await app_state._seed_demo_event_activity(SimpleNamespace(elastic=None), NOW) == []
 
 
+# --------------------------------------------------------------------------- #
+# The seeded Demo (Round 19 integration, D41): EVT's events corpus on the Demo Elasticsearch
+# source, its feeds declaring their roles, and this builder together.
+# --------------------------------------------------------------------------- #
+#: 2025-12-09T00:17:00Z, a Tuesday: the corpus's routine traffic follows the UTC day and its
+#: business hours, so the hosts' counts are pinned at one clock.
+FIXED_NOW = 1_765_239_420_000
+
+
+def _demo_like_prefs() -> Preferences:
+    """What the Demo pipeline runs under for correlation (``DemoStack._demo_prefs``): every rule
+    in mode EVERY, enrichment off."""
+    from app.config import CorrelationRule
+    from app.constants import CorrelationMode
+
+    prefs = _prefs()
+    prefs.default_correlation = CorrelationRule(mode=CorrelationMode.EVERY, n=1)
+    return prefs
+
+
+@pytest.mark.asyncio
+async def test_the_seeded_corpus_gives_the_pinned_hosts_and_counts() -> None:
+    from app.engine.demo_elastic import DEMO_ELASTIC_SOURCE_ID, DemoElasticSource
+    from app.engine.demo_event_activity import connector_reader
+
+    prefs = _demo_like_prefs()
+    source = DemoElasticSource(1337, now_millis=FIXED_NOW)
+    cases = await build_demo_event_activity(connector_reader(source.connector, prefs), FIXED_NOW, prefs)
+    assert [(c.entity.value, c.member_count, c.rule_ids) for c in cases] == [
+        ("srv-web03", 79, ["nginx"]),
+        ("ws-0152", 13, ["dns", "endpoint", "windows"]),
+        ("srv-file02", 38, ["endpoint"]),
+    ]
+    # The trigger reason correlation records: the primary rule's events (every member on a
+    # one-rule host; the workstation's sign-ins on ws-0152).
+    assert [(c.trigger_reason.rule_value, c.trigger_reason.observed_count) for c in cases] == [
+        ("nginx", 79), ("windows", 5), ("endpoint", 38)]
+    for case in cases:
+        assert case.source_id == DEMO_ELASTIC_SOURCE_ID and case.entity.type == EntityType.HOST
+        assert len(case.member_event_ids) == case.member_count
+        assert case.routing is not None and case.routing.gate == "no_signal" and case.routing.fired == []
+        # Created when the Demo builds it, after its first event.
+        assert case.created_at == case.updated_at == "2025-12-09T00:17:00+00:00"
+        assert case.first_seen_millis < FIXED_NOW and case.first_seen_millis >= FIXED_NOW - 24 * HOUR
+
+
+@pytest.fixture
+def demo_client(secrets, mock_provider):
+    """The base routes, the moved ones and the case events route, over a fake store."""
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import router
+    from app.api.routes_case_events import router as events_router
+    from app.es.fake import InMemoryESClient
+    from app.state import AppState
+    from tests.conftest import mount_moved_routers
+
+    overrides = {"anthropic": mock_provider, "openai": mock_provider, "mock": mock_provider}
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
+        await state.startup(start_poller=False)
+        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        app.state.tlsoc = state
+        yield
+        await state.shutdown()
+
+    api = FastAPI(lifespan=lifespan)
+    api.include_router(router)
+    api.include_router(events_router)
+    mount_moved_routers(api)
+    with TestClient(api) as c:
+        yield c
+
+
+def test_the_seeded_demo_seeds_three_event_activity_cases(demo_client) -> None:
+    """The seeded Demo through the routes: Event activity holds the busy web server, the file
+    server and the workstation with the most process starts (a week of clocks swept at
+    integration gives these two servers every time; the workstation and the counts follow the
+    clock), each counting its declared events of the 24 hours before seeding, each read back
+    whole, and each routed ``no_signal`` with nothing fired."""
+    from app.engine.demo_event_logs import EVENTS_INDEX_PREFIX
+
+    client = demo_client
+    assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        body = client.get("/api/cases", params={"activity": "only", "limit": 50}).json()
+        rows = body.get("cases") or body.get("items") or []
+        assert sorted(r["case_id"] for r in rows) == sorted(r["case_id"] for r in rows
+                                                            if r["case_id"].startswith("demo-evt-"))
+        assert len(rows) == 3, [r.get("case_id") for r in rows]
+        by_host = {r["entity"]["value"]: r for r in rows}
+        assert {"srv-web03", "srv-file02"} <= set(by_host), sorted(by_host)
+        (station,) = [h for h in by_host if h.startswith("ws-")]
+        docs = state._demo.elastic.client.docs  # noqa: SLF001 - the Demo client's own documents
+        for host, row in by_host.items():
+            case = client.get(f"/api/cases/{row['case_id']}").json()
+            seeded_at = case["routing"]["decided_at_ms"]
+            expected = sum(
+                1 for index, by_id in docs.items() if index.startswith(EVENTS_INDEX_PREFIX)
+                for doc in by_id.values()
+                if (doc.get("host") or {}).get("name") == host
+                and seeded_at - 24 * HOUR <= _doc_ms(doc) <= seeded_at
+            )
+            assert case["member_count"] == expected > 0, (host, case["member_count"], expected)
+            assert case["origin_role"] == "event" and case["status"] == "open" and case["verdict"] is None
+            assert case["awaiting_reason"] == NO_SIGNAL_REASON
+            # Every member reads back through the case's own events route.
+            read, cursor = 0, None
+            while True:
+                page = client.get(f"/api/cases/{row['case_id']}/events",
+                                  params={"cursor": cursor} if cursor else {}).json()
+                read += len(page.get("rows") or [])
+                cursor = page.get("next_cursor")
+                if not cursor:
+                    break
+            assert read == expected, (host, read, expected)
+            # The forwarding route walks the gates again and agrees with the record: no signal.
+            forwarding = client.get(f"/api/cases/{row['case_id']}/forwarding").json()
+            assert forwarding["recorded"]["gate"] == "no_signal" and forwarding["recorded"]["fired"] == []
+            assert forwarding["gate"] == "no_signal", forwarding
+        # The workstation is the one with the most process starts in that window (ties by name).
+        seeded_at = client.get(f"/api/cases/{by_host[station]['case_id']}").json()["routing"]["decided_at_ms"]
+        starts: dict[str, int] = {}
+        for index, by_id in docs.items():
+            if not index.startswith(EVENTS_INDEX_PREFIX):
+                continue
+            for doc in by_id.values():
+                name = str((doc.get("host") or {}).get("name") or "")
+                event = doc.get("event") or {}
+                if (name.startswith("ws-") and seeded_at - 24 * HOUR <= _doc_ms(doc) <= seeded_at
+                        and "process" in (event.get("category") or []) and "start" in (event.get("type") or [])):
+                    starts[name] = starts.get(name, 0) + 1
+        assert station == min(starts, key=lambda h: (-starts[h], h)), (station, starts)
+    finally:
+        client.post("/api/demo/disable")
+
+
+def _doc_ms(doc: dict) -> int:
+    from datetime import datetime
+
+    return int(datetime.fromisoformat(str(doc["@timestamp"])).timestamp() * 1000)
+
+
 def test_the_spine_is_byte_identical() -> None:
     """``decide()``, the risk score and the signatures stay byte-identical to the Round 19 base."""
     for rel in ("backend/app/engine/case_manager.py", "backend/app/engine/risk.py",
