@@ -249,8 +249,10 @@ describe('EventTable: review fixes (EVT review)', () => {
         />
       </TooltipProvider>,
     );
-    const named = screen.getByRole('button', { name: 'Open rule LP-ES-RISK-1001' });
+    // Its name holds the text it shows, then the identity it opens (WCAG 2.5.3).
+    const named = screen.getByRole('button', { name: 'Open rule Phishing then account takeover (LP-ES-RISK-1001)' });
     expect(named).toHaveTextContent('Phishing then account takeover');
+    expect(named.getAttribute('aria-label')).toContain(named.textContent ?? '');
     expect(named).toHaveAttribute('title', 'Phishing then account takeover (LP-ES-RISK-1001)');
     const plain = screen.getByRole('button', { name: 'Open rule Port scan' });
     expect(plain).toHaveTextContent('Port scan');

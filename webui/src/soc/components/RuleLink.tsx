@@ -222,6 +222,12 @@ export interface RuleLinkProps {
   origin?: string;
   /** Visible text when it is not the value itself (the value still names the link). */
   children?: React.ReactNode;
+  /**
+   * The accessible name when the visible text is not the value (default "Open rule
+   * <value>"). It must contain the visible text, so speech input can say what it shows
+   * (WCAG 2.5.3 Label in Name).
+   */
+  label?: string;
   /** A native tooltip, for a host that truncates the link (the full value). */
   title?: string;
   /**
@@ -257,6 +263,7 @@ function RuleLinkButton({
   sourceId,
   origin,
   children,
+  label,
   title,
   target = 'inline',
   className,
@@ -269,7 +276,7 @@ function RuleLinkButton({
     <button
       ref={ref}
       type="button"
-      aria-label={`Open rule ${rule}`}
+      aria-label={label ?? `Open rule ${rule}`}
       aria-haspopup="dialog"
       aria-expanded={opened}
       aria-controls={opened ? host.sheetId : undefined}

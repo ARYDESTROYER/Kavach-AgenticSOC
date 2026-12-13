@@ -138,6 +138,17 @@ export function ruleTitle(row: LogExploreRow): string {
   return linked !== shown ? `${shown} (${linked})` : shown;
 }
 
+/**
+ * The rule link's accessible name when it opens another value than it shows: the shown
+ * name first, then the identity, so the name contains the visible text (WCAG 2.5.3);
+ * undefined keeps the link's own "Open rule <value>".
+ */
+export function ruleLabel(row: LogExploreRow): string | undefined {
+  const shown = shownRule(row);
+  const linked = linkedRule(row);
+  return linked !== shown ? `Open rule ${shown} (${linked})` : undefined;
+}
+
 /** "From the Detections feed." or the no-feeds sentence. */
 export function roleTooltip(row: LogExploreRow): string {
   if (!row.feed_id) return 'This source has no feeds, so its records read as events.';
@@ -218,6 +229,7 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
           sourceId={row.source_id}
           origin={ctx.ruleOrigin}
           title={ruleTitle(row)}
+          label={ruleLabel(row)}
           className="block max-w-full truncate text-left"
         >
           {linkedRule(row) !== shownRule(row) ? shownRule(row) : undefined}

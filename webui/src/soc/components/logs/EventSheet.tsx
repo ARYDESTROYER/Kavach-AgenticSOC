@@ -70,7 +70,7 @@ import {
 } from './event-fields';
 import { LazyAskAi } from './LazyAskAi';
 import { LogLevelBadge } from './LogLevelBadge';
-import { linkedRule, ruleTitle, shownRule } from './event-columns';
+import { linkedRule, ruleLabel, ruleTitle, shownRule } from './event-columns';
 import { useSourceNames } from './source-types';
 import { SurroundingEvents } from './SurroundingEvents';
 
@@ -352,7 +352,13 @@ function EventView({
               {
                 label: 'Rule',
                 value: (
-                  <RuleLink rule={linkedRule(row)} sourceId={row.source_id} origin="Logs" title={ruleTitle(row)}>
+                  <RuleLink
+                    rule={linkedRule(row)}
+                    sourceId={row.source_id}
+                    origin="Logs"
+                    title={ruleTitle(row)}
+                    label={ruleLabel(row)}
+                  >
                     {linkedRule(row) !== shownRule(row) ? shownRule(row) : undefined}
                   </RuleLink>
                 ),
