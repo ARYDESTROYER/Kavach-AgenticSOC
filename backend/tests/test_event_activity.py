@@ -141,6 +141,28 @@ def test_aging_sla_attention_and_intervals_leave_event_activity_out() -> None:
     assert sla_metrics([bulk_closed], prefs.sla, now=NOW, prefs=prefs)["event_activity_excluded"] == 1
 
 
+def test_the_active_risk_index_leaves_open_event_activity_out() -> None:
+    """Round 19 integration (EVR C12): the Active Risk Index averages the Active cases, as the Case
+    Manager's Active scope reads them; open Event activity never dilutes it, and its explanation
+    says so with the same figure. A case that left Event activity counts again."""
+    from app.engine.metrics import compute_metrics, explain_metric
+
+    alert = _activity("a1", origin_role="alert", awaiting_reason="", risk_score=80.0)
+    quiet = _activity("e1", risk_score=10.0)
+    picked = _activity("e2", risk_score=40.0, assignee="alice")
+    metrics = compute_metrics([alert, quiet, picked])
+    assert metrics["active_risk_index"] == 60.0 and metrics["active_risk_case_count"] == 2
+    explained = explain_metric([alert, quiet, picked], "active_risk_index", now=NOW)
+    assert explained["value"] == 60.0 and explained["denominator"] == 2
+    assert explained["event_activity_excluded"] == 1
+    assert explained["population"].endswith(" Open Event activity is left out.")
+    assert [row["case_id"] for row in explained["samples"]] == ["a1", "e2"]
+    # Without Event activity the explanation is what it was (no new key, the same sentence).
+    legacy = explain_metric([alert], "active_risk_index", now=NOW)
+    assert "event_activity_excluded" not in legacy
+    assert legacy["population"] == "Every case that is not resolved or closed, all time."
+
+
 def test_legacy_outputs_are_byte_identical() -> None:
     """A case without an event origin is never left out, and no new key appears."""
     prefs = Preferences(sla=_sla())
