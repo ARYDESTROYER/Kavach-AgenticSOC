@@ -509,10 +509,14 @@ def key_left_at_old_address(state: AppState, *, stored: Any, source_type: str, c
     The resolver merges a saved key only while the address is the saved one, but once
     the new address is stored it IS the saved one, so a save must not let the key
     follow it: the person enters the key for the new address, or clears the saved key
-    (``secrets: {"es_api_key": null}``) in the same save."""
+    (``secrets: {"es_api_key": null}``) in the same save.
+
+    It applies to every source that holds a key, whatever its type before or after the
+    save (SEC-3): a source turned into a push type keeps its key in the secret tier, so
+    moving its address there and turning it back would otherwise carry the key along."""
     from ..es.source_connection import KEY_FIELD, endpoint_of
 
-    if stored is None or source_type not in PULL_KEY_TYPES:
+    if stored is None:
         return None
     if KEY_FIELD in secrets_in:  # a new key for the new address, or an explicit clear
         return None
@@ -533,7 +537,9 @@ def key_left_at_old_address(state: AppState, *, stored: Any, source_type: str, c
     same = (a == b) if (a is not None and b is not None) else new_url.lower() == old_url.lower()
     if same:
         return None
-    (_url_label, key_label), _keys = manifest_labels(source_type)
+    stored_type = str(getattr(getattr(stored, "source_type", None), "value", "") or "")
+    label_type = source_type if source_type in PULL_KEY_TYPES else (stored_type or source_type)
+    (_url_label, key_label), _keys = manifest_labels(label_type)
     return f"Enter the {key_label} for this address. A saved key is never sent to a new address."
 
 

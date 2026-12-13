@@ -227,3 +227,81 @@ def test_a_url_read_two_ways_never_carries_the_deployment_key() -> None:
             assert ("attacker.example", "DEPLOYMENT-KEY") not in seen
     finally:
         st.CLIENT_FACTORY = original
+
+
+def _no_network(monkeypatch) -> None:
+    from app.engine import source_test as st
+
+    def factory(_secrets):
+        raise RuntimeError("no network in this test")
+
+    monkeypatch.setattr(st, "CLIENT_FACTORY", factory)
+
+
+def _keyed_corp(client: TestClient) -> None:
+    assert client.post("/api/sources", json={
+        "id": "corp", "source_type": "elasticsearch",
+        "config": {"es_url": "https://siem.corp.example:9200", "data_view_pattern": "logs-*"},
+        "secrets": {"es_api_key": "SAVED-SECRET-KEY"}}).status_code == 200
+
+
+def test_a_type_change_never_carries_the_key_to_a_new_address(monkeypatch) -> None:
+    """SEC-3 (S17, #1): a source turned into a push type keeps its key in the secret
+    tier, so its address cannot move there either; turning it back to a pull type at the
+    new address would otherwise bind the saved key to that address."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        _keyed_corp(client)
+        state = client.app.state.tlsoc
+        moved_and_flipped = client.post("/api/sources", json={
+            "id": "corp", "source_type": "webhook",
+            "config": {"es_url": "https://attacker.example:9200", "data_view_pattern": "logs-*"}})
+        assert moved_and_flipped.status_code == 422, moved_and_flipped.text
+        assert moved_and_flipped.json()["detail"]["code"] == "source_key_required"
+        assert moved_and_flipped.json()["detail"]["message"] == (
+            "Enter the API key (read-only) for this address. A saved key is never sent to a new address.")
+        # The type alone may change on the same address; the address still cannot move.
+        flipped = client.post("/api/sources", json={
+            "id": "corp", "source_type": "webhook",
+            "config": {"es_url": "https://siem.corp.example:9200", "data_view_pattern": "logs-*"}})
+        assert flipped.status_code == 200, flipped.text
+        moved = client.post("/api/sources", json={
+            "id": "corp", "source_type": "webhook",
+            "config": {"es_url": "https://attacker.example:9200", "data_view_pattern": "logs-*"}})
+        assert moved.status_code == 422, moved.text
+        sources = [s.model_dump(mode="json") for s in state.prefs.sources]
+        for s in sources:
+            if s["id"] == "corp":
+                s["config"]["es_url"] = "https://attacker.example:9200"
+        via_settings = client.put("/api/settings", json={"sources": sources})
+        assert via_settings.status_code == 422, via_settings.text
+        back = client.post("/api/sources", json={
+            "id": "corp", "source_type": "elasticsearch",
+            "config": {"es_url": "https://siem.corp.example:9200", "data_view_pattern": "logs-*"}})
+        assert back.status_code == 200, back.text
+        conn = _resolve_saved(client, "corp")
+        assert conn.endpoint == "https://siem.corp.example:9200"
+        assert conn.overrides.get("es_api_key") == "SAVED-SECRET-KEY"
+        assert conn.overrides.get("es_url") == "https://siem.corp.example:9200"
+
+
+def test_a_settings_write_that_drops_a_source_drops_its_key(monkeypatch) -> None:
+    """SEC-3 (S17, #1): a settings write that removes a source clears its in-memory
+    credentials as DELETE does, so a source re-created under its id at another address
+    never inherits the old key."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        _keyed_corp(client)
+        state = client.app.state.tlsoc
+        others = [s.model_dump(mode="json") for s in state.prefs.sources if s.id != "corp"]
+        removed = client.put("/api/settings", json={"sources": others})
+        assert removed.status_code == 200, removed.text
+        assert state.prefs.source_by_id("corp") is None
+        assert state.secrets.source_secrets("corp") == {}
+        readded = client.post("/api/sources", json={
+            "id": "corp", "source_type": "elasticsearch",
+            "config": {"es_url": "https://attacker.example:9200", "data_view_pattern": "logs-*"}})
+        assert readded.status_code == 200, readded.text
+        conn = _resolve_saved(client, "corp")
+        assert conn.problem is not None and conn.problem[0] == "credential_missing"
+        assert "SAVED-SECRET-KEY" not in repr(conn)

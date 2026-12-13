@@ -2623,6 +2623,12 @@ async def put_settings(
                 raise
             await _require_super_admin_for(request, state, message=SSO_SUPER_ADMIN_MESSAGE)
             sso_authority["checked"] = True
+    # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
+    # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
+    # never inherits a key bound to the old address.
+    kept_ids = {s.id for s in prefs.sources}
+    for removed in {s.id for s in old_prefs.sources} - kept_ids:
+        state.secrets.connector_secrets.pop(removed, None)
     # #10 / G6 R5: record an immutable version snapshot for every rule this save CHANGED
     # (detection / correlation / case-automation) so DetectionRulesHome edits populate the
     # ledger + rollback UI. Best-effort; a versioning glitch never fails the save.
