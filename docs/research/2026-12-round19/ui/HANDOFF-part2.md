@@ -94,6 +94,13 @@ Turning Demo on seeds four items per recipient (at most 50 recipients; `default`
 `ntf-demo-{seed}-{n}-{recipient}`, `ref` is `{"demo": true}`, titles are cut at 80 characters with an ellipsis, and
 event-role cases are skipped. One `fanout` call writes them.
 
+As built after the Round 19 integration review (DEMO-7), the seeded Demo shows three items per account with auth on,
+newest first: `system` "Demo mode is on" (read, at the enable instant), `mention` "farhan.qureshi mentioned you on
+CASE-000005" (unseen, a real thread message whose `ref` carries `message_id`) and `case_escalated` "CASE-000014 was
+escalated" (unseen, dated at its escalation). With auth off there is no mention. An assignment item goes only to an
+account that owns a seeded open case, so the stock Demo has none. `samples/demo-inbox.json` is the as-built capture
+and SPEC 4.4 has the rules.
+
 ## 3. Deviations from the SPEC, with reasons
 
 1. **The release popover body is a lazy module** (`components/ReleaseDetails.tsx`), not `UpstreamSourceNoticeSection`
