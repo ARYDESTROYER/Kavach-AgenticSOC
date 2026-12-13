@@ -22,6 +22,7 @@ from tests.explore_support import (
     Recording,
     StatusError,
     doc,
+    iso,
     native_target,
     page_all,
     ring_event,
@@ -190,12 +191,35 @@ async def test_rule_kind_names_where_the_rule_came_from() -> None:
 
     alerts = await go("@role:alerts")
     assert alerts and all(row["rule_kind"] == "name" for row in alerts)
+    # The module behind a rule name is not a rule identity (review DEMO-8).
+    assert all("rule_id" not in row for row in alerts)
     events = await go("@role:events AND NOT rule.name:*")
     assert events and all(row.get("rule_kind") in (None, "module") for row in events)
     assert any(row.get("rule_kind") == "module" for row in events)
     ring = await run([ring_target("p", [ring_event("e1", BASE_MS)])], frm=FRM, to=TO, call=lambda req: lx.search(
         req, sort="desc", size=5, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1}, signing_key=b"k"))
     assert all(row.get("rule_kind") != "module" for row in ring["rows"])
+
+
+async def test_a_row_showing_a_rule_name_carries_the_rule_identity() -> None:
+    """Round 19 review DEMO-8: a row shows the event's own rule name, and ``rule_id``
+    carries the identity cases and the rule sheet count by, so its rule link opens the
+    rule the case was opened for."""
+    from app.models import RawEvent
+
+    named = RawEvent(id="n1", index="ring", source={"@timestamp": iso(BASE_MS)}, timestamp_millis=BASE_MS,
+                     rule="LP-ES-RISK-1001", rule_name="Phishing then account takeover")
+    same = RawEvent(id="n2", index="ring", source={"@timestamp": iso(BASE_MS + 1)}, timestamp_millis=BASE_MS + 1,
+                    rule="Brute force", rule_name="Brute force")
+    plain = RawEvent(id="n3", index="ring", source={"@timestamp": iso(BASE_MS + 2)}, timestamp_millis=BASE_MS + 2,
+                     rule="LP-ES-AUTH-2001")
+    result = await run([ring_target("p", [named, same, plain])], frm=FRM, to=TO, call=lambda req: lx.search(
+        req, sort="asc", size=5, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1}, signing_key=b"k"))
+    rows = {row["id"]: row for row in result["rows"]}
+    assert (rows["n1"]["rule"], rows["n1"]["rule_kind"], rows["n1"]["rule_id"]) == (
+        "Phishing then account takeover", "name", "LP-ES-RISK-1001")
+    assert rows["n2"]["rule"] == "Brute force" and "rule_id" not in rows["n2"]
+    assert (rows["n3"]["rule"], rows["n3"]["rule_kind"]) == ("LP-ES-AUTH-2001", "field") and "rule_id" not in rows["n3"]
 
 
 async def test_matched_as_only_with_one_entity_term() -> None:

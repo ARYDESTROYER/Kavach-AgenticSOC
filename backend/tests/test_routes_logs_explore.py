@@ -374,6 +374,10 @@ def test_demo_search_in_logs_on_a_push_source_case_finds_its_own_events(client) 
             assert splunk["skipped"] is False and splunk["skipped_reason"] is None
             found = {row["id"] for row in body["rows"] if row["source_id"] == "demo-splunk"}
             assert ids <= found, (case.case_number, sorted(ids - found))
+            # Review DEMO-8: each row's rule link opens the rule the case counts by.
+            for row in body["rows"]:
+                if row["id"] in ids and row.get("rule"):
+                    assert row.get("rule_id", row["rule"]) in case.rule_ids, (case.case_number, row)
             checked += 1
         assert checked >= 1
     finally:

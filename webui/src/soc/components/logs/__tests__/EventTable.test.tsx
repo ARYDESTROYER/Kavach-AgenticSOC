@@ -237,6 +237,26 @@ describe('EventTable: review fixes (EVT review)', () => {
     expect(rows[2]).toHaveTextContent('endpoint');
   });
 
+  it('shows a rule name and opens the rule the case counts by (review DEMO-8)', () => {
+    render(
+      <TooltipProvider>
+        <EventTable
+          rows={[
+            row('a', { rule: 'Phishing then account takeover', rule_kind: 'name', rule_id: 'LP-ES-RISK-1001', role: 'alerts' }),
+            row('b', { rule: 'Port scan', rule_kind: 'name', role: 'alerts' }),
+          ]}
+          caption="Events"
+        />
+      </TooltipProvider>,
+    );
+    const named = screen.getByRole('button', { name: 'Open rule LP-ES-RISK-1001' });
+    expect(named).toHaveTextContent('Phishing then account takeover');
+    expect(named).toHaveAttribute('title', 'Phishing then account takeover (LP-ES-RISK-1001)');
+    const plain = screen.getByRole('button', { name: 'Open rule Port scan' });
+    expect(plain).toHaveTextContent('Port scan');
+    expect(plain).toHaveAttribute('title', 'Port scan');
+  });
+
   it('gives Level room for "Critical" and the bell, and one bell when Role shows (R11, RC-12)', () => {
     expect(eventColumn('level').width).toBe(112);
     expect(eventTableMinWidth(['time', 'source', 'role', 'level', 'rule', 'message'])).toBe(104 + 132 + 72 + 96 + 152 + 220);

@@ -122,6 +122,22 @@ export function shownRule(row: LogExploreRow): string {
   return row.rule;
 }
 
+/**
+ * The rule a row's link opens: the identity cases and the rule sheet count by when the row
+ * shows the event's own rule name (`rule_id`, review DEMO-8), else the shown rule.
+ */
+export function linkedRule(row: LogExploreRow): string {
+  const shown = shownRule(row);
+  return shown && row.rule_id ? row.rule_id : shown;
+}
+
+/** The rule link's tooltip: the shown rule, and the identity when the link opens another value. */
+export function ruleTitle(row: LogExploreRow): string {
+  const shown = shownRule(row);
+  const linked = linkedRule(row);
+  return linked !== shown ? `${shown} (${linked})` : shown;
+}
+
 /** "From the Detections feed." or the no-feeds sentence. */
 export function roleTooltip(row: LogExploreRow): string {
   if (!row.feed_id) return 'This source has no feeds, so its records read as events.';
@@ -197,13 +213,15 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     cell: (row, ctx) =>
       shownRule(row) ? (
         <RuleLink
-          rule={shownRule(row)}
+          rule={linkedRule(row)}
           window={ctx.ruleWindow}
           sourceId={row.source_id}
           origin={ctx.ruleOrigin}
-          title={shownRule(row)}
+          title={ruleTitle(row)}
           className="block max-w-full truncate text-left"
-        />
+        >
+          {linkedRule(row) !== shownRule(row) ? shownRule(row) : undefined}
+        </RuleLink>
       ) : null,
   },
   host: {
