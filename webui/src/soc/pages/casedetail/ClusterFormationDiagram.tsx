@@ -252,7 +252,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
                   {ref}
                 </Badge>
               ))}
-              {inputCount > 3 ? <Badge variant="outline">+{fmtNumber(inputCount - 3)}</Badge> : null}
+              {inputCount > Math.min(3, inputs.length) ? <Badge variant="outline">+{fmtNumber(inputCount - Math.min(3, inputs.length))}</Badge> : null}
             </div>
           ) : null}
           {partlyListed !== null ? (

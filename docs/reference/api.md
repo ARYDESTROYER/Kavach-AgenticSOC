@@ -1085,7 +1085,10 @@ A cluster from a feed declared as Events goes to an investigation only when a si
   `routing.events_share_reached` (once per UTC day).
 - Open Event activity is left out of the Active Risk Index, which states
   `event_activity_excluded` when it left any out, of the posture's `open_now`, and of the
-  open figures the Console draws; `GET /api/metrics` carries `event_activity_open` (the open
+  open figures the Console draws except the **Top detection rules** table's **Open now** and the
+  rule sheet's **Still open** (see the
+  [known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity));
+  `GET /api/metrics` carries `event_activity_open` (the open
   Event activity counted now, `null` when not counted; it is in `by_status`), and the noise
   reduction's `event_lane.event_activity_open` is the same count now. MTTA, dwell, MTTR and
   the response trend start when a case left Event activity, and a close made while it was

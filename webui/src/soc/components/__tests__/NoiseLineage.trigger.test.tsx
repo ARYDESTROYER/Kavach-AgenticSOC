@@ -113,6 +113,30 @@ describe('NoiseLineageView: the inputs a case counts and the ones it lists (left
     );
   });
 
+  it('formats the threshold, the window and the observed count with thousands separators', () => {
+    const data = lineage(LEAD);
+    data.rows[0].clustering = {
+      ...data.rows[0].clustering,
+      input_count: 1_520,
+      correlation: { ...data.rows[0].clustering.correlation, mode: 'threshold', threshold: 1_500, observed_count: 1_520, window_seconds: 86_400 },
+    };
+    render(<NoiseLineageView data={data} loading={false} error={null} onRetry={vi.fn()} />);
+    const row = screen.getByTestId('noise-lineage-row');
+    expect(row).toHaveTextContent('threshold 1,500');
+    expect(row).toHaveTextContent('1,440 min window');
+    expect(row).not.toHaveTextContent('threshold 1500');
+    expect(row).not.toHaveTextContent('1440 min window');
+  });
+
+  it('counts the rest from the references it shows when the case lists fewer than three', () => {
+    const data = lineage(LEAD);
+    data.rows[0].clustering = { ...data.rows[0].clustering, input_count: 5, input_listed: 2, input_refs: ['alert-a', 'alert-b'] };
+    render(<NoiseLineageView data={data} loading={false} error={null} onRetry={vi.fn()} />);
+    const row = screen.getByTestId('noise-lineage-row');
+    expect(row).toHaveTextContent('+3');
+    expect(row).not.toHaveTextContent('+2');
+  });
+
   it('keeps the old title when an older server does not say how many the case lists', () => {
     const data = lineage(LEAD);
     // The fixture's clustering has no input_listed, as an older server sends it.

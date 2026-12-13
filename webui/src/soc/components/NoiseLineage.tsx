@@ -35,8 +35,8 @@ export interface NoiseLineageProps {
 
 function secondsLabel(seconds: number): string {
   if (seconds <= 0) return 'Window not persisted';
-  if (seconds % 60 === 0) return `${seconds / 60} min window`;
-  return `${seconds} sec window`;
+  if (seconds % 60 === 0) return `${fmtNumber(seconds / 60)} min window`;
+  return `${fmtNumber(seconds)} sec window`;
 }
 
 function FlowNode({
@@ -184,7 +184,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
                     {ref}
                   </Badge>
                 ))}
-                {inputCount > 3 ? <Badge variant="outline">+{fmtNumber(inputCount - 3)}</Badge> : null}
+                {inputCount > Math.min(3, refs.length) ? <Badge variant="outline">+{fmtNumber(inputCount - Math.min(3, refs.length))}</Badge> : null}
               </div>
             ) : null}
             {partlyListed !== null ? (
@@ -210,7 +210,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
               {correlation.window_seconds ? (
                 <Badge variant="outline">{secondsLabel(correlation.window_seconds)}</Badge>
               ) : null}
-              {threshold ? <Badge variant="outline">threshold {threshold}</Badge> : null}
+              {threshold ? <Badge variant="outline">threshold {fmtNumber(threshold)}</Badge> : null}
             </div>
           </FlowNode>
 
@@ -267,7 +267,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
             </div>
             <dl className="space-y-1">
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Mode</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.mode || 'Unavailable')}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{observed || inputCount} / {threshold || '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{fmtNumber(observed || inputCount)} / {threshold ? fmtNumber(threshold) : '—'}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Window</dt><dd className="font-mono text-foreground">{secondsLabel(Number(correlation.window_seconds || 0))}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Group by</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.group_by || 'Unavailable')}</dd></div>
               {correlation.matched_rule ? <div className="pt-1"><dt className="text-muted-foreground">Matched rule</dt><dd className="mt-1 break-words font-mono text-foreground">{correlation.matched_rule}</dd></div> : null}

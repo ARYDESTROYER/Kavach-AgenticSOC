@@ -181,9 +181,9 @@ ACTIVE_GROUP_ACTIVITY_NOTE = (
 )
 #: Grouped by ``status_group`` without the open filter, the active row is every open case.
 ACTIVE_ROW_NOTE = (
-    "the status_group active row counts every open case, open Event activity included; Open now "
-    "(open_now) leaves open Event activity out, as the Case Manager Active scope does, so the two "
-    "can differ"
+    "the status_group Open row (status_group active) counts every open case, open Event activity "
+    "included; Open now (open_now) leaves open Event activity out, as the Case Manager Active scope "
+    "does, so the two can differ"
 )
 OPEN_NOW_BUCKET_NOTE = "in a bucketed row, open_now is the cases opened in that period that are still open"
 #: A chart draws at most this many points (SPEC P0-5): a finer bucket is coarsened.

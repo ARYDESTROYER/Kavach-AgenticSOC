@@ -512,8 +512,8 @@ History is reconstructed from `git log`.
   left out), the SLA and aging figures, the attention queue, chat's home-card SLA counts,
   and chat's `case_stats` open filter and `open_now` leave open Event activity out; a case
   that leaves Event activity counts again. A source page's Cases panel reports open Event
-  activity on its own line. Chat's open case list, the **Top detection rules** table's
-  **Open now** and the rule sheet's **Still open** still count it (see the known
+  activity on its own line. Chat's open case list and its open-and-closed split, the **Top
+  detection rules** table's **Open now** and the rule sheet's **Still open** still count it (see the known
   limitations).
 
 - **The Sources editor dialog is retired** (Round 19, SRC). Adding a source is the stepped

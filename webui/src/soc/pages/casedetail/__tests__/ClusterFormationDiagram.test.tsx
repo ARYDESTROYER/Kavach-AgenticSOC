@@ -171,6 +171,13 @@ describe('ClusterFormationDiagram', () => {
     expect(screen.queryByText('1234')).toBeNull();
   });
 
+  it('counts the rest from the references it shows when the case lists fewer than three', () => {
+    render(<ClusterFormationDiagram data={{ ...data, input_count: 5, input_listed: 2, input_refs: ['h-1', 'h-2'] }} />);
+    const section = screen.getByRole('region', { name: 'How this case was clustered' });
+    expect(within(section).getByText('+3')).toBeInTheDocument();
+    expect(within(section).queryByText('+2')).toBeNull();
+  });
+
   it('keeps the visible flow free of dashes used as punctuation', () => {
     const { container } = render(<ClusterFormationDiagram data={data} />);
     expect(container.textContent ?? '').not.toMatch(/[\u2013\u2014]/);
