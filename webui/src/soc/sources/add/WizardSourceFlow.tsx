@@ -1,0 +1,78 @@
+/**
+ * Round 19 SRC (sources SPEC 5.4 "Wizard", F7): the setup wizard's Data sources step embeds
+ * the same stepped flow as the Sources page, with the props the retired SourceEditor took
+ * (`connectors`, `existing`, `defaultPrimary`, `onSaved`, `onCancel`), so the wizard changes
+ * only its lazy import. "Edit" opens Connect with the saved values (a secret reads "Saved"
+ * or "Enter again (lost at restart)"); the wizard's "Skip for now" stays the wizard's.
+ */
+
+import type { ConnectorManifest, SourceInstance } from '@/lib/types';
+import { useDemoGuard } from '@/soc/demo';
+import { primaryConfirmed, PRIMARY_PULL_ONLY } from '@/soc/pages/sources-primary';
+import { Button } from '@/ui/button';
+
+import { AddSourceSteps } from './AddSourceSteps';
+
+/** What to tell the person after a save: only what the server's answer confirmed. */
+export interface SourceSaveNotice {
+  tone: 'success' | 'warning';
+  text: string;
+}
+
+/** A real source added while Demo mode is on: saved, but listed only after Demo ends. */
+export const SOURCE_SAVED_IN_DEMO = 'Saved. Real sources appear here after Demo mode is turned off.';
+
+/** The notice for a save, read from the save's returned list (the server is the authority). */
+export function sourceSaveNotice(
+  response: { sources?: SourceInstance[] } | null | undefined,
+  sourceId: string,
+  { primaryRequested, demo, savedOff }: { primaryRequested: boolean; demo: boolean; savedOff?: boolean },
+): SourceSaveNotice {
+  if (!response?.sources?.some((s) => s.id === sourceId)) {
+    return { tone: 'warning', text: 'The server did not confirm the save. Refresh to check.' };
+  }
+  if (demo) return { tone: 'success', text: SOURCE_SAVED_IN_DEMO };
+  if (savedOff) return { tone: 'success', text: 'Source saved turned off. Test it again when the cluster is reachable.' };
+  if (!primaryRequested) return { tone: 'success', text: 'Source saved' };
+  return primaryConfirmed(response, sourceId)
+    ? { tone: 'success', text: 'Source saved. It is the primary source.' }
+    : { tone: 'warning', text: `Source saved. ${PRIMARY_PULL_ONLY}` };
+}
+
+export interface SourceEditorProps {
+  connectors: ConnectorManifest[];
+  existing?: SourceInstance;
+  defaultPrimary?: boolean;
+  onSaved: (notice: SourceSaveNotice) => void;
+  onCancel?: () => void;
+  /** Whether the flow holds unsaved input (the wizard keeps its own leave guard). */
+  onDirtyChange?: (dirty: boolean) => void;
+}
+
+export function WizardSourceFlow({ connectors, existing, defaultPrimary, onSaved, onCancel, onDirtyChange }: SourceEditorProps) {
+  const demo = useDemoGuard().active;
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-card" data-testid="wizard-source-flow">
+      <AddSourceSteps
+        connectors={connectors}
+        existingIds={[]}
+        existing={existing ?? null}
+        defaultPrimary={defaultPrimary}
+        headingLevel={3}
+        onDirtyChange={onDirtyChange}
+        onSaved={(id, response, savedOff) =>
+          onSaved(sourceSaveNotice(response, id, { primaryRequested: Boolean(defaultPrimary || existing?.is_primary), demo, savedOff }))
+        }
+      />
+      {onCancel ? (
+        <div className="border-t border-border px-4 py-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default WizardSourceFlow;

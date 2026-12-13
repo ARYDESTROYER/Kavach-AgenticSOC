@@ -1,215 +1,124 @@
 /**
- * ConnectorPicker — choose a connector from the catalog, grouped by category
- * (SIEM / EDR-XDR / transports / queues / object-store / file). Used by the new
- * SourceEditor's "Add source" flow.
- *
- * All connector text (display_name / description / source_type / ingest modes) is
- * fixed catalog copy from the backend manifest, but we still render it as plain
- * text — never as markup.
+ * ConnectorPicker (Round 19 SRC, sources SPEC 5.4 step 1): "Choose a connector". A search box and the
+ * connectors in groups (SIEM and log stores, EDR and XDR, Network transports, Message
+ * queues, Object stores, Files), each card with its source mark, its full name (two lines
+ * at most), how it ingests and one line of description. Arrow keys move between cards and
+ * Enter chooses. Catalogue text is plain text.
  */
 import * as React from 'react';
-import {
-  Search,
-  CheckCircle2,
-  Database,
-  ShieldAlert,
-  Network,
-  Workflow,
-  HardDrive,
-  FileText,
-  Package,
-  type LucideIcon,
-} from 'lucide-react';
-import type { ConnectorManifest, ConnectorCategory } from '@/lib/types';
+import { Search } from 'lucide-react';
+
+import type { ConnectorManifest } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { SourceMark } from '@/design-system/source-mark';
-
-import { Card } from '@/ui/card';
 import { Input } from '@/ui/input';
-import { Badge } from '@/ui/badge';
-import { EmptyState } from '@/soc/components/EmptyState';
-import { HelpTip } from '@/soc/components/HelpTip';
 
-/** Stable category display order. */
-const CATEGORY_ORDER = ['siem', 'edr_xdr', 'transport', 'queue', 'object_store', 'file'];
+const GROUPS: { id: string; label: string }[] = [
+  { id: 'siem', label: 'SIEM and log stores' },
+  { id: 'edr_xdr', label: 'EDR and XDR' },
+  { id: 'transport', label: 'Network transports' },
+  { id: 'queue', label: 'Message queues' },
+  { id: 'object_store', label: 'Object stores' },
+  { id: 'file', label: 'Files' },
+];
 
-interface CategoryMeta {
-  label: string;
-  /** Category fallback used by older list/table surfaces. */
-  icon: LucideIcon;
-  /** Token text-color class inherited by the custom source mark. */
-  tone: string;
-}
-
-const CATEGORY_META: Record<string, CategoryMeta> = {
-  siem: { label: 'SIEM / Log stores', icon: Database, tone: 'text-primary' },
-  edr_xdr: { label: 'EDR / XDR', icon: ShieldAlert, tone: 'text-critical-text' },
-  transport: { label: 'Transports / Receivers', icon: Network, tone: 'text-info-text' },
-  queue: { label: 'Queues / Brokers', icon: Workflow, tone: 'text-warning-text' },
-  object_store: { label: 'Object stores', icon: HardDrive, tone: 'text-success-text' },
-  file: { label: 'Files', icon: FileText, tone: 'text-muted-foreground' },
+const INGEST_WORD: Record<string, string> = {
+  pull: 'Pull',
+  push_http: 'HTTP push',
+  push_syslog: 'Syslog listener',
+  push_socket: 'Socket listener',
+  queue: 'Queue consumer',
+  object_store: 'Object store',
+  stream: 'Stream',
 };
 
-export function categoryMeta(category?: ConnectorCategory): CategoryMeta {
-  return (
-    CATEGORY_META[String(category || '')] || {
-      label: category ? String(category) : 'Other',
-      icon: Package,
-      tone: 'text-muted-foreground',
-    }
-  );
+export function ingestWord(manifest: ConnectorManifest): string {
+  const first = (manifest.ingest_modes ?? [])[0];
+  return INGEST_WORD[String(first)] ?? 'Receiver';
 }
 
 export interface ConnectorPickerProps {
   connectors: ConnectorManifest[];
-  selected?: string;
   onSelect: (manifest: ConnectorManifest) => void;
 }
 
-export const ConnectorPicker: React.FC<ConnectorPickerProps> = ({
-  connectors,
-  selected,
-  onSelect,
-}) => {
+export function ConnectorPicker({ connectors, onSelect }: ConnectorPickerProps) {
   const [query, setQuery] = React.useState('');
+  const refs = React.useRef<HTMLButtonElement[]>([]);
+  const q = query.trim().toLowerCase();
+  const filtered = connectors.filter((c) => !q || `${c.display_name} ${c.source_type} ${c.description ?? ''}`.toLowerCase().includes(q));
+  const grouped = GROUPS.map((g) => ({
+    ...g,
+    items: filtered.filter((c) => String(c.category) === g.id).sort((a, b) => a.display_name.localeCompare(b.display_name)),
+  }));
+  const other = filtered.filter((c) => !GROUPS.some((g) => g.id === String(c.category)));
+  if (other.length) grouped.push({ id: 'other', label: 'Other', items: other });
+  const flat = grouped.flatMap((g) => g.items);
+  refs.current = [];
 
-  const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return connectors;
-    return connectors.filter((c) =>
-      `${c.display_name} ${c.source_type} ${c.description || ''}`.toLowerCase().includes(q),
-    );
-  }, [connectors, query]);
+  const move = (from: number, delta: number) => {
+    const next = Math.max(0, Math.min(flat.length - 1, from + delta));
+    refs.current[next]?.focus();
+  };
 
-  const grouped = React.useMemo(() => {
-    const map = new Map<string, ConnectorManifest[]>();
-    for (const c of filtered) {
-      const cat = String(c.category || 'other');
-      if (!map.has(cat)) map.set(cat, []);
-      map.get(cat)!.push(c);
-    }
-    const cats = Array.from(map.keys()).sort((a, b) => {
-      const ia = CATEGORY_ORDER.indexOf(a);
-      const ib = CATEGORY_ORDER.indexOf(b);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
-    return cats.map((cat) => ({
-      cat,
-      meta: categoryMeta(cat),
-      items: map
-        .get(cat)!
-        .slice()
-        .sort((a, b) => a.display_name.localeCompare(b.display_name)),
-    }));
-  }, [filtered]);
-
+  let i = -1;
   return (
-    <div>
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          className="pl-9 pr-20"
-          placeholder="Search connectors…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search connectors"
-        />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-          {filtered.length} of {connectors.length}
-        </span>
+    <div className="space-y-5">
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input className="pl-9" placeholder="Search connectors" aria-label="Search connectors" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-
-      {grouped.length === 0 ? (
-        <EmptyState
-          icon={Search}
-          compact
-          title="No matching connectors"
-          description="No connector matches your search. Try a different term or clear the search."
-          className="mt-4"
-        />
-      ) : null}
-
-      <div className="mt-6 space-y-7">
-        {grouped.map(({ cat, meta, items }) => (
-          <div key={cat}>
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {meta.label}
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((c) => {
-                const isSel = selected === c.source_type;
+      {flat.length === 0 ? <p className="text-sm text-muted-foreground">No connector matches. Try another word.</p> : null}
+      {grouped
+        .filter((g) => g.items.length)
+        .map((g) => (
+          <section key={g.id} aria-labelledby={`chooser-${g.id}`} className="space-y-2">
+            <h3 id={`chooser-${g.id}`} className="text-sm font-medium text-muted-foreground">
+              {g.label}
+            </h3>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {g.items.map((c) => {
+                i += 1;
+                const at = i;
                 return (
-                  <Card
-                    key={c.source_type}
-                    className={cn(
-                      'relative p-4 shadow-none transition-colors',
-                      'hover:border-primary/60 hover:bg-accent/40',
-                      'focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background',
-                      isSel && 'border-primary ring-1 ring-primary',
-                    )}
-                  >
-                    {/* The whole-card selection target is a REAL button stretched over the
-                        card, so no interactive control is nested inside another (WCAG 4.1.2).
-                        The (?) help sits ABOVE it as a SIBLING (z-10), never inside it. */}
+                  <li key={c.source_type}>
                     <button
                       type="button"
-                      aria-pressed={isSel}
-                      aria-label={`Select ${c.display_name}`}
+                      ref={(el) => {
+                        if (el) refs.current[at] = el;
+                      }}
                       onClick={() => onSelect(c)}
-                      className="absolute inset-0 z-0 cursor-pointer rounded-lg outline-none"
-                    />
-                    <span className="absolute right-4 top-4 z-10 flex items-center gap-1.5">
-                      {c.setup_help ? (
-                        <HelpTip label={`How to add ${c.display_name}`} text={c.setup_help} />
-                      ) : null}
-                      {isSel ? (
-                        <CheckCircle2 className="h-5 w-5 text-primary" aria-hidden />
-                      ) : null}
-                    </span>
-                    <div className="flex items-start">
-                      <span
-                        className={cn(
-                          'inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface',
-                          meta.tone,
-                        )}
-                      >
-                        <SourceMark
-                          sourceType={c.source_type}
-                          decorative
-                          className="size-[1.35rem]"
-                        />
-                      </span>
-                    </div>
-                    <div
-                      className="mt-3.5 truncate text-sm font-semibold text-foreground"
-                      title={c.display_name}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          move(at, 1);
+                        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          move(at, -1);
+                        }
+                      }}
+                      className={cn(
+                        'flex h-full w-full items-start gap-3 rounded-lg border border-border bg-card p-3 text-left transition-colors',
+                        'hover:border-primary/60 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      )}
                     >
-                      {c.display_name}
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                      {c.description || c.source_type}
-                    </p>
-                    {(c.ingest_modes || []).length ? (
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {(c.ingest_modes || []).slice(0, 3).map((m) => (
-                          <Badge key={m} variant="outline" className="text-[0.7rem]">
-                            {m}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : null}
-                  </Card>
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
+                        <SourceMark sourceType={c.source_type} decorative className="size-5" />
+                      </span>
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="line-clamp-2 block text-sm font-semibold text-foreground">{c.display_name}</span>
+                        <span className="block text-xs text-muted-foreground">{ingestWord(c)}</span>
+                        <span className="line-clamp-1 block text-xs text-muted-foreground">{c.description || c.source_type}</span>
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
-          </div>
+            </ul>
+          </section>
         ))}
-      </div>
     </div>
   );
-};
+}
 
 export default ConnectorPicker;
