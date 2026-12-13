@@ -114,11 +114,6 @@
     },
     {
       "rule": "direct-date-format",
-      "file": "soc/pages/TeamActivity.tsx",
-      "max": 1
-    },
-    {
-      "rule": "direct-date-format",
       "file": "soc/pages/analytics-shared.tsx",
       "max": 1
     },
@@ -130,7 +125,7 @@
     {
       "rule": "direct-date-format",
       "file": "soc/pages/team/team-format.ts",
-      "max": 4
+      "max": 2
     },
     {
       "rule": "direct-date-format",

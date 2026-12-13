@@ -15,16 +15,19 @@ import * as React from 'react';
 import { ScrollText } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { fmtNumber, formatTimestamp } from '@/lib/format';
+import { fmtNumber } from '@/lib/format';
 import { getTeamPersonEvents, teamErrorMessage } from '@/lib/api-team';
 import type { PersonActivity, TeamEvent, TeamKind } from '@/lib/types-team';
 import { Button } from '@/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/ui/sheet';
+import { SheetDescription, SheetTitle } from '@/ui/sheet';
+import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 import { LoadingState } from '@/design-system';
+import { useTimeFormat } from '@/soc/appearance';
 import { ExplainTrigger } from '@/design-system/explain';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
+import { useRowPad } from '@/soc/hooks/useRowPad';
 import { pageHash } from '@/soc/router';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 
@@ -69,7 +72,8 @@ const FIRST_CELL = 'pl-0';
 const LAST_CELL = 'pr-0';
 /**
  * The sheet keeps the `xl` width (56rem) with no narrower override, so the per-day
- * table's nine columns fit whole at 1440px.
+ * table's nine columns fit whole at 1440px. Round 19 (UIX 5.6): an inspector (a record
+ * reader beside the people table, non-modal from 1280px).
  */
 const PERSON_SHEET_CLASS = 'gap-0 overflow-y-auto p-0';
 const SECTION = 'space-y-2 border-t border-border pt-4';
@@ -218,12 +222,14 @@ export function PersonSheet({
   // The server counts days in the operator zone (SPEC D3.7); event times are shown in the
   // same zone, so an event and its day agree. Both are named on the sheet.
   const timesZone = eventClock(timezone).zone;
+  const rowPad = useRowPad();
+  // An event's time in the viewer's zone, for the hover (the list reads the operator zone).
+  const t = useTimeFormat();
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        size="xl"
+    <SideSheet kind="inspector" open={open} onOpenChange={onOpenChange}>
+      <SideSheetContent
+        width="xl"
         className={PERSON_SHEET_CLASS}
         data-testid="team-person-sheet"
         onOpenAutoFocus={(event) => {
@@ -339,11 +345,11 @@ export function PersonSheet({
                   <TableBody>
                     {[...person.daily].reverse().map((day) => (
                       <TableRow key={day.date}>
-                        <TableCell className={cn('whitespace-nowrap', FIRST_CELL)}>{dayLabel(day.date, now)}</TableCell>
+                        <TableCell className={cn('whitespace-nowrap', FIRST_CELL, rowPad)}>{dayLabel(day.date, now)}</TableCell>
                         {DAY_COLUMNS.map(([id, , kinds], index) => (
                           <TableCell
                             key={id}
-                            className={cn('text-right tabular-nums', index === DAY_COLUMNS.length - 1 && LAST_CELL)}
+                            className={cn('text-right tabular-nums', index === DAY_COLUMNS.length - 1 && LAST_CELL, rowPad)}
                           >
                             {fmtNumber(kinds.reduce((sum, k) => sum + (day.counts[k] ?? 0), 0))}
                           </TableCell>
@@ -378,7 +384,7 @@ export function PersonSheet({
                     <ol className="divide-y divide-border" aria-label={`Events of ${personName(person)}`}>
                       {events.events.map((event, index) => (
                         <li key={`${event.ts}-${index}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">
-                          <span className="w-28 shrink-0 whitespace-nowrap tabular-nums text-muted-foreground" title={formatTimestamp(event.ts)}>
+                          <span className="w-28 shrink-0 whitespace-nowrap tabular-nums text-muted-foreground" title={t.dayTime(event.ts)}>
                             {eventTimeLabel(event.ts, timezone)}
                           </span>
                           <span className="font-medium text-foreground">{event.label}</span>
@@ -412,7 +418,7 @@ export function PersonSheet({
             ) : null}
           </div>
         ) : null}
-      </SheetContent>
-    </Sheet>
+      </SideSheetContent>
+    </SideSheet>
   );
 }
