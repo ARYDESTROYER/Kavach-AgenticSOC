@@ -1220,6 +1220,13 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "events_share": {
+            "default": 0.6,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Events Share",
+            "type": "number"
+          },
           "monthly_usd": {
             "anyOf": [
               {
@@ -1721,6 +1728,11 @@
             "title": "Knowledge Used",
             "type": "array"
           },
+          "member_count": {
+            "default": 0,
+            "title": "Member Count",
+            "type": "integer"
+          },
           "member_event_ids": {
             "items": {
               "type": "string"
@@ -1734,6 +1746,18 @@
             },
             "title": "Member Event Keys",
             "type": "array"
+          },
+          "member_event_millis": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Member Event Millis",
+            "type": "array"
+          },
+          "member_floor_millis": {
+            "default": 0,
+            "title": "Member Floor Millis",
+            "type": "integer"
           },
           "mitre": {
             "items": {
@@ -1759,6 +1783,22 @@
               }
             ],
             "title": "Objection Window Expires At"
+          },
+          "origin_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alert",
+                  "event",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Role"
           },
           "origin_surface": {
             "anyOf": [
@@ -1840,6 +1880,16 @@
             "default": 0.0,
             "title": "Risk Score",
             "type": "number"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseRouting"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rule_ids": {
             "items": {
@@ -2291,6 +2341,11 @@
           "limit": {
             "default": 50,
             "title": "Limit",
+            "type": "integer"
+          },
+          "member_total": {
+            "default": 0,
+            "title": "Member Total",
             "type": "integer"
           },
           "next_cursor": {
@@ -2775,6 +2830,63 @@
           "can_record"
         ],
         "title": "CaseReviewState",
+        "type": "object"
+      },
+      "CaseRouting": {
+        "description": "Round 19 (EVR, C08): the events routing decision as recorded when it was made.\n\nWritten by the ingest gate and the candidate registration (``engine/events_routing.routing_record``),\nread by the forwarding route (\"At the time\") and the deferred drain (``rank``). Numbers and fixed\nwords only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six\n``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)\nso a dynamic mapping is float from the first document.",
+        "properties": {
+          "decided_at_ms": {
+            "default": 0,
+            "title": "Decided At Ms",
+            "type": "integer"
+          },
+          "fired": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fired",
+            "type": "array"
+          },
+          "forwarded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forwarded By"
+          },
+          "gate": {
+            "default": "",
+            "title": "Gate",
+            "type": "string"
+          },
+          "mode": {
+            "default": "",
+            "title": "Mode",
+            "type": "string"
+          },
+          "rank": {
+            "default": 0,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "role_declared": {
+            "default": true,
+            "title": "Role Declared",
+            "type": "boolean"
+          },
+          "signals": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "title": "CaseRouting",
         "type": "object"
       },
       "CaseRunbooks": {
@@ -23632,6 +23744,38 @@
               ],
               "title": "Review"
             }
+          },
+          {
+            "in": "query",
+            "name": "activity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Activity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "compact",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Compact"
+            }
           }
         ],
         "responses": {
@@ -23979,6 +24123,94 @@
           }
         },
         "summary": "Case Comment"
+      }
+    },
+    "/api/cases/{case_id}/event-activity/allowlist": {
+      "post": {
+        "description": "Put the case's single rule on the auto-forward allowlist (module doc). Idempotent.",
+        "operationId": "allowlist_event_activity_rule_api_cases__case_id__event_activity_allowlist_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Allowlist Event Activity Rule Api Cases  Case Id  Event Activity Allowlist Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allowlist Event Activity Rule",
+        "tags": [
+          "events-routing"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/event-activity/suppression": {
+      "post": {
+        "description": "Draft a pending suppression proposal from an Event activity case (module doc).",
+        "operationId": "draft_event_activity_suppression_api_cases__case_id__event_activity_suppression_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Draft Event Activity Suppression Api Cases  Case Id  Event Activity Suppression Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Event Activity Suppression",
+        "tags": [
+          "events-routing"
+        ]
       }
     },
     "/api/cases/{case_id}/events": {
@@ -28135,6 +28367,29 @@
           }
         },
         "summary": "Realtime Events"
+      }
+    },
+    "/api/events-routing": {
+      "get": {
+        "description": "The routing summary the Settings group, the Event activity intro and the Sources\npage read. Never a 500 for the count: a store failure reads ``null``.",
+        "operationId": "get_events_routing_api_events_routing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Events Routing Api Events Routing Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Events Routing",
+        "tags": [
+          "events-routing"
+        ]
       }
     },
     "/api/feedback/stats": {

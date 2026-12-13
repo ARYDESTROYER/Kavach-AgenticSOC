@@ -1332,6 +1332,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/event-activity/allowlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allowlist Event Activity Rule
+         * @description Put the case's single rule on the auto-forward allowlist (module doc). Idempotent.
+         */
+        post: operations["allowlist_event_activity_rule_api_cases__case_id__event_activity_allowlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/event-activity/suppression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Event Activity Suppression
+         * @description Draft a pending suppression proposal from an Event activity case (module doc).
+         */
+        post: operations["draft_event_activity_suppression_api_cases__case_id__event_activity_suppression_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/events": {
         parameters: {
             query?: never;
@@ -3216,6 +3256,27 @@ export interface paths {
          *     bus generator's ``finally`` (it unregisters the subscriber).
          */
         get: operations["realtime_events_api_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events-routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Events Routing
+         * @description The routing summary the Settings group, the Event activity intro and the Sources
+         *     page read. Never a 500 for the count: a store failure reads ``null``.
+         */
+        get: operations["get_events_routing_api_events_routing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8447,6 +8508,11 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /**
+             * Events Share
+             * @default 0.6
+             */
+            events_share: number;
             /** Monthly Usd */
             monthly_usd?: number | null;
             /**
@@ -8640,16 +8706,30 @@ export interface components {
             impact_band?: string | null;
             /** Knowledge Used */
             knowledge_used?: Record<string, never>[];
+            /**
+             * Member Count
+             * @default 0
+             */
+            member_count: number;
             /** Member Event Ids */
             member_event_ids?: string[];
             /** Member Event Keys */
             member_event_keys?: string[];
+            /** Member Event Millis */
+            member_event_millis?: number[];
+            /**
+             * Member Floor Millis
+             * @default 0
+             */
+            member_floor_millis: number;
             /** Mitre */
             mitre?: string[];
             /** Notifications Sent */
             notifications_sent?: Record<string, never>[];
             /** Objection Window Expires At */
             objection_window_expires_at?: string | null;
+            /** Origin Role */
+            origin_role?: ("alert" | "event" | "mixed") | null;
             origin_surface?: components["schemas"]["SourceSurface"] | null;
             /**
              * Playbook Id
@@ -8690,6 +8770,7 @@ export interface components {
              * @default 0
              */
             risk_score: number;
+            routing?: components["schemas"]["CaseRouting"] | null;
             /** Rule Ids */
             rule_ids?: string[];
             /** Runbook Id */
@@ -8911,6 +8992,11 @@ export interface components {
              * @default 50
              */
             limit: number;
+            /**
+             * Member Total
+             * @default 0
+             */
+            member_total: number;
             /** Next Cursor */
             next_cursor?: string | null;
             /** Reason */
@@ -9131,6 +9217,49 @@ export interface components {
              * @enum {string}
              */
             state: "none" | "pending" | "completed" | "expired";
+        };
+        /**
+         * CaseRouting
+         * @description Round 19 (EVR, C08): the events routing decision as recorded when it was made.
+         *
+         *     Written by the ingest gate and the candidate registration (``engine/events_routing.routing_record``),
+         *     read by the forwarding route ("At the time") and the deferred drain (``rank``). Numbers and fixed
+         *     words only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six
+         *     ``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)
+         *     so a dynamic mapping is float from the first document.
+         */
+        CaseRouting: {
+            /**
+             * Decided At Ms
+             * @default 0
+             */
+            decided_at_ms: number;
+            /** Fired */
+            fired?: string[];
+            /** Forwarded By */
+            forwarded_by?: string | null;
+            /**
+             * Gate
+             * @default
+             */
+            gate: string;
+            /**
+             * Mode
+             * @default
+             */
+            mode: string;
+            /**
+             * Rank
+             * @default 0
+             */
+            rank: number;
+            /**
+             * Role Declared
+             * @default true
+             */
+            role_declared: boolean;
+            /** Signals */
+            signals?: Record<string, never>[];
         };
         /**
          * CaseRunbooks
@@ -19432,6 +19561,8 @@ export interface operations {
                 rule?: string | null;
                 closed_by?: string | null;
                 review?: string | null;
+                activity?: string | null;
+                compact?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -19671,6 +19802,68 @@ export interface operations {
                 "application/json": components["schemas"]["CommentBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allowlist_event_activity_rule_api_cases__case_id__event_activity_allowlist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_event_activity_suppression_api_cases__case_id__event_activity_suppression_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -22467,6 +22660,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_events_routing_api_events_routing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };

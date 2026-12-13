@@ -61,6 +61,52 @@ export interface CaseForwarding {
   routing_total?: number | null;
   risk_floor?: number | null;
   routing_gate_applied?: boolean;
+  /** Round 19 (EVR): the events routing mode applied to this cluster (`volume` for an undeclared role). */
+  routing_mode?: 'signal' | 'volume' | null;
+  /** Round 19 (EVR): whether every member came from a feed that declares its role. */
+  role_declared?: boolean | null;
+  /** Round 19 (EVR): the highest-ranked fired signal, or `null`. */
+  forwarded_by?: string | null;
+  /** Round 19 (EVR): all six signals with today's readings (signal mode); `[]` otherwise. */
+  signals?: CaseForwardingSignal[];
+  origin_role?: 'alert' | 'event' | 'mixed' | null;
+  /** Round 19 (EVR): the events share now; the amounts are `null` without `cost:view`. */
+  events_share?: CaseForwardingShare | null;
+  /** Round 19 (EVR): the decision as recorded when it was made ("At the time"), or `null`. */
+  recorded?: CaseForwardingRecorded | null;
+}
+
+/** Round 19 (EVR): one signal of the forwarding explanation; `sentence` is server text (plain). */
+export interface CaseForwardingSignal {
+  signal: string;
+  state: string;
+  sentence: string;
+  value: number | null;
+  threshold: number | null;
+}
+
+/** Round 19 (EVR): the events share as the forwarding route reports it. */
+export interface CaseForwardingShare {
+  share: number;
+  applies: boolean;
+  reached: boolean;
+  reason: 'off' | 'share_off' | 'no_ceiling' | 'warn_mode' | 'applies';
+  window: 'daily' | 'monthly' | null;
+  limit_usd: number | null;
+  spent_usd: number | null;
+  monthly_limit_usd: number | null;
+}
+
+/** Round 19 (EVR): `Case.routing` as the forwarding route returns it. */
+export interface CaseForwardingRecorded {
+  mode: string;
+  gate: string;
+  forwarded_by: string | null;
+  fired: string[];
+  signals: Array<{ signal: string; state: string; value: number | null; threshold: number | null }>;
+  rank: number;
+  role_declared: boolean;
+  decided_at: string | null;
 }
 
 export function getCaseForwarding(caseId: string, signal?: AbortSignal): Promise<CaseForwarding> {
