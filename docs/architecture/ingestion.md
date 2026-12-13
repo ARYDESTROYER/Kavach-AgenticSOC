@@ -102,7 +102,7 @@ claiming an exactly-once network.
 ## Normalisation and the mapping assistant
 
 A source's Field mapping can inspect a pasted sample and make deterministic field
-suggestions. A production mapping assistant should extend that safely—it should not
+suggestions. A production mapping assistant should extend that safely: it should not
 generate executable parser code or silently rewrite a live source.
 
 ```mermaid

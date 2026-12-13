@@ -8831,7 +8831,7 @@
    "page": "architecture/ingestion.md",
    "anchor": "normalisation-and-the-mapping-assistant",
    "heading": "Normalisation and the mapping assistant",
-   "text": "A source's Field mapping can inspect a pasted sample and make deterministic field\nsuggestions. A production mapping assistant should extend that safely—it should not\ngenerate executable parser code or silently rewrite a live source.\n\n[diagram omitted]",
+   "text": "A source's Field mapping can inspect a pasted sample and make deterministic field\nsuggestions. A production mapping assistant should extend that safely: it should not\ngenerate executable parser code or silently rewrite a live source.\n\n[diagram omitted]",
    "console": []
   },
   {
