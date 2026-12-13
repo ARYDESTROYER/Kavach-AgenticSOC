@@ -187,6 +187,38 @@ def test_demo_held_24_hours_is_the_rolling_window_logs_reads(client, monkeypatch
         client.post("/api/demo/disable")
 
 
+def test_demo_push_24_hours_counts_held_events_when_counters_hold_the_source(client) -> None:
+    """Review DEMO-14: once the Demo stack's counters hold a Demo push source, its Events
+    in 24 hours still counts the events its simulator holds over the rolling 24 hours
+    (the rows Logs reads), on the health row, the source page and its test's R6 alike."""
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        state = client.app.state.tlsoc
+        sid = "demo-splunk"
+        now_hour = to_millis(now_utc()) // HOUR_MS
+        # The Demo counters hold the source with many more ingests than it holds.
+        sub = {"ingested": {"low": 500}}
+        doc = {"buckets": {str(now_hour - back): {"ingested": {"low": 500}, "by_source": {sid: sub}}
+                           for back in range(3)},
+               "since": (now_utc() - timedelta(days=10)).isoformat()}
+        client.portal.call(state._demo.kv.put, NOISE_NS, NOISE_KEY, doc)
+        source_insights.reset_caches()
+        now_ms = to_millis(now_utc())
+        stamps = source_insights._demo_push_stamps(state, sid)
+        assert stamps
+        expected = sum(1 for ts in stamps if now_ms - 86_400_000 <= ts <= now_ms)
+        assert expected != 1_500
+        row = next(r for r in client.get("/api/sources/health").json()["sources"] if r["source_id"] == sid)
+        assert row["events_24h"] == expected
+        body = client.get(f"/api/sources/{sid}/insights").json()
+        assert body["volume"]["total_24h"] == expected
+        r6 = next(c for c in client.post("/api/sources/test", json={
+            "group": "receiver", "source_id": sid}).json()["checks"] if c["id"] == "R6")
+        assert r6["evidence"]["events_24h"] == expected
+    finally:
+        client.post("/api/demo/disable")
+
+
 def test_case_figures_count_one_window(client) -> None:
     """SRC-X11: the per-day bars, the total, the open count and the verdicts count the
     same seven whole days, so they add up."""

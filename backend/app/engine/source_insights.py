@@ -282,8 +282,9 @@ def demo_push_hourly(state: Any, source_id: str, now_ms: int, hours: int = 168) 
 async def demo_held_24h(state: Any, source_id: str, now_ms: int) -> int | None:
     """A Demo source's held events with an event time in the rolling last 24 hours, the
     window Logs' Last 24 hours reads (review DEMO-14: the last 24 hourly buckets start at
-    the top of an hour, so they hold less than 24 hours). ``None`` when the figure is not
-    held events (a push source whose Demo counters hold it, or no Demo source)."""
+    the top of an hour, so they hold less than 24 hours). A Demo push source counts the
+    events its simulator holds, the rows Logs reads, even once the Demo stack's counters
+    hold the source too. ``None`` when the id is not a Demo source."""
     elastic = getattr(getattr(state, "_demo", None), "elastic", None)
     if elastic is not None and source_id == elastic.source_id:
         try:
@@ -292,10 +293,6 @@ async def demo_held_24h(state: Any, source_id: str, now_ms: int) -> int | None:
             return None
     stamps = _demo_push_stamps(state, source_id)
     if stamps is None:
-        return None
-    doc = await noise_doc(state)
-    counts, _events, _days = hourly_series(doc, source_id, now_ms)
-    if sum(counts):
         return None
     return sum(1 for ts in stamps if now_ms - DAY_MS <= ts <= now_ms)
 
