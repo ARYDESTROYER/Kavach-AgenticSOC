@@ -1232,6 +1232,26 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     expect(entry).not.toHaveTextContent('25');
   });
 
+  it('leaves open Event activity out of the windowed open cohort (Round 19 integration review DEMO-6)', async () => {
+    // The flow's `queue_depth` and the Open cases stock leave it out, so the snapshot does too.
+    const eventActivity = {
+      case_id: 'e1',
+      status: 'open',
+      risk_score: 10,
+      origin_role: 'event',
+      awaiting_reason: 'no routing signal: event clusters go to an investigation on a signal, not on volume',
+      assignee: '',
+      verdict: null,
+      decision_by: null,
+      entity: { type: 'host', value: 'srv-file02' },
+    } as unknown as Case;
+    listCasesMock.mockResolvedValue({ cases: [...CASES, eventActivity], total: CASES.length + 1 });
+    render(<Overview onNavigate={vi.fn()} />);
+    const openRing = await screen.findByRole('img', { name: /Open cases by severity/i });
+    // c1 and c2 are open; the Event activity case is not counted.
+    await waitFor(() => expect(within(openRing).getAllByTestId('count-up')[0]).toHaveTextContent('2'));
+  });
+
   it('mounts the instrument band: Human vs AI + two donut snapshots + latest cases', async () => {
     render(<Overview onNavigate={vi.fn()} />);
     await screen.findByTestId('page-hero');

@@ -348,3 +348,67 @@ async def test_the_projected_analyst_fold_leaves_event_activity_closes_out(backe
     assert (totals["count"], totals["analyst_fp"], totals["analyst_tp"]) == (
         3, expected.count("false_positive"), expected.count("true_positive")) == (3, 1, 1)
     assert totals["analyst_ungraded"] == 1
+
+
+def _store_population_cases() -> list[Case]:
+    """Two open Event activity cases (one created 3 days ago), one picked up, one alert case,
+    and one closed while it was Event activity."""
+    def at(hours: float) -> str:
+        return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+
+    return [
+        _activity("s1", created_at=at(72)),
+        _activity("s2", created_at=at(1)),
+        _activity("s3", created_at=at(2), assignee="alice"),
+        _activity("s4", origin_role="alert", awaiting_reason="", created_at=at(3)),
+        _bulk_cleared("s5"),
+    ]
+
+
+async def test_the_open_stock_leaves_open_event_activity_out(app_state) -> None:
+    """Round 19 integration review (X19, DEMO-6): the posture's Open cases stock is the Active
+    cases, as the Case Manager's Active scope reads them; the population also carries the open
+    Event activity it left out, counted now over the whole store. The fallback count over the
+    fetched cases follows the same rule."""
+    from app.api.metrics_shared import fetch_case_population, open_event_activity_count
+    from app.api.routes_metrics import metrics_posture
+    from app.engine.metrics import open_case_count
+
+    cases = _store_population_cases()
+    for case in cases:
+        await app_state.cases.save(case)
+    assert await open_event_activity_count(app_state.cases) == 2
+    population = await fetch_case_population(app_state.cases, span_hours=None, limit=1000)
+    assert (population.open_now, population.open_event_activity) == (2, 2)
+    assert open_case_count(cases) == 2
+    body = await metrics_posture(window_hours=24, compare="", state=app_state, _=None)
+    assert body["open_now"]["count"] == 2 and body["open_now"]["complete"] is True
+    # Store-listed truth: the Active scope with Event activity left out.
+    _rows, active = await app_state.cases.list(limit=1, activity="exclude", status="open")
+    _rows, picked_and_alert = await app_state.cases.list(limit=1, activity="exclude")
+    assert active == 2 and picked_and_alert == 3  # the closed one is not open
+
+
+async def test_the_open_event_activity_count_is_one_request_on_sql_too() -> None:
+    """The SQL store counts open Event activity with its own ``activity`` filter, like the Case
+    Manager's scope; a store that cannot filter it reads ``None`` (not counted), never a guess."""
+    from app.api.metrics_shared import fetch_case_population, open_event_activity_count
+    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+    engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        await create_all(engine)
+        repo = SqlCaseRepository(engine)
+        for case in _store_population_cases():
+            await repo.save(case)
+        assert await open_event_activity_count(repo) == 2
+        population = await fetch_case_population(repo, span_hours=None, limit=1000)
+        assert (population.open_now, population.open_event_activity) == (2, 2)
+    finally:
+        await engine.dispose()
+
+    class _NoActivity:
+        async def list(self, *, limit: int = 50, offset: int = 0):
+            return [], 0
+
+    assert await open_event_activity_count(_NoActivity()) is None

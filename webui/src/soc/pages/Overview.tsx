@@ -2723,7 +2723,10 @@ export default function Overview({ onNavigate }: OverviewProps) {
 
     for (const k of cases) {
       const st = (k.status || '').toLowerCase();
-      const isOpen = OPEN_STATUSES.has(st);
+      // Round 19 (EVR, the integration review DEMO-6): open Event activity is not open work,
+      // as the flow's `queue_depth` and the Open cases stock read it, so this cohort leaves
+      // it out too and the three "open" figures stay one cohort.
+      const isOpen = OPEN_STATUSES.has(st) && !isEventActivity(k);
       const isClosed = CLOSED_STATUSES.has(st);
       if (isOpen) open += 1;
       if (isClosed) resolved += 1;
@@ -2750,7 +2753,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
     let resolved = 0;
     for (const k of prevCases) {
       const st = (k.status || '').toLowerCase();
-      if (OPEN_STATUSES.has(st)) open += 1;
+      if (OPEN_STATUSES.has(st) && !isEventActivity(k)) open += 1;
       else if (CLOSED_STATUSES.has(st)) resolved += 1;
     }
     return { open, resolved };

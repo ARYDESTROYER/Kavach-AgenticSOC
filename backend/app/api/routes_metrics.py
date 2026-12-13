@@ -528,7 +528,8 @@ async def metrics_posture(
       (``engine.priority.band_of_case``), resolved against each source's DECLARED
       severity ceiling — hence ``Preferences`` is threaded in. Nothing is persisted.
     * ``open_now`` is deliberately window-EXEMPT and carries ``window_exempt: true``
-      so it can never be rendered as summing with the windowed tiles.
+      so it can never be rendered as summing with the windowed tiles. Since Round 19 it
+      leaves open Event activity out, as the Case Manager's Active scope does.
       ``aging.queue_depth`` is the cohort-scoped "arrived in-window and still open"
       number and is a different figure.
     * ``auto_closed_cases`` + ``human_closed_cases`` + ``system_closed_cases`` sum

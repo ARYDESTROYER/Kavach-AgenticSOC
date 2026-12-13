@@ -1525,8 +1525,15 @@ def open_case_count(cases: list[Case]) -> int:
     which is why every caller measures it over the WHOLE fetched set rather than a
     time-bounded arrival window. ``aging()['queue_depth']`` is the cohort-scoped
     counterpart (open cases that ARRIVED in the window) and is a different number;
-    neither substitutes for the other."""
-    return sum(1 for c in cases if (c.status.value if c.status else "") not in _TERMINAL)
+    neither substitutes for the other.
+
+    Round 19 (EVR, the integration review X19): open Event activity is not on the queue,
+    as the Case Manager's Active scope reads it, so it is left out, like the exact store
+    count (``metrics_shared.open_event_activity_count``) the posture prefers."""
+    return sum(
+        1 for c in cases
+        if (c.status.value if c.status else "") not in _TERMINAL and not _open_event_activity(c)
+    )
 
 
 def _window_coverage(
