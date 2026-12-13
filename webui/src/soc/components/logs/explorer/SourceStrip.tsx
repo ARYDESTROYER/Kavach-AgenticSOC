@@ -74,7 +74,8 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
   if (!sources.length) return null;
   return (
     <div className="min-w-0 space-y-1.5" data-testid="logs-source-strip">
-      <ul className="flex flex-wrap items-center gap-1.5" aria-label="Sources searched">
+      {/* A phone keeps the chips on one scrolling line, so the results stay near the top. */}
+      <ul className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Sources searched">
         {sources.map((status) => {
           const state = sourceStateOf(status, running);
           const name = status.source_name || status.source_id;
@@ -86,7 +87,7 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
               data-state={state}
               data-source={status.source_id}
               className={cn(
-                'inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2 text-xs',
+                'inline-flex h-7 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs',
                 failed ? 'border-warning/60 bg-warning/10' : 'border-border bg-card',
                 state === 'skipped' && 'text-muted-foreground',
               )}

@@ -172,7 +172,9 @@ export function FieldSidebar({
     const pct = stat ? percentText(present, whole) : '';
     return (
       <li key={path} className="min-w-0" data-field-path={path}>
-        <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-sm px-1 hover:bg-hover">
+        {/* One fixed-height row: the type, the path (cut from the start) and the share on
+            one line, the presence bar under it, so loading never moves a row. */}
+        <div className="relative flex h-9 min-w-0 items-center gap-1.5 rounded-sm px-1 pb-1 hover:bg-hover">
           <button
             type="button"
             aria-expanded={isOpen}
@@ -185,21 +187,20 @@ export function FieldSidebar({
               <span className="sr-only">{`, ${glyph.word}`}</span>
             </span>
             <span className="min-w-0 truncate font-mono text-xs text-foreground" title={path}>
-              {cutFromStart(path)}
+              {cutFromStart(path, 24)}
             </span>
           </button>
           {stat ? (
-            <ExplainTrigger explanation={explainPresence(stat, total)} className="w-[4.75rem] shrink-0 whitespace-nowrap text-right text-2xs tabular-nums text-muted-foreground">
-              <span className="inline-flex w-full items-center justify-end gap-1">
-                <span className="inline-block h-1 w-6 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <span className="block h-full bg-chart-1" style={{ width: whole ? `${Math.min(100, (present / whole) * 100)}%` : '0%' }} />
-                </span>
-                {pct}
-              </span>
+            <ExplainTrigger explanation={explainPresence(stat, total)} className="shrink-0 whitespace-nowrap text-right text-2xs tabular-nums text-muted-foreground">
+              {pct}
             </ExplainTrigger>
-          ) : (
-            <span className="inline-block h-1 w-[4.75rem] shrink-0 rounded-full bg-muted/60" aria-hidden />
-          )}
+          ) : null}
+          <span className="absolute bottom-0.5 left-7 right-1 h-0.5 overflow-hidden rounded-full bg-border/60" aria-hidden>
+            <span
+              className="block h-full bg-chart-1 motion-safe:transition-[width]"
+              style={{ width: stat && whole ? `${Math.min(100, (present / whole) * 100)}%` : '0%' }}
+            />
+          </span>
         </div>
         {isOpen ? (
           <div className="ml-6 space-y-1.5 border-l border-border py-1.5 pl-2 text-xs" data-testid="field-top-values">

@@ -93,9 +93,11 @@ export interface EventSheetBodyProps {
   headless?: boolean;
   /** A back control the host draws above the event (source Browse). */
   back?: React.ReactNode;
+  /** Told when Surrounding events opens or closes (the sheet widens for its table). */
+  onWideChange?: (wide: boolean) => void;
 }
 
-export interface EventSheetProps extends Omit<EventSheetBodyProps, 'eventRef' | 'headless' | 'back'> {
+export interface EventSheetProps extends Omit<EventSheetBodyProps, 'eventRef' | 'headless' | 'back' | 'onWideChange'> {
   /** The event to show, or null when the sheet is closed. */
   eventRef: LogEventRef | null;
   onOpenChange: (open: boolean) => void;
@@ -178,6 +180,7 @@ export function EventSheetBody({
   load = getLogEvent,
   headless = false,
   back,
+  onWideChange,
 }: EventSheetBodyProps) {
   const time = useTimeFormat();
   const navigate = useNavigateOptional();
@@ -189,6 +192,7 @@ export function EventSheetBody({
   const [view, setView] = React.useState<SheetView>('table');
   const [find, setFind] = React.useState('');
   const [surrounding, setSurrounding] = React.useState(false);
+  React.useEffect(() => onWideChange?.(surrounding), [surrounding, onWideChange]);
 
   const refKey = `${eventRef.source_id}\u0000${eventRef.index ?? ''}\u0000${eventRef.id}`;
   React.useEffect(() => {
@@ -569,13 +573,14 @@ export function EventSheet({ eventRef, onOpenChange, ...body }: EventSheetProps)
   const open = eventRef !== null;
   // Keep the last event while the sheet animates closed.
   const [shown, setShown] = React.useState<LogEventRef | null>(eventRef);
+  const [wide, setWide] = React.useState(false);
   React.useEffect(() => {
     if (eventRef) setShown(eventRef);
   }, [eventRef]);
   return (
     <SideSheet kind="inspector" open={open} onOpenChange={onOpenChange}>
-      <SideSheetContent className="gap-0 overflow-y-auto p-0" data-testid="log-event-sheet">
-        {shown ? <EventSheetBody eventRef={shown} {...body} /> : null}
+      <SideSheetContent width={wide ? 'wide' : 'record'} className="gap-0 overflow-y-auto p-0" data-testid="log-event-sheet">
+        {shown ? <EventSheetBody eventRef={shown} {...body} onWideChange={setWide} /> : null}
       </SideSheetContent>
     </SideSheet>
   );

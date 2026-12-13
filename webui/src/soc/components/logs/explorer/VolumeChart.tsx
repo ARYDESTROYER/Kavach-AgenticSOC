@@ -11,7 +11,6 @@
  */
 import * as React from 'react';
 
-import { cn } from '@/lib/cn';
 import type { LogHistogramResult, LogHistogramSplit } from '@/lib/types-logs';
 
 import { ExplainTrigger } from '@/design-system/explain';
@@ -107,8 +106,24 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
   const ready = phase === 'ready' || (phase === 'loading' && result !== null);
   const empty = ready && bars.every((b) => b.total === 0);
   const firstLoad = phase === 'loading' && result === null;
-  const longUnit = (result?.interval_ms ?? 0) >= 86_400_000;
-  const tickEvery = Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(width / 110))));
+  // Axis labels: clock times within two days; past that, days at midnight in the zone.
+  const spanMs = result ? result.window.to_ms - result.window.from_ms : 0;
+  const maxTicks = Math.max(2, Math.floor(width / 96));
+  const ticks = React.useMemo(() => {
+    if (!bars.length) return [] as Array<{ index: number; label: string }>;
+    if (spanMs > 2 * 86_400_000) {
+      const days = bars
+        .map((bar, index) => ({ index, start: bar.start }))
+        .filter(({ start }) => time.clock(start, { seconds: false }) === '00:00');
+      const step = Math.max(1, Math.ceil(days.length / maxTicks));
+      return days.filter((_, i) => i % step === 0).map(({ index, start }) => ({ index, label: time.day(start, { year: 'auto' }) }));
+    }
+    const step = Math.max(1, Math.ceil(bars.length / maxTicks));
+    return bars
+      .map((bar, index) => ({ index, start: bar.start }))
+      .filter(({ index }) => index > 0 && index % step === 0)
+      .map(({ index, start }) => ({ index, label: time.clock(start, { seconds: false }) }));
+  }, [bars, spanMs, maxTicks, time]);
 
   const indexAt = (clientX: number): number => {
     const box = boxRef.current?.getBoundingClientRect();
@@ -188,7 +203,10 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
           />
         </div>
       </div>
-      <div className={cn('relative', dimmed && 'opacity-60 motion-safe:transition-opacity')}>
+      <div className="relative">
+        {dimmed ? (
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] rounded-sm bg-background/45 motion-safe:animate-in motion-safe:fade-in-0" />
+        ) : null}
         {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex --
             the chart is one tab stop whose arrows move between bars (SPEC 5.4) */}
         <div
@@ -268,13 +286,11 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
           </svg>
           {/* Axis labels: a few starts in the viewer's zone. */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 text-2xs tabular-nums text-muted-foreground">
-            {bars.map((bar, i) =>
-              i % tickEvery === 0 && i > 0 ? (
-                <span key={bar.start} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(i / bars.length) * 100}%` }}>
-                  {longUnit ? time.day(bar.start, { year: 'auto' }) : time.clock(bar.start, { seconds: false })}
-                </span>
-              ) : null,
-            )}
+            {ticks.map((tick) => (
+              <span key={tick.index} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(tick.index / bars.length) * 100}%` }}>
+                {tick.label}
+              </span>
+            ))}
           </div>
           <span className="pointer-events-none absolute left-1 top-0 text-2xs tabular-nums text-muted-foreground">{max.toLocaleString('en-US')}</span>
           {empty ? (

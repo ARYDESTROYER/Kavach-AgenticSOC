@@ -73,6 +73,9 @@ import { SourceStrip } from './SourceStrip';
 import { useExplorer } from './useExplorer';
 import { VolumeChart } from './VolumeChart';
 
+/** The veil over results that a refinement is replacing. */
+export const STALE_VEIL = 'pointer-events-none absolute inset-0 z-[1] rounded-md bg-background/45 motion-safe:animate-in motion-safe:fade-in-0';
+
 /** The per-user column state of the Logs table. */
 export const LOGS_TABLE_ID = 'logs.events';
 /** The viewer's sidebar choice (per browser). */
@@ -558,7 +561,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             Fields
           </Button>
         )}
-        <ColumnsMenu columns={menuColumns} state={menuState} onChange={saveColumns} />
+        {isPhone ? null : <ColumnsMenu columns={menuColumns} state={menuState} onChange={saveColumns} />}
       </span>
     </div>
   );
@@ -802,7 +805,10 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
               />
               {statusLine}
               {liveLine}
-              <div className={cn('min-w-0', refining && 'opacity-60 motion-safe:transition-opacity')}>
+              {/* While a refinement reads, a veil dims the rows on screen (no transition under
+                  reduced motion); the rows stay readable and in place until the answer lands. */}
+              <div className="relative min-w-0">
+                {refining ? <div aria-hidden className={STALE_VEIL} data-testid="logs-stale-veil" /> : null}
                 {firstLoad ? (
                   <div className="space-y-1.5" data-testid="logs-rows-skeleton" aria-label="Loading events">
                     {Array.from({ length: 8 }, (_, i) => (
