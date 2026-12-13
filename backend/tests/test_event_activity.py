@@ -190,6 +190,36 @@ def test_no_outcome_is_learned_from_a_close_made_while_it_was_event_activity() -
     assert analyst_confirmed_outcome(worked)[0] == "false_positive"
 
 
+def test_a_true_positive_found_in_event_activity_is_still_learned() -> None:
+    """Round 19 integration review (BE-SEAM-2): C13 drops the false-positive label of a close made
+    while the case was Event activity (benign clearing must not teach that a rule is noise), but
+    a true positive a person found there, by an explicit classification or graded feedback, stays
+    ground truth, so the tuner's true-positive guard and the confirmed figures still see it."""
+    from app.models import FeedbackEntry
+
+    found = Case(
+        case_id="t", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value="10.0.0.1"), status=CaseStatus.CLOSED,
+        origin_role="event", decision_by=DecisionBy.ANALYST, disposition=Disposition.TRUE_POSITIVE,
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(5))],
+        history=[{"ts": _iso(60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                  "disposition_declared": True, "classified_disposition": "true_positive"}],
+    )
+    assert closed_as_event_activity(found)
+    assert analyst_confirmed_outcome(found) == ("true_positive", "explicit_analyst_disposition")
+    # Graded later: a true positive is kept, a false positive is still not learned.
+    graded = _bulk_cleared("g1")
+    graded.feedback = [FeedbackEntry(actual_outcome="true_positive", ts=_iso(1))]
+    assert analyst_confirmed_outcome(graded) == ("true_positive", "analyst_feedback")
+    graded.feedback = [FeedbackEntry(actual_outcome="false_positive", ts=_iso(1))]
+    assert analyst_confirmed_outcome(graded) == (None, None)
+    # The tuner's true-positive guard reads the same authority.
+    from app.engine.threshold_tuner import _analyst_outcome
+
+    assert _analyst_outcome(found)[0] == "true_positive"
+
+
 @pytest.mark.asyncio
 async def test_case_aggregate_origin_group_and_event_activity_metric() -> None:
     from app.engine.case_aggregate import CaseAggregateSpec, aggregate_cases
@@ -248,8 +278,10 @@ async def test_the_projected_analyst_fold_leaves_event_activity_closes_out(backe
     worked = _bulk_cleared("b2", origin_role="alert")
     worked.history = [{"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
                        "disposition_declared": True, "classified_disposition": "false_positive"}]
-    cases = [cleared, worked]
+    found = _bulk_cleared("b3", Disposition.TRUE_POSITIVE)
+    cases = [cleared, worked, found]
     assert analyst_confirmed_outcome(cleared) == (None, None)
+    assert analyst_confirmed_outcome(found)[0] == "true_positive"
     assert analyst_confirmed_outcome(worked)[0] == "false_positive"
     if backend == "elasticsearch":
         from app.es.fake import InMemoryESClient
@@ -271,6 +303,7 @@ async def test_the_projected_analyst_fold_leaves_event_activity_closes_out(backe
             totals = await _analyst_totals(store)
         finally:
             await engine.dispose()
-    expected_fp = sum(1 for c in cases if analyst_confirmed_outcome(c)[0] == "false_positive")
-    assert (totals["count"], totals["analyst_fp"], totals["analyst_tp"]) == (2, expected_fp, 0) == (2, 1, 0)
+    expected = [analyst_confirmed_outcome(c)[0] for c in cases]
+    assert (totals["count"], totals["analyst_fp"], totals["analyst_tp"]) == (
+        3, expected.count("false_positive"), expected.count("true_positive")) == (3, 1, 1)
     assert totals["analyst_ungraded"] == 1
