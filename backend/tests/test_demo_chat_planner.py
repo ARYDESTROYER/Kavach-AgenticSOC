@@ -524,7 +524,7 @@ def test_noise_final_is_a_funnel_with_the_reduction() -> None:
     msgs = prompt("Show the noise funnel", [call("soc_metrics", NOISE_OBS, artifacts=NOISE_ARTS)])
     header, body = final_of(plan_turn(msgs))
     assert header["blocks"][0] == {"ref": "t1.a1", "view": "funnel", "title": "Noise reduction"}
-    assert body.startswith("**98% noise reduction** in the last 24h: 500 alerts ingested")
+    assert body.startswith("**98% noise reduction** in the last 24h: 500 records ingested")
     assert "**8 needed a human**" in body
 
 

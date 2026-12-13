@@ -139,7 +139,7 @@ async def test_starter_blocks_carry_the_numbers_the_answer_states(demo_state) ->
     explain = await _turn(demo_state, STARTERS["explain_metric"].prompt)
     funnel = _block(explain, type="chart", kind="funnel")
     ingested = int(round(funnel["series"][0]["values"][0]))
-    assert f"{ingested:,} alerts ingested" in explain.answer
+    assert f"{ingested:,} records ingested" in explain.answer
     assert explain.citations and all(c.kind == "doc" for c in explain.citations)
 
     hunt = await _turn(demo_state, STARTERS["hunt"].prompt)

@@ -639,7 +639,7 @@ async def test_events_per_min_leaves_out_the_hour_the_counters_began_in(app_stat
     assert lo - 0.01 <= body["events_per_min"] <= hi + 0.01
     assert body["events_per_min"] < 1200 / 60.0                     # the old reading
     # The span measured is said, so the cell never reads as covering the whole window
-    # beside "Alerts ingested" (which does).
+    # beside "Records ingested" (which does).
     assert parse_es_timestamp(body["events_per_min_since"]).timestamp() == measured_from
     assert body["events_per_min_reason"] == (
         "The alert counters started inside this window, so the rate covers only the time "

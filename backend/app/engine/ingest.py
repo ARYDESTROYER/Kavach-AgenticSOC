@@ -1116,7 +1116,12 @@ class IngestService:
             )
 
             scale = severity_scale_for_source(src)
+            # Round 19 (EVR, 4.8): the role split and this batch's routing counters.
+            from .poller import _role_split_delta
+
+            role_split = _role_split_delta(events, clusters or [], scale, (stats or {}).get("routing"))
             await self.record_noise({
+                **role_split,
                 "ingested": count_events_by_band(events, scale),
                 "clustered": count_clusters_by_band(clusters or [], scale),
                 "suppressed": int((stats or {}).get("suppressed", 0) or 0),

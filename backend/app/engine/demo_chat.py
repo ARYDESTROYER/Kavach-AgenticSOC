@@ -7834,12 +7834,12 @@ def _say_noise(r: Result) -> list[str]:
     # stages instead of a "not measured noise reduction" headline.
     head = f"**{_pct(overall)} noise reduction**" if _num(overall) is not None else "**Noise reduction**"
     if "ingested" in stages:
-        flow = (f"{_plural(stages.get('ingested'), 'alert')} ingested became "
+        flow = (f"{_plural(stages.get('ingested'), 'record')} ingested became "
                 f"{_plural(stages.get('clustered'), 'cluster')} and {_plural(stages.get('cases'), 'case')},")
     else:
-        # The alert stages were not measured (counters warming up, or a window the
-        # counters do not reach back to): never narrated as 0 alerts (G3).
-        flow = f"alerts were not measured; {_plural(stages.get('cases'), 'case')} opened,"
+        # The record stages were not measured (counters warming up, or a window the
+        # counters do not reach back to): never narrated as 0 records (G3).
+        flow = f"records were not measured; {_plural(stages.get('cases'), 'case')} opened,"
     out = [f"{head} {_in(_window(o))}: {flow} and **{_count(stages.get('needs_human'))} needed a human**."]
     # One stage figure (T15): the Reduction figures block shows the escalated and
     # human-closed counts beside it.
@@ -7851,11 +7851,11 @@ def _say_noise(r: Result) -> list[str]:
         out.append(f"Before any human looked, volume was already down {_pct(before)}.")
     withheld = _num(overall) is None and bool(o.get("overall_reduction_withheld"))
     if o.get("alert_stages_not_measured"):
-        out.append("The alert counters do not reach back to this window, so its alerts were not counted and "
+        out.append("The record counters do not reach back to this window, so its records were not counted and "
                    "no overall reduction is given.")
     elif _dig(o, "counters", "incomplete"):
-        out.append("The ingest counters do not span the whole window yet, so the alert count is a lower bound"
-                   + (" and no overall reduction is given (alerts and cases cover different spans)." if withheld
+        out.append("The ingest counters do not span the whole window yet, so the record count is a lower bound"
+                   + (" and no overall reduction is given (records and cases cover different spans)." if withheld
                       else "."))
     elif withheld:
         out.append("No overall reduction is given: the case counts for this window are partial.")
@@ -12297,7 +12297,7 @@ def _final_perf_report(view: PromptView, ask: Ask) -> Final | None:
     stages = _stages(noise.obs) if noise else {}
     overall = _dig(noise.obs, "reduction_pct", "overall") if noise else None
     if _num(overall) is not None:
-        summary_bits.append(f"{_pct(overall)} noise reduction from {_count(stages.get('ingested'))} alerts")
+        summary_bits.append(f"{_pct(overall)} noise reduction from {_count(stages.get('ingested'))} records")
     comp = _comparison_of(vol.obs) if vol else None
     # Three rows, then the comparison's own note (a window materially shorter than the
     # period before it says the change compares a partial period). The opening sentence
