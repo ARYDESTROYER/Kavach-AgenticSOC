@@ -514,6 +514,15 @@ async def test_open_now_and_unassigned_leave_open_event_activity_out(
     values = await _check_every_binding(fixture_state, bindings)
     assert values["operations.open_now"] == 4
     assert values["operations.unassigned"] == 3 <= values["operations.open_now"]
+    # The SOC operations board's "Open cases by status" chart (widget-requests.ts
+    # caseBreakdownRequest, population open) sends activity=exclude: it counts Open now.
+    async with AsyncClient(transport=ASGITransport(app=_api(fixture_state)), base_url="http://test") as client:
+        chart = await _fetch(client, "/api/metrics/breakdown", {
+            "by": "status", "status_group": "open", "activity": "exclude", "window": "all", "top": 10})
+        with_activity = await _fetch(client, "/api/metrics/breakdown", {
+            "by": "status", "status_group": "open", "window": "all", "top": 10})
+    assert chart["total"] == values["operations.open_now"] == 4
+    assert with_activity["total"] == 5
 
 
 async def test_mttd_and_mttr_carry_available_and_the_window_flags(fixture_state: Any) -> None:

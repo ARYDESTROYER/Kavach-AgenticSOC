@@ -82,13 +82,17 @@ export function caseBreakdownTitle(options: Options): string {
   return `${open ? 'Open cases' : 'Cases'} by ${BREAKDOWN_FIELD_NOUN[by]}`;
 }
 
-/** `chart.case_breakdown`: one field, the window or the open stock. */
+/**
+ * `chart.case_breakdown`: one field, the window or the open stock. The open stock leaves
+ * open Event activity out (Round 19), as Open now and the Case Manager Active scope its
+ * exit opens do, so a board never shows two different "Open now" counts.
+ */
 export function caseBreakdownRequest(options: Options): DashboardRequest {
   const by = choice(options, 'by', BREAKDOWN_FIELDS, 'status');
   const top = int(options, 'top', 1, 50, 10);
   const open = choice(options, 'population', ['window', 'open'] as const, 'window') === 'open';
   return open
-    ? { key: 'breakdown', window: 'all', query: { by, top, status_group: 'open' } }
+    ? { key: 'breakdown', window: 'all', query: { by, top, status_group: 'open', activity: 'exclude' } }
     : { key: 'breakdown', query: { by, top } };
 }
 
