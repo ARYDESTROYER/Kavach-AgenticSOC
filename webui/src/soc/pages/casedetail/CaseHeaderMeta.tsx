@@ -46,7 +46,7 @@
  * verdict or disposition.
  */
 import * as React from 'react';
-import { Bot, Check, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
+import { Bot, Check, Circle, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -456,7 +456,10 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const caseNumber = splitCaseNumber(displayId);
   const severity = severityBand(c.severity_band) ?? severityBand(c.risk_score);
   const status = String(c.status || '').toLowerCase();
-  const StatusGlyph = semanticIcon(status === 'reopened' ? 'investigating' : status);
+  // A status with no glyph of its own (the live `open` of every Event activity case, a value
+  // the Console does not know) draws the neutral circle, as `CaseStatus` does: glyph plus
+  // words, always (CON-10).
+  const StatusGlyph = status ? (semanticIcon(status === 'reopened' ? 'investigating' : status) ?? Circle) : undefined;
   const owner = (c.assignee || '').trim();
   const risk = riskValue(c.risk_score);
   // Once the case ended, its outcome of record replaces the status (never both).
