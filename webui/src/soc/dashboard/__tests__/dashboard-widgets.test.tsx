@@ -241,7 +241,12 @@ describe('widget states', () => {
     await waitFor(() => expect(within(el).getByTestId('kpi-timing-mtta').textContent).toContain('Not measured'));
     // The server's reason is in the cell's help, after the definition.
     fireEvent.click(within(el).getByRole('button', { name: 'About Time to acknowledge' }));
-    expect(await screen.findByText(/first acknowledgement by a person\. Not measured\. No case has been acknowledged yet\./)).toBeInTheDocument();
+    // The help ends with where the clock starts for Event activity (Round 19 leftover L3).
+    expect(
+      await screen.findByText(
+        /first acknowledgement by a person\. A case that left Event activity is timed from when it left, and a close made while a case was Event activity is not timed\. Not measured\. No case has been acknowledged yet\./,
+      ),
+    ).toBeInTheDocument();
     expect(within(el).getByTestId('kpi-timing-mttd').textContent).toMatch(/2\s?m/);
   });
 
