@@ -69,7 +69,7 @@ import { CASE_STATUS_KEYS, PATTERN_SOURCES, SEVERITY_KEYS, VERDICT_KEYS } from '
 export const INLINE_ROWS = 10;
 
 /** The event sheet, on demand: the JSON tree and its reader never load before a click. */
-const LogEventSheet = React.lazy(() => import('@/soc/components/logs/LogEventSheet'));
+const EventSheet = React.lazy(() => import('@/soc/components/logs/EventSheet'));
 
 /** A row's "View event" control: a ghost icon named by its label, which is also its tooltip. */
 function ViewEventButton({ label, onOpen }: { label: string; onOpen: () => void }) {
@@ -482,7 +482,7 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       {hasCase && !staticMode ? <CaseHoverArm>{table}</CaseHoverArm> : table}
       {openEvent ? (
         <React.Suspense fallback={null}>
-          <LogEventSheet eventRef={openEvent} onOpenChange={(open) => (open ? undefined : setOpenEvent(null))} />
+          <EventSheet eventRef={openEvent} onOpenChange={(open) => (open ? undefined : setOpenEvent(null))} />
         </React.Suspense>
       ) : null}
       {!paged && !staticMode && order.length > INLINE_ROWS ? (

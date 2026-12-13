@@ -79,8 +79,15 @@ async def test_the_real_connector_finds_every_role_of_the_c2_address() -> None:
     assert rendering is not None and rendering.language == "kuery"
     assert "destination.ip" in rendering.query and "related.ip" in rendering.query
     assert isinstance(getattr(rendering, "dsl", None), dict)
-    plain = await source.connector.search(Preferences(), StructuredQuery(time_from="now-7d", size=5))
-    assert plain.total == source.events_total
+    # Round 19 (EVT SPEC 6, re-pinned): the corpus spans 14 days, so a 7-day read counts
+    # the documents of the last 7 days, not every document.
+    from app.utils import millis_to_iso_utc, now_utc, to_millis
+
+    now = to_millis(now_utc())
+    week = now - 7 * 86_400_000
+    plain = await source.connector.search(
+        Preferences(), StructuredQuery(time_from=millis_to_iso_utc(week), time_to=millis_to_iso_utc(now), size=5))
+    assert plain.total == source.count_since(week)
 
 
 # --------------------------------------------------------------------------- #

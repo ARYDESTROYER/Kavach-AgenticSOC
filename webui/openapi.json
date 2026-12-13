@@ -876,7 +876,8 @@
               "rule",
               "runbook",
               "dashboard",
-              "export"
+              "export",
+              "logs"
             ],
             "title": "Type",
             "type": "string"
@@ -8199,6 +8200,106 @@
         "title": "LivenessResponse",
         "type": "object"
       },
+      "LogContextResult": {
+        "properties": {
+          "after": {
+            "items": {
+              "type": "object"
+            },
+            "title": "After",
+            "type": "array"
+          },
+          "after_more": {
+            "default": false,
+            "title": "After More",
+            "type": "boolean"
+          },
+          "anchor": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor"
+          },
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "before": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Before",
+            "type": "array"
+          },
+          "before_more": {
+            "default": false,
+            "title": "Before More",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_found",
+                  "aged_out",
+                  "source_unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "same": {
+            "default": "source",
+            "enum": [
+              "source",
+              "host",
+              "user"
+            ],
+            "title": "Same",
+            "type": "string"
+          },
+          "same_unavailable": {
+            "default": false,
+            "title": "Same Unavailable",
+            "type": "boolean"
+          },
+          "same_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Value"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "default": "",
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "LogContextResult",
+        "type": "object"
+      },
       "LogEventView": {
         "description": "``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again\nfrom its source on the read-only log client (#1) for the analyst's \"View event\".\n\n``available`` is false with a ``reason`` when the event cannot be shown:\n``not_found`` (the source answered without it), ``aged_out`` (a push source's\nlive-tail ring no longer holds it) or ``source_unavailable`` (the source failed or\ntimed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)\nwithout ``_raw``; ``raw`` is the event document. Every value is source-controlled\nUNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7).",
         "properties": {
@@ -8272,6 +8373,1092 @@
           "id"
         ],
         "title": "LogEventView",
+        "type": "object"
+      },
+      "LogExploreRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Columns",
+            "type": "array"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 16384,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "from": {
+            "default": "now-1h",
+            "maxLength": 64,
+            "title": "From",
+            "type": "string"
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{0,23}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane"
+          },
+          "now_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now Ms"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Q",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "size": {
+            "default": 200,
+            "title": "Size",
+            "type": "integer"
+          },
+          "sort": {
+            "default": "desc",
+            "enum": [
+              "desc",
+              "asc"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          },
+          "to": {
+            "default": "now",
+            "maxLength": 64,
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "title": "LogExploreRequest",
+        "type": "object"
+      },
+      "LogExploreResult": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "first": {
+            "default": 0,
+            "title": "First",
+            "type": "integer"
+          },
+          "last": {
+            "default": 0,
+            "title": "Last",
+            "type": "integer"
+          },
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          },
+          "newer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "position_approximate": {
+            "default": false,
+            "title": "Position Approximate",
+            "type": "boolean"
+          },
+          "query": {
+            "$ref": "#/components/schemas/LogQueryParse"
+          },
+          "rows": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LogExploreSourceStatus"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/LogTotal"
+          },
+          "window": {
+            "$ref": "#/components/schemas/LogWindow"
+          }
+        },
+        "required": [
+          "window",
+          "query"
+        ],
+        "title": "LogExploreResult",
+        "type": "object"
+      },
+      "LogExploreSourceStatus": {
+        "description": "One source of a Logs read: ``skipped`` (not read, the query cannot match it, a\nfixed sentence in ``skipped_reason``), ``error`` (``timeout``, ``error``,\n``unavailable`` or ``refused``: the cluster does not allow patterns),\n``left_out_after`` (failed after the first page; its rows stop at that row).",
+        "properties": {
+          "dsl": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dsl"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timeout",
+                  "error",
+                  "unavailable",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "has_feeds": {
+            "default": false,
+            "title": "Has Feeds",
+            "type": "boolean"
+          },
+          "kql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kql"
+          },
+          "left_out_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out After"
+          },
+          "mode": {
+            "default": "native",
+            "enum": [
+              "native",
+              "ring"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "returned": {
+            "default": 0,
+            "title": "Returned",
+            "type": "integer"
+          },
+          "scale_max": {
+            "default": 100.0,
+            "title": "Scale Max",
+            "type": "number"
+          },
+          "skipped": {
+            "default": false,
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "skipped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped Reason"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "default": "",
+            "title": "Source Name",
+            "type": "string"
+          },
+          "took_ms": {
+            "default": 0,
+            "title": "Took Ms",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/LogQueryIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "LogExploreSourceStatus",
+        "type": "object"
+      },
+      "LogFieldCatalog": {
+        "properties": {
+          "common": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Common",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "virtual": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Virtual",
+            "type": "array"
+          }
+        },
+        "title": "LogFieldCatalog",
+        "type": "object"
+      },
+      "LogFieldStat": {
+        "properties": {
+          "basis": {
+            "default": "exact",
+            "enum": [
+              "exact",
+              "sample",
+              "partial",
+              "ring"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "distinct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distinct"
+          },
+          "family": {
+            "default": "other",
+            "title": "Family",
+            "type": "string"
+          },
+          "other_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Count"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "present": {
+            "default": 0,
+            "title": "Present",
+            "type": "integer"
+          },
+          "present_relation": {
+            "default": "eq",
+            "enum": [
+              "eq",
+              "gte"
+            ],
+            "title": "Present Relation",
+            "type": "string"
+          },
+          "sample_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Size"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "top": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Top",
+            "type": "array"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "LogFieldStat",
+        "type": "object"
+      },
+      "LogFieldsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "default": "now-1h",
+            "maxLength": 64,
+            "title": "From",
+            "type": "string"
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{0,23}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane"
+          },
+          "now_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now Ms"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Paths",
+            "type": "array"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Q",
+            "type": "string"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          },
+          "to": {
+            "default": "now",
+            "maxLength": 64,
+            "title": "To",
+            "type": "string"
+          },
+          "top": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Top",
+            "type": "array"
+          }
+        },
+        "title": "LogFieldsRequest",
+        "type": "object"
+      },
+      "LogFieldsResult": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/LogFieldStat"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LogExploreSourceStatus"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/LogTotal"
+          },
+          "window": {
+            "$ref": "#/components/schemas/LogWindow"
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "title": "LogFieldsResult",
+        "type": "object"
+      },
+      "LogHistogramBucket": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_ms"
+        ],
+        "title": "LogHistogramBucket",
+        "type": "object"
+      },
+      "LogHistogramRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "default": "now-1h",
+            "maxLength": 64,
+            "title": "From",
+            "type": "string"
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{0,23}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane"
+          },
+          "now_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now Ms"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Q",
+            "type": "string"
+          },
+          "split": {
+            "default": "level",
+            "enum": [
+              "level",
+              "role",
+              "source",
+              "matched_as"
+            ],
+            "title": "Split",
+            "type": "string"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          },
+          "to": {
+            "default": "now",
+            "maxLength": 64,
+            "title": "To",
+            "type": "string"
+          },
+          "zone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "title": "LogHistogramRequest",
+        "type": "object"
+      },
+      "LogHistogramResult": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/LogHistogramBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "calendar": {
+            "default": false,
+            "title": "Calendar",
+            "type": "boolean"
+          },
+          "first_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ms"
+          },
+          "interval": {
+            "title": "Interval",
+            "type": "string"
+          },
+          "interval_ms": {
+            "title": "Interval Ms",
+            "type": "integer"
+          },
+          "last_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ms"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "series": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LogExploreSourceStatus"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/LogTotal"
+          },
+          "window": {
+            "$ref": "#/components/schemas/LogWindow"
+          }
+        },
+        "required": [
+          "interval",
+          "interval_ms",
+          "window"
+        ],
+        "title": "LogHistogramResult",
+        "type": "object"
+      },
+      "LogParseRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "title": "LogParseRequest",
+        "type": "object"
+      },
+      "LogQueryConjunct": {
+        "description": "A top-level AND term: its span (a leading NOT or ``-`` included), and the field\nand value (unescaped) when it is one ``field:value`` condition.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "negated": {
+            "default": false,
+            "title": "Negated",
+            "type": "boolean"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "LogQueryConjunct",
+        "type": "object"
+      },
+      "LogQueryIssue": {
+        "description": "One problem (``error``) or note (``warning``) of a query; ``start`` and ``end``\nare UTF-16 code units of the query, ``end`` exclusive.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "end": {
+            "default": 0,
+            "title": "End",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "default": "error",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "start": {
+            "default": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "LogQueryIssue",
+        "type": "object"
+      },
+      "LogQueryParse": {
+        "properties": {
+          "conjuncts": {
+            "items": {
+              "$ref": "#/components/schemas/LogQueryConjunct"
+            },
+            "title": "Conjuncts",
+            "type": "array"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/LogQueryIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "normalised": {
+            "default": "",
+            "title": "Normalised",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/LogQueryToken"
+            },
+            "title": "Tokens",
+            "type": "array"
+          },
+          "top_or": {
+            "default": false,
+            "title": "Top Or",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "q",
+          "ok"
+        ],
+        "title": "LogQueryParse",
+        "type": "object"
+      },
+      "LogQueryToken": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "field",
+              "keyword",
+              "operator",
+              "value",
+              "text",
+              "paren",
+              "comparator"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "kind"
+        ],
+        "title": "LogQueryToken",
+        "type": "object"
+      },
+      "LogTotal": {
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "relation": {
+            "default": "eq",
+            "enum": [
+              "eq",
+              "gte"
+            ],
+            "title": "Relation",
+            "type": "string"
+          }
+        },
+        "title": "LogTotal",
+        "type": "object"
+      },
+      "LogValuesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "maxLength": 200,
+            "title": "Field",
+            "type": "string"
+          },
+          "from": {
+            "default": "now-1h",
+            "maxLength": 64,
+            "title": "From",
+            "type": "string"
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{0,23}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane"
+          },
+          "now_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now Ms"
+          },
+          "prefix": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Prefix",
+            "type": "string"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Q",
+            "type": "string"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          },
+          "to": {
+            "default": "now",
+            "maxLength": 64,
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "LogValuesRequest",
+        "type": "object"
+      },
+      "LogValuesResult": {
+        "properties": {
+          "basis": {
+            "default": "exact",
+            "enum": [
+              "exact",
+              "partial",
+              "ring",
+              "fixed"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "title": "LogValuesResult",
+        "type": "object"
+      },
+      "LogWindow": {
+        "properties": {
+          "from_iso": {
+            "title": "From Iso",
+            "type": "string"
+          },
+          "from_ms": {
+            "title": "From Ms",
+            "type": "integer"
+          },
+          "now_ms": {
+            "title": "Now Ms",
+            "type": "integer"
+          },
+          "to_iso": {
+            "title": "To Iso",
+            "type": "string"
+          },
+          "to_ms": {
+            "title": "To Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from_ms",
+          "to_ms",
+          "from_iso",
+          "to_iso",
+          "now_ms"
+        ],
+        "title": "LogWindow",
         "type": "object"
       },
       "LoginBody": {
@@ -29716,6 +30903,362 @@
           }
         },
         "summary": "Log Event"
+      }
+    },
+    "/api/logs/explore/catalog": {
+      "get": {
+        "description": "Field names and types only: not audited.",
+        "operationId": "explore_catalog_api_logs_explore_catalog_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lane",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9-]{0,23}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lane"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogFieldCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Catalog"
+      }
+    },
+    "/api/logs/explore/context": {
+      "get": {
+        "description": "The events around one event, checked as ``GET /api/logs/event`` checks its\nparameters; writes ``logs.event_viewed``.",
+        "operationId": "explore_context_api_logs_explore_context_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "index",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Index"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "title": "Before",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "same",
+            "required": false,
+            "schema": {
+              "default": "source",
+              "pattern": "^(source|host|user)$",
+              "title": "Same",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lane",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9-]{0,23}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lane"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogContextResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Context"
+      }
+    },
+    "/api/logs/explore/fields": {
+      "post": {
+        "operationId": "explore_fields_api_logs_explore_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogFieldsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogFieldsResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Fields"
+      }
+    },
+    "/api/logs/explore/histogram": {
+      "post": {
+        "operationId": "explore_histogram_api_logs_explore_histogram_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogHistogramRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogHistogramResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Histogram"
+      }
+    },
+    "/api/logs/explore/parse": {
+      "post": {
+        "description": "The query parsed and checked against the sources' field capabilities (cached);\nno event data is read and nothing is audited.",
+        "operationId": "explore_parse_api_logs_explore_parse_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogParseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogQueryParse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Parse"
+      }
+    },
+    "/api/logs/explore/search": {
+      "post": {
+        "description": "Rows, totals and the cursor of the next page (EVT SPEC 4.6). With ``since`` the\nrows at or after it and ``newer`` (Live), with no cursor.",
+        "operationId": "explore_search_api_logs_explore_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogExploreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogExploreResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Search"
+      }
+    },
+    "/api/logs/explore/values": {
+      "post": {
+        "operationId": "explore_values_api_logs_explore_values_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogValuesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogValuesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explore Values"
       }
     },
     "/api/me/avatar": {

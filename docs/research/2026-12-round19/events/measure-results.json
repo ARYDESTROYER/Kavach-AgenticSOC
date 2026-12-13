@@ -1,0 +1,531 @@
+{
+  "started": "2026-12-13T07:55:58.278Z",
+  "url": "http://127.0.0.1:15555",
+  "loadavg": [
+    2.62,
+    3.22,
+    3.19
+  ],
+  "cpus": 4,
+  "budgets": {
+    "firstRowP95": 1000,
+    "requestToPaintP95": 400,
+    "chartP95": 1500,
+    "fieldsP95": 2000,
+    "firstPageBytes": 120000,
+    "meanRowBytes": 600,
+    "refineInp": 200,
+    "refineCls": 0.02,
+    "blankFrames": 0,
+    "loadMoreInp": 200,
+    "scrollFrameP95": 16.7,
+    "longTaskMs": 200,
+    "loadCls": 0.1,
+    "loadLongTaskMs": 200,
+    "liveRequests": 13
+  },
+  "summary": {
+    "coldLoads": 20,
+    "explorerP95": 1185.5,
+    "firstRowP95": 890.5,
+    "requestToPaintP95": 278,
+    "requestToPaintP50": 221.3,
+    "responseToPaintP95": 136.5,
+    "chartP95": 922,
+    "fieldsP95": 1123.4,
+    "loadClsMax": 0.032,
+    "firstVisitClsMax": 0.004,
+    "loadLongestTask": 145,
+    "firstPageBytes": 97950,
+    "firstPageRows": 200,
+    "meanRowBytes": 490,
+    "refineInpMax": 56,
+    "refineClsMax": 0,
+    "blankFrames": 0,
+    "loadMoreInpMax": 88,
+    "rowsAfterPaging": 2000,
+    "windowed": true,
+    "drawnRowsAtEnd": 64,
+    "scrollFrameP95": 16.7,
+    "scrollLongestTask": 0,
+    "liveRequests": 12
+  },
+  "checks": [
+    {
+      "name": "First rows p95 (ms)",
+      "value": 890.5,
+      "budget": 1000,
+      "pass": true
+    },
+    {
+      "name": "Request to paint p95 (ms)",
+      "value": 278,
+      "budget": 400,
+      "pass": true
+    },
+    {
+      "name": "Chart ready p95 (ms)",
+      "value": 922,
+      "budget": 1500,
+      "pass": true
+    },
+    {
+      "name": "CLS during load, max",
+      "value": 0.032,
+      "budget": 0.1,
+      "pass": true
+    },
+    {
+      "name": "Longest task during load (ms)",
+      "value": 145,
+      "budget": 200,
+      "pass": true
+    },
+    {
+      "name": "Field shares p95 (ms)",
+      "value": 1123.4,
+      "budget": 2000,
+      "pass": true
+    },
+    {
+      "name": "First page bytes",
+      "value": 97950,
+      "budget": 120000,
+      "pass": true
+    },
+    {
+      "name": "Mean row bytes",
+      "value": 490,
+      "budget": 600,
+      "pass": true
+    },
+    {
+      "name": "Refinement INP max (ms)",
+      "value": 56,
+      "budget": 200,
+      "pass": true
+    },
+    {
+      "name": "Refinement CLS max",
+      "value": 0,
+      "budget": 0.02,
+      "pass": true
+    },
+    {
+      "name": "Blank frames",
+      "value": 0,
+      "budget": 0,
+      "pass": true
+    },
+    {
+      "name": "Load more INP max (ms)",
+      "value": 88,
+      "budget": 200,
+      "pass": true
+    },
+    {
+      "name": "Scroll frame p95 (ms)",
+      "value": 16.7,
+      "budget": 16.7,
+      "pass": true
+    },
+    {
+      "name": "Longest task while scrolling (ms)",
+      "value": 0,
+      "budget": 200,
+      "pass": true
+    },
+    {
+      "name": "Live requests in 60 s",
+      "value": 12,
+      "budget": 13,
+      "pass": true
+    }
+  ],
+  "cold": [
+    {
+      "explorer": 460,
+      "firstRow": 650.4,
+      "requestToPaint": 265,
+      "responseToPaint": 98.6,
+      "chart": 650.4,
+      "fields": 825.6,
+      "bytes": 97950,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 106
+    },
+    {
+      "explorer": 519.7,
+      "firstRow": 717,
+      "requestToPaint": 256.5,
+      "responseToPaint": 103.8,
+      "chart": 717,
+      "fields": 928.3,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 87
+    },
+    {
+      "explorer": 570.9,
+      "firstRow": 638.2,
+      "requestToPaint": 167.6,
+      "responseToPaint": 75.7,
+      "chart": 860.4,
+      "fields": 860.4,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 118
+    },
+    {
+      "explorer": 434.1,
+      "firstRow": 571.5,
+      "requestToPaint": 196.4,
+      "responseToPaint": 75,
+      "chart": 571.5,
+      "fields": 680.9,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 71
+    },
+    {
+      "explorer": 556.9,
+      "firstRow": 661.2,
+      "requestToPaint": 278,
+      "responseToPaint": 143.5,
+      "chart": 661.2,
+      "fields": 860.5,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 128
+    },
+    {
+      "explorer": 1185.5,
+      "firstRow": 859,
+      "requestToPaint": 196.2,
+      "responseToPaint": 80.6,
+      "chart": 922,
+      "fields": 1105.8,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 98
+    },
+    {
+      "explorer": 479.2,
+      "firstRow": 594.9,
+      "requestToPaint": 166.2,
+      "responseToPaint": 76.7,
+      "chart": 853.2,
+      "fields": 853.2,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 118
+    },
+    {
+      "explorer": 313.4,
+      "firstRow": 506.5,
+      "requestToPaint": 264.5,
+      "responseToPaint": 129.3,
+      "chart": 506.5,
+      "fields": 738.6,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 117
+    },
+    {
+      "explorer": 478.1,
+      "firstRow": 558.5,
+      "requestToPaint": 221.2,
+      "responseToPaint": 132.7,
+      "chart": 558.5,
+      "fields": 643.8,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 100
+    },
+    {
+      "explorer": 559.4,
+      "firstRow": 890.5,
+      "requestToPaint": 441.5,
+      "responseToPaint": 91.6,
+      "chart": 821.6,
+      "fields": 1088.7,
+      "bytes": 97950,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 121
+    },
+    {
+      "explorer": 736.4,
+      "firstRow": 834.6,
+      "requestToPaint": 222.3,
+      "responseToPaint": 118.4,
+      "chart": 889.9,
+      "fields": 1225.8,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 120
+    },
+    {
+      "explorer": 574.1,
+      "firstRow": 659,
+      "requestToPaint": 229,
+      "responseToPaint": 127,
+      "chart": 712.5,
+      "fields": 930.1,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 87
+    },
+    {
+      "explorer": 487.7,
+      "firstRow": 638.2,
+      "requestToPaint": 226.7,
+      "responseToPaint": 86.8,
+      "chart": 638.2,
+      "fields": 791.4,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 75
+    },
+    {
+      "explorer": 542.1,
+      "firstRow": 646.4,
+      "requestToPaint": 207.1,
+      "responseToPaint": 86.9,
+      "chart": 646.4,
+      "fields": 869.8,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 131
+    },
+    {
+      "explorer": 544.7,
+      "firstRow": 656.9,
+      "requestToPaint": 240,
+      "responseToPaint": 136.5,
+      "chart": 656.9,
+      "fields": 848.4,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 107
+    },
+    {
+      "explorer": 1209.9,
+      "firstRow": 935.3,
+      "requestToPaint": 221.3,
+      "responseToPaint": 84.1,
+      "chart": 935.3,
+      "fields": 1123.4,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 145
+    },
+    {
+      "explorer": 375.3,
+      "firstRow": 465.7,
+      "requestToPaint": 186.4,
+      "responseToPaint": 90.6,
+      "chart": 465.7,
+      "fields": 627.3,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 84
+    },
+    {
+      "explorer": 403.2,
+      "firstRow": 539.3,
+      "requestToPaint": 234.5,
+      "responseToPaint": 105.8,
+      "chart": 593.8,
+      "fields": 740.6,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.032,
+      "longestTask": 98
+    },
+    {
+      "explorer": 370.7,
+      "firstRow": 502.6,
+      "requestToPaint": 168.5,
+      "responseToPaint": 74.1,
+      "chart": 502.6,
+      "fields": 613.7,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 65
+    },
+    {
+      "explorer": 467.3,
+      "firstRow": 596.1,
+      "requestToPaint": 207.4,
+      "responseToPaint": 90.6,
+      "chart": 596.1,
+      "fields": 712.1,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.031,
+      "longestTask": 79
+    }
+  ],
+  "firstVisit": [
+    {
+      "explorer": 290.2,
+      "firstRow": 356,
+      "requestToPaint": 134.1,
+      "responseToPaint": 54.9,
+      "chart": 474,
+      "fields": 474,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.004,
+      "longestTask": 65
+    },
+    {
+      "explorer": 535.2,
+      "firstRow": 665,
+      "requestToPaint": 203.1,
+      "responseToPaint": 103.1,
+      "chart": 665,
+      "fields": 922.4,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.004,
+      "longestTask": 118
+    },
+    {
+      "explorer": 378.2,
+      "firstRow": 765.3,
+      "requestToPaint": 499.7,
+      "responseToPaint": 159.2,
+      "chart": 610.6,
+      "fields": 1056.6,
+      "bytes": 97944,
+      "rows": 200,
+      "domRows": 200,
+      "cls": 0.004,
+      "longestTask": 128
+    }
+  ],
+  "refine": [
+    {
+      "q": "event.outcome:failure",
+      "inp": 48,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "@role:alerts",
+      "inp": 32,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "destination.port:4444",
+      "inp": 24,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "host.name:ws-0142",
+      "inp": 24,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "@level>=high",
+      "inp": 16,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "event.action:dns_query",
+      "inp": 32,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "@ip:192.0.2.150",
+      "inp": 32,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "NOT event.outcome:success",
+      "inp": 40,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "event.module:nginx",
+      "inp": 56,
+      "cls": 0,
+      "blank": 0
+    },
+    {
+      "q": "",
+      "inp": 56,
+      "cls": 0,
+      "blank": 0
+    }
+  ],
+  "deep": {
+    "clicks": [
+      88,
+      72,
+      32,
+      32,
+      40,
+      48,
+      32,
+      40,
+      32
+    ],
+    "rows": 2000,
+    "windowed": true,
+    "drawnRows": 64,
+    "scrollLongest": 0
+  },
+  "live": {
+    "seconds": 60,
+    "requests": 12
+  }
+}

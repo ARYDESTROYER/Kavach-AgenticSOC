@@ -786,8 +786,10 @@ def test_log_row_projection_is_unchanged():
     ev = RawEvent(id="e9", source={"message": ["first", "second"]}, timestamp_millis=0,
                   ip="1.2.3.4", rule=None, rule_name="Named rule")
     row = log_rows.log_row(ev)
+    # Round 19 (EVT SPEC 4.3, re-pinned): every row also carries its feed's role and id.
     assert row == {
         "id": "e9", "ts": "", "source_ip": "1.2.3.4", "user": None, "host": None,
         "rule": "Named rule", "severity": ev.severity, "message": "first",
+        "role": "events", "feed_id": "",
         "_raw": {"message": ["first", "second"]},
     }

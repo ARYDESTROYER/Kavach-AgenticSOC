@@ -141,7 +141,7 @@ const NAV_ID = /^[\w.:-]{1,128}$/;
 const navId = re(NAV_ID);
 // No space: a hand-typed `+05:00` reaches URLSearchParams as a space and must fail
 // closed (pageHash writes `+` as `%2B`, which round-trips).
-const navTime = re(/^(now(-\d{1,5}[mhdw])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
+const navTime = re(/^(now(-\d{1,5}[smhdwM])?(\/[smhdwM])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
 const severity = re(/^(info|low|medium|high|critical)$/);
 const logText = text(512);
 /** "Rule is": the exact rule value, 256 characters, spaces and any letters allowed. */
@@ -174,6 +174,10 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
     rule: ruleValue,
     severity,
     severity_gte: severity,
+    // Round 19 (EVT SPEC 5.10): the explorer's query, copied view and open event.
+    q: text(2000),
+    view: logText,
+    ev: text(1024),
   },
   // `builtin:<id>`, a personal board id, `u:<sha8>` or `new` (SPEC §2.2 item 4).
   dashboards: { board: navId },

@@ -136,7 +136,7 @@
   },
   "analyst/logs-search.md": {
    "title": "Logs and search",
-   "description": "Browse recent normalized events and find cases, sources, and destinations without changing source data.",
+   "description": "Search every event your sources hold with one query language, read an event and the events around it, and find cases, sources and destinations without changing source data.",
    "nav": [
     "Use the product",
     "User and analyst guide",
@@ -3280,67 +3280,157 @@
    "page": "analyst/logs-search.md",
    "anchor": "",
    "heading": "",
-   "text": "Open **Triage → Logs** to inspect recent events across enabled, browse-capable\nsources. This surface is read-only and requires `sources:read` when RBAC is enabled.",
+   "text": "Open **Triage → Logs** to explore the events of every enabled source that can be\nbrowsed. Logs is read-only and needs `sources:read` when role-based access is on.",
    "console": [
     "page:logs"
    ]
   },
   {
-   "id": "analyst/logs-search#unified-logs:0",
+   "id": "analyst/logs-search#the-explorer:0",
    "page": "analyst/logs-search.md",
-   "anchor": "unified-logs",
-   "heading": "Unified logs",
-   "text": "The unified view in **Triage → Logs** fans out to each source and merges rows newest\nfirst. Every row includes `source_id` and source name so identical-looking events remain\nattributable.\n\n- Pull connectors perform a bounded search with the source's own field mapping,\n  index scope, TLS settings, and read-only credential.\n- Push, queue, and object-store receivers show their recent in-process browse buffer.\n- A source timeout or read error is returned as a per-source failure; successful\n  sources still render.\n- The result is capped at 200 rows per source and 200 merged rows (the page asks for\n  150).\n\nThe page header holds the time range and Refresh. The time-range pill offers the last\n15 minutes, 1 hour, 4 hours, 24 hours or 7 days, and a refresh choice of **Off** or\n**Live** (a live tail that reads again every 10 seconds). Below it, filter the logs by\nfree text, such as a word from the message, a rule or a host name, and press Enter to\nsearch. The search and the time range apply to pull sources. A push, queue or\nobject-store receiver returns its live-tail buffer, which ignores the search and, unless\nan exact filter (below) is set, the time range too; a note above the table names those\nsources.",
+   "anchor": "the-explorer",
+   "heading": "The explorer",
+   "text": "The page reads, from the top:",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-explorer:1",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-explorer",
+   "heading": "The explorer",
+   "text": "- **The header** holds the time range, **Off** or **Live**, **Refresh results** and\n  **Keyboard shortcuts**. The time range offers the last 15 minutes, 1 hour, 4 hours,\n  24 hours, 7, 14 or 30 days, the calendar ranges (Today, Yesterday, This week, Last week,\n  This month, in your time zone) and a **Custom range**. Logs opens on the last hour (the\n  last 24 hours in Demo mode) and reads at most 90 days at a time.\n- **The query bar**: type a query (see The query language) and\n  press Enter. **Query syntax** opens a short cheat sheet.\n- **The source strip**: one chip per source with the number of events it matched, or\n  what happened to it: *Not searched* (the reason is in its tooltip, for example \"The\n  query names other sources.\"), *Did not answer in 8 s*, *Could not be read*, *Does not\n  allow patterns* or *Left out after row 200*. A source searched over the events it keeps\n  in memory says *Held in memory*. **Try again** runs the whole search again from the\n  first row. **Queries sent** shows the KQL and the Query DSL each source was sent, with\n  Copy.\n- **The field sidebar** (shown from 1,400 pixels wide; **Show fields** brings it back\n  on a narrower screen, and on a phone it is behind **Fields**): the common fields first\n  (`source.ip`, `destination.ip`, `user.name`, `host.name`, `event.action`,",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-explorer:2",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-explorer",
+   "heading": "The explorer",
+   "text": "`event.outcome` and others, then each source's own mapped fields, so a Wazuh or\n  custom-mapped source is never empty), then every other field, 40 at a time. Each row\n  shows the share of matching events that have the field. Open a row for its top five\n  values, each with **Filter for** and **Filter out**, then **Add as column**, **Show\n  events that have this field** and how the counts were taken. **Hide empty fields** is on\n  by default.\n- **Events over time**: one bar per interval (at most 120 bars), split by **Level**,\n  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a\n  bar to read that interval, or drag across bars to read the span; **Back to** returns to\n  the window you came from. From the keyboard the chart is one stop: Left and Right move\n  between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape\n  clears it.\n- **The status line**: how many events match (\"4,812 events\", or \"At least 10,000\n  events\" until the chart's exact count arrives), **Newest first** or **Oldest first**,\n  the rows shown (\"Rows 1 to 200 of 4,812\") and **Columns**. Each figure explains itself\n  when you hover or select it.\n- **The event table**: Time, Source, Level, Rule, Host and Message by default. The time\n  is in your time zone and the column header names it; a group row marks each new day.\n  An alert carries a bell beside its level. **Columns** adds Role, User, Source IP,\n  Destination, Action, Outcome and any field (**Add as column** in the sidebar or the\n  event sheet), and **Reset** returns to the defaults; your choice follows you to other\n  devices. With an entity condition in the query, **Matched as** joins the columns.\n- **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or\n  the query.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-explorer:3",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-explorer",
+   "heading": "The explorer",
+   "text": "While a new search runs, the results you were reading stay on screen, dimmed, and each\npart (rows, chart, fields) is replaced in place as its own answer arrives, so nothing\njumps. If some sources did not answer, a note says how many and the results leave them\nout. If none answered, the page says so and each chip says why.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#pivot-on-an-entity:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "pivot-on-an-entity",
+   "heading": "Pivot on an entity",
+   "text": "**Search this IP in any role** (from the event sheet) and the Round 18 chat links write\nan entity condition such as `@ip:\"10.40.1.42\"`. An entity band then appears above the\nchart: the value and its role, when it was first and last seen in the range, and\n**Matched as** (how many events hold the value in each role field: source, destination,\nclient, server, host or related). An event can hold the value in several roles, so these\ncounts overlap and do not add up. **Remove** takes the condition out of the query;\n**Ask AI** asks chat about the value.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-query-language:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-query-language",
+   "heading": "The query language",
+   "text": "One query language serves Logs today and hunting later. It is close to KQL.\n\n| You type | It finds |\n|---|---|\n| `user.name:alice` | events whose `user.name` is exactly `alice` |\n| `message:\"failed password\"` | a phrase; quote any value that holds a space, a bracket or a quote |\n| `event.outcome:(failure OR unknown)` | any of several values (at most 100) |\n| `NOT event.outcome:success` or `-event.outcome:success` | everything else |\n| `destination.port >= 1024`, `@timestamp > now-15m` | a comparison on a number or a time |\n| `network.bytes:[1000 TO *]` | a range; `*` leaves an end open |\n| `process.name:power*` | a pattern (`*` and `?`), which must start with a character |\n| `process.name:*` | events that have the field at all |\n| `failed` or `\"failed password\"` | free text over the message fields |\n\n`AND`, `OR` and `NOT` are written in upper case; a lowercase `and`, `or` or `not` is\nsearched as a word, and the bar says so. `NOT` binds tightest, then `AND`, then `OR`;\nwriting two conditions side by side means `AND`. Use brackets to group.\n\n**Letter case.** Keyword fields compare letter case exactly: `user.name:Alice` does not\nfind `alice`. Analysed text fields (such as `message` on most mappings) and free text\nignore letter case.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-query-language:1",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-query-language",
+   "heading": "The query language",
+   "text": "**Quoting and backslashes.** Inside quotes, write `\\\"` for a quote and `\\\\` for a\nbackslash; a backslash before any other character stays a backslash, so\n`process.executable:\"C:\\Windows\\System32\\cmd.exe\"` finds that path as typed. A quoted\nvalue is never a pattern: `file.name:\"*\"` finds a file named `*`.\n\n**Colons.** After `field:`, a value runs to the next space or bracket, so\n`@ip:2001:db8::1`, `url.full:http://a.example/x` and\n`@timestamp > 2026-12-12T09:30:00Z` read as one value each.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#filter-by-rule-severity-source-or-entity:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "filter-by-rule-severity-source-or-entity",
+   "heading": "Filter by rule, severity, source or entity",
+   "text": "In **Triage → Logs**, filter by rule with `@rule:\"Port scan against the web tier\"`, by\nseverity with `@level:high` or `@level>=high`, by source with\n`@source:\"Elasticsearch (ECS logs)\"` and by an entity with `@ip:192.0.2.150`. A rule's\nsheet (**Open all N in Logs**), a case's **Open in Logs** and chat answers write these\nfilters for you.\n\n**Keywords.** Words that start with `@` are the product's own:\n\n| Keyword | Value |\n|---|---|\n| `@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url` | the value in any role field of its kind (`@ip` takes a network such as `10.0.0.0/8`) |\n| `@ip.source`, `@ip.destination`, `@user.source`, `@user.destination`, `@domain.source`, `@domain.destination` | the same, in one direction |\n| `@level` | `info`, `low`, `medium`, `high` or `critical` on each source's own severity scale; also `@level>=high` |\n| `@role` | `events` or `alerts`, from the source's feeds |\n| `@feed` | a feed id |\n| `@source` | a source id or its name |\n| `@rule` | a rule, exactly as named |",
    "console": [
     "page:logs"
    ]
   },
   {
-   "id": "analyst/logs-search#unified-logs:1",
+   "id": "analyst/logs-search#filter-by-rule-severity-source-or-entity:1",
    "page": "analyst/logs-search.md",
-   "anchor": "unified-logs",
-   "heading": "Unified logs",
-   "text": "The events sit on one panel titled with what it holds, for example \"Latest 150 events\"\nwith \"from 3 sources\" (or \"from 2 of 3 sources\" when one did not answer) beside it. The\ntable reads newest first:\n\n- **Time (UTC)** shows each event's time of day; the date is a group row above the\n  events of that day, shown once when the day changes.\n- **Source** shows the source's short name (its configured name without a trailing\n  part in brackets, so \"Splunk Enterprise Security (HEC)\" reads \"Splunk Enterprise\n  Security\"); the full name is the cell's tooltip.\n- **Rule** is a link: pressing it opens the rule's sheet (see below).\n- **Severity** shows the named level only (Info, Low, Medium, High or Critical); the\n  tooltip gives the raw score and the scale it was read on (\"Score 12 on a 0 to 16\n  scale\"), because each source declares its own severity scale.\n- **Message** is the widest column and reads on two lines before it is cut; the whole\n  message is its tooltip. A row's expansion shows its source and destination IP, user,\n  host and the raw payload, kept for provenance.\n\nOn a phone the events are a list rather than a table.",
+   "anchor": "filter-by-rule-severity-source-or-entity",
+   "heading": "Filter by rule, severity, source or entity",
+   "text": "**When something is wrong.** About 300 milliseconds after you stop typing, the query is\nchecked: a problem is underlined at its exact place and listed under the bar (\"Problem:\nNo source in this search has a field named \"event.outcom\".\" with **Use event.outcome**).\nSelect a problem to move the cursor there. A query with a problem does not run; the\nresults of the last query that ran stay, and the bar says which query that was. Notes,\nsuch as a field that only some sources have, never stop a search.\n\n**Suggestions.** While you type, the bar suggests fields (with their type), the `@`\nkeywords and, after `field:`, values the sources hold. Up and Down move into the list,\nTab or Enter inserts the chosen suggestion, Enter with nothing chosen runs the query, and\nEscape closes the list.\n\n**Clicks write the query for you.** Filter for, Filter out, Search this IP in any role and\nevery Open in Logs turn a value into query text one way only, always as a quoted value,\nso a value that looks like query syntax (`\") OR (\"`) stays a value. A value that cannot be\nsearched for (a line break, a control or invisible character, more than 1,024\ncharacters) leaves the action disabled with \"This value cannot be searched for. Copy it\ninstead.\" A filter added to a query with `OR` at the top is bracketed first, a filter that\nis already there changes nothing, and Filter out replaces its own Filter for.",
    "console": [
     "page:logs"
    ]
+  },
+  {
+   "id": "analyst/logs-search#the-event-sheet:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-event-sheet",
+   "heading": "The event sheet",
+   "text": "Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels\nwide; full screen on a phone). The sheet reads the event again from its source and shows\nits time in your time zone (the other zone in the tooltip), source, index, event id, role\nand feed (\"Alert, Detections feed\"), level, rule, addresses, user, host, action, outcome\nand message, then the record:\n\n- **Table** lists every field and value; **Find a field or value** narrows it. Each row's\n  menu offers **Filter for this value**, **Filter out this value**, **Add as column**,\n  **Search this IP in any role** (on address, user, host, domain, hash and URL fields) and\n  **Copy value**; an entity value also offers **Ask AI**.\n- **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.\n\nThe footer has **Copy link** (a Logs link that opens this event with your columns and\nsort), **Surrounding events**, and **Previous event** and **Next event** when the list\nallows. Moving to the next event keeps the current one on screen, dimmed, until the next\none arrives. While the sheet is open beside the list, the list keeps its time, level, host\nand message columns clear of the sheet. When the source no longer holds the event, the\nsheet says why, with **Try again** when the source did not answer.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-event-sheet:1",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-event-sheet",
+   "heading": "The event sheet",
+   "text": "The **Rule** of an event is its detection rule. An ordinary event whose source names no\nrule shows the module that logged it as **Module** instead, and the table leaves its Rule\ncell empty, so a routine DNS or web event never reads as a rule.\n\nThe same sheet opens from a source's **Browse logs**, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#surrounding-events:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "surrounding-events",
+   "heading": "Surrounding events",
+   "text": "**Surrounding events** shows the events just before and after this one, with the event\nmarked **This event**. **Around** picks the **Same source**, **Same host** or **Same\nuser**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100\neach side). An event with no host or user says so and shows the source's events instead.\n**Back to the event** returns. Selecting one of the surrounding events opens it: on Logs\nit becomes the open row; in a case's Evidence, a source's Browse or a chat answer it\nopens in the same sheet, with **Back to the first event**.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#live:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "live",
+   "heading": "Live",
+   "text": "Set the time range's refresh to **Live** to follow new events: every 5 seconds, while the\ntab is visible and the window ends now, new events appear at the top and are briefly\nhighlighted (not with reduced motion). The rate line (\"about 2.4 events a second\") explains\nhow it was worked out. Live pauses while the pointer is on the rows, a row has keyboard\nfocus, or an event or a rule is open; while it waits it counts the new events (\"Live paused\nwhile you read. 12 new events.\") and **Resume** carries on. When more new events arrived\nthan one refresh shows, a row between the new and the older events says how many are not\nshown, with **Show them**, which searches exactly that gap. After three failed refreshes\nLive stops and says so. Live follows the newest events, so it runs with **Newest first**\nand on a window that ends now; picking it with **Oldest first** or a window fixed in the\npast says why it stays off.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#keyboard:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "keyboard",
+   "heading": "Keyboard",
+   "text": "| Key | Where | Does |\n|---|---|---|\n| `/` | Logs | focus the query |\n| `g` | Logs | go to the results (the row you last used, or the first) |\n| `?` | Logs | list these keys |\n| `j` or Down, `k` or Up | the table | next or previous row |\n| Right, Left | a row | move between the row's time and its rule |\n| Enter or `o` | the table | open the event |\n| `[` and `]` | the event sheet | previous or next event |\n| `f`, `F` | a field row of the sheet | filter for, filter out the value |\n| `c` | a field row of the sheet | add the field as a column |\n| Escape | anywhere | close the innermost layer |\n| Shift+L | Logs | turn Live on or off |\n\nThe table is one stop for Tab: Tab reaches the row you last used and the next Tab leaves the\ntable. **Skip to the results**, the first stop after the query, goes there directly.\nKeys never fire while you type in a field, or with Ctrl, Alt or Cmd held. Inside a case,\nthe event sheet's keys stay in the sheet and the Case Manager's own keys keep their\nmeaning.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#links-and-the-url:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "links-and-the-url",
+   "heading": "Links and the URL",
+   "text": "The address holds the query as typed, the window (relative and calendar ranges are kept\nas written, so a link reads the same to whoever opens it) and the open event, so Back\nundoes a search and a link reopens the same view. Links from earlier versions still\nopen: their rule, severity, source and entity filters are written into the query once.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#sources-held-in-memory-and-event-logs-that-arrive-by-push:0",
+   "page": "analyst/logs-search.md",
+   "anchor": "sources-held-in-memory-and-event-logs-that-arrive-by-push",
+   "heading": "Sources held in memory and event logs that arrive by push",
+   "text": "A pull source (Elasticsearch, OpenSearch, Wazuh) is searched natively over everything its\nindex pattern holds, typed by its own field mapping and read with its read-only key. A\npush, queue or object-store receiver keeps only its newest 500 events in memory; Logs\nsearches those, comparing values exactly, and its chip says *Held in memory*.\n\nWarning: Forward event logs you want to search\n\nTo search event logs that arrive by push (syslog, HTTP, queues), forward them to\nElasticsearch or OpenSearch as well and add that cluster as a pull source. The push\nbuffer is volatile: restarting the backend clears it.\n\n**Check a cluster before you rely on it.** An operator can run\n`scripts/probe_log_explore.py` against an index with a read-only key: it reads the field\ncapabilities, sends the explorer's searches, chart and field reads, and prints each\nrequest's status, time, total and any refused clause, never a document value.",
+   "console": []
   },
   {
    "id": "analyst/logs-search#a-rules-sheet:0",
    "page": "analyst/logs-search.md",
    "anchor": "a-rules-sheet",
    "heading": "A rule's sheet",
-   "text": "Pressing a rule anywhere in the Console (a log row, a case's facts, Auto-tuning, the\nCyber Defence Center's top signatures, a dashboard rule widget) opens the same rule\nsheet, on the last 3 days unless it was opened from a page with its own window. A strip\nat the top counts the rule's alerts in the window (exact, or a floor when a source could\nnot count all of its data) and, for every case the rule ever opened, the cases, how many\nare still open and the analyst outcome. Below it are alerts over time by severity, the\ntop source IPs and targets, the latest alerts, the cases, and the rule's facts (where it\nis defined, its tuning and any \"declared benign\" policy). Each part checks its own\npermission, so a missing permission hides one part, never the sheet, and the sheet never\nstates a zero it did not count. Opening it calls no model. **Open all N in Logs** opens\n**Triage → Logs** filtered to that rule (the number only when the count is exact),\n**Show the N cases** opens those cases, and **Ask AI about this rule** asks chat about\nit.",
-   "console": [
-    "page:logs"
-   ]
-  },
-  {
-   "id": "analyst/logs-search#exact-filters:0",
-   "page": "analyst/logs-search.md",
-   "anchor": "exact-filters",
-   "heading": "Exact filters",
-   "text": "Opened from a rule's sheet or a chat answer, **Triage → Logs** can carry exact filters\nthe server applies: \"Rule is\" (the exact rule value), \"Severity is High\" (one named\nlevel) and \"Severity High or above\". Each is a removable chip. While \"Rule is\" is set\nthe Rule column is left out, and the event count above the table is the server's matched\ncount (\"381 events · last 3 days\", or \"At least 1,000 events\" when a source could not\ncount exactly), never a sum of the rows shown. The filters apply to a live-tail buffer\ntoo, and while one is set the buffer is also kept to the time range, so its rows match\nthe window the header names. A linked window longer than 90 days keeps every filter and\nreads the last 90 days of that window, and the header says so.",
-   "console": [
-    "page:logs"
-   ]
-  },
-  {
-   "id": "analyst/logs-search#an-entity-from-chat:0",
-   "page": "analyst/logs-search.md",
-   "anchor": "an-entity-from-chat",
-   "heading": "An entity from chat",
-   "text": "**Open in Logs** under a chat answer about one value (\"Investigate all logs from\n198.51.100.77\") opens **Triage → Logs** with an entity chip, for example \"IP is\n198.51.100.77, any role\": every event that holds the value in any role field of its kind\n(source, destination, client, server, host or the related fields), or in one direction\n(\"as destination\") when the answer asked for one. The count above the table is the\nserver's, over the answer's window, so Logs shows the population the answer counted.\nRemove the chip to browse the window without it.\n\nWarning: Recent push logs are not an archive\n\nThe push browse buffer is volatile. Restarting the backend clears it. Cases keep\nselected identifiers and evidence, but the authoritative raw event should remain\nin the sending system, broker, or object store.",
-   "console": [
-    "page:logs"
-   ]
+   "text": "Pressing a rule anywhere in the Console (a log row, a case's facts, Auto-tuning, the\nCyber Defence Center's top signatures, a dashboard rule widget) opens the same rule\nsheet, on the last 3 days unless it was opened from a page with its own window. A strip\nat the top counts the rule's alerts in the window (exact, or a floor when a source could\nnot count all of its data) and, for every case the rule ever opened, the cases, how many\nare still open and the analyst outcome. Below it are alerts over time by severity, the\ntop source IPs and targets, the latest alerts, the cases, and the rule's facts (where it\nis defined, its tuning and any \"declared benign\" policy). Each part checks its own\npermission, so a missing permission hides one part, never the sheet, and the sheet never\nstates a zero it did not count. Opening it calls no model. **Open all N in Logs** opens\nLogs on that rule, **Show the N cases** opens those cases, and **Ask AI about this rule**\nasks chat about it.",
+   "console": []
   },
   {
    "id": "analyst/logs-search#browse-one-source:0",
    "page": "analyst/logs-search.md",
    "anchor": "browse-one-source",
    "heading": "Browse one source",
-   "text": "From **Platform → Sources**, open a source and choose its log view when available.\nThis runs the same bounded source-specific search or buffer read. An empty result can\nmean a quiet source, an overly narrow time range, a mapping mismatch, or a source that\nhas not received data; check source health and coverage before concluding that the\npipeline is broken.",
+   "text": "From **Platform → Sources**, choose **Browse logs** on a source: a sheet with its newest\nevents of the last 24 hours (50 rows) in the same event table. Select a row to read the\nevent in place of the list, and **Back to recent events** to return. **Open in Logs**\nopens the explorer on that source. A source that is turned off can still be browsed: the\nsheet says that nothing new arrives from it and shows the events it still holds. An empty\nresult can mean a quiet source, a mapping mismatch or a source that has not received data;\ncheck source health before concluding that the pipeline is broken.\n\nA case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the\nlast 7 days with every event that holds the value in any role (`@ip:\"203.0.113.9\"`).",
    "console": [
     "page:sources"
    ]
@@ -3350,15 +3440,15 @@
    "page": "analyst/logs-search.md",
    "anchor": "global-search-and-command-palette",
    "heading": "Global search and command palette",
-   "text": "Use the command palette to find:\n\n- cases by ID, title, entity, tag, or source;\n- configured sources by name, type, or ID;\n- navigation and Settings destinations; and\n- your saved chat conversations by their content.\n\nThe palette also offers **New chat**, **Open Reports**, and **Ask AI**, which opens a new\nWorkspace Chat with what you typed in the composer, ready to review and send. Chat\nentries are listed after pages and settings, so pressing Enter on a page name still\nopens that page.\n\nPages come first under **Go to page** when their name is what you typed, starts with it,\nor has a word that starts with it: \"appro\" finds **Approvals** and \"audit\" finds **Audit\nlog**. Enter always opens the first row on screen: when matching cases and sources arrive\na moment after you type, they are listed above the other rows and the selection moves back\nto the top, unless you already moved it with the arrow keys or the pointer.\n\nGlobal search is bounded and requires `cases:read`. It is a navigation aid, not an\nunbounded raw-event search engine.",
+   "text": "Use the command palette to find:\n\n- cases by ID, title, entity, tag, or source;\n- configured sources by name, type, or ID;\n- navigation and Settings destinations; and\n- your saved chat conversations by their content.\n\nThe palette also offers **New chat**, **Open Reports**, and **Ask AI**, which opens a new\nWorkspace Chat with what you typed in the composer, ready to review and send. Chat\nentries are listed after pages and settings, so pressing Enter on a page name still\nopens that page.\n\nPages come first under **Go to page** when their name is what you typed, starts with it,\nor has a word that starts with it: \"appro\" finds **Approvals** and \"audit\" finds **Audit\nlog**. Enter always opens the first row on screen: when matching cases and sources arrive\na moment after you type, they are listed above the other rows and the selection moves back\nto the top, unless you already moved it with the arrow keys or the pointer.\n\nGlobal search is bounded and requires `cases:read`. It is a navigation aid, not an\nunbounded raw-event search engine.\n\n**Open in Logs** on a Workspace Chat result opens Logs with the exact query and absolute\ntime window behind that result, so you can inspect the events yourself.",
    "console": []
   },
   {
-   "id": "analyst/logs-search#global-search-and-command-palette:1",
+   "id": "analyst/logs-search#what-is-recorded:0",
    "page": "analyst/logs-search.md",
-   "anchor": "global-search-and-command-palette",
-   "heading": "Global search and command palette",
-   "text": "**Open in Logs** on a Workspace Chat result opens this page with the exact query,\nsource, and absolute time window behind that result, so you can inspect the events\nyourself. It is offered only when the Logs page can apply the same filter. **Live tail**\nis unavailable only while that window ends at a fixed time in the past, because nothing\nnew can arrive in it; choose another time range to follow new events.",
+   "anchor": "what-is-recorded",
+   "heading": "What is recorded",
+   "text": "Each person's searches are recorded as **Logs searched** rows (one per query and set of\nsources every ten minutes, naming the query and the sources read), and opening an event or\nits surrounding events as **Log event viewed**. Nothing you search is sent to a model.",
    "console": []
   },
   {
@@ -3366,7 +3456,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "treat-log-content-as-data",
    "heading": "Treat log content as data",
-   "text": "Log messages, field names, entities, and raw payload values can be attacker\ncontrolled. Agentic SOC renders them as plain data and fences them before model use. Do not\ncopy an instruction embedded in a log into a trusted runbook or memory entry without\nindependent verification.\n\nContinue with Investigation or the\nsource support matrix.",
+   "text": "Log messages, field names, entities, and raw payload values can be attacker\ncontrolled. Agentic SOC renders them as plain text and fences them before any model use.\nDo not copy an instruction embedded in a log into a trusted runbook or memory entry\nwithout independent verification.\n\nContinue with Investigation or the\nsource support matrix.",
    "console": []
   },
   {

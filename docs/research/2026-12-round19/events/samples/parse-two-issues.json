@@ -1,0 +1,114 @@
+{
+  "status": 200,
+  "body": {
+    "q": "event.outcom:failure AND (user.name:alice",
+    "ok": false,
+    "normalised": "event.outcom:failure AND user.name:alice",
+    "issues": [
+      {
+        "code": "python_match",
+        "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+        "start": 0,
+        "end": 0,
+        "severity": "warning",
+        "source_ids": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-wazuh",
+          "demo-syslog",
+          "demo-entra-id"
+        ],
+        "suggestions": []
+      },
+      {
+        "code": "unknown_field",
+        "message": "No source in this search has a field named \"event.outcom\". To search for the text itself, put it in quotes.",
+        "start": 0,
+        "end": 12,
+        "severity": "error",
+        "source_ids": [],
+        "suggestions": [
+          "event.outcome"
+        ]
+      },
+      {
+        "code": "unclosed_paren",
+        "message": "This bracket is not closed.",
+        "start": 25,
+        "end": 26,
+        "severity": "error",
+        "source_ids": [],
+        "suggestions": []
+      },
+      {
+        "code": "field_absent",
+        "message": "\"user.name\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+        "start": 26,
+        "end": 35,
+        "severity": "warning",
+        "source_ids": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-wazuh",
+          "demo-syslog",
+          "demo-entra-id"
+        ],
+        "suggestions": []
+      }
+    ],
+    "tokens": [
+      {
+        "start": 0,
+        "end": 12,
+        "kind": "field"
+      },
+      {
+        "start": 13,
+        "end": 20,
+        "kind": "value"
+      },
+      {
+        "start": 21,
+        "end": 24,
+        "kind": "operator"
+      },
+      {
+        "start": 25,
+        "end": 26,
+        "kind": "paren"
+      },
+      {
+        "start": 26,
+        "end": 35,
+        "kind": "field"
+      },
+      {
+        "start": 36,
+        "end": 41,
+        "kind": "value"
+      }
+    ],
+    "entity": null,
+    "fields": [
+      "event.outcom",
+      "user.name"
+    ],
+    "top_or": false,
+    "conjuncts": [
+      {
+        "start": 0,
+        "end": 20,
+        "negated": false,
+        "field": "event.outcom",
+        "value": "failure"
+      },
+      {
+        "start": 26,
+        "end": 41,
+        "negated": false,
+        "field": "user.name",
+        "value": "alice"
+      }
+    ]
+  }
+}

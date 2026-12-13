@@ -776,7 +776,7 @@ describe('console grammar guard: the detectors themselves', () => {
   });
 
   it('holds a routed page header outside soc/pages to the page rules, but not an embedded one', () => {
-    expect(PAGE_FILES).toContain('soc/components/UnifiedLogsSheet.tsx');
+    expect(PAGE_FILES).toContain('soc/components/logs/explorer/LogsExplorer.tsx');
     expect(PAGE_FILES).toContain('soc/chat/report/ReportsLibrary.tsx');
     expect(isEmbeddedTag(' embedded title="x"')).toBe(true);
     expect(isEmbeddedTag(' title="x" embedded={true}')).toBe(true);

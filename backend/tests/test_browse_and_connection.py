@@ -165,8 +165,10 @@ def test_log_row_projection_shape_and_raw():
     hit = {"_id": "abc", "_index": INDEX, "_source": src}
     ev = RawEvent.from_hit(hit, prefs)
     row = _log_row(ev)
+    # Round 19 (EVT SPEC 4.3, re-pinned): every row also carries its feed's role and id.
     assert set(row.keys()) == {"id", "ts", "source_ip", "user", "host", "rule",
-                               "severity", "message", "_raw"}
+                               "severity", "message", "role", "feed_id", "_raw"}
+    assert row["role"] == "events" and row["feed_id"] == ""
     # _raw is the full source doc (log data), source_ip reflects the mapped field.
     assert row["_raw"] == src
     assert row["source_ip"] == "198.51.100.7"

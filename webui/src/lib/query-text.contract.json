@@ -1,0 +1,165 @@
+{
+  "$comment": "Round 19 EVT SPEC 4.2a: the one way a value becomes query text. Each case is a field, a value (or a list of values) and a mode ('for' or 'out'); 'text' is the exact query text, or null when the value cannot be searched for (the Console then offers Copy only). Read by backend/tests/test_filter_grammar_text.py and the Console's query-text test, so the two serialisers cannot drift.",
+  "cases": [
+    {
+      "field": "user.name",
+      "value": "\"",
+      "mode": "for",
+      "text": "user.name:\"\\\"\""
+    },
+    {
+      "field": "user.name",
+      "value": "\\",
+      "mode": "for",
+      "text": "user.name:\"\\\\\""
+    },
+    {
+      "field": "process.executable",
+      "value": "C:\\Windows\\System32\\cmd.exe",
+      "mode": "for",
+      "text": "process.executable:\"C:\\\\Windows\\\\System32\\\\cmd.exe\""
+    },
+    {
+      "field": "message",
+      "value": ") OR (",
+      "mode": "for",
+      "text": "message:\") OR (\""
+    },
+    {
+      "field": "message",
+      "value": "a\" OR NOT @level:info OR \"",
+      "mode": "for",
+      "text": "message:\"a\\\" OR NOT @level:info OR \\\"\""
+    },
+    {
+      "field": "file.name",
+      "value": "*",
+      "mode": "for",
+      "text": "file.name:\"*\""
+    },
+    {
+      "field": "message",
+      "value": "fail?",
+      "mode": "for",
+      "text": "message:\"fail?\""
+    },
+    {
+      "field": "@ip",
+      "value": "2001:db8::1",
+      "mode": "for",
+      "text": "@ip:\"2001:db8::1\""
+    },
+    {
+      "field": "event.time",
+      "value": "09:30",
+      "mode": "for",
+      "text": "event.time:\"09:30\""
+    },
+    {
+      "field": "message",
+      "value": "line one\nline two",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "message",
+      "value": "\ud83d\ude42",
+      "mode": "for",
+      "text": "message:\"\ud83d\ude42\""
+    },
+    {
+      "field": "message",
+      "value": "abc\u200fdef",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "message",
+      "value": "line\u2028two",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "message",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "for",
+      "text": "message:\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+    },
+    {
+      "field": "message",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "message",
+      "value": "",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "bad field",
+      "value": "x",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "@ip",
+      "value": "10.40.1.42",
+      "mode": "for",
+      "text": "@ip:\"10.40.1.42\""
+    },
+    {
+      "field": "user.name",
+      "value": "svc_backup",
+      "mode": "out",
+      "text": "NOT user.name:\"svc_backup\""
+    },
+    {
+      "field": "@source",
+      "value": "demo-elastic",
+      "mode": "for",
+      "text": "@source:\"demo-elastic\""
+    },
+    {
+      "field": "url.full",
+      "value": "http://a.example/x?q=1&r=*",
+      "mode": "for",
+      "text": "url.full:\"http://a.example/x?q=1&r=*\""
+    },
+    {
+      "field": "message",
+      "value": "tab\there",
+      "mode": "for",
+      "text": null
+    },
+    {
+      "field": "user.name",
+      "values": [
+        "alice",
+        "bob",
+        "c\"d"
+      ],
+      "mode": "for",
+      "text": "user.name:(\"alice\" OR \"bob\" OR \"c\\\"d\")"
+    },
+    {
+      "field": "@rule",
+      "values": [
+        "Port scan",
+        "x\\y"
+      ],
+      "mode": "out",
+      "text": "NOT @rule:(\"Port scan\" OR \"x\\\\y\")"
+    },
+    {
+      "field": "user.name",
+      "values": [
+        "ok",
+        "bad\nvalue"
+      ],
+      "mode": "for",
+      "text": null
+    }
+  ]
+}
