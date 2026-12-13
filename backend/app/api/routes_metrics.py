@@ -574,8 +574,7 @@ async def metrics_posture(
         open_now_count=population.open_now,
         open_now_unavailable=(
             None if population.open_now is not None or span is None else
-            "the store could not count its open cases, so only open cases created in "
-            "the selected window were counted; this is a lower bound"
+            _open_stock_reason(population)
         ),
         # A read that failed partway is never certified as covering the window.
         read_error=(population.read_error or None) if not population.complete else None,
@@ -583,6 +582,22 @@ async def metrics_posture(
     )
     # All time reads the shared 60 s population: say when it was read (WP06, WP12).
     return _stamp_read_time(rollup, population) if span is None else rollup
+
+
+def _open_stock_reason(population: Any) -> str:
+    """Why the posture's open stock is a lower bound. Round 19 (the integration review): the
+    stock leaves open Event activity out, so a store that counted every case but could not count
+    its open Event activity is named as such, not as a store that could not count its open
+    cases."""
+    if population.store_total is not None and population.open_event_activity is None:
+        return (
+            "the store could not tell open Event activity apart, so only open cases created in "
+            "the selected window were counted; this is a lower bound"
+        )
+    return (
+        "the store could not count its open cases, so only open cases created in "
+        "the selected window were counted; this is a lower bound"
+    )
 
 
 #: Why an explanation lists no case rows for a caller without ``cases:read``.

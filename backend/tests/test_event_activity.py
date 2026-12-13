@@ -487,6 +487,27 @@ async def test_the_open_stock_leaves_open_event_activity_out(app_state) -> None:
     assert active == 2 and picked_and_alert == 3  # the closed one is not open
 
 
+async def test_an_uncounted_open_event_activity_is_named_as_the_cause(app_state, monkeypatch) -> None:
+    """Round 19 integration review (nit): a store that counts every case but cannot count its
+    open Event activity reports the open stock as a lower bound for that reason, not as a store
+    that could not count its open cases."""
+    from app.api import metrics_shared
+    from app.api.routes_metrics import metrics_posture
+
+    for case in _store_population_cases():
+        await app_state.cases.save(case)
+
+    async def _cannot(_store, *, now=None):
+        return None
+
+    monkeypatch.setattr(metrics_shared, "open_event_activity_count", _cannot)
+    metrics_shared.invalidate_case_population_cache()
+    body = await metrics_posture(window_hours=24, compare="", state=app_state, _=None)
+    assert body["open_now"]["complete"] is False
+    assert "could not tell open Event activity apart" in body["open_now"]["reason"]
+    assert "could not count its open cases" not in body["open_now"]["reason"]
+
+
 async def test_the_metrics_payload_names_open_event_activity(app_state) -> None:
     """Round 19 integration review (CON-12): ``GET /api/metrics`` keeps Event activity in
     ``by_status`` and names it, so Metrics > Operational reconciles with the Case Manager."""
