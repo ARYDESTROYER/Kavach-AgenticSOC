@@ -707,7 +707,7 @@ export const ROUTES: Record<PageId, RouteDef> = {
   tuning: { element: Tuning },
   batchjobs: { element: BatchJobs },
   baseline: { element: BaselineStats },
-  team: { element: TeamActivity },
+  team: { element: TeamActivity, render: (c) => <TeamActivity range={c.opts?.range} /> },
   docs: { element: Docs },
 
   /* ---- Host-tab leaves: route THROUGH the host with a forced tab (see rule above) --- */

@@ -10,7 +10,7 @@
  *   person sheet names the zone.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { PersonActivity, TeamActivity, TeamEvents } from '@/lib/types-team';
 
@@ -44,6 +44,7 @@ vi.mock('@/lib/api-team', async (importOriginal) => {
 
 import TeamActivityPage from '../../TeamActivity';
 import { TooltipProvider } from '@/ui/tooltip';
+import { RouterProvider, useRoute } from '@/soc/router';
 import {
   TEAM_CLAMP_WARNING,
   TEAM_RANGES,
@@ -238,6 +239,40 @@ describe('the page', () => {
     // A calendar pick still sends the server's day token.
     fireEvent.click(within(calendar).getByRole('button', { name: 'Yesterday' }));
     await waitFor(() => expect(h.activity).toHaveBeenLastCalledWith('yesterday', expect.anything()));
+  });
+
+  it('opens the range its link names and keeps a picked range in the hash (UIX 6)', async () => {
+    // As the registry renders it: the route's `range` opt is the page's prop.
+    function Routed() {
+      return <TeamActivityPage range={useRoute().opts?.range} />;
+    }
+    window.location.hash = '#/team?range=now-30d';
+    const { unmount } = render(
+      <TooltipProvider>
+        <RouterProvider>
+          <Routed />
+        </RouterProvider>
+      </TooltipProvider>,
+    );
+    await screen.findByTestId('team-kpis');
+    expect(h.activity).toHaveBeenLastCalledWith('now-30d', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: /time range$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Last 7 days/ }));
+    await waitFor(() => expect(h.activity).toHaveBeenLastCalledWith('now-7d', expect.anything()));
+    expect(window.location.hash).toBe('#/team?range=now-7d');
+    // Today, the default, leaves the hash bare.
+    fireEvent.click(screen.getByRole('button', { name: /time range$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(h.activity).toHaveBeenLastCalledWith('today', expect.anything()));
+    expect(window.location.hash).toBe('#/team');
+    // A link to another range (Back, Forward or a typed link) opens it.
+    act(() => {
+      window.location.hash = '#/team?range=yesterday';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await waitFor(() => expect(h.activity).toHaveBeenLastCalledWith('yesterday', expect.anything()));
+    unmount();
+    window.location.hash = '';
   });
 
   it('refuses a start after the end in the form', async () => {

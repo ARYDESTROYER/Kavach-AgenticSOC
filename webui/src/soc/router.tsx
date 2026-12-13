@@ -188,6 +188,8 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
   // Round 16 (SPEC §4.4 WP07): a release (`v`) and one of its highlights (`h`); the page
   // uses only values that name a release and a highlight it ships.
   whats_new: { v: navId, h: navId },
+  // Round 19 (UIX 6): Team activity's range, a server window token (a preset or `A..B` days).
+  team: { range: re(/^(today|yesterday|now-(7|30)d|\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d)$/) },
   audit: {
     scope: re(/^(people|agent|all)$/),
     from: navTime,
@@ -422,7 +424,7 @@ function replaceHash(hash: string): void {
  * page and changes only these replaces the history entry, so tab clicks never stack Back
  * steps: Back leaves the page.
  */
-const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'] };
+const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'], team: ['range'] };
 
 /** True when `to` is `from` with only a {@link VIEW_KEYS} value changed, on `page`. */
 function changesOnlyView(page: PageId, from: string, to: string): boolean {

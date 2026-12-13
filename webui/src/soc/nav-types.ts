@@ -129,6 +129,12 @@ export type NavOpts = {
   queueScope?: 'events';
   /** Runbooks: the runbook the editor opens, or `new`. */
   id?: string;
+  /**
+   * Team activity (Round 19 UIX 6): the range as its server window token (`today`,
+   * `yesterday`, `now-7d`, `now-30d` or `YYYY-MM-DD..YYYY-MM-DD`); a durable hash key
+   * (`#/team?range=now-7d`). The page re-reads it with `teamRangeFromToken`.
+   */
+  range?: string;
   /*
    * Runbooks (Round 19 TRIAL, SPEC §5): in-memory requests only. The router never writes
    * them to the hash (an href carries `id` alone), so a refresh, a new tab or a typed link
