@@ -334,7 +334,8 @@ backend/app/
                      frames published AFTER save, never before decide(); Round 16
                      `publish_many` (one event, one id, on several topics) and the
                      `case.investigation` frame on `cases`, `cases:{id}` and the new
-                     `investigations` topic (ids and enums only)
+                     `investigations` topic (ids and enums only); Round 19 `activity: true`
+                     on a `case.changed` frame of an Event activity case
   engine/            correlation (multi-strategy + opt-in cross-source linking) ·
                      risk · cost_gate · case_manager (AutoClosePolicy; decide() pure) ·
                      signatures · poller · poller_manager (Round-4: PollerManager IS
