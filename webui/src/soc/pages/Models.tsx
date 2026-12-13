@@ -93,18 +93,36 @@ function errMsg(e: unknown, fallback: string): string {
 /** A tab body: the panel rhythm under the underline tabs. */
 const TAB_BODY = 'mt-6 flex flex-col gap-4 xl:gap-5 3xl:gap-6';
 
-export default function Models() {
+/** The page's three tabs, in order. */
+export type ModelsTab = 'catalog' | 'cost' | 'providers';
+
+/**
+ * The tab a route names (`navigate('models', { tab: 'cost' })`, as Settings' Event routing
+ * group does); any other word opens Catalog.
+ */
+export function modelsTab(tab: string | undefined): ModelsTab {
+  return tab === 'cost' || tab === 'providers' ? tab : 'catalog';
+}
+
+export default function Models({ tab }: { tab?: string } = {}) {
   return (
     <ProtectedRoute resource="models" action="read">
       <PageContainer variant="wide">
-        <ModelsInner />
+        <ModelsInner tab={tab} />
       </PageContainer>
     </ProtectedRoute>
   );
 }
 
-export function ModelsInner() {
+export function ModelsInner({ tab }: { tab?: string } = {}) {
   const canManage = useCan('models', 'manage');
+  // The open tab: the route's, until the person picks another; a new route request wins.
+  const [view, setView] = React.useState<ModelsTab>(() => modelsTab(tab));
+  const [routeTab, setRouteTab] = React.useState(tab);
+  if (tab !== routeTab) {
+    setRouteTab(tab);
+    setView(modelsTab(tab));
+  }
   const [catalog, setCatalog] = React.useState<ModelsCatalogResponse | null>(null);
   const [providers, setProviders] = React.useState<ProvidersResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -231,7 +249,7 @@ export function ModelsInner() {
         <LoadError error={error} title="Could not load models" onRetry={() => void load()} />
       ) : (
       <>
-      <Tabs defaultValue="catalog">
+      <Tabs value={view} onValueChange={(next) => setView(modelsTab(next))}>
         <TabsList variant="underline">
           <TabsTrigger value="catalog">Catalog</TabsTrigger>
           <TabsTrigger value="cost">Cost &amp; budget</TabsTrigger>

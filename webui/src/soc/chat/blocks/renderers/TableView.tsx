@@ -52,7 +52,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { InlineCode } from '@/soc/components/CodeBlock';
 import { DataTable, type DataTableColumn, type SortState } from '@/soc/components/DataTable';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
-import { RiskBadge, SeverityBadge, StatusBadge, VerdictBadge } from '@/soc/components/badges';
+import { CaseStatus, RiskBadge, SeverityBadge, VerdictBadge } from '@/soc/components/badges';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { navLabel } from '@/soc/nav';
 
@@ -224,7 +224,8 @@ export function TypedCell({
       if (has(VERDICT_KEYS, text)) return <VerdictBadge verdict={text.trim().toLowerCase()} />;
       break;
     case 'status':
-      if (has(CASE_STATUS_KEYS, text)) return <StatusBadge status={text.trim().toLowerCase()} />;
+      // The Round 19 status grammar: the glyph and the words, no chip (CaseStatus).
+      if (has(CASE_STATUS_KEYS, text)) return <CaseStatus status={text.trim().toLowerCase()} />;
       break;
     case 'case':
       if (isSafeCaseId(text) && !staticMode) return <CaseLink facts={{ case_id: text }} className="font-mono text-xs" />;

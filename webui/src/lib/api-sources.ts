@@ -90,26 +90,3 @@ export function sourceRefusal(error: unknown): SourceRefusal | null {
     updatedAt: typeof d.updated_at === 'string' ? d.updated_at : null,
   };
 }
-
-/** `GET /api/events-routing` (EVR): the routing mode and the sources whose feeds declare no role. */
-export interface EventsRoutingInfo {
-  mode: 'signal' | 'volume' | string;
-  undeclared: { source_id: string; name?: string | null; implicit?: boolean }[];
-}
-
-/**
- * The events routing reading, or `null` when the route is not there (before EVR merges),
- * the viewer may not read it, or it fails: the badge and the mode-aware help are extras.
- */
-export async function getEventsRouting(signal?: AbortSignal): Promise<EventsRoutingInfo | null> {
-  try {
-    const body = await request<Partial<EventsRoutingInfo>>('GET', 'events-routing', { signal });
-    if (!body || typeof body !== 'object') return null;
-    return {
-      mode: typeof body.mode === 'string' ? body.mode : 'signal',
-      undeclared: Array.isArray(body.undeclared) ? body.undeclared.filter((u) => u && typeof u.source_id === 'string') : [],
-    };
-  } catch {
-    return null;
-  }
-}

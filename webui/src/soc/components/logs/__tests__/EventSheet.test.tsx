@@ -4,7 +4,8 @@
  * record as a Table or JSON, every value as text; Filter for, Filter out and the pivots
  * become query text only through the one serialiser (a value it refuses leaves the action
  * disabled); its keys work on its own element and never reach a host's document listener.
- * The Round 18 `LogEventSheet` cases (loading, unavailable reasons, Try again) moved here.
+ * The Round 18 `LogEventSheet` cases (loading, unavailable reasons, Try again) moved here;
+ * that module is gone and every host imports `EventSheet`.
  */
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -26,7 +27,6 @@ import type { LogEventView } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import { EventSheet, logsOptsAround, roleAndFeed } from '../EventSheet';
-import { LogEventSheet } from '../LogEventSheet';
 
 const REF = { source_id: 'demo-elastic', id: 'demo-es-0007', index: 'logs-demo-ecs-events-2026.12.07' };
 const VIEW: LogEventView = {
@@ -209,10 +209,6 @@ describe('EventSheet', () => {
       to: '2026-12-07T19:24:26Z',
       ev: 'demo-elastic|logs-demo-ecs-events-2026.12.07|demo-es-0007',
     });
-  });
-
-  it('keeps the Round 18 name as a re-export', () => {
-    expect(LogEventSheet).toBe(EventSheet);
   });
 });
 

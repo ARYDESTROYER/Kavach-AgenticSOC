@@ -202,7 +202,8 @@ describe('EventTable: review fixes (EVT review)', () => {
     expect(opens.map((b) => b.tabIndex)).toEqual([0, -1]);
     const rule = screen.getByRole('button', { name: /Port scan/ });
     expect(rule.tabIndex).toBe(-1);
-    opens[1].focus();
+    // Focusing a row makes it the keyboard's row (a state update): inside act.
+    act(() => opens[1].focus());
     fireEvent.keyDown(opens[1], { key: 'ArrowRight' });
     expect(document.activeElement).toBe(rule);
     fireEvent.keyDown(rule, { key: 'ArrowLeft' });

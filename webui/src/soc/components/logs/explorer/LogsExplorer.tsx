@@ -647,6 +647,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             presets={LOGS_PRESETS}
             calendar
             custom
+            showCodes
             chrome="command"
             refresh={liveAllowed ? refresh : 'off'}
             onRefreshChange={askLive}

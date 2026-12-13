@@ -479,7 +479,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
                   Options
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 space-y-3">
+              <PopoverContent align="end" aria-label="Test options" className="w-72 space-y-3">
                 <OptionsForm
                   initial={options}
                   feeds={feeds ?? []}

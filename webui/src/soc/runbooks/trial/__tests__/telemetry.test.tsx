@@ -291,6 +291,10 @@ describe('Sample and spend', () => {
     expect(words(sampled)).not.toMatch(/above_rate|cap_trial/);
     const classified = document.querySelector('[data-funnel-step="classified"]') as HTMLElement;
     expect(words(classified)).not.toMatch(/unlabelled|: waiting/);
+    // One word with the Overview and Breakdowns (Round 19 INT, TRIAL 4).
+    const differed = document.querySelector('[data-funnel-step="disagreed"]') as HTMLElement;
+    expect(words(differed)).toMatch(/^Differed/);
+    expect(words(differed)).not.toMatch(/Disagreed/);
   });
 
   it('hides the spend without permission to view costs', () => {

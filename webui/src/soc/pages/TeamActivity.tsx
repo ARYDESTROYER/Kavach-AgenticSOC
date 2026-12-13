@@ -49,7 +49,7 @@ import { RefreshButton } from '@/soc/components/RefreshButton';
 import { TimeRangePicker } from '@/soc/components/TimeRangePicker';
 import { TimeText } from '@/soc/components/TimeText';
 import { useReturnFocus } from '@/soc/hooks/useReturnFocus';
-import { settingsSectionHash } from '@/soc/router';
+import { settingsSectionHash, useNavigateOptional } from '@/soc/router';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 
 import { PageAccess, usePermission } from './PageAccess';
@@ -76,6 +76,7 @@ import {
   reviewsText,
   teamPickerValue,
   teamRangeFromPicker,
+  teamRangeFromToken,
   windowHasWork,
   type TeamRange,
 } from './team/team-format';
@@ -320,13 +321,27 @@ function ackContext(data: TeamActivityData): string {
   return `over ${fmtNumber(team.ack_samples)} ${team.ack_samples === 1 ? 'case' : 'cases'}`;
 }
 
-function TeamView() {
+function TeamView({ routeRange }: { routeRange?: string }) {
   const auth = useOptionalAuth();
   const can = usePermission();
   const zone = useViewerZone();
-  const [range, setRange] = React.useState<TeamRange>(DEFAULT_TEAM_RANGE);
+  const navigate = useNavigateOptional();
+  // The range lives in the hash (`#/team?range=now-7d`, Round 19 UIX 6), so a reload, a
+  // link or Back keeps it; a token the page cannot read opens Today.
+  const [range, setRange] = React.useState<TeamRange>(() => teamRangeFromToken(routeRange).range);
   // The pick was over 92 days and the page keeps its last 92 (UIX 5.6).
-  const [clamped, setClamped] = React.useState(false);
+  const [clamped, setClamped] = React.useState(() => teamRangeFromToken(routeRange).clamped);
+  const [seenRoute, setSeenRoute] = React.useState(routeRange);
+  if (routeRange !== seenRoute) {
+    // Another link, Back or Forward: the hash's range wins. The echo of the page's own
+    // pick names the range already shown, and keeps its "last 92 days" note.
+    setSeenRoute(routeRange);
+    const pick = teamRangeFromToken(routeRange);
+    if (rangeWindow(pick.range) !== rangeWindow(range)) {
+      setRange(pick.range);
+      setClamped(pick.clamped);
+    }
+  }
   const [nonce, setNonce] = React.useState(0);
   const windowToken = rangeWindow(range);
   const loaded = useTeamActivityData(windowToken, nonce);
@@ -354,10 +369,14 @@ function TeamView() {
   const onPick = React.useCallback(
     (value: Parameters<typeof teamRangeFromPicker>[0]) => {
       const pick = teamRangeFromPicker(value, zone);
+      const token = rangeWindow(pick.range);
+      // The hash keeps the range (Today, the default, leaves it bare); a range change
+      // replaces the history entry, so Back leaves the page.
       setRange(pick.range);
       setClamped(pick.clamped);
+      navigate('team', token === rangeWindow(DEFAULT_TEAM_RANGE) ? undefined : { range: token });
     },
-    [zone],
+    [zone, navigate],
   );
   const rbacOff = Boolean(auth?.authEnabled && !auth.rbacEnabled);
 
@@ -546,10 +565,10 @@ function TeamView() {
   );
 }
 
-export default function TeamActivityPage() {
+export default function TeamActivityPage({ range }: { range?: string } = {}) {
   return (
     <PageAccess resource="team" action="view" title={PAGE_TITLE} message="You do not have access to Team activity.">
-      <TeamView />
+      <TeamView routeRange={range} />
     </PageAccess>
   );
 }

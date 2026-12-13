@@ -44,7 +44,7 @@ import { LoadError } from '@/soc/components/LoadError';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import {
   VerdictBadge,
-  StatusBadge,
+  CaseStatus,
   ConfidenceBadge,
 } from '@/soc/components/badges';
 
@@ -191,7 +191,7 @@ export const WhyPanel: React.FC<{
           </WhyHeading>
           <div className="flex flex-wrap items-center gap-2">
             <VerdictBadge verdict={verdict} />
-            <StatusBadge status={status} />
+            <CaseStatus status={status} />
             {typeof confidence === 'number' ? (
               <ConfidenceBadge confidence={confidence} />
             ) : null}

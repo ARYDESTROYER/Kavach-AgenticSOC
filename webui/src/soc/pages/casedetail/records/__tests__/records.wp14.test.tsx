@@ -31,7 +31,7 @@ vi.mock('@/lib/download-blob', () => ({ downloadBlob: h.downloadBlob }));
 
 import type { Case, CaseEventRow, CaseEventsPage, CaseUsagePage, CaseUsageRow } from '@/lib/types';
 import { searchJson } from '@/soc/components/JsonTree';
-import { CaseEvents, logsHrefFor, retentionLine } from '../CaseEvents';
+import { CaseEvents, logsHrefFor } from '../CaseEvents';
 import { CaseUsageButton, tierWords } from '../CaseUsageButton';
 import { optsFromHash } from '@/soc/router';
 import { AllFieldsSheet } from '../AllFieldsSheet';
@@ -220,12 +220,21 @@ describe('CaseEvents', () => {
   });
 
   it('says how many events the case keeps when it keeps only the newest', async () => {
-    expect(retentionLine(500, 2340)).toBe('The case keeps its newest 500 of 2,340 events.');
-    expect(retentionLine(500, 500)).toBeNull();
-    expect(retentionLine(500, undefined)).toBeNull();
+    // The wording is EVR's one `memberRetentionText` (lib/case-members.ts, its own unit test).
     const load = vi.fn(async () => ({ ...page([event('e1')], { expected: 1 }), member_total: 7 }) as CaseEventsPage);
     render(<CaseEvents caseId="case-1" load={load} />);
     expect(await screen.findByTestId('case-events-retention')).toHaveTextContent('The case keeps its newest 1 of 7 events.');
+  });
+
+  it('says nothing about retention when the case kept every event or the total is absent', async () => {
+    const kept = vi.fn(async () => ({ ...page([event('e1')], { expected: 1 }), member_total: 1 }) as CaseEventsPage);
+    const { unmount } = render(<CaseEvents caseId="case-1" load={kept} />);
+    await screen.findAllByTestId('event-row');
+    expect(screen.queryByTestId('case-events-retention')).toBeNull();
+    unmount();
+    render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1')], { expected: 1 }))} />);
+    await screen.findAllByTestId('event-row');
+    expect(screen.queryByTestId('case-events-retention')).toBeNull();
   });
 
   it('has no accessibility violations', async () => {

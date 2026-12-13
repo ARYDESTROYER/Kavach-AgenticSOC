@@ -82,7 +82,7 @@ import {
   type LastTestReading,
 } from '@/soc/sources/status';
 import { requestTestRun } from '@/soc/sources/test-request';
-import { getEventsRouting } from '@/lib/api-sources';
+import { getEventsRouting } from '@/lib/api-events-routing';
 
 const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));
 const AddSourceFlow = React.lazy(() => import('@/soc/sources/add/AddSourceFlow'));
@@ -156,7 +156,9 @@ function useSourcesData() {
           ? api.sourcesHealth().catch(() => ({ sources: [] as SourceHealthRow[] }))
           : Promise.resolve({ sources: [] as SourceHealthRow[] }),
         typeof api.sourcesCoverage === 'function' ? api.sourcesCoverage().catch(() => null) : Promise.resolve(null),
-        getEventsRouting(),
+        // The "Role not declared" badge is an extra: a viewer without `cases:read`, or a
+        // failed read, lists every source without it.
+        getEventsRouting().catch(() => null),
       ]);
       const map: Record<string, SourceHealthRow> = {};
       for (const row of healthRes.sources) map[row.source_id] = row;

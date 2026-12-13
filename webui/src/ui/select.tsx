@@ -64,6 +64,53 @@ const SelectScrollDownButton = React.forwardRef<
 ));
 SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
 
+/**
+ * Makes everything outside an open list `inert`, and returns the undo. Radix hides the same
+ * content from assistive technology (`aria-hidden`, through `hideOthers`) and traps focus in
+ * the list, so the list is modal; `inert` says so to the browser and to axe, whose
+ * `aria-hidden-focus` rule otherwise reads the hidden shell's controls as still focusable (it
+ * detects a dialog as modal, never a listbox). The walk mirrors `hideOthers`: live regions
+ * and scripts stay as they are, and an element already `inert` is left to its owner.
+ */
+function inertOutside(list: Element): () => void {
+  const body = list.ownerDocument.body;
+  const keep = new Set<Element>();
+  const stop = new Set<Element>([list, ...Array.from(body.querySelectorAll('[aria-live], script'))]);
+  for (const target of stop) {
+    for (let el: Element | null = target; el && !keep.has(el); el = el.parentElement) keep.add(el);
+  }
+  const marked: Element[] = [];
+  const walk = (parent: Element) => {
+    for (const child of Array.from(parent.children)) {
+      if (stop.has(child)) continue;
+      if (keep.has(child)) walk(child);
+      else if (!child.hasAttribute('inert')) {
+        child.setAttribute('inert', '');
+        marked.push(child);
+      }
+    }
+  };
+  walk(body);
+  return () => {
+    for (const el of marked) el.removeAttribute('inert');
+  };
+}
+
+/**
+ * Rendered inside the list: while the list is open (in the document; a closed Radix list
+ * renders its children into a detached fragment) the rest of the page is inert. Its effect
+ * cleanup restores the page when the list closes, before Radix hands focus back to the
+ * trigger (a timeout after the unmount).
+ */
+function InertOutside() {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    const list = ref.current?.isConnected ? ref.current.closest('[role="listbox"]') : null;
+    return list ? inertOutside(list) : undefined;
+  }, []);
+  return <span ref={ref} hidden />;
+}
+
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
@@ -83,6 +130,7 @@ const SelectContent = React.forwardRef<
       position={position}
       {...props}
     >
+      <InertOutside />
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(

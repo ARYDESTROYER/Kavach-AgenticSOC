@@ -369,9 +369,8 @@ export function BudgetCard({ canManage = true }: BudgetCardProps) {
       {/* --- Live burn-down --- */}
       {status ? (
         <div className="space-y-3 border-t border-border pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Live spend
-          </h3>
+          {/* A sentence-case subheading under the card's title, never tracked capitals. */}
+          <h3 className="text-sm font-medium text-foreground">Live spend</h3>
           {!status.enabled ? (
             <p className="text-sm text-muted-foreground">
               The budget is currently off — spend is tracked but never blocked.

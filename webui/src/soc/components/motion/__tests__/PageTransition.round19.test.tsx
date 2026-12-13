@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 
@@ -58,6 +58,10 @@ describe('PageTransition (Round 19, enter only)', () => {
   });
 
   it('under reduced motion starts from the still variant: the first frame carries no offset', () => {
+    // Motion prints a development advisory ("You have Reduced Motion enabled ...") once when
+    // an element mounts with reduced motion on; the strict lane counts it as output. Hold it
+    // here, and check it is the only warning the render printed.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { getByTestId } = render(
       <LazyMotion features={domAnimation} strict>
         <MotionConfig reducedMotion="always">
@@ -70,6 +74,8 @@ describe('PageTransition (Round 19, enter only)', () => {
     const wrapper = getByTestId('page').parentElement as HTMLElement;
     expect(wrapper.style.transform === '' || wrapper.style.transform === 'none').toBe(true);
     expect(pageVariants.still).toEqual({ opacity: 0 });
+    for (const [message] of warn.mock.calls) expect(String(message)).toMatch(/Reduced Motion enabled/);
+    warn.mockRestore();
   });
 
   it('with motion allowed still starts 4px low (the rise is kept)', () => {

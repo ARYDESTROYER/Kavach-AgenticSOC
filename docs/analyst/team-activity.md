@@ -58,6 +58,10 @@ A custom range longer than 92 days keeps its last 92 days: the page relabels the
 says "Team activity reads at most 92 days, so it shows the last 92 days of the range you
 picked."
 
+The address keeps the range (`#/team?range=now-7d`, or `#/team?range=2026-09-01..2026-11-30`
+for a custom range), so a reload, a bookmark or a shared link opens the same days. Today
+leaves the address bare. Changing the range does not add a Back step: Back leaves the page.
+
 Below the header:
 
 - **One strip of figures**: people active (anyone with at least one counted action or

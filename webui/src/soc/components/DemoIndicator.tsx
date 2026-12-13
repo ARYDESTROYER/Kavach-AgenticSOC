@@ -54,10 +54,16 @@ export interface DemoIndicatorProps {
    * live region announces the state.
    */
   announce?: boolean;
+  /**
+   * The top bar's own chip (Round 19 INT, SRC 13): while the first demo read is pending and
+   * the last answer this browser saw was "on", hold the chip's place with an invisible copy,
+   * so the header does not shift when the answer lands.
+   */
+  reserve?: boolean;
 }
 
-export const DemoIndicator: React.FC<DemoIndicatorProps> = ({ onNavigate, announce = false }) => {
-  const { status, active, refresh } = useDemo();
+export const DemoIndicator: React.FC<DemoIndicatorProps> = ({ onNavigate, announce = false, reserve = false }) => {
+  const { status, active, loading, expected, refresh } = useDemo();
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState<'reset' | 'disable' | null>(null);
   const canManage = useCan('demo', 'manage');
@@ -88,7 +94,19 @@ export const DemoIndicator: React.FC<DemoIndicatorProps> = ({ onNavigate, announ
     }
   }, [refresh]);
 
-  if (!active) return null;
+  if (!active) {
+    // The chip's geometry, drawn invisible and out of the accessibility tree.
+    return reserve && loading && expected ? (
+      <span
+        aria-hidden
+        data-testid="demo-indicator-reserve"
+        className={cn(badgeVariants({ variant: 'warning' }), 'invisible h-7 shrink-0 gap-1.5 whitespace-nowrap font-normal')}
+      >
+        <FlaskConical className="h-3.5 w-3.5 shrink-0" />
+        <span className={cn('hidden @[62rem]/topbar:inline', TOP_BAR_FOLD_HIDDEN.demo)}>Demo mode</span>
+      </span>
+    ) : null;
+  }
 
   const modeLabel = status.mode === 'live' ? 'live simulation' : 'seeded';
   const rows: Array<[string, string]> = [

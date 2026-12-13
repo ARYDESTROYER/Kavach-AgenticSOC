@@ -119,6 +119,7 @@ import {
 
 import { useNavigateOptional, type Navigate } from '@/soc/router';
 import { api } from '@/lib/api';
+import { isEventActivity } from '@/lib/case-members';
 import type {
   Case,
   CasesResponse,
@@ -3611,8 +3612,11 @@ export default function Overview({ onNavigate }: OverviewProps) {
         drilldown: {
           key: 'open-cases',
           title: 'Open cases',
-          population: 'Cases in a non-terminal state right now, not filtered by the window.',
-          match: (c) => OPEN_STATUSES.has((c.status || '').toLowerCase()),
+          population: 'Cases in a non-terminal state right now, Event activity aside, not filtered by the window.',
+          // Event activity is not open work (Round 19 EVR): the store leaves it out
+          // (`activity=exclude`) and the predicate does too.
+          match: (c) => OPEN_STATUSES.has((c.status || '').toLowerCase()) && !isEventActivity(c),
+          activity: 'exclude',
           // The SAME lifecycle set, resolved by the store instead of carved out of a
           // mixed page. The predicate above still runs, and now selects nothing the
           // request has not already selected.
