@@ -70,6 +70,7 @@ import { verdictLabel } from '@/soc/components/semantic-labels';
 import { useNavigateOptional, type Navigate } from '@/soc/router';
 import { useAuth } from '@/soc/auth';
 import { useDemo } from '@/soc/demo';
+import { requestNavCountsRefresh } from '@/soc/nav-counts/count';
 import type { LucideIcon } from 'lucide-react';
 
 /* ----------------------------------------------------------------- helpers -- */
@@ -855,6 +856,8 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
         const updated =
           kind === 'approve' ? await api.approveProposal(proposal.id) : await api.rejectProposal(proposal.id);
         applyDecision(proposal, kind, updated);
+        // Round 19 (UIX SPEC 5.1): the navigation's Approvals count follows at once.
+        requestNavCountsRefresh();
         const meta = kindMeta(proposal.kind);
         if (kind === 'approve') toast.success(approvedToast(proposal));
         else toast.success(`${meta.label} proposal rejected.`);
@@ -892,6 +895,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
       }
       clearSelection();
       setBulkBusy(false);
+      if (ok) requestNavCountsRefresh();
       const verb = kind === 'approve' ? 'approved' : 'rejected';
       if (ok) {
         const msg = `${ok} proposal${ok === 1 ? '' : 's'} ${verb}${failed ? ` · ${failed} failed` : ''}.`;

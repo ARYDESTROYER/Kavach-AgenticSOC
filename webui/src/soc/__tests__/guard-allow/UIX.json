@@ -3,16 +3,6 @@
   "note": "Round 19 UIF ratchet: files the UIX package owns (the sweep names them). UIX lowers each entry as it migrates (sentence-case labels, type-scale steps, @/lib/time) and deletes it at 0.",
   "entries": [
     {
-      "rule": "arbitrary-text-size",
-      "file": "soc/AppShell.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/AppShell.tsx",
-      "max": 4
-    },
-    {
       "rule": "uppercase-tracking",
       "file": "soc/chat/blocks/BlockCard.tsx",
       "max": 2
