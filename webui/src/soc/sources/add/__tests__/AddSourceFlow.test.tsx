@@ -1,0 +1,240 @@
+/**
+ * Round 19 SRC (sources SPEC 5.4, 7.2 "AddSourceFlow"; D9, D40): the stepped Add flow.
+ * Pull: Connect, the Test that runs by itself, the Continue rules (all pass, warnings, a
+ * failure offering "Save without a passing test", which saves turned off; a key with too
+ * much access blocking the way), the suggested role pre-selected and a role required, one
+ * atomic save with the secrets, a 422 returning to Connect with nothing saved, and "This
+ * deployment's Elasticsearch connection". Push: the mapping step, the address on review,
+ * and "Use these mappings" from a parse preview.
+ */
+import * as React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '@/lib/api';
+import type { ConnectorManifest } from '@/lib/types';
+import type { SourceTestCheck, SourceTestGroup, SourceTestGroupResult, SourceTestRequest } from '@/lib/types-sources';
+
+const { runMock, saveMock, parseMock, setupMock, listMock, healthMock } = vi.hoisted(() => ({
+  runMock: vi.fn(),
+  saveMock: vi.fn(),
+  parseMock: vi.fn(),
+  setupMock: vi.fn(),
+  listMock: vi.fn(),
+  healthMock: vi.fn(),
+}));
+vi.mock('@/lib/api-sources', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api-sources')>('@/lib/api-sources');
+  return { ...actual, runSourceTestGroup: runMock, saveSourceAtomic: saveMock, parsePreview: parseMock };
+});
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
+  return {
+    ...actual,
+    api: { ...actual.api, setupStatus: setupMock, listSources: listMock, sourcesHealth: healthMock, updateSecrets: vi.fn(), sources: { analyzeSample: vi.fn() } },
+  };
+});
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
+
+import { AddSourceSteps } from '../AddSourceSteps';
+
+const ES = {
+  source_type: 'elasticsearch',
+  display_name: 'Elasticsearch',
+  category: 'siem',
+  ingest_modes: ['pull'],
+  auth_fields: [
+    { key: 'es_url', label: 'Elasticsearch URL', type: 'string', required: true },
+    { key: 'es_api_key', label: 'API key (read-only)', type: 'password', secret: true },
+  ],
+  config_fields: [{ key: 'data_view_pattern', label: 'Log index pattern', type: 'string', required: true, default: 'logs-*' }],
+} as unknown as ConnectorManifest;
+const HOOK = {
+  source_type: 'webhook',
+  display_name: 'Webhook',
+  category: 'transport',
+  ingest_modes: ['push_http'],
+  auth_fields: [],
+  config_fields: [{ key: 'auth_mode', label: 'Authentication', type: 'select', options: ['none', 'bearer'], default: 'none' }],
+} as unknown as ConnectorManifest;
+
+const c = (id: string, group: SourceTestGroup, status: SourceTestCheck['status'] = 'pass', evidence: Record<string, unknown> = {}): SourceTestCheck => ({
+  id, group, title: id, status, summary: `${id} said this.`, remediation: null, evidence, calls: [], fixes: [], duration_ms: 1,
+});
+const res = (group: SourceTestGroup, checks: SourceTestCheck[], extra: Partial<SourceTestGroupResult> = {}): SourceTestGroupResult => ({
+  run_id: 'a'.repeat(32), group, source_id: null, source_name: 'x', source_type: 'elasticsearch', endpoint: 'https://es:9200', draft: true, demo: false,
+  started_at: '', finished_at: '', duration_ms: 1, checks, feeds_tested: [''], feeds_more: 0, stop: false, stop_reason: null, stored: false, suggestions: null, ...extra,
+});
+
+function passing(overrides: Partial<Record<SourceTestGroup, SourceTestGroupResult>> = {}) {
+  const groups: Record<string, SourceTestGroupResult> = {
+    connection: res('connection', [c('C1', 'connection'), c('C2', 'connection')]),
+    identity: res('identity', [c('C3', 'identity'), c('C4', 'identity')]),
+    indices: res('indices', [c('C6', 'indices')]),
+    data: res('data', [c('C14', 'data', 'pass', { feeds: [{ feed_id: '', total: 100, kinds: { alert: 90, event: 10 } }] })], {
+      suggestions: { time_field: null, roles: { '': 'alerts' }, mappings: { user_field: 'user.name' }, severity_scale_max: null, patterns: [] },
+    }),
+    preview: res('preview', [c('C16', 'preview')]),
+    ...overrides,
+  };
+  runMock.mockImplementation(async (body: SourceTestRequest) => groups[body.group]);
+}
+
+const onSaved = vi.fn();
+function renderFlow() {
+  return render(<AddSourceSteps connectors={[ES, HOOK]} existingIds={['taken']} onSaved={onSaved} />);
+}
+
+async function toTest(useDeployment = false) {
+  renderFlow();
+  fireEvent.click(screen.getByRole('button', { name: /Elasticsearch/ }));
+  if (useDeployment) {
+    fireEvent.click(await screen.findByLabelText("This deployment's Elasticsearch connection"));
+  } else {
+    fireEvent.change(screen.getByRole('textbox', { name: /^Elasticsearch URL/ }), { target: { value: 'https://es:9200' } });
+    fireEvent.change(screen.getByLabelText(/^API key/), { target: { value: 'k-123' } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: /Test connection/ }));
+}
+
+beforeEach(() => {
+  runMock.mockReset();
+  saveMock.mockReset().mockImplementation(async (body: { id: string }) => ({ ok: true, sources: [{ id: body.id, source_type: 'x' }], key_check: null }));
+  parseMock.mockReset();
+  setupMock.mockReset().mockResolvedValue({ configured: { es_api_key: false } });
+  listMock.mockReset().mockResolvedValue({ sources: [] });
+  healthMock.mockReset().mockResolvedValue({ sources: [] });
+  onSaved.mockReset();
+});
+
+describe('AddSourceSteps, pull', () => {
+  it('tests by itself, pre-selects the suggested role, and saves once with the secrets', async () => {
+    passing();
+    await toTest();
+    const cont = await screen.findByRole('button', { name: /^Continue$/ });
+    expect(runMock.mock.calls.map((x) => (x[0] as SourceTestRequest).group)).toEqual(['connection', 'identity', 'indices', 'data', 'preview']);
+    expect(runMock.mock.calls[0][0]).toMatchObject({ source_type: 'elasticsearch', secrets: { es_api_key: 'k-123' }, config: expect.objectContaining({ es_url: 'https://es:9200' }) });
+    fireEvent.click(cont);
+    expect(await screen.findByText('Suggested: Alerts, because 90% of documents are event.kind: alert.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Feed 1: Alerts' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByRole('heading', { name: 'Map fields' })).toBeInTheDocument();
+    expect(screen.getByLabelText('User')).toHaveValue('user.name');
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save source' }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const body = saveMock.mock.calls[0][0];
+    expect(body).toMatchObject({ source_type: 'elasticsearch', enabled: true, secrets: { es_api_key: 'k-123' } });
+    expect(body.config.index_patterns).toEqual([expect.objectContaining({ pattern: 'logs-*', role: 'alerts' })]);
+    expect(body.config.user_field).toBe('user.name');
+    expect(onSaved).toHaveBeenCalledWith(body.id, expect.anything(), false);
+  });
+
+  it('says Continue with warnings when the test warns', async () => {
+    passing({ indices: res('indices', [c('C13', 'indices', 'warn')]) });
+    await toTest();
+    expect(await screen.findByRole('button', { name: /Continue with warnings/ })).toBeInTheDocument();
+  });
+
+  it('offers Save without a passing test on a failure, which saves turned off and un-fed', async () => {
+    passing({ connection: res('connection', [c('C1', 'connection'), c('C2', 'connection', 'fail')], { stop: true, stop_reason: 'Fix the connection, then test again.' }) });
+    await toTest();
+    expect(await screen.findByRole('button', { name: 'Test again' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save without a passing test' }));
+    expect(await screen.findByText('The source is saved turned off. Test it again when the cluster is reachable.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save source' }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalled());
+    const body = saveMock.mock.calls[0][0];
+    expect(body.enabled).toBe(false);
+    expect(body.config.index_patterns).toBeUndefined();
+    expect(body.config.data_view_pattern).toBe('logs-*');
+  });
+
+  it('blocks the way forward for a key with too much access (D9)', async () => {
+    passing({
+      identity: res('identity', [c('C3', 'identity', 'fail')], {
+        stop: true,
+        stop_reason: 'This key has more access than Agentic SOC allows. Replace it, then test again.',
+      }),
+    });
+    await toTest();
+    expect(await screen.findByText('Replace the key before continuing.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save without a passing test' })).toBeNull();
+  });
+
+  it('returns to Connect with the findings when the save is refused, nothing saved', async () => {
+    passing();
+    saveMock.mockRejectedValue(
+      new ApiError(422, 'x', { detail: { code: 'source_key_too_powerful', message: 'This key has more access than Agentic SOC allows.', findings: ['This key can write to \'logs-*\' (\'write\').'] } }),
+    );
+    await toTest();
+    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save source' }));
+    expect(await screen.findByText("This key can write to 'logs-*' ('write').")).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Connect' })).toBeInTheDocument();
+    expect(screen.getByText('Nothing was saved.')).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('asks for a role when the test suggested none', async () => {
+    passing({ data: res('data', [c('C8', 'data')]) });
+    await toTest();
+    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByText('Choose a role for this feed.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Choose data' })).toBeInTheDocument();
+  });
+
+  it("tests through the deployment's connection without a URL or a key", async () => {
+    setupMock.mockResolvedValue({ configured: { es_api_key: true } });
+    passing();
+    await toTest(true);
+    await waitFor(() => expect(runMock).toHaveBeenCalled());
+    const first = runMock.mock.calls[0][0] as SourceTestRequest;
+    expect(first.options?.use_deployment).toBe(true);
+    expect(first.config?.es_url).toBeUndefined();
+    expect(first.secrets).toEqual({});
+  });
+
+  it('refuses an id another source uses', () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Elasticsearch/ }));
+    fireEvent.change(screen.getByLabelText('Source ID'), { target: { value: 'taken' } });
+    expect(screen.getByText('Another source already uses this ID.')).toBeInTheDocument();
+  });
+});
+
+describe('AddSourceSteps, push', () => {
+  it('maps fields, shows the address, saves, then fills mappings from a parse preview', async () => {
+    parseMock.mockResolvedValue({
+      format: 'json',
+      records: 1,
+      truncated: false,
+      error: null,
+      events: [{ ocsf: { class_name: null, severity_id: 4, time: 0, message: 'login failed', src_ip: '10.0.0.9', user: 'bob', host: null, rule: null }, filled: [], unmapped_keys: [] }],
+      suggestions: { user_field: 'user.name', source_ip_field: 'source.ip' },
+    });
+    runMock.mockResolvedValue(res('receiver', [c('R1', 'receiver', 'pass'), c('R6', 'receiver', 'info')]));
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Webhook/ }));
+    expect(screen.getByRole('heading', { name: 'Configure' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByRole('heading', { name: 'Field mapping' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByText(/\/api\/ingest\/webhook-/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save source' }));
+    expect(await screen.findByRole('heading', { name: 'Check delivery' })).toBeInTheDocument();
+    expect(saveMock.mock.calls[0][0].config.index_patterns).toBeUndefined();
+    fireEvent.change(screen.getByLabelText('Paste a sample payload'), { target: { value: '{"user": {"name": "bob"}}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview parse' }));
+    expect(await screen.findByText(/Nothing was ingested/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use these mappings' }));
+    listMock.mockResolvedValue({ sources: [{ id: saveMock.mock.calls[0][0].id, source_type: 'webhook', ingest_mode: 'push_http', config: {} }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Save mappings' }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveMock.mock.calls[1][0].config).toMatchObject({ user_field: 'user.name', source_ip_field: 'source.ip' });
+  });
+});

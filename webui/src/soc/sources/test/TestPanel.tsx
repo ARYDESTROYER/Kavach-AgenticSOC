@@ -237,7 +237,12 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
   React.useEffect(() => {
     if (lastStatus.current === 'running' && state.status === 'done') {
       const c = runCounts(state.checks);
-      setAnnouncement(`Test finished: ${c.pass} passed, ${c.warn} warnings, ${c.fail} failed.`);
+      const fail = state.firstFailId ? state.checks[state.firstFailId] : null;
+      // One polite region: the first failure stays in the closing sentence, so a run that
+      // fails and ends in one step still says both.
+      setAnnouncement(
+        `${fail ? `${fail.title} failed: ${fail.summary} ` : ''}Test finished: ${c.pass} passed, ${c.warn} warnings, ${c.fail} failed.`,
+      );
     }
     if (state.status === 'running' && lastStatus.current !== 'running') announcedFail.current = null;
     lastStatus.current = state.status;

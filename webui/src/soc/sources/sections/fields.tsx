@@ -164,6 +164,7 @@ export function FieldRow({
   const common = {
     id,
     'aria-invalid': invalid || undefined,
+    'aria-required': (Boolean(f.required) && f.default == null) || undefined,
     'aria-describedby': f.help ? helpId : undefined,
     disabled,
   };

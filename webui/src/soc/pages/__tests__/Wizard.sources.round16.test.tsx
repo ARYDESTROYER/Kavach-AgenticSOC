@@ -65,15 +65,15 @@ vi.mock('sonner', () => ({
   Toaster: () => null,
 }));
 
-vi.mock('@/soc/components/SourceEditor', () => ({
-  SourceEditor: (props: {
+vi.mock('@/soc/sources/add/WizardSourceFlow', () => ({
+  WizardSourceFlow: (props: {
     existing?: { id: string };
     onSaved?: (notice: { tone: 'success' | 'warning'; text: string }) => void;
   }) => (
     <div data-testid="source-editor-stub">
       {props.existing ? `editing ${props.existing.id}` : 'new source form'}
       {/* The real editor computes the notice from the server's answer; the stub hands one over. */}
-      <button type="button" onClick={() => props.onSaved?.({ tone: 'success', text: 'Saved. Real sources appear here after Demo Mode is turned off.' })}>
+      <button type="button" onClick={() => props.onSaved?.({ tone: 'success', text: 'Saved. Real sources appear here after Demo mode is turned off.' })}>
         Stub save in Demo
       </button>
     </div>
@@ -283,6 +283,6 @@ describe('Wizard Data sources step: a real source saved in Demo Mode (Round 16)'
     await screen.findByText('Wazuh Manager (endpoint telemetry)');
     await user.click(screen.getByRole('button', { name: /Add source/ }));
     await user.click(await screen.findByRole('button', { name: 'Stub save in Demo' }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Saved. Real sources appear here after Demo Mode is turned off.'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Saved. Real sources appear here after Demo mode is turned off.'));
   });
 });
