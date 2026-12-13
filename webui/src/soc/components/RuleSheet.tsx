@@ -53,6 +53,7 @@ import type {
   RuleSectionStatus,
   RuleSeveritySeries,
   RuleSummary,
+  RuleSummaryAlerts,
   RuleSummaryAnalystPolicy,
   RuleSummaryDefinition,
   RuleSummaryTopList,
@@ -276,6 +277,16 @@ export function exactAlertCount(summary: RuleSummary | null): number | null {
   return alerts.count;
 }
 
+/**
+ * The words for what a rule's counted records are (Round 19 leftover L13): alerts when they
+ * all come from alert feeds, events when all from event feeds, records when mixed or not known.
+ * An older server that does not say keeps the earlier word, alerts.
+ */
+export function recordWords(kind: RuleSummaryAlerts['record_kind']): { one: string; many: string; Many: string } {
+  const many = kind === 'events' || kind === 'records' ? kind : 'alerts';
+  return { one: many.slice(0, -1), many, Many: `${many.charAt(0).toUpperCase()}${many.slice(1)}` };
+}
+
 /** The label of the main action. */
 export function openInLogsLabel(count: number | null): string {
   return count !== null && count > 0 ? `Open all ${fmtNumber(count)} in Logs` : 'Open in Logs';
@@ -290,20 +301,22 @@ export function windowAnnouncement(summary: RuleSummary | null, failed: boolean,
   const when = label.trim() || 'This window';
   if (!summary) return failed ? `${when}: this rule could not be loaded.` : '';
   const alerts = summary.alerts;
+  const w = recordWords(alerts.record_kind);
   const counted =
     alerts.status !== 'forbidden' &&
     alerts.status !== 'unavailable' &&
     !!alerts.series &&
     typeof alerts.count === 'number';
-  if (!counted || typeof alerts.count !== 'number') return `${when}: the alert figures are not available.`;
+  if (!counted || typeof alerts.count !== 'number') return `${when}: the ${w.one} figures are not available.`;
   const count = alerts.count;
+  const noun = count === 1 ? w.one : w.many;
   if (alerts.count_relation === 'gte') {
     return count > 0
-      ? `${when}: at least ${fmtNumber(count)} alert${count === 1 ? '' : 's'} from this rule.`
-      : `${when}: no alerts from this rule were found.`;
+      ? `${when}: at least ${fmtNumber(count)} ${noun} from this rule.`
+      : `${when}: no ${w.many} from this rule were found.`;
   }
-  if (count === 0) return `${when}: no alerts from this rule.`;
-  return `${when}: ${fmtNumber(count)} alert${count === 1 ? '' : 's'} from this rule.`;
+  if (count === 0) return `${when}: no ${w.many} from this rule.`;
+  return `${when}: ${fmtNumber(count)} ${noun} from this rule.`;
 }
 
 /** The Logs view with an exact "Rule is" filter over the sheet's window. */
@@ -372,7 +385,11 @@ export function logsWindow(from: string, to: string, now: number = Date.now(), l
  * The main action's label and, when Logs opens on less than the sheet's window, the one
  * line under it that says why. A count is named only for the whole window (`exact`).
  */
-export function logsActionCopy(reach: LogsReach, exact: number | null): { label: string; note: string | null } {
+export function logsActionCopy(
+  reach: LogsReach,
+  exact: number | null,
+  one = 'alert',
+): { label: string; note: string | null } {
   const limit = `Logs reads at most ${LOGS_MAX_DAYS} days at a time`;
   switch (reach) {
     case 'last_90_days':
@@ -382,13 +399,13 @@ export function logsActionCopy(reach: LogsReach, exact: number | null): { label:
       };
     case 'to_last_alert':
       return {
-        label: `Open ${LOGS_MAX_DAYS} days up to the last alert in Logs`,
-        note: `${limit}, so it opens on the ${LOGS_MAX_DAYS} days up to this rule's last alert.`,
+        label: `Open ${LOGS_MAX_DAYS} days up to the last ${one} in Logs`,
+        note: `${limit}, so it opens on the ${LOGS_MAX_DAYS} days up to this rule's last ${one}.`,
       };
     case 'from_start_to_last_alert':
       return {
-        label: 'Open up to the last alert in Logs',
-        note: `${limit}, so it opens on this window up to this rule's last alert.`,
+        label: `Open up to the last ${one} in Logs`,
+        note: `${limit}, so it opens on this window up to this rule's last ${one}.`,
       };
     default:
       return { label: openInLogsLabel(exact), note: null };
@@ -489,7 +506,11 @@ function boundMs(value: string | null | undefined, now: number): number | null {
  */
 export function alertsChartBlock(
   series: RuleSeveritySeries | null | undefined,
-  { window, now = new Date() }: { window?: { from?: string | null; to?: string | null }; now?: Date } = {},
+  {
+    window,
+    now = new Date(),
+    title = 'Alerts over time',
+  }: { window?: { from?: string | null; to?: string | null }; now?: Date; title?: string } = {},
 ): (ChartBlock & { kind: CartesianKind }) | null {
   if (!series || !series.points.length) return null;
   if (!LEVEL_ORDER.some((level) => series.points.some((p) => (p[level] ?? 0) > 0))) return null;
@@ -503,7 +524,7 @@ export function alertsChartBlock(
       id: 'rule-alerts',
       type: 'chart',
       kind: 'stacked_bar',
-      title: 'Alerts over time',
+      title,
       provenance: 'source',
       artifact_kind: 'series',
       allowed_views: ['stacked_bar', 'table'],
@@ -782,25 +803,28 @@ function LatestAlerts({
   error,
   denied,
   emptyText,
+  many = 'alerts',
 }: {
   rows: UnifiedLogRow[];
   loading: boolean;
   error: unknown;
   denied: boolean;
   emptyText: string;
+  /** What the rows are (Round 19 leftover L13). */
+  many?: string;
 }) {
   // The viewer's table density on the body cells (Round 19 UIX 5.13).
   const rowPad = useRowPad();
   if (denied) return <p className={NOTE}>{ACCESS_LINE.sources}</p>;
   if (loading && !rows.length) {
-    return <LoadingState layout="inline" label="Loading the latest alerts" />;
+    return <LoadingState layout="inline" label={`Loading the latest ${many}`} />;
   }
   if (error && !rows.length) {
-    return <p className={NOTE}>The latest alerts could not be read right now.</p>;
+    return <p className={NOTE}>{`The latest ${many} could not be read right now.`}</p>;
   }
   if (!rows.length) return <p className={NOTE}>{emptyText}</p>;
   return (
-    <Table aria-label="Latest alerts" layout="fixed" unwrapped>
+    <Table aria-label={`Latest ${many}`} layout="fixed" unwrapped>
       <TableHeader className="bg-transparent">
         <TableRow className="hover:bg-transparent">
           <TableHead density="compact" className="h-8 w-[6.5rem] px-1">
@@ -1131,6 +1155,9 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
 
   const data = summary.data;
   const alerts = data?.alerts ?? null;
+  // What the counted records are (Round 19 leftover L13): the tile, the chart, the latest list
+  // and the lines beside them say alerts, events or records.
+  const words = recordWords(alerts?.record_kind);
   const cases = data?.cases ?? null;
   const resolvedFrom = data?.window.from || range.from;
   const resolvedTo = data?.window.to || range.to;
@@ -1141,7 +1168,7 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
   // up to the rule's last alert when that is older), with no count and a line saying why.
   const lastSeen = alerts && alerts.status !== 'forbidden' ? alerts.last_seen ?? null : null;
   const logsRange = logsWindow(resolvedFrom, resolvedTo, Date.now(), lastSeen);
-  const logsCopy = logsActionCopy(logsRange.reach, exact);
+  const logsCopy = logsActionCopy(logsRange.reach, exact, words.one);
   const logsNoteId = `${id}-logs-clamped`;
   const logsHref = safeRouteHref(ruleLogsHref(rule, logsRange.from, logsRange.to, sourceId));
   const casesHref = safeRouteHref(pageHash('cases', { rule }));
@@ -1168,8 +1195,9 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
   // The bucket names follow the window the server resolved (else the one asked for), and
   // "in progress" follows the data: a board's absolute window still ends inside today.
   const chart = React.useMemo(
-    () => alertsChartBlock(alerts?.series, { window: { from: resolvedFrom, to: resolvedTo } }),
-    [alerts?.series, resolvedFrom, resolvedTo],
+    () =>
+      alertsChartBlock(alerts?.series, { window: { from: resolvedFrom, to: resolvedTo }, title: `${words.Many} over time` }),
+    [alerts?.series, resolvedFrom, resolvedTo, words.Many],
   );
   const latestRows = latest.data?.logs?.slice(0, 5) ?? [];
   const latestDenied = !logsAllowed || alerts?.status === 'forbidden' || statusOf(latest.error) === 403;
@@ -1181,7 +1209,7 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
       <KpiTile
         key="alerts"
         testId="rule-alerts"
-        label="Alerts"
+        label={words.Many}
         value={fmtNumber(alerts.count)}
         countTo={alerts.count}
         format={fmtNumber}
@@ -1416,13 +1444,13 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
                 ) : null}
               </div>
 
-              <Section id={`${id}-chart`} title="Alerts over time" aside={chart ? chartAside : undefined}>
+              <Section id={`${id}-chart`} title={`${words.Many} over time`} aside={chart ? chartAside : undefined}>
                 {alerts && (alerts.status === 'forbidden' || (alerts.status === 'unavailable' && !chart)) ? (
                   <StatusLine
                     status={alerts.status}
                     reason={alerts.reason}
                     grant="sources"
-                    fallback="The alert figures could not be read right now."
+                    fallback={`The ${words.one} figures could not be read right now.`}
                   />
                 ) : noSource && alerts ? (
                   <StatusLine
@@ -1434,7 +1462,7 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
                 ) : chart ? (
                   <>
                     <ChartTabStops>
-                      <CartesianChart block={chart} title="Alerts over time by severity" height={168} />
+                      <CartesianChart block={chart} title={`${words.Many} over time by severity`} height={168} />
                     </ChartTabStops>
                     {alerts?.reason ? <p className={cn(NOTE, 'mt-2 text-xs')}>{alerts.reason}</p> : null}
                   </>
@@ -1442,10 +1470,10 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
                   <>
                     <p className={NOTE} data-testid="rule-no-alerts">
                       {noAlerts && alerts?.count_relation === 'eq'
-                        ? `No alerts from this rule ${inWindow} ${alertScope}.`
+                        ? `No ${words.many} from this rule ${inWindow} ${alertScope}.`
                         : noAlerts
-                          ? `No alerts from this rule were found ${inWindow}.`
-                          : 'These alerts could not be charted by severity.'}
+                          ? `No ${words.many} from this rule were found ${inWindow}.`
+                          : `These ${words.many} could not be charted by severity.`}
                     </p>
                     {alerts?.reason ? <p className={cn(NOTE, 'mt-2 text-xs')}>{alerts.reason}</p> : null}
                   </>
@@ -1459,25 +1487,26 @@ export function RuleSheet({ id, request, open, onOpenChange, returnFocusTo }: Ru
                       <CountList
                         list={data.top_source_ips}
                         label="Top source IPs"
-                        empty="The alerts in this window carry no source IP."
+                        empty={`The ${words.many} in this window carry no source IP.`}
                       />
                     </Section>
                     <Section id={`${id}-targets`} title="Top targets" aside={topListAside(data.top_targets)}>
                       <CountList
                         list={data.top_targets}
                         label="Top targets"
-                        empty="The alerts in this window name no host or user."
+                        empty={`The ${words.many} in this window name no host or user.`}
                       />
                     </Section>
                   </div>
 
-                  <Section id={`${id}-latest`} title="Latest alerts" aside={latestDenied ? undefined : latestAside}>
+                  <Section id={`${id}-latest`} title={`Latest ${words.many}`} aside={latestDenied ? undefined : latestAside}>
                     <LatestAlerts
                       rows={latestRows}
                       loading={latest.loading}
                       error={latest.error}
                       denied={latestDenied}
-                      emptyText={`No alerts to show ${inWindow}.`}
+                      emptyText={`No ${words.many} to show ${inWindow}.`}
+                      many={words.many}
                     />
                   </Section>
                 </>

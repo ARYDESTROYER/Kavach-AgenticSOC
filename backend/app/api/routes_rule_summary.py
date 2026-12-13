@@ -254,6 +254,13 @@ class _Figures:
     # Listed counts are exact and nothing left off outranks the last row (a native top
     # list over one shard, or one the store reports no count error for). Missing: False.
     tops_ranked_exact: dict[str, bool] = field(default_factory=dict)
+    # Round 19 leftover L13: what the matched records are. ``roles`` are the roles
+    # (``alerts`` or ``events``) of the records read, every match when ``roles_complete``;
+    # ``possible_roles`` the roles the source's feeds (or a push source's declared role)
+    # allow, ``None`` when the source does not say.
+    roles: set[str] = field(default_factory=set)
+    roles_complete: bool = False
+    possible_roles: set[str] | None = None
 
     @property
     def figures_exact(self) -> bool:
@@ -296,6 +303,47 @@ def _stamp(ev: Any) -> int:
     return int(getattr(ev, "timestamp_millis", 0) or 0)
 
 
+def _event_role(ev: Any) -> str:
+    """A record's role as the connector stamped it from its feed (``alerts`` or ``events``)."""
+    return "alerts" if getattr(ev, "index_role", None) == "alerts" else "events"
+
+
+def _feed_roles(conn: Any) -> set[str] | None:
+    """The roles a connector's records can carry: its read feeds' roles, ``events`` for a
+    source without feeds (its records read as events); ``None`` when it has no feeds to
+    say (a Demo simulator sends both)."""
+    reader = getattr(conn, "_index_patterns", None)
+    if not callable(reader):
+        return None
+    try:
+        feeds = list(reader())
+    except Exception:  # noqa: BLE001
+        return None
+    roles = {getattr(f.role, "value", str(f.role)) for f in feeds}
+    roles.discard("ignore")
+    return {"alerts" if r == "alerts" else "events" for r in roles} or {"events"}
+
+
+def record_kind(answered: list[_Figures]) -> str:
+    """What the counted records are (Round 19 leftover L13): ``alerts`` when they all come
+    from alert feeds, ``events`` when all from event feeds, ``records`` when mixed or not
+    known. A source says from the records it read when it read every match, else from
+    the one role its feeds allow."""
+    kinds: set[str] = set()
+    for fig in [f for f in answered if f.count > 0] or answered:
+        if fig.roles_complete and fig.roles:
+            kinds |= fig.roles
+        elif fig.possible_roles is not None and len(fig.possible_roles) == 1:
+            kinds |= fig.possible_roles
+        else:
+            return "records"
+    if kinds == {"alerts"}:
+        return "alerts"
+    if kinds == {"events"}:
+        return "events"
+    return "records"
+
+
 def _answered_in_part(*results: Any) -> bool:
     """Did any of these native searches answer from only part of its data (a failed
     shard, a timeout: ``connectors.elastic.response_is_complete``)?"""
@@ -315,6 +363,8 @@ def _sample_figures(fig: _Figures, events: list[Any], *, total: int | None, tota
     fig.events = list(events)
     stamps = [s for s in (_stamp(ev) for ev in events) if s > 0]
     complete = total is not None and total_exact and int(total) <= len(events)
+    fig.roles = {_event_role(ev) for ev in events}
+    fig.roles_complete = bool(complete)
     fig.count = int(total) if total is not None and total_exact else len(events)
     fig.count_exact = bool(total is not None and total_exact)
     fig.limit = None if complete else limit
@@ -349,6 +399,7 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
         async with open_pull_connector(plan.src, state.es_client_for_source) as conn:
             effective = conn._effective_prefs(state.prefs)
             native = source_counts_natively(conn)
+            fig.possible_roles = _feed_roles(conn)
             if native:
                 try:
                     newest = await conn.search(state.prefs, query)
@@ -391,6 +442,8 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
                     fig.count_exact = whole
                     fig.count_bound = not whole
                     fig.partial = _answered_in_part(newest, oldest)
+                    fig.roles = {_event_role(ev) for ev in [*newest.events, *oldest.events]}
+                    fig.roles_complete = whole and fig.count <= len(newest.events)
                     return fig
                 logger.warning("rule summary on %s: a native read and its rows disagree (the rule "
                                "identity, or a muted feed's events); sampling", plan.source_id)
@@ -409,6 +462,7 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
         if conn is None:
             fig.ok, fig.error = False, "This Demo source is not running."
             return fig
+        fig.possible_roles = _feed_roles(conn)
         query = StructuredQuery(rule=rule, time_from=time_from, time_to=time_to, size=SAMPLE_PER_SOURCE,
                                 sort_desc=True)
         result = await conn.search(state.prefs, query)
@@ -429,6 +483,10 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
     # same read ``GET /api/logs?rule=`` makes of it (``push_filtered_reader``). The ring
     # holds only recent events, so the count is "at least" and the first match unknown.
     ring = state.ingest_service.recent_events_for_source(plan.source_id, BUFFER_FILTER_SCAN)
+    from ..engine.ingest import _push_source_role
+
+    # A push source declares its role wholesale, so every record it holds has it.
+    fig.possible_roles = {"alerts" if _push_source_role(plan.src) == "alerts" else "events"}
     kept = [
         ev for ev in ring
         if in_ring_window(ev, window_start_ms, window_end_ms)
@@ -629,7 +687,7 @@ def _which(subset: list[_Figures], figs: list[_Figures]) -> str:
 
 
 def _figure_notes(figs: list[_Figures], answered: list[_Figures], *, count_exact: bool,
-                  chart: bool) -> list[str]:
+                  chart: bool, noun: str = "alerts") -> list[str]:
     """The plain sentences that say what the alert figures (``chart``) or the top lists
     rest on, one per cause and never a sampling sentence for an exact count."""
     notes: list[str] = []
@@ -638,7 +696,7 @@ def _figure_notes(figs: list[_Figures], answered: list[_Figures], *, count_exact
         notes.append(f"{len(failed)} of {len(figs)} sources did not answer.")
     partial = [f for f in answered if f.partial]
     if partial:
-        outcome = "so these are at least the alerts" if chart else "so a count may be low or a value missing"
+        outcome = f"so these are at least the {noun}" if chart else "so a count may be low or a value missing"
         notes.append(f"Part of the log store did not answer for {_which(partial, figs)}, {outcome}.")
     if any(f.limit == _LIMIT_RING for f in answered):
         notes.append("Live-tail sources count only the events they still hold.")
@@ -656,7 +714,7 @@ def _figure_notes(figs: list[_Figures], answered: list[_Figures], *, count_exact
             notes.append(f"The top lists use the newest {SAMPLE_PER_SOURCE} events of {which}.")
     capped = [f for f in answered if f.limit == _LIMIT_CAP]
     if chart and capped:
-        notes.append(f"The chart for {_which(capped, figs)} shows at least these alerts: "
+        notes.append(f"The chart for {_which(capped, figs)} shows at least these {noun}: "
                      "there are too many distinct severity values to count in one read.")
     return notes
 
@@ -786,13 +844,15 @@ async def _alert_sections(
     # The COUNT may be exact either way; ``count_relation`` says which.
     limited = [f for f in answered if f.limit is not None]
     status = "unsupported" if (limited and not aggregated_any) else "ok"
-    chart_notes = _figure_notes(figs, answered, count_exact=count_exact, chart=True)
+    kind = record_kind(answered)
+    chart_notes = _figure_notes(figs, answered, count_exact=count_exact, chart=True, noun=kind)
     first_seen, last_seen = _seen_bounds(figs, answered)
     alerts = RuleSummaryAlerts(
         status=status,
         reason=" ".join(chart_notes) or None,
         count=sum(int(f.count) for f in answered),
         count_relation="eq" if count_exact else "gte",
+        record_kind=kind,
         first_seen=first_seen,
         last_seen=last_seen,
         series=RuleSeveritySeries(bucket=bucket_label, points=points),

@@ -1297,7 +1297,9 @@ def test_a_partial_answer_counts_the_same_floor_in_logs_and_the_rule_summary(
     assert alerts["sources"] == [{"id": "ecs", "name": alerts["sources"][0]["name"], "exact": False}]
     assert alerts["first_seen"] is None and alerts["last_seen"] is None
     reason = alerts["reason"]
-    assert reason.startswith("Part of the log store did not answer for the source, so these are at least the alerts.")
+    # Round 19 leftover L13: a source without feeds holds events, so the sheet says events.
+    assert alerts["record_kind"] == "events"
+    assert reason.startswith("Part of the log store did not answer for the source, so these are at least the events.")
     assert f"The chart and top lists use the newest {SAMPLE_PER_SOURCE} events of the source." in reason
     assert "Counted from the newest" not in reason and "exact" not in reason.lower()
     # The chart is drawn from the one read: it never claims more events than it holds.

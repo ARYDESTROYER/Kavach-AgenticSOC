@@ -69,6 +69,7 @@ import {
   seenLine,
   shownWindowLabel,
   tuningChangeText,
+  recordWords,
   windowAnnouncement,
   windowLabel,
   windowParam,
@@ -736,6 +737,30 @@ describe('the rule sheet', () => {
     const summary = summaryFixture({ rule: 'ssh_bruteforce' });
     const second = await openSheet(summary, { rule: 'ssh_bruteforce' });
     expect(within(second.dialog).queryByRole('button', { name: 'Ask AI about this rule' })).toBeNull();
+  });
+
+  it('words the count by what the records are: events, records, or alerts (leftover L13)', async () => {
+    const base = summaryFixture();
+    const events = { ...base, alerts: { ...base.alerts, count: 470, record_kind: 'events' as const } };
+    const { dialog, unmount } = await openSheet(events);
+    expect(within(dialog).getByTestId('kpi-rule-alerts')).toHaveTextContent(/^Events470/);
+    expect(within(dialog).getByRole('region', { name: 'Events over time' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: /^Events over time by severity\./ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('region', { name: 'Latest events' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('region', { name: 'Alerts over time' })).toBeNull();
+    unmount();
+    const mixed = await openSheet({ ...base, alerts: { ...base.alerts, record_kind: 'records' } });
+    expect(within(mixed.dialog).getByTestId('kpi-rule-alerts')).toHaveTextContent(/^Records381/);
+    mixed.unmount();
+    // An older server that does not say keeps the earlier word.
+    expect(recordWords(undefined)).toEqual({ one: 'alert', many: 'alerts', Many: 'Alerts' });
+    expect(recordWords(null)).toEqual({ one: 'alert', many: 'alerts', Many: 'Alerts' });
+    expect(recordWords('events')).toEqual({ one: 'event', many: 'events', Many: 'Events' });
+    expect(windowAnnouncement(events, false, 'Last 3 days')).toBe('Last 3 days: 470 events from this rule.');
+    expect(windowAnnouncement({ ...events, alerts: { ...events.alerts, count: 1 } }, false, 'Last 3 days')).toBe(
+      'Last 3 days: 1 event from this rule.',
+    );
+    expect(logsActionCopy('to_last_alert', null, 'record').label).toBe('Open 90 days up to the last record in Logs');
   });
 
   it('draws alerts over time by severity, with its honest caption', async () => {
