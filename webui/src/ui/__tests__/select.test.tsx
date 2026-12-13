@@ -4,7 +4,7 @@
  * fainter `bg-muted` (slate-3) which drifted from the documented token authority.
  */
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../select';
 
@@ -98,7 +98,12 @@ describe('Select: the shell while a list is open', () => {
   it('has no axe violations while the list is open', async () => {
     render(<Page open />);
     // The whole document, the list's portal included (`region` is a page rule: a component
-    // rendered alone has no landmarks).
-    expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations();
+    // rendered alone has no landmarks). Inside act: the list's popper settles its position
+    // while axe reads the page.
+    let results: Awaited<ReturnType<typeof axe>> | undefined;
+    await act(async () => {
+      results = await axe(document.body, { rules: { region: { enabled: false } } });
+    });
+    expect(results).toHaveNoViolations();
   });
 });
