@@ -11,8 +11,10 @@
  *     person's acknowledgement and status moves among them, and the SLA's due times.
  *
  * "Xm to detect" joins the two. A case closed within a minute of its opening has no lane:
- * one combined marker says so, and its close time is the real one, never padded. Times
- * are UTC. Event values are UNTRUSTED source data;
+ * one combined marker says so, and its close time is the real one, never padded. Times are
+ * in the viewer's Appearance zone (`zone`, UTC when none is passed), named where they are
+ * printed (Round 19 review fix CON-6), as on the case's Evidence tab. Event values are
+ * UNTRUSTED source data;
  * every value here is plain data for the caller to render as text (#9). Read only (#3).
  */
 import type { SlaClockWire, SlaReadingWire } from '@/lib/explain/sla';
@@ -24,7 +26,7 @@ import { firstHumanResponse, millis, statusWords } from '../caseFacts';
 import { caseEventCount } from '../SignalProfile';
 import { epochField, lastSeenAtScoring, summaryTimeline, type TimelineRow } from './model';
 import { durationWords } from './situation-model';
-import { formatDay } from '@/lib/time';
+import { formatClock, formatDay, zoneLabel, zoneName, type ViewerZone } from '@/lib/time';
 
 /* ------------------------------------------------------------------ times -- */
 
@@ -35,19 +37,29 @@ export function spanWords(ms: number): string {
   return durationWords(s / 60);
 }
 
-/** "06:33" in UTC. */
-export function clockUtc(ms: number): string {
-  return new Date(ms).toISOString().slice(11, 16);
+/** "06:33" in `zone` (UTC by default). */
+export function laneClock(ms: number, zone: ViewerZone = 'utc'): string {
+  return formatClock(ms, { zone, seconds: false });
 }
 
-/** "6 Dec 06:33" in UTC (the lane's end labels when the lane spans days; `@/lib/time`). */
-export function dayClockUtc(ms: number): string {
-  return `${formatDay(ms, { zone: 'utc', year: 'auto', now: ms })} ${clockUtc(ms)}`;
+/** "6 Dec 06:33" in `zone` (the lane's end labels when the lane spans days; `@/lib/time`). */
+export function laneDayClock(ms: number, zone: ViewerZone = 'utc'): string {
+  return `${formatDay(ms, { zone, year: 'auto', now: ms })} ${laneClock(ms, zone)}`;
 }
 
-/** A lane end label: the clock alone when both ends share a UTC day, else the day too. */
-export function laneLabel(ms: number, other: number): string {
-  return new Date(ms).toISOString().slice(0, 10) === new Date(other).toISOString().slice(0, 10) ? clockUtc(ms) : dayClockUtc(ms);
+/** Whether two instants fall on one day in `zone`. */
+export function sameDay(a: number, b: number, zone: ViewerZone = 'utc'): boolean {
+  return formatDay(a, { zone }) === formatDay(b, { zone });
+}
+
+/** A lane end label: the clock alone when both ends share a day in `zone`, else the day too. */
+export function laneLabel(ms: number, other: number, zone: ViewerZone = 'utc'): string {
+  return sameDay(ms, other, zone) ? laneClock(ms, zone) : laneDayClock(ms, zone);
+}
+
+/** The module's caption: "Times in UTC", or "Times in Asia/Kolkata (UTC+5:30)". */
+export function zoneCaption(zone: ViewerZone, at: number = Date.now()): string {
+  return zone === 'utc' ? 'Times in UTC' : `Times in ${zoneName('local')} (${zoneLabel('local', at)})`;
 }
 
 /* ----------------------------------------------------- the detection lane -- */
@@ -148,9 +160,10 @@ function eventWords(n: number): string {
 }
 
 /** The words of a single-point lane: one event at a time, or many with only the first known. */
-function pointWords(count: number, at: number, firstOnly: boolean): string {
-  if (count <= 1) return `1 event at ${clockUtc(at)} UTC`;
-  return firstOnly ? `${eventWords(count)}, the first at ${clockUtc(at)} UTC` : `${eventWords(count)} at ${clockUtc(at)} UTC`;
+function pointWords(count: number, at: number, firstOnly: boolean, zone: ViewerZone): string {
+  const when = `${laneClock(at, zone)} ${zoneLabel(zone, at)}`;
+  if (count <= 1) return `1 event at ${when}`;
+  return firstOnly ? `${eventWords(count)}, the first at ${when}` : `${eventWords(count)} at ${when}`;
 }
 
 /**
@@ -159,7 +172,7 @@ function pointWords(count: number, at: number, firstOnly: boolean): string {
  * the first event plus the span recorded at scoring. Fewer than two distinct times draw a
  * single point and no axis (a one-event case never shows an empty axis).
  */
-export function detectionLane(c: Case, read: EventsReadState | null | undefined): DetectionLane {
+export function detectionLane(c: Case, read: EventsReadState | null | undefined, zone: ViewerZone = 'utc'): DetectionLane {
   const first = epochField(c.first_seen_millis) ?? epochField(c.detected_at);
   const recordedCount = caseEventCount(c);
   if (read?.status === 'ready' && read.rows.length) {
@@ -185,7 +198,7 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
       const shownWords = sampled ? (read.truncated ? ` (the first ${n} read)` : ` (${n} read)`) : '';
       if (end - start < 1000) {
         // Only the first time is known for the events past the read.
-        const words = pointWords(count, start, sampled);
+        const words = pointWords(count, start, sampled, zone);
         return {
           form: 'single',
           start,
@@ -245,7 +258,7 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
         buckets,
         pointWords: '',
         note: '',
-        name: `Detection window: ${eventWords(count)}${shownWords} from ${clockUtc(start)} to ${laneLabel(end, start)} UTC${
+        name: `Detection window: ${eventWords(count)}${shownWords} from ${laneClock(start, zone)} to ${laneLabel(end, start, zone)} ${zoneLabel(zone, end)}${
           endSource === 'scoring' ? ' at scoring' : ''
         }, over ${spanWords(end - start)}.`,
       };
@@ -272,7 +285,7 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
   }
   const end = last !== null && last - first >= 1000 ? last : null;
   if (end === null) {
-    const words = pointWords(inputsCount, first, inputsCount > 1);
+    const words = pointWords(inputsCount, first, inputsCount > 1, zone);
     return {
       form: 'single',
       start: first,
@@ -301,7 +314,7 @@ export function detectionLane(c: Case, read: EventsReadState | null | undefined)
     buckets: null,
     pointWords: '',
     note,
-    name: `Detection window: ${countWords} from ${clockUtc(first)} to ${laneLabel(end, first)} UTC at scoring, over ${spanWords(end - first)}.`,
+    name: `Detection window: ${countWords} from ${laneClock(first, zone)} to ${laneLabel(end, first, zone)} ${zoneLabel(zone, end)} at scoring, over ${spanWords(end - first)}.`,
   };
 }
 
@@ -490,7 +503,12 @@ function missedDue(clock: SlaClockWire, due: number, now: number): boolean {
  * (the drawn end alone keeps a minute, so the lane has length). Null without an opening
  * time.
  */
-export function caseClockLane(c: Case, now: number = Date.now(), sla: SlaReadingWire | null = null): CaseClockLane | null {
+export function caseClockLane(
+  c: Case,
+  now: number = Date.now(),
+  sla: SlaReadingWire | null = null,
+  zone: ViewerZone = 'utc',
+): CaseClockLane | null {
   const opened = epochField(c.created_at);
   if (opened === null) return null;
   const terminal = terminalAt(c);
@@ -546,13 +564,14 @@ export function caseClockLane(c: Case, now: number = Date.now(), sla: SlaReading
   const listed = instant && markers.length <= 2
     ? `${markers.map((m) => m.title).join('; ')}.`
     : `${markers.length.toLocaleString('en-US')} event${markers.length === 1 ? '' : 's'} on the clock, listed below.`;
+  const at = (ms: number) => `${laneDayClock(ms, zone)} ${zoneLabel(zone, ms)}`;
   const name = [
     instant
-      ? `Case clock: opened at ${dayClockUtc(opened)} UTC and ${endLabel.toLowerCase()} ${endedAt - opened < 1_000 ? 'at the same moment' : 'within a minute'}.`
-      : `Case clock: opened at ${dayClockUtc(opened)} UTC, ${open ? `open for ${spanWords(now - opened)} so far` : `${endLabel.toLowerCase()} at ${dayClockUtc(endedAt)} UTC`}.`,
+      ? `Case clock: opened at ${at(opened)} and ${endLabel.toLowerCase()} ${endedAt - opened < 1_000 ? 'at the same moment' : 'within a minute'}.`
+      : `Case clock: opened at ${at(opened)}, ${open ? `open for ${spanWords(now - opened)} so far` : `${endLabel.toLowerCase()} at ${at(endedAt)}`}.`,
     detect ? `${detect[0].toUpperCase()}${detect.slice(1)}.` : '',
     ...braces.map((b) => `${b.label[0].toUpperCase()}${b.label.slice(1)}.`),
-    ...dues.map((d) => `${d.label} at ${dayClockUtc(d.ms)} UTC${d.missed ? ', missed' : ''}.`),
+    ...dues.map((d) => `${d.label} at ${at(d.ms)}${d.missed ? ', missed' : ''}.`),
     listed,
   ]
     .filter(Boolean)

@@ -984,7 +984,8 @@ investigation error as notices above the grid, then:
   recorded one, never padded: a case closed within a minute of opening draws one combined
   marker, "Opened and closed automatically at 01:34 UTC", headed "Closed at opening" or
   "Closed in under 1m", and no lane. "How this case was built" sits under the legend and
-  opens the six-stage story; times in UTC).
+  opens the six-stage story; times in the viewer's zone, named in the caption, "Times in
+  UTC" or "Times in Asia/Kolkata (UTC+5:30)", as on Evidence).
 - **Scope** (source: who touched what. With the Summary's own events read (a viewer who
   holds `sources:read`), a small flow from the events' sources (source IPs, else users; a
   user case starts at the user) to their targets (destinations, else hosts), each node a
