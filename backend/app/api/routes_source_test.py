@@ -566,14 +566,33 @@ def config_secret_keys(*source_types: Any) -> set[str]:
     return keys
 
 
+def withheld_config_keys(source_type: Any) -> set[str]:
+    """The config fields a response never shows for ``source_type``: the ones its
+    manifest marks secret, and the source key (``es_api_key``) whatever the type."""
+    from ..es.source_connection import KEY_FIELD
+
+    return config_secret_keys(source_type) | {KEY_FIELD}
+
+
+def _kept_stored_key(value: Any, old_cfg: dict[str, Any], new_keys: set[str], old_keys: set[str]) -> bool:
+    """Whether a source key a request sends in a config is the one already stored
+    there and may stay: the same value, and not turned into a working key by a change
+    from a type that never read it (a webhook) to one that does (SEC-6)."""
+    from ..es.source_connection import KEY_FIELD
+
+    if value != old_cfg.get(KEY_FIELD):
+        return False
+    return KEY_FIELD in old_keys or KEY_FIELD not in new_keys
+
+
 def withhold_config_secrets(row: dict[str, Any]) -> dict[str, Any]:
-    """A source as a response shows it: every field its manifest marks secret is left
-    out of its config, as the audit rows withhold it. A value an earlier version stored
-    there keeps working; it is only never shown."""
+    """A source as a response shows it: every field its manifest marks secret, and the
+    source key whatever the type, is left out of its config, as the audit rows withhold
+    it. A value an earlier version stored there keeps working; it is only never shown."""
     config = row.get("config")
     if not isinstance(config, dict):
         return row
-    hidden = config_secret_keys(row.get("source_type"))
+    hidden = withheld_config_keys(row.get("source_type"))
     if not hidden.intersection(config):
         return row
     return {**row, "config": {k: v for k, v in config.items() if k not in hidden}}
@@ -589,27 +608,31 @@ def withhold_prefs_secrets(dumped: dict[str, Any]) -> dict[str, Any]:
 
 def split_config_secrets(stored: Any, source_type: str, config: dict[str, Any],
                          secrets_in: dict[str, Any]) -> dict[str, Any]:
-    """The config a source save stores (SEC-6). A key for the source's reads
-    (``es_api_key``) the request put in the config goes to ``secrets_in`` (the in-memory
-    tier), never into the document, unless it is the value already stored there. Any
-    secret field stored in the config before, which responses never show, is kept where
-    it was when the request leaves it out and neither sets nor clears that secret, so
-    a client that sends a listed config back loses nothing."""
+    """The config a source save stores (SEC-6). A source key (``es_api_key``) the
+    request put in the config, whatever the type, goes to ``secrets_in`` (the in-memory
+    tier), never into the document, unless it is the value already stored there for a
+    type that reads it. A secret field stored in the config before, which responses
+    never show, is kept where it was when the request leaves it out and neither sets
+    nor clears that secret, so a client that sends a listed config back loses nothing;
+    only a field secret for both the stored and the new type is kept, so a type change
+    never carries a field the new type would show."""
     from ..es.source_connection import KEY_FIELD
 
     stored_type = getattr(stored, "source_type", None) if stored is not None else None
-    keys = config_secret_keys(source_type, stored_type)
+    new_keys = config_secret_keys(source_type)
+    old_keys = config_secret_keys(stored_type) if stored is not None else set()
+    carried = new_keys & old_keys
     old = dict(getattr(stored, "config", None) or {}) if stored is not None else {}
     clean = dict(config)
-    for key in sorted(keys):
+    for key in sorted(new_keys | {KEY_FIELD}):
         value = clean.get(key)
         if key in secrets_in:
             clean.pop(key, None)  # set or cleared through the secret tier
         elif value in (None, ""):
             clean.pop(key, None)
-            if old.get(key) not in (None, ""):
+            if key in carried and old.get(key) not in (None, ""):
                 clean[key] = old[key]
-        elif key == KEY_FIELD and old.get(key) != value:
+        elif key == KEY_FIELD and not _kept_stored_key(value, old, new_keys, old_keys):
             clean.pop(key)
             secrets_in[key] = value
     return clean
@@ -617,9 +640,10 @@ def split_config_secrets(stored: Any, source_type: str, config: dict[str, Any],
 
 def keep_config_secrets_in_settings(current: Any, validated: Any) -> Any:
     """The same rule for a settings write, which cannot carry a key: a new or changed
-    ``es_api_key`` in a source's config answers ``422 source_secret_in_settings``; a
-    secret field stored in the config before, which settings responses never show, is
-    kept when the write leaves it out."""
+    ``es_api_key`` in a source's config, whatever its type, answers ``422
+    source_secret_in_settings``; a secret field stored in the config before, which
+    settings responses never show, is kept when the write leaves it out and it is secret
+    for both the stored and the new type."""
     from ..es.source_connection import KEY_FIELD
 
     before = {s.id: s for s in getattr(current, "sources", []) or []}
@@ -627,16 +651,18 @@ def keep_config_secrets_in_settings(current: Any, validated: Any) -> Any:
     changed = False
     for src in getattr(validated, "sources", []) or []:
         old = before.get(src.id)
-        keys = config_secret_keys(src.source_type, getattr(old, "source_type", None))
+        new_keys = config_secret_keys(src.source_type)
+        old_keys = config_secret_keys(old.source_type) if old is not None else set()
+        carried = new_keys & old_keys
         old_cfg = dict(getattr(old, "config", None) or {}) if old is not None else {}
         cfg = dict(src.config or {})
-        for key in sorted(keys):
+        for key in sorted(new_keys | {KEY_FIELD}):
             value = cfg.get(key)
             if value in (None, ""):
                 cfg.pop(key, None)
-                if old_cfg.get(key) not in (None, ""):
+                if key in carried and old_cfg.get(key) not in (None, ""):
                     cfg[key] = old_cfg[key]
-            elif key == KEY_FIELD and old_cfg.get(key) != value:
+            elif key == KEY_FIELD and not _kept_stored_key(value, old_cfg, new_keys, old_keys):
                 raise _error(422, "source_secret_in_settings",
                              f"Source {engine.quote(src.id)} carries a key in its settings. "
                              "Enter a source's key on its source page.", source_id=src.id)

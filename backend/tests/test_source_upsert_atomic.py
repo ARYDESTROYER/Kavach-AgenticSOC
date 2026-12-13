@@ -494,7 +494,7 @@ def _run_sources_reset(client: TestClient) -> None:
         created, _, _ = await state.jobs.create(job)
         claimed = await state.jobs.claim_next("sec3-worker", lease_millis=60_000)
         assert claimed is not None and claimed[0].job_id == created.job_id
-        await state.job_runner._tiered_reset(claimed[0], claimed[1])  # noqa: SLF001
+        await state.job_runner._tiered_reset(claimed[0], claimed[1])
 
     client.portal.call(run)
 
@@ -528,3 +528,120 @@ def test_a_sources_reset_drops_live_keys_and_keeps_the_environment_ones(monkeypa
         _run_sources_reset(client)
         assert state.secrets.source_secrets("envsrc") == {"es_api_key": "ENV-KEY"}
         assert state.secrets.source_secrets("corp") == {}
+
+
+def test_a_type_change_never_carries_a_secret_the_new_type_would_show(monkeypatch) -> None:
+    """SEC-6: a webhook token stored in a config is withheld while the source is a
+    webhook. Turned into an Elasticsearch source with a config that leaves it out, the
+    token is dropped, never carried into a config that would show it. A source key sent
+    in a webhook's config goes to the secret tier like any other source key, and a
+    settings write cannot put one there."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        state = client.app.state.tlsoc
+        r = client.post("/api/sources", json={
+            "id": "wh", "source_type": "webhook",
+            "config": {"auth_mode": "bearer", "token": "WEBHOOK-TOKEN"}})
+        assert r.status_code == 200, r.text
+        assert "WEBHOOK-TOKEN" not in r.text
+        assert state.prefs.source_by_id("wh").config.get("token") == "WEBHOOK-TOKEN"  # kept by design
+        flipped = client.post("/api/sources", json={
+            "id": "wh", "source_type": "elasticsearch",
+            "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*"}})
+        assert flipped.status_code == 200, flipped.text
+        for text in (flipped.text, client.get("/api/sources").text, client.get("/api/settings").text,
+                     client.get("/api/settings/sources").text):
+            assert "WEBHOOK-TOKEN" not in text
+        assert "token" not in state.prefs.source_by_id("wh").config
+        # The same change through a settings write.
+        assert client.post("/api/sources", json={
+            "id": "wh3", "source_type": "webhook",
+            "config": {"auth_mode": "bearer", "token": "WEBHOOK-TOKEN-3"}}).status_code == 200
+        sources = client.get("/api/settings").json()["prefs"]["sources"]
+        for s in sources:
+            if s["id"] == "wh3":
+                s["source_type"] = "elasticsearch"
+                s["config"] = {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*"}
+        via_settings = client.put("/api/settings", json={"sources": sources})
+        assert via_settings.status_code == 200, via_settings.text
+        assert "WEBHOOK-TOKEN-3" not in via_settings.text
+        assert "WEBHOOK-TOKEN-3" not in client.get("/api/sources").text
+        assert "token" not in state.prefs.source_by_id("wh3").config
+        # A source key in a webhook's config goes to the secret tier, never shown.
+        keyed = client.post("/api/sources", json={
+            "id": "wh2", "source_type": "webhook",
+            "config": {"auth_mode": "none", "es_api_key": "KEY-IN-WEBHOOK"}})
+        assert keyed.status_code == 200, keyed.text
+        assert "es_api_key" not in state.prefs.source_by_id("wh2").config
+        assert state.secrets.source_secrets("wh2").get("es_api_key") == "KEY-IN-WEBHOOK"
+        for text in (keyed.text, client.get("/api/sources").text, client.get("/api/settings").text):
+            assert "KEY-IN-WEBHOOK" not in text
+        rows = _source_rows(client)
+        assert rows and all("WEBHOOK-TOKEN" not in str(x) and "KEY-IN-WEBHOOK" not in str(x) for x in rows)
+        # A settings write cannot put a source key in any source's config.
+        assert client.post("/api/sources", json={
+            "id": "hook", "source_type": "webhook", "config": {"auth_mode": "none"}}).status_code == 200
+        sources = client.get("/api/settings").json()["prefs"]["sources"]
+        for s in sources:
+            if s["id"] == "hook":
+                s["config"]["es_api_key"] = "SETTINGS-KEY"
+        refused = client.put("/api/settings", json={"sources": sources})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"]["code"] == "source_secret_in_settings"
+        assert "es_api_key" not in state.prefs.source_by_id("hook").config
+
+
+def test_a_key_stored_in_a_webhook_config_never_becomes_a_working_key(monkeypatch) -> None:
+    """SEC-6: a source key an earlier version stored in a webhook's config is never
+    shown, is not carried when the source turns into a pull type, and sent back as it
+    was it goes to the secret tier (through the key check), never the document."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        state = client.app.state.tlsoc
+        assert client.post("/api/sources", json={
+            "id": "wh", "source_type": "webhook", "config": {"auth_mode": "none"}}).status_code == 200
+        legacy = state.prefs.model_copy(deep=True)
+        for src in legacy.sources:
+            if src.id == "wh":
+                src.config["es_api_key"] = "LEGACY-WEBHOOK-KEY"
+        client.portal.call(state.update_prefs, legacy)
+        assert "LEGACY-WEBHOOK-KEY" not in client.get("/api/sources").text
+        assert "LEGACY-WEBHOOK-KEY" not in client.get("/api/settings").text
+        # A webhook save that sends the stored value back keeps it, unseen and unused.
+        same = client.post("/api/sources", json={
+            "id": "wh", "source_type": "webhook",
+            "config": {"auth_mode": "none", "es_api_key": "LEGACY-WEBHOOK-KEY"}})
+        assert same.status_code == 200 and "LEGACY-WEBHOOK-KEY" not in same.text
+        # Turned into Elasticsearch at an address: the key held for the source is never
+        # carried there (S17), so the save names a key or clears the held one.
+        refused = client.post("/api/sources", json={
+            "id": "wh", "source_type": "elasticsearch",
+            "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*"}})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"]["code"] == "source_key_required"
+        assert state.prefs.source_by_id("wh").source_type.value == "webhook"
+        flipped = client.post("/api/sources", json={
+            "id": "wh", "source_type": "elasticsearch",
+            "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*"},
+            "secrets": {"es_api_key": None}})
+        assert flipped.status_code == 200, flipped.text
+        assert "LEGACY-WEBHOOK-KEY" not in flipped.text
+        assert "es_api_key" not in state.prefs.source_by_id("wh").config
+        conn = _resolve_saved(client, "wh")
+        assert conn.problem is not None and conn.problem[0] == "credential_missing"
+        # Turned into Elasticsearch with it sent back: it goes to the secret tier.
+        legacy = state.prefs.model_copy(deep=True)
+        for i, src in enumerate(legacy.sources):
+            if src.id == "wh":
+                legacy.sources[i] = src.model_copy(update={
+                    "source_type": "webhook", "config": {"auth_mode": "none", "es_api_key": "LEGACY-WEBHOOK-KEY"}})
+        client.portal.call(state.update_prefs, legacy)
+        sent = client.post("/api/sources", json={
+            "id": "wh", "source_type": "elasticsearch",
+            "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*",
+                       "es_api_key": "LEGACY-WEBHOOK-KEY"}})
+        assert sent.status_code == 200, sent.text
+        assert "LEGACY-WEBHOOK-KEY" not in sent.text
+        stored = state.prefs.source_by_id("wh")
+        assert "es_api_key" not in stored.config and "es_api_key" in stored.configured_secrets
+        assert state.secrets.source_secrets("wh") == {"es_api_key": "LEGACY-WEBHOOK-KEY"}
