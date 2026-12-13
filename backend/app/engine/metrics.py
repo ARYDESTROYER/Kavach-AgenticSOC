@@ -392,14 +392,13 @@ def compute_metrics(
     # Round 16 (WP12, research explainability D3 and R9): the same samples also give the
     # lifecycle stat block (``mttr_lifecycle``: p50, p90, mean, max, count), the figure
     # the Analytics MTTR tile shows, and its split by decider (``mttr_by_decider``). The
-    # mean ``mttr_minutes`` stays on the wire for one release.
-    resolution_minutes: list[float] = []
-    resolution_deciders: list[str] = []
-    for c in cases:
-        start, end = _created_dt(c), _resolved_dt(c)
-        if start and end and end >= start:
-            resolution_minutes.append((end - start).total_seconds() / 60.0)
-            resolution_deciders.append(_decider_key(c))
+    # mean ``mttr_minutes`` stays on the wire for one release. Round 19 integration review
+    # (BE-SEAM-8): the samples ARE ``lifecycle_samples``' MTTR, so the Event activity rules
+    # (a close made while it was event activity is no resolution time; a case that left it
+    # starts when it left) hold here too, and the tile agrees with its explanation.
+    resolution = lifecycle_samples(cases)
+    resolution_minutes: list[float] = resolution["mttr"]
+    resolution_deciders: list[str] = resolution["mttr_deciders"]
     mttr = round(sum(resolution_minutes) / len(resolution_minutes), 1) if resolution_minutes else 0.0
 
     # Per-day created trend (UTC date buckets) for the last ``trend_days`` days.
@@ -766,9 +765,19 @@ def lifecycle_samples(
         # is not a response or a resolution time.
         if timings.closed_as_event_activity:
             continue
+        # Round 19 integration review (BE-SEAM-8): a case that left event activity starts its
+        # acknowledgement, response and resolution clocks when it left, as its SLA reading
+        # does (``sla_case_reading``), so the lifecycle figures and the SLA agree. MTTD above
+        # stays on creation.
+        left_event_activity = timings.sla_start is not None and timings.sla_start is not start
+        if left_event_activity:
+            start = timings.sla_start
         start_anchor = ""
         if detail:
-            start_anchor = "detected_at" if _as_dt(case.detected_at) is not None else "created_at"
+            start_anchor = (
+                "event_activity_left" if left_event_activity
+                else "detected_at" if _as_dt(case.detected_at) is not None else "created_at"
+            )
 
         ack = timings.ack_anchor or timings.ack_human
         if ack and ack >= start:

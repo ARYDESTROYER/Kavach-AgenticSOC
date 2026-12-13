@@ -617,12 +617,20 @@ export function explainTiming(input: TimingExplainInput): Explanation | null {
 export const TIMING_FORMULA = 'p50 = the middle of the sorted times: rank 0.5 x (n - 1), interpolated';
 
 /** The clock definitions, in the server's terms (`engine/metrics.lifecycle_intervals`). */
+/** Round 19: the server starts these three clocks when a case left Event activity, as its SLA does. */
+const EVENT_ACTIVITY_START = ' For a case that left Event activity, the clock starts when it left.';
+
 export const TIMING_DEFINITIONS: Record<TimingExplainInput['metric'], string> = {
   mttd: 'From the first event of the case to the case being opened.',
-  mtta: 'From case creation (or detection when recorded) to the first human acknowledgement, or a human move to investigating, escalated or on hold. Assigning a case alone does not stop it.',
-  mttr: 'From case creation (or detection when recorded) to the first time the case was resolved or closed, for cases that are resolved or closed now.',
+  mtta:
+    'From case creation (or detection when recorded) to the first human acknowledgement, or a human move to investigating, escalated or on hold. Assigning a case alone does not stop it.' +
+    EVENT_ACTIVITY_START,
+  mttr:
+    'From case creation (or detection when recorded) to the first time the case was resolved or closed, for cases that are resolved or closed now.' +
+    EVENT_ACTIVITY_START,
   dwell:
-    'From case creation (or detection when recorded) to the first response by a person: investigating, escalated, on hold, resolved or closed. Automatic closes are not counted. Any of these moves stops it, so dwell can be shorter than time to acknowledge.',
+    'From case creation (or detection when recorded) to the first response by a person: investigating, escalated, on hold, resolved or closed. Automatic closes are not counted. Any of these moves stops it, so dwell can be shorter than time to acknowledge.' +
+    EVENT_ACTIVITY_START,
 };
 
 /** The agreement rate and its own population (D10). */
@@ -699,6 +707,8 @@ export const ANCHOR_WORDS: Record<string, string> = {
   created_at: 'Case opened',
   detected_at: 'Detected',
   first_seen_millis: 'First event',
+  // Round 19: a case picked up from Event activity starts its clocks when it left it.
+  event_activity_left: 'Left Event activity',
 };
 
 /** A sample's minutes in words with the exact figure: "24m (23.6 minutes)". */

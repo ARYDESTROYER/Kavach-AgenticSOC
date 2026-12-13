@@ -118,6 +118,47 @@ def test_no_sla_for_event_activity_and_clocks_start_when_it_left() -> None:
     assert sla_not_tracked(legacy) is None and case_sla_reading(legacy, prefs, now=NOW) is not None
 
 
+def test_lifecycle_clocks_start_when_the_case_left_event_activity() -> None:
+    """Round 19 integration review (BE-SEAM-8): MTTA, dwell and MTTR start where the SLA reading
+    starts (the moment the case left Event activity), in the posture samples, their explanation
+    and the exact aggregate, so a case picked up after days in Event activity does not read
+    "responded on time" on its SLA while adding days to MTTA. MTTD stays on creation."""
+    from app.engine.case_aggregate import _intervals
+
+    picked = _activity(
+        "p1", assignee="alice", status=CaseStatus.RESOLVED, created_at=_iso(5 * 24 * 60),
+        first_seen_millis=int((NOW - timedelta(minutes=5 * 24 * 60 + 3)).timestamp() * 1000),
+        acknowledged_at=NOW - timedelta(minutes=20),
+        status_history=[
+            StatusHistoryEntry(from_status="open", to_status="investigating", by="alice", at=_iso(20)),
+            StatusHistoryEntry(from_status="investigating", to_status="resolved", by="alice", at=_iso(0)),
+        ],
+        history=[{"ts": _iso(5 * 24 * 60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(30), "event": "assigned", "assignee": "alice"}],
+    )
+    reading = sla_case_reading(picked, _sla().targets["P2"], None, now=NOW)
+    assert reading.start == NOW - timedelta(minutes=30) and reading.start_source == "event_activity_left"
+    samples = lifecycle_samples([picked])
+    assert samples["mtta"] == [pytest.approx(10.0)]
+    assert samples["dwell"] == [pytest.approx(10.0)]
+    assert samples["mttr"] == [pytest.approx(30.0)]
+    assert samples["mttd"] == [pytest.approx(3.0)]
+    detail = lifecycle_samples([picked], detail=True)
+    assert detail["mtta"][0].start == reading.start
+    assert detail["mtta"][0].start_anchor == "event_activity_left"
+    assert detail["mttd"][0].start_anchor == "first_seen_millis"
+    mtta, mttr, mttd = _intervals(picked)
+    assert (mtta, mttr, mttd) == (pytest.approx(10.0), pytest.approx(30.0), pytest.approx(3.0))
+    # A close made while it was Event activity is no time in the aggregate either (C12).
+    cleared = _bulk_cleared("p2")
+    assert _intervals(cleared)[:2] == (None, None)
+    # A case that never was Event activity keeps creation as its start.
+    legacy = picked.model_copy(deep=True)
+    legacy.origin_role = None
+    assert lifecycle_samples([legacy], detail=True)["mtta"][0].start_anchor == "created_at"
+    assert lifecycle_samples([legacy])["mtta"] == [pytest.approx(5 * 24 * 60 - 20.0)]
+
+
 def test_aging_sla_attention_and_intervals_leave_event_activity_out() -> None:
     prefs = Preferences(sla=_sla())
     active = _activity("a2", origin_role="alert", awaiting_reason="")

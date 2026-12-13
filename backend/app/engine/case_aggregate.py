@@ -1111,6 +1111,13 @@ def _intervals(case: Any) -> tuple[float | None, float | None, float | None]:
     start = timings.created
     if start is None:
         return None, None, mttd
+    # Round 19 (EVR, C12, and the integration review BE-SEAM-8), as ``lifecycle_samples``: a
+    # close made while the case was event activity is no acknowledgement or resolution time,
+    # and a case that left event activity starts these clocks when it left.
+    if timings.closed_as_event_activity:
+        return None, None, mttd
+    if timings.sla_start is not None:
+        start = timings.sla_start
     mtta = mttr = None
     ack = timings.ack_anchor or timings.ack_human
     if ack and ack >= start:
