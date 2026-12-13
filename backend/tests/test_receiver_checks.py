@@ -50,11 +50,13 @@ async def test_http_receiver_checks() -> None:
     by = {c.id: c for c in none.checks}
     assert by["R1"].summary == "Senders POST to /api/ingest/r1 on this Console's address."
     assert by["R2"].status == "warn" and by["R2"].summary == "Anyone who can reach this address can send events."
-    assert by["R3"].status == "pass" and "parses into 1 event" in by["R3"].summary
+    assert by["R3"].status == "pass"
+    # SRC-X13: with no authentication there is no credential to sign with.
+    assert by["R3"].summary == "An unsigned test request is accepted and parses into 1 event."
     bearer = await rt.run_receiver(state, _target("webhook", {"auth_mode": "bearer"}, secrets={"token": "t0k"}))
     by = {c.id: c for c in bearer.checks}
     assert by["R2"].summary == "Senders send Authorization: Bearer and the saved token."
-    assert by["R3"].status == "pass"
+    assert by["R3"].summary == "A request signed with the saved credential is accepted and parses into 1 event."
     hec = await rt.run_receiver(state, _target("hec", {"auth_mode": "bearer"}, secrets={"token": "t0k"}))
     assert {c.id: c for c in hec.checks}["R2"].summary == "Senders send Authorization: Splunk and the saved token."
     hmac_t = await rt.run_receiver(state, _target("webhook", {"auth_mode": "hmac", "signature_header": "X-Sig"},
@@ -163,6 +165,26 @@ async def test_tls_self_check_is_a_tcp_connect() -> None:
     failed = await rt.run_receiver(_State(), _target("syslog", {"port": 514}), only="R4")
     assert failed.checks[0].summary == "The listener could not start."
     assert failed.checks[0].remediation == "Another process uses port 514. Choose another port."
+
+
+def test_parse_preview_works_for_every_demo_push_source() -> None:
+    """SRC-C5 (SPEC section 6): each Demo push source parses a pasted payload with the
+    receiver its simulator stands for, whatever its vendor type."""
+    secrets = Secrets(anthropic_api_key=None, openai_api_key=None)
+    with TestClient(_build_app(secrets)) as client:
+        assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+        try:
+            ids = [str(r["id"]) for r in client.get("/api/sources").json()["sources"]
+                   if r.get("ingest_mode") != "pull"]
+            assert sorted(ids) == ["demo-entra-id", "demo-qradar", "demo-splunk", "demo-syslog", "demo-wazuh"]
+            for sid in ids:
+                payload = ("<34>1 2026-12-13T07:00:00Z fw01 sshd - - - Failed password for bob"
+                           if sid == "demo-syslog" else '{"message": "hi", "user": {"name": "bob"}}')
+                r = client.post("/api/sources/parse-preview", json={"source_id": sid, "payload": payload})
+                assert r.status_code == 200, (sid, r.text)
+                assert r.json()["records"] == 1 and r.json()["error"] is None, (sid, r.json())
+        finally:
+            client.post("/api/demo/disable")
 
 
 def test_parse_preview_never_ingests_and_mapping_changes_output() -> None:

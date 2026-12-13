@@ -33,7 +33,7 @@ import {
 } from '../draft';
 import { SectionShell } from './SectionShell';
 
-export const FEEDS_INTRO = 'Alerts (every cluster is investigated) and Events (correlated, investigated on a signal)';
+export const FEEDS_INTRO = 'Alerts (every cluster is investigated), Events (correlated, investigated on a signal) or Ignore';
 
 const SIGNAL_EVENTS_HELP =
   'Raw logs. Correlated into clusters; a cluster goes to an investigation when a signal fires (an allowlisted rule, a detection rule mapped to ATT&CK, a high or critical event, a known bad address, a baseline anomaly or a critical asset with a sign beyond volume), not on volume. The rest wait in Case Manager under Event activity.';
@@ -468,7 +468,7 @@ export function FeedsSection({ draft, onChange, showValidation, routingMode, rou
 
   if (bare) return <div className="space-y-3">{body}</div>;
   return (
-    <SectionShell id="feeds" title="Feeds" description={`Each feed is a pattern this source reads, with a role: ${FEEDS_INTRO}, or Ignore.`}>
+    <SectionShell id="feeds" title="Feeds" description={`Each feed is a pattern this source reads, with a role: ${FEEDS_INTRO}.`}>
       {body}
     </SectionShell>
   );

@@ -35,6 +35,8 @@ export interface MappingDef {
   label: string;
   placeholder: string;
   help: string;
+  /** The help for a push source, where nothing is polled (SRC-X18). */
+  pushHelp?: string;
   /** Field families that suit this mapping (for the field pickers). */
   families: string[];
 }
@@ -45,6 +47,7 @@ export const MAPPING_DEFS: MappingDef[] = [
     label: 'Time field',
     placeholder: '@timestamp',
     help: 'The event time. It drives the poll cursor and the order events are read in.',
+    pushHelp: 'The event time in each delivered record. It sets when each event happened and the order events are shown in.',
     families: ['date'],
   },
   {
@@ -402,13 +405,52 @@ export interface DraftProblem {
   sentence: string;
 }
 
+/**
+ * `scheme://host:port` of a URL (host lower-cased, the port defaulted, no credentials), the
+ * server's `endpoint_of`; a blank URL is `''`, one that does not parse its trimmed text.
+ */
+export function endpointOf(url: unknown): string {
+  const text = typeof url === 'string' ? url.trim() : '';
+  if (!text) return '';
+  try {
+    const u = new URL(text);
+    const scheme = u.protocol.replace(/:$/, '').toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') return text.toLowerCase();
+    const port = u.port || (scheme === 'https' ? '443' : '80');
+    return `${scheme}://${u.hostname.toLowerCase()}:${port}`;
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * S17 (SRC-C1): a saved key never follows its source to a new address. Editing a saved
+ * source's address needs the key for that address (the server refuses the save otherwise);
+ * choosing the deployment's connection clears the saved key on save instead.
+ */
+export function keyAddressProblem(
+  draft: SourceDraft,
+  manifest: ConnectorManifest,
+  configuredSecrets: string[],
+  savedConfig: Record<string, unknown> | null | undefined,
+): DraftProblem | null {
+  if (!savedConfig || draft.useDeployment || !configuredSecrets.includes('es_api_key')) return null;
+  if ((draft.secrets.es_api_key ?? '').trim()) return null;
+  if (endpointOf(draft.config.es_url) === endpointOf(savedConfig.es_url)) return null;
+  const label = connectionFields(manifest).find((f) => f.key === 'es_api_key')?.label ?? 'API key (read-only)';
+  return { field: 'es_api_key', sentence: `Enter the ${label} for this address. A saved key is never sent to a new address.` };
+}
+
 /** Problems that keep a draft from saving: a required field, a feed without a role, a ceiling. */
 export function draftProblems(
   draft: SourceDraft,
   manifest: ConnectorManifest,
   configuredSecrets: string[] = [],
+  savedConfig?: Record<string, unknown> | null,
 ): DraftProblem[] {
   const problems: DraftProblem[] = [];
+  const moved = keyAddressProblem(draft, manifest, configuredSecrets, savedConfig);
+  if (moved) problems.push(moved);
   for (const f of connectionFields(manifest)) {
     if (!f.required) continue;
     if (draft.useDeployment && (f.key === 'es_url' || f.key === 'es_api_key')) continue;

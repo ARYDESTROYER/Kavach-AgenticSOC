@@ -299,7 +299,13 @@ def classify_error(exc_or_text: Any, *, source_type: str | None = None) -> tuple
     if "name or service not known" in lowered or "nodename nor servname" in lowered \
             or "temporary failure in name resolution" in lowered:
         return "dns", CLASSIFIER_SENTENCES["dns"]
-    if "connection refused" in lowered:
+    # The bundled driver (aiohttp) words a refused connection "Cannot connect to host
+    # ... [Connect call failed ...]"; a TLS failure says so in the same sentence, so
+    # "cannot connect" alone is a refusal only without a TLS marker.
+    tls_marker = any(m in lowered for m in ("certificate", "sslerror", "[ssl", "handshake", "wrong version"))
+    if "connection refused" in lowered or "connect call failed" in lowered \
+            or name == "ConnectionRefusedError" or "connectionrefusederror" in lowered \
+            or ("cannot connect to host" in lowered and not tls_marker):
         return "refused", CLASSIFIER_SENTENCES["refused"]
     if "certificate_verify_failed" in lowered:
         if "hostname mismatch" in lowered:
@@ -2472,6 +2478,18 @@ def _flatten_fields(src: Any, prefix: str = "") -> list[tuple[str, Any]]:
     return out
 
 
+
+#: OCSF class names for the classes the connectors emit, and the OCSF severity words
+#: (the sample viewer's Normalised view, SRC-X15).
+OCSF_CLASS_WORDS: dict[int, str] = {
+    0: "Base Event", 1001: "File Activity", 1007: "Process Activity", 2001: "Security Finding",
+    2004: "Detection Finding", 3002: "Authentication", 4001: "Network Activity", 4002: "HTTP Activity",
+}
+OCSF_SEVERITY_WORDS: dict[int, str] = {
+    0: "Unknown", 1: "Informational", 2: "Low", 3: "Medium", 4: "High", 5: "Critical", 6: "Fatal",
+}
+
+
 def _sample_record(target: SourceTestTarget, feed: FeedUnderTest, hit: Mapping[str, Any],
                    caps: Mapping[str, Any] | None, view: str) -> dict[str, Any]:
     src = hit.get("_source") or {}
@@ -2491,10 +2509,16 @@ def _sample_record(target: SourceTestTarget, feed: FeedUnderTest, hit: Mapping[s
         filled = [p for p, v in _flatten_fields({k: v for k, v in dumped.items()
                                                   if k not in ("unmapped", "raw_data")})
                   if v not in (None, "", [], {}, 0)]
-        ocsf = {"class_name": event.class_name, "severity": getattr(event, "severity", None),
+        # SRC-X15: the class and severity the event carries, as numbers with their words.
+        class_uid = int(event.class_uid or 0)
+        severity_id = int(event.severity_id or 0)
+        ocsf = {"class_uid": class_uid,
+                "class_name": event.class_name or OCSF_CLASS_WORDS.get(class_uid),
+                "severity_id": severity_id, "severity": OCSF_SEVERITY_WORDS.get(severity_id),
                 "filled": filled[:100], "unmapped_keys": [plain(k, 200) for k in list(event.unmapped or {})[:100]]}
     except Exception:  # noqa: BLE001 (normalisation is shown, never required)
-        ocsf = {"class_name": None, "severity": None, "filled": [], "unmapped_keys": []}
+        ocsf = {"class_uid": None, "class_name": None, "severity_id": None, "severity": None,
+                "filled": [], "unmapped_keys": []}
     record = {"feed_id": feed.feed_id, "index": plain(hit.get("_index") or "", 256), "id": plain(hit.get("_id") or "", 256),
               "raw_json": raw_bytes[:RAW_SAMPLE_BYTES].decode("utf-8", "ignore"), "raw_truncated": truncated,
               "fields": fields, "ocsf": ocsf}
@@ -2597,15 +2621,20 @@ def _c23(ctx: _DataContext) -> SourceTestCheck:
         return early
     word = WINDOW_WORDS.get(ctx.window, "24 hours")
     rows_ev: list[dict[str, Any]] = []
-    best: tuple[str, str, int, int] | None = None   # pattern, dataset, count, total
     empty: FeedUnderTest | None = None
+    # The first of these a feed holds is the one it is broken down by, named in the
+    # sentence with its field (SRC-X10): "5 modules (event.module)".
+    fields = (("dataset", "event.dataset", ("dataset", "datasets")), ("module", "event.module", ("module", "modules")),
+              ("category", "event.category", ("category", "categories")),
+              ("product", "observer.product", ("product", "products")))
+    best: tuple[str, str, int, int, int, tuple[str, str], str] | None = None  # pattern, value, count, total, n, noun, field
     for row in ctx.rows:
         if row.profile is None:
             continue
         total = _win_total(row)
         entry: dict[str, Any] = {"feed_id": row.feed.feed_id, "total": total}
         has_any = False
-        for name in ("dataset", "module", "category", "product"):
+        for name, _field, _word in fields:
             buckets = _bucket(row.profile, "win", "buckets", "win", name, "buckets") or []
             entry[name] = [{"value": plain(b.get("key"), 200), "count": int(b.get("doc_count") or 0)}
                            for b in buckets[:10]]
@@ -2613,19 +2642,20 @@ def _c23(ctx: _DataContext) -> SourceTestCheck:
         rows_ev.append(entry)
         if not has_any and empty is None:
             empty = row.feed
-        ds = entry["dataset"] or entry["module"] or entry["category"] or entry["product"]
-        if ds and (best is None or ds[0]["count"] > best[2]):
-            best = (row.feed.pattern, ds[0]["value"], ds[0]["count"], total)
+        by = next(((name, field, w) for name, field, w in fields if entry[name]), None)
+        if by is not None:
+            ds = entry[by[0]]
+            if best is None or ds[0]["count"] > best[2]:
+                best = (row.feed.pattern, ds[0]["value"], ds[0]["count"], total, len(ds), by[2], by[1])
     if best is None:
         p = quote(empty.pattern if empty else (ctx.rows[0].feed.pattern if ctx.rows else ""))
         return _check("C23", "data", "info",
                       f"{p} has no event.dataset, event.module, event.category or observer.product, so its contents "
                       "cannot be broken down.", evidence={"feeds": rows_ev}, calls=_calls(ctx))
-    first = next(r for r in rows_ev if r["dataset"] or r["module"] or r["category"] or r["product"])
-    n = len(first["dataset"] or first["module"] or first["category"] or first["product"])
+    pattern, value, count, total, n, noun, field = best
     return _check("C23", "data", "pass",
-                  f"{quote(best[0])} holds {plural(n, 'dataset')} in the last {word}; the largest is {quote(best[1])} "
-                  f"({_pct(best[2], best[3])}%).", evidence={"feeds": rows_ev}, calls=_calls(ctx))
+                  f"{quote(pattern)} holds {plural(n, noun[0], noun[1])} ({field}) in the last {word}; the largest is "
+                  f"{quote(value)} ({_pct(count, total)}%).", evidence={"feeds": rows_ev}, calls=_calls(ctx))
 
 
 # --------------------------------------------------------------------------- #
@@ -2906,7 +2936,8 @@ def stored_check(check: SourceTestCheck) -> SourceTestCheckStored:
     summary = check.summary
     remediation = check.remediation
     # The stored copy never names a reporting host or a dataset (SPEC 4.9).
-    if check.id == "C22" and ": '" in summary:
+    # A check that did not run keeps its fixed not-run sentence, which names no host (SRC-X17).
+    if check.id == "C22" and check.status != "skipped" and ": '" in summary:
         summary = summary.split(": '", 1)[0] + "."
     if check.id == "C23" and "; the largest is" in summary:
         summary = summary.split("; the largest is", 1)[0] + "."

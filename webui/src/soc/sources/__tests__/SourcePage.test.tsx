@@ -217,6 +217,56 @@ describe('SourcePage', () => {
     expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
   });
 
+  it('shows a Demo push source as a read-only summary, never a connector form (SRC-C6, SRC-X8)', async () => {
+    const splunk = {
+      id: 'demo-splunk', source_type: 'splunk', display_name: 'Splunk Enterprise Security (HEC)', enabled: true,
+      ingest_mode: 'push_http', demo: true, protocol: 'HEC / HTTPS', config: { protocol: 'HEC / HTTPS', format: 'Splunk HEC JSON' },
+    } as unknown as SourceInstance;
+    const wazuh = { ...splunk, id: 'demo-wazuh', source_type: 'wazuh', display_name: 'Wazuh Manager' } as SourceInstance;
+    const WAZUH = { ...ES, source_type: 'wazuh', display_name: 'Wazuh indexer' } as ConnectorManifest;
+    const { unmount } = await renderPage({ sourceId: 'demo-splunk', tab: 'configuration', sources: [splunk] });
+    expect(screen.getByText('This source is managed for you. Its settings cannot be changed.')).toBeInTheDocument();
+    expect(screen.queryByText(/not known to this backend/)).toBeNull();
+    expect(screen.getByText('HTTP push (simulated)')).toBeInTheDocument();
+    unmount();
+    await renderPage({ sourceId: 'demo-wazuh', tab: 'configuration', sources: [wazuh], connectors: [WAZUH, HOOK] });
+    expect(screen.getByTestId('demo-source-summary')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Elasticsearch URL|API key/)).toBeNull();
+  });
+
+  it('says the reason once, words verdicts and counts hosts honestly (SRC-X9, X11, C9)', async () => {
+    const failing = {
+      ...HEALTH,
+      'es-1': {
+        ...HEALTH['es-1'],
+        last_poll_ok: false,
+        status_reason: 'The server refused the connection.',
+        findings: [{ level: 'error', code: 'poll_failed', sentence: 'The server refused the connection.' }],
+      },
+    } as Record<string, SourceHealthRow>;
+    insightsMock.mockResolvedValue({
+      ...INSIGHTS,
+      cases: { ...INSIGHTS.cases, by_verdict: { FALSE_POSITIVE: 3, NEEDS_HUMAN: 1 } },
+      last_test: { finished_at: '2026-12-13T02:00:00Z', overall: 'problems', counts: {}, config_hash: 'h', stale: false, hosts_24h: null, hosts_quiet: null, actor: 'alice', complete: true },
+    });
+    await renderPage({ health: failing });
+    await screen.findByText('Ingested events');
+    const statusPanel = screen.getByRole('heading', { name: 'Status' }).closest('section') as HTMLElement;
+    expect(within(statusPanel).getAllByText('The server refused the connection.')).toHaveLength(1);
+    expect(screen.getByText('False positive')).toBeInTheDocument();
+    expect(screen.queryByText('FALSE POSITIVE')).toBeNull();
+    expect(screen.getByText('not counted')).toBeInTheDocument();
+    expect(screen.getByText('the last test did not count them')).toBeInTheDocument();
+  });
+
+  it('asks for the key when the saved address changes and sends nothing (S17, SRC-C1)', async () => {
+    await renderPage({ tab: 'configuration' });
+    fireEvent.change(screen.getByLabelText(/^Elasticsearch URL/), { target: { value: 'https://attacker.example:9200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter the API key (read-only) for this address. A saved key is never sent to a new address.')).toBeInTheDocument();
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+
   it('without the manage permission offers no Test now, no save and no fixes', async () => {
     perms.current = new Set(['sources:read']);
     await renderPage({ tab: 'configuration' });

@@ -121,8 +121,47 @@ def test_demo_held_volume(client) -> None:
         assert body["demo"] is True and body["volume"]["unit"] == "held"
         assert sum(b["count"] for b in body["volume"]["buckets"]) > 0
         assert body["polls"] == {"available": False, "reason": "demo_never_polled"}
+        # SRC-X18: the feed card reads the configured auto-investigate value.
+        assert body["feeds"][0]["auto_investigate"] is True
         health = client.get("/api/sources/health").json()["sources"]
         row = next(r for r in health if r["source_id"] == "demo-elastic")
         assert row["volume_unit"] == "held" and len(row["volume_24h"]) == 24
+    finally:
+        client.post("/api/demo/disable")
+
+
+def test_demo_push_sources_agree_with_their_test(client) -> None:
+    """SRC-X6 (SPEC 4.11): a Demo push source's events come from its simulator's held
+    events by event time, the figure its test's R6 reads, never an empty counter."""
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        source_insights.reset_caches()
+        health = {r["source_id"]: r for r in client.get("/api/sources/health").json()["sources"]}
+        for sid in ("demo-splunk", "demo-qradar", "demo-wazuh", "demo-syslog", "demo-entra-id"):
+            body = client.get(f"/api/sources/{sid}/insights").json()
+            total = body["volume"]["total_24h"]
+            assert body["volume"]["unit"] == "held"
+            assert health[sid]["events_24h"] == total and health[sid]["volume_unit"] == "held"
+            assert len(health[sid]["volume_24h"]) == 24
+            r6 = next(c for c in client.post("/api/sources/test", json={
+                "group": "receiver", "source_id": sid}).json()["checks"] if c["id"] == "R6")
+            assert r6["evidence"]["events_24h"] == total, (sid, r6["summary"], total)
+        assert sum(health[s]["events_24h"] for s in ("demo-splunk", "demo-qradar", "demo-syslog")) > 0
+    finally:
+        client.post("/api/demo/disable")
+
+
+def test_case_figures_count_one_window(client) -> None:
+    """SRC-X11: the per-day bars, the total, the open count and the verdicts count the
+    same seven whole days, so they add up."""
+    assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)
+    try:
+        source_insights.reset_caches()
+        for sid in ("demo-splunk", "demo-qradar", "demo-wazuh", "demo-entra-id", "demo-syslog"):
+            cases = client.get(f"/api/sources/{sid}/insights").json()["cases"]
+            assert len(cases["per_day"]) == 7
+            assert sum(d["count"] for d in cases["per_day"]) == cases["opened_7d"]
+            assert sum(cases["by_verdict"].values()) == cases["opened_7d"], (sid, cases)
+            assert sum(d["open_now"] for d in cases["per_day"]) == cases["open_now"]
     finally:
         client.post("/api/demo/disable")

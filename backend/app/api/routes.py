@@ -900,6 +900,12 @@ async def test_connector(
     """
     from .routes_source_test import write_tested_row
 
+    # Round 19 (SRC SPEC 6, C3): while Demo mode is on, a real source is never read (its
+    # row would land only in the throwaway Demo audit); the new route refuses the same way.
+    if state.demo_active:
+        raise HTTPException(status_code=409, detail={
+            "code": "source_demo_active", "message": "Turn Demo mode off to test a real source."})
+
     async def _answer(result: Any, *, source_id: str | None, target_id: str, name: str, source_type: str,
                       endpoint: str | None, draft: bool, cfg_hash: str) -> dict[str, Any]:
         # Round 19 (SRC SPEC 4.1, S15): one ``source.tested`` row (group ``legacy``)
@@ -1119,7 +1125,12 @@ async def upsert_source(
 
     # Round 19 (SRC SPEC 4.6): a change someone else saved first answers 409, and a key
     # with more access than Agentic SOC allows is refused before anything is written (D9).
-    from .routes_source_test import check_key_before_save, public_key_check, remember_saved_posture
+    from .routes_source_test import (
+        check_key_before_save,
+        public_key_check,
+        refuse_key_left_at_old_address,
+        remember_saved_posture,
+    )
 
     stored_source = state.prefs.source_by_id(body.id)
     if (body.expected_updated_at is not None and stored_source is not None
@@ -1130,6 +1141,9 @@ async def upsert_source(
             "updated_at": stored_source.updated_at,
         })
     secrets_in = dict(body.secrets or {})
+    # S17 (#1): a saved key never follows its source to a new address.
+    refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
+                                   config=dict(body.config or {}), secrets_in=secrets_in)
     key_check = await check_key_before_save(
         state, request, source_id=body.id, source_type=st.value, stored=stored_source,
         config=dict(body.config or {}), secrets_in=secrets_in,
@@ -1204,21 +1218,30 @@ async def upsert_source(
     # with the changed fields (a source URL cut to scheme and host, credentials and any
     # field the connector marks secret withheld).
     existed = any(s.id == body.id for s in state.prefs.sources)
+    # The secret NAMES this save sets or clears (never a value): a rotated key leaves
+    # the document unchanged, so the row records them itself (Round 19 SRC, SPEC 4.6).
+    credentials = (f"; {_secret_names_summary('credentials', secrets_in)}" if secrets_in else "")
     _before, prefs = await audited_prefs_write(
         state,
         transform=_apply,
         actor=current_username(request) or "",
         context=audit_context(request),
-        summary=f"{'updated' if existed else 'added'} source '{body.id}' ({st.value})",
+        summary=f"{'updated' if existed else 'added'} source '{body.id}' ({st.value}){credentials}",
         action="source.updated" if existed else "source.created",
         surface="sources",
         target=AuditTarget(type="source", id=body.id,
                            label=body.display_name or manifest.display_name or body.id),
         secret_fields=_source_secret_paths([{"id": body.id, "source_type": st.value}]),
+        extra_changes=_secret_name_changes(f"sources[{body.id}].secrets", secrets_in),
     )
     # The values go to the in-memory tier only after the audited write saved their names.
     for field_name, value in secrets_in.items():
         state.secrets.set_source_secret(body.id, field_name, value)
+    if not existed:
+        # A new source never inherits a key check cached for an earlier one of its id.
+        from ..engine import source_posture
+
+        source_posture.forget(state, body.id)
     await remember_saved_posture(state, body.id, key_check)
     state.rebuild_log_source()
     await state.reconcile_receivers()
@@ -2547,6 +2570,10 @@ async def put_settings(
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
+        # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
+        from .routes_source_test import refuse_keys_left_in_settings
+
+        refuse_keys_left_in_settings(state, current, validated)
         return validated
 
     # The legacy one-line summary keeps naming the top-level keys the body sent (never

@@ -209,6 +209,7 @@ Regenerate: the live set by logging in as Admin and calling the routes; the offl
 | 422 | `source_test_feed_unknown` | This source has no feed with that id. |
 | 422 | `source_not_receiver` | Parse preview applies to push sources only. |
 | 422 | `source_key_too_powerful` | This key has more access than Agentic SOC allows. (plus `findings[]`, `remediation`) |
+| 422 | `source_key_required` | Enter the API key (read-only) for this address. A saved key is never sent to a new address. (plus `source_id`; review fix round, S17) |
 | 429 | `source_test_busy` | Too many tests at once. Try again shortly. (`Retry-After` header; 2 at once and 30 a minute per person, 4 at once per process) |
 | 503 | `audit_unavailable` | The test ran but could not be recorded, so its result is not shown. |
 
@@ -335,3 +336,36 @@ fields", "data and samples", "the poll preview", "the receiver".
    (routers 48 to 50, KV `source_tests`, the new modules), ROADMAP (OpenSearch read path, C19, C20, broker tests, source-health
    notifications, AI spend per source), known limitations (SPEC 11), the probe results once a maintainer runs
    `scripts/probe_source_test.py` against 8.19 and OpenSearch.
+
+## 8. Review fix round (2026-12-13)
+
+Two independent reviews (contract and experience) reported 29 findings; what changed, for INT and the records:
+
+- **S17 on save (#1).** `POST /api/sources` refuses an address change (scheme, host or port; a blank URL is the deployment's
+  address) of a source with a saved key unless the same save carries a new key or clears it (`422 source_key_required`,
+  nothing written); `PUT /api/settings` refuses the same move (a settings write cannot carry a key). The Console asks for
+  the key on Configuration before it sends anything, and choosing the deployment's connection clears the saved key in the
+  save (`secrets: {es_api_key: null}`). Helpers in `routes_source_test.py` (`key_left_at_old_address`).
+- **A source save never re-points the deployment (X1).** `sources/save.ts` no longer calls `POST /api/setup/secrets` for a
+  primary source: each source with its own URL has its own client (D38), and wiring the deployment from a source save
+  could move the deployment's own state store to another cluster (the reviewer's live lockout).
+- **Audit.** A rotated secret through the atomic save records its name in `changes` and the summary
+  (`audited_prefs_write(extra_changes=...)`, a new optional parameter in `audit/prefs_write.py`); "Check pattern" rows
+  coalesce per person, source, endpoint and configuration hash; the legacy `POST /api/connectors/test` answers `409
+  source_demo_active` while Demo is on, before any read.
+- **Demo.** Parse preview works for all five Demo push sources (the receiver the simulator stands for); their insights,
+  health `events_24h`/`volume_24h` and R6 count the simulator's held events by event time, so the three agree; their
+  Configuration is a read-only summary (`page/DemoSourceSummary.tsx`); the Overview's Demo notice says which kind it is.
+- **Figures.** The source Cases panel counts one aligned window of seven whole days (per day, total, open and verdicts add
+  up), verdicts in words with an Explain on the verdicts and the per-day bars; the classifier reads the bundled driver's
+  refused connection as `refused`; C23 names the field it counted ("5 modules (event.module)"); the sample viewer's
+  Normalised view shows the class and the severity (`ocsf.class_uid`, `severity_id`, `severity` word); R3 says "An unsigned
+  test request" for authentication none and the Check delivery `curl` sends the header the receiver expects.
+- **Test panel.** A check re-run from the stored report is laid over it (the other rows stay, the reading is the merged
+  set's); the Add flow tests the draft as it is now (a fix in the Test step reaches "Test again"); a run dropped by a remount
+  (React StrictMode on the dev server) runs again; a stopped run is not stored (the server checks the request was dropped);
+  the Waiting row is no longer dimmed below AA; the 120 ms row fade is generated (`[animation-duration:120ms]`).
+- **Process cache.** The key check cache is cleared by the sources and factory resets and on every new source.
+- **Acceptance 13 is not met on this branch** (route from What's new to Sources 209 to 253 ms against 200 ms, RouteMotion);
+  see `MEASURE.md`. INT re-runs `measure-sources.mjs` on the merged tree; otherwise the records list it.
+

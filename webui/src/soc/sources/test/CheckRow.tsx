@@ -129,7 +129,13 @@ export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function 
       ref={ref}
       data-check-id={id}
       data-check-status={status ?? phase}
-      className={cn('border-t border-border/70 first:border-t-0', compact ? 'min-h-10' : 'min-h-12', 'motion-safe:transition-opacity motion-safe:duration-[120ms]', phase === 'waiting' && 'opacity-80')}
+      className={cn(
+        'border-t border-border/70 first:border-t-0',
+        compact ? 'min-h-10' : 'min-h-12',
+        // A row fades in over 120 ms as its group lands, none with reduced motion (SPEC 5.3).
+        // "Waiting" is drawn by its muted word alone: a dimmed row fell under AA (SRC-X5).
+        phase === 'done' && 'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:[animation-duration:120ms]',
+      )}
     >
       {hasDetail ? (
         <button

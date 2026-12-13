@@ -143,6 +143,25 @@ function storedAsCheck(c: SourceTestReport['checks'][number]): SourceTestCheck {
   };
 }
 
+/** The reading of a stored report with checks re-run over it (the stored report's rule). */
+export function mergedOverall(checks: SourceTestCheck[], complete: boolean): 'ready' | 'warnings' | 'problems' | 'incomplete' {
+  if (checks.some((c) => c.status === 'fail')) return 'problems';
+  if (!complete) return 'incomplete';
+  if (checks.some((c) => c.status === 'warn')) return 'warnings';
+  return 'ready';
+}
+
+/** A check's title by id ("Entity coverage" for C12), never the bare id (SRC-X17). */
+function checkTitle(id: string, stored: SourceTestReport | null | undefined): string {
+  const fromStore = stored?.checks.find((c) => c.id === id)?.title;
+  if (fromStore) return fromStore;
+  for (const defs of Object.values(GROUP_CHECKS)) {
+    const hit = defs.find((d) => d.id === id);
+    if (hit) return hit.title;
+  }
+  return 'A check';
+}
+
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -181,14 +200,15 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
     if (state.status === 'running') storedOnce.current = false;
   }, [state.stored, state.status, onStored]);
 
-  // Run by itself once (the Add flow's Test step).
-  const autoRan = React.useRef(false);
+  // Run by itself once (the Add flow's Test step), and again when a remount dropped that
+  // run in flight (the controller's epoch moves on then; SRC-X4).
+  const autoRanEpoch = React.useRef(-1);
   React.useEffect(() => {
-    if (autoRun && target && !autoRan.current) {
-      autoRan.current = true;
+    if (autoRun && target && autoRanEpoch.current !== state.epoch) {
+      autoRanEpoch.current = state.epoch;
       void controller.run();
     }
-  }, [autoRun, target, controller]);
+  }, [autoRun, target, controller, state.epoch]);
 
   // The elapsed seconds while running.
   React.useEffect(() => {
@@ -241,7 +261,9 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
       // One polite region: the first failure stays in the closing sentence, so a run that
       // fails and ends in one step still says both.
       setAnnouncement(
-        `${fail ? `${fail.title} failed: ${fail.summary} ` : ''}Test finished: ${c.pass} passed, ${c.warn} warnings, ${c.fail} failed.`,
+        `${fail ? `${fail.title} failed: ${fail.summary} ` : ''}Test finished: ${c.pass} passed, ${c.warn} ${
+          c.warn === 1 ? 'warning' : 'warnings'
+        }, ${c.fail} failed.`,
       );
     }
     if (state.status === 'running' && lastStatus.current !== 'running') announcedFail.current = null;
@@ -254,7 +276,10 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
     for (const c of stored?.checks ?? []) map[c.id] = storedAsCheck(c);
     return map;
   }, [stored]);
-  const checks = sessionRan ? state.checks : storedChecks;
+  // A check re-run from the stored report is laid over it (SRC-X2): the other rows keep
+  // their stored results, and the reading and the counts are those of the merged set.
+  const overlaid = !sessionRan && Object.keys(state.checks).length > 0;
+  const checks = sessionRan ? state.checks : overlaid ? { ...storedChecks, ...state.checks } : storedChecks;
 
   const overall = sessionRan
     ? state.status === 'running'
@@ -262,8 +287,10 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
       : state.status === 'stopped'
         ? null
         : runOverall(state, push)
-    : stored?.overall ?? null;
-  const counts = sessionRan ? runCounts(state.checks) : (stored?.counts as Record<string, number> | undefined) ?? {};
+    : overlaid
+      ? mergedOverall(Object.values(checks), stored?.complete ?? false)
+      : stored?.overall ?? null;
+  const counts = sessionRan || overlaid ? runCounts(checks) : (stored?.counts as Record<string, number> | undefined) ?? {};
   const reading = overall ? overallSentence(overall, counts) : null;
 
   const receiverRows = RECEIVER_ROWS[receiverKindOf(sourceType)];
@@ -402,7 +429,9 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
               Tested {t.dayTime(testedAt)}
               {testedBy ? ` by ${testedBy}` : ''}
               {tookS != null ? `, took ${tookS.toFixed(1)} s` : ''}
-              {stored?.last_rerun && !sessionRan ? `. ${stored.last_rerun.check} re-run ${t.dayTime(stored.last_rerun.at)}.` : ''}
+              {stored?.last_rerun && !sessionRan
+                ? `. ${checkTitle(stored.last_rerun.check, stored)} re-run ${t.dayTime(stored.last_rerun.at)}.`
+                : ''}
             </p>
           ) : null}
           {showStale ? <p className="text-xs text-warning-text">The configuration changed since this test.</p> : null}
@@ -491,7 +520,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
                     title={row.title}
                     phase={phase}
                     check={phase === 'done' ? check : null}
-                    stored={!sessionRan}
+                    stored={!sessionRan && !state.checks[row.id]}
                     open={open.has(row.id)}
                     onToggle={() => toggle(row.id)}
                     onRerun={canManage && target && phase === 'done' ? () => void controller.rerunCheck(group, row.id) : undefined}

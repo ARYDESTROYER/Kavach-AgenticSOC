@@ -31,6 +31,8 @@ export interface FieldMappingSectionProps {
   readOnly?: boolean;
   /** Show only the mapping fields (the Add flow's Map fields step). */
   bare?: boolean;
+  /** A push source: nothing is polled, so the help says so (SRC-X18). */
+  push?: boolean;
 }
 
 /** Apply suggested mappings to the empty keys of a draft; returns the keys it filled. */
@@ -47,7 +49,7 @@ export function applyMappingSuggestions(draft: SourceDraft, suggestions: Record<
   return { draft: { ...draft, mappings }, filled };
 }
 
-export function FieldMappingSection({ draft, onChange, hints = {}, defaults = {}, readOnly, bare }: FieldMappingSectionProps) {
+export function FieldMappingSection({ draft, onChange, hints = {}, defaults = {}, readOnly, bare, push }: FieldMappingSectionProps) {
   const ids = React.useId();
   const [sample, setSample] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -114,7 +116,7 @@ export function FieldMappingSection({ draft, onChange, hints = {}, defaults = {}
               </datalist>
             ) : null}
             <div id={`${id}-help`} className="space-y-0.5 text-xs text-muted-foreground">
-              <p>{def.help}</p>
+              <p>{push && def.pushHelp ? def.pushHelp : def.help}</p>
               {moved ? <p className="text-warning-text">Moved from Advanced settings. Saving keeps it here.</p> : null}
               {hint ? (
                 <p>

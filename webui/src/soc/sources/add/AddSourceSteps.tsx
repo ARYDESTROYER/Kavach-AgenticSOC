@@ -184,9 +184,9 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
       secrets: draftSecrets(draft),
       useDeployment: draft.useDeployment,
     };
-    // The test reads the draft as it is when the Test step opens or runs again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manifest, step === 'test', pull]);
+    // Every run reads the draft as it is now (SRC-X3): a fix applied in the Test step, or
+    // an edit in Choose data or Map fields, is what "Test again" sends.
+  }, [manifest, draft, pull, existing?.id]);
   const session = useTestSession(testTarget);
   const hints = React.useMemo(() => fieldHintsFrom(session.controller.state.checks), [session.controller.state.checks]);
 
@@ -230,7 +230,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     if (!manifest || !draft) return;
     setFailure(null);
     setRefusal(null);
-    const problems = draftProblems(draft, manifest, existing?.configured_secrets ?? []);
+    const problems = draftProblems(draft, manifest, existing?.configured_secrets ?? [], existing?.config);
     if (problems.length) {
       setShowValidation(true);
       return;
@@ -238,7 +238,10 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     setSaving(true);
     try {
       const response = await saveDraft(draft, manifest, { existing: existing ?? null, forceDisabled });
-      if (response.key_check?.sentence) toast.message(response.key_check.sentence);
+      // The key check names the source it is about (SRC-X18).
+      if (response.key_check?.sentence) {
+        toast.message(`'${draft.displayName.trim() || manifest.display_name}' saved. ${response.key_check.sentence}`);
+      }
       initialKey.current = draftKey(draft);
       if (pull) {
         onSaved(draft.id, response, forceDisabled);
@@ -267,7 +270,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
   }
 
   const stepName = steps[index]?.name ?? '';
-  const problems = manifest && draft ? draftProblems(draft, manifest, existing?.configured_secrets ?? []) : [];
+  const problems = manifest && draft ? draftProblems(draft, manifest, existing?.configured_secrets ?? [], existing?.config) : [];
   const idTaken = Boolean(draft && !existing && existingIds.includes(draft.id));
   const idInvalid = Boolean(draft && !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(draft.id));
 
@@ -540,6 +543,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
                 hints={hints}
                 defaults={Object.fromEntries(MAPPING_KEYS.map((k) => [k, manifestDefault(manifest, k)])) as Partial<Record<MappingKey, string>>}
                 bare
+                push={!pull}
               />
               <SeveritySection draft={draft} onChange={setDraft} suggested={session.controller.state.suggestions?.severity_scale_max ?? null} />
             </div>
@@ -713,7 +717,7 @@ function DeliveryStep({
     }
   };
 
-  const curl = `curl -X POST '${ingestAddress(sourceId)}' -H 'Content-Type: application/json' -H 'Authorization: Bearer <your token>' -d '{"message": "test", "event": {"kind": "alert"}}'`;
+  const curl = exampleRequest(ingestAddress(sourceId), manifest.source_type, draft.config);
   const port = draft.config.port ?? 514;
   const host = typeof window !== 'undefined' ? window.location.hostname : 'this host';
   return (
@@ -794,6 +798,24 @@ function DeliveryStep({
       </div>
     </div>
   );
+}
+
+/**
+ * The example request on Check delivery (SRC-X13): the header the receiver expects for its
+ * authentication (none, Bearer, Splunk for HEC, or the HMAC signature header), with
+ * placeholders and never a secret. HEC wraps the event in `{"event": ...}`.
+ */
+export function exampleRequest(address: string, sourceType: string, config: Record<string, unknown>): string {
+  const mode = String(config.auth_mode ?? 'none').toLowerCase();
+  const event = '{"message": "test", "event": {"kind": "alert"}}';
+  const body = sourceType === 'hec' ? `{"event": ${event}}` : event;
+  let auth = '';
+  if (mode === 'bearer') auth = ` -H 'Authorization: ${sourceType === 'hec' ? 'Splunk' : 'Bearer'} <your token>'`;
+  else if (mode === 'hmac') {
+    const header = String(config.signature_header ?? '').trim() || 'X-Signature';
+    auth = ` -H '${header}: <HMAC SHA-256 of the body, in hex>'`;
+  }
+  return `curl -X POST '${address}' -H 'Content-Type: application/json'${auth} -d '${body}'`;
 }
 
 export default AddSourceSteps;

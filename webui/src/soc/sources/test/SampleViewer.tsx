@@ -21,12 +21,37 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 import { EvidenceTable, Mono } from './evidence';
 
+/** "Detection Finding (2004)" from the class the event carries (SRC-X15). */
+export function classText(o: Sample['ocsf'] | undefined): string {
+  if (!o) return 'not set';
+  const uid = typeof o.class_uid === 'number' ? o.class_uid : null;
+  if (o.class_name) return uid != null ? `${o.class_name} (${uid})` : o.class_name;
+  return uid != null ? `Class ${uid}` : 'not set';
+}
+
+/** "High (4)" from the event's severity id and its OCSF word. */
+export function severityText(o: Sample['ocsf'] | undefined): string {
+  if (!o) return 'not set';
+  const id = typeof o.severity_id === 'number' ? o.severity_id : null;
+  const word = typeof o.severity === 'string' && o.severity ? o.severity : null;
+  if (word && id != null) return `${word} (${id})`;
+  if (word) return word;
+  return id != null ? String(id) : 'not set';
+}
+
 interface Sample {
   feed_id: string;
   id: string;
   index: string;
   fields: { path: string; family: string | null; value: unknown }[];
-  ocsf: { class_name: string | null; severity: unknown; filled: string[]; unmapped_keys: string[] };
+  ocsf: {
+    class_uid?: number | null;
+    class_name: string | null;
+    severity_id?: number | null;
+    severity: unknown;
+    filled: string[];
+    unmapped_keys: string[];
+  };
   raw_json?: string;
   raw?: string;
   raw_truncated?: boolean;
@@ -190,9 +215,9 @@ export default function SampleViewer({ check, view, onView }: SampleViewerProps)
           ) : (
             <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
               <dt className="text-muted-foreground">OCSF class</dt>
-              <dd className="text-foreground">{sample.ocsf?.class_name || 'not set'}</dd>
+              <dd className="text-foreground">{classText(sample.ocsf)}</dd>
               <dt className="text-muted-foreground">Severity</dt>
-              <dd className="text-foreground">{sample.ocsf?.severity == null ? 'not set' : text(sample.ocsf.severity)}</dd>
+              <dd className="text-foreground">{severityText(sample.ocsf)}</dd>
               <dt className="text-muted-foreground">Filled</dt>
               <dd className="break-words font-mono text-foreground">
                 {Array.from(new Set(sample.ocsf?.filled ?? [])).join(', ') || 'none'}

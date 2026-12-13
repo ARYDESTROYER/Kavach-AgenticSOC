@@ -10,7 +10,7 @@ import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SourceTestCheck, SourceTestGroup, SourceTestGroupResult, SourceTestRequest } from '@/lib/types-sources';
+import type { SourceTestCheck, SourceTestGroup, SourceTestGroupResult, SourceTestReport, SourceTestRequest } from '@/lib/types-sources';
 
 const { runMock } = vi.hoisted(() => ({ runMock: vi.fn() }));
 vi.mock('@/lib/api-sources', async () => {
@@ -195,5 +195,86 @@ describe('TestPanel', () => {
     renderPanel({ canManage: false });
     expect(screen.queryByRole('button', { name: /Run (test|again)/ })).toBeNull();
     expect(within(screen.getByTestId('test-summary')).queryByRole('button', { name: 'Options' })).toBeNull();
+  });
+
+  it('says one warning in the singular in the closing sentence (SRC-X14)', async () => {
+    runMock.mockImplementation(async (body: SourceTestRequest) =>
+      body.group === 'data'
+        ? result('data', GROUP_CHECKS.data.map((c) => check(c.id, 'data', c.id === 'C8' ? 'warn' : 'pass')))
+        : PASSING[body.group],
+    );
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Run test' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test finished: 19 passed, 1 warning, 0 failed.'));
+  });
+
+  it('re-running one check from the stored report keeps the other stored rows (SRC-X2)', async () => {
+    const stored: SourceTestReport = {
+      schema_version: 1,
+      source_id: 'es-1',
+      run_id: 's'.repeat(32),
+      actor: 'alice',
+      started_at: '2026-12-13T02:00:00Z',
+      finished_at: '2026-12-13T02:00:02Z',
+      source_type: 'elasticsearch',
+      endpoint: 'https://es:9200',
+      config_hash: 'h',
+      complete: true,
+      overall: 'problems',
+      counts: { pass: 20, fail: 1 },
+      checks: Object.entries(GROUP_CHECKS)
+        .filter(([g]) => g !== 'receiver')
+        .flatMap(([g, defs]) =>
+          defs.map((d) => ({
+            id: d.id,
+            group: g as SourceTestGroup,
+            title: d.title,
+            status: d.id === 'C12' ? ('fail' as const) : ('pass' as const),
+            summary: `${d.id} stored.`,
+            remediation: null,
+            duration_ms: 2,
+            metrics: {},
+          })),
+        ),
+      last_rerun: { check: 'C12', at: '2026-12-13T02:10:00Z', actor: 'alice' },
+    };
+    runMock.mockImplementation(async () => result('indices', [check('C12', 'indices', 'pass', 'C12 now passes.')]));
+    renderPanel({ stored });
+    // The stored line names the check by its title, never its id (SRC-X17).
+    expect(screen.getByText(/Entity coverage re-run/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Entity coverage/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Re-run this check' }));
+    await screen.findByText('C12 now passes.');
+    expect(runMock).toHaveBeenCalledTimes(1);
+    expect(runMock.mock.calls[0][0]).toMatchObject({ group: 'indices', check: 'C12' });
+    // The other rows keep their stored results, and the reading is the merged set's.
+    expect(screen.getByText('C2 stored.')).toBeInTheDocument();
+    expect(screen.queryByText('This check did not run.')).toBeNull();
+    expect(screen.queryByText(/Incomplete/)).toBeNull();
+    expect(within(screen.getByTestId('test-summary')).getByText('Ready')).toBeInTheDocument();
+    expect(screen.getByTestId('test-summary').textContent).toContain('21 passed');
+    expect(screen.getByTestId('test-summary').textContent).not.toContain('failed');
+  });
+
+  it('runs by itself to the end under StrictMode (SRC-X4)', async () => {
+    runMock.mockImplementation(async (body: SourceTestRequest, signal?: AbortSignal) => {
+      await new Promise((r) => setTimeout(r, 5));
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      return PASSING[body.group];
+    });
+    render(
+      <React.StrictMode>
+        <TestPanel target={TARGET} name="Prod ES" typeLabel="Elasticsearch" sourceType="elasticsearch" canManage autoRun />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByText('Ready', undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText('Checking')).toBeNull();
+  });
+
+  it('draws a waiting row with the muted word alone, never dimmed (SRC-X5)', () => {
+    const { container } = renderPanel();
+    const waiting = container.querySelectorAll('li[data-check-status="waiting"]');
+    expect(waiting.length).toBeGreaterThan(0);
+    waiting.forEach((li) => expect(li.className).not.toMatch(/opacity-/));
   });
 });

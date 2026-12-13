@@ -299,7 +299,14 @@ async def reset_service(
         else:
             failed.append("sources")
         # Round 19 (SRC SPEC 4.9): the sources' last test reports and key checks go with
-        # the sources. Factory is skipped: the wholesale KV purge covers it.
+        # the sources. Factory is skipped: the wholesale KV purge covers it. The
+        # process-local key check cache goes in both (SRC-C10).
+        try:
+            from . import source_posture
+
+            source_posture.forget_stack(app_state)
+        except Exception:  # noqa: BLE001 (the cache is advisory)
+            pass
         if scope == ResetScope.SOURCES:
             attempted.append("kv:source_tests")
             removed_tests, tests_ok = await _clear_source_tests(app_state)

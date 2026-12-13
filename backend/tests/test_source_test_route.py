@@ -143,6 +143,12 @@ def test_contract_and_audit_row(client) -> None:
     assert row["tool_input"]["statuses"] == {"C1": "pass", "C2": "pass"}
     assert re.fullmatch(r"[0-9a-f]{16}", row["tool_input"]["config_hash"])
     assert row["result_summary"].startswith("Tested the connection of 'Elasticsearch / ELK' at")
+    # SRC-X14: the counts read as words ("0 warnings", "1 warning").
+    assert row["result_summary"].endswith(": 2 passed, 0 warnings, 0 failed.")
+    from app.api.routes_source_test import _result_summary
+
+    assert _result_summary("connection", "x", None, {"pass": 1, "warn": 1}).endswith(
+        "1 passed, 1 warning, 0 failed.")
     assert SECRET not in json.dumps(row) and SECRET not in r.text
 
 
@@ -171,6 +177,30 @@ def test_full_clean_run_is_stored_and_draft_is_not(client) -> None:
     draft = client.post("/api/sources/test", json={"group": "preview", "source_id": "corp",
                                                    "config": {"data_view_pattern": "other-*"}})
     assert draft.json()["stored"] is False and draft.json()["draft"] is True
+
+
+def test_a_run_stopped_by_the_person_is_not_stored(client, monkeypatch) -> None:
+    """SRC-C11 (SPEC 5.3): Stop aborts the last group's request; the server finishes it
+    and writes its row, but a run the person left is not stored."""
+    from starlette.requests import Request as StarletteRequest
+
+    state = client.app.state.tlsoc
+    _seed(state)
+    _save(client)
+    run_id = "e" * 32
+    for group in st.GROUP_ORDER[:-1]:
+        assert client.post("/api/sources/test", json={"group": group, "source_id": "corp",
+                                                      "run_id": run_id}).status_code == 200
+
+    async def gone(self) -> bool:
+        return True
+
+    monkeypatch.setattr(StarletteRequest, "is_disconnected", gone)
+    rows_before = len(_rows(client))
+    r = client.post("/api/sources/test", json={"group": "preview", "source_id": "corp", "run_id": run_id})
+    assert r.status_code == 200 and r.json()["stored"] is False
+    assert len(_rows(client)) == rows_before + 1
+    assert client.get("/api/sources/corp/test").status_code == 404
 
 
 def test_restart_gives_incomplete_and_single_check_merges(client) -> None:
@@ -263,6 +293,20 @@ def test_pattern_checks_are_coalesced(client) -> None:
     assert len(rows) == 1 and rows[0]["tool_input"]["coalesced"] is True
 
 
+def test_pattern_checks_against_other_addresses_each_write_a_row(client) -> None:
+    """SRC-C4: a Check pattern against another address is a read of another cluster,
+    so it writes its own row naming that endpoint (coalesced per person, source,
+    endpoint and configuration only)."""
+    for host in ("cluster-a", "cluster-b", "cluster-a"):
+        r = client.post("/api/sources/test", json={
+            "group": "indices", "check": "C6", "source_type": "elasticsearch",
+            "config": {"es_url": f"https://{host}.example:9200", "data_view_pattern": "logs-*"},
+            "secrets": {"es_api_key": "k"}, "options": {"patterns": ["logs-*"]}})
+        assert r.status_code == 200, r.text
+    endpoints = [row["tool_input"]["endpoint"] for row in _rows(client)]
+    assert sorted(endpoints) == ["https://cluster-a.example:9200", "https://cluster-b.example:9200"]
+
+
 def test_deadline_ends_with_skipped_checks(client, monkeypatch) -> None:
     state = client.app.state.tlsoc
     _seed(state)
@@ -289,6 +333,12 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
     try:
         r = client.post("/api/sources/test", json={"group": "connection", "source_id": "corp"})
         assert r.status_code == 409 and r.json()["detail"]["code"] == "source_demo_active"
+        # SRC-C3: the legacy one-shot test refuses the same way, before any read, for
+        # the primary source and for a draft address alike.
+        for body in ({}, {"source_type": "elasticsearch", "config": {"es_url": "http://127.0.0.1:9"}}):
+            legacy = client.post("/api/connectors/test", json=body)
+            assert legacy.status_code == 409 and legacy.json()["detail"]["code"] == "source_demo_active"
+        assert not _rows(client)
         demo = client.post("/api/sources/test", json={"group": "identity", "source_id": "demo-elastic"})
         assert demo.status_code == 200, demo.text
         checks = {c["id"]: c for c in demo.json()["checks"]}

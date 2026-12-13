@@ -112,6 +112,38 @@ export function explainCasesOpened(n: number | null, window: string): Explanatio
   });
 }
 
+export function explainCasesPerDay(days: { day: string; count: number }[], zone: string | null | undefined): Explanation {
+  const total = days.reduce((a, d) => a + (Number(d.count) || 0), 0);
+  return explainFigure({
+    metric: 'source_cases_per_day',
+    title: 'Cases opened per day',
+    display: fmt(total),
+    value: total,
+    summary: `Cases created from this source's events on each of the last 7 days (today so far), by day in ${
+      zone || 'the SLA zone'
+    }. The days add up to Cases opened.`,
+    formula: 'cases created on each day; the days summed',
+    inputs: days.map((d) => [d.day, fmt(d.count), 'the case store'] as [string, string, string]),
+  });
+}
+
+export function explainCaseVerdicts(byVerdict: { label: string; value: number }[], total: number | null): Explanation {
+  const sum = byVerdict.reduce((a, v) => a + (Number(v.value) || 0), 0);
+  return explainFigure({
+    metric: 'source_case_verdicts',
+    title: 'Cases by AI verdict',
+    display: fmt(sum),
+    value: sum,
+    summary:
+      "The AI verdict of each case opened from this source in the same 7 days; a case with no verdict yet reads Unverdicted. The verdicts add up to Cases opened.",
+    formula: 'cases in the 7 days, grouped by verdict',
+    inputs: [
+      ...byVerdict.map((v) => [v.label, fmt(v.value), 'the case store'] as [string, string, string]),
+      ['Cases opened', fmt(total), 'the case store'],
+    ],
+  });
+}
+
 export function explainOpenCases(open: number | null, eventActivity: number | null | undefined): Explanation {
   const split = eventActivity != null;
   return explainFigure({

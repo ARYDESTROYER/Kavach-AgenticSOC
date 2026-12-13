@@ -146,16 +146,19 @@ def _r3(state: Any, t: ReceiverTarget, r2: SourceTestCheck) -> SourceTestCheck:
         secret = t.secrets.get("shared_secret") or str(t.config.get("shared_secret") or "")
         header = str(t.config.get("signature_header", "X-Signature") or "X-Signature")
         headers[header] = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    # With no authentication there is no credential to sign with (SRC-X13).
+    what = "An unsigned test request" if mode not in ("bearer", "hmac") else \
+        "A request signed with the saved credential"
     try:
         events = receiver.handle_request(body, headers, state.prefs)
     except PermissionError:
-        return _check("R3", "receiver", "fail", "A request signed with the saved credential is refused.",
+        return _check("R3", "receiver", "fail", f"{what} is refused.",
                       remediation="Save the credential again, then test again.")
     except Exception:  # noqa: BLE001
         return _check("R3", "receiver", "fail", "The test request could not be parsed.")
     return _check("R3", "receiver", "pass",
-                  f"A request signed with the saved credential is accepted and parses into {len(events)} event"
-                  f"{'' if len(events) == 1 else 's'}.", evidence={"events": len(events)})
+                  f"{what} is accepted and parses into {len(events)} event"
+                  f"{'' if len(events) == 1 else 's'}.", evidence={"events": len(events), "mode": mode})
 
 
 async def _self_check(t: ReceiverTarget, bound: str) -> bool:
@@ -283,7 +286,15 @@ async def _r6(state: Any, t: ReceiverTarget) -> SourceTestCheck:
                         if str(r.get("source_id") or r.get("id")) == t.source_id), {})
         except Exception:  # noqa: BLE001
             row = {}
-        events_24h = int(row.get("events_total") or row.get("buffer_depth") or 0)
+        # SRC-X6: the same held events by event time the source's Overview counts.
+        try:
+            from ..utils import now_utc, to_millis
+            from .source_insights import demo_push_series
+
+            series = await demo_push_series(state, t.source_id or "", to_millis(now_utc()))
+        except Exception:  # noqa: BLE001
+            series = None
+        events_24h = sum(series[-24:]) if series is not None else int(row.get("events_total") or 0)
         last_ms = int(row.get("last_event_millis") or 0)
     elif t.source_id:
         try:

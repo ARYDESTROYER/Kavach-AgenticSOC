@@ -87,8 +87,10 @@ A longest task of 0 ms means no task reached the 50 ms long-task threshold.
 
 - **Every INP and CLS budget passes**, as does the warm route from the list to a source
   page.
-- **Route ready from What's new to Sources is over its 200 ms budget on this branch** (209
-  to 253 ms). The time before the Sources title appears (173 to 191 ms) is the shell's
+- **Acceptance 13 is not met on this branch: route ready from What's new to Sources is over
+  its 200 ms budget** (209 to 253 ms). It is not reported as passing. Unless INT's re-run of
+  this script on the merged tree shows it inside the budget, the records list it as a known
+  limitation of Version 0.2.1. The time before the Sources title appears (173 to 191 ms) is the shell's
   route swap: `RouteMotion` runs `AnimatePresence mode="wait"`, so the outgoing page plays
   its exit before the Sources page mounts. Cases measured the same way waits about 150 to
   170 ms before its title appears. The Sources page's own share, from its title to ready,

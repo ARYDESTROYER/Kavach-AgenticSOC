@@ -168,4 +168,22 @@ describe('use the deployment connection', () => {
     expect(cfg.es_ca_cert).toBeUndefined();
     expect(draftProblems(d, ES).map((p) => p.field)).not.toContain('es_url');
   });
+
+  it('asks for the key when a saved address changes (S17, SRC-C1)', () => {
+    const saved = { es_url: 'https://siem.corp.example:9200', data_view_pattern: 'logs-*' };
+    const source = { id: 'corp', source_type: 'elasticsearch', display_name: 'Corp', enabled: true, is_primary: false,
+      ingest_mode: 'pull', config: saved, configured_secrets: ['es_api_key'] } as unknown as SourceInstance;
+    const base = draftFrom(ES, source);
+    const sentence = 'Enter the API key (read-only) for this address. A saved key is never sent to a new address.';
+    // The same address in another spelling is not a change.
+    expect(draftProblems({ ...base, config: { ...base.config, es_url: 'https://SIEM.corp.example:9200/' } }, ES, ['es_api_key'], saved)
+      .map((p) => p.sentence)).not.toContain(sentence);
+    const moved = { ...base, config: { ...base.config, es_url: 'https://attacker.example:9200' } };
+    expect(draftProblems(moved, ES, ['es_api_key'], saved)).toContainEqual({ field: 'es_api_key', sentence });
+    // A new key for the new address, or the deployment's connection, saves.
+    expect(draftProblems({ ...moved, secrets: { es_api_key: 'new' } }, ES, ['es_api_key'], saved).map((p) => p.field)).not.toContain('es_api_key');
+    expect(draftProblems({ ...moved, useDeployment: true }, ES, ['es_api_key'], saved).map((p) => p.field)).not.toContain('es_api_key');
+    // A new source has no saved key to keep.
+    expect(draftProblems(moved, ES, [], null).map((p) => p.field)).not.toContain('es_api_key');
+  });
 });

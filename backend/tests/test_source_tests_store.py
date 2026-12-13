@@ -103,6 +103,19 @@ def test_delete_route_and_resets_clear_it(client) -> None:
         await store.put_report("s2", _report())
         return await reset_service(state, ResetScope.SOURCES)
 
+    from app.engine import source_posture
+
+    posture = SourceKeyPosture(status="too_powerful", reasons=["x"],
+                               sentence="Its key has more access than Agentic SOC allows.",
+                               checked_at="2026-12-13T00:00:00+00:00", via="test")
+    client.portal.call(source_posture.remember, state, "s3", posture)
+    assert source_posture.cached(state, "s3") is not None
     out = client.portal.call(reset_sources)
     assert any(str(c).startswith("kv:source_tests") for c in out["cleared"])
     assert client.portal.call(lambda: store.report("s2", cached=False)) is None
+    # SRC-C10: the process-local key check cache goes with the reset, so a source
+    # re-created with the same id never inherits the old finding.
+    assert source_posture.cached(state, "s3") is None
+    client.portal.call(source_posture.remember, state, "s4", posture)
+    assert client.post("/api/sources", json={"id": "s4", "source_type": "webhook", "config": {}}).status_code == 200
+    assert source_posture.cached(state, "s4") is None

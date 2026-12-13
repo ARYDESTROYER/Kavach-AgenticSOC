@@ -23,8 +23,12 @@ import { KpiTile } from '@/soc/components/KpiTile';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
 import { Button } from '@/ui/button';
 
+import { verdictLabel } from '@/soc/components/semantic-labels';
+
 import {
+  explainCaseVerdicts,
   explainCasesOpened,
+  explainCasesPerDay,
   explainDeliveries,
   explainEvents24h,
   explainEventsPerMinute,
@@ -156,6 +160,9 @@ function VolumePanel({ insights, onRetry }: { insights: SourceInsights; onRetry:
                     <ExplainTrigger explanation={explainUsualBand(band.usual_low, band.usual_mid, band.usual_high)}>
                       <span>The shaded band is the usual range for each hour.</span>
                     </ExplainTrigger>
+                  ) : (v.history_days ?? 0) >= 4 ? (
+                    // Enough days, but not at these hours (the band compares the same hour).
+                    'No usual range for these hours yet: fewer than 4 of the previous 7 days had events at the same hour.'
                   ) : (
                     `Not enough history for a usual range yet (${Math.min(v.history_days ?? 0, 4)} of 4 days).`
                   )
@@ -227,26 +234,41 @@ function CasesPanel({ insights, onRetry }: { insights: SourceInsights; onRetry: 
     );
   }
   const perDay = c.per_day ?? [];
-  const verdicts = Object.entries(c.by_verdict ?? {}).map(([label, value]) => ({ label: label.replace(/_/g, ' '), value: Number(value) || 0 }));
+  // The shared verdict words in sentence case (SRC-X11), never the raw enum.
+  const verdicts = Object.entries(c.by_verdict ?? {}).map(([label, value]) => ({
+    label: verdictLabel(label === 'None' || label === 'null' ? null : label),
+    value: Number(value) || 0,
+  }));
+  const none = (c.opened_7d ?? 0) === 0;
   return (
     <Panel title="Cases from this source, 7 days">
-      {(c.opened_7d ?? 0) === 0 ? (
+      {none ? (
         <p className="text-sm text-muted-foreground">No cases from this source in 7 days.</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <Bars
-            caption="Cases opened per day"
-            valueLabel="Cases"
-            items={perDay.map((d) => ({ key: d.day, label: d.day, value: d.count }))}
-            height={72}
-            axisStart={perDay[0]?.day}
-            axisEnd={perDay[perDay.length - 1]?.day}
-            note={`Days in ${c.zone ?? 'the SLA zone'}.`}
-          />
-          <BarList items={verdicts} format={(v) => v.toLocaleString('en-GB')} emptyLabel="No verdicts yet" />
+          <div className="space-y-1">
+            <ExplainTrigger explanation={explainCasesPerDay(perDay, c.zone)}>
+              <span className="text-xs text-muted-foreground">Opened per day</span>
+            </ExplainTrigger>
+            <Bars
+              caption="Cases opened per day"
+              valueLabel="Cases"
+              items={perDay.map((d) => ({ key: d.day, label: d.day, value: d.count }))}
+              height={72}
+              axisStart={perDay[0]?.day}
+              axisEnd={perDay[perDay.length - 1]?.day}
+              note={`Days in ${c.zone ?? 'the SLA zone'}.`}
+            />
+          </div>
+          <div className="space-y-1">
+            <ExplainTrigger explanation={explainCaseVerdicts(verdicts, c.opened_7d ?? null)}>
+              <span className="text-xs text-muted-foreground">By AI verdict</span>
+            </ExplainTrigger>
+            <BarList items={verdicts} format={(v) => v.toLocaleString('en-GB')} emptyLabel="No verdicts yet" />
+          </div>
         </div>
       )}
-      {c.event_activity_open == null ? (
+      {c.event_activity_open == null && !none ? (
         <p className="mt-2 text-xs text-muted-foreground">Open cases includes event activity waiting in Case Manager.</p>
       ) : null}
     </Panel>
@@ -317,10 +339,26 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
   const openNow = cases?.open_now ?? null;
   const eventWaiting = cases?.event_activity_open ?? null;
   const hostsTest = insights?.last_test;
+  // The reason is said once: a finding that only repeats it is not listed again (SRC-X9).
+  const listed = findings.filter((f) => f.sentence !== status.reason);
+  // A Demo source never polled is the held Elasticsearch copy; the push sources are
+  // simulated senders whose events become cases (SRC-X7).
+  const demoHeld = Boolean(source.demo) && !push;
+  const demoPush = Boolean(source.demo) && push;
+  const hostsValue = hostsTest?.hosts_24h != null ? fmt(hostsTest.hosts_24h) : hostsTest ? 'not counted' : 'not tested';
+  const hostsContext =
+    hostsTest?.hosts_24h != null
+      ? hostsTest.hosts_quiet
+        ? `${fmt(hostsTest.hosts_quiet)} quiet, as of the last test`
+        : 'as of the last test'
+      : hostsTest
+        ? 'the last test did not count them'
+        : 'run a test to count them';
 
   return (
     <div className="space-y-5" data-testid="source-overview">
-      {source.demo ? <DemoNotice>This source holds a fixed copy of events. Demo mode never polls it into cases.</DemoNotice> : null}
+      {demoHeld ? <DemoNotice>This source holds a fixed copy of events. Demo mode never polls it into cases.</DemoNotice> : null}
+      {demoPush ? <DemoNotice>Demo mode simulates this sender; its events become cases.</DemoNotice> : null}
 
       <Panel title="Status">
         <div className="space-y-3">
@@ -328,9 +366,9 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
             <StatusDot tone={status.tone}>{status.word}</StatusDot>
             {status.reason ? <span className="text-muted-foreground">{status.reason}</span> : null}
           </p>
-          {findings.length ? (
+          {listed.length ? (
             <ul className="space-y-1">
-              {findings.map((f) => (
+              {listed.map((f) => (
                 <li key={`${f.code}-${f.sentence}`} className="flex items-start gap-2 text-sm">
                   <AlertTriangle className={f.level === 'error' ? 'mt-0.5 size-4 shrink-0 text-critical-text' : 'mt-0.5 size-4 shrink-0 text-warning-text'} aria-hidden />
                   <span>
@@ -374,7 +412,7 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
         <KpiTile
           label="Events a minute now"
           value={health?.events_per_min == null ? 'not known' : (Math.round(health.events_per_min * 10) / 10).toLocaleString('en-GB')}
-          context={push ? 'recent deliveries' : 'recent polls'}
+          context={push ? 'recent deliveries' : demoHeld ? 'Demo mode never polls it' : 'recent polls'}
           explain={(n) => <ExplainTrigger explanation={explainEventsPerMinute(health?.events_per_min)}>{n}</ExplainTrigger>}
         />
         <KpiTile
@@ -386,8 +424,8 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
         {!push ? (
           <KpiTile
             label="Reporting hosts"
-            value={hostsTest?.hosts_24h == null ? 'not tested' : fmt(hostsTest.hosts_24h)}
-            context={hostsTest?.hosts_quiet ? `${fmt(hostsTest.hosts_quiet)} quiet, as of the last test` : 'as of the last test'}
+            value={hostsValue}
+            context={hostsContext}
             explain={(n) => (
               <ExplainTrigger explanation={explainReportingHosts(hostsTest?.hosts_24h ?? null, null, null, false)}>{n}</ExplainTrigger>
             )}

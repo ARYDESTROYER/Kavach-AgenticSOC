@@ -64,6 +64,16 @@ def forget(state: Any, source_id: str) -> None:
     _ATTEMPTED.pop(key, None)
 
 
+def forget_stack(state: Any) -> None:
+    """Drop every cached posture, attempt and seed mark of this stack (the sources and
+    factory resets), so a source re-created with the same id never inherits a finding."""
+    stack = _stack(state)
+    for cache in (POSTURE_CACHE, _ATTEMPTED):
+        for key in [k for k in cache if k[0] == stack]:
+            cache.pop(key, None)
+    _SEEDED.discard(stack)
+
+
 async def seed(state: Any) -> None:
     """Fill the cache from the store once per stack (cheap: one read per source)."""
     stack = _stack(state)

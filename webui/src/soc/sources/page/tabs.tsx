@@ -384,9 +384,9 @@ export function HistoryTab({ source, canAudit, insights }: { source: SourceInsta
   const p = insights?.polls;
   return (
     <div className="space-y-4" data-testid="source-history">
-      {p?.available ? (
+      {p?.available && source.ingest_mode === 'pull' ? (
         <p className="text-sm text-muted-foreground">
-          Last 24 hours: {p.success ?? 0} polls succeeded, {p.partial ?? 0} partial, {p.failure ?? 0} failed.
+          Last 24 hours: {p.success ?? 0} {p.success === 1 ? 'poll' : 'polls'} succeeded, {p.partial ?? 0} partial, {p.failure ?? 0} failed.
         </p>
       ) : null}
       {!canAudit ? (

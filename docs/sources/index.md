@@ -85,7 +85,10 @@ primary source unsets the previous primary. Only a pull/search connector can be 
 push receivers still participate fully in ingestion and cases. The Console offers Make
 primary only for a pull source, and says it worked only when the server confirms it.
 While Demo Mode is on, the Demo sources are read-only: a change to one is refused with
-`409 source_demo_readonly`.
+`409 source_demo_readonly`, and their **Configuration** is a read-only summary. A test of a
+real source, through the source page or the older one-shot connection test, is refused
+with `409 source_demo_active` until Demo Mode is off, so no real cluster is read while the
+Demo runs.
 
 Editing a source reconciles its background receiver set. Rotating a pull credential
 rebuilds that source's query client for the next operation. A key belongs to its own

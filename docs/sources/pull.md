@@ -38,6 +38,16 @@ that URL; it never borrows the deployment's key. When this deployment already ha
 Elasticsearch read key, **Where is the data?** offers **This deployment's Elasticsearch
 connection**, which uses that address and key and needs no URL or key of its own.
 
+A saved key never follows its source to a new address. Changing the URL (its scheme, host
+or port) of a source with a saved key needs the key for the new address in the same save;
+without it the save is refused (`422 source_key_required`, "Enter the API key (read-only)
+for this address. A saved key is never sent to a new address.") and nothing changes.
+Choosing **This deployment's Elasticsearch connection** clears the saved key instead. A
+settings write cannot carry a key, so it cannot move a source that has one.
+
+Saving a source never changes this deployment's own connection: a primary source with its
+own URL reads through a client of its own.
+
 When the Agentic SOC state backend is Elasticsearch, its application-state management
 credential is separate from the source read credential. Do not combine them.
 

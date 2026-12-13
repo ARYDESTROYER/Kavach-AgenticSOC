@@ -85,7 +85,7 @@ export function ConfigurationTab({
   const [refusal, setRefusal] = React.useState<{ message: string; findings: string[]; remediation: string | null } | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const [testOpen, setTestOpen] = React.useState(false);
-  const problems = draftProblems(draft, manifest, source.configured_secrets ?? []);
+  const problems = draftProblems(draft, manifest, source.configured_secrets ?? [], source.config);
   const primaryAllowed = canBePrimary(source, manifest);
   const defaults = React.useMemo(() => {
     const d: Partial<Record<MappingKey, string>> = {};
@@ -104,7 +104,8 @@ export function ConfigurationTab({
     try {
       const response = await saveDraft(draft, manifest, { existing: source });
       const updated = response.sources?.find((s) => s.id === source.id) ?? null;
-      toast.success(response.key_check?.sentence ? `Source saved. ${response.key_check.sentence}` : 'Source saved');
+      const label = source.display_name || source.id;
+      toast.success(response.key_check?.sentence ? `'${label}' saved. ${response.key_check.sentence}` : `'${label}' saved`);
       setShowValidation(false);
       onSaved(updated);
     } catch (error) {
@@ -211,7 +212,7 @@ export function ConfigurationTab({
             readOnly={readOnly}
           />
         ) : null}
-        <FieldMappingSection draft={draft} onChange={setDraft} hints={hints} defaults={defaults} readOnly={readOnly} />
+        <FieldMappingSection draft={draft} onChange={setDraft} hints={hints} defaults={defaults} readOnly={readOnly} push={!pull} />
         <CorrelationSection draft={draft} onChange={setDraft} readOnly={readOnly} />
         <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} />
       </div>

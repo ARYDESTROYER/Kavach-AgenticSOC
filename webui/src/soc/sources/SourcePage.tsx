@@ -46,6 +46,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 
 import { applyFix, draftFrom, draftKey, splitIntoFeeds, type SourceDraft } from './draft';
 import { ConfigurationTab } from './page/ConfigurationTab';
+import { DemoSourceSummary } from './page/DemoSourceSummary';
 import { OverviewTab } from './page/OverviewTab';
 import { EventsTab, FeedsTab, FieldsTab, HistoryTab } from './page/tabs';
 import { fieldHintsFrom } from './sections/hints';
@@ -434,7 +435,9 @@ function SourcePageBody({
                     }}
                   />
                 ) : id === 'configuration' ? (
-                  manifest && draft ? (
+                  demo && (push || !manifest) ? (
+                    <DemoSourceSummary source={source} typeLabel={typeLabel} />
+                  ) : manifest && draft ? (
                     <ConfigurationTab
                       source={source}
                       manifest={manifest}

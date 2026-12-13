@@ -119,6 +119,11 @@ export interface TestRunState {
   rerunning: string[];
   /** The last group answer of the run (for its metadata: endpoint, feeds tested). */
   last: SourceTestGroupResult | null;
+  /**
+   * Bumped when a run in flight was dropped by an unmount that turned out to be a remount
+   * (React's StrictMode, a moved subtree): an owner that runs by itself runs again then.
+   */
+  epoch: number;
 }
 
 const EMPTY: TestRunState = {
@@ -135,6 +140,7 @@ const EMPTY: TestRunState = {
   stored: false,
   rerunning: [],
   last: null,
+  epoch: 0,
 };
 
 function newRunId(): string {
@@ -201,15 +207,26 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
   /** The run generation: an answer from an older generation is dropped (Stop, a new run). */
   const generation = React.useRef(0);
   const abort = React.useRef<AbortController | null>(null);
+  /** A run is in flight (set when it starts, cleared when it ends or stops). */
+  const inFlight = React.useRef(false);
+  /** The unmount below dropped a run in flight. */
+  const interrupted = React.useRef(false);
 
-  React.useEffect(
-    () => () => {
+  React.useEffect(() => {
+    if (interrupted.current) {
+      // SRC-X4: an unmount that was a remount (StrictMode) dropped the run in flight.
+      // Back to idle with a new epoch, so an owner that runs by itself runs again.
+      interrupted.current = false;
+      setState((prev) => ({ ...EMPTY, epoch: prev.epoch + 1 }));
+    }
+    return () => {
       // Leaving the page or closing the flow mid-run stops it silently.
+      if (inFlight.current) interrupted.current = true;
+      inFlight.current = false;
       generation.current += 1;
       abort.current?.abort();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const applyResult = React.useCallback((result: SourceTestGroupResult, gen: number) => {
     if (gen !== generation.current) return;
@@ -241,10 +258,11 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
       abort.current = controller;
       generation.current += 1;
       const gen = generation.current;
+      inFlight.current = true;
       const runId = fresh || !stateRef.current.runId ? newRunId() : (stateRef.current.runId as string);
       const all = t.push ? PUSH_GROUPS : PULL_GROUPS;
       setState((prev) => {
-        const base = fresh ? { ...EMPTY } : { ...prev };
+        const base = fresh ? { ...EMPTY, epoch: prev.epoch } : { ...prev };
         const groupStates = { ...(fresh ? {} : prev.groups) };
         for (const g of fresh ? all : groups) {
           groupStates[g] = { phase: groups.includes(g) ? 'waiting' : groupStates[g]?.phase ?? 'not_run', result: groupStates[g]?.result ?? null, note: null };
@@ -281,6 +299,7 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
             for (const later of groups.slice(i + 1)) groupStates[later] = { phase: 'not_run', result: null, note: null };
             return { ...prev, status: 'error', error: sentence, groups: groupStates, finishedAt: Date.now() };
           });
+          inFlight.current = false;
           return;
         }
         if (gen !== generation.current) return;
@@ -292,10 +311,12 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
             for (const later of groups.slice(i + 1)) groupStates[later] = { phase: 'not_run', result: null, note: reason };
             return { ...prev, status: 'done', stopReason: reason, groups: groupStates, finishedAt: Date.now() };
           });
+          inFlight.current = false;
           return;
         }
       }
       if (gen !== generation.current) return;
+      inFlight.current = false;
       setState((prev) => ({ ...prev, status: 'done', finishedAt: Date.now() }));
     },
     [applyResult],
@@ -332,7 +353,9 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
             checks,
             suggestions: result.suggestions ?? prev.suggestions,
             rerunning: prev.rerunning.filter((id) => id !== checkId),
-            status: prev.status === 'idle' ? 'done' : prev.status,
+            // A check re-run from the stored report keeps the panel on that report, with
+            // the re-run check laid over it (SRC-X2); a run of this session stays as it is.
+            status: prev.status,
           };
         });
         return result.checks.find((c) => c.id === checkId) ?? result.checks[0] ?? null;
@@ -347,6 +370,7 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
 
   const stop = React.useCallback(() => {
     generation.current += 1;
+    inFlight.current = false;
     abort.current?.abort();
     setState((prev) => {
       if (prev.status !== 'running') return prev;
@@ -362,8 +386,9 @@ export function useSourceTestRun(target: TestTarget | null, options: SourceTestO
 
   const reset = React.useCallback(() => {
     generation.current += 1;
+    inFlight.current = false;
     abort.current?.abort();
-    setState(EMPTY);
+    setState((prev) => ({ ...EMPTY, epoch: prev.epoch }));
   }, []);
 
   return { state, run, rerunGroups, rerunCheck, stop, reset };

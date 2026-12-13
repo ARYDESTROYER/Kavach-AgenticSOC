@@ -36,7 +36,7 @@ vi.mock('@/lib/api', async () => {
 });
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
 
-import { AddSourceSteps } from '../AddSourceSteps';
+import { AddSourceSteps, exampleRequest } from '../AddSourceSteps';
 
 const ES = {
   source_type: 'elasticsearch',
@@ -128,6 +128,24 @@ describe('AddSourceSteps, pull', () => {
     expect(body.config.index_patterns).toEqual([expect.objectContaining({ pattern: 'logs-*', role: 'alerts' })]);
     expect(body.config.user_field).toBe('user.name');
     expect(onSaved).toHaveBeenCalledWith(body.id, expect.anything(), false);
+  });
+
+  it('Test again sends the draft as it is now, a fix applied in the Test step included (SRC-X3)', async () => {
+    const failingC7 = res('indices', [
+      {
+        ...c('C7', 'indices', 'fail'),
+        fixes: [{ kind: 'set_time_field', feed_id: null, field: null, value: 'event.created', label: "Use 'event.created' as the time field" }],
+      },
+    ]);
+    passing({ indices: failingC7 });
+    await toTest();
+    // The first failure opens by itself.
+    fireEvent.click(await screen.findByRole('button', { name: "Use 'event.created' as the time field" }));
+    const before = runMock.mock.calls.length;
+    fireEvent.click(await screen.findByRole('button', { name: 'Test again' }));
+    await waitFor(() => expect(runMock.mock.calls.length).toBeGreaterThan(before));
+    const sent = runMock.mock.calls[before][0] as SourceTestRequest;
+    expect(sent.config).toMatchObject({ time_field: 'event.created' });
   });
 
   it('says Continue with warnings when the test warns', async () => {
@@ -238,5 +256,17 @@ describe('AddSourceSteps, push', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save mappings' }));
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
     expect(saveMock.mock.calls[1][0].config).toMatchObject({ user_field: 'user.name', source_ip_field: 'source.ip' });
+  });
+});
+
+describe('the Check delivery example request (SRC-X13)', () => {
+  it('sends the header the receiver expects, never a secret', () => {
+    const at = 'https://soc.example/api/ingest/hook-1';
+    expect(exampleRequest(at, 'webhook', { auth_mode: 'none' })).not.toContain('Authorization');
+    expect(exampleRequest(at, 'webhook', { auth_mode: 'bearer' })).toContain("-H 'Authorization: Bearer <your token>'");
+    const hec = exampleRequest(at, 'hec', { auth_mode: 'bearer' });
+    expect(hec).toContain("-H 'Authorization: Splunk <your token>'");
+    expect(hec).toContain(`-d '{"event": {"message": "test"`);
+    expect(exampleRequest(at, 'webhook', { auth_mode: 'hmac', signature_header: 'X-Sig' })).toContain("-H 'X-Sig: <HMAC SHA-256 of the body, in hex>'");
   });
 });

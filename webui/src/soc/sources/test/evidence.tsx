@@ -278,6 +278,16 @@ export function C10View({ ev }: { ev: Ev }) {
   );
 }
 
+/** A feed role as a word (SRC-X17): the stored enum never reaches the table. */
+export function roleWord(role: unknown): string {
+  const r = text(role).toLowerCase();
+  if (r === 'alerts' || r === 'alert') return 'Alerts';
+  if (r === 'events' || r === 'event') return 'Events';
+  if (r === 'ignore') return 'Ignore';
+  if (r === 'legacy' || !r) return 'Not declared';
+  return text(role);
+}
+
 function C14View({ ev }: { ev: Ev }) {
   return (
     <EvidenceTable
@@ -290,12 +300,12 @@ function C14View({ ev }: { ev: Ev }) {
         const pct = total ? Math.round((alerts / total) * 100) : null;
         return [
           text(f.feed_id) || 'All data',
-          text(f.role),
+          roleWord(f.role),
           <span key="t" className="tabular-nums">{n(f.total)}</span>,
           <ExplainTrigger key="s" explanation={explainAlertShare(pct)}>
             <span className="tabular-nums">{pct == null ? 'not known' : `${pct}%`}</span>
           </ExplainTrigger>,
-          text(f.suggested_role) || 'none',
+          f.suggested_role ? roleWord(f.suggested_role) : 'None',
         ];
       })}
     />
@@ -351,17 +361,41 @@ export function C22View({ ev }: { ev: Ev }) {
   );
 }
 
+/** The fields C23 breaks a feed down by, each drawn with its name when present (SRC-X10). */
+const C23_FIELDS: [key: string, field: string][] = [
+  ['dataset', 'event.dataset'],
+  ['module', 'event.module'],
+  ['category', 'event.category'],
+  ['product', 'observer.product'],
+];
+
 export function C23View({ ev }: { ev: Ev }) {
   return (
     <div className="space-y-3">
       {arr(ev.feeds).map((f, i) => {
-        const items = arr(f.dataset).map((d) => ({ label: text(d.value), value: Number(d.count) || 0 }));
+        const present = C23_FIELDS.filter(([key]) => arr(f[key]).length > 0);
         return (
-          <div key={i} className="space-y-1">
+          <div key={i} className="space-y-2">
             <p className="text-xs text-muted-foreground">
               {text(f.feed_id) || 'All data'}: {n(f.total)} events
             </p>
-            <BarList items={items} format={(v) => v.toLocaleString('en-GB')} percentOf="total" showPercent emptyLabel="No event.dataset values" />
+            {present.length ? (
+              present.map(([key, field]) => (
+                <div key={key} className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    By <Mono className="text-foreground">{field}</Mono>
+                  </p>
+                  <BarList
+                    items={arr(f[key]).map((d) => ({ label: text(d.value), value: Number(d.count) || 0 }))}
+                    format={(v) => v.toLocaleString('en-GB')}
+                    percentOf="total"
+                    showPercent
+                  />
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-muted-foreground">No event.dataset, event.module, event.category or observer.product values.</p>
+            )}
           </div>
         );
       })}
@@ -413,21 +447,80 @@ export function RequestBody({ body, caption = 'Request' }: { body: unknown; capt
   return <CodeBlock value={textBody} caption={caption} copyable maxHeightClassName="max-h-56" />;
 }
 
+/**
+ * Words for the evidence keys a person reads (SRC-X17). A flag reads as a sentence when it
+ * is set and is left out when it is not; an unknown key is shown in words, never raw.
+ */
+const EVIDENCE_LABELS: Record<string, string> = {
+  scheme: 'Scheme',
+  host: 'Host',
+  port: 'Port',
+  endpoint: 'Address',
+  addresses: 'Resolves to',
+  error_kind: 'Error kind',
+  flavour: 'Server',
+  connect_ms: 'Connect time (ms)',
+  samples: 'Events measured',
+  mode: 'Authentication',
+  events: 'Events parsed',
+  events_24h: 'Events in 24 hours',
+  auth_failures: 'Refused requests',
+  path: 'Address',
+};
+const EVIDENCE_FLAGS: Record<string, string> = {
+  port_defaulted: 'No port was given, so the default port is used.',
+  inherited: "It uses the deployment's Elasticsearch address.",
+  tls_ignored: 'The CA certificate is not used on an http address.',
+  d9: 'This key has more access than Agentic SOC allows.',
+  partial_run: 'The earlier groups of this run were not seen by the server.',
+};
+const HIDDEN_KEYS = new Set(['last_event_millis', 'view']);
+
+function evidenceLabel(key: string): string {
+  const known = EVIDENCE_LABELS[key];
+  if (known) return known;
+  const words = key.replace(/_/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : key;
+}
+
 function GenericView({ ev }: { ev: Ev }) {
+  const flags = Object.entries(ev)
+    .filter(([k, v]) => v === true && EVIDENCE_FLAGS[k])
+    .map(([k]) => EVIDENCE_FLAGS[k]);
   const rows = Object.entries(ev)
-    .filter(([, v]) => v == null || ['string', 'number', 'boolean'].includes(typeof v) || (Array.isArray(v) && v.every((x) => typeof x !== 'object')))
+    .filter(([k, v]) => !HIDDEN_KEYS.has(k) && typeof v !== 'boolean')
+    .filter(([, v]) => v == null || ['string', 'number'].includes(typeof v) || (Array.isArray(v) && v.every((x) => typeof x !== 'object')))
+    .filter(([, v]) => !(Array.isArray(v) && v.length === 0) && v != null && v !== '')
     .slice(0, 20)
-    .map(([k, v]) => [k.replace(/_/g, ' '), Array.isArray(v) ? v.map(text).join(', ') || 'none' : v == null ? 'none' : text(v)]);
-  if (!rows.length) return null;
+    .map(([k, v]) => [evidenceLabel(k), Array.isArray(v) ? v.map(text).join(', ') : text(v)]);
+  if (!rows.length && !flags.length) return null;
+  if (!rows.length) {
+    return (
+      <ul className="space-y-0.5 text-xs text-muted-foreground">
+        {flags.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
+    );
+  }
   return (
-    <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-      {rows.map(([k, v]) => (
-        <React.Fragment key={k}>
-          <dt className="text-muted-foreground">{k}</dt>
-          <dd className="break-words text-foreground">{v}</dd>
-        </React.Fragment>
-      ))}
-    </dl>
+    <div className="space-y-1.5">
+      <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+        {rows.map(([k, v]) => (
+          <React.Fragment key={k}>
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="break-words text-foreground">{v}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+      {flags.length ? (
+        <ul className="space-y-0.5 text-xs text-muted-foreground">
+          {flags.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

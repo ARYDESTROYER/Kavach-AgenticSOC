@@ -149,6 +149,14 @@ def test_quote_removes_controls_and_cuts() -> None:
     (RuntimeError("ConnectionTimeout caused by"), "elasticsearch", "timeout"),
     (RuntimeError("Name or service not known"), "elasticsearch", "dns"),
     (RuntimeError("[Errno 111] Connection refused"), "elasticsearch", "refused"),
+    # SRC-C7: the bundled driver's own wording of a refused connection.
+    (RuntimeError("ConnectionError(Cannot connect to host 127.0.0.1:9 ssl:default [Connect call failed "
+                  "('127.0.0.1', 9)]) caused by: ClientConnectorError(Cannot connect to host 127.0.0.1:9 "
+                  "ssl:default [Connect call failed ('127.0.0.1', 9)])"), "elasticsearch", "refused"),
+    (ConnectionRefusedError("x"), "elasticsearch", "refused"),
+    (RuntimeError("Cannot connect to host es:443 ssl:True [SSLCertVerificationError: (1, '[SSL: "
+                  "CERTIFICATE_VERIFY_FAILED] certificate verify failed: self signed certificate')]"),
+     "elasticsearch", "tls_untrusted"),
     (RuntimeError("CERTIFICATE_VERIFY_FAILED Hostname mismatch"), "elasticsearch", "tls_hostname"),
     (RuntimeError("CERTIFICATE_VERIFY_FAILED certificate has expired"), "elasticsearch", "tls_expired"),
     (RuntimeError("CERTIFICATE_VERIFY_FAILED self signed"), "elasticsearch", "tls_untrusted"),
@@ -457,8 +465,12 @@ async def test_data_group_pass(es) -> None:
     assert _c(r, "C18").status in ("pass", "warn") and _c(r, "C18").evidence["samples"]
     sample = _c(r, "C18").evidence["samples"][0]
     assert sample["raw_json"].startswith("{") and sample["ocsf"]["filled"]
+    # SRC-X15: the class and the severity are read from the event (numbers and words).
+    assert isinstance(sample["ocsf"]["class_uid"], int) and sample["ocsf"]["class_name"]
+    assert sample["ocsf"]["severity"] == st.OCSF_SEVERITY_WORDS[sample["ocsf"]["severity_id"]]
     assert _c(r, "C22").status in ("pass", "warn") and _c(r, "C22").evidence["hosts_7d"] == 4
-    assert _c(r, "C23").summary == "'logs-app-*' holds 1 dataset in the last 24 hours; the largest is 'auth.log' (100%)."
+    assert _c(r, "C23").summary == ("'logs-app-*' holds 1 dataset (event.dataset) in the last 24 hours; "
+                                     "the largest is 'auth.log' (100%).")
 
 
 async def test_c8_ages(es) -> None:
@@ -600,6 +612,30 @@ async def test_c23_no_breakdown() -> None:
     bare.add_log("x-1", {"@timestamp": _iso(1), "message": "m"})
     r = await _run(_target(bare, _saved({"data_view_pattern": "x-*"})), "data", check="C23")
     assert _c(r, "C23").status == "info" and "cannot be broken down" in _c(r, "C23").summary
+
+
+def test_stored_skipped_c22_keeps_its_reason() -> None:
+    """SRC-X17: a stored skipped C22 keeps its not-run sentence; a pass drops host names."""
+    from app.models_sources import SourceTestCheck
+
+    skipped = SourceTestCheck(id="C22", group="data", title="Reporting hosts", status="skipped",
+                              summary="Not run: '@timestamp' is not a date in every index.")
+    assert st.stored_check(skipped).summary == "Not run: '@timestamp' is not a date in every index."
+    passed = SourceTestCheck(id="C22", group="data", title="Reporting hosts", status="pass",
+                             summary="4 hosts reported in the last 24 hours; new: 'web01'.")
+    assert "web01" not in st.stored_check(passed).summary
+
+
+async def test_c23_names_the_field_it_counted() -> None:
+    """SRC-X10: a pattern with modules but no datasets says modules, with the field."""
+    mods = InMemoryESClient()
+    mods.log_date_fields = {"@timestamp"}
+    for i, module in enumerate(["dns", "dns", "vpn", "nginx"]):
+        mods.add_log("m-1", {"@timestamp": _iso(1), "event": {"module": module}, "message": "m"}, doc_id=f"m{i}")
+    r = await _run(_target(mods, _saved({"data_view_pattern": "m-*"})), "data", check="C23")
+    c23 = _c(r, "C23")
+    assert c23.summary == "'m-*' holds 3 modules (event.module) in the last 24 hours; the largest is 'dns' (50%)."
+    assert c23.evidence["feeds"][0]["dataset"] == [] and len(c23.evidence["feeds"][0]["module"]) == 3
 
 
 # --------------------------------------------------------------------------- #

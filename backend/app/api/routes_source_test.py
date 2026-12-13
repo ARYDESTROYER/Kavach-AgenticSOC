@@ -91,7 +91,9 @@ class TestLimiter:
 
 LIMITER = TestLimiter()
 
-# The Add flow's "Check pattern" rows: one per person, source and ten minutes.
+# The Add flow's "Check pattern" rows: one per person, source, address and
+# configuration, and ten minutes. The address is part of the key, so a check against
+# another cluster always writes its own row naming that endpoint (#2).
 _PATTERN_ROWS: "OrderedDict[tuple[str, str], float]" = OrderedDict()
 _PATTERN_ROWS_MAX = 10_000
 
@@ -159,7 +161,8 @@ def manifest_labels(source_type: str) -> tuple[tuple[str, str], tuple[str, ...]]
 def _result_summary(group: str, name: str, endpoint: str | None, counts: dict[str, int]) -> str:
     at = f" at {endpoint}" if endpoint else ""
     return (f"Tested {engine.GROUP_WORDS.get(group, group)} of {engine.quote(name)}{at}: "
-            f"{counts.get('pass', 0)} passed, {counts.get('warn', 0)} warnings, {counts.get('fail', 0)} failed.")
+            f"{counts.get('pass', 0)} passed, {engine.plural(counts.get('warn', 0), 'warning')}, "
+            f"{counts.get('fail', 0)} failed.")
 
 
 async def write_tested_row(state: AppState, request: Request, *, group: str, check: str | None,
@@ -308,7 +311,7 @@ async def _run(state: AppState, request: Request, body: SourceTestRequest, *, sa
         body.source_id or getattr(saved, "id", None))
     target_id = body.source_id or (getattr(saved, "id", None) or f"draft-{source_type}")
     patterns = list(options.patterns or [])
-    coalesce_key = target_id
+    coalesce_key = f"{target_id}|{endpoint or ''}|{cfg_hash}"
     write_row = True
     if body.check == "C6" and patterns:
         write_row = _pattern_row_due(actor, coalesce_key)
@@ -328,6 +331,10 @@ async def _run(state: AppState, request: Request, body: SourceTestRequest, *, sa
     current = engine.REGISTRY.note(run_id, record, body.group, stored_checks, outcome.latency,
                                    single=body.check)
     clean = (not draft) and bool(body.source_id)
+    if clean and await _person_left(request):
+        # SRC-C11 (SPEC 5.3): Stop drops the in-flight answer, and a stopped run is not
+        # stored; the group's row above is written all the same (#2).
+        clean = False
     if clean:
         stored = await _store_report(state, body, current, run_id=run_id, source_type=source_type,
                                      finished=finished.isoformat(), actor=actor, stop=outcome.stop,
@@ -341,6 +348,14 @@ async def _run(state: AppState, request: Request, body: SourceTestRequest, *, sa
         feeds_tested=[f.feed_id for f in feeds], feeds_more=more, stop=outcome.stop,
         stop_reason=outcome.stop_reason, stored=stored, suggestions=outcome.suggestions)
     return payload.model_dump(mode="json")
+
+
+async def _person_left(request: Request) -> bool:
+    """Whether the browser dropped this request (Stop, or leaving the page)."""
+    try:
+        return bool(await request.is_disconnected())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 async def _store_report(state: AppState, body: SourceTestRequest, record: Any, *, run_id: str, source_type: str,
@@ -428,13 +443,18 @@ async def parse_preview(
     from ..engine import receiver_test
 
     reg = get_registry()
-    saved = state.prefs.source_by_id(body.source_id) if body.source_id else None
-    if body.source_id and saved is None and body.source_id not in _demo_push_ids(state):
+    demo_push = bool(state.demo_active) and bool(body.source_id) and body.source_id in _demo_push_ids(state)
+    saved = None if demo_push else (state.prefs.source_by_id(body.source_id) if body.source_id else None)
+    if body.source_id and saved is None and not demo_push:
         raise _error(404, "source_not_found", "This source does not exist or was removed.")
     raw_type = body.source_type or (saved.source_type.value if saved is not None else None)
-    if raw_type is None and body.source_id in _demo_push_ids(state):
+    if demo_push:
+        # A Demo push source simulates its vendor's sender, as the test route treats it
+        # (SPEC section 6): its payload is parsed by the receiver the simulator stands
+        # for, the syslog listener or the generic HTTP receiver, whatever its vendor type.
         overlay = next(r for r in state.demo_sources_overlay() if str(r.get("id")) == body.source_id)
-        raw_type = str(overlay.get("source_type"))
+        raw_type = (SourceType.SYSLOG.value if str(overlay.get("ingest_mode")) == "push_syslog"
+                    else SourceType.WEBHOOK.value)
     try:
         source_type = SourceType(str(raw_type)) if raw_type else None
     except ValueError:
@@ -476,6 +496,71 @@ def _connection_changed(stored: Any, config: dict[str, Any], secrets_in: dict[st
         return True
     return ("es_verify_certs" in config or "es_verify_certs" in old) and \
         bool(config.get("es_verify_certs", True)) != bool(old.get("es_verify_certs", True))
+
+
+PULL_KEY_TYPES = ("elasticsearch", "opensearch", "wazuh")
+
+
+def key_left_at_old_address(state: AppState, *, stored: Any, source_type: str, config: dict[str, Any],
+                            secrets_in: dict[str, Any]) -> str | None:
+    """S17 on save (#1): the sentence when saving would keep a saved key bound to a
+    source whose address (scheme, host or port) changed, else ``None``.
+
+    The resolver merges a saved key only while the address is the saved one, but once
+    the new address is stored it IS the saved one, so a save must not let the key
+    follow it: the person enters the key for the new address, or clears the saved key
+    (``secrets: {"es_api_key": null}``) in the same save."""
+    from ..es.source_connection import KEY_FIELD, endpoint_of
+
+    if stored is None or source_type not in PULL_KEY_TYPES:
+        return None
+    if KEY_FIELD in secrets_in:  # a new key for the new address, or an explicit clear
+        return None
+    old = dict(stored.config or {})
+    bound = (KEY_FIELD in (stored.configured_secrets or [])
+             or bool(state.secrets.source_secrets(stored.id).get(KEY_FIELD))
+             or bool(old.get(KEY_FIELD)))
+    if not bound:
+        return None
+    new_cfg_key = config.get(KEY_FIELD)
+    if new_cfg_key and new_cfg_key != old.get(KEY_FIELD):
+        return None
+    deployment_url = str(getattr(state.secrets, "es_url", "") or "")
+    new_url = str(config.get("es_url") or "").strip()
+    old_url = str(old.get("es_url") or "").strip()
+    a = endpoint_of(new_url, deployment_url=deployment_url)
+    b = endpoint_of(old_url, deployment_url=deployment_url)
+    same = (a == b) if (a is not None and b is not None) else new_url.lower() == old_url.lower()
+    if same:
+        return None
+    (_url_label, key_label), _keys = manifest_labels(source_type)
+    return f"Enter the {key_label} for this address. A saved key is never sent to a new address."
+
+
+def refuse_key_left_at_old_address(state: AppState, *, stored: Any, source_type: str,
+                                   config: dict[str, Any], secrets_in: dict[str, Any]) -> None:
+    """``422 source_key_required`` when :func:`key_left_at_old_address` finds one."""
+    sentence = key_left_at_old_address(state, stored=stored, source_type=source_type, config=config,
+                                       secrets_in=secrets_in)
+    if sentence is not None:
+        raise _error(422, "source_key_required", sentence, source_id=getattr(stored, "id", None))
+
+
+def refuse_keys_left_in_settings(state: AppState, current: Any, validated: Any) -> None:
+    """The same rule for a settings write that changes a source's address: settings
+    cannot carry a key, so the address is changed from the source's page instead."""
+    before = {s.id: s for s in getattr(current, "sources", []) or []}
+    for src in getattr(validated, "sources", []) or []:
+        old = before.get(src.id)
+        if old is None:
+            continue
+        sentence = key_left_at_old_address(state, stored=old, source_type=src.source_type.value,
+                                           config=dict(src.config or {}), secrets_in={})
+        if sentence is not None:
+            raise _error(422, "source_key_required",
+                         f"Source {engine.quote(src.id)} would keep its saved key at a new address. "
+                         "Change its address on its source page, with the key for that address.",
+                         source_id=src.id)
 
 
 async def check_key_before_save(state: AppState, request: Request, *, source_id: str, source_type: str,

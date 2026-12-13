@@ -241,6 +241,42 @@ async def demo_held_hourly(state: Any) -> list[int]:
     return series
 
 
+def demo_push_hourly(state: Any, source_id: str, now_ms: int, hours: int = 168) -> list[int] | None:
+    """A Demo push source's held events per hour by event time (its simulator ring and
+    the seeded cases' rows, as its Events tab and Logs read them), oldest first;
+    ``None`` when the id is not a Demo push source (SPEC 4.11, SRC-X6)."""
+    try:
+        conn = state.demo_source_connector(source_id)
+    except Exception:  # noqa: BLE001
+        conn = None
+    if conn is None or not hasattr(conn, "activity_snapshot"):
+        return None
+    end_hour = now_ms // HOUR_MS
+    start_hour = end_hour - hours + 1
+    counts = [0] * hours
+    seen: set[str] = set()
+    # The simulator's own bounded rings (Demo only; nothing here is a tenant source).
+    for event in [*list(getattr(conn, "_history", []) or []), *list(getattr(conn, "_recent", []) or [])]:
+        key = str(getattr(event, "id", "") or id(event))
+        if key in seen:
+            continue
+        seen.add(key)
+        hour = int(getattr(event, "timestamp_millis", 0) or 0) // HOUR_MS
+        if start_hour <= hour <= end_hour:
+            counts[hour - start_hour] += 1
+    return counts
+
+
+async def demo_push_series(state: Any, source_id: str, now_ms: int) -> list[int] | None:
+    """The Demo stack's counters when they hold the source, else the held events."""
+    held = demo_push_hourly(state, source_id, now_ms)
+    if held is None:
+        return None
+    doc = await noise_doc(state)
+    counts, _events, _days = hourly_series(doc, source_id, now_ms)
+    return counts if sum(counts) else held
+
+
 async def enrich_demo_health_rows(state: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Demo: the Demo Elasticsearch row's held volume; the push rows' receiver state."""
     elastic = getattr(getattr(state, "_demo", None), "elastic", None)
@@ -256,8 +292,15 @@ async def enrich_demo_health_rows(state: Any, rows: list[dict[str, Any]]) -> lis
             row["events_24h"] = sum(series[-24:])
             row["volume_unit"] = "held"
         else:
-            row.setdefault("events_24h", None)
-            row.setdefault("volume_24h", None)
+            # SRC-X6: a Demo push source's figures from its simulator, as its test reads.
+            pushed = await demo_push_series(state, str(row.get("source_id")), to_millis(now_utc()))
+            if pushed is not None:
+                row["volume_24h"] = pushed[-24:]
+                row["events_24h"] = sum(pushed[-24:])
+                row["volume_unit"] = "held"
+            else:
+                row.setdefault("events_24h", None)
+                row.setdefault("volume_24h", None)
         try:
             from ..stores.source_tests import source_test_store_for
 
@@ -338,10 +381,12 @@ async def _polls_part(state: Any, source_id: str) -> dict[str, Any]:
 
 async def _cases_part(state: Any, source_id: str) -> dict[str, Any]:
     from .case_aggregate import CaseAggregateSpec, aggregate_cases
-    from .time_windows import resolve_window
+    from .time_windows import align_whole_periods, resolve_window
 
     zone = str(getattr(getattr(state.prefs, "sla", None), "timezone", "UTC") or "UTC")
-    window = resolve_window("now-7d", tz=zone)
+    # SRC-X11: one window for every figure, seven whole days in the zone (today in
+    # progress), so the per-day bars, the totals and the verdicts count the same cases.
+    window = align_whole_periods(resolve_window("now-7d", tz=zone))
     per_day = await aggregate_cases(state.cases, CaseAggregateSpec(
         window=window, filters={"source": [source_id]}, bucket="day",
         metrics=("count", "auto_closed", "open_now"), prefs=state.prefs))
@@ -349,7 +394,7 @@ async def _cases_part(state: Any, source_id: str) -> dict[str, Any]:
         window=window, filters={"source": [source_id]}, group_by=("verdict",), metrics=("count",),
         prefs=state.prefs))
     days = []
-    for label, _in_progress in per_day.buckets[-7:]:
+    for label, _in_progress in per_day.buckets:
         group = next((g for g in per_day.groups if g.get("bucket") == label), None)
         metrics = (group or {}).get("metrics") or {}
         days.append({"day": label, "count": int(metrics.get("count") or 0),
@@ -373,7 +418,7 @@ async def _cases_part(state: Any, source_id: str) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         by_origin = None
     return {"available": True, "reason": None, "zone": zone, "opened_7d": int(per_day.total),
-            "open_now": int(totals.get("open_now") or sum(d["open_now"] for d in days)),
+            "open_now": sum(d["open_now"] for d in days),
             "event_activity_open": event_activity_open, "auto_closed_7d": int(totals.get("auto_closed") or 0),
             "by_verdict": verdicts, "per_day": days, "by_origin": by_origin, "exact": bool(per_day.exact)}
 
@@ -450,11 +495,21 @@ async def build_insights(state: Any, source_id: str) -> dict[str, Any] | None:
         else:
             doc = await noise_doc(state)
             counts, events, days = hourly_series(doc, source_id, now_ms)
+            if not sum(counts):
+                # SRC-X6: the simulator's held events by event time (SPEC 4.11).
+                held = demo_push_hourly(state, source_id, now_ms)
+                if held is not None:
+                    counts, events = held, [None] * 168
+                    days = sum(1 for d in range(8) if any(held[max(0, 168 - 24 * (d + 1)):168 - 24 * d]))
             volume = _volume_part(counts, events, days, now_ms, "held")
         polls = {"available": False, "reason": "demo_never_polled"}
         cases = await _bounded(_cases_part(state, source_id))
+        # The configured value, as its Configuration shows it (SRC-X18): Demo mode never
+        # polls the copy, which the page says beside the feed.
+        auto_cfg = (row.get("config") or {}).get("auto_correlate")
+        demo_auto = True if auto_cfg is None else str(auto_cfg).strip().lower() not in ("false", "0", "no", "off")
         feeds = [{"feed_id": "", "pattern": str((row.get("config") or {}).get("data_view_pattern") or ""),
-                  "label": "All data", "role": "legacy", "enabled": True, "auto_investigate": False,
+                  "label": "All data", "role": "legacy", "enabled": True, "auto_investigate": demo_auto,
                   "interval_s": None, "cursor_key": None, "cursor_millis": None, "lag_seconds": None}] \
             if is_elastic else []
         report = await source_test_store_for(state._demo.kv).report(source_id)
