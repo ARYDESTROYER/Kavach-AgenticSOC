@@ -1651,9 +1651,14 @@ async def _open_stock(
 _CASE_REQUIRED_FIELDS: tuple[str, ...] = ("case_id", "cluster_signature", "source_surface", "entity")
 #: What ``analyst_outcomes.analyst_confirmed_outcome`` reads (graded feedback, else an
 #: explicit analyst classification in the history with the decider and disposition),
-#: plus the two fields ``_CaseView.policy_closed`` reads on a raw document.
+#: plus the two fields ``_CaseView.policy_closed`` reads on a raw document. Round 19
+#: (EVR, C13): the outcome also asks whether the case was closed while it was Event
+#: activity (``events_routing.event_activity_span``), which reads the origin role, the
+#: status transitions and the acknowledgement beside the history; without them a
+#: projected fold would count a close the whole-document reading leaves out.
 _ANALYST_FIELDS: tuple[str, ...] = (
-    "feedback", "history", "decision_by", "disposition", "analyst_policy", *_CASE_REQUIRED_FIELDS,
+    "feedback", "history", "decision_by", "disposition", "analyst_policy",
+    "origin_role", "status_history", "acknowledged_at", *_CASE_REQUIRED_FIELDS,
 )
 
 # What a fold reads from a stored document, per group field / filter. A spec whose

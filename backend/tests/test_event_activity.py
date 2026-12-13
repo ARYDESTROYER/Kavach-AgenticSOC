@@ -212,3 +212,65 @@ async def test_case_aggregate_origin_group_and_event_activity_metric() -> None:
     filtered = await aggregate_cases(store, CaseAggregateSpec(
         window=resolve_window("all"), filters={"origin_role": "event"}))
     assert filtered.total == 2
+
+
+def _bulk_cleared(case_id: str, disposition: Disposition = Disposition.FALSE_POSITIVE, **kw) -> Case:
+    """An Event activity case a person closed in bulk with a declared disposition (C13)."""
+    base = dict(
+        status=CaseStatus.CLOSED, decision_by=DecisionBy.ANALYST, disposition=disposition,
+        awaiting_reason="", created_at=(datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(),
+        status_history=[StatusHistoryEntry(from_status="open", to_status="closed", by="bob", at=_iso(5))],
+        history=[{"ts": _iso(60), "event": "event_activity", "state": "entered"},
+                 {"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                  "disposition_declared": True, "classified_disposition": disposition.value}],
+    )
+    base.update(kw)
+    return _activity(case_id, **base)
+
+
+async def _analyst_totals(store) -> dict:
+    from app.engine.case_aggregate import CaseAggregateSpec, aggregate_cases
+    from app.engine.time_windows import resolve_window
+
+    spec = CaseAggregateSpec(window=resolve_window("all"),
+                             metrics=("count", "analyst_tp", "analyst_fp", "analyst_ungraded"))
+    result = await aggregate_cases(store, spec)
+    assert result.exact
+    return result.totals
+
+
+@pytest.mark.parametrize("backend", ["elasticsearch", "sqlite"])
+async def test_the_projected_analyst_fold_leaves_event_activity_closes_out(backend: str) -> None:
+    """Round 19 integration review (BE-SEAM-3): the projected analyst fold reads every field the
+    C13 check reads, so chat ``case_stats``, the dashboards' breakdown and the rule sheet count
+    exactly what ``analyst_confirmed_outcome`` (metrics, the tuner, Effectiveness) counts."""
+    cleared = _bulk_cleared("b1")
+    worked = _bulk_cleared("b2", origin_role="alert")
+    worked.history = [{"ts": _iso(5), "event": "analyst_action", "action": "close", "analyst": "bob",
+                       "disposition_declared": True, "classified_disposition": "false_positive"}]
+    cases = [cleared, worked]
+    assert analyst_confirmed_outcome(cleared) == (None, None)
+    assert analyst_confirmed_outcome(worked)[0] == "false_positive"
+    if backend == "elasticsearch":
+        from app.es.fake import InMemoryESClient
+        from app.stores.cases import CaseStore
+
+        store = CaseStore(InMemoryESClient())
+        for case in cases:
+            await store.save(case)
+        totals = await _analyst_totals(store)
+    else:
+        from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+        engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            await create_all(engine)
+            store = SqlCaseRepository(engine)
+            for case in cases:
+                await store.save(case)
+            totals = await _analyst_totals(store)
+        finally:
+            await engine.dispose()
+    expected_fp = sum(1 for c in cases if analyst_confirmed_outcome(c)[0] == "false_positive")
+    assert (totals["count"], totals["analyst_fp"], totals["analyst_tp"]) == (2, expected_fp, 0) == (2, 1, 0)
+    assert totals["analyst_ungraded"] == 1

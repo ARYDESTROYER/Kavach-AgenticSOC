@@ -1354,7 +1354,8 @@ def _damaged_docs() -> list[dict[str, Any]]:
     by_id = {doc["case_id"]: doc for doc in healthy}
     # A damaged field the analyst outcome never reads: the projection does not carry it.
     by_id["a1"]["trigger_reason"] = "not an object"
-    by_id["c5"]["status_history"] = 17
+    # (Round 19: not ``status_history`` any more, which the Event activity check reads.)
+    by_id["c5"]["comments"] = 17
     # A damaged field it does read: that case cannot be graded on any store.
     by_id["c2"]["feedback"] = "not a list"
     return healthy
@@ -1376,7 +1377,7 @@ async def test_a_store_that_ignores_the_projection_folds_exactly_like_one_that_h
 
 
 async def test_a_damaged_field_the_analyst_outcome_never_reads_does_not_hide_it() -> None:
-    """a1's ``trigger_reason`` and c5's ``status_history`` are damaged: neither is read
+    """a1's ``trigger_reason`` and c5's ``comments`` are damaged: neither is read
     by the analyst outcome, so both are graded and nothing is flagged for them. c2's
     ``feedback`` is damaged: it still counts (its raw fields are readable) but cannot be
     graded, so it lands in ``analyst_ungraded`` and the answer says it is not exact."""
