@@ -439,7 +439,6 @@ export function DemoModeSection() {
   );
 }
 
-/** Render a best-effort capability count (falls back to a dash when absent). */
 /**
  * A Demo store the console searches (the Demo Elasticsearch source, ingest mode pull): its
  * counts are the corpus it holds, never something a simulator sent since Demo mode started.
@@ -464,6 +463,7 @@ export function sourceActivityLine(source: DemoSourceActivity): string {
   return `${eventWords} sent · ${alertWords}${detectionWords}`;
 }
 
+/** Render a best-effort capability count (falls back to a dash when absent). */
 function fmtCount(n: number | undefined): string {
   return typeof n === 'number' ? n.toLocaleString() : DASH;
 }
