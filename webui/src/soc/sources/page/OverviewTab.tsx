@@ -408,7 +408,7 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
       </KpiStrip>
 
       {insightsError && !insights ? (
-        <Panel title="Insights">
+        <Panel title="Insights" data-testid="source-insights-unavailable">
           <Unavailable reason={null} onRetry={onRetry} />
         </Panel>
       ) : !insights ? (
@@ -416,10 +416,11 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
           <p className="text-sm text-muted-foreground" aria-live="polite">
             Loading insights
           </p>
-          <div className="h-36" aria-hidden />
+          {/* About the height the volume, polls and cases panels take, so what follows does not move. */}
+          <div className="h-96 xl:h-72" aria-hidden />
         </Panel>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-2">
+        <div className="grid gap-5 xl:grid-cols-2" data-testid="source-insights">
           <div className="xl:col-span-2">
             <VolumePanel insights={insights} onRetry={onRetry} />
           </div>
