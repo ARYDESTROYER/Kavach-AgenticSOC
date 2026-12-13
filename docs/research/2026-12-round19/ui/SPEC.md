@@ -215,6 +215,22 @@ Four items, `created_at` at now minus 1 day 3 h, 2 h 10 min, 26 min and 4 min (b
 - Existing Demo pins unchanged (the Demo inbox was empty; the builder greps `demo_stack.inbox` and `inbox` in
   `tests/test_demo*` and re-pins in the same change if one counts it).
 
+**As built after the Round 19 integration review (DEMO-7).** The table above is the plan. Every item now says what the
+seed holds, and only what the product sends is shown:
+
+- The assignment goes only to the account that owns the open case it names, titled "{case_number} was assigned to
+  you" and dated when the owner took the case (the instant its Team activity row records). Nobody is told about a
+  teammate's assignment. The seeded cases are owned by the Demo teammates, so the stock Demo has no assignment item.
+- The mention is a real message on the case's thread by a teammate (the case's owner, else one the seed chooses),
+  mentioning the accounts it is sent to and never its own author, titled "{author} mentioned you on
+  {case_number}", with `ref` carrying `message_id`. Its words ask about the host only on a host case. The seed writes
+  what the thread route writes beside it: the post's audit row, the case's "commented" activity entry and one
+  delivery row per mention notice. With auth off there is no account to mention, so there is no mention.
+- The escalation is dated when the case was escalated, and the system line at the enable instant lists first.
+
+So the seeded Demo shows three items per account with auth on (system, mention, escalation) and two with auth off
+(system, escalation). `samples/demo-inbox.json` is the as-built capture.
+
 ### 4.5 `GET /api/roles`: additive `modified_builtin_roles` (`backend/app/api/routes.py:6374-6406`)
 
 `modified_builtin_roles: list[str]`, next to `matrix` in the same return: the built-in role names whose resolved

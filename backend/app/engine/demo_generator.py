@@ -2153,6 +2153,17 @@ _DEMO_TEAM_MOVES: dict[str, tuple[str, str]] = {
 _DEMO_ASSIGN_MINUTES = (1, 9)
 
 
+def demo_assignment_moment(case: Case, *, now_millis: int) -> datetime:
+    """When a seeded case's owner took it: a few minutes after the case was opened, the same
+    instant for the same case every time, never later than ``now_millis``. The Team activity
+    row of the assignment and the Demo inbox's assignment notice both read it. Pure."""
+    now = datetime.fromtimestamp(now_millis / 1000, tz=timezone.utc)
+    rng = random.Random(f"demo-assign:{getattr(case, 'case_id', '')}")
+    low, high = _DEMO_ASSIGN_MINUTES
+    return min(_demo_moment(getattr(case, "created_at", None), now_millis)
+               + timedelta(minutes=rng.randint(low, high)), now)
+
+
 def demo_team_activity_audit_rows(cases: Iterable[Case], *, now_millis: int) -> list[dict[str, Any]]:
     """The Demo audit rows of the seeded human work, oldest first, as keyword arguments
     of ``record_strict``: the rows the live routes write for the same work (SPEC
@@ -2227,9 +2238,7 @@ def demo_team_activity_audit_rows(cases: Iterable[Case], *, now_millis: int) -> 
             })
         owner = team.get(str(getattr(case, "assignee", "") or "").strip().lower())
         if owner is not None:
-            rng = random.Random(f"demo-assign:{case_id}")
-            low, high = _DEMO_ASSIGN_MINUTES
-            at = min(_demo_moment(case.created_at, now_millis) + timedelta(minutes=rng.randint(low, high)), now)
+            at = demo_assignment_moment(case, now_millis=now_millis)
             add(at, {
                 "ts": _demo_iso(at), "action_type": ActionType.COLLAB, "surface": "case",
                 "actor": owner, "actor_type": "human", "action": CASE_ASSIGNED_AUDIT_ACTION,

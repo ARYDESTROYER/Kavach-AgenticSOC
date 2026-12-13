@@ -4918,6 +4918,8 @@ export interface NoiseLineageRow {
   severity: string;
   clustering: {
     available?: boolean;
+    /** Round 19: what the inputs were (`event`, `mixed`, `alert`, or null before the roles). */
+    origin_role?: 'alert' | 'event' | 'mixed' | null;
     cluster_id?: string;
     input_count?: number;
     input_refs?: string[];

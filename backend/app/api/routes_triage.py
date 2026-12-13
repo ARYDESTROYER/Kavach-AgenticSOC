@@ -1436,6 +1436,11 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
     n = case_member_count(case) or len(case.evidence)
     plural = "s" if n != 1 else ""
     src = case.source_name or "the configured source"
+    # Round 19 (EVR): a case built from records of feeds declared as Events says events; one
+    # from both kinds says records. An alert-born or legacy case keeps "alerts".
+    origin = getattr(case, "origin_role", None)
+    noun = {"event": "event", "mixed": "record"}.get(origin, "alert")
+    received = {"event": "Events received", "mixed": "Records received"}.get(origin, "Alert received")
 
     # The severity chip on the "Alert received" stage. ``Case.severity_band`` /
     # ``severity_source`` are READ-TIME presentation fields no production write path
@@ -1453,9 +1458,9 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
         input_steps.append(StageStep(kind="note", label="evidence",
                                      body=str(case.evidence[0].summary), trusted=False))
     input_stage = TimelineStage(
-        id="input", kind="input", label="Alert received", status="done", deterministic=False,
+        id="input", kind="input", label=received, status="done", deterministic=False,
         ts=case.created_at or None,
-        headline=(f"{n} alert{plural} from {src}" if n else f"Alert from {src}"),
+        headline=(f"{n} {noun}{plural} from {src}" if n else f"{noun.capitalize()} from {src}"),
         state=StageState(severity_band=sev_band, severity_source=sev_source),
         steps=input_steps,
     )
@@ -1468,7 +1473,7 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
     correlate_stage = TimelineStage(
         id="correlate", kind="correlate", label="Correlate", status="done", deterministic=True,
         ts=case.created_at or None,
-        headline=(f"{n} alerts clustered into one case" if n > 1 else "Single-alert case (no cluster)"),
+        headline=(f"{n} {noun}s clustered into one case" if n > 1 else f"Single-{noun} case (no cluster)"),
         steps=corr_steps,
     )
 

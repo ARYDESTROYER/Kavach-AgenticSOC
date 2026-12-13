@@ -119,6 +119,23 @@ async def test_clustering_explanation_is_truthful_stable_and_redacted(app_state:
     assert "raw-1" not in serialized and "raw-2" not in serialized
     assert all(ref.startswith("alert-") for ref in cluster["input_refs"])
     assert "raw alert payloads are not returned" in cluster["limitations"].lower()
+    assert cluster["origin_role"] is None
+
+
+def test_the_clustering_story_names_the_inputs_by_the_case_origin() -> None:
+    """Round 19 integration review CON-4: the story carries the case's origin, and its
+    limitations line says events for an Event activity case and records for a mixed one."""
+    from app.engine.clustering_explain import build_clustering_explanation
+
+    base = _case(case_id="origin")
+    base.cluster_signature = "sig-origin"
+    for origin, word in (("alert", "alert"), ("event", "event"), ("mixed", "record"), (None, "alert")):
+        case = base.model_copy(update={"origin_role": origin})
+        story = build_clustering_explanation(case)
+        assert story["origin_role"] == origin
+        assert story["limitations"] == (
+            f"{word.capitalize()} references are redacted stable identifiers; raw {word} payloads are not returned."
+        )
 
 
 @pytest.mark.asyncio

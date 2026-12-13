@@ -294,8 +294,23 @@ async def reset_service(
         else:
             failed.append("cursors")
         attempted.append("sources")
+        try:
+            source_ids = [str(getattr(src, "id", "") or "") for src in (app_state.prefs.sources or [])]
+        except Exception:  # noqa: BLE001 (the receiver states below are advisory)
+            source_ids = []
         if await _clear_sources(app_state):
             cleared.append("sources")
+            # The cleared sources' process-local receiver states (refused credentials, restarts,
+            # the bound address) go with them, as on a source's delete, so a source made again with
+            # the same id starts from nothing.
+            try:
+                from . import receiver_status
+
+                for source_id in source_ids:
+                    if source_id:
+                        receiver_status.forget(source_id)
+            except Exception:  # noqa: BLE001 (the receiver state is advisory)
+                pass
         else:
             failed.append("sources")
         # Round 19 (SRC SPEC 4.9): the sources' last test reports and key checks go with

@@ -1,66 +1,6 @@
 {
-  "_note": "GET /api/notifications/inbox on the seeded Demo as Admin (Round 19 UIX part 1): the four Demo inbox items, newest first.",
+  "_note": "GET /api/notifications/inbox?limit=10 on the seeded Demo as Admin, as built after the Round 19 integration review (DEMO-7): the three Demo inbox items, newest first. No account owns a seeded case, so there is no assignment item; the mention is a real thread message.",
   "items": [
-    {
-      "id": "ntf-demo-1337-4-admin",
-      "recipient": "admin",
-      "category": "case_escalated",
-      "title": "CASE-000014 was escalated",
-      "body": "The agent escalated it for an analyst: user:svc_bureau \u00b7 IMPOSSIBLE-TRAVEL.",
-      "severity": null,
-      "case_id": "demo-00000539-0028",
-      "url": null,
-      "state": "unseen",
-      "created_at": "2026-12-13T03:42:54.502000+00:00",
-      "read_at": null,
-      "ref": {
-        "demo": true
-      },
-      "job_id": null,
-      "job_status": null,
-      "progress": null,
-      "result": null
-    },
-    {
-      "id": "ntf-demo-1337-3-admin",
-      "recipient": "admin",
-      "category": "mention",
-      "title": "A teammate mentioned you on CASE-000005",
-      "body": "Can you check the outbound connections on this host before we close it?",
-      "severity": null,
-      "case_id": "demo-00000539-0036",
-      "url": null,
-      "state": "unseen",
-      "created_at": "2026-12-13T03:20:54.502000+00:00",
-      "read_at": null,
-      "ref": {
-        "demo": true
-      },
-      "job_id": null,
-      "job_status": null,
-      "progress": null,
-      "result": null
-    },
-    {
-      "id": "ntf-demo-1337-2-admin",
-      "recipient": "admin",
-      "category": "assignment",
-      "title": "CASE-000004 was assigned to you",
-      "body": "user:svc_bureau \u00b7 100126",
-      "severity": null,
-      "case_id": "demo-00000539-0037",
-      "url": null,
-      "state": "seen",
-      "created_at": "2026-12-13T01:36:54.502000+00:00",
-      "read_at": null,
-      "ref": {
-        "demo": true
-      },
-      "job_id": null,
-      "job_status": null,
-      "progress": null,
-      "result": null
-    },
     {
       "id": "ntf-demo-1337-1-admin",
       "recipient": "admin",
@@ -71,16 +11,57 @@
       "case_id": null,
       "url": null,
       "state": "read",
-      "created_at": "2026-12-12T00:46:54.502000+00:00",
-      "read_at": "2026-12-12T00:46:54.502000+00:00",
+      "created_at": "2026-12-13T16:00:08.844000+00:00",
+      "read_at": "2026-12-13T16:00:08.844000+00:00",
       "ref": {},
+      "job_id": null,
+      "job_status": null,
+      "progress": null,
+      "result": null
+    },
+    {
+      "id": "ntf-demo-1337-3-admin",
+      "recipient": "admin",
+      "category": "mention",
+      "title": "farhan.qureshi mentioned you on CASE-000005",
+      "body": "@admin Can you take a look at this one before we close it?",
+      "severity": null,
+      "case_id": "demo-00000539-0036",
+      "url": null,
+      "state": "unseen",
+      "created_at": "2026-12-13T15:34:08.844000+00:00",
+      "read_at": null,
+      "ref": {
+        "demo": true,
+        "message_id": "msg-demo-mention-1337"
+      },
+      "job_id": null,
+      "job_status": null,
+      "progress": null,
+      "result": null
+    },
+    {
+      "id": "ntf-demo-1337-4-admin",
+      "recipient": "admin",
+      "category": "case_escalated",
+      "title": "CASE-000014 was escalated",
+      "body": "The agent escalated it for an analyst: user:svc_bureau \u00b7 IMPOSSIBLE-TRAVEL.",
+      "severity": null,
+      "case_id": "demo-00000539-0028",
+      "url": null,
+      "state": "unseen",
+      "created_at": "2026-12-04T04:51:22.653000+00:00",
+      "read_at": null,
+      "ref": {
+        "demo": true
+      },
       "job_id": null,
       "job_status": null,
       "progress": null,
       "result": null
     }
   ],
-  "total": 4,
+  "total": 3,
   "limit": 10,
   "offset": 0,
   "unread_only": false

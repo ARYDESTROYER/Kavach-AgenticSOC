@@ -1050,14 +1050,21 @@ class AppState:
             return 0
 
     async def _seed_demo_inbox(self, demo_stack, cases, seed: int, now_ms: int) -> int:
-        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): four notifications per
+        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): up to four notifications per
         recipient (a system line, an assignment, a mention and an escalation on seeded
         cases) in the Demo stack's own inbox, never the real one. Recipients are the
         accounts (sorted by user name, at most 50) with auth on, else the shared
-        ``default`` bucket. One ``fanout`` call writes them all. Returns the number of
-        notifications written. Never raises."""
+        ``default`` bucket. The mention is a real message on the case's thread, written
+        first with what the thread route writes beside it (the post's audit row and the
+        case's "commented" activity entry); without the message there is no mention
+        notification. One ``fanout`` call writes the notifications, then one delivery
+        row per mention notice written, as the route's mention fan-out audits them.
+        Returns the number of notifications written. Never raises."""
         try:
-            from .engine.demo_inbox import build_demo_notifications
+            from .constants import ActionType, AuthorType, NotificationCategory
+            from .engine.demo_inbox import build_demo_notifications, demo_mention_message
+            from .models import CaseActivity
+            from .utils import truncate
 
             if self.secrets.auth_enabled:
                 users = await self.users.list()
@@ -1069,12 +1076,50 @@ class AppState:
             if not recipients:
                 return 0
             notes = build_demo_notifications(seed, now_ms, list(cases), recipients)
+            message = demo_mention_message(seed, now_ms, list(cases), recipients)
+            if message is not None:
+                try:
+                    await demo_stack.case_threads.append(message)
+                except Exception as exc:  # noqa: BLE001 - no message, no mention
+                    logger.warning("demo inbox mention message not written: %s", exc)
+                    notes = [n for n in notes if n.category != NotificationCategory.MENTION.value]
+                else:
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.THREAD_POST, ts=message.created_at, surface="case",
+                            actor=message.author, actor_type="human", outcome="success",
+                            case_id=message.case_id,
+                            result_summary=f"thread post (human) mentions={len(message.mentions)}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention audit row not written: %s", exc)
+                    try:
+                        await demo_stack.case_activity.append(CaseActivity(
+                            case_id=message.case_id, kind="commented", actor=message.author,
+                            ts=message.created_at, summary=truncate(message.body, 200),
+                            ref={"message_id": message.id, "author_type": AuthorType.HUMAN.value},
+                        ))
+                    except Exception as exc:  # noqa: BLE001 - the entry is best effort, as on the route
+                        logger.warning("demo inbox mention activity entry not written: %s", exc)
             if not notes:
                 return 0
             pending = iter(notes)
             written = await demo_stack.inbox.fanout(
                 [note.recipient for note in notes], lambda _recipient: next(pending),
             )
+            if message is not None:
+                # Each mention delivery is the system's, made for the poster, as on the route.
+                for note in written:
+                    if note.category != NotificationCategory.MENTION.value:
+                        continue
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.INAPP_NOTIFY, ts=note.created_at, surface="case",
+                            actor=message.author, actor_type="system", outcome="success",
+                            case_id=message.case_id, result_summary=f"mention -> {note.recipient}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention delivery row not written: %s", exc)
             return len(written)
         except Exception as exc:  # noqa: BLE001 - a seeded inbox never blocks enable
             logger.warning("demo inbox seeding failed: %s", exc)
@@ -4322,6 +4367,13 @@ class AppState:
             ingested = nc.count_events_by_band(preseed_raws, "ocsf_0_100")
             clustered = nc.zero_bands()
             case_events = nc.zero_bands()
+            # Round 19 (EVR, 4.8): the role split the pipeline writes with every tick. The Event
+            # activity cases' members are the records from feeds declared as Events, each case one
+            # event cluster, each held with no signal, so the noise flow's Event activity lane, the
+            # alert reduction's basis and the Event routing panel agree with Case Manager.
+            events_ingested = nc.zero_bands()
+            events_clustered = nc.zero_bands()
+            no_signal = 0
             cutoff_ms = now_ms - 24 * 60 * 60 * 1000
             try:
                 band_prefs = demo_stack._demo_prefs()  # noqa: SLF001 — same module owner
@@ -4340,12 +4392,20 @@ class AppState:
                 # Round 19 (EVR): an Event activity case counts every member it attached.
                 count = int(case.member_count or 0) if case.origin_role == "event" else 0
                 case_events[band] += max(1, len(members), count)
+                if case.origin_role == "event":
+                    events_ingested[band] += max(1, len(members), count)
+                    events_clustered[band] += 1
+                    if getattr(case.routing, "gate", None) == "no_signal":
+                        no_signal += 1
             ingested = nc.merge_bands(ingested, case_events)
             await demo_stack.noise_counters.record({
                 "ingested": ingested,
                 "clustered": clustered,
                 "suppressed": 0,
                 "ignored": 0,
+                "events_ingested": events_ingested,
+                "events_clustered": events_clustered,
+                "routing": {"no_signal": no_signal},
             })
         except Exception as exc:  # noqa: BLE001 — metrics never block demo enable
             logger.warning("demo coherent funnel seed failed: %s", exc)

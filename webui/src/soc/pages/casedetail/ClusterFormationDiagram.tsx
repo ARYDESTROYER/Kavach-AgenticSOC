@@ -40,6 +40,9 @@ type RelatedClusterCase = {
 
 export type ClusterExplanation = {
   available?: boolean;
+  /** What the inputs were (Round 19): `event` for feeds declared as Events, `mixed` for both
+   * kinds, `alert` or null (a case from before the roles) for alerts. */
+  origin_role?: 'alert' | 'event' | 'mixed' | null;
   cluster_id?: string;
   input_count?: number;
   input_refs?: string[];
@@ -163,6 +166,8 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   if (!data?.available) return null;
 
   const correlation = data.correlation || {};
+  // The inputs' noun by the case's origin, so the story reads like the events table's Role column.
+  const noun = data.origin_role === 'event' ? 'event' : data.origin_role === 'mixed' ? 'record' : 'alert';
   const inputs = (data.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(data.input_count || 0));
   const observed = Math.max(0, Number(correlation.observed_count || 0));
@@ -195,7 +200,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
             How this case was clustered
           </h3>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-            A redacted view of the persisted alert inputs, deterministic correlation rule, and case created from the cluster.
+            A redacted view of the persisted {noun} inputs, deterministic correlation rule, and case created from the cluster.
           </p>
         </div>
         <Badge variant="outline" className="font-mono">
@@ -206,7 +211,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
       <div className="grid min-w-0 items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.1fr)_auto_minmax(0,1fr)]">
         <NodeCard
           icon={Bell}
-          label="Input alerts"
+          label={`Input ${noun}s`}
           title={`${inputCount || observed} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
           summary={sources.length ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
           hover={(
@@ -250,7 +255,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
           tone="primary"
           hover={(
             <>
-              <p className="text-sm font-semibold text-foreground">Why these alerts clustered</p>
+              <p className="text-sm font-semibold text-foreground">Why these {noun}s clustered</p>
               <dl className="space-y-1.5 border-t border-border pt-2 text-xs">
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Mode</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.mode || 'Unavailable')}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{observed || inputCount} / {threshold || DASH}</dd></div>

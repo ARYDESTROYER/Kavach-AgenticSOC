@@ -106,6 +106,41 @@ async def test_stages_full_case_projects_six_ordered_stages(app_state):
     assert by["decide"]["state"]["risk_score"] == 72.0
 
 
+async def test_stages_word_the_records_by_the_case_origin(app_state):
+    """Round 19 integration review CON-4 and DEMO-11: an Event activity case's Evidence says
+    events, a case built from both kinds says records, and an alert-born or legacy case keeps
+    alerts, so the stage reads like the Role column of the events table below it."""
+    state = app_state
+    cases = {
+        "case-o-alert": _mk_case(case_id="case-o-alert").model_copy(update={"origin_role": "alert"}),
+        "case-o-legacy": _mk_case(case_id="case-o-legacy"),
+        "case-o-event": _mk_case(case_id="case-o-event", verdict=None).model_copy(
+            update={"origin_role": "event", "member_count": 25}),
+        "case-o-mixed": _mk_case(case_id="case-o-mixed").model_copy(update={"origin_role": "mixed"}),
+        "case-o-single": _mk_case(case_id="case-o-single", members=1, verdict=None).model_copy(
+            update={"origin_role": "event"}),
+    }
+    for case in cases.values():
+        await state.cases.save(case)
+
+    async def stages(case_id: str) -> dict:
+        return {s["kind"]: s for s in (await case_stages(case_id, state))["stages"]}
+
+    for case_id in ("case-o-alert", "case-o-legacy"):
+        by = await stages(case_id)
+        assert (by["input"]["label"], by["input"]["headline"]) == ("Alert received", "6 alerts from Lab Elastic")
+        assert by["correlate"]["headline"] == "6 alerts clustered into one case"
+    by = await stages("case-o-event")
+    assert (by["input"]["label"], by["input"]["headline"]) == ("Events received", "25 events from Lab Elastic")
+    assert by["correlate"]["headline"] == "25 events clustered into one case"
+    by = await stages("case-o-mixed")
+    assert (by["input"]["label"], by["input"]["headline"]) == ("Records received", "6 records from Lab Elastic")
+    assert by["correlate"]["headline"] == "6 records clustered into one case"
+    by = await stages("case-o-single")
+    assert by["input"]["headline"] == "1 event from Lab Elastic"
+    assert by["correlate"]["headline"] == "Single-event case (no cluster)"
+
+
 async def test_risk_stage_exposes_exact_current_weight_calculation(app_state):
     """The Timeline can explain every term without re-running or changing scoring."""
     state = app_state

@@ -119,3 +119,25 @@ def test_delete_route_and_resets_clear_it(client) -> None:
     client.portal.call(source_posture.remember, state, "s4", posture)
     assert client.post("/api/sources", json={"id": "s4", "source_type": "webhook", "config": {}}).status_code == 200
     assert source_posture.cached(state, "s4") is None
+
+
+def test_the_sources_reset_forgets_the_receiver_states(client) -> None:
+    """Round 19 integration review BE-SEAM-10: the sources reset forgets the cleared sources'
+    process-local receiver states, as a source's delete does, so a webhook source made again
+    with the same id never reports the old refused credentials or restarts."""
+    from app.constants import ResetScope
+    from app.engine import receiver_status
+    from app.engine.reset import reset_service
+
+    state = client.app.state.tlsoc
+    assert client.post("/api/sources", json={"id": "rs1", "source_type": "webhook", "config": {}}).status_code == 200
+    receiver_status.note_auth_failure("rs1")
+    receiver_status.mark_retrying("rs1", "refused")
+    assert receiver_status.get("rs1")["auth_failures"] == 1
+    out = client.portal.call(reset_service, state, ResetScope.SOURCES)
+    assert "sources" in out["cleared"]
+    assert receiver_status.get("rs1") is None
+    assert client.post("/api/sources", json={"id": "rs1", "source_type": "webhook", "config": {}}).status_code == 200
+    entry = receiver_status.get("rs1") or {}
+    assert int(entry.get("auth_failures") or 0) == 0 and int(entry.get("restarts") or 0) == 0
+    receiver_status.forget("rs1")
