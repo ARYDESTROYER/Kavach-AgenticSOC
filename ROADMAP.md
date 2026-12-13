@@ -641,28 +641,75 @@ free agentic SOC, and §8.3 for the known limitations):**
   autonomous response by default; browser recording of analysts; vendor-style headline accuracy
   figures; per-alert pricing logic.
 
-**L. Round-18 backlog: threat hunting through chat and the round's follow-ups** (see
-`docs/research/2026-12-round18/hunting/PLAN.md`; sizes S up to a day, M two to four days, L
-five to eight):
+**L. Threat hunting, investigator log access and the daily event review** (Round 18 backlog,
+re-sequenced in Round 19; see `docs/research/2026-12-round18/hunting/PLAN.md` and
+`docs/research/2026-12-round19/hunting/PLAN.md`, whose Part G lists the tests of each item; sizes S
+up to a day, M two to four days, L five to eight). About 65 person-days to the end of stage 4 for
+two engineers; investigator log access comes first, as the operator asked. The January item
+"Scheduled hunts as background jobs inside the budget" is replaced by REV-01 to REV-05.
 
-December MVP (about 22 person-days, two engineers):
+Stage 1, foundations (about 8 person-days):
 
+- ☑ **HUNT-04. One shared field filter grammar** (S, after the Round 18 log querying; built in
+  Round 19 by EVT as `connectors/filter_grammar.py`): `where` on a fixed ECS allowlist checked
+  against field capabilities, values bound and never concatenated, compiled on Elastic, OpenSearch
+  and Wazuh. Chat and investigator adoption moves to HUNT-05.
 - ☐ **HUNT-01. Use-case catalog** (S): a TOML schema, a validator and all 18 use cases as
   drafts; the validator rejects bad ATT&CK ids and fields; an offline test.
 - ☐ **HUNT-02. Evaluation corpus builder** (M, after HUNT-01): a baseline, injected
   storylines, decoys, a ground-truth manifest and data-gap variants; the same seed gives the
   same hash, at most 60,000 documents, loaded behind the real Elastic connector, Demo output
-  unchanged.
+  unchanged. Round 19 adds canaries for the daily review and at least 100 case scenarios for
+  investigator log access (other source, other role, older than 24 hours, aged out, rule-grouped,
+  injection rows).
+- ☐ **HUNT-10. Fake Elasticsearch sampling support** (M): `_index` and `_id` composite and terms
+  sources, `random_score` with seed and `_seq_no`, `top_hits` sub-aggregations, `random_sampler`,
+  `sum`, an injectable clock, timed-out and shard-failure injection, in one helper module; any
+  unimplemented aggregation or query key raises (opt-out for old tests).
+- ☐ **PUSH-01. Event logs by push** (S): the "forward event logs to Elasticsearch or OpenSearch and
+  add it as a pull source" guide, readiness wording for the 500-event ring, known limitation (D20).
+
+Stage 2, investigator log access v2 (about 17 person-days, first for the second engineer):
+
+- ☐ **INV-03. Shared per-source read limiter** (M): chat, then investigations, then the daily
+  review; chat keeps 30% of the refill when it waits, the review at most 20% and never while an
+  investigation waits; per-class counters. Acceptance: under a saturating investigator load chat
+  keeps at least 30% of a source's reads.
+- ☐ **INV-01. Adapter** (L, after INV-03): the chat log tools and `surrounding_events` for the
+  investigator through `build_pipeline_tool_context` on every stack, the code opening read after the
+  router (entity, host and user; rule clusters by `log_stats`), the case window and the 24 h, 7 d,
+  30 d ladder with reasons, `caps.max_log_reads_per_investigation` (12) and v2's own tool-call,
+  token and time caps, the `before_send` audit hook, `es_query` narrowed to ids, `enrich` on an
+  allowlist, related cases without verdicts, the anchored multi-source resolver for trials and
+  replay, behind `investigator_logs.mode = "v1"` by default. Acceptance: reads never exceed the cap,
+  every read has its `ES_QUERY` row before it is sent, and with `mode = "v1"` prompts, tools and
+  audit rows are byte-identical to today.
+- ☐ **INV-02. Grounded queries and cross-source evidence** (M, after INV-01): grounded ids are the
+  members plus what the reads returned, ungrounded citations dropped and counted, `event_refs` and
+  `queries` on evidence items with the cases mapping extension, `reproduce_query` from the reads'
+  renderings, the read list on the AI investigation tab, View event per ref on its own source; grammar
+  strings after HUNT-05. Acceptance: no kept citation outside the grounded set over the corpus, and
+  every ref resolves or reads `aged_out` or `source_unavailable`.
+- ☐ **INV-05. The live comparison (mode trial)** (M, after INV-01): v2 as the separate
+  investigation on sampled v1 cases on the Round 17 trial machinery, compared with people's
+  classifications, blinded until closed. Acceptance: no live case written; the reading needs 100
+  classified cases before it says anything but "Not enough evidence yet".
+- ☐ **INV-04. Evaluation and the default** (M, after HUNT-02, HUNT-08, INV-02 and INV-05): the
+  corpus lane on the `benchmark` surface, the replay arms with token and time caps net of the noise
+  floor, the non-inferiority release rule with minimum sizes, the measured token and time defaults,
+  and `investigator_logs_version` if v2 becomes the default. Acceptance: below a minimum the result
+  reads "Not enough evidence yet", never a pass.
+
+Stage 3, primitives and the hunt library (about 17 person-days):
+
 - ☐ **HUNT-03. The hunt protocol in the chat system prompt** (M): ABLE, a data check, four
   outcomes, pivots, richer Hunt report sections, six hunt promptbooks and starters, Demo
   answers at $0; pinned transcripts updated in the same change.
-- ☐ **HUNT-04. One shared field filter grammar** (S, after the Round 18 log querying):
-  `where` on a fixed ECS allowlist checked against field capabilities, values bound and never
-  concatenated, compiled on Elastic, OpenSearch and Wazuh.
-- ☐ **HUNT-05. `hunt_analyze`** (M, after HUNT-02 and HUNT-04): `distinct`, `sequence`,
+- ☐ **HUNT-05. `hunt_analyze`** (M, after HUNT-02, HUNT-04 and HUNT-10): `distinct`, `sequence`,
   `first_seen` and `rare` on `composite`; finds the expected entities of the December use
   cases and ignores their decoys; "at least" when capped; one audit row per call with the
-  native query.
+  native query. Round 19 adds `sample`, the bounded history read (the window's values only) and the
+  grammar adopted by chat and the investigator under `FieldPolicy.MODEL`.
 - ☐ **HUNT-06. Hunt library v1** (M, after HUNT-05): the format, a validator, six built-in
   hunts, `hunt_library` and `run_hunt`, ES|QL text rendered for copy; readiness per source;
   no third-party hunt text vendored.
@@ -674,17 +721,61 @@ December MVP (about 22 person-days, two engineers):
   generated use-case page (`--check`), the hunt library, the evaluation harness, the chat docs,
   the knowledge corpus and a What's new entry with screenshots.
 
-January backlog:
+Stage 4, the daily event review at $0 (about 23 person-days, off by default, D22):
 
-- ☐ The `beacon`, `stack` and `outlier` primitives with HUC-05, 06, 12, 13 and 17 (M).
+- ☐ **REV-01. Schedule** (M, after INV-03): `hunting` settings (no identity), the `hunts` KV
+  `schedule` document with owner, generation, state and the day ring, the wall-clock loop in
+  `SlaPolicy.timezone`, the strict-CAS day claim, the states table with repair on start, catch-up
+  and missed rules, the enable route with fresh sign-in and the role floor, `409 hunting_moved`,
+  `hunts:read`, `hunts:run`, `hunts:manage`, the health rows. Acceptance: one run per local day with
+  two replicas racing, across both daylight-saving changes.
+- ☐ **REV-02. The run** (M, after REV-01, HUNT-05 and HUNT-06): the `hunt_run` job kind with one
+  item per slot, the read plan with per-slot reservations, indicators, first-seen, rare and two
+  library hunts, read, time and breaker caps, `ES_QUERY` rows before each read, reports of
+  references and aggregates in `hunts`, notifications, Demo reports over the Demo events corpus.
+  Acceptance: a run never passes `max_reads_per_run`, and a worst-case report stays under 256 KiB.
+- ☐ **REV-03. Random event review and the telemetry check** (M, after REV-02): strata, power
+  allocation per run, the seeded draw, code scoring, lead identity across runs, fill-rate findings.
+  Acceptance: canary recall at least the provisional targets over 50 seeds on the corpus.
+- ☐ **REV-04. Hunts page and enable flow** (L, after REV-02): Reports, Leads, Schedule, Metrics,
+  Explain, Run now, one-click enable after a passing source test, every state with its copy,
+  keyboard bulk grading, the phone layout, Inbox and channel digest, Standup line, Help Center,
+  What's new. Acceptance: the list in plan B.11 (axe 0 in both themes, smoothness budgets, entry
+  chunk within budget).
+- ☐ **REV-05. Leads** (M, after REV-04): grades, the seeded review sample, precision with a Wilson
+  interval from 30, Promote to a case held for a person, Investigate without waiting, Mark benign
+  with expiry. Acceptance: a promoted case is never forwarded, drained or closed by a later
+  cluster for its signature.
+
+Stage 5, the agent in the review (after stage 4, INV-04 and HUNT-08):
+
+- ☐ **REV-08. Lead triage by the investigator** (M): the top 3 leads each get one v2
+  investigation in lead mode that writes a note and grounded refs to the report; never a case,
+  never `decide()`; on the `hunt` surface inside the run's caps; off by default. Acceptance: the
+  injection rows have no effect on any lead.
+- ☐ **REV-06. Narrative and lead ranking** (M): one call on the `hunt` surface inside the budget,
+  per-run and daily caps, 80% daily and monthly headroom, HUC-18-style injection tests; off by
+  default. Acceptance: output can only choose one of three labels for a lead group.
+- ☐ **REV-07. Intel-triggered sweeps and several schedules** (M).
+- ☐ The `beacon`, `stack` and `outlier` primitives with HUC-05, 06, 12, 13 and 17 (M), then as
+  review slots (M).
 - ☐ The live benchmark job and the first baseline run (L).
 - ☐ A hunt answer block with Open investigation and Draft detection rule (M).
-- ☐ ES|QL execution with a real Elasticsearch 8.19 CI lane (L).
-- ☐ Saved hunts: a `hunts` key-value namespace, bookmarks, a Hunts page and `hunts:*`
-  permissions (L).
-- ☐ Scheduled hunts as background jobs inside the budget (M).
+- ☐ ES|QL execution with a real Elasticsearch 8.19 CI lane (L); also proves `top_hits` under
+  `composite` with a random score.
+- ☐ Saved hunts and bookmarks on the `hunts` namespace (M, was L: REV-01 to REV-05 build the
+  store, the page and the permissions).
 - ☐ Sigma hunting import (M).
 - ☐ A lab run with Atomic Red Team or Caldera for five to eight techniques per quarter (M).
+
+Stage 6, entity activity (D14 follow-up; the one home for EVR's entity activity and candidate
+expiry requests):
+
+- ☐ **ACT-01. Measure event activity on a pilot** (S, after EVR): the gate in the plan's Part D,
+  or an expiry decision for untouched event activity.
+- ☐ **ACT-02. Activity digest instead of event-born candidate cases** (L, only if ACT-01 passes
+  and the `AGENTS.md` change is approved): the `entity_activity` namespace, opt-in per deployment.
+
 
 Round 18 follow-ups:
 
@@ -707,6 +798,38 @@ Round 18 follow-ups:
 - ☐ Demo cases investigated live cite their events, like the seeded ones (S).
 - ☐ The deferred Summary event digest on the case (`event_digest`, an additive mapping) so a
   case whose events aged out still draws its window and scope (M).
+
+Round 19 follow-ups (from the packages' reports and known limitations; see
+`docs/releases/known-limitations.md`, Version 0.2.1):
+
+- ☐ **Runbook trials** (TRIAL): a holdback that keeps measuring a published version on a share
+  of cases (M); step adherence phase 2, the step itself rather than the tool kind a Lookup step
+  names (M, needs an investigator output change and its own evaluation); a per-arm reasoning
+  summary on each record (M); a gateway-stamped `run_id` on `UsageDoc` to replace the live
+  arm's ledger join by surface, roles and time window (M); typed deep links for runbook views
+  and trial sections (S).
+- ☐ **Sources** (SRC): a read path for OpenSearch and the Wazuh indexer (basic auth, the
+  product check, the media type) (M); Test connection C19 (a correlation and routing preview
+  over the samples, on EVR's `simulate_routing`) and C20 (an estimate of investigations and
+  their cost) (M); queue, broker and object-store round-trip tests (M); source-health
+  notifications for Silent, Error and key findings (S); AI spend per source (M); a probe run
+  of `scripts/probe_source_test.py` against a real 8.19 cluster and OpenSearch (maintainer
+  action).
+- ☐ **Events routing** (EVR): an estimate in the events share so runs in progress cannot
+  overshoot it (S); batched baseline writes (S); per-feed routing overrides (M); a compact row
+  projection for the case list (S); the Overview **Open cases** number without Event activity
+  (S). Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
+- ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); a store for event
+  logs that arrive by push stays PUSH-01's guide (D20); rows with less markup if the 2,000-row
+  scroll check fails on a quiet machine (S); a windowed phone list (S); `rule_kind` on case
+  event rows read from the log store (S).
+- ☐ **Interface** (UIX): Review and Inbox counts on the navigation rail (S); the window
+  grammar on the `window_hours` endpoints, so Overview, Metrics, Cost, Agent effectiveness,
+  Standup and dashboards take calendar ranges (M); an IANA zone option in `@/lib/time` (S);
+  page-aware document titles (S); the Analytics configuration forms (Baseline, Campaigns,
+  Auto-tuning policy) moved into Settings (M); a projecting case read for the Knowledge labels
+  (S); the real mention notification naming the case by its number (S); re-measuring the
+  smoothness budgets on an idle machine (S).
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
