@@ -946,6 +946,8 @@ class InvestigationPipeline:
             source_types=source_type_map(prefs),
             live_case=case.model_copy(deep=True),
             demo="demo" in (case.tags or []),
+            # Round 19: the live arm's tool counts read its audit rows by this run id.
+            run_id=current_investigation_run_id(),
         )
 
     async def _maybe_index_resolved(self, case: Case) -> None:

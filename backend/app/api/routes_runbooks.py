@@ -64,6 +64,7 @@ from ..models import (
     RunbookIssue,
     RunbookLibrary,
     RunbookMetrics,
+    RunbookPerformance,
     RunbookPublishBody,
     RunbookRejectBody,
     RunbookRevisionBody,
@@ -853,6 +854,68 @@ async def runbook_metrics(
     except (RunbookStoreError, RunbookNotFound) as exc:
         await _raise(state, viewer, "", exc)
         raise AssertionError("unreachable")  # pragma: no cover
+
+
+@router.get("/runbooks/{runbook_id}/performance", response_model=RunbookPerformance)
+async def runbook_performance(
+    runbook_id: str,
+    request: Request,
+    window: str = Query(catalog.METRICS_DEFAULT_WINDOW, max_length=_METRICS_WINDOW_MAX_CHARS),
+    state: AppState = Depends(get_state),
+    _read=Depends(require_permission("runbooks", "read")),
+    _cases=Depends(require_permission("cases", "read")),
+) -> RunbookPerformance:
+    """Round 19 (D8): one runbook's Performance: its runs started in the window (in all
+    and by version), how they were attached, the phase and step medians, the cases it
+    guided that were created in the window and the with and without cohorts (a
+    comparison, not a cause). Served for built-ins and for an operator runbook with a
+    version that was ever published (a runbook moved back to trial keeps its record);
+    ``404`` otherwise. ``409 runbook_scope_unsupported`` under row-level data scope."""
+    from types import SimpleNamespace
+
+    from ..agents.chat_tools.common import operator_tz
+    from ..engine import runbook_performance
+    from ..engine.time_windows import resolve_window
+    from . import routes_runbook_trials as trials
+
+    if _object_scoped(state, request):
+        raise HTTPException(status_code=409, detail={
+            "code": "runbook_scope_unsupported",
+            "message": "Runbook figures are hidden while row-level data scope is on.",
+        })
+    prefs = state.execution_prefs
+    try:
+        resolved = resolve_window(window, tz=operator_tz(SimpleNamespace(prefs=prefs)), now=now_utc(),
+                                  default=catalog.METRICS_DEFAULT_WINDOW)
+    except ValueError:
+        raise HTTPException(status_code=400, detail={
+            "code": "runbook_window_invalid",
+            "message": ("window is not a time window this endpoint understands; use all, a relative "
+                        "window such as now-30d, a calendar period such as this_month, or a range "
+                        "such as 2026-10-01..2026-10-26"),
+        }) from None
+    viewer, record = await trials._viewer_and_record(state, request, runbook_id)  # noqa: SLF001
+    item = builtin_runbook(runbook_id)
+    if item is not None:
+        definitions = {int(item.version): item.definition}
+    else:
+        doc = record.runbook if record is not None else None
+        published = [v for v in (doc.versions if doc is not None else []) if v.published_at]
+        if not published:
+            raise _http(catalog.not_found(runbook_id))
+        definitions = {int(v.version): v.definition for v in published}
+    try:
+        return await runbook_performance.performance(
+            runbook_id=runbook_id, definitions=definitions, runs_store=state.runbook_runs,
+            cases_store=state.cases, window=resolved,
+        )
+    except (RunbookStoreError, RunbookNotFound) as exc:
+        await _raise(state, viewer, runbook_id, exc)
+        raise AssertionError("unreachable")  # pragma: no cover
+    except Exception as exc:  # noqa: BLE001 - an outage is reported, never guessed
+        logger.warning("runbook performance not read for %s: %s", runbook_id[:80], exc)
+        raise _http(CatalogError(503, "runbook_store_unavailable",
+                                 "The runbook library could not be read or saved right now. Try again.")) from exc
 
 
 @router.post("/runbooks/validate", response_model=RunbookValidation,

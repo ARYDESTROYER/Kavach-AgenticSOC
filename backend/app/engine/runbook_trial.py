@@ -401,6 +401,9 @@ class TrialPreview:
     days: int
     per_day: float
     at_least: bool
+    #: Round 19: each matched case's normal investigation cost (``Case.token_cost``),
+    #: for the Start trial and Move back to trial estimates.
+    matched_costs: tuple[float, ...] = ()
 
 
 def trial_preview(
@@ -419,16 +422,40 @@ def trial_preview(
     bounded window and says whether it was ``capped``)."""
     catalog = tuple(catalog_as_published)
     considered = matched = 0
+    costs: list[float] = []
     for case in cases:
         considered += 1
         facts = pre_verdict_facts_from_case(case, prefs=prefs, source_types=source_types)
         if population_match(facts, catalog, runbook_id=runbook_id, version=version, fallback=fallback).in_population:
             matched += 1
+            try:
+                costs.append(float(getattr(case, "token_cost", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                costs.append(0.0)
     span = max(1, int(days))
     return TrialPreview(
         considered=considered, matched=matched, days=span,
-        per_day=round(matched / span, 1), at_least=bool(capped),
+        per_day=round(matched / span, 1), at_least=bool(capped), matched_costs=tuple(costs),
     )
+
+
+def trial_estimates(*, per_day: float, max_cases_per_day: int, target_pairs: int, min_days: int,
+                    matched_costs: Iterable[float]) -> tuple[float, int | None, float | None, float | None]:
+    """The Start trial estimates (SPEC 5.1): paired cases a day at today's pace and the
+    daily cap (``min(per_day, max_cases_per_day)``), the days to the target (at least
+    the minimum; ``None`` with no case a day), the median normal investigation cost of
+    the matched cases and the target's cost at that rate (``None`` without a case)."""
+    import math
+    import statistics
+
+    per_paired = round(min(float(per_day), float(max_cases_per_day)), 4)
+    days = None
+    if per_paired > 0:
+        days = max(int(min_days), int(math.ceil(int(target_pairs) / per_paired)))
+    costs = [float(c) for c in matched_costs]
+    median = round(statistics.median(costs), 6) if costs else None
+    cost = round(median * int(target_pairs), 6) if median is not None else None
+    return per_paired, days, median, cost
 
 
 # --------------------------------------------------------------------------- #
@@ -808,6 +835,6 @@ __all__ = [
     "new_record_id", "new_trial_id", "phase_now", "population_match", "pre_verdict_blocker",
     "pre_verdict_facts_from_case", "query_fingerprint", "sample_decision", "sample_rate_for",
     "settings_snapshot", "spend_block", "summary_of", "trial_eligibility", "trial_matchable",
-    "trial_preview", "trial_routes_visible", "trial_score", "trial_shadow_fields",
+    "trial_estimates", "trial_preview", "trial_routes_visible", "trial_score", "trial_shadow_fields",
     "trial_shadow_summary", "trial_step_fields", "visible_trial",
 ]
