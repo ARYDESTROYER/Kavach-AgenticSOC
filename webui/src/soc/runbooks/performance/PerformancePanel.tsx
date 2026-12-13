@@ -22,6 +22,7 @@ import { Button } from '@/ui/button';
 
 import { isCaseFiguresHidden, runbookFailure } from '../shared/errors';
 import { PHASE_LABEL } from '../shared/labels';
+import { plural } from '../trial/text';
 import {
   explainAgreed,
   explainAttached,
@@ -266,10 +267,10 @@ export function PerformanceView({ data, noneLive }: { data: RunbookPerformance; 
           <Figure explanation={explainCohorts(withRun.mttr_p50_minutes, withRun.cases, without.mttr_p50_minutes, without.cases, p)}>
             {withRun.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(withRun.mttr_p50_minutes)} min`}
           </Figure>
-          {` over ${withRun.cases.toLocaleString()} cases; `}
+          {` over ${plural(withRun.cases, 'case')}; `}
           {without.cases === 0
             ? 'every guided case people handled had a completed run.'
-            : `without: ${without.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(without.mttr_p50_minutes)} min`} over ${without.cases.toLocaleString()}.`}
+            : `without: ${without.mttr_p50_minutes == null ? 'not enough cases' : `${minutes(without.mttr_p50_minutes)} min`} over ${plural(without.cases, 'case')}.`}
         </p>
       </Panel>
     </div>

@@ -5,12 +5,13 @@
  * asks the library to scroll to the Trials panel and focus its heading. `runbooks:read` only.
  */
 import { Panel } from '@/design-system';
-import { useCan } from '@/soc/components/Can';
+import { useOptionalAuth } from '@/soc/auth';
 import { useRouteLinkClick } from '@/soc/route-link';
 import { pageHash, useNavigateOptional } from '@/soc/router';
 
 export function TrialsLinkRow() {
-  const canRead = useCan('runbooks', 'read');
+  // Optional: the page also renders where no sign-in context exists (it then shows nothing).
+  const canRead = useOptionalAuth()?.hasPermission('runbooks', 'read') ?? false;
   const navigate = useNavigateOptional();
   const href = pageHash('runbooks');
   const fallback = useRouteLinkClick(href);

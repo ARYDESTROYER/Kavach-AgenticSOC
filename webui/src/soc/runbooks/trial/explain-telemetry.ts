@@ -67,6 +67,18 @@ export function figure(input: {
   };
 }
 
+/** "1 case still open or in review is", "3 cases still open or in review are". */
+function stillOpen(n: number): string {
+  return `${plural(n, 'case')} still open or in review ${n === 1 ? 'is' : 'are'}`;
+}
+
+/** A paired difference in words: whose favour, never a negative number. */
+function favour(difference: number): string {
+  if (difference > 0) return `${difference.toLocaleString()} in the trial's favour`;
+  if (difference < 0) return `${(-difference).toLocaleString()} in the normal investigation's favour`;
+  return 'no difference';
+}
+
 // ---- Progress (Overview) -------------------------------------------------------------- //
 
 export function explainPairedMeter(p: RunbookTrialProgress): Explanation {
@@ -74,7 +86,7 @@ export function explainPairedMeter(p: RunbookTrialProgress): Explanation {
     metric: 'trial_paired_meter',
     title: 'Paired cases',
     value: p.paired,
-    summary: `${p.paired.toLocaleString()} of the target of ${p.target_pairs.toLocaleString()} paired cases.`,
+    summary: `${p.paired.toLocaleString()} of the target of ${plural(p.target_pairs, 'paired case')}.`,
     formula: 'paired records',
     inputs: [
       ['Paired cases', p.paired],
@@ -104,7 +116,7 @@ export function explainClassifiedMeter(p: RunbookTrialProgress): Explanation {
     metric: 'trial_classified_meter',
     title: 'Classified disagreements',
     value: p.classified,
-    summary: `${p.classified.toLocaleString()} of the ${p.classified_needed.toLocaleString()} classified disagreements a reading needs before the target.`,
+    summary: `${p.classified.toLocaleString()} of the ${plural(p.classified_needed, 'classified disagreement')} a reading needs before the target.`,
     formula: 'b + c',
     inputs: [
       ['Classified disagreements', p.classified],
@@ -188,7 +200,7 @@ export function explainSampledLine(recorded: number, paired: number): Explanatio
     metric: 'trial_sampled_line',
     title: 'Sampled cases',
     value: recorded,
-    summary: `${recorded.toLocaleString()} sampled cases: ${paired.toLocaleString()} paired, ${other.toLocaleString()} not in the comparison.`,
+    summary: `${plural(recorded, 'sampled case')}: ${paired.toLocaleString()} paired, ${other.toLocaleString()} not in the comparison.`,
     formula: 'recorded minus paired',
     inputs: [
       ['Recorded', recorded],
@@ -206,7 +218,7 @@ export function explainPairedDifference(d: RunbookTrialPairedDifference): Explan
     metric: 'trial_paired_difference',
     title: 'Paired difference',
     value: d.difference,
-    summary: `Of ${d.classified.toLocaleString()} classified disagreements, the trial was right on ${d.c.toLocaleString()} and the normal investigation on ${d.b.toLocaleString()}: ${d.difference.toLocaleString()} in the trial's favour.`,
+    summary: `Of ${plural(d.classified, 'classified disagreement')}, the trial was right on ${d.c.toLocaleString()} and the normal investigation on ${d.b.toLocaleString()}: ${favour(d.difference)}.`,
     formula: 'c minus b',
     inputs: [
       ['Trial right (c)', d.c],
@@ -246,14 +258,14 @@ export function explainVerdictDecision(key: string, n: number, hidden: number): 
     metric: `trial_${key}`,
     title: 'Verdict against decision',
     value: n,
-    summary: `${n.toLocaleString()} cases: verdicts ${sameVerdict ? 'the same' : 'different'}, decisions ${sameDecision ? 'the same' : 'different'}.`,
+    summary: `${plural(n, 'case')}: verdicts ${sameVerdict ? 'the same' : 'different'}, decisions ${sameDecision ? 'the same' : 'different'}.`,
     formula: 'count over paired cases that can be shown',
     inputs: [
       ['Cases', n],
       ['Hidden while open or in review', hidden],
     ],
     caveats: [
-      `${hidden.toLocaleString()} still open or in review are not counted. A close also depends on confidence and risk against the auto-close policy.`,
+      `${stillOpen(hidden)} not counted. A close also depends on confidence and risk against the auto-close policy.`,
     ],
   });
 }
@@ -267,8 +279,8 @@ export function explainMatrixCell(
 ): Explanation {
   const summary =
     kind === 'action'
-      ? `${n.toLocaleString()} cases: the normal investigation would ${normalWords}, the trial would ${trialWords}.`
-      : `${n.toLocaleString()} cases: the normal investigation's verdict was ${normalWords}, the trial's ${trialWords}.`;
+      ? `${plural(n, 'case')}: the normal investigation would ${normalWords}, the trial would ${trialWords}.`
+      : `${plural(n, 'case')}: the normal investigation's verdict was ${normalWords}, the trial's ${trialWords}.`;
   return figure({
     metric: `trial_${kind}_matrix_cell`,
     title: kind === 'action' ? 'Agreement on the action' : 'Agreement on the verdict',
@@ -279,7 +291,7 @@ export function explainMatrixCell(
       ['Cases', n],
       ['Hidden while open or in review', hidden],
     ],
-    caveats: [`${hidden.toLocaleString()} cases still open or in review are not shown.`],
+    caveats: [`${stillOpen(hidden)} not shown.`],
   });
 }
 
@@ -335,7 +347,7 @@ export function explainPercentile(
   const missing = arm === 'normal' ? d.missing_normal : d.missing_trial;
   const need = which === 50 ? 3 : 10;
   const caveats = [
-    ...(hidden ? [`${hidden.toLocaleString()} cases still open or in review are not counted.`] : []),
+    ...(hidden ? [`${stillOpen(hidden)} not counted.`] : []),
     ...(missing ? [`Not recorded on ${plural(missing, 'older case')}.`] : []),
     ...(value == null ? [`A p${which} needs at least ${need.toLocaleString()} cases.`] : []),
   ];
@@ -373,7 +385,7 @@ export function explainBin(
     formula: 'count per bin, lower bound inclusive',
     inputs: [['Cases in this bin', n]],
     caveats: [
-      ...(hidden ? [`${hidden.toLocaleString()} cases still open or in review are not counted.`] : []),
+      ...(hidden ? [`${stillOpen(hidden)} not counted.`] : []),
       ...(missing ? [`Not recorded on ${plural(missing, 'older case')}.`] : []),
     ],
   });
@@ -639,7 +651,7 @@ export function explainSkip(reason: string, n: number): Explanation {
     metric: `trial_skip_${reason}`,
     title: reasonLabel(reason),
     value: n,
-    summary: `${n.toLocaleString()} matched cases were not sampled: ${reasonLabel(reason).toLowerCase()}.`,
+    summary: `${plural(n, 'matched case')} ${n === 1 ? 'was' : 'were'} not sampled: ${reasonLabel(reason).toLowerCase()}.`,
     formula: 'counters.skipped',
     inputs: [['Cases', n]],
     caveats: ['Each case is counted once.'],

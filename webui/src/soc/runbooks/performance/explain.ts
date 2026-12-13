@@ -8,6 +8,7 @@ import type { Explanation, ExplanationStep } from '@/lib/explain/types';
 import type { RunbookPerformanceGuided, RunbookPerformancePhaseRow, RunbookPerformanceStepRow, RunbookPerformanceVersionRow, RunbookTrialShare } from '@/lib/types-runbooks';
 
 import { PHASE_LABEL } from '../shared/labels';
+import { plural } from '../trial/text';
 
 const PARTIAL = 'Some figures are lower bounds: the read reached its limit.';
 
@@ -47,6 +48,16 @@ export function minutes(value: number | null | undefined): string {
   return (Math.round(value * 10) / 10).toLocaleString('en-GB', { maximumFractionDigits: 1 });
 }
 
+/** "12.5 minutes", or what is missing when there is no figure yet. */
+function minutesText(value: number | null | undefined, none = 'not enough runs yet'): string {
+  return value == null || !Number.isFinite(value) ? none : `${minutes(value)} minutes`;
+}
+
+/** A display value: "12.5 min", or "Not enough runs". */
+function minutesDisplay(value: number | null | undefined, none = 'Not enough runs'): string {
+  return value == null || !Number.isFinite(value) ? none : `${minutes(value)} min`;
+}
+
 const caveat = (partial: boolean, extra: string[] = []) => [...extra, ...(partial ? [PARTIAL] : [])];
 
 /** The library's Completed column. */
@@ -55,7 +66,7 @@ export function explainLibraryCompleted(n: number, title: string, window: string
     metric: 'runbook_completed',
     title: 'Completed',
     value: n,
-    summary: `${n.toLocaleString()} runs of ${title} completed in ${window.toLowerCase()}.`,
+    summary: `${plural(n, 'run')} of ${title} completed in ${window.toLowerCase()}.`,
     formula: 'runs completed in the window',
     inputs: [['Completed runs', n, 'Run ledger']],
     caveats: caveat(partial),
@@ -70,7 +81,7 @@ export function explainMedianToComplete(version: number | null, median: number |
     title: 'Median time to complete',
     value: median,
     display: median == null ? 'Not enough runs' : `${minutes(median)} min`,
-    summary: `Median time to complete ${which}: ${minutes(median)} minutes over ${completed.toLocaleString()} completed runs.${p90 != null ? ` Nine in ten within ${minutes(p90)}.` : ''}`,
+    summary: `Median time to complete ${which}: ${minutesText(median)} over ${plural(completed, 'completed run')}.${p90 != null ? ` Nine in ten within ${minutesText(p90)}.` : ''}`,
     formula: 'linear percentile of started to completed; p90 from 10 runs',
     inputs: [
       ['Completed runs', completed, 'Run ledger'],
@@ -81,6 +92,8 @@ export function explainMedianToComplete(version: number | null, median: number |
 }
 
 const RUN_WORDS = { started: 'started', completed: 'completed', abandoned: 'were abandoned', active: 'are still active' } as const;
+/** The same words for one run. */
+const RUN_WORD_ONE: Readonly<Record<keyof typeof RUN_WORDS, string>> = { started: 'started', completed: 'completed', abandoned: 'was abandoned', active: 'is still active' };
 
 export function explainRunCount(row: RunbookPerformanceVersionRow, key: keyof typeof RUN_WORDS, window: string, partial: boolean): Explanation {
   const n = row[key];
@@ -89,7 +102,7 @@ export function explainRunCount(row: RunbookPerformanceVersionRow, key: keyof ty
     metric: `runbook_runs_${key}`,
     title: key.charAt(0).toUpperCase() + key.slice(1),
     value: n,
-    summary: `${n.toLocaleString()} runs of ${which} ${RUN_WORDS[key]} in ${window.toLowerCase()}.`,
+    summary: `${plural(n, 'run')} of ${which} ${n === 1 ? RUN_WORD_ONE[key] : RUN_WORDS[key]} in ${window.toLowerCase()}.`,
     formula: 'runs started in the window',
     inputs: [[`Runs ${RUN_WORDS[key]}`, n, 'Run ledger']],
     caveats: caveat(partial, ['Runs started before the window are not counted.']),
@@ -103,7 +116,7 @@ export function explainAttached(key: keyof typeof ATTACH_WORDS, n: number, parti
     metric: `runbook_attached_${key}`,
     title: 'How runs were attached',
     value: n,
-    summary: `${n.toLocaleString()} runs were attached by ${ATTACH_WORDS[key]}.`,
+    summary: `${plural(n, 'run')} ${n === 1 ? 'was' : 'were'} attached by ${ATTACH_WORDS[key]}.`,
     formula: 'counts',
     inputs: [['Runs', n, 'Run ledger']],
     caveats: caveat(partial),
@@ -115,8 +128,8 @@ export function explainPhase(row: RunbookPerformancePhaseRow, partial: boolean):
     metric: 'runbook_phase_median',
     title: PHASE_LABEL[row.phase] ?? row.phase,
     value: row.median_minutes,
-    display: `${minutes(row.median_minutes)} min`,
-    summary: `Phase ${PHASE_LABEL[row.phase] ?? row.phase}: median ${minutes(row.median_minutes)} minutes over ${row.runs.toLocaleString()} completed runs.`,
+    display: minutesDisplay(row.median_minutes),
+    summary: `Phase ${PHASE_LABEL[row.phase] ?? row.phase}: median ${minutesText(row.median_minutes)} over ${plural(row.runs, 'completed run')}.`,
     formula: "median of each completed run's phase sum",
     inputs: [['Completed runs', row.runs, 'Run ledger']],
     caveats: caveat(partial, ['Not applicable steps take no time.']),
@@ -128,8 +141,8 @@ export function explainStep(row: RunbookPerformanceStepRow, partial: boolean): E
     metric: 'runbook_step_median',
     title: row.title || row.step_id,
     value: row.median_minutes,
-    display: `${minutes(row.median_minutes)} min`,
-    summary: `${row.title || row.step_id}: median ${minutes(row.median_minutes)} minutes over ${row.done.toLocaleString()} runs; not applicable ${row.skipped.toLocaleString()} times.`,
+    display: minutesDisplay(row.median_minutes),
+    summary: `${row.title || row.step_id}: median ${minutesText(row.median_minutes)} over ${plural(row.done, 'run')}; not applicable ${plural(row.skipped, 'time')}.`,
     formula: 'median of step durations',
     inputs: [
       ['Runs with a duration', row.done, 'Run ledger'],
@@ -147,7 +160,7 @@ export function explainGuided(g: RunbookPerformanceGuided, window: string, parti
     metric: 'runbook_guided_cases',
     title: 'Cases it guided',
     value: g.cases,
-    summary: `${g.cases.toLocaleString()} cases created in ${window.toLowerCase()} were guided by this runbook: ${fp.toLocaleString()} false positive, ${tp.toLocaleString()} threat, ${nh.toLocaleString()} for a person.`,
+    summary: `${plural(g.cases, 'case')} created in ${window.toLowerCase()} ${g.cases === 1 ? 'was' : 'were'} guided by this runbook: ${fp.toLocaleString()} false positive, ${tp.toLocaleString()} threat, ${nh.toLocaleString()} for a person.`,
     formula: 'cases with this runbook_id',
     inputs: [
       ['False positive', fp, 'Cases'],
@@ -165,7 +178,7 @@ export function explainGuidedOutcome(g: RunbookPerformanceGuided, key: keyof typ
     metric: `runbook_guided_${key}`,
     title: key === 'auto_closed' ? 'Auto-closed' : key === 'escalated' ? 'Escalated' : 'Left for a person',
     value: g[key],
-    summary: `${g[key].toLocaleString()} of ${g.cases.toLocaleString()} guided cases were ${GUIDED_WORDS[key]}.`,
+    summary: `${g[key].toLocaleString()} of ${plural(g.cases, 'guided case')} ${g[key] === 1 ? 'was' : 'were'} ${GUIDED_WORDS[key]}.`,
     formula: 'counts',
     inputs: [['Guided cases', g.cases, 'Cases']],
     caveats: caveat(partial),
@@ -192,7 +205,7 @@ export function explainAutoClosedThreats(g: RunbookPerformanceGuided, partial: b
     metric: 'runbook_auto_closed_threats',
     title: 'Auto-closed, then a threat',
     value: g.auto_closed_threats,
-    summary: `${g.auto_closed_threats.toLocaleString()} cases the AI agent closed were later confirmed a threat.`,
+    summary: `${plural(g.auto_closed_threats, 'case')} the AI agent closed ${g.auto_closed_threats === 1 ? 'was' : 'were'} later confirmed a threat.`,
     formula: 'count',
     inputs: [['Cases', g.auto_closed_threats, 'Cases']],
     caveats: caveat(partial, ['A classification can arrive later, so this can rise.']),
@@ -220,8 +233,11 @@ export function explainMttr(value: number | null, n: number, partial: boolean): 
     metric: 'runbook_guided_mttr',
     title: 'Median time to resolve',
     value,
-    display: `${minutes(value)} min`,
-    summary: `People resolved half the guided cases they handled within ${minutes(value)} minutes (${n.toLocaleString()} cases).`,
+    display: minutesDisplay(value, 'Not enough cases'),
+    summary:
+      value == null
+        ? `No median time to resolve yet: people handled ${plural(n, 'guided case')}.`
+        : `People resolved half the guided cases they handled within ${minutesText(value)} (${plural(n, 'case')}).`,
     formula: 'median of lifecycle intervals',
     inputs: [['Cases people handled', n, 'Cases']],
     caveats: caveat(partial, ['Only cases people handled.']),
@@ -233,8 +249,8 @@ export function explainCohorts(a: number | null, n1: number, b: number | null, n
     metric: 'runbook_cohorts',
     title: 'With and without a completed run',
     value: a,
-    display: `${minutes(a)} and ${minutes(b)} min`,
-    summary: `With a completed run: ${minutes(a)} minutes over ${n1.toLocaleString()} cases; without: ${minutes(b)} minutes over ${n2.toLocaleString()}.`,
+    display: `${minutesDisplay(a, 'Not enough cases')} and ${minutesDisplay(b, 'Not enough cases')}`,
+    summary: `With a completed run: ${minutesText(a, 'not enough cases')} over ${plural(n1, 'case')}; without: ${minutesText(b, 'not enough cases')} over ${plural(n2, 'case')}.`,
     formula: 'cohort medians',
     inputs: [
       ['With a completed run', n1, 'Cases'],

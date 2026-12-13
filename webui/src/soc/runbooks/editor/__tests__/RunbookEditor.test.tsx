@@ -110,6 +110,7 @@ import { HistorySheet } from '../HistorySheet';
 import { DETAILS_ID } from '../Outline';
 import { RunbookEditor } from '../RunbookEditor';
 import { makeBuiltinDetail, makeDefinition, makeDetail, makeSummary, makeVersion } from './fixtures';
+import { sample } from '../../trial/__tests__/samples';
 
 const DEFAULT_GRANTS = ['runbooks:read', 'runbooks:manage', 'runbooks:publish', 'cases:read', 'sources:read'];
 
@@ -1850,5 +1851,273 @@ describe('runbook trials', () => {
     );
     expect(within(dialog).getByLabelText('Why publish now')).toBeTruthy();
     expect(dialog.querySelector('[data-publish-reason-help]')?.textContent).toMatch(/cannot read the trial's figures/);
+  });
+});
+
+// --------------------------------------------------------------------------- //
+// Round 19 TRIAL (SPEC §5.1, §5.4, §5.5): the trial control a publisher always sees, Move
+// back to trial, its History lines and the in-memory navigation requests.
+// --------------------------------------------------------------------------- //
+describe('Round 19: Trial a change and Move back to trial', () => {
+  const returnPreview = (over: Record<string, unknown> = {}) => ({
+    version: 3, considered: 77, matched: 20, days: 30, per_day: 0.7, at_least: false,
+    eligibility: { eligible: true, reason: null, message: '' },
+    settings: { target_pairs: 100, min_days: 14, max_days: 90, sample_rate: null, max_cases_per_day: 20, lookup_dry_run: true, disagreement_review: true },
+    max_shadow_runs_per_day: 100, daily_spend_usd: 1, budget_headroom: 0.8, headroom_daily: true, headroom_monthly: false,
+    active_trials: 1, max_active_trials: 5, trials_enabled: true, scoped: false,
+    estimated_paired_per_day: 0.7, estimated_days: 143, median_case_cost_usd: null, estimated_cost_usd: null,
+    live_version: 2, open_runs_on_live: 2,
+    meanwhile_options: [
+      { meanwhile: 'previous', available: true, version: 1, published_at: '2026-11-03T03:19:05Z', published_by: 'meera', over_guidance_budget: false, invalid: false, same_as_live: false, builtin_matches_again: null, builtin_title: '', message: 'It becomes live again.' },
+      { meanwhile: 'none', available: true, version: null, published_at: null, published_by: null, over_guidance_budget: false, invalid: false, same_as_live: false, builtin_matches_again: null, builtin_title: '', message: 'Another runbook, the fallback, or no runbook applies, as for any case this runbook does not match.' },
+    ],
+    ...over,
+  });
+  const published = () => {
+    const { detail } = publishedOnly();
+    return { ...detail, return_to_trial: { eligible: true, reason: null, message: '' } };
+  };
+
+  it('offers Trial a change on a published runbook, with its three ways and their reasons', async () => {
+    mocks.getRunbookDetail.mockResolvedValue({ ...published(), return_to_trial: { eligible: false, reason: 'trial_running', message: 'A trial is already running on this runbook. Stop it first.' } });
+    renderEditor();
+    const chooser = await screen.findByRole('button', { name: 'Trial a change' });
+    expect(screen.queryByRole('button', { name: 'Start trial' })).toBeNull();
+    fireEvent.pointerDown(chooser, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(chooser, { key: 'Enter' });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Trial an edit')).toBeTruthy();
+    const move = menu.querySelector('[data-trial-choice="move-back"]') as HTMLElement;
+    expect(move.getAttribute('aria-disabled')).toBe('true');
+    expect(move.textContent).toContain('A trial is already running on this runbook. Stop it first.');
+    expect((menu.querySelector('[data-trial-choice="earlier"]') as HTMLElement).getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('says why a built-in cannot start a trial, with Duplicate to customise beside it', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(makeBuiltinDetail());
+    renderEditor({ runbookId: 'brute-force-password-spray' });
+    const start = await screen.findByRole('button', { name: 'Start trial' });
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.querySelector('[data-trial-reason="builtin"]') as HTMLElement;
+    expect(reason.textContent).toContain('Built-in runbooks cannot be trialled directly.');
+    expect(start.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(screen.queryByRole('radio', { name: 'Trial' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Performance' })).toBeTruthy();
+  });
+
+  it('holds Start trial back while edits are unsaved, and says so', async () => {
+    mocks.getRunbookDetail.mockResolvedValue({ ...makeDetail(), trial_eligibility: { eligible: true, reason: null, message: '' } });
+    renderEditor();
+    await screen.findByRole('button', { name: 'Start trial' });
+    fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
+    fireEvent.change(screen.getByLabelText(/^Summary/), { target: { value: 'Different summary' } });
+    const start = screen.getByRole('button', { name: 'Start trial' });
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    expect(document.querySelector('[data-trial-reason="unsaved"]')?.textContent).toContain('Save or discard your changes to start a trial.');
+  });
+
+  it('lists the Trial view for every operator runbook, empty until a trial ran', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(published());
+    renderEditor();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Trial' }));
+    expect(await screen.findByText('This runbook has not been in a trial.')).toBeTruthy();
+    expect(document.querySelector('[data-trial-empty-action] [data-trial-chooser]')).toBeTruthy();
+    // Applies when collapses to one line in the Trial view.
+    expect(document.querySelector('[data-applies-collapsed]')?.textContent).toMatch(/Applies when: \d+ condition/);
+  });
+
+  it('moves the live version back to trial with the revision, the hash, the choice and the reason', async () => {
+    const detail = published();
+    mocks.getRunbookDetail.mockResolvedValue(detail);
+    mocks.getRunbookTrialPreview.mockResolvedValue(returnPreview());
+    mocks.returnRunbookToTrial.mockResolvedValue({
+      ...detail,
+      live: makeVersion(1, 'published'),
+      in_review: makeVersion(3, 'in_review'),
+      summary: makeSummary({ state: 'published', live_version: 1, draft_version: null, in_review_version: 3 }),
+      trial: { trial_id: 'trial-9', version: 3, phase: 'collecting', started_at: '2026-12-13T00:00:00Z', started_by: 'admin', paired: 0, reading: 'not_enough_evidence' },
+      return_to_trial: null,
+      revision: 8,
+    });
+    renderEditor({ nav: { action: 'return-to-trial' } });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Move v2 back to trial')).toBeTruthy();
+    await waitFor(() => expect(dialog.querySelector('[data-meanwhile-option="previous"]')).toBeTruthy());
+    expect(mocks.getRunbookTrialPreview).toHaveBeenCalledWith('my-runbook', { mode: 'return', meanwhile: 'previous' }, expect.anything());
+    expect(within(dialog).getByText('2 open cases stay on v2.')).toBeTruthy();
+    // A reason is required.
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Move back to trial' }));
+    });
+    expect(within(dialog).getByText('Give a reason for moving this version back to trial.')).toBeTruthy();
+    expect(mocks.returnRunbookToTrial).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Why are you moving this version back to trial?'), { target: { value: 'Lockout checks miss service accounts' } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Move back to trial' }));
+    });
+    await waitFor(() =>
+      expect(mocks.returnRunbookToTrial).toHaveBeenCalledWith('my-runbook', {
+        expected_revision: 7,
+        version: 2,
+        content_hash: 'hash-v2',
+        meanwhile: 'previous',
+        reason: 'Lockout checks miss service accounts',
+        target_pairs: 100,
+        min_days: 14,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('radio', { name: 'Trial' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('shows a reverted answer in the dialog and reads the runbook again', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(published());
+    mocks.getRunbookTrialPreview.mockResolvedValue(returnPreview());
+    const message = 'The trial could not start, so nothing changed: version 2 is still live. Try again.';
+    mocks.returnRunbookToTrial.mockRejectedValue(
+      new ApiError(503, message, { detail: { code: 'runbook_trial_not_started', message, reverted: true, trial: 'not_started', cause: 'trial_store', trial_ended: false } }),
+    );
+    renderEditor({ nav: { action: 'return-to-trial' } });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelector('[data-meanwhile-option="none"]')).toBeTruthy());
+    fireEvent.change(within(dialog).getByLabelText('Why are you moving this version back to trial?'), { target: { value: 'Testing' } });
+    const reads = mocks.getRunbookDetail.mock.calls.length;
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Move back to trial' }));
+    });
+    expect(await within(dialog).findByText(message)).toBeTruthy();
+    expect(dialog.querySelector('[data-move-back-error="runbook_trial_not_started"]')).toBeTruthy();
+    await waitFor(() => expect(mocks.getRunbookDetail.mock.calls.length).toBeGreaterThan(reads));
+  });
+
+  it('in Demo mode opens the dialog with the preview and holds the submit back', async () => {
+    mocks.demo = true;
+    mocks.getRunbookDetail.mockResolvedValue(published());
+    mocks.getRunbookTrialPreview.mockResolvedValue(returnPreview());
+    renderEditor({ nav: { action: 'return-to-trial' } });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelector('[data-trial-preview]')).toBeTruthy());
+    const submit = within(dialog).getByRole('button', { name: 'Move back to trial' });
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleDescription('Demo mode: Runbooks can be read, not changed.');
+    fireEvent.change(within(dialog).getByLabelText('Why are you moving this version back to trial?'), { target: { value: 'x' } });
+    fireEvent.click(submit);
+    expect(mocks.returnRunbookToTrial).not.toHaveBeenCalled();
+  });
+
+  it('applies a navigation request once, then asks the page to drop it', async () => {
+    const trial = { trial_id: 'trial-1', version: 2, phase: 'collecting', started_at: '2026-11-14T10:00:00Z', started_by: 'asha', paired: 41, reading: 'not_enough_evidence' };
+    mocks.getRunbookDetail.mockResolvedValue({ ...makeDetail({ draft: null, in_review: makeVersion(2, 'in_review') }), trial });
+    const onNavApplied = vi.fn();
+    const { rerender } = renderEditor({ nav: { action: 'stop-trial' }, onNavApplied });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Stop the trial of v2')).toBeTruthy();
+    expect(onNavApplied).toHaveBeenCalledTimes(1);
+    // A running trial opens on the Trial view by default.
+    expect(onNavApplied).toHaveBeenCalledWith('trial');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    rerender(
+      <TooltipProvider>
+        <RunbookEditor runbookId="my-runbook" library={[]} onOpenRunbook={vi.fn()} onBackToLibrary={vi.fn()} nav={{ view: 'trial' }} onNavApplied={onNavApplied} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onNavApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it('an action that cannot run lands on the line that says why', async () => {
+    mocks.getRunbookDetail.mockResolvedValue({ ...makeDetail(), trial_eligibility: { eligible: false, reason: 'after_verdict', message: 'It applies after the verdict.' } });
+    renderEditor({ nav: { action: 'start-trial' } });
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-trial-reason')).toBe('after_verdict'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Round 19: History and the strip after Move back to trial', () => {
+  it('names the withdrawn, reinstated and copied versions, and never "none yet" once withdrawn', async () => {
+    const detail = makeDetail({
+      live: null,
+      draft: null,
+      in_review: makeVersion(3, 'in_review'),
+      summary: makeSummary({ state: 'trial', live_version: null, draft_version: null, in_review_version: 3 }),
+      versions: [
+        { version: 3, state: 'in_review', published_by: null, published_at: null, copied_from: 2 },
+        { version: 2, state: 'superseded', published_by: 'priya', published_at: '2026-11-21T10:00:00Z', withdrawn_by: 'asha', withdrawn_at: '2026-12-03T10:00:00Z', withdrawn_reason: 'Lockout checks miss service accounts' },
+        { version: 1, state: 'superseded', published_by: 'priya', published_at: '2026-10-21T10:00:00Z' },
+      ],
+    });
+    render(
+      <TooltipProvider>
+        <HistorySheet open onOpenChange={vi.fn()} detail={detail} username="admin" canRestore={false} onRestore={vi.fn()} />
+      </TooltipProvider>,
+    );
+    await screen.findByRole('dialog');
+    await act(async () => {});
+    expect(document.querySelector('[data-version="2"] [data-version-withdrawn]')?.textContent).toContain('Moved back to trial 3 Dec 2026 by asha:');
+    expect(screen.getByText('Lockout checks miss service accounts')).toBeTruthy();
+    expect(document.querySelector('[data-version="3"] [data-version-copied]')?.textContent).toBe("Copy of v2's text");
+    const { withdrawnLine } = await import('../GovernanceStrip');
+    expect(withdrawnLine(detail)).toBe('none, v2 moved back to trial on 3 Dec 2026');
+  });
+
+  it('notes on the live version that a restore of its own text cannot start a trial', async () => {
+    const { detail } = publishedOnly();
+    render(
+      <TooltipProvider>
+        <HistorySheet open onOpenChange={vi.fn()} detail={{ ...detail, draft: null, in_review: null }} canRestore onRestore={vi.fn()} />
+      </TooltipProvider>,
+    );
+    await screen.findByRole('dialog');
+    await act(async () => {});
+    expect(document.querySelector('[data-version="2"] [data-restore-same-as-live]')?.textContent).toMatch(/Edit the draft before starting its trial\.$/);
+    expect(document.querySelector('[data-version="1"] [data-restore-same-as-live]')).toBeNull();
+  });
+});
+
+describe('Round 19: the Trial view sub-views', () => {
+  const trial = { trial_id: 'trial-f9a956432b7d', version: 2, phase: 'collecting', started_at: '2026-11-25T03:19:05Z', started_by: 'asha', paired: 31, reading: 'not_enough_evidence' };
+  const running = () => ({ ...makeDetail({ draft: null, in_review: makeVersion(2, 'in_review') }), trial });
+
+  beforeEach(() => {
+    const view = sample<Record<string, unknown>>('trial-scanner-triage-tuned.json');
+    mocks.getRunbookTrial.mockResolvedValue({ ...view, runbook_id: 'my-runbook' });
+    mocks.getRunbookTrialTelemetry.mockResolvedValue(sample('trial-telemetry-scanner-triage-tuned.json'));
+  });
+
+  it('opens on the Trial view while a trial runs, under a sticky band with the six sections', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(running());
+    renderEditor();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trial' })).toHaveAttribute('aria-checked', 'true'));
+    expect(document.querySelector('[data-view-band="sticky"]')).toBeTruthy();
+    const sections = await screen.findByRole('radiogroup', { name: 'Trial section' });
+    expect(within(sections).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Overview', 'Outcomes', 'Breakdowns', 'Over time', 'Sample and spend', 'Cases']);
+    fireEvent.click(within(sections).getByRole('radio', { name: 'Outcomes' }));
+    expect(await screen.findByRole('heading', { name: 'Accuracy' })).toBeTruthy();
+    expect(mocks.getRunbookTrialTelemetry).toHaveBeenCalledWith('my-runbook', 'trial-f9a956432b7d', expect.anything());
+  });
+
+  it('opens a requested section once', async () => {
+    mocks.getRunbookDetail.mockResolvedValue(running());
+    renderEditor({ nav: { view: 'trial', trialTab: 'sample' } });
+    expect(await screen.findByRole('heading', { name: 'From matched cases to classified disagreements' })).toBeTruthy();
+  });
+
+  it('chooses the section from a select on a phone', async () => {
+    mocks.phone = true;
+    mocks.getRunbookDetail.mockResolvedValue(running());
+    renderEditor();
+    const select = await screen.findByRole('combobox', { name: 'Section' });
+    expect(select.textContent).toBe('Overview');
+    expect(screen.queryByRole('radiogroup', { name: 'Trial section' })).toBeNull();
+  });
+
+  it('opens on the editing view without permission to read cases', async () => {
+    mocks.grants = new Set(DEFAULT_GRANTS.filter((g) => g !== 'cases:read'));
+    mocks.getRunbookDetail.mockResolvedValue(running());
+    renderEditor();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.getByRole('radio', { name: 'Trial' })).toHaveAttribute('aria-checked', 'false');
+    expect(mocks.getRunbookTrialTelemetry).not.toHaveBeenCalled();
   });
 });
