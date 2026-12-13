@@ -47,7 +47,9 @@ Honesty
 * ``open_now`` (the window-exempt stock) is its own aggregate over the active statuses
   (a COUNT push-down where the backend can), so it never widens the windowed scan. A spec
   with ``open_now_excludes_event_activity`` (Round 19, chat) leaves open Event activity
-  out of it, as Open now and the Case Manager Active scope do; such a spec is folded.
+  out of it, as Open now and the Case Manager Active scope do. The bundled push-downs
+  apply the same predicate (they declare ``aggregate_open_now_excludes_event_activity``);
+  a repository that does not declare it is folded for such a spec.
 * Cancel (``cancel.set()``) is honoured between pages and raises
   :class:`AggregationCancelled`; the scan cursor is always released.
 * A refused request (an unknown field, metric, filter value or unit, too many buckets)
@@ -273,8 +275,9 @@ class CaseAggregateSpec:
     # Round 19 (the integration review leftovers): ``open_now`` leaves open Event
     # activity out (the ``event_activity`` filter's ``exclude``, applied to the open stock
     # and to a bucket's open part only, never to the window's own count), as the
-    # Overview's Open now and the Case Manager Active scope count it. The push-downs do
-    # not know it, so a spec that sets it with ``open_now`` is folded.
+    # Overview's Open now and the Case Manager Active scope count it. The bundled
+    # push-downs apply it (``aggregate_open_now_excludes_event_activity`` on the store); a
+    # repository that does not declare it is folded for a spec that sets it with ``open_now``.
     open_now_excludes_event_activity: bool = False
 
 
@@ -1612,8 +1615,14 @@ async def aggregate_cases(
     if cancel is not None and cancel.is_set():
         raise AggregationCancelled("the aggregation was cancelled")
     pushdown = getattr(store, "aggregate", None)
-    if "open_now" in spec.metrics and getattr(spec, "open_now_excludes_event_activity", False):
-        pushdown = None  # the push-downs count the open stock without this reading: fold
+    if (
+        "open_now" in spec.metrics
+        and getattr(spec, "open_now_excludes_event_activity", False)
+        and not getattr(store, "aggregate_open_now_excludes_event_activity", False)
+    ):
+        # A push-down that does not declare this reading would count open Event activity
+        # in the open stock: fold. The bundled Elasticsearch and SQL stores declare it.
+        pushdown = None
     if callable(pushdown):
         try:
             pushed = await pushdown(spec)
@@ -1669,7 +1678,9 @@ async def _open_stock(
     filters = {k: v for k, v in (spec.filters or {}).items() if k not in ("status", "status_group")}
     filters["status"] = statuses
     if getattr(spec, "open_now_excludes_event_activity", False):
-        filters.setdefault("event_activity", "exclude")
+        if norm.get("event_activity") == ["only"]:
+            return None  # only open Event activity selected, and Open now leaves it out: 0
+        filters["event_activity"] = "exclude"
     from .time_windows import resolve_window
 
     stock_spec = CaseAggregateSpec(

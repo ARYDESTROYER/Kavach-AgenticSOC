@@ -150,6 +150,9 @@ class CaseStore(CaseRepository):
     #: own isolated bus, and the replay stack turns publishing off entirely.
     case_event_bus: Any = None
     publishes_case_events: bool = True
+    #: Round 19: :meth:`aggregate` applies :data:`EVENT_ACTIVITY_CLAUSE` to the open stock
+    #: when a spec sets ``open_now_excludes_event_activity`` (see ``CaseRepository``).
+    aggregate_open_now_excludes_event_activity: bool = True
 
     def __init__(self, es: BaseESClient) -> None:
         self._es = es
@@ -695,11 +698,14 @@ class CaseStore(CaseRepository):
         ``verdict``, ``decision_by``, ``source_surface``, ``rule_ids`` and
         ``entity.value``, bucketed by a ``date_histogram`` over the ``created_at`` date
         (``calendar_interval`` + ``time_zone``), for the metrics ``count`` and
-        ``open_now``. Everything else — derived bands, analyst-confirmed outcomes,
-        lifecycle percentiles, fields the bootstrap never mapped (``assignee``,
-        ``disposition``, ``source_id``) and case-insensitive filters — returns ``None``
-        and the engine folds. The bootstrap never remaps an existing index, so a field
-        is never assumed aggregatable.
+        ``open_now``, and the ``event_activity`` filter (:data:`EVENT_ACTIVITY_CLAUSE`). A
+        spec with ``open_now_excludes_event_activity`` leaves open Event activity out of
+        the open stock and of a bucket's open part by the same clause. Everything else
+        (derived bands, analyst-confirmed outcomes, lifecycle percentiles, fields the
+        bootstrap never mapped such as ``assignee``, ``disposition`` and ``source_id``,
+        and case-insensitive filters) returns ``None`` and the engine folds. The
+        bootstrap never remaps an existing index, so a field is never assumed
+        aggregatable.
 
         Consistency: every search (composite pages, total, missing-date count, edges,
         open stock) runs inside ONE state point-in-time, so the result is
@@ -852,7 +858,7 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
         filters = normalise_case_filters(spec.filters or {})
     except ValueError:
         return None  # the fold raises the visible error
-    if any(key not in _ES_FILTER_FIELDS for key in filters):
+    if any(key not in _ES_FILTER_FIELDS and key != "event_activity" for key in filters):
         return None
 
     clauses: list[dict[str, Any]] = []
@@ -860,6 +866,11 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
         if key == "status_group":
             statuses = sorted({s for v in values for s in CASE_STATUS_GROUPS.get(v, ())})
             clauses.append({"terms": {"status": statuses}})
+        elif key == "event_activity":
+            # Round 19: the case list's ``activity`` predicate (one value, validated).
+            only, excluded = _activity_filters(values[0])
+            clauses.extend(only)
+            clauses.extend({"bool": {"must_not": [clause]}} for clause in excluded)
         else:
             clauses.append({"terms": {_ES_FILTER_FIELDS[key]: list(values)}})
     window = spec.window
@@ -867,12 +878,14 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
 
     group_by = tuple(spec.group_by)
     want_open = "open_now" in metrics
+    # Round 19: Open now as the Case Manager Active scope counts it (open Event activity out).
+    open_excludes_activity = want_open and bool(getattr(spec, "open_now_excludes_event_activity", False))
     unit = spec.bucket
     sources: list[dict[str, Any]] = [
         {f"g{i}": {"terms": {"field": _ES_GROUP_FIELDS[name], "missing_bucket": True}}}
         for i, name in enumerate(group_by)
     ]
-    if want_open:
+    if want_open and not open_excludes_activity:
         sources.append({"st": {"terms": {"field": "status", "missing_bucket": True}}})
     if unit:
         sources.append({"cr": {"date_histogram": {
@@ -891,6 +904,18 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
             return "active" if text in active else "terminal" if text in terminal else None
         return text
 
+    def bucket_of(key: dict[str, Any]) -> Any:
+        if not unit:
+            return None
+        created = key.get("cr")
+        if created is None:
+            return MISSING_BUCKET
+        return datetime.fromtimestamp(float(created) / 1000.0, tz=timezone.utc)
+
+    # The open part: active now, and (Round 19) not open Event activity when the spec asks.
+    open_filter = clauses + [{"terms": {"status": sorted(active)}}]
+    open_must_not = [EVENT_ACTIVITY_CLAUSE] if open_excludes_activity else []
+
     pit_id = str(await es.open_state_pit(CASES_READ_PATTERN, "2m") or "")
     if not pit_id:
         return None
@@ -902,16 +927,20 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
                 key = bucket.get("key") or {}
                 count = int(bucket.get("doc_count", 0) or 0)
                 gkey = tuple(value(name, key.get(f"g{i}")) for i, name in enumerate(group_by))
-                if unit:
-                    created = key.get("cr")
-                    bkey: Any = (
-                        MISSING_BUCKET if created is None
-                        else datetime.fromtimestamp(float(created) / 1000.0, tz=timezone.utc)
-                    )
-                else:
-                    bkey = None
-                opened = count if want_open and str(key.get("st")) in active else 0
-                state.acc(gkey, bkey).add_counts(count, opened)
+                opened = (
+                    count if want_open and not open_excludes_activity and str(key.get("st")) in active
+                    else 0
+                )
+                state.acc(gkey, bucket_of(key)).add_counts(count, opened)
+        if open_excludes_activity and unit:
+            # A bucket's open part: the window's cases that are open now and not open
+            # Event activity, the fold's ``_facts`` reading, counted per group and period.
+            part_query = {"bool": {"filter": open_filter + window_clauses(window),
+                                   "must_not": open_must_not}}
+            for bucket in await _es_composite(snap, part_query, sources):
+                key = bucket.get("key") or {}
+                gkey = tuple(value(name, key.get(f"g{i}")) for i, name in enumerate(group_by))
+                state.acc(gkey, bucket_of(key)).add_counts(0, int(bucket.get("doc_count", 0) or 0))
         state.total = await _es_count(snap, query)
         state.totals.add_counts(state.total, 0)
         # Matching cases with no readable creation date: inside an all-time total,
@@ -923,7 +952,9 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
         state.earliest = await _es_edge_created(snap, query, "asc")
         state.latest = await _es_edge_created(snap, query, "desc")
         if want_open:
-            open_query = {"bool": {"filter": clauses + [{"terms": {"status": sorted(active)}}]}}
+            open_query: dict[str, Any] = {"bool": {"filter": open_filter}}
+            if open_must_not:
+                open_query["bool"]["must_not"] = open_must_not
             state.open_total = await _es_count(snap, open_query)
             if not unit and group_by:
                 group_sources = [

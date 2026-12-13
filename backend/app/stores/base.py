@@ -548,6 +548,12 @@ class CaseRepository(ABC):
         return None
 
     # -- Round 12 exact aggregates (engine/case_aggregate.py) ----------------- #
+    #: Round 19: whether :meth:`aggregate` leaves open Event activity out of the open stock
+    #: when a spec sets ``open_now_excludes_event_activity`` (and of a bucket's open part).
+    #: A repository that does not declare it is folded for such a spec, never trusted to
+    #: count the open stock without that reading.
+    aggregate_open_now_excludes_event_activity: bool = False
+
     async def aggregate(self, spec: Any) -> Any | None:
         """Optional native push-down for :func:`app.engine.case_aggregate.aggregate_cases`.
 
