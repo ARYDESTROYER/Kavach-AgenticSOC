@@ -165,7 +165,7 @@ export function QueryBar({
   React.useEffect(() => setBlocked(false), [value]);
 
   const current = parse && parse.q === value ? parse : null;
-  const issues = current?.issues ?? (runIssues && lastRanQ !== value ? runIssues : runIssues) ?? [];
+  const issues = current?.issues ?? runIssues ?? [];
   const errors = issues.filter((i) => (i.severity ?? 'error') === 'error');
   const notes = issues.filter((i) => i.severity === 'warning');
 

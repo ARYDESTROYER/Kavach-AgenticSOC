@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   logsCatalog: vi.fn(),
   parseLogQuery: vi.fn(),
   logsValues: vi.fn(),
+  getLogEvent: vi.fn(),
   demo: { active: false },
   mobile: { current: false },
   wide: { current: true },
@@ -33,6 +34,10 @@ vi.mock('@/lib/api-logs', async (importOriginal) => ({
   logsCatalog: h.logsCatalog,
   parseLogQuery: h.parseLogQuery,
   logsValues: h.logsValues,
+}));
+vi.mock('@/lib/api-log-event', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-log-event')>()),
+  getLogEvent: h.getLogEvent,
 }));
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -120,6 +125,16 @@ beforeEach(() => {
   h.logsCatalog.mockReset().mockResolvedValue({ fields: [{ path: 'event.outcome', family: 'keyword' }], virtual: [], common: ['event.outcome'] });
   h.parseLogQuery.mockReset().mockImplementation(async (q: string) => ({ q, ok: true, issues: [], conjuncts: [], top_or: false }));
   h.logsValues.mockReset().mockResolvedValue({ values: [] });
+  h.getLogEvent.mockReset().mockImplementation(async (ref: { source_id: string; id: string; index?: string }) => ({
+    source_id: ref.source_id,
+    id: ref.id,
+    index: ref.index ?? null,
+    available: true,
+    reason: null,
+    ts: '2026-12-13T02:58:04Z',
+    row: { message: 'read from the source' },
+    raw: { message: 'read from the source' },
+  }));
   h.demo.active = false;
   h.mobile.current = false;
   h.wide.current = true;
@@ -312,6 +327,19 @@ describe('LogsExplorer: Demo, composition, columns', () => {
     expect(await screen.findByTestId('log-event-sheet')).toBeInTheDocument();
     // The sheet reads the event; the explorer's own row gives it a hint at once.
     expect(windowWords('now-24h', 'now', 'utc')).toBe('the last 24 hours');
+  });
+
+  it('returns focus to the row whose event is open when the sheet closes, after Next', async () => {
+    const user = userEvent.setup();
+    show();
+    const buttons = await screen.findAllByRole('button', { name: /^Open event at / });
+    await user.click(buttons[0]);
+    const sheet = await screen.findByTestId('log-event-sheet');
+    await user.click(within(sheet).getByRole('button', { name: 'Next event' }));
+    await waitFor(() => expect(screen.getAllByTestId('event-row')[1]).toHaveAttribute('data-open'));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('log-event-sheet')).toBeNull());
+    expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /^Open event at / })[1]);
   });
 
   it('shows Matched as with an entity term, and the copied view for the visit', () => {

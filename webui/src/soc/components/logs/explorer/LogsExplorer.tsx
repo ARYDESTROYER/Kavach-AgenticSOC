@@ -382,6 +382,20 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       /* the sheet still opens */
     }
   };
+  // The row whose event was open last: focus returns to it when the sheet closes, even after
+  // Prev and Next moved far from the row that opened it (the table keeps it drawn).
+  const lastOpenIndex = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (open) lastOpenIndex.current = open.index ?? null;
+  }, [open]);
+  const returnFocusToRow = (event: Event) => {
+    const index = lastOpenIndex.current;
+    const button =
+      index === null ? null : document.querySelector<HTMLElement>(`[data-testid="logs-table"] [data-event-open="${index}"]`);
+    if (!button) return;
+    event.preventDefault();
+    button.focus();
+  };
   const closeSheet = (isOpen: boolean) => {
     if (isOpen) return;
     setOpen(null);
@@ -914,6 +928,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
           onNext={open?.index !== null && open?.index !== undefined && open.index + 1 < rows.length ? () => step(1) : undefined}
           onOpenEvent={(ref, hint) => setOpen({ ref, hint, index: null })}
           linkOpts={open ? explorerOpts(applied, { ev: eventKey(open.ref) }) : undefined}
+          onCloseAutoFocus={returnFocusToRow}
         />
         <SideSheet kind="task" open={fieldsSheet} onOpenChange={setFieldsSheet}>
           <SideSheetContent className="overflow-y-auto p-5" aria-describedby={undefined}>

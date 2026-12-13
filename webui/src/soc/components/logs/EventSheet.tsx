@@ -101,6 +101,11 @@ export interface EventSheetProps extends Omit<EventSheetBodyProps, 'eventRef' | 
   /** The event to show, or null when the sheet is closed. */
   eventRef: LogEventRef | null;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Return focus yourself (prevent the default). Logs focuses the row whose event is open,
+   * which Prev and Next may have moved far from the opener in a windowed table.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 type Loaded =
@@ -569,7 +574,7 @@ function FieldRow({
 }
 
 /** The event in an inspector beside the list (modal below 1280px). Focus returns to the opener. */
-export function EventSheet({ eventRef, onOpenChange, ...body }: EventSheetProps) {
+export function EventSheet({ eventRef, onOpenChange, onCloseAutoFocus, ...body }: EventSheetProps) {
   const open = eventRef !== null;
   // Keep the last event while the sheet animates closed.
   const [shown, setShown] = React.useState<LogEventRef | null>(eventRef);
@@ -579,7 +584,12 @@ export function EventSheet({ eventRef, onOpenChange, ...body }: EventSheetProps)
   }, [eventRef]);
   return (
     <SideSheet kind="inspector" open={open} onOpenChange={onOpenChange}>
-      <SideSheetContent width={wide ? 'wide' : 'record'} className="gap-0 overflow-y-auto p-0" data-testid="log-event-sheet">
+      <SideSheetContent
+        width={wide ? 'wide' : 'record'}
+        className="gap-0 overflow-y-auto p-0"
+        data-testid="log-event-sheet"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {shown ? <EventSheetBody eventRef={shown} {...body} onWideChange={setWide} /> : null}
       </SideSheetContent>
     </SideSheet>
