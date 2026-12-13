@@ -64,6 +64,7 @@ from ..models import (
     RunbookIssue,
     RunbookLibrary,
     RunbookMetrics,
+    RunbookPerformance,
     RunbookPublishBody,
     RunbookRejectBody,
     RunbookRevisionBody,
@@ -535,6 +536,8 @@ async def _detail(state: AppState, viewer: _Viewer, runbook_id: str,
             # E3: whether the working version can start a trial, and why not, so the
             # Console explains a refusal before the click.
             out.trial_eligibility = trials.eligibility_for(state, record, runbook_id)
+            # Round 19: whether the live version can be moved back to trial, and why not.
+            out.return_to_trial = trials.return_eligibility_for(state, record)
     if item is not None and viewer.can_publish:
         out.trial_eligibility = trials.eligibility_for(state, None, runbook_id)
     # Round 17: the limit in force, so every reader's meter and flag use it.
@@ -851,6 +854,68 @@ async def runbook_metrics(
     except (RunbookStoreError, RunbookNotFound) as exc:
         await _raise(state, viewer, "", exc)
         raise AssertionError("unreachable")  # pragma: no cover
+
+
+@router.get("/runbooks/{runbook_id}/performance", response_model=RunbookPerformance)
+async def runbook_performance(
+    runbook_id: str,
+    request: Request,
+    window: str = Query(catalog.METRICS_DEFAULT_WINDOW, max_length=_METRICS_WINDOW_MAX_CHARS),
+    state: AppState = Depends(get_state),
+    _read=Depends(require_permission("runbooks", "read")),
+    _cases=Depends(require_permission("cases", "read")),
+) -> RunbookPerformance:
+    """Round 19 (D8): one runbook's Performance: its runs started in the window (in all
+    and by version), how they were attached, the phase and step medians, the cases it
+    guided that were created in the window and the with and without cohorts (a
+    comparison, not a cause). Served for built-ins and for an operator runbook with a
+    version that was ever published (a runbook moved back to trial keeps its record);
+    ``404`` otherwise. ``409 runbook_scope_unsupported`` under row-level data scope."""
+    from types import SimpleNamespace
+
+    from ..agents.chat_tools.common import operator_tz
+    from ..engine import runbook_performance
+    from ..engine.time_windows import resolve_window
+    from . import routes_runbook_trials as trials
+
+    if _object_scoped(state, request):
+        raise HTTPException(status_code=409, detail={
+            "code": "runbook_scope_unsupported",
+            "message": "Runbook figures are hidden while row-level data scope is on.",
+        })
+    prefs = state.execution_prefs
+    try:
+        resolved = resolve_window(window, tz=operator_tz(SimpleNamespace(prefs=prefs)), now=now_utc(),
+                                  default=catalog.METRICS_DEFAULT_WINDOW)
+    except ValueError:
+        raise HTTPException(status_code=400, detail={
+            "code": "runbook_window_invalid",
+            "message": ("window is not a time window this endpoint understands; use all, a relative "
+                        "window such as now-30d, a calendar period such as this_month, or a range "
+                        "such as 2026-10-01..2026-10-26"),
+        }) from None
+    viewer, record = await trials._viewer_and_record(state, request, runbook_id)  # noqa: SLF001
+    item = builtin_runbook(runbook_id)
+    if item is not None:
+        definitions = {int(item.version): item.definition}
+    else:
+        doc = record.runbook if record is not None else None
+        published = [v for v in (doc.versions if doc is not None else []) if v.published_at]
+        if not published:
+            raise _http(catalog.not_found(runbook_id))
+        definitions = {int(v.version): v.definition for v in published}
+    try:
+        return await runbook_performance.performance(
+            runbook_id=runbook_id, definitions=definitions, runs_store=state.runbook_runs,
+            cases_store=state.cases, window=resolved,
+        )
+    except (RunbookStoreError, RunbookNotFound) as exc:
+        await _raise(state, viewer, runbook_id, exc)
+        raise AssertionError("unreachable")  # pragma: no cover
+    except Exception as exc:  # noqa: BLE001 - an outage is reported, never guessed
+        logger.warning("runbook performance not read for %s: %s", runbook_id[:80], exc)
+        raise _http(CatalogError(503, "runbook_store_unavailable",
+                                 "The runbook library could not be read or saved right now. Try again.")) from exc
 
 
 @router.post("/runbooks/validate", response_model=RunbookValidation,
@@ -1209,6 +1274,14 @@ async def discard_runbook_draft(
         raise _http(err) from err
     changes = catalog.state_changes(record.runbook, remaining)
     summary = f"Discarded the draft of version {removed.version:,}."
+    # Round 19: discarding a Move back to trial copy with no version live retires the
+    # withdrawn version, so the runbook stays listed and can be restored.
+    retired_version = catalog.discard_retired_version(record.runbook, remaining)
+    retired_input: dict[str, Any] = {}
+    if retired_version is not None:
+        summary += (f" The withdrawn version v{retired_version} is now retired, so the runbook can be "
+                    "restored.")
+        retired_input = {"retired_version": retired_version}
 
     if remaining is None:
         await _audited(
@@ -1230,7 +1303,7 @@ async def discard_runbook_draft(
         state, request, viewer, runbook_id=runbook_id, label=removed.definition.title,
         action="runbook.draft_discarded", expected_revision=record.revision, changes=changes,
         write=lambda: state.runbook_library.update(runbook_id, change, expected_revision=record.revision),
-        result_summary=summary, tool_input={"version": removed.version, "removed": False},
+        result_summary=summary, tool_input={"version": removed.version, "removed": False, **retired_input},
     )
     return RunbookDiscardResult(id=runbook_id, removed=False,
                                 detail=await _detail(state, viewer, runbook_id, updated))
@@ -1375,7 +1448,9 @@ async def publish_runbook(
         },
         reproject=True,
         after=(
-            (lambda: trials.end_trial(state, runbook_id, trial, reason="published", actor=actor, note=override))
+            # Round 19: the ended trial keeps its final reading (the evidence read above).
+            (lambda: trials.end_trial(state, runbook_id, trial, reason="published", actor=actor, note=override,
+                                      evidence=evidence))
             if trial is not None else None
         ),
     )

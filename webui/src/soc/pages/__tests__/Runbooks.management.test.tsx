@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-runbooks', () => ({
   listRunbookLibrary: mocks.listRunbookLibrary,
+  // Round 19: the Trials panel reads its own list (never settles here unless a test says so).
+  getRunbookTrials: () => new Promise(() => undefined),
   getRunbookMetrics: mocks.getRunbookMetrics,
   importRunbook: mocks.importRunbook,
   exportRunbookMarkdown: mocks.exportRunbookMarkdown,
@@ -260,7 +262,8 @@ describe('Runbooks library', () => {
     expect(await screen.findByRole('button', { name: 'New runbook' })).toBeInTheDocument();
     mocks.demo = true;
     const again = renderPage();
-    await within(again.container).findByText('Runbooks cannot be edited in Demo Mode. The cases show Demo runs.');
+    // Round 19: the one Demo line (UIF DemoNotice).
+    await within(again.container).findByText('Runbooks can be read, not changed. The cases show Demo runs.');
     expect(within(again.container).queryByRole('button', { name: 'New runbook' })).toBeNull();
   });
 

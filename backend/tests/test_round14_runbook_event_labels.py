@@ -59,6 +59,12 @@ AUDIT_FIRST = {
     # Round 17 runbook trials: a publisher's start and stop (the trial routes).
     "runbook.trial_started", "runbook.trial_stopped",
 }
+#: Round 19: audit-first writes whose failure row names its own action (the
+#: ``failure`` argument of ``audited_write``): Move back to trial and its compensation.
+AUDIT_FIRST_EXPLICIT = {
+    "runbook.returned_to_trial": "runbook.return_to_trial_failed",
+    "runbook.return_to_trial_reverted": "runbook.return_to_trial_revert_failed",
+}
 #: Rows appended on their own: a consequence of a write that already has its row
 #: (``record_strict``, a failure is only logged), an export (a read), a best-effort
 #: reindex row that records its own outcome, a skip, or the agent's selection.
@@ -103,8 +109,16 @@ def test_every_runbook_action_a_writer_records_has_an_exact_entry() -> None:
 def test_every_writer_action_is_declared_audit_first_or_appended_only() -> None:
     """A new runbook action must say whether it can have a failure row."""
     assert AUDIT_FIRST.isdisjoint(APPENDED_ONLY)
-    undeclared = sorted(_writer_actions() - AUDIT_FIRST - APPENDED_ONLY)
+    explicit = set(AUDIT_FIRST_EXPLICIT) | set(AUDIT_FIRST_EXPLICIT.values())
+    undeclared = sorted(_writer_actions() - AUDIT_FIRST - APPENDED_ONLY - explicit)
     assert undeclared == []
+
+
+@pytest.mark.parametrize(("action", "failure"), sorted(AUDIT_FIRST_EXPLICIT.items()))
+def test_an_explicit_failure_row_reads_in_its_action_category(action: str, failure: str) -> None:
+    success, failed = _entry(action), _entry(failure)
+    assert failed.category == success.category == CATEGORY_OF_RESOURCE[action.partition(".")[0]]
+    assert failed.label != success.label
 
 
 @pytest.mark.parametrize("action", sorted(AUDIT_FIRST))

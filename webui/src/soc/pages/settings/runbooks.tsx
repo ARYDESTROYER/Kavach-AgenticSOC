@@ -429,6 +429,9 @@ export function RunbooksSection({ prefs, update }: SecProps) {
             disabled={off || !cfg.investigator_guidance}
             onCheckedChange={(v) => setTrial({ enabled: v })}
           />
+          <h4 className="px-4 pb-1 pt-3 text-sm font-semibold text-foreground xl:px-5" data-settings-subheading="">
+            Each trial
+          </h4>
           <SettingRow
             variant="select"
             label="Sample"
@@ -448,57 +451,6 @@ export function RunbooksSection({ prefs, update }: SecProps) {
               max={500}
               disabled={trialsOff}
               onChange={(v) => setTrial({ max_cases_per_trial_per_day: Math.round(v) })}
-            />
-          </SettingRow>
-          <SettingRow variant="field">
-            <NumPref
-              label="Separate investigations per day"
-              help="The most all trials run in a day together, from 1 to 2,000. Applies to running trials at once."
-              unit="runs"
-              value={trial.max_shadow_runs_per_day}
-              min={1}
-              max={2_000}
-              step={10}
-              disabled={trialsOff}
-              onChange={(v) => setTrial({ max_shadow_runs_per_day: Math.round(v) })}
-            />
-          </SettingRow>
-          <SettingRow variant="field">
-            <NumPref
-              label="Daily trial spend cap"
-              help="The most all trials may spend in a UTC day, inside the daily AI budget, from $0.01 to $1,000. Applies to running trials at once."
-              unit="USD"
-              value={trial.daily_spend_usd}
-              min={0.01}
-              max={1_000}
-              step={0.5}
-              disabled={trialsOff}
-              onChange={(v) => setTrial({ daily_spend_usd: v })}
-            />
-          </SettingRow>
-          <SettingRow variant="field">
-            <NumPref
-              label="Stop trials at this share of the daily budget"
-              help="No separate investigation starts once the day's AI spend reaches this share of the daily budget, so live investigations keep the rest. From 10% to 90%. Applies to running trials at once."
-              unit="%"
-              value={Math.round(trial.budget_headroom * 100)}
-              min={10}
-              max={90}
-              step={5}
-              disabled={trialsOff}
-              onChange={(v) => setTrial({ budget_headroom: Math.round(v) / 100 })}
-            />
-          </SettingRow>
-          <SettingRow variant="field">
-            <NumPref
-              label="Trials running at once"
-              help="From 1 to 20. Checked when a trial starts; running trials are never stopped by it."
-              unit="trials"
-              value={trial.max_active_trials}
-              min={1}
-              max={20}
-              disabled={trialsOff}
-              onChange={(v) => setTrial({ max_active_trials: Math.round(v) })}
             />
           </SettingRow>
           <SettingRow variant="field">
@@ -554,6 +506,60 @@ export function RunbooksSection({ prefs, update }: SecProps) {
             disabled={trialsOff}
             onCheckedChange={(v) => setTrial({ disagreement_review: v })}
           />
+          <h4 className="px-4 pb-1 pt-3 text-sm font-semibold text-foreground xl:px-5" data-settings-subheading="">
+            All trials
+          </h4>
+          <SettingRow variant="field">
+            <NumPref
+              label="Separate investigations per day"
+              help="The most all trials run in a day together, from 1 to 2,000. Applies to running trials at once."
+              unit="runs"
+              value={trial.max_shadow_runs_per_day}
+              min={1}
+              max={2_000}
+              step={10}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ max_shadow_runs_per_day: Math.round(v) })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Daily trial spend cap (UTC day)"
+              help="The most all trials may spend in a UTC day, inside the daily AI budget, from $0.01 to $1,000. Applies to running trials at once."
+              unit="USD"
+              value={trial.daily_spend_usd}
+              min={0.01}
+              max={1_000}
+              step={0.5}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ daily_spend_usd: v })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Stop trials at this share of the daily budget"
+              help="No separate investigation starts once the day's AI spend reaches this share of the daily budget, so live investigations keep the rest. From 10% to 90%. Applies to running trials at once."
+              unit="%"
+              value={Math.round(trial.budget_headroom * 100)}
+              min={10}
+              max={90}
+              step={5}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ budget_headroom: Math.round(v) / 100 })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label="Trials running at once"
+              help="From 1 to 20. Checked when a trial starts; running trials are never stopped by it."
+              unit="trials"
+              value={trial.max_active_trials}
+              min={1}
+              max={20}
+              disabled={trialsOff}
+              onChange={(v) => setTrial({ max_active_trials: Math.round(v) })}
+            />
+          </SettingRow>
           <SettingRow variant="field">
             <NumPref
               label="Reviews per day"

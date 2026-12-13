@@ -1,0 +1,352 @@
+{
+  "runbook_id": "scanner-triage-tuned",
+  "trial": {
+    "trial_id": "trial-f9a956432b7d",
+    "version": 1,
+    "content_hash": "e9cf0ccab2ba12d36fd8384250d42d601ae4deeb3df5b964c00fa7df9c21f34f",
+    "phase": "collecting",
+    "started_at": "2026-11-25T03:19:05.217000Z",
+    "started_by": "asha.iyer",
+    "ended_at": null,
+    "ended_by": null,
+    "end_reason": null,
+    "end_note": null,
+    "settings": {
+      "target_pairs": 100,
+      "min_days": 14,
+      "max_days": 90,
+      "sample_rate": null,
+      "max_cases_per_day": 60,
+      "lookup_dry_run": true,
+      "disagreement_review": true
+    },
+    "counters": {
+      "population": 49,
+      "sampled": 36,
+      "recorded": 32,
+      "identical": 4,
+      "excluded": {
+        "timeout": 1
+      },
+      "skipped": {
+        "above_rate": 12,
+        "cap_trial": 1
+      },
+      "cap_days": 1,
+      "spend_usd": 0.0,
+      "lookup_steps": {
+        "hosts-ports": {
+          "empty": 0,
+          "error": 0,
+          "not_applicable": 0,
+          "ok": 1,
+          "partial": 0
+        },
+        "previous-scans": {
+          "empty": 1,
+          "error": 0,
+          "not_applicable": 0,
+          "ok": 0,
+          "partial": 0
+        }
+      },
+      "models": {
+        "demo-model": {
+          "calls": 127,
+          "tokens": 247200,
+          "cost_usd": 0.0
+        }
+      },
+      "roles": {
+        "investigator": {
+          "calls": 95,
+          "tokens": 208800,
+          "cost_usd": 0.0
+        },
+        "router": {
+          "calls": 32,
+          "tokens": 38400,
+          "cost_usd": 0.0
+        }
+      }
+    },
+    "reading_at": "2026-12-13T03:19:05.217000Z",
+    "origin": "start",
+    "returned_from_version": null,
+    "meanwhile": null,
+    "restored_version": null,
+    "published_from_trial": null
+  },
+  "reading": {
+    "reading": "not_enough_evidence",
+    "reasons": [
+      {
+        "code": "waiting_for_classification",
+        "have": 1.0,
+        "need": 0.0
+      },
+      {
+        "code": "classified_disagreements",
+        "have": 1.0,
+        "need": 10.0
+      }
+    ],
+    "paired": 31,
+    "target_pairs": 100,
+    "days_running": 18,
+    "min_days": 14,
+    "alpha": 0.01,
+    "interim": true
+  },
+  "normal": {
+    "arm": "normal",
+    "would_close": {
+      "count": 30,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.9677,
+      "interval": [
+        0.8381,
+        0.9943
+      ]
+    },
+    "would_escalate": {
+      "count": 0,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.0,
+      "interval": [
+        0.0,
+        0.1103
+      ]
+    },
+    "left_for_person": {
+      "count": 1,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.0323,
+      "interval": [
+        0.0057,
+        0.1619
+      ]
+    },
+    "agreed_with_people": {
+      "count": 27,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "made_no_call": 0,
+    "missed_threats": 0,
+    "right_calls": {
+      "count": 27,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "median_cost_usd": 0.0,
+    "median_seconds": 65.0
+  },
+  "with_trial": {
+    "arm": "trial",
+    "would_close": {
+      "count": 29,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.9355,
+      "interval": [
+        0.7928,
+        0.9821
+      ]
+    },
+    "would_escalate": {
+      "count": 1,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.0323,
+      "interval": [
+        0.0057,
+        0.1619
+      ]
+    },
+    "left_for_person": {
+      "count": 1,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.0323,
+      "interval": [
+        0.0057,
+        0.1619
+      ]
+    },
+    "agreed_with_people": {
+      "count": 26,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "made_no_call": 0,
+    "missed_threats": 0,
+    "right_calls": {
+      "count": 26,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "median_cost_usd": 0.0,
+    "median_seconds": 55.2
+  },
+  "disagreements": {
+    "paired": 31,
+    "same_verdict": 29,
+    "discordant": 3,
+    "classified": 1,
+    "trial_right": 0,
+    "normal_right": 1,
+    "waiting": 1,
+    "unlabelled": 1,
+    "reviews_requested": 1,
+    "trial_only_missed": [],
+    "work_off_people": 1,
+    "work_off_people_false_positive": 0,
+    "work_off_people_threat": 0
+  },
+  "test": {
+    "b": 1,
+    "c": 0,
+    "p_exact": 1.0,
+    "chi2_corrected": 0.0,
+    "alpha": 0.01,
+    "interim": true,
+    "significant": false
+  },
+  "people": {
+    "cases": 1,
+    "classified": 0,
+    "false_positive": 0,
+    "threat": 0,
+    "resolved": 0,
+    "median_resolve_seconds": null,
+    "trial_matched": {
+      "count": 0,
+      "of": 0,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "normal_matched": {
+      "count": 0,
+      "of": 0,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "note": "comparison, not cause"
+  },
+  "incumbents": [
+    {
+      "kind": "other_runbook",
+      "runbook_id": "scanning-reconnaissance",
+      "version": 1,
+      "paired": 31,
+      "discordant": 2,
+      "trial_right": 0,
+      "normal_right": 1,
+      "waiting": 0,
+      "blinded": 1
+    }
+  ],
+  "per_rule": [
+    {
+      "rule": "demo_noisy_scanner",
+      "paired": 25,
+      "discordant": 1,
+      "trial_right": 0,
+      "normal_right": 1,
+      "blinded": 0
+    },
+    {
+      "rule": "LP-ES-RISK-0099",
+      "paired": 3,
+      "discordant": 0,
+      "trial_right": 0,
+      "normal_right": 0,
+      "blinded": 1
+    },
+    {
+      "rule": "LP QRadar: low-confidence scanner offense",
+      "paired": 2,
+      "discordant": 0,
+      "trial_right": 0,
+      "normal_right": 0,
+      "blinded": 0
+    },
+    {
+      "rule": "100190",
+      "paired": 1,
+      "discordant": 1,
+      "trial_right": 0,
+      "normal_right": 0,
+      "blinded": 0
+    }
+  ],
+  "lookups": {
+    "records": 1,
+    "ok": 1,
+    "empty": 1,
+    "partial": 0,
+    "error": 0,
+    "not_applicable": 0
+  },
+  "separate": {
+    "identical_by_construction": 4,
+    "not_consulted": 0,
+    "pending": 0,
+    "excluded": {
+      "timeout": 1
+    }
+  },
+  "previous": [],
+  "cost_withheld": false,
+  "spend_usd": 0.0,
+  "progress": {
+    "paired": 31,
+    "target_pairs": 100,
+    "days_running": 18,
+    "min_days": 14,
+    "max_days": 90,
+    "classified": 1,
+    "classified_needed": 10,
+    "discordant": 3,
+    "disagreement_rate": {
+      "count": 3,
+      "of": 31,
+      "minimum": 30,
+      "rate": 0.0968,
+      "interval": [
+        0.0335,
+        0.249
+      ]
+    },
+    "paired_last_7_days": 12,
+    "window_days": 7,
+    "per_day": 1.7143,
+    "remaining_pairs": 69,
+    "projected_target_day": "2027-01-23",
+    "projection": "on_track",
+    "sampling_stopped_reason": null,
+    "projected_paired_at_end": null,
+    "min_days_day": "2026-12-09",
+    "sampling_ends_day": "2027-02-23",
+    "smallest_one_sided": 8,
+    "needed_c_for_ahead": 11,
+    "needed_b_for_behind": 8,
+    "alpha": 0.01,
+    "interim": true
+  },
+  "generated_at": "2026-12-13T03:19:13.237860+00:00"
+}

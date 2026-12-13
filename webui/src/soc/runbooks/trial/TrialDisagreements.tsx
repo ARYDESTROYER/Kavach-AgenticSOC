@@ -10,6 +10,8 @@
  * how long they took, and how often each AI path's verdict matched their call. People are
  * the reference both AI paths are scored against, so this is a comparison, not a cause.
  */
+import type * as React from 'react';
+
 import { Panel } from '@/design-system';
 import type { RunbookTrialView } from '@/lib/types-runbooks';
 
@@ -17,7 +19,7 @@ import { explainTrialDisagreement, explainTrialPeople, explainTrialShare, explai
 import { TrialFact, TrialFigure } from './parts';
 import { PEOPLE_LIMIT, PEOPLE_NOTE, disagreementSentence, plural, secondsText, shareText, testText } from './text';
 
-export function TrialDisagreements({ view }: { view: RunbookTrialView }) {
+export function TrialDisagreements({ view, extra = null }: { view: RunbookTrialView; /** Round 19: one more line at the end (the verdict and decision check). */ extra?: React.ReactNode }) {
   const d = view.disagreements;
   const test = view.test;
   if (!d || !test) return null;
@@ -58,6 +60,7 @@ export function TrialDisagreements({ view }: { view: RunbookTrialView }) {
             {workLine}
           </p>
         ) : null}
+        {extra}
       </div>
     </Panel>
   );

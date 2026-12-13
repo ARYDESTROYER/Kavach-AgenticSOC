@@ -17,10 +17,15 @@ import type {
   RunbookTrialReading,
   RunbookTrialReadingReason,
   RunbookTrialReadingView,
+  RunbookTrialRecordView,
   RunbookTrialShare,
   RunbookTrialSummary,
 } from '@/lib/types-runbooks';
 import type { StatusTone } from '@/design-system';
+import { percentOf, trimmed } from '@/lib/explain/rounding';
+
+import { formatCalendarDay, formatDay } from '../shared/dates';
+import { ENTITY_TYPE_LABEL } from '../shared/labels';
 
 /** What a trial is, word for word on the Trial view and in the Start trial dialog. */
 export const TRIAL_STATEMENT =
@@ -100,6 +105,17 @@ export const EXCLUSION_LABEL: Readonly<Record<RunbookTrialExclusion, string>> = 
   demo_paused: 'Demo Mode paused real trials while it waited or ran',
 };
 
+/** How the separate investigation of one case ended (its stored status), in words. */
+export const SHADOW_STATUS_LABEL: Readonly<Record<string, string>> = {
+  pending: 'Still running',
+  ok: 'Finished',
+  identical: 'The same by construction',
+  failed: 'Failed',
+  timeout: 'Timed out',
+  budget: 'Stopped by the AI budget',
+  kill_switch: 'Stopped by the kill switch',
+};
+
 export const INCUMBENT_LABEL: Readonly<Record<RunbookTrialIncumbentKind, string>> = {
   none: 'No runbook',
   earlier_version: 'An earlier version of this runbook',
@@ -129,8 +145,8 @@ export function shareText(share: RunbookTrialShare): string {
 
 /** A 0..1 rate with at most one decimal. */
 export function percent(rate: number): string {
-  const value = Math.round(rate * 1000) / 10;
-  return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+  // The Explain kit's one rounding (round half up to one decimal, no trailing zeros).
+  return percentOf(rate, 1);
 }
 
 /** Seconds as "55s", "1m 5s", "2h 3m"; null is "Not recorded". */
@@ -146,12 +162,6 @@ export function secondsText(seconds: number | null | undefined): string {
   return restMinutes ? `${hours}h ${restMinutes}m` : `${hours}h`;
 }
 
-/** A cost in US dollars: four decimals below $1, two from $1. */
-export function usd(value: number | null | undefined): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Not recorded';
-  const decimals = Math.abs(value) >= 1 ? 2 : 4;
-  return `$${value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-}
 
 /** One reason behind the reading, as a sentence. */
 export function reasonSentence(reason: RunbookTrialReadingReason): string {
@@ -256,4 +266,203 @@ export function trialHistoryLines(
     lines.push(earlier.join(' · '));
   }
   return lines;
+}
+
+// --------------------------------------------------------------------------- //
+// Round 19 (TRIAL SPEC §5): the always-present affordance, Move back to trial, the
+// telemetry sub-views and the library's Trials panel. Plain sentence case, British spelling.
+// --------------------------------------------------------------------------- //
+
+/** Why a built-in cannot start a trial (the server's `builtin` sentence). */
+export const BUILTIN_TRIAL_TEXT = 'Built-in runbooks cannot be trialled directly. Duplicate it to customise, then trial your copy.';
+export const RETIRED_TRIAL_TEXT = 'This runbook is retired. Restore it, or restore a version as a draft, to run a trial.';
+export const UNSAVED_TRIAL_TEXT = 'Save or discard your changes to start a trial.';
+export const PUBLISHER_TRIAL_TEXT = 'A publisher can start a trial of this version.';
+/** The Demo line on the library, the editor and every trial dialog. */
+export const DEMO_RUNBOOKS_TEXT = 'Runbooks can be read, not changed.';
+export const NO_TRIAL_TEXT = 'This runbook has not been in a trial.';
+export const TRIAL_WHAT =
+  "A trial runs a version's guidance in a separate investigation beside the normal one, on a sample of new cases, and compares what Agentic SOC would do with each. It never changes a case.";
+export const NO_CASES_TRIAL_TEXT = "You need permission to read cases to see this trial's figures.";
+export const SPEND_HIDDEN_TEXT = 'Spend is hidden: it needs permission to view costs.';
+/** Under every breakdown: hidden cases count in Paired and Hidden, never in an answer column. */
+export const ANSWERS_RULE_TEXT = 'Answers count only cases that are classified, or closed with no review pending.';
+export const DAY_HIDDEN_TEXT = 'Disagreements on open cases are not shown by day.';
+export const RATE_FROM_TEXT = 'Rates and their intervals appear from 30 cases.';
+export const SAVE_THEN_TRIAL_TEXT = 'Save your change as a draft, then start its trial.';
+
+/** "Trial an edit" in Demo mode, where nothing can be saved (shown in the Demo notice). */
+export const DEMO_TRIAL_EDIT_TEXT = 'An edit cannot be saved here, so it cannot start a trial.';
+export const RETIRE_NONE_LIVE_TEXT = 'Only a published runbook can be retired.';
+export const NO_EARLIER_VERSION_TEXT = 'There is no earlier version.';
+export const NEEDS_MANAGE_TEXT = 'Needs permission to manage runbooks.';
+export const HIDDEN_RECORD_TEXT = 'Hidden until the case is classified, or closed with no review pending.';
+
+/** The six sub-views of the Trial view (SPEC §5.2), in order. */
+export type TrialTab = 'overview' | 'outcomes' | 'breakdowns' | 'over_time' | 'sample' | 'cases';
+export const TRIAL_TABS: ReadonlyArray<{ value: TrialTab; label: string }> = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'outcomes', label: 'Outcomes' },
+  { value: 'breakdowns', label: 'Breakdowns' },
+  { value: 'over_time', label: 'Over time' },
+  { value: 'sample', label: 'Sample and spend' },
+  { value: 'cases', label: 'Cases' },
+];
+
+/** Why a matched case was not sampled (`counters.skipped`, SPEC §5.6). */
+export const SKIP_LABEL: Readonly<Record<string, string>> = {
+  trials_off: 'Trials were turned off',
+  not_collecting: 'The trial had stopped sampling',
+  max_days: 'The trial reached its last day of sampling',
+  record_bound: 'The trial holds 2,000 cases, its limit',
+  reinvestigation: 'A re-investigation, not a first one',
+  ineligible_live: 'The normal investigation did not reach its verdict normally',
+  already_recorded: 'Already in this trial',
+  another_trial: 'Another trial took the case',
+  above_rate: "Not picked at the day's sample rate",
+  cap_trial: "This trial's daily limit was reached",
+  cap_global: 'The daily limit for all trials was reached',
+  spend_cap: "The trials' daily spend cap was reached",
+  headroom: 'The AI budget headroom was reached',
+  queue_full: 'Too many separate investigations were waiting',
+};
+
+/** Why a disagreement is not classified yet (the funnel's last step). */
+export const UNCLASSIFIED_LABEL: Readonly<Record<string, string>> = {
+  waiting: 'Waiting for a classification',
+  unlabelled: 'Closed without one, so it can no longer be classified',
+};
+
+/** A skip, exclusion or unclassified reason in words; an unknown one stays as it came (plain text). */
+export function reasonLabel(reason: string): string {
+  return SKIP_LABEL[reason] ?? EXCLUSION_LABEL[reason as RunbookTrialExclusion] ?? UNCLASSIFIED_LABEL[reason] ?? reason;
+}
+
+/** The match tier a record was guided at (`3` rule, `2` technique, `1` other, `0` fallback). */
+export const TIER_LABEL: Readonly<Record<string, string>> = {
+  '3': 'Rule match',
+  '2': 'Technique match',
+  '1': 'Other conditions',
+  '0': 'Fallback',
+  not_recorded: 'Not recorded',
+};
+
+/** An ended trial's end in the Trials panel: "Ended 3 Dec 2026: Published". */
+export const END_SHORT_LABEL: Readonly<Record<RunbookTrialEndReason, string>> = {
+  published: 'Published',
+  stopped: 'Stopped',
+  sent_back: 'Sent back',
+  retired: 'Retired',
+  version_changed: 'Version changed',
+};
+
+/** "Version 3 is live meanwhile." or "No version of this runbook is live meanwhile." */
+export function meanwhileSentence(restored: number | null | undefined): string {
+  return restored != null
+    ? `Version ${restored.toLocaleString()} is live meanwhile.`
+    : 'No version of this runbook is live meanwhile.';
+}
+
+/**
+ * The projection under the progress meters (SPEC §5.2), one sentence per projection kind.
+ * `day` formats a `YYYY-MM-DD` operator day; `ended` is the trial's end time when ended.
+ */
+export function projectionSentence(
+  p: {
+    projection: 'ended' | 'sampling_stopped' | 'reached' | 'no_recent_pairs' | 'after_max_days' | 'on_track';
+    sampling_stopped_reason: 'record_bound' | 'max_days' | null;
+    paired: number;
+    target_pairs: number;
+    window_days: number;
+    per_day: number | null;
+    projected_target_day: string | null;
+    sampling_ends_day: string;
+    projected_paired_at_end: number | null;
+  },
+  day: (value: string | null | undefined) => string,
+  endedAt?: string | null,
+): string {
+  const target = p.target_pairs.toLocaleString();
+  switch (p.projection) {
+    case 'ended':
+      return `The trial ended${endedAt ? ` on ${day(endedAt)}` : ''}; nothing more is sampled.`;
+    case 'sampling_stopped':
+      return `Sampling has stopped (${
+        p.sampling_stopped_reason === 'record_bound' ? 'the trial holds 2,000 cases, its limit' : 'it reached its last day of sampling'
+      }) with ${p.paired.toLocaleString()} of the target of ${target} paired cases.`;
+    case 'reached':
+      return `The target of ${target} paired cases is reached.`;
+    case 'no_recent_pairs':
+      // A trial in its first day has a one-day window: "today", never "the last 1 day".
+      if (p.paired === 0) return 'No paired case yet, so no date can be projected.';
+      return `No paired case ${recentWindow(p.window_days)}, so no date can be projected.`;
+    case 'after_max_days':
+      return `At this pace sampling stops on ${day(p.sampling_ends_day)} with about ${(p.projected_paired_at_end ?? p.paired).toLocaleString()} paired cases, before the target.`;
+    case 'on_track':
+    default: {
+      const pace = p.per_day != null ? decimal(p.per_day) : '0';
+      const span = p.window_days === 1 ? "day's" : `${p.window_days.toLocaleString()} days'`;
+      return `At the last ${span} pace (${pace} paired a day), the target is reached about ${day(p.projected_target_day)}.`;
+    }
+  }
+}
+
+/**
+ * A record's operator day as the calendar date it names ("12 Dec 2026", the same in every
+ * viewer's zone); a record sampled before Round 19 has no day and shows its sampled instant.
+ */
+export function recordDayText(record: Pick<RunbookTrialRecordView, 'day' | 'sampled_at'>): string {
+  return record.day ? formatCalendarDay(record.day) : formatDay(record.sampled_at);
+}
+
+/** The projection's recent window in words: "today" for one day, else "in the last 7 days". */
+export function recentWindow(windowDays: number): string {
+  return windowDays <= 1 ? 'today' : `in the last ${plural(windowDays, 'day')}`;
+}
+
+/** A small decimal: whole numbers as they are, else one decimal ("1.7"). */
+export function decimal(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  return trimmed(value, 1);
+}
+
+/** A cost the shared money way (SPEC §5.2): "$0", "< $0.01", else two decimals. */
+export function money(value: number | null | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Not recorded';
+  if (value === 0) return '$0';
+  if (Math.abs(value) < 0.01) return '< $0.01';
+  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** A verdict in words; any other value is "No verdict". */
+export function verdictWord(verdict: string | null | undefined): string {
+  switch ((verdict ?? '').toUpperCase()) {
+    case 'FALSE_POSITIVE':
+      return 'False positive';
+    case 'TRUE_POSITIVE':
+      return 'Threat';
+    case 'NEEDS_HUMAN':
+      return 'Needs a person';
+    default:
+      return 'No verdict';
+  }
+}
+
+/** An offline action in the matrix and the filters ("Close", "Escalate", "Person"). */
+export const ACTION_SHORT: Readonly<Record<RunbookTrialAction, string>> = {
+  close: 'Close',
+  escalate: 'Escalate',
+  person: 'Leave for a person',
+};
+
+/** A record's entity kind in words ("IP address"); an unknown kind stays as it came. */
+export function entityWord(kind: string | null | undefined): string {
+  if (!kind || kind === 'not_recorded') return 'Not recorded';
+  return ENTITY_TYPE_LABEL[kind as keyof typeof ENTITY_TYPE_LABEL] ?? kind;
+}
+
+/** A severity in sentence case ("High"); missing reads "Not recorded". */
+export function severityWord(severity: string | null | undefined): string {
+  if (!severity || severity === 'not_recorded') return 'Not recorded';
+  return severity.charAt(0).toUpperCase() + severity.slice(1);
 }

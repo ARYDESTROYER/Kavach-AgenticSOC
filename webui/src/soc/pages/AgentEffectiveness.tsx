@@ -479,6 +479,8 @@ const PAGE_HELP =
  * types stay out of this page's chunk until it renders).
  */
 const AutoCloseReviewModule = React.lazy(() => import('./effectiveness/AutoCloseReviewModule'));
+/** Round 19 (TRIAL D7): one link row to the runbook trials, no figure; its own lazy chunk. */
+const TrialsLinkRow = React.lazy(() => import('@/soc/runbooks/shared/TrialsLinkRow'));
 
 /** Whether the Agent health reads exist on this client (an older proxy may lack them). */
 function healthAvailable(): boolean {
@@ -539,6 +541,9 @@ function AgentEffectivenessView(_props: AgentEffectivenessPageProps = {}) {
         fallback={<LoadingState label="Loading the auto-close review" layout="panel" shape="panel" />}
       >
         <AutoCloseReviewModule hours={hours} refreshKey={healthRefresh} />
+      </React.Suspense>
+      <React.Suspense fallback={null}>
+        <TrialsLinkRow />
       </React.Suspense>
       <EvidenceReport {...evidence} />
     </PageContainer>

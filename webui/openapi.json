@@ -14679,6 +14679,16 @@
               }
             ]
           },
+          "return_to_trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialEligibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revision": {
             "default": 0,
             "title": "Revision",
@@ -15313,6 +15323,307 @@
         "title": "RunbookMigrationNotice",
         "type": "object"
       },
+      "RunbookPerformance": {
+        "description": "``GET /api/runbooks/{id}/performance`` (Round 19): runs started in the window\n(in all and by version), how they were attached, the phase and step medians, the\nguided cases' outcomes, and the with and without cohorts (a comparison, not a\ncause). ``partial`` marks lower bounds. No cost and no trial arm.",
+        "properties": {
+          "attached_by": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Attached By",
+            "type": "object"
+          },
+          "by_version": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookPerformanceVersionRow"
+            },
+            "title": "By Version",
+            "type": "array"
+          },
+          "cohorts": {
+            "$ref": "#/components/schemas/RunbookMetricsCohorts"
+          },
+          "generated_at": {
+            "default": "",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "guided": {
+            "$ref": "#/components/schemas/RunbookPerformanceGuided"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookPerformancePhaseRow"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "runbook_id": {
+            "title": "Runbook Id",
+            "type": "string"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/RunbookPerformanceVersionRow"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookPerformanceStepRow"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "window_label": {
+            "default": "",
+            "title": "Window Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runbook_id"
+        ],
+        "title": "RunbookPerformance",
+        "type": "object"
+      },
+      "RunbookPerformanceGuided": {
+        "description": "The cases created in the window that this runbook guided, how they ended, and\nhow people classified them.",
+        "properties": {
+          "agreed": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "auto_closed": {
+            "default": 0,
+            "title": "Auto Closed",
+            "type": "integer"
+          },
+          "auto_closed_threats": {
+            "default": 0,
+            "title": "Auto Closed Threats",
+            "type": "integer"
+          },
+          "cases": {
+            "default": 0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "classified": {
+            "default": 0,
+            "title": "Classified",
+            "type": "integer"
+          },
+          "escalated": {
+            "default": 0,
+            "title": "Escalated",
+            "type": "integer"
+          },
+          "left_for_person": {
+            "default": 0,
+            "title": "Left For Person",
+            "type": "integer"
+          },
+          "mttr_cases": {
+            "default": 0,
+            "title": "Mttr Cases",
+            "type": "integer"
+          },
+          "mttr_p50_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mttr P50 Minutes"
+          },
+          "people_false_positive": {
+            "default": 0,
+            "title": "People False Positive",
+            "type": "integer"
+          },
+          "people_threat": {
+            "default": 0,
+            "title": "People Threat",
+            "type": "integer"
+          },
+          "verdicts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Verdicts",
+            "type": "object"
+          }
+        },
+        "title": "RunbookPerformanceGuided",
+        "type": "object"
+      },
+      "RunbookPerformancePhaseRow": {
+        "description": "The median time a completed run spent in one phase.",
+        "properties": {
+          "median_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Minutes"
+          },
+          "phase": {
+            "enum": [
+              "triage",
+              "investigate",
+              "contain",
+              "eradicate",
+              "recover",
+              "close"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase"
+        ],
+        "title": "RunbookPerformancePhaseRow",
+        "type": "object"
+      },
+      "RunbookPerformanceStepRow": {
+        "description": "One step: its median time over completed runs, how many completed runs timed\nit, and how often it was marked not applicable.",
+        "properties": {
+          "done": {
+            "default": 0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "median_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Minutes"
+          },
+          "phase": {
+            "default": "",
+            "title": "Phase",
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id"
+        ],
+        "title": "RunbookPerformanceStepRow",
+        "type": "object"
+      },
+      "RunbookPerformanceVersionRow": {
+        "description": "The runs of one version (``version`` 0: every version) started in the window,\nand the cases it guided that were created in the window.",
+        "properties": {
+          "abandoned": {
+            "default": 0,
+            "title": "Abandoned",
+            "type": "integer"
+          },
+          "active": {
+            "default": 0,
+            "title": "Active",
+            "type": "integer"
+          },
+          "auto_closed": {
+            "default": 0,
+            "title": "Auto Closed",
+            "type": "integer"
+          },
+          "completed": {
+            "default": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "escalated": {
+            "default": 0,
+            "title": "Escalated",
+            "type": "integer"
+          },
+          "guided_cases": {
+            "default": 0,
+            "title": "Guided Cases",
+            "type": "integer"
+          },
+          "left_for_person": {
+            "default": 0,
+            "title": "Left For Person",
+            "type": "integer"
+          },
+          "median_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Minutes"
+          },
+          "p90_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 Minutes"
+          },
+          "started": {
+            "default": 0,
+            "title": "Started",
+            "type": "integer"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookPerformanceVersionRow",
+        "type": "object"
+      },
       "RunbookProgress": {
         "description": "Progress derived on read from a run (never stored). ``done`` counts only Done\nsteps; Not applicable is counted on its own and never as done. The chip reads\n\"4/11\", \"5/9 · 1 blocked\" or \"4/11 · 1 waiting\".",
         "properties": {
@@ -15466,6 +15777,168 @@
           "reason"
         ],
         "title": "RunbookRejectBody",
+        "type": "object"
+      },
+      "RunbookReturnMeanwhileOption": {
+        "description": "One choice of what new cases get while a version moved back to trial is\nmeasured, with the sentence the dialog shows.",
+        "properties": {
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "builtin_matches_again": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Builtin Matches Again"
+          },
+          "builtin_title": {
+            "default": "",
+            "title": "Builtin Title",
+            "type": "string"
+          },
+          "invalid": {
+            "default": false,
+            "title": "Invalid",
+            "type": "boolean"
+          },
+          "meanwhile": {
+            "enum": [
+              "previous",
+              "none"
+            ],
+            "title": "Meanwhile",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "over_guidance_budget": {
+            "default": false,
+            "title": "Over Guidance Budget",
+            "type": "boolean"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "same_as_live": {
+            "default": false,
+            "title": "Same As Live",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "meanwhile"
+        ],
+        "title": "RunbookReturnMeanwhileOption",
+        "type": "object"
+      },
+      "RunbookReturnToTrialBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/runbooks/{id}/return-to-trial`` (Round 19): move the live version\nback to trial. Its text becomes the next version number, in review and in trial;\n``meanwhile`` says what new cases get while it is measured (the previous published\nversion, or no version of this runbook). Bound to the reviewed text like a\npublish; a reason is required.",
+        "properties": {
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "meanwhile": {
+            "default": "previous",
+            "enum": [
+              "previous",
+              "none"
+            ],
+            "title": "Meanwhile",
+            "type": "string"
+          },
+          "min_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Days"
+          },
+          "reason": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "target_pairs": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pairs"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "version",
+          "content_hash",
+          "reason"
+        ],
+        "title": "RunbookReturnToTrialBody",
         "type": "object"
       },
       "RunbookReviewNote": {
@@ -16336,6 +16809,140 @@
         "title": "RunbookTrialArm",
         "type": "object"
       },
+      "RunbookTrialBin": {
+        "description": "One histogram bin (``low`` inclusive, ``high`` exclusive; ``None``: open).",
+        "properties": {
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "normal": {
+            "default": 0,
+            "title": "Normal",
+            "type": "integer"
+          },
+          "trial": {
+            "default": 0,
+            "title": "Trial",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low"
+        ],
+        "title": "RunbookTrialBin",
+        "type": "object"
+      },
+      "RunbookTrialBreakdownRow": {
+        "description": "One breakdown row: ``paired`` and ``blinded`` count every paired case; every\nanswer field counts only the paired cases that can be shown (``shown``).",
+        "properties": {
+          "blinded": {
+            "default": 0,
+            "title": "Blinded",
+            "type": "integer"
+          },
+          "discordant": {
+            "default": 0,
+            "title": "Discordant",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "normal_close": {
+            "default": 0,
+            "title": "Normal Close",
+            "type": "integer"
+          },
+          "normal_right": {
+            "default": 0,
+            "title": "Normal Right",
+            "type": "integer"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "shown": {
+            "default": 0,
+            "title": "Shown",
+            "type": "integer"
+          },
+          "trial_close": {
+            "default": 0,
+            "title": "Trial Close",
+            "type": "integer"
+          },
+          "trial_right": {
+            "default": 0,
+            "title": "Trial Right",
+            "type": "integer"
+          },
+          "unlabelled": {
+            "default": 0,
+            "title": "Unlabelled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "RunbookTrialBreakdownRow",
+        "type": "object"
+      },
+      "RunbookTrialCalibrationBin": {
+        "description": "One confidence bin: how often each arm was right on the classified cases whose\nconfidence falls in it.",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "normal_classified": {
+            "default": 0,
+            "title": "Normal Classified",
+            "type": "integer"
+          },
+          "normal_right": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "trial_classified": {
+            "default": 0,
+            "title": "Trial Classified",
+            "type": "integer"
+          },
+          "trial_right": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "RunbookTrialCalibrationBin",
+        "type": "object"
+      },
       "RunbookTrialCaseRef": {
         "description": "A case named by a trial figure (only labelled, therefore classified, cases).",
         "properties": {
@@ -16360,8 +16967,8 @@
         "title": "RunbookTrialCaseRef",
         "type": "object"
       },
-      "RunbookTrialCounters": {
-        "description": "A trial's running counts: the cases its version matched (its population), the\ncases sampled, the records written, the sampled cases the router closed on its\nbenign shortcut before any runbook is read (``identical``: the same by construction,\ncounted here and never written as a record, so they never fill the record bound),\nthe records left out by reason, the matched cases not sampled by reason, and the\noperator days on which the trial's daily cap was reached.",
+      "RunbookTrialCountersView": {
+        "description": "Round 19: the counters as a viewer sees them: every cost is ``None`` without\n``cost:view`` (``withhold_counter_costs``).",
         "properties": {
           "cap_days": {
             "default": 0,
@@ -16380,6 +16987,23 @@
             "title": "Identical",
             "type": "integer"
           },
+          "lookup_steps": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Lookup Steps",
+            "type": "object"
+          },
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RunbookTrialSpendCellView"
+            },
+            "title": "Models",
+            "type": "object"
+          },
           "population": {
             "default": 0,
             "title": "Population",
@@ -16389,6 +17013,13 @@
             "default": 0,
             "title": "Recorded",
             "type": "integer"
+          },
+          "roles": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RunbookTrialSpendCellView"
+            },
+            "title": "Roles",
+            "type": "object"
           },
           "sampled": {
             "default": 0,
@@ -16401,9 +17032,184 @@
             },
             "title": "Skipped",
             "type": "object"
+          },
+          "spend_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0.0,
+            "title": "Spend Usd"
           }
         },
-        "title": "RunbookTrialCounters",
+        "title": "RunbookTrialCountersView",
+        "type": "object"
+      },
+      "RunbookTrialDayPoint": {
+        "description": "One operator day of a trial: the ring counts (``None`` once the day left the\n120-day ring), the record counts, and the stored reading snapshot of that day. No\nspend (it would count hidden cases' answers).",
+        "properties": {
+          "b": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B"
+          },
+          "blinded": {
+            "default": 0,
+            "title": "Blinded",
+            "type": "integer"
+          },
+          "c": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C"
+          },
+          "cap_reached": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Reached"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "discordant": {
+            "default": 0,
+            "title": "Discordant",
+            "type": "integer"
+          },
+          "excluded": {
+            "default": 0,
+            "title": "Excluded",
+            "type": "integer"
+          },
+          "identical": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identical"
+          },
+          "in_ring": {
+            "default": false,
+            "title": "In Ring",
+            "type": "boolean"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trial_behind",
+                  "not_enough_evidence",
+                  "trial_ahead",
+                  "no_clear_difference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "reading_paired": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Paired"
+          },
+          "recorded": {
+            "default": 0,
+            "title": "Recorded",
+            "type": "integer"
+          },
+          "sampled": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampled"
+          },
+          "shadows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shadows"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "RunbookTrialDayPoint",
         "type": "object"
       },
       "RunbookTrialDisagreements": {
@@ -16480,6 +17286,101 @@
         "title": "RunbookTrialDisagreements",
         "type": "object"
       },
+      "RunbookTrialDistribution": {
+        "description": "One metric's distribution per arm over the paired cases that can be shown.",
+        "properties": {
+          "bins": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialBin"
+            },
+            "title": "Bins",
+            "type": "array"
+          },
+          "metric": {
+            "enum": [
+              "seconds",
+              "cost_usd",
+              "confidence",
+              "risk_score",
+              "calls",
+              "tokens",
+              "tool_steps",
+              "resolve_seconds"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "missing_normal": {
+            "default": 0,
+            "title": "Missing Normal",
+            "type": "integer"
+          },
+          "missing_trial": {
+            "default": 0,
+            "title": "Missing Trial",
+            "type": "integer"
+          },
+          "n_normal": {
+            "default": 0,
+            "title": "N Normal",
+            "type": "integer"
+          },
+          "n_trial": {
+            "default": 0,
+            "title": "N Trial",
+            "type": "integer"
+          },
+          "p50_normal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Normal"
+          },
+          "p50_trial": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Trial"
+          },
+          "p90_normal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 Normal"
+          },
+          "p90_trial": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 Trial"
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "title": "RunbookTrialDistribution",
+        "type": "object"
+      },
       "RunbookTrialEligibility": {
         "description": "Whether a version can start a trial (Round 17). ``reason`` is a stable code and\n``message`` the plain sentence the Console shows before the click; a refused start\nanswers ``422 runbook_trial_ineligible`` with the same two.",
         "properties": {
@@ -16507,7 +17408,11 @@
                   "after_verdict",
                   "never_matches_before_verdict",
                   "invalid",
-                  "over_guidance_limit"
+                  "over_guidance_limit",
+                  "same_as_live",
+                  "has_working_version",
+                  "trial_running",
+                  "not_published"
                 ],
                 "type": "string"
               },
@@ -16521,9 +17426,51 @@
         "title": "RunbookTrialEligibility",
         "type": "object"
       },
+      "RunbookTrialFunnelStep": {
+        "description": "One step of the sample funnel (``of`` the step it is a part of).",
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Reasons",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "RunbookTrialFunnelStep",
+        "type": "object"
+      },
       "RunbookTrialIncumbentRow": {
         "description": "The comparison broken down by the guidance the normal investigation had.",
         "properties": {
+          "blinded": {
+            "default": 0,
+            "title": "Blinded",
+            "type": "integer"
+          },
           "discordant": {
             "default": 0,
             "title": "Discordant",
@@ -16587,6 +17534,327 @@
         "title": "RunbookTrialIncumbentRow",
         "type": "object"
       },
+      "RunbookTrialLimits": {
+        "description": "The limits a trial runs inside: all trials' spend today (UTC), the caps and the\nskips they caused.",
+        "properties": {
+          "budget_headroom": {
+            "default": 0.8,
+            "title": "Budget Headroom",
+            "type": "number"
+          },
+          "cap_days": {
+            "default": 0,
+            "title": "Cap Days",
+            "type": "integer"
+          },
+          "daily_spend_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Spend Usd"
+          },
+          "max_cases_per_day": {
+            "default": 20,
+            "title": "Max Cases Per Day",
+            "type": "integer"
+          },
+          "max_shadow_runs_per_day": {
+            "default": 100,
+            "title": "Max Shadow Runs Per Day",
+            "type": "integer"
+          },
+          "skips": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skips",
+            "type": "object"
+          },
+          "trials_spent_today_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trials Spent Today Usd"
+          }
+        },
+        "title": "RunbookTrialLimits",
+        "type": "object"
+      },
+      "RunbookTrialListItem": {
+        "description": "One trial of ``GET /api/runbook-trials``: a running trial or one ended in the\nlast 90 days, with its stored reading (never recomputed there).",
+        "properties": {
+          "days_running": {
+            "default": 0,
+            "title": "Days Running",
+            "type": "integer"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "published",
+                  "stopped",
+                  "sent_back",
+                  "retired",
+                  "version_changed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "live_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Version"
+          },
+          "min_days": {
+            "default": 14,
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "origin": {
+            "default": "operator",
+            "enum": [
+              "builtin",
+              "operator",
+              "imported"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "phase": {
+            "default": "collecting",
+            "enum": [
+              "collecting",
+              "complete",
+              "ended"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trial_behind",
+                  "not_enough_evidence",
+                  "trial_ahead",
+                  "no_clear_difference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "reading_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading At"
+          },
+          "returned_from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned From Version"
+          },
+          "runbook_id": {
+            "title": "Runbook Id",
+            "type": "string"
+          },
+          "spend_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Usd"
+          },
+          "started_at": {
+            "default": "",
+            "title": "Started At",
+            "type": "string"
+          },
+          "started_by": {
+            "default": "",
+            "title": "Started By",
+            "type": "string"
+          },
+          "target_pairs": {
+            "default": 100,
+            "title": "Target Pairs",
+            "type": "integer"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "trial_id": {
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "trial_origin": {
+            "default": "start",
+            "enum": [
+              "start",
+              "returned"
+            ],
+            "title": "Trial Origin",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runbook_id",
+          "trial_id",
+          "version"
+        ],
+        "title": "RunbookTrialListItem",
+        "type": "object"
+      },
+      "RunbookTrialLookupCounts": {
+        "description": "The read-only Lookup dry run of a record: counts by status, never results (#7,\n#9).",
+        "properties": {
+          "empty": {
+            "default": 0,
+            "title": "Empty",
+            "type": "integer"
+          },
+          "error": {
+            "default": 0,
+            "title": "Error",
+            "type": "integer"
+          },
+          "not_applicable": {
+            "default": 0,
+            "title": "Not Applicable",
+            "type": "integer"
+          },
+          "ok": {
+            "default": 0,
+            "title": "Ok",
+            "type": "integer"
+          },
+          "partial": {
+            "default": 0,
+            "title": "Partial",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialLookupCounts",
+        "type": "object"
+      },
+      "RunbookTrialLookupStepRow": {
+        "description": "The Lookup dry run counts of one step.",
+        "properties": {
+          "empty": {
+            "default": 0,
+            "title": "Empty",
+            "type": "integer"
+          },
+          "error": {
+            "default": 0,
+            "title": "Error",
+            "type": "integer"
+          },
+          "not_applicable": {
+            "default": 0,
+            "title": "Not Applicable",
+            "type": "integer"
+          },
+          "ok": {
+            "default": 0,
+            "title": "Ok",
+            "type": "integer"
+          },
+          "partial": {
+            "default": 0,
+            "title": "Partial",
+            "type": "integer"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id"
+        ],
+        "title": "RunbookTrialLookupStepRow",
+        "type": "object"
+      },
       "RunbookTrialLookupTotals": {
         "description": "The Lookup dry run over the trial: records with a dry run and counts by status.",
         "properties": {
@@ -16624,6 +17892,30 @@
         "title": "RunbookTrialLookupTotals",
         "type": "object"
       },
+      "RunbookTrialMatrixCell": {
+        "description": "One cell of an agreement matrix (the normal arm's value by the trial's).",
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "normal": {
+            "title": "Normal",
+            "type": "string"
+          },
+          "trial": {
+            "title": "Trial",
+            "type": "string"
+          }
+        },
+        "required": [
+          "normal",
+          "trial"
+        ],
+        "title": "RunbookTrialMatrixCell",
+        "type": "object"
+      },
       "RunbookTrialMetaView": {
         "description": "A trial as the trial view shows it (no record, no case).",
         "properties": {
@@ -16633,7 +17925,7 @@
             "type": "string"
           },
           "counters": {
-            "$ref": "#/components/schemas/RunbookTrialCounters"
+            "$ref": "#/components/schemas/RunbookTrialCountersView"
           },
           "end_note": {
             "anyOf": [
@@ -16686,6 +17978,30 @@
             ],
             "title": "Ended By"
           },
+          "meanwhile": {
+            "anyOf": [
+              {
+                "enum": [
+                  "previous",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meanwhile"
+          },
+          "origin": {
+            "default": "start",
+            "enum": [
+              "start",
+              "returned"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
           "phase": {
             "default": "collecting",
             "enum": [
@@ -16695,6 +18011,50 @@
             ],
             "title": "Phase",
             "type": "string"
+          },
+          "published_from_trial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published From Trial"
+          },
+          "reading_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading At"
+          },
+          "restored_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored Version"
+          },
+          "returned_from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned From Version"
           },
           "settings": {
             "$ref": "#/components/schemas/RunbookTrialSettings"
@@ -16723,6 +18083,98 @@
           "version"
         ],
         "title": "RunbookTrialMetaView",
+        "type": "object"
+      },
+      "RunbookTrialOutcomeArm": {
+        "description": "One arm's outcomes over the classified paired cases: false positives and\nthreats people confirmed, by whether the arm would close the case.",
+        "properties": {
+          "agreed": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "arm": {
+            "enum": [
+              "normal",
+              "trial"
+            ],
+            "title": "Arm",
+            "type": "string"
+          },
+          "classified": {
+            "default": 0,
+            "title": "Classified",
+            "type": "integer"
+          },
+          "closed_false_positive": {
+            "default": 0,
+            "title": "Closed False Positive",
+            "type": "integer"
+          },
+          "closed_threat": {
+            "default": 0,
+            "title": "Closed Threat",
+            "type": "integer"
+          },
+          "extra_work_rate": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "false_positive": {
+            "default": 0,
+            "title": "False Positive",
+            "type": "integer"
+          },
+          "missed_threat_rate": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "not_closed_false_positive": {
+            "default": 0,
+            "title": "Not Closed False Positive",
+            "type": "integer"
+          },
+          "not_closed_threat": {
+            "default": 0,
+            "title": "Not Closed Threat",
+            "type": "integer"
+          },
+          "right_calls": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "threat": {
+            "default": 0,
+            "title": "Threat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "arm"
+        ],
+        "title": "RunbookTrialOutcomeArm",
+        "type": "object"
+      },
+      "RunbookTrialPairedDifference": {
+        "description": "The classified disagreements: ``b`` normal right, ``c`` trial right.",
+        "properties": {
+          "b": {
+            "default": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "c": {
+            "default": 0,
+            "title": "C",
+            "type": "integer"
+          },
+          "classified": {
+            "default": 0,
+            "title": "Classified",
+            "type": "integer"
+          },
+          "difference": {
+            "default": 0,
+            "title": "Difference",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialPairedDifference",
         "type": "object"
       },
       "RunbookTrialPeople": {
@@ -16821,6 +18273,39 @@
           "eligibility": {
             "$ref": "#/components/schemas/RunbookTrialEligibility"
           },
+          "estimated_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Usd"
+          },
+          "estimated_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Days"
+          },
+          "estimated_paired_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Paired Per Day"
+          },
           "headroom_daily": {
             "default": false,
             "title": "Headroom Daily",
@@ -16830,6 +18315,17 @@
             "default": false,
             "title": "Headroom Monthly",
             "type": "boolean"
+          },
+          "live_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Version"
           },
           "matched": {
             "default": 0,
@@ -16845,6 +18341,35 @@
             "default": 100,
             "title": "Max Shadow Runs Per Day",
             "type": "integer"
+          },
+          "meanwhile_options": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookReturnMeanwhileOption"
+            },
+            "title": "Meanwhile Options",
+            "type": "array"
+          },
+          "median_case_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Case Cost Usd"
+          },
+          "open_runs_on_live": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Runs On Live"
           },
           "per_day": {
             "default": 0.0,
@@ -16873,6 +18398,179 @@
           "version"
         ],
         "title": "RunbookTrialPreview",
+        "type": "object"
+      },
+      "RunbookTrialProgress": {
+        "description": "The progress toward a trial's target and the projection (pure\n``runbook_trial_stats.progress_of``).",
+        "properties": {
+          "alpha": {
+            "default": 0.01,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "classified": {
+            "default": 0,
+            "title": "Classified",
+            "type": "integer"
+          },
+          "classified_needed": {
+            "default": 0,
+            "title": "Classified Needed",
+            "type": "integer"
+          },
+          "days_running": {
+            "default": 0,
+            "title": "Days Running",
+            "type": "integer"
+          },
+          "disagreement_rate": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          },
+          "discordant": {
+            "default": 0,
+            "title": "Discordant",
+            "type": "integer"
+          },
+          "interim": {
+            "default": true,
+            "title": "Interim",
+            "type": "boolean"
+          },
+          "max_days": {
+            "default": 90,
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "min_days": {
+            "default": 14,
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "min_days_day": {
+            "default": "",
+            "title": "Min Days Day",
+            "type": "string"
+          },
+          "needed_b_for_behind": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed B For Behind"
+          },
+          "needed_c_for_ahead": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed C For Ahead"
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "paired_last_7_days": {
+            "default": 0,
+            "title": "Paired Last 7 Days",
+            "type": "integer"
+          },
+          "per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "projected_paired_at_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Paired At End"
+          },
+          "projected_target_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Target Day"
+          },
+          "projection": {
+            "default": "no_recent_pairs",
+            "enum": [
+              "ended",
+              "sampling_stopped",
+              "reached",
+              "no_recent_pairs",
+              "after_max_days",
+              "on_track"
+            ],
+            "title": "Projection",
+            "type": "string"
+          },
+          "remaining_pairs": {
+            "default": 0,
+            "title": "Remaining Pairs",
+            "type": "integer"
+          },
+          "sampling_ends_day": {
+            "default": "",
+            "title": "Sampling Ends Day",
+            "type": "string"
+          },
+          "sampling_stopped_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "record_bound",
+                  "max_days"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampling Stopped Reason"
+          },
+          "smallest_one_sided": {
+            "default": 0,
+            "title": "Smallest One Sided",
+            "type": "integer"
+          },
+          "target_pairs": {
+            "default": 100,
+            "title": "Target Pairs",
+            "type": "integer"
+          },
+          "window_days": {
+            "default": 1,
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialProgress",
         "type": "object"
       },
       "RunbookTrialReadingReason": {
@@ -16985,6 +18683,28 @@
             ],
             "title": "Action"
           },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -17007,6 +18727,28 @@
             ],
             "title": "Hidden"
           },
+          "risk_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Score"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
           "status": {
             "anyOf": [
               {
@@ -17017,6 +18759,42 @@
               }
             ],
             "title": "Status"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens"
+          },
+          "tool_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Steps"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
           },
           "verdict": {
             "anyOf": [
@@ -17044,6 +18822,22 @@
             "default": "",
             "title": "Case Number",
             "type": "string"
+          },
+          "day": {
+            "default": "",
+            "title": "Day",
+            "type": "string"
+          },
+          "entity_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Kind"
           },
           "excluded": {
             "default": false,
@@ -17084,6 +18878,16 @@
             ],
             "title": "Incumbent Kind",
             "type": "string"
+          },
+          "lookups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialLookupCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "normal": {
             "$ref": "#/components/schemas/RunbookTrialRecordArmView"
@@ -17129,6 +18933,50 @@
             "title": "Sampled At",
             "type": "string"
           },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
           "with_trial": {
             "$ref": "#/components/schemas/RunbookTrialRecordArmView"
           }
@@ -17143,6 +18991,16 @@
       "RunbookTrialRecordsPage": {
         "description": "``GET /api/runbooks/{id}/trial/records``: 50 blinded records a page, newest\nfirst, with a signed cursor.",
         "properties": {
+          "filtered_total": {
+            "default": 0,
+            "title": "Filtered Total",
+            "type": "integer"
+          },
+          "hidden_by_blinding": {
+            "default": 0,
+            "title": "Hidden By Blinding",
+            "type": "integer"
+          },
           "next_cursor": {
             "anyOf": [
               {
@@ -17170,9 +19028,58 @@
         "title": "RunbookTrialRecordsPage",
         "type": "object"
       },
+      "RunbookTrialReviews": {
+        "description": "The blind reviews a trial asked for and how they stand.",
+        "properties": {
+          "classifications": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Classifications",
+            "type": "object"
+          },
+          "completed": {
+            "default": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "expired": {
+            "default": 0,
+            "title": "Expired",
+            "type": "integer"
+          },
+          "normal_right": {
+            "default": 0,
+            "title": "Normal Right",
+            "type": "integer"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "requested": {
+            "default": 0,
+            "title": "Requested",
+            "type": "integer"
+          },
+          "trial_right": {
+            "default": 0,
+            "title": "Trial Right",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialReviews",
+        "type": "object"
+      },
       "RunbookTrialRuleRow": {
         "description": "One rule identity (untrusted text) among the top 10 by paired cases.",
         "properties": {
+          "blinded": {
+            "default": 0,
+            "title": "Blinded",
+            "type": "integer"
+          },
           "discordant": {
             "default": 0,
             "title": "Discordant",
@@ -17338,6 +19245,123 @@
         "title": "RunbookTrialShare",
         "type": "object"
       },
+      "RunbookTrialSpend": {
+        "description": "A trial's spend in all, per paired case, projected to the target, and by model\nand role (costs ``None`` without ``cost:view``).",
+        "properties": {
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialSpendRow"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "by_role": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialSpendRow"
+            },
+            "title": "By Role",
+            "type": "array"
+          },
+          "per_paired_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Paired Usd"
+          },
+          "projected_to_target_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected To Target Usd"
+          },
+          "spend_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Usd"
+          }
+        },
+        "title": "RunbookTrialSpend",
+        "type": "object"
+      },
+      "RunbookTrialSpendCellView": {
+        "description": "Round 19: :class:`RunbookTrialSpendCell` as a viewer sees it (the cost ``None``\nwithout ``cost:view``).",
+        "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "tokens": {
+            "default": 0,
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "RunbookTrialSpendCellView",
+        "type": "object"
+      },
+      "RunbookTrialSpendRow": {
+        "description": "One model or role of a trial's spend (cost ``None`` without ``cost:view``).",
+        "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tokens": {
+            "default": 0,
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RunbookTrialSpendRow",
+        "type": "object"
+      },
       "RunbookTrialStartBody": {
         "additionalProperties": false,
         "description": "``POST /api/runbooks/{id}/trial`` (Round 17): start a trial of the version in\nreview (or of a draft, which the start submits first), bound to the reviewed text\nlike a publish. ``target_pairs`` and ``min_days`` default to the settings.",
@@ -17392,6 +19416,51 @@
         "title": "RunbookTrialStartBody",
         "type": "object"
       },
+      "RunbookTrialStepUse": {
+        "description": "One Lookup step of the trial version: the investigator tool kind it names and\nthe share of cases the trial used that kind on (``None``: no tool maps).",
+        "properties": {
+          "investigator_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investigator Tool"
+          },
+          "lookup_tool": {
+            "default": "",
+            "title": "Lookup Tool",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialShare"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "step_id"
+        ],
+        "title": "RunbookTrialStepUse",
+        "type": "object"
+      },
       "RunbookTrialStopBody": {
         "additionalProperties": false,
         "description": "``POST /api/runbooks/{id}/trial/stop`` (Round 17): end the trial with a reason;\nthe version returns to In review.",
@@ -17424,6 +19493,26 @@
       "RunbookTrialSummary": {
         "description": "The trial chip of a library row and the editor header (Round 17). A viewer\nwithout ``cases:read`` gets ``version`` and ``phase`` only (the other fields at their\ndefaults); a viewer without ``runbooks:manage`` or ``runbooks:publish`` sees the\nchip only on a runbook that has a live or retired version.",
         "properties": {
+          "min_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Days"
+          },
+          "origin": {
+            "default": "start",
+            "enum": [
+              "start",
+              "returned"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
           "paired": {
             "anyOf": [
               {
@@ -17462,6 +19551,17 @@
             ],
             "title": "Reading"
           },
+          "reading_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading At"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -17484,6 +19584,17 @@
             ],
             "title": "Started By"
           },
+          "target_pairs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pairs"
+          },
           "trial_id": {
             "default": "",
             "title": "Trial Id",
@@ -17498,6 +19609,228 @@
           "version"
         ],
         "title": "RunbookTrialSummary",
+        "type": "object"
+      },
+      "RunbookTrialTelemetry": {
+        "description": "``GET /api/runbooks/{id}/trial/telemetry`` (Round 19): every figure of one\ntrial beyond the reading, each pure over the trial, its records, people's labels\nand its day documents (``engine/runbook_trial_stats.telemetry``). Hidden cases'\nanswers count only in the whole-trial totals; every cost is ``None`` without\n``cost:view`` (``cost_withheld``).",
+        "properties": {
+          "action_matrix": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialMatrixCell"
+            },
+            "title": "Action Matrix",
+            "type": "array"
+          },
+          "blinded": {
+            "default": 0,
+            "title": "Blinded",
+            "type": "integer"
+          },
+          "breakdowns": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RunbookTrialBreakdownRow"
+              },
+              "type": "array"
+            },
+            "title": "Breakdowns",
+            "type": "object"
+          },
+          "calibration": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialCalibrationBin"
+            },
+            "title": "Calibration",
+            "type": "array"
+          },
+          "cost_withheld": {
+            "default": false,
+            "title": "Cost Withheld",
+            "type": "boolean"
+          },
+          "day_zone": {
+            "default": "UTC",
+            "title": "Day Zone",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialDayPoint"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "days_truncated": {
+            "default": false,
+            "title": "Days Truncated",
+            "type": "boolean"
+          },
+          "distributions": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialDistribution"
+            },
+            "title": "Distributions",
+            "type": "array"
+          },
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialFunnelStep"
+            },
+            "title": "Funnel",
+            "type": "array"
+          },
+          "generated_at": {
+            "default": "",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RunbookTrialLimits"
+          },
+          "lookups": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialLookupStepRow"
+            },
+            "title": "Lookups",
+            "type": "array"
+          },
+          "matrix_hidden": {
+            "default": 0,
+            "title": "Matrix Hidden",
+            "type": "integer"
+          },
+          "matrix_n": {
+            "default": 0,
+            "title": "Matrix N",
+            "type": "integer"
+          },
+          "normal_outcomes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialOutcomeArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paired": {
+            "default": 0,
+            "title": "Paired",
+            "type": "integer"
+          },
+          "paired_difference": {
+            "$ref": "#/components/schemas/RunbookTrialPairedDifference"
+          },
+          "people_resolve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviews": {
+            "$ref": "#/components/schemas/RunbookTrialReviews"
+          },
+          "risk_differs": {
+            "default": 0,
+            "title": "Risk Differs",
+            "type": "integer"
+          },
+          "rules_total": {
+            "default": 0,
+            "title": "Rules Total",
+            "type": "integer"
+          },
+          "rules_truncated": {
+            "default": false,
+            "title": "Rules Truncated",
+            "type": "boolean"
+          },
+          "runbook_id": {
+            "title": "Runbook Id",
+            "type": "string"
+          },
+          "spend": {
+            "$ref": "#/components/schemas/RunbookTrialSpend"
+          },
+          "step_use": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialStepUse"
+            },
+            "title": "Step Use",
+            "type": "array"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialToolRow"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "trial_id": {
+            "default": "",
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "trial_outcomes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialOutcomeArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verdict_decision": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Verdict Decision",
+            "type": "object"
+          },
+          "verdict_decision_hidden": {
+            "default": 0,
+            "title": "Verdict Decision Hidden",
+            "type": "integer"
+          },
+          "verdict_matrix": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialMatrixCell"
+            },
+            "title": "Verdict Matrix",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "runbook_id"
+        ],
+        "title": "RunbookTrialTelemetry",
         "type": "object"
       },
       "RunbookTrialTest": {
@@ -17552,6 +19885,49 @@
           }
         },
         "title": "RunbookTrialTest",
+        "type": "object"
+      },
+      "RunbookTrialToolRow": {
+        "description": "One tool kind: the share of cases each arm used it on, and its calls.",
+        "properties": {
+          "normal_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal Calls"
+          },
+          "normal_cases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialShare"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "trial_calls": {
+            "default": 0,
+            "title": "Trial Calls",
+            "type": "integer"
+          },
+          "trial_cases": {
+            "$ref": "#/components/schemas/RunbookTrialShare"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "RunbookTrialToolRow",
         "type": "object"
       },
       "RunbookTrialView": {
@@ -17628,6 +20004,16 @@
             "title": "Previous",
             "type": "array"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reading": {
             "anyOf": [
               {
@@ -17700,6 +20086,40 @@
         "title": "RunbookTrialView",
         "type": "object"
       },
+      "RunbookTrialsOverview": {
+        "description": "``GET /api/runbook-trials`` (Round 19): every running trial and the trials\nended in the last 90 days (at most 25), running first, newest first.",
+        "properties": {
+          "cost_withheld": {
+            "default": false,
+            "title": "Cost Withheld",
+            "type": "boolean"
+          },
+          "generated_at": {
+            "default": "",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "max_active_trials": {
+            "default": 5,
+            "title": "Max Active Trials",
+            "type": "integer"
+          },
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookTrialListItem"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "title": "RunbookTrialsOverview",
+        "type": "object"
+      },
       "RunbookValidation": {
         "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.",
         "properties": {
@@ -17765,6 +20185,17 @@
             "title": "Content Hash",
             "type": "string"
           },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
           "created_at": {
             "default": "",
             "title": "Created At",
@@ -17806,6 +20237,28 @@
               }
             ],
             "title": "Published By"
+          },
+          "reinstated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinstated At"
+          },
+          "reinstated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinstated By"
           },
           "retired_at": {
             "anyOf": [
@@ -17889,6 +20342,40 @@
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "withdrawn_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By"
+          },
+          "withdrawn_reason": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Reason"
           }
         },
         "required": [
@@ -17902,6 +20389,17 @@
       "RunbookVersionListItem": {
         "description": "One row of a runbook's version history. ``review_notes`` are the reasons a\nreviewer gave when sending that version back to draft (oldest first), the same\nnotes its version document carries, so History shows them on every entry, a\nsuperseded one too, without reading each version.",
         "properties": {
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
           "published_at": {
             "anyOf": [
               {
@@ -17924,6 +20422,28 @@
             ],
             "title": "Published By"
           },
+          "reinstated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinstated At"
+          },
+          "reinstated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinstated By"
+          },
           "review_notes": {
             "items": {
               "$ref": "#/components/schemas/RunbookReviewNote"
@@ -17945,6 +20465,39 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "withdrawn_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By"
+          },
+          "withdrawn_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Reason"
           }
         },
         "required": [
@@ -35369,6 +37922,25 @@
         "summary": "List Rule Versions"
       }
     },
+    "/api/runbook-trials": {
+      "get": {
+        "description": "Round 19: every running trial and the trials ended in the last 90 days, for the\nlibrary's Trials panel. A viewer without ``runbooks:manage`` or ``runbooks:publish``\nsees only trials of runbooks with a public version. ``409\nrunbook_scope_unsupported`` under row-level data scope; ``503\nrunbook_trial_unavailable`` when the trial index cannot be read.",
+        "operationId": "get_runbook_trials_api_runbook_trials_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookTrialsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Runbook Trials"
+      }
+    },
     "/api/runbooks": {
       "get": {
         "description": "The runbook library: every built-in and operator runbook the caller may see.\n``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape\n(Published runbooks only) with deprecation headers. Each Published row carries its\ninvestigator rendering length and whether it is over the investigator guidance\nlimit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks\nover that limit, or over ``guidance_budget`` when one is given.",
@@ -36155,6 +38727,57 @@
         "summary": "Export Runbook"
       }
     },
+    "/api/runbooks/{runbook_id}/performance": {
+      "get": {
+        "description": "Round 19 (D8): one runbook's Performance: its runs started in the window (in all\nand by version), how they were attached, the phase and step medians, the cases it\nguided that were created in the window and the with and without cohorts (a\ncomparison, not a cause). Served for built-ins and for an operator runbook with a\nversion that was ever published (a runbook moved back to trial keeps its record);\n``404`` otherwise. ``409 runbook_scope_unsupported`` under row-level data scope.",
+        "operationId": "runbook_performance_api_runbooks__runbook_id__performance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "now-30d",
+              "maxLength": 64,
+              "title": "Window",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookPerformance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runbook Performance"
+      }
+    },
     "/api/runbooks/{runbook_id}/publish": {
       "post": {
         "description": "Make a draft or in-review version live: it becomes trusted investigator\nguidance and starts matching cases. The body names the revision (and the\nversion's content hash) the publisher reviewed, so text changed since is never\npublished unseen (``409 runbook_conflict``). Fresh sign-in is not required.",
@@ -36410,6 +39033,56 @@
         "summary": "Retire Runbook"
       }
     },
+    "/api/runbooks/{runbook_id}/return-to-trial": {
+      "post": {
+        "description": "Move the live version back to trial (Round 19, D2 to D5). Its text becomes the\nnext version number, in review and in trial (D28: published text is never edited in\nplace); ``meanwhile`` makes the previous published version live again, or leaves no\nversion of this runbook live. No distinct approver and no fresh sign-in (D3).\n\nThe library is written first, then the trial starts (D4). When the trial cannot\nstart, the trial document is read again: a trial that is current is indexed (the\nstart succeeded) or ended as stopped, and the library change is reverted in the same\nrequest (audited); the answer says whether it was reverted and whether the trial\nstarted. A refusal before the write writes no audit row.",
+        "operationId": "return_to_trial_api_runbooks__runbook_id__return_to_trial_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunbookReturnToTrialBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Return To Trial"
+      }
+    },
     "/api/runbooks/{runbook_id}/reviewed": {
       "post": {
         "description": "Mark reviewed: records the reviewer and the time without a new version; the\nnext review falls due ``review_every_days`` from now.",
@@ -36607,7 +39280,7 @@
     },
     "/api/runbooks/{runbook_id}/trial/preview": {
       "get": {
-        "description": "What a trial of the working version would sample: the cases of the last 30 days\nthat the version would have guided on the facts as they stood before their verdict\n(at least, when the read was capped), whether it can start and why not, and the\nsettings a start would snapshot. While row-level data scope applies to the caller\nno case is counted and ``scoped`` is true.",
+        "description": "What a trial of the working version would sample: the cases of the last 30 days\nthat the version would have guided on the facts as they stood before their verdict\n(at least, when the read was capped), whether it can start and why not, and the\nsettings a start would snapshot. While row-level data scope applies to the caller\nno case is counted and ``scoped`` is true.\n\nRound 19: the estimates (days to the target and, with ``cost:view``, the cost), and\n``mode=return``: the live version as if moved back to trial (as the next version\nnumber), with the return eligibility for ``meanwhile``, the meanwhile options, the\nlive version and its open runs. A read, so it works in Demo Mode.",
         "operationId": "get_trial_preview_api_runbooks__runbook_id__trial_preview_get",
         "parameters": [
           {
@@ -36616,6 +39289,34 @@
             "required": true,
             "schema": {
               "title": "Runbook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "start",
+              "enum": [
+                "start",
+                "return"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "meanwhile",
+            "required": false,
+            "schema": {
+              "default": "previous",
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "title": "Meanwhile",
               "type": "string"
             }
           }
@@ -36647,7 +39348,7 @@
     },
     "/api/runbooks/{runbook_id}/trial/records": {
       "get": {
-        "description": "The sampled cases of the current trial (or of ``trial_id``), newest first, 50 a\npage, blinded: both arms are hidden (``until_closed``) while the case is open or\nclosed with its review pending and has no classification, for every viewer (also\nwhile its case or the review ledger cannot be read). ``409 runbook_scope_unsupported``\nwhile row-level data scope applies to the caller.",
+        "description": "The sampled cases of the current trial (or of ``trial_id``), 50 a page, blinded:\nboth arms are hidden (``until_closed``) while the case is open or closed with its\nreview pending and has no classification, for every viewer (also while its case or\nthe review ledger cannot be read). Round 19: attribute filters (``rule``, ``day``,\n``incumbent``, ``severity``, ``source_id``, ``entity_kind``, ``tier``, ``people``,\n``excluded``) may return hidden records; answer filters (``disagreement``,\n``normal_action``, ``trial_action``, ``verdict_cell``) consider only paired records\nthat can be shown, and ``hidden_by_blinding`` counts the hidden ones matching the\nattribute filters; ``sort`` is over immutable record fields; the cursor is a keyset\nbound to the filters. ``409 runbook_scope_unsupported`` while row-level data scope\napplies to the caller.",
         "operationId": "get_trial_records_api_runbooks__runbook_id__trial_records_get",
         "parameters": [
           {
@@ -36691,6 +39392,258 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Exact rule identity, at most 256 characters.",
+            "in": "query",
+            "name": "rule",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact rule identity, at most 256 characters.",
+              "title": "Rule"
+            }
+          },
+          {
+            "description": "An operator day, YYYY-MM-DD.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator day, YYYY-MM-DD.",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "none, earlier_version or other_runbook.",
+            "in": "query",
+            "name": "incumbent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "none, earlier_version or other_runbook.",
+              "title": "Incumbent"
+            }
+          },
+          {
+            "description": "A severity band, at most 16 characters.",
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A severity band, at most 16 characters.",
+              "title": "Severity"
+            }
+          },
+          {
+            "description": "A source id, at most 64 characters.",
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A source id, at most 64 characters.",
+              "title": "Source Id"
+            }
+          },
+          {
+            "description": "An entity kind, at most 32 characters.",
+            "in": "query",
+            "name": "entity_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An entity kind, at most 32 characters.",
+              "title": "Entity Kind"
+            }
+          },
+          {
+            "description": "The match tier, 0 to 3.",
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The match tier, 0 to 3.",
+              "title": "Tier"
+            }
+          },
+          {
+            "description": "false_positive, true_positive, waiting or unlabelled.",
+            "in": "query",
+            "name": "people",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "false_positive, true_positive, waiting or unlabelled.",
+              "title": "People"
+            }
+          },
+          {
+            "description": "true, false, or an exclusion reason.",
+            "in": "query",
+            "name": "excluded",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true, false, or an exclusion reason.",
+              "title": "Excluded"
+            }
+          },
+          {
+            "description": "true or false (cases that can be shown only).",
+            "in": "query",
+            "name": "disagreement",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true or false (cases that can be shown only).",
+              "title": "Disagreement"
+            }
+          },
+          {
+            "description": "close, escalate or person (cases that can be shown).",
+            "in": "query",
+            "name": "normal_action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "close, escalate or person (cases that can be shown).",
+              "title": "Normal Action"
+            }
+          },
+          {
+            "description": "close, escalate or person (cases that can be shown).",
+            "in": "query",
+            "name": "trial_action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "close, escalate or person (cases that can be shown).",
+              "title": "Trial Action"
+            }
+          },
+          {
+            "description": "<normal>:<trial> over FALSE_POSITIVE, TRUE_POSITIVE, NEEDS_HUMAN and none (cases that can be shown).",
+            "in": "query",
+            "name": "verdict_cell",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "<normal>:<trial> over FALSE_POSITIVE, TRUE_POSITIVE, NEEDS_HUMAN and none (cases that can be shown).",
+              "title": "Verdict Cell"
+            }
+          },
+          {
+            "description": "newest (default), oldest, rule or case.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "newest (default), oldest, rule or case.",
+              "title": "Sort"
             }
           }
         ],
@@ -36767,6 +39720,63 @@
           }
         },
         "summary": "Stop Trial"
+      }
+    },
+    "/api/runbooks/{runbook_id}/trial/telemetry": {
+      "get": {
+        "description": "Round 19: every figure of one trial beyond the reading (the current trial, else\nthe newest ended one, or ``trial_id``): the funnel, both arms' outcomes, the paired\ndifference, the agreement matrices, the distributions and calibration, tool and\nstep use, the Lookup dry run by step, the breakdowns, the day series, the spend,\nthe limits, the blind reviews and people's resolve time. Hidden cases' answers count\nonly in the whole-trial totals (SPEC 4.7). ``409 runbook_scope_unsupported`` under\nrow-level data scope; ``503 runbook_trial_unavailable`` when the records, the cases\nor the review ledger cannot be read.",
+        "operationId": "get_trial_telemetry_api_runbooks__runbook_id__trial_telemetry_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runbook_id",
+            "required": true,
+            "schema": {
+              "title": "Runbook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trial_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trial Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunbookTrialTelemetry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trial Telemetry"
       }
     },
     "/api/runbooks/{runbook_id}/versions/{version}": {

@@ -1028,15 +1028,16 @@ class AppState:
             from .engine.auto_close_review import request_trial_review
             from .engine.demo_runbook_trial import (
                 DEMO_TRIAL_RUNBOOK_ID,
-                demo_trial_runbook,
+                demo_runbooks,
                 seed_demo_runbook_trial,
             )
-            from .stores.runbook_library import StoredRunbookRecord
 
             dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
             now = _dt.fromtimestamp(now_ms / 1000, tz=_tz.utc)
-            record = StoredRunbookRecord(runbook=demo_trial_runbook(now), revision=1)
-            demo_stack.demo_runbooks = {DEMO_TRIAL_RUNBOOK_ID: record}
+            # Round 19: the runbook in trial and the two display-only runbooks (left out
+            # of the Demo's published catalog by ``DemoRunbookLibraryView``).
+            demo_stack.demo_runbooks = demo_runbooks(now)
+            record = demo_stack.demo_runbooks[DEMO_TRIAL_RUNBOOK_ID]
             if getattr(demo_stack, "runbook_trials", None) is None:
                 from .stores.runbook_trials import RunbookTrialStore
 

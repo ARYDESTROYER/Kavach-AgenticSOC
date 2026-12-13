@@ -11,7 +11,10 @@ can find them all.
 Keys:
 
 * ``index``: the runbooks with a trial that has not ended (a hint for listing the
-  active trials; each trial document stays the authority).
+  active trials; each trial document stays the authority), and since Round 19 its
+  ``recent`` hint: the runbooks whose trial ended in the last 90 days, with the end
+  time (at most 50; absent in a store written before Round 19, which the trials
+  overview backfills once).
 * ``trial:<runbook_id>``: the current trial (or none) and the last
   :data:`HISTORY_MAX` ended ones, newest first; at most :data:`TRIAL_DOC_MAX_BYTES`.
 * ``rec:<trial_id>:<page>``: up to :data:`RECORDS_PER_PAGE` sampled cases a page, pages
@@ -36,8 +39,8 @@ import copy
 import json
 import logging
 from dataclasses import dataclass, field
-from datetime import date
-from typing import Any, Callable
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Callable, Iterable
 
 from pydantic import ValidationError
 
@@ -73,6 +76,11 @@ MAX_RECORDS = RECORDS_PER_PAGE * MAX_PAGES
 PAGE_MAX_BYTES = 512 * 1024
 DAY_SLOTS = 120
 CAS_RETRIES = 8
+#: Round 19: the ``recent`` hint keeps trials ended in the last 90 days, at most 50.
+RECENT_DAYS = 90
+RECENT_MAX = 50
+#: Round 19: day documents read at once (``load_days``).
+DAY_READ_CONCURRENCY = 8
 
 
 class RunbookTrialsUnavailable(RuntimeError):
@@ -227,6 +235,8 @@ class DayDoc:
     reviews: int = 0
     trials: dict[str, dict[str, Any]] = field(default_factory=dict)
     rev: int = 0
+    #: Round 19: the slot holds another day (this day's counts left the ring).
+    foreign: bool = False
 
     def trial(self, trial_id: str) -> dict[str, Any]:
         entry = self.trials.setdefault(trial_id, {})
@@ -266,12 +276,66 @@ class DayDoc:
         except ValueError as exc:
             raise RunbookTrialsUnavailable("A runbook trial day document is malformed.") from exc
         if str(parsed.get("day") or "") != day:
-            return cls(day=day, rev=rev)
+            return cls(day=day, rev=rev, foreign=True)
         trials = parsed.get("trials") if isinstance(parsed.get("trials"), dict) else {}
         return cls(
             day=day, shadows=int(parsed.get("shadows", 0) or 0), reviews=int(parsed.get("reviews", 0) or 0),
             trials={str(k): dict(v) for k, v in trials.items() if isinstance(v, dict)}, rev=rev,
         )
+
+
+@dataclass
+class _IndexDoc:
+    """``index``: the running trials (``active``) and the Round 19 ``recent`` hint
+    (None when the stored document has no such key)."""
+
+    active: dict[str, str]
+    recent: dict[str, str] | None = None
+    rev: int = 0
+
+    def to_doc(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {"schema": SCHEMA, "active": dict(sorted(self.active.items()))}
+        if self.recent is not None:
+            payload["recent"] = dict(sorted(self.recent.items()))
+        return {STORE_FIELD: RUNBOOK_TRIALS_NS, SCHEMA_FIELD: SCHEMA, INDEX_JSON_FIELD: _canonical(payload)}
+
+
+def _decode_index(raw: Any) -> _IndexDoc:
+    text = raw.get(INDEX_JSON_FIELD) if isinstance(raw, dict) else None
+    active: dict[str, str] = {}
+    recent: dict[str, str] | None = None
+    if text:
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            if isinstance(parsed.get("active"), dict):
+                active = {str(k): str(v) for k, v in parsed["active"].items()}
+            if isinstance(parsed.get("recent"), dict):
+                recent = {str(k): str(v) for k, v in parsed["recent"].items()}
+    return _IndexDoc(active=active, recent=recent, rev=_rev(raw))
+
+
+def _moment(value: str) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def prune_recent(recent: dict[str, str], *, now: datetime | None = None) -> dict[str, str]:
+    """``recent`` without the entries older than :data:`RECENT_DAYS` (or unreadable),
+    the newest :data:`RECENT_MAX` kept."""
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=RECENT_DAYS)
+    kept = []
+    for runbook_id, ended_at in recent.items():
+        moment = _moment(ended_at)
+        if moment is not None and moment >= cutoff:
+            kept.append((moment, runbook_id, ended_at))
+    kept.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return {runbook_id: ended_at for _m, runbook_id, ended_at in kept[:RECENT_MAX]}
 
 
 # --------------------------------------------------------------------------- #
@@ -334,49 +398,53 @@ class RunbookTrialStore:
         )
 
     async def _index(self) -> dict[str, str]:
-        raw = await self._get(INDEX_KEY)
-        text = raw.get(INDEX_JSON_FIELD) if isinstance(raw, dict) else None
-        if not text:
-            return {}
-        try:
-            parsed = json.loads(text)
-        except ValueError:
-            return {}
-        active = parsed.get("active") if isinstance(parsed, dict) else None
-        return {str(k): str(v) for k, v in (active or {}).items()} if isinstance(active, dict) else {}
+        return _decode_index(await self._get(INDEX_KEY)).active
 
-    async def _set_index(self, change: Callable[[dict[str, str]], dict[str, str] | None]) -> None:
-        @dataclass
-        class _Index:
-            active: dict[str, str]
-            rev: int = 0
+    async def recent_hint(self) -> dict[str, str] | None:
+        """Round 19: the ``recent`` hint (runbook id to the end time of its newest trial
+        ended in the last 90 days), or None when the index has no such key (a store
+        written before Round 19, or rewritten by an older build): the trials overview
+        then backfills it."""
+        return _decode_index(await self._get(INDEX_KEY)).recent
 
-            def to_doc(self) -> dict[str, Any]:
-                return {
-                    STORE_FIELD: RUNBOOK_TRIALS_NS, SCHEMA_FIELD: SCHEMA,
-                    INDEX_JSON_FIELD: _canonical({"schema": SCHEMA, "active": dict(sorted(self.active.items()))}),
-                }
+    async def set_recent(self, recent: dict[str, str], *, now: datetime | None = None) -> None:
+        """Store the ``recent`` hint (the overview's one-time backfill), pruned."""
+        pruned = prune_recent(recent, now=now)
+        await self._set_index(lambda active: active, recent_change=lambda _current: pruned)
 
-        def decode(raw: Any) -> _Index:
-            text = raw.get(INDEX_JSON_FIELD) if isinstance(raw, dict) else None
-            active: dict[str, str] = {}
-            if text:
-                try:
-                    parsed = json.loads(text)
-                    if isinstance(parsed, dict) and isinstance(parsed.get("active"), dict):
-                        active = {str(k): str(v) for k, v in parsed["active"].items()}
-                except ValueError:
-                    active = {}
-            return _Index(active=active, rev=_rev(raw))
-
-        def apply(current: _Index) -> _Index | None:
+    async def _set_index(
+        self,
+        change: Callable[[dict[str, str]], dict[str, str] | None],
+        *,
+        recent_change: Callable[[dict[str, str] | None], dict[str, str] | None] | None = None,
+    ) -> None:
+        """Change the ``active`` map (and, with ``recent_change``, the ``recent`` hint;
+        it receives None when the key is absent and returns None to leave it absent).
+        A rewrite keeps ``recent`` as stored (Round 19)."""
+        def apply(current: _IndexDoc) -> _IndexDoc | None:
             proposed = change(dict(current.active))
-            if proposed is None or proposed == current.active:
+            active = current.active if proposed is None else proposed
+            recent = current.recent
+            if recent_change is not None:
+                recent = recent_change(dict(current.recent) if current.recent is not None else None)
+            if active == current.active and recent == current.recent:
                 return None
-            current.active = proposed
+            current.active = active
+            current.recent = recent
             return current
 
-        await self._mutate(INDEX_KEY, decode, apply)
+        await self._mutate(INDEX_KEY, _decode_index, apply)
+
+    async def ensure_indexed(self, runbook_id: str, trial_id: str) -> bool:
+        """Round 19 (D4): add ``trial_id`` to the running trials' index when it is the
+        runbook's current trial and has not ended (a start whose index write failed
+        after its trial write landed). Returns False when it is not the current trial;
+        raises :class:`RunbookTrialsUnavailable` when the store cannot be read or saved."""
+        current = (await self.load_trial_doc(runbook_id)).current
+        if current is None or current.trial_id != trial_id or current.phase == "ended":
+            return False
+        await self._set_index(lambda active: {**active, runbook_id: trial_id})
+        return True
 
     async def active_trials(self) -> list[RunbookTrialMeta]:
         """Every trial that has not ended, read from each runbook's trial document (the
@@ -432,7 +500,17 @@ class RunbookTrialStore:
                 return doc
 
             saved = await self.update_trial_doc(runbook_id, change)
-            await self._set_index(lambda active: {k: v for k, v in active.items() if k != runbook_id})
+            ended_at = str(ended_meta.ended_at or "")
+
+            def recent(current: dict[str, str] | None) -> dict[str, str] | None:
+                # An absent hint stays absent (the overview backfills it whole, so this
+                # trial is found there too).
+                if current is None or saved is None or not ended_at:
+                    return current
+                return prune_recent({**current, runbook_id: ended_at})
+
+            await self._set_index(lambda active: {k: v for k, v in active.items() if k != runbook_id},
+                                  recent_change=recent)
             return saved
 
     async def update_current(
@@ -558,6 +636,19 @@ class RunbookTrialStore:
     async def load_day(self, day: str) -> DayDoc:
         return DayDoc.from_doc(day, await self._get(day_key(day)))
 
+    async def load_days(self, days: Iterable[str]) -> dict[str, DayDoc]:
+        """Round 19: the day documents of ``days`` (eight reads at a time); a day whose
+        slot holds another day reads empty with ``foreign`` set."""
+        wanted = list(dict.fromkeys(days))
+        gate = asyncio.Semaphore(DAY_READ_CONCURRENCY)
+
+        async def one(day: str) -> DayDoc:
+            async with gate:
+                return await self.load_day(day)
+
+        loaded = await asyncio.gather(*(one(day) for day in wanted))
+        return dict(zip(wanted, loaded))
+
     async def update_day(self, day: str, change: Callable[[DayDoc], DayDoc | None]) -> DayDoc | None:
         def apply(current: DayDoc) -> DayDoc | None:
             if current.day != day:
@@ -586,6 +677,7 @@ class RunbookTrialStore:
 
 __all__ = [
     "CAS_RETRIES", "DAY_JSON_FIELD", "DAY_SLOTS", "HISTORY_MAX", "INDEX_JSON_FIELD", "INDEX_KEY",
+    "RECENT_DAYS", "RECENT_MAX", "prune_recent",
     "MAX_PAGES", "MAX_RECORDS", "PAGE_MAX_BYTES", "RECORDS_JSON_FIELD", "RECORDS_PER_PAGE",
     "SCHEMA", "SCHEMA_FIELD", "STORE_FIELD", "TOP_LEVEL_FIELDS", "TRIAL_DOC_MAX_BYTES",
     "TRIAL_JSON_FIELD", "DayDoc", "RecordsPage", "RunbookTrialStore", "RunbookTrialsUnavailable",

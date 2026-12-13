@@ -115,7 +115,84 @@ INELIGIBLE_MESSAGES: dict[str, str] = {
         "the investigator would not be given it. Shorten it, or raise the limit, to run "
         "a trial."
     ),
+    # Round 19 (D5, Move back to trial).
+    "same_as_live": (
+        "This version's text is the live version's, so both investigations would get the "
+        "same guidance."
+    ),
+    "has_working_version": (
+        "This runbook has a draft or a version in review. Discard it, or publish it, before "
+        "moving the live version back to trial."
+    ),
+    "trial_running": "A trial is already running on this runbook. Stop it first.",
+    "not_published": "Only a published version can be moved back to trial.",
 }
+
+# --------------------------------------------------------------------------- #
+# Round 19 telemetry and Move back to trial constants
+# --------------------------------------------------------------------------- #
+#: The tool kinds an arm's tool calls are counted under; any other tool is ``other``.
+TRIAL_TOOL_KINDS: tuple[str, ...] = ("es_query", "enrich", "rag_retrieve")
+TRIAL_TOOL_OTHER = "other"
+#: Lookup steps counted one by one in ``counters.lookup_steps`` (the rest fold into
+#: ``other``), models named one by one in ``counters.models`` (the rest under
+#: ``other``), and the longest model or role name kept.
+TRIAL_LOOKUP_STEPS_MAX = 12
+TRIAL_SPEND_NAMES_MAX = 8
+TRIAL_SPEND_NAME_MAX_CHARS = 64
+#: The trials overview: ended trials of the last 90 days, at most 25 listed, and at
+#: most 50 entries kept in the index's ``recent`` hint.
+TRIAL_RECENT_DAYS = 90
+TRIAL_RECENT_MAX = 25
+TRIAL_RECENT_INDEX_MAX = 50
+#: The clamps applied when a record is written (so a record keeps its page bound).
+TRIAL_COUNT_MAX = 9_999
+TRIAL_TOKENS_MAX = 99_999_999
+TRIAL_CASE_NUMBER_MAX_CHARS = 48
+TRIAL_STATUS_MAX_CHARS = 24
+TRIAL_PATH_MAX_CHARS = 32
+TRIAL_SEVERITY_MAX_CHARS = 16
+TRIAL_SOURCE_ID_MAX_CHARS = 64
+TRIAL_ENTITY_KIND_MAX_CHARS = 32
+#: The code of a Move back to trial whose trial could not start after the library
+#: write (the store cause), and the note of a trial ended because it could not be
+#: added to the running trials.
+TRIAL_NOT_STARTED_CODE = "runbook_trial_not_started"
+TRIAL_NOT_INDEXED_NOTE = (
+    "The trial could not be added to the running trials, so it was stopped before it sampled a case."
+)
+#: The investigator tool kind each Lookup step tool names (``None``: no investigator
+#: tool does this; people run it).
+LOOKUP_TO_INVESTIGATOR_TOOL: dict[str, str] = {
+    "log_search": "es_query", "log_stats": "es_query", "enrich": "enrich",
+}
+
+
+def tool_kind(tool_name: Any) -> str:
+    """The kind an investigator tool call is counted under (:data:`TRIAL_TOOL_KINDS`,
+    else :data:`TRIAL_TOOL_OTHER`)."""
+    name = str(tool_name or "").strip()
+    return name if name in TRIAL_TOOL_KINDS else TRIAL_TOOL_OTHER
+
+
+def clamp_count(value: Any, limit: int = TRIAL_COUNT_MAX) -> int:
+    try:
+        number = int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(int(limit), number))
+
+
+def clamp_tools(tools: Mapping[str, Any] | None) -> dict[str, int] | None:
+    """``tools`` with only the allowed keys (anything else folds into ``other``) and
+    every count clamped, or None."""
+    if tools is None:
+        return None
+    out: dict[str, int] = {}
+    for name, count in tools.items():
+        kind = tool_kind(name)
+        out[kind] = clamp_count(out.get(kind, 0) + clamp_count(count))
+    return {k: v for k, v in sorted(out.items()) if v > 0}
 
 #: The criteria a case cannot answer before its first investigation and that a runbook
 #: without a rule match therefore waits on forever: techniques (the investigator's
@@ -161,15 +238,19 @@ def trial_eligibility(
     origin: str,
     prefs: Any,
     state: str = "in_review",
+    content_hash: str | None = None,
+    live_hash: str | None = None,
 ) -> RunbookTrialEligibility:
     """Whether ``version`` of ``runbook_id`` can start a trial, with the reason and the
     sentence when it cannot (checked in this order): runbooks, investigator guidance and
-    trials are on; it is an operator version in review or a draft; it can guide the
-    investigator before the verdict (:func:`pre_verdict_blocker`); it passes the same
-    validation a publish requires; and its investigator rendering fits the investigator
-    guidance limit in force, read through ``config.runbook_guidance_budget`` exactly as
-    the library and the investigator read it (a version over it is published for people
-    only, so a trial would compare nothing)."""
+    trials are on; it is an operator version in review or a draft; its text is not the
+    live version's (Round 19, D5: ``content_hash`` equal to ``live_hash``, both given);
+    it can guide the investigator before the verdict (:func:`pre_verdict_blocker`); it
+    passes the same validation a publish requires; and its investigator rendering fits
+    the investigator guidance limit in force, read through
+    ``config.runbook_guidance_budget`` exactly as the library and the investigator read
+    it (a version over it is published for people only, so a trial would compare
+    nothing)."""
     cfg = getattr(prefs, "runbooks", None)
     if cfg is not None and not getattr(cfg, "enabled", True):
         return _eligibility("runbooks_off")
@@ -182,6 +263,8 @@ def trial_eligibility(
         return _eligibility("builtin")
     if state not in ("in_review", "draft"):
         return _eligibility("not_in_review")
+    if content_hash and live_hash and content_hash == live_hash:
+        return _eligibility("same_as_live")
     blocker = pre_verdict_blocker(defn)
     if blocker is not None:
         return _eligibility(blocker)
@@ -190,6 +273,40 @@ def trial_eligibility(
     if prompt_chars(defn, version) > runbook_guidance_budget(prefs):
         return _eligibility("over_guidance_limit")
     return _eligibility(None)
+
+
+def return_eligibility(
+    doc: Any,
+    *,
+    prefs: Any,
+    active_trial: bool,
+    meanwhile_hash: str | None,
+    origin: str | None = None,
+) -> RunbookTrialEligibility:
+    """Whether the live version of ``doc`` (a stored runbook) can be moved back to trial
+    (Round 19), checked in this order: a built-in never; a live version is needed; no
+    draft or version in review may exist; no trial may be running; then the live text
+    must pass :func:`trial_eligibility` as the trial version it would become (the next
+    version number, because the guidance length and validation render the version
+    label), with ``meanwhile_hash`` the text new cases get meanwhile (``same_as_live``
+    when it is the same text)."""
+    from .runbook_catalog import stored_hash, working_version
+
+    runbook_id = str(getattr(doc, "id", "") or "")
+    kind = origin or str(getattr(doc, "origin", "operator") or "operator")
+    if kind == "builtin" or runbook_id in BUILTIN_RUNBOOK_IDS:
+        return _eligibility("builtin")
+    live = getattr(doc, "live", None)
+    if live is None:
+        return _eligibility("not_published")
+    if working_version(doc) is not None:
+        return _eligibility("has_working_version")
+    if active_trial:
+        return _eligibility("trial_running")
+    return trial_eligibility(
+        live.definition, runbook_id=runbook_id, version=int(doc.next_version_number()), origin=kind,
+        prefs=prefs, state="in_review", content_hash=stored_hash(live), live_hash=meanwhile_hash,
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -284,6 +401,9 @@ class TrialPreview:
     days: int
     per_day: float
     at_least: bool
+    #: Round 19: each matched case's normal investigation cost (``Case.token_cost``),
+    #: for the Start trial and Move back to trial estimates.
+    matched_costs: tuple[float, ...] = ()
 
 
 def trial_preview(
@@ -302,16 +422,40 @@ def trial_preview(
     bounded window and says whether it was ``capped``)."""
     catalog = tuple(catalog_as_published)
     considered = matched = 0
+    costs: list[float] = []
     for case in cases:
         considered += 1
         facts = pre_verdict_facts_from_case(case, prefs=prefs, source_types=source_types)
         if population_match(facts, catalog, runbook_id=runbook_id, version=version, fallback=fallback).in_population:
             matched += 1
+            try:
+                costs.append(float(getattr(case, "token_cost", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                costs.append(0.0)
     span = max(1, int(days))
     return TrialPreview(
         considered=considered, matched=matched, days=span,
-        per_day=round(matched / span, 1), at_least=bool(capped),
+        per_day=round(matched / span, 1), at_least=bool(capped), matched_costs=tuple(costs),
     )
+
+
+def trial_estimates(*, per_day: float, max_cases_per_day: int, target_pairs: int, min_days: int,
+                    matched_costs: Iterable[float]) -> tuple[float, int | None, float | None, float | None]:
+    """The Start trial estimates (SPEC 5.1): paired cases a day at today's pace and the
+    daily cap (``min(per_day, max_cases_per_day)``), the days to the target (at least
+    the minimum; ``None`` with no case a day), the median normal investigation cost of
+    the matched cases and the target's cost at that rate (``None`` without a case)."""
+    import math
+    import statistics
+
+    per_paired = round(min(float(per_day), float(max_cases_per_day)), 4)
+    days = None
+    if per_paired > 0:
+        days = max(int(min_days), int(math.ceil(int(target_pairs) / per_paired)))
+    costs = [float(c) for c in matched_costs]
+    median = round(statistics.median(costs), 6) if costs else None
+    cost = round(median * int(target_pairs), 6) if median is not None else None
+    return per_paired, days, median, cost
 
 
 # --------------------------------------------------------------------------- #
@@ -591,6 +735,8 @@ def summary_of(trial: RunbookTrialMeta) -> RunbookTrialSummary:
         trial_id=trial.trial_id, version=trial.version, phase=trial.phase,
         started_at=trial.started_at or None, started_by=trial.started_by or None,
         paired=int(trial.last_paired), reading=trial.last_reading,
+        target_pairs=int(trial.settings.target_pairs), min_days=int(trial.settings.min_days),
+        origin=trial.origin, reading_at=trial.reading_at,
     )
 
 
@@ -677,7 +823,10 @@ def trial_step_fields(*, record_id: str, tool: str, query: Any, status: str, row
 
 
 __all__ = [
-    "INELIGIBLE_MESSAGES", "MAX_SHADOWS_PER_CASE", "RECORD_ID_PREFIX", "ROUTER_SHORTCUT_PATH",
+    "INELIGIBLE_MESSAGES", "LOOKUP_TO_INVESTIGATOR_TOOL", "MAX_SHADOWS_PER_CASE", "RECORD_ID_PREFIX",
+    "ROUTER_SHORTCUT_PATH", "TRIAL_COUNT_MAX", "TRIAL_NOT_INDEXED_NOTE", "TRIAL_NOT_STARTED_CODE",
+    "TRIAL_RECENT_DAYS", "TRIAL_RECENT_INDEX_MAX", "TRIAL_RECENT_MAX", "TRIAL_TOKENS_MAX", "TRIAL_TOOL_KINDS",
+    "TRIAL_TOOL_OTHER", "clamp_count", "clamp_tools", "return_eligibility", "tool_kind",
     "SHADOW_QUEUE_MAX", "TRIAL_ACTIVE_CODE", "TRIAL_HISTORY_MAX", "TRIAL_ID_PREFIX",
     "TRIAL_INELIGIBLE_CODE", "TRIAL_LIMIT_CODE", "TRIAL_RATE_FLOOR", "TRIAL_REASON_REQUIRED_CODE",
     "TRIAL_REQUIRED_CODE", "TRIAL_SALT", "TRIAL_STATE_CODE", "PopulationMatch", "SampleDecision",
@@ -686,6 +835,6 @@ __all__ = [
     "new_record_id", "new_trial_id", "phase_now", "population_match", "pre_verdict_blocker",
     "pre_verdict_facts_from_case", "query_fingerprint", "sample_decision", "sample_rate_for",
     "settings_snapshot", "spend_block", "summary_of", "trial_eligibility", "trial_matchable",
-    "trial_preview", "trial_routes_visible", "trial_score", "trial_shadow_fields",
+    "trial_estimates", "trial_preview", "trial_routes_visible", "trial_score", "trial_shadow_fields",
     "trial_shadow_summary", "trial_step_fields", "visible_trial",
 ]

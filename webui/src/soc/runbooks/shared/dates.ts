@@ -1,11 +1,13 @@
 /**
- * Dates on runbook surfaces (Round 14, SPEC §4.10.5, §4.10.12): "Oct 29, 2026", the review
+ * Dates on runbook surfaces (Round 14, SPEC §4.10.5, §4.10.12): "29 Oct 2026", the review
  * due words ("in 4 days", "Due today", "Overdue") and a short published stamp. Times are
  * shown in the viewer's display zone. Pure helpers with an injectable clock for tests.
  *
  * Review dates are compared by calendar day in the viewer's zone, so a review due at
  * 00:30 tomorrow reads "in 1 day" at 23:00 today, never "Due today".
  */
+
+import { currentViewerZone, formatDay as formatDayIn } from '@/lib/time';
 
 const DAY_MS = 86_400_000;
 
@@ -31,15 +33,34 @@ export function calendarDaysFrom(ms: number, now: number): number {
   return Math.round((startOfDay(ms) - startOfDay(now)) / DAY_MS);
 }
 
-/** "Oct 29, 2026"; the stored text when it is not a date; "" when absent. */
+/**
+ * "29 Oct 2026" in the viewer's time zone (Round 19: through `@/lib/time`, the one time module,
+ * so a runbook date reads like every other date in the Console); the stored text when it is
+ * not a date; "" when absent.
+ */
 export function formatDay(iso: string | null | undefined): string {
   const ms = parse(iso);
   if (ms === null) return iso ?? '';
-  try {
-    return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  } catch {
-    return iso ?? '';
-  }
+  return formatDayIn(ms, { zone: currentViewerZone() });
+}
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * An operator day (`YYYY-MM-DD`: a trial day, a projected day, the last day of sampling) as
+ * "12 Dec 2026". A calendar date names no instant, so it is printed as the date it names and
+ * never moved into the viewer's zone (read as UTC midnight and shown west of UTC, it would read
+ * a day early). `year: 'auto'` leaves the current year out ("12 Dec"). Anything that is not a
+ * bare date goes through `formatDay`; "" when absent.
+ */
+export function formatCalendarDay(
+  day: string | null | undefined,
+  opts: { year?: 'always' | 'auto'; now?: number } = {},
+): string {
+  if (!day) return '';
+  if (!CALENDAR_DAY.test(day)) return formatDay(day);
+  if (Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return day;
+  return formatDayIn(`${day}T00:00:00Z`, { zone: 'utc', year: opts.year ?? 'always', now: opts.now });
 }
 
 export type ReviewDue = 'overdue' | 'today' | 'soon' | 'later';

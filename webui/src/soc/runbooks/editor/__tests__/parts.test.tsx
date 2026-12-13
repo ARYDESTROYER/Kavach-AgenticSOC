@@ -46,7 +46,7 @@ describe('governance strip', () => {
     expect(within(current as HTMLElement).getByText('v2 by you')).toBeInTheDocument();
     expect(screen.getByText('v1 is live')).toBeInTheDocument();
     expect(screen.getByText('3 open cases stay on v1')).toBeInTheDocument();
-    expect(screen.getByText(/Nov 2, 2026, in 4 days/)).toBeInTheDocument();
+    expect(screen.getByText(/2 Nov 2026, in 4 days/)).toBeInTheDocument();
     expect(screen.getByText('Detection engineering')).toBeInTheDocument();
   });
 
@@ -96,7 +96,7 @@ describe('governance strip', () => {
     wrap(<GovernanceStrip detail={detail} username="asha" isNew={false} dirty={false} now={NOW} />);
     const current = screen.getByRole('list', { name: 'Lifecycle' }).querySelector('[aria-current="step"]') as HTMLElement;
     expect(current).toHaveTextContent('Retired·read only');
-    expect(screen.getByText('v1, retired by you on Oct 28, 2026')).toBeInTheDocument();
+    expect(screen.getByText('v1, retired by you on 28 Oct 2026')).toBeInTheDocument();
     expect(screen.getByText('1 open case still runs v1')).toBeInTheDocument();
     expect(screen.queryByText('Review due')).toBeNull();
     expect(screen.queryByText('Live version')).toBeNull();
@@ -106,7 +106,7 @@ describe('governance strip', () => {
     const note = { by: 'priya', at: '2026-10-27T10:00:00Z', text: 'Add the host owner step.' };
     const inReview = makeDetail({ draft: null, in_review: makeVersion(2, 'in_review', makeDefinition(), { review_notes: [note] }) });
     const { unmount } = wrap(<GovernanceStrip detail={inReview} username="asha" isNew={false} dirty={false} now={NOW} />);
-    expect(screen.getByText('Sent back by priya on Oct 27, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Sent back by priya on 27 Oct 2026')).toBeInTheDocument();
     expect(screen.getByText('Add the host owner step.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
     unmount();
@@ -121,12 +121,12 @@ describe('governance strip', () => {
       draft: null,
     });
     const { unmount } = wrap(<GovernanceStrip detail={detail} username="priya" isNew={false} dirty={false} now={NOW} />);
-    expect(screen.getByText(/^v1, published by you on Oct 21, 2026$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Oct 25, 2026 by you$/)).toBeInTheDocument();
+    expect(screen.getByText(/^v1, published by you on 21 Oct 2026$/)).toBeInTheDocument();
+    expect(screen.getByText(/^25 Oct 2026 by you$/)).toBeInTheDocument();
     unmount();
     wrap(<GovernanceStrip detail={detail} username="asha" isNew={false} dirty={false} now={NOW} />);
-    expect(screen.getByText(/^v1, published by priya on Oct 21, 2026$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Oct 25, 2026 by priya$/)).toBeInTheDocument();
+    expect(screen.getByText(/^v1, published by priya on 21 Oct 2026$/)).toBeInTheDocument();
+    expect(screen.getByText(/^25 Oct 2026 by priya$/)).toBeInTheDocument();
   });
 
   it('names a draft a retired runbook still holds as waiting, with its review notes newest first', () => {
@@ -143,7 +143,7 @@ describe('governance strip', () => {
     wrap(<GovernanceStrip detail={detail} username="asha" isNew={false} dirty={false} now={NOW} />);
     expect(screen.getByText('Waiting').nextElementSibling).toHaveTextContent('v2 draft by you, kept while the runbook is retired');
     const box = screen.getByRole('region', { name: 'Review notes' });
-    expect(within(box).getByText('Sent back by you on Oct 28, 2026')).toBeInTheDocument();
+    expect(within(box).getByText('Sent back by you on 28 Oct 2026')).toBeInTheDocument();
     expect(within(box).getByText('Add the isolation step.')).toBeInTheDocument();
     expect(within(box).queryByText('Name the owner.')).toBeNull();
   });

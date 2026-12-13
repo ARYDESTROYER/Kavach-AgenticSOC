@@ -18,6 +18,7 @@ import { Download, FileUp, MoreHorizontal, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Callout } from '@/design-system/callout';
+import { ExplainTrigger } from '@/design-system/explain';
 import { ListRow, ListRows } from '@/design-system/list-row';
 import { Panel } from '@/design-system/panel';
 import { StatusDot } from '@/design-system/status-dot';
@@ -36,7 +37,8 @@ import type {
 } from '@/lib/types-runbooks';
 import type { NavOpts } from '@/soc/nav-types';
 import { useCan } from '@/soc/components/Can';
-import { DataTable, type DataTableColumn } from '@/soc/components/DataTable';
+import { DataTable, type DataTableColumn, type SortState } from '@/soc/components/DataTable';
+import { DemoNotice } from '@/soc/components/DemoNotice';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { KpiStrip } from '@/soc/components/KpiStrip';
@@ -45,6 +47,7 @@ import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { RuleLink, RuleSheetHost } from '@/soc/components/RuleLink';
+import { useOptionalAuth } from '@/soc/auth';
 import { useDemo } from '@/soc/demo';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
@@ -64,13 +67,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/ui/switch';
 import { Textarea } from '@/ui/textarea';
 
-import type { RunbookCarriedEdits } from '@/soc/runbooks/editor/RunbookEditor';
+import type { EditorView, RunbookCarriedEdits } from '@/soc/runbooks/editor/RunbookEditor';
+import { explainLibraryCompleted, explainMedianToComplete, minutes } from '@/soc/runbooks/performance/explain';
+import { DEMO_RUNBOOKS_TEXT, READING_LABEL } from '@/soc/runbooks/trial/text';
 import { Mono } from '@/soc/runbooks/shared/chips';
 import { formatDay, isReviewDue, reviewDueState, reviewDueWords } from '@/soc/runbooks/shared/dates';
 import { isCaseFiguresHidden, runbookFailure } from '@/soc/runbooks/shared/errors';
 import { ORIGIN_LABEL, PEOPLE_ONLY_GUIDANCE_TEXT, RUNBOOK_LIMITS, RUNBOOK_STATE_LABEL, countNoun } from '@/soc/runbooks/shared/labels';
 
 const RunbookEditor = React.lazy(() => import('@/soc/runbooks/editor/RunbookEditor'));
+/** Round 19: the library's Trials panel, its own lazy chunk. */
+const TrialsPanel = React.lazy(() => import('@/soc/runbooks/library/TrialsPanel'));
 
 export const PAGE_TITLE = 'Runbooks';
 /** The definition of SPEC §4.10.1, word for word (the Help Center page opens with it too). */
@@ -214,17 +221,57 @@ function RunbookTitleLink({ r }: { r: RunbookSummary }) {
   );
 }
 
+/** Whole days since a trial started (the server counts the same way). */
+function daysSince(iso: string | null, now = Date.now()): number | null {
+  const ms = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(ms) ? null : Math.max(0, Math.floor((now - ms) / 86_400_000));
+}
+
+/**
+ * Round 19 (SPEC §5.6): a running trial's second line, "Not enough evidence yet · 31 of 100
+ * paired · day 18 of at least 14". Without `cases:read` the server sends no reading or counts,
+ * so the line is left out.
+ */
+export function trialLine(r: RunbookSummary): string | null {
+  const trial = runningTrialOf(r);
+  if (!trial || trial.paired == null || !trial.reading) return null;
+  const parts = [READING_LABEL[trial.reading]];
+  parts.push(trial.target_pairs != null ? `${trial.paired.toLocaleString()} of ${trial.target_pairs.toLocaleString()} paired` : `${trial.paired.toLocaleString()} paired`);
+  const days = daysSince(trial.started_at);
+  if (days != null) parts.push(trial.min_days != null ? `day ${days.toLocaleString()} of at least ${trial.min_days.toLocaleString()}` : `day ${days.toLocaleString()}`);
+  return parts.join(' · ');
+}
+
 function StateCell({ r }: { r: RunbookSummary }) {
   const text = stateText(r);
   const trial = runningTrialOf(r);
-  if (r.state === 'trial') return <StatusDot tone="info">{text}</StatusDot>;
+  const line = trialLine(r);
+  if (r.state === 'trial') {
+    return (
+      <span className="flex flex-col">
+        <StatusDot tone="info">{text}</StatusDot>
+        {line ? (
+          <span className="text-xs text-muted-foreground" data-trial-line="">
+            {line}
+          </span>
+        ) : null}
+      </span>
+    );
+  }
   if (r.state === 'in_review') return <StatusDot tone="warning">{text}</StatusDot>;
   if (r.state === 'retired') return <StatusDot tone="neutral">{text}</StatusDot>;
   return (
     <span className="flex flex-col">
       <span className="text-sm text-foreground">{text}</span>
       {r.state === 'published' && trial ? (
-        <span className="text-xs text-info-text" data-trial-chip="">{`v${trial.version.toLocaleString()} in trial`}</span>
+        <>
+          <span className="text-xs text-info-text" data-trial-chip="">{`v${trial.version.toLocaleString()} in trial`}</span>
+          {line ? (
+            <span className="text-xs text-muted-foreground" data-trial-line="">
+              {line}
+            </span>
+          ) : null}
+        </>
       ) : r.state === 'published' && r.draft_version != null ? (
         <span className="text-xs text-muted-foreground">{`Draft v${r.draft_version.toLocaleString()} in progress`}</span>
       ) : null}
@@ -233,6 +280,27 @@ function StateCell({ r }: { r: RunbookSummary }) {
         <span className="text-xs text-muted-foreground" data-guidance-flag="">
           {PEOPLE_ONLY_GUIDANCE_TEXT}
         </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A phone row's status line: a running trial's line and the people-only flag, as the table shows them. */
+function PhoneStatus({ r }: { r: RunbookSummary }) {
+  const line = trialLine(r);
+  const people = r.state === 'published' && r.over_guidance_budget;
+  if (!line && !people) return null;
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      {line ? (
+        <span className="text-sm text-muted-foreground" data-trial-line="">
+          {line}
+        </span>
+      ) : null}
+      {people ? (
+        <StatusDot tone="neutral" wrap data-guidance-flag="">
+          {PEOPLE_ONLY_GUIDANCE_TEXT}
+        </StatusDot>
       ) : null}
     </span>
   );
@@ -261,6 +329,60 @@ function LoadingNumeral() {
 const PARTIAL_BOUND = 'At least this many: some runs in this window are not counted.';
 
 const HIDDEN_TEXT = { forbidden: 'You do not have access to cases.', scope: 'Hidden while row-level scope is on.' } as const;
+
+/**
+ * Round 19 (SPEC §5.6): a library row's trial actions, each opening the editor with the action
+ * to apply once (in Demo mode the editor opens its dialogs with the submits held back). Open
+ * trial needs `cases:read`; the rest need `runbooks:publish`.
+ */
+function RowMenu({
+  r,
+  onAction,
+  canPublish,
+  canCases,
+}: {
+  r: RunbookSummary;
+  onAction: (id: string, action: NavOpts['runbookAction'] | null, view?: NavOpts['runbookView']) => void;
+  canPublish: boolean;
+  canCases: boolean;
+}) {
+  const running = !!runningTrialOf(r);
+  const operator = r.origin !== 'builtin';
+  const working = r.draft_version != null || r.in_review_version != null;
+  const items: Array<{ key: string; label: string; run: () => void }> = [];
+  if (canCases && operator && r.trial) items.push({ key: 'open', label: 'Open trial', run: () => onAction(r.id, null, 'trial') });
+  if (canPublish && operator && !r.retired && !running && working) items.push({ key: 'start', label: 'Start trial', run: () => onAction(r.id, 'start-trial') });
+  if (canPublish && operator && !r.retired && !running && !working && r.live_version != null) {
+    items.push({ key: 'return', label: 'Move back to trial', run: () => onAction(r.id, 'return-to-trial') });
+  }
+  if (canPublish && operator && running) items.push({ key: 'stop', label: 'Stop trial', run: () => onAction(r.id, 'stop-trial') });
+  if (!items.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={`Actions for ${r.title}`}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          data-row-menu={r.id}
+        >
+          <MoreHorizontal aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48" onClick={(event) => event.stopPropagation()}>
+        {items.map((item) => (
+          <DropdownMenuItem key={item.key} onSelect={item.run} data-row-action={item.key}>
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /** A case number that opens the case; a plain click goes through the router. */
 function CaseLink({ caseId, label }: { caseId: string; label: string }) {
@@ -561,6 +683,14 @@ export default function Runbooks(_props: RunbooksProps = {}) {
     [navigate],
   );
   const backToLibrary = React.useCallback(() => navigate('runbooks'), [navigate]);
+  // Round 19: the editor applied a requested action: drop it from the route (the hash is the
+  // same, so no history entry is added and Back never opens the dialog again).
+  const navApplied = React.useCallback(
+    (view: EditorView) => {
+      if (openId && openId !== 'new') navigate('runbooks', { id: openId, runbookView: view === 'performance' ? 'performance' : view });
+    },
+    [navigate, openId],
+  );
 
   if (openId) {
     const handed = handoff.current && handoff.current.id === openId ? handoff.current : null;
@@ -586,6 +716,8 @@ export default function Runbooks(_props: RunbooksProps = {}) {
             onOpenRunbook={openRunbook}
             onBackToLibrary={backToLibrary}
             landOnHeading={switched}
+            nav={{ view: opts?.runbookView, trialTab: opts?.trialTab, action: opts?.runbookAction }}
+            onNavApplied={navApplied}
           />
         </React.Suspense>
       </PageContainer>
@@ -603,6 +735,10 @@ export default function Runbooks(_props: RunbooksProps = {}) {
       onRetry={() => setTick((t) => t + 1)}
       onOpen={openRunbook}
       onCreate={(rule) => navigate('runbooks', rule ? { id: 'new', rule } : { id: 'new' })}
+      onAction={(id, action, view) => navigate('runbooks', { id, ...(action ? { runbookAction: action } : {}), ...(view ? { runbookView: view } : {}) })}
+      focusTrials={opts?.runbookPanel === 'trials'}
+      onTrialsFocused={() => navigate('runbooks')}
+      refreshKey={tick}
     />
   );
 }
@@ -617,6 +753,12 @@ interface LibraryViewProps {
   onRetry: () => void;
   onOpen: (id: string, detail?: RunbookDetail) => void;
   onCreate: (rule?: string) => void;
+  /** Round 19: a row menu action, opening the editor with the action or view to apply once. */
+  onAction?: (id: string, action: NavOpts['runbookAction'] | null, view?: NavOpts['runbookView']) => void;
+  /** Round 19: scroll to and focus the Trials heading (the Agent effectiveness link). */
+  focusTrials?: boolean;
+  onTrialsFocused?: () => void;
+  refreshKey?: number;
 }
 
 function RunbookLibraryView({
@@ -629,8 +771,15 @@ function RunbookLibraryView({
   onRetry,
   onOpen,
   onCreate,
+  onAction,
+  focusTrials = false,
+  onTrialsFocused,
+  refreshKey = 0,
 }: LibraryViewProps) {
   const canManage = useCan('runbooks', 'manage');
+  const canPublish = useCan('runbooks', 'publish');
+  const canCases = useCan('cases', 'read');
+  const username = useOptionalAuth()?.username ?? null;
   const demo = useDemo().active;
   const isPhone = useMediaQuery('(max-width: 767px)');
   const [q, setQ] = React.useState('');
@@ -642,21 +791,54 @@ function RunbookLibraryView({
   const canWrite = canManage && !demo;
 
   const runbooks = React.useMemo(() => library?.runbooks ?? [], [library]);
-  const rows = React.useMemo(
-    () =>
-      runbooks
-        .filter((r) => matchesState(r, state))
-        .filter((r) => (origin === 'any' ? true : r.origin === origin))
-        .filter((r) => matchesQuery(r, q.trim()))
-        .sort((a, b) => a.title.localeCompare(b.title)),
-    [runbooks, state, origin, q],
-  );
   const metrics = figures.kind === 'ready' ? figures.metrics : null;
+  // Round 19: the Completed and Median to complete columns sort the table (by title otherwise).
+  const [sort, setSort] = React.useState<SortState | null>(null);
+  const rows = React.useMemo(() => {
+    const per = new Map((metrics?.per_runbook ?? []).map((row) => [row.id, row] as const));
+    const value = (r: RunbookSummary): number =>
+      sort?.id === 'completed' ? per.get(r.id)?.completed ?? 0 : per.get(r.id)?.median_minutes_to_complete ?? -1;
+    return runbooks
+      .filter((r) => matchesState(r, state))
+      .filter((r) => (origin === 'any' ? true : r.origin === origin))
+      .filter((r) => matchesQuery(r, q.trim()))
+      .sort((a, b) => {
+        if (sort && (sort.id === 'completed' || sort.id === 'median')) {
+          const d = value(a) - value(b);
+          if (d !== 0) return sort.dir === 'asc' ? d : -d;
+        }
+        return a.title.localeCompare(b.title);
+      });
+  }, [runbooks, state, origin, q, sort, metrics]);
   const runsBy = React.useMemo(() => {
     const map = new Map<string, number>();
     for (const row of metrics?.per_runbook ?? []) map.set(row.id, row.started);
     return map;
   }, [metrics]);
+  // Round 19 (SPEC §5.6): Completed and Median to complete beside Runs, from the same read.
+  const perRunbook = React.useMemo(() => new Map((metrics?.per_runbook ?? []).map((row) => [row.id, row] as const)), [metrics]);
+
+  // Round 19: the Agent effectiveness link lands on the Trials heading, once it shows.
+  React.useEffect(() => {
+    if (!focusTrials) return undefined;
+    let tries = 40;
+    let timer = 0;
+    const go = () => {
+      const heading = document.getElementById('runbook-trials-heading');
+      if (heading) {
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        heading.scrollIntoView?.({ block: 'start' });
+        heading.focus();
+        onTrialsFocused?.();
+        return;
+      }
+      if ((tries -= 1) > 0) timer = window.setTimeout(go, 50);
+    };
+    go();
+    return () => window.clearTimeout(timer);
+    // Once per request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTrials]);
 
   // The strip counts the library as it is, never as the table is filtered: a built-in that a
   // published copy replaces is listed only with "Show replaced built-ins" on and is never counted.
@@ -730,26 +912,23 @@ function RunbookLibraryView({
       id: 'name',
       header: 'Name',
       wrap: true,
-      minWidth: '14rem',
+      minWidth: '12rem',
+      // Round 19: the phases and steps sit under the name, so the run columns fit at 1440px.
       cell: (r) => (
         <span className="flex min-w-0 flex-col gap-0.5">
           <RunbookTitleLink r={r} />
           <span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]" data-runbook-line="">
             {nameLine(r)}
           </span>
+          <span className="text-xs tabular-nums text-muted-foreground" data-runbook-steps="">
+            {stepsText(r)}
+          </span>
         </span>
       ),
       text: (r) => r.title,
     },
-    { id: 'applies', header: 'Applies to', width: '24%', wrap: true, cell: (r) => <AppliesTo r={r} /> },
-    { id: 'state', header: 'State', width: '8rem', wrap: true, cell: (r) => <StateCell r={r} />, text: stateText },
-    {
-      id: 'steps',
-      header: 'Steps',
-      width: '9.5rem',
-      cell: (r) => <span className="whitespace-nowrap tabular-nums">{stepsText(r)}</span>,
-      text: stepsText,
-    },
+    { id: 'applies', header: 'Applies to', minWidth: '12rem', wrap: true, cell: (r) => <AppliesTo r={r} /> },
+    { id: 'state', header: 'State', width: '9rem', wrap: true, cell: (r) => <StateCell r={r} />, text: stateText },
     ...(showRuns
       ? [
           {
@@ -763,9 +942,52 @@ function RunbookLibraryView({
               return <span className="tabular-nums">{partial ? `at least ${n}` : n}</span>;
             },
           },
+          {
+            id: 'completed',
+            header: 'Completed',
+            width: '7.5rem',
+            align: 'right' as const,
+            kind: 'number' as const,
+            sortable: true,
+            cell: (r: RunbookSummary) => {
+              const n = perRunbook.get(r.id)?.completed ?? 0;
+              return (
+                <span className="tabular-nums">
+                  <ExplainTrigger explanation={explainLibraryCompleted(n, r.title, windowLabel, partial)}>{partial ? `at least ${n.toLocaleString()}` : n.toLocaleString()}</ExplainTrigger>
+                </span>
+              );
+            },
+          },
+          {
+            id: 'median',
+            header: 'Median to complete',
+            width: '10rem',
+            align: 'right' as const,
+            sortable: true,
+            cell: (r: RunbookSummary) => {
+              const row = perRunbook.get(r.id);
+              const median = row?.median_minutes_to_complete ?? null;
+              if (median == null) return <span className="text-muted-foreground">None yet</span>;
+              return (
+                <span className="tabular-nums">
+                  <ExplainTrigger explanation={explainMedianToComplete(r.live_version, median, row?.completed ?? 0, null, partial)}>{`${minutes(median)} min`}</ExplainTrigger>
+                </span>
+              );
+            },
+          },
         ]
       : []),
     { id: 'review', header: 'Review due', width: '9rem', wrap: true, cell: (r) => <ReviewCell r={r} /> },
+    ...(onAction && (canPublish || canCases)
+      ? [
+          {
+            id: 'actions',
+            header: <span className="sr-only">Actions</span>,
+            width: '4.25rem',
+            cell: (r: RunbookSummary) => <RowMenu r={r} onAction={onAction} canPublish={canPublish} canCases={canCases} />,
+          },
+        ]
+      : []),
   ];
 
   const headerActions = (
@@ -818,9 +1040,7 @@ function RunbookLibraryView({
     <PageContainer variant="wide" data-testid="runbooks-library">
       <PageHeader title={PAGE_TITLE} help={PAGE_HELP} actions={headerActions} />
 
-      {demo ? (
-        <p className="text-sm text-muted-foreground">Runbooks cannot be edited in Demo Mode. The cases show Demo runs.</p>
-      ) : null}
+      {demo ? <DemoNotice>{`${DEMO_RUNBOOKS_TEXT} The cases show Demo runs.`}</DemoNotice> : null}
 
       {migration ? (
         <Callout
@@ -883,6 +1103,12 @@ function RunbookLibraryView({
               : { value: <LoadingNumeral />, sub: 'Loading' })}
         />
       </KpiStrip>
+
+      {canCases ? (
+        <React.Suspense fallback={<div className="surface-panel h-24 animate-pulse motion-reduce:animate-none" aria-hidden />}>
+          <TrialsPanel canCases={canCases} canPublish={canPublish} username={username} refreshKey={refreshKey} />
+        </React.Suspense>
+      ) : null}
 
       <Panel
         title="Library"
@@ -969,12 +1195,10 @@ function RunbookLibraryView({
                   title={r.title}
                   description={`${ORIGIN_LABEL[r.origin]} · ${stateText(r)} · ${stepsText(r)}`}
                   // Round 17: the people-only flag, on its own line (the description truncates).
-                  status={
-                    r.state === 'published' && r.over_guidance_budget ? (
-                      <StatusDot tone="neutral" wrap data-guidance-flag="">
-                        {PEOPLE_ONLY_GUIDANCE_TEXT}
-                      </StatusDot>
-                    ) : undefined
+                  // Round 19 (TRIAL-X14): a running trial's line too, as the table's state cell has.
+                  status={trialLine(r) || (r.state === 'published' && r.over_guidance_budget) ? <PhoneStatus r={r} /> : undefined}
+                  actions={
+                    onAction && (canPublish || canCases) ? <RowMenu r={r} onAction={onAction} canPublish={canPublish} canCases={canCases} /> : undefined
                   }
                   href={pageHash('runbooks', { id: r.id })}
                 />
@@ -1003,6 +1227,8 @@ function RunbookLibraryView({
             loadingRows={6}
             onRowClick={(r) => onOpen(r.id)}
             showRowAction={false}
+            sort={sort}
+            onSortChange={setSort}
             ariaLabel="Runbooks"
             emptyState={
               <EmptyState

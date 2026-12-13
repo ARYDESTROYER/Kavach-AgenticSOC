@@ -48,6 +48,7 @@ import {
   restoreRunbook,
   restoreRunbookVersionAsDraft,
   retireRunbook,
+  returnRunbookToTrial,
   saveRunbookDraft,
   startRunbookTrial,
   stopRunbookTrial,
@@ -57,6 +58,7 @@ import {
 import { downloadBlob } from '@/lib/download-blob';
 import { humanizeAge } from '@/lib/format';
 import type { Case } from '@/lib/types';
+import type { NavOpts } from '@/soc/nav-types';
 import type {
   MatchPreview,
   PhaseId,
@@ -72,6 +74,7 @@ import { useOptionalAuth } from '@/soc/auth';
 import { Unauthorized, useCan } from '@/soc/components/Can';
 import { cn } from '@/lib/cn';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
+import { DemoNotice } from '@/soc/components/DemoNotice';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageHeader } from '@/soc/components/PageHeader';
@@ -93,6 +96,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu';
 import { Label } from '@/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
 import { Textarea } from '@/ui/textarea';
 
@@ -131,14 +135,51 @@ import { DETAILS_ID, Outline } from './Outline';
 import { SourceView } from './SourceView';
 import { StepForm } from './StepForm';
 import { PublishFromTrialDialog, StartTrialDialog, StopTrialDialog } from '../trial/TrialDialogs';
-import { TRIAL_SCOPE_TEXT, trialHistoryLines } from '../trial/text';
+import { MoveBackDialog, type MoveBackRequest } from '../trial/MoveBackDialog';
+import { TrialChooser } from '../trial/TrialChooser';
+import {
+  DEMO_RUNBOOKS_TEXT,
+  DEMO_TRIAL_EDIT_TEXT,
+  NO_CASES_TRIAL_TEXT,
+  RETIRE_NONE_LIVE_TEXT,
+  SAVE_THEN_TRIAL_TEXT,
+  TRIAL_SCOPE_TEXT,
+  TRIAL_TABS,
+  meanwhileSentence,
+  trialHistoryLines,
+  type TrialTab,
+} from '../trial/text';
 import { useTrialView } from '../trial/useTrialView';
 import { formatDay } from '../shared/dates';
+import { trialAffordance } from './trialAffordance';
 
 /** The Trial view (Round 17) is its own lazy chunk inside the Runbooks chunk. */
 const TrialPanel = React.lazy(() => import('../trial/TrialPanel'));
+/** Round 19: the Performance view, its own lazy chunk. */
+const PerformancePanel = React.lazy(() => import('../performance/PerformancePanel'));
 
-export type EditorView = 'edit' | 'preview' | 'source' | 'trial';
+export type EditorView = 'edit' | 'preview' | 'source' | 'trial' | 'performance';
+
+/** The number of criteria an Applies when holds (each present criterion counts once). */
+export function conditionCount(a: RunbookDefinition['applies_when']): number {
+  let n = 0;
+  for (const list of [a.rule_ids, a.mitre, a.entity_types, a.sources, a.verdicts, a.statuses, a.any_tags]) if (list.length) n += 1;
+  if (a.severity_at_least) n += 1;
+  if (a.min_event_count != null) n += 1;
+  if (a.always) n += 1;
+  return n;
+}
+
+/** Focus the first heading of a region once it shows (a lazy view may still be loading). */
+function focusFirstHeading(selector: string, tries = 40): void {
+  const el = document.querySelector<HTMLElement>(`${selector} :is(h2, h3)`);
+  if (el) {
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus();
+    return;
+  }
+  if (tries > 0) window.setTimeout(() => focusFirstHeading(selector, tries - 1), 50);
+}
 
 /**
  * Edits typed while a create ran. The create saved what it sent, so the new runbook's own
@@ -174,9 +215,16 @@ export interface RunbookEditorProps {
    * shows, unless focus is already on a control. A first view moves nothing.
    */
   landOnHeading?: boolean;
+  /**
+   * Round 19 (SPEC §5): in-memory navigation requests from the route (never in the hash):
+   * the view and the Trial sub-view to open, and a dialog to open once after load.
+   */
+  nav?: { view?: NavOpts['runbookView']; trialTab?: NavOpts['trialTab']; action?: NavOpts['runbookAction'] } | null;
+  /** Called once a navigation request was applied, so the page drops the action from the route. */
+  onNavApplied?: (view: EditorView) => void;
 }
 
-const DEMO_READ_ONLY = 'Runbooks cannot be edited in Demo Mode.';
+const DEMO_READ_ONLY = `Demo mode: ${DEMO_RUNBOOKS_TEXT}`;
 const CONFLICT_TEXT = 'Someone else changed this draft. Reload it to see their changes.';
 const SAVE_FIRST = 'Save or discard your changes to use these.';
 const SET_ASIDE_TITLE = 'Their version is loaded. Your edits were not saved.';
@@ -296,6 +344,8 @@ export function RunbookEditor({
   onOpenRunbook,
   onBackToLibrary,
   landOnHeading = false,
+  nav = null,
+  onNavApplied,
 }: RunbookEditorProps) {
   const isNew = runbookId === 'new';
   const username = useOptionalAuth()?.username ?? null;
@@ -303,6 +353,7 @@ export function RunbookEditor({
   const canPublish = useCan('runbooks', 'publish');
   const canCases = useCan('cases', 'read');
   const canSources = useCan('sources', 'read');
+  const canCost = useCan('cost', 'view');
   const demo = useDemo().active;
   /** `?id=new` for a viewer who cannot create runbooks: a refusal, not an empty draft. */
   const refused = isNew && !canManage;
@@ -387,6 +438,12 @@ export function RunbookEditor({
     setStopTrialOpen(true);
   };
   const [publishTrialOpen, setPublishTrialOpen] = React.useState(false);
+  // Round 19: Move back to trial, the Trial view's sub-view, the "Trial an edit" note and the
+  // collapsed Applies when of the Trial and Performance views.
+  const [moveBackOpen, setMoveBackOpen] = React.useState(false);
+  const [trialTab, setTrialTab] = React.useState<TrialTab>((nav?.trialTab as TrialTab | undefined) ?? 'overview');
+  const [trialEditNote, setTrialEditNote] = React.useState(false);
+  const [conditionsOpen, setConditionsOpen] = React.useState(false);
   /** The server asked for a reason the cached reading did not (the reading changed since it was read). */
   const [publishReasonRequired, setPublishReasonRequired] = React.useState(false);
   const [pendingOpen, setPendingOpen] = React.useState<{
@@ -436,6 +493,35 @@ export function RunbookEditor({
   const matchButtonRef = React.useRef<HTMLButtonElement>(null);
   const moreTriggerRef = React.useRef<HTMLButtonElement>(null);
   const trialButtonRef = React.useRef<HTMLButtonElement>(null);
+  const chooserRef = React.useRef<HTMLButtonElement>(null);
+  /** The chooser the empty Trial view offers, a second "Trial a change" button. */
+  const emptyChooserRef = React.useRef<HTMLButtonElement>(null);
+  /**
+   * The control Move back to trial was opened from, for focus on cancel: the chooser, the empty
+   * Trial view's chooser or More; a library row's action ('nav') has no opener left on this
+   * page, so focus goes to the header's "Trial a change" (else More).
+   */
+  const moveBackReturn = React.useRef<HTMLElement | null>(null);
+  const openMoveBack = (from: 'chooser' | 'empty' | 'more' | 'nav') => {
+    moveBackReturn.current =
+      from === 'more'
+        ? moreTriggerRef.current
+        : from === 'empty'
+          ? emptyChooserRef.current ?? chooserRef.current
+          : chooserRef.current ?? moreTriggerRef.current;
+    setMoveBackOpen(true);
+  };
+  /** Where focus returns when History closes: the History button, or the chooser that opened it. */
+  const historyReturn = React.useRef<HTMLElement | null>(null);
+  const openHistory = (from: 'button' | 'chooser' | 'empty') => {
+    historyReturn.current =
+      from === 'chooser'
+        ? chooserRef.current ?? historyButtonRef.current
+        : from === 'empty'
+          ? emptyChooserRef.current ?? historyButtonRef.current
+          : historyButtonRef.current;
+    setHistoryOpen(true);
+  };
   const stopEditRef = React.useRef<HTMLButtonElement>(null);
   const reloadButtonRef = React.useRef<HTMLButtonElement>(null);
   const copyMineRef = React.useRef<HTMLButtonElement>(null);
@@ -574,7 +660,12 @@ export function RunbookEditor({
   // Row-level data scope hides the trial's figures from this viewer: the Trial view of a
   // running trial says so in one sentence instead of the figures.
   const trialScoped = trialState.status === 'scope';
-  const hasTrialView = !!trialState.view?.trial || (trialScoped && !!activeTrial);
+  // Round 19: the Trial view is always listed for an operator runbook (an empty Trial view
+  // says what a trial is and offers the same control as the header), and Performance for a
+  // runbook with a version that was ever published (built-ins included).
+  const hasTrialView = !isNew && !!detail && !builtin;
+  const everPublished = !!detail && (builtin || detail.versions.some((v) => !!v.published_at));
+  const hasPerformanceView = !isNew && everPublished;
   // The strip's paired count and reading come from the trial view when it is loaded: the
   // chip on the detail holds the reading as it was last read, which can lag behind.
   const stripDetail = React.useMemo<RunbookDetail | null>(() => {
@@ -590,10 +681,12 @@ export function RunbookEditor({
     if (seenRevision.current !== null && revision !== null && revision !== seenRevision.current) trialReload();
     seenRevision.current = revision;
   }, [detail?.revision, trialReload]);
-  // A view that went away (the trial view of a runbook whose trial data is gone) falls back to Edit.
+  // A view that went away (the Trial view of a built-in, Performance of a runbook never
+  // published) falls back to Edit.
   React.useEffect(() => {
-    if (view === 'trial' && (trialState.status === 'ready' || trialScoped) && !hasTrialView) setView('edit');
-  }, [view, trialState.status, trialScoped, hasTrialView]);
+    if (!detail) return;
+    if ((view === 'trial' && !hasTrialView) || (view === 'performance' && !hasPerformanceView)) setView('edit');
+  }, [view, detail, hasTrialView, hasPerformanceView]);
   // Markdown that does not read is an unsaved change wherever the person is.
   const changed = !!working && !!baseline && (!sameDefinition(working, baseline) || (sourceEdited && sourceStale));
   // Once a create or a copy hands over to the new runbook's own page, nothing is left unsaved here.
@@ -603,6 +696,24 @@ export function RunbookEditor({
   const publishable = detail?.draft ?? detail?.in_review ?? null;
   /** The version number the Markdown names: the one being written, or the retired one shown. */
   const sourceVersion = retired ? version?.version ?? null : publishable?.version ?? null;
+  // Round 19 (SPEC §5.1): the trial control the header shows and the line that says why it
+  // cannot be used. Demo mode shows the control a publisher would see and opens what it
+  // opens, with every submit held back.
+  const affordance = trialAffordance({
+    isNew,
+    demo,
+    canPublish,
+    canManage,
+    builtin,
+    retired,
+    hasLive: !!detail?.live && !retired,
+    hasWorking: !!publishable,
+    trialRunning: !!activeTrial,
+    dirty,
+    eligibility: trialEligibility,
+  });
+  const returnEligibility = detail?.return_to_trial ?? null;
+  const hasEarlierVersion = !!detail?.versions.some((v) => v.state === 'superseded' && !!v.published_at);
 
   useUnsavedChanges(dirty && !readOnly);
   useNavigationBlocker(dirty && !readOnly, {
@@ -920,6 +1031,57 @@ export function RunbookEditor({
     showView(next);
   };
 
+  // Round 19 (SPEC §5): the view a runbook opens on (Trial while a trial runs and the viewer
+  // may read cases, else Steps) and the in-memory navigation requests, applied once after the
+  // first load. An action opens its dialog when it may (in Demo mode too, with the submit
+  // held back), else focus goes to the line that says why; then the route drops it, so Back
+  // never opens the dialog again.
+  const navApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (navApplied.current || isNew || !detail || !working || carriedSource !== null) return;
+    navApplied.current = true;
+    const wanted = nav?.view ?? null;
+    let next: EditorView | null = null;
+    if (wanted === 'trial' && hasTrialView) next = 'trial';
+    else if (wanted === 'performance' && hasPerformanceView) next = 'performance';
+    else if (wanted === 'edit' || wanted === 'preview' || wanted === 'source') next = wanted;
+    else if (activeTrial && canCases && hasTrialView) next = 'trial';
+    if (next && next !== view) showView(next);
+    if (nav?.trialTab) setTrialTab(nav.trialTab as TrialTab);
+    const action = nav?.action ?? null;
+    if (!action) return;
+    const reasonLine = () => window.setTimeout(() => document.getElementById(TRIAL_REASON_ID)?.focus(), 0);
+    if (action === 'start-trial') {
+      if (affordance.control === 'start' && affordance.ready && issueCount === 0) setStartTrialOpen(true);
+      else reasonLine();
+    } else if (action === 'return-to-trial') {
+      if (affordance.control === 'change' && returnEligibility?.eligible) openMoveBack('nav');
+      else reasonLine();
+    } else if (action === 'stop-trial') {
+      if (activeTrial && canPublish && !retired) openStopTrial('stop');
+      else reasonLine();
+    }
+    onNavApplied?.(next ?? view);
+    // Applied once per editor, when the runbook first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, working]);
+
+  /** "Trial an edit" (the chooser): the Edit view, the first step's title, and the note. */
+  const trialAnEdit = () => {
+    showView('edit');
+    setTrialEditNote(true);
+    const first = working?.steps[0]?.id ?? null;
+    if (!first || readOnly) return;
+    setSelected(first);
+    if (isPhone) {
+      sheetFocus.current = { stepId: first, field: 'title' };
+      setStepSheetOpen(true);
+      return;
+    }
+    // The menu returns focus to its trigger as it closes; the field takes it after.
+    window.setTimeout(() => focusField(first, 'title'), 50);
+  };
+
   const onSourceChange = (text: string) => {
     if (readOnly) return;
     setSourceText(text);
@@ -1160,6 +1322,43 @@ export function RunbookEditor({
       }
     });
     return published;
+  };
+
+  /**
+   * Move back to trial (Round 19, SPEC §5.4): the live version's text becomes the next version,
+   * in trial. Resolves with the refusal for the dialog to show, or null once it moved. A
+   * conflict, or an answer after the library write (it says `reverted`), reloads the runbook so
+   * the page shows the state the message names.
+   */
+  const moveBackToTrial = async (request: MoveBackRequest): Promise<RunbookApiFailure | null> => {
+    const live = detail?.live;
+    if (!detail || !live) return null;
+    let refusal: RunbookApiFailure | null = null;
+    await run('return-to-trial', async () => {
+      try {
+        const next = await returnRunbookToTrial(runbookId, {
+          expected_revision: detail.revision,
+          version: live.version,
+          content_hash: live.content_hash,
+          ...request,
+        });
+        const copied = next.trial?.version ?? live.version + 1;
+        const restored = request.meanwhile === 'previous' ? next.summary.live_version : null;
+        applyDetail(next, `v${copied.toLocaleString()} is in trial. ${meanwhileSentence(restored)}`);
+        setTrialTab('overview');
+        setView('trial');
+      } catch (err) {
+        const failure = runbookFailure(err, 'Could not move this version back to trial.');
+        if (failure.code === 'runbook_conflict') {
+          refusal = { ...failure, message: 'Someone else changed this runbook. Reload it to see their changes.' };
+          setReloadTick((t) => t + 1);
+        } else {
+          refusal = failure;
+          if (failure.reverted !== null) setReloadTick((t) => t + 1);
+        }
+      }
+    });
+    return refusal;
   };
 
   const reject = () =>
@@ -1475,10 +1674,22 @@ export function RunbookEditor({
       </Button>,
     );
   }
-  if (canPublish && !demo && !builtin && !retired && publishable && !dirty) {
-    if (activeTrial) {
-      // In trial: Publish is the decision this page exists for (Stop trial is in More).
-      primaryActions.push(
+  // Round 19 (SPEC §5.1): the trial control a publisher always sees, enabled or with its reason.
+  const trialReady = affordance.control === 'start' && affordance.ready && !publishBlocked;
+  const trialReasonFor = (): string | undefined => {
+    if (trialReady) return undefined;
+    if (affordance.reason) return TRIAL_REASON_ID;
+    return demo ? READ_ONLY_NOTE_ID : undefined;
+  };
+  if (activeTrial && canPublish && !builtin && !retired && publishable && !dirty) {
+    // In trial: Publish is the decision this page exists for (Stop trial is in More). Demo
+    // mode shows it held back with the reason.
+    primaryActions.push(
+      demo ? (
+        <Button key="publish-demo" type="button" aria-describedby={readOnlyNoteId} onClick={() => undefined} {...softDisabled(true)}>
+          {`Publish v${publishable.version.toLocaleString()}`}
+        </Button>
+      ) : (
         <Button
           key="publish"
           ref={trialButtonRef}
@@ -1490,37 +1701,62 @@ export function RunbookEditor({
           {...softDisabled(writeBusy && !publishBlocked)}
         >
           {publishBlocked ? problemsLabel(issueCount) : `Publish v${publishable.version.toLocaleString()}`}
+        </Button>
+      ),
+    );
+  } else {
+    if (affordance.control === 'start') {
+      // Start trial leads when the version can start one (in Demo mode it opens the dialog
+      // with the submit held back); one that cannot says why before the click.
+      primaryActions.push(
+        <Button
+          key="start-trial"
+          ref={trialButtonRef}
+          type="button"
+          variant={trialReady ? 'default' : 'outline'}
+          onClick={() => {
+            if (trialReady && !writeBusy) setStartTrialOpen(true);
+          }}
+          aria-busy={busy === 'start-trial' || undefined}
+          aria-describedby={trialReasonFor()}
+          data-start-trial-action={
+            trialEligibility?.eligible && !builtin && !retired && !dirty
+              ? 'eligible'
+              : builtin
+                ? 'builtin'
+                : retired
+                  ? 'retired'
+                  : dirty
+                    ? 'unsaved'
+                    : trialEligibility?.reason ?? 'ineligible'
+          }
+          {...softDisabled(writeBusy || !trialReady)}
+        >
+          <FlaskConical aria-hidden />
+          Start trial
         </Button>,
       );
-    } else {
-      // Round 17: Start trial leads when the version can start one; one that cannot says
-      // why before the click (the reason line under the governance strip).
-      const trialOk = !!trialEligibility?.eligible && !publishBlocked;
-      if (trialEligibility) {
-        primaryActions.push(
-          <Button
-            key="start-trial"
-            ref={trialButtonRef}
-            type="button"
-            variant={trialOk ? 'default' : 'outline'}
-            onClick={() => {
-              if (trialOk && !writeBusy) setStartTrialOpen(true);
-            }}
-            aria-busy={busy === 'start-trial' || undefined}
-            aria-describedby={!trialEligibility.eligible ? TRIAL_REASON_ID : undefined}
-            data-start-trial-action={trialEligibility.eligible ? 'eligible' : trialEligibility.reason ?? 'ineligible'}
-            {...softDisabled(writeBusy || !trialOk)}
-          >
-            <FlaskConical aria-hidden />
-            Start trial
-          </Button>,
-        );
-      }
+    } else if (affordance.control === 'change' && detail?.live) {
+      primaryActions.push(
+        <TrialChooser
+          key="trial-change"
+          triggerRef={chooserRef}
+          liveVersion={detail.live.version}
+          canEdit={canManage}
+          moveBack={{ eligible: !!returnEligibility?.eligible, message: returnEligibility?.message || 'Move back to trial is not available for this runbook.' }}
+          hasEarlier={hasEarlierVersion}
+          onTrialEdit={trialAnEdit}
+          onMoveBack={() => openMoveBack('chooser')}
+          onEarlier={() => openHistory('chooser')}
+        />,
+      );
+    }
+    if (canPublish && !demo && !builtin && !retired && publishable && !dirty) {
       primaryActions.push(
         <Button
           key="publish"
           type="button"
-          variant={trialOk ? 'outline' : 'default'}
+          variant={trialReady ? 'outline' : 'default'}
           onClick={() => void publish()}
           disabled={publishBlocked}
           aria-busy={busy === 'publish' || undefined}
@@ -1531,13 +1767,6 @@ export function RunbookEditor({
         </Button>,
       );
     }
-  } else if (demo && canPublish && activeTrial && publishable) {
-    // Demo Mode shows the decision a trial leads to, held back with the reason (§3.5).
-    primaryActions.push(
-      <Button key="publish-demo" type="button" aria-describedby={readOnlyNoteId} onClick={() => undefined} {...softDisabled(true)}>
-        {`Publish v${publishable.version.toLocaleString()}`}
-      </Button>,
-    );
   }
   if (builtin && canManage) {
     primaryActions.push(
@@ -1577,11 +1806,30 @@ export function RunbookEditor({
         </DropdownMenuItem>,
       );
     }
-    if (activeTrial && canPublish && !demo && !retired) {
+    if (activeTrial && canPublish && !retired) {
+      // In Demo mode the dialog opens with its submit held back (SPEC §5.1).
       moreItems.push(
         <DropdownMenuItem key="stop-trial" onSelect={() => openStopTrial('stop')}>
           <Square aria-hidden />
           Stop trial
+        </DropdownMenuItem>,
+      );
+    }
+    if (affordance.control === 'change' && detail.live) {
+      // Round 19: Move back to trial, also from More, disabled with its reason when it cannot run.
+      const eligible = !!returnEligibility?.eligible;
+      moreItems.push(
+        <DropdownMenuItem
+          key="return-to-trial"
+          disabled={!eligible}
+          onSelect={() => openMoveBack('more')}
+          className="flex-col items-start gap-0.5 data-[disabled]:opacity-100"
+          data-more-return-to-trial=""
+        >
+          <span className={eligible ? 'text-foreground' : 'text-muted-foreground'}>Move back to trial</span>
+          {!eligible && returnEligibility?.message ? (
+            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{returnEligibility.message}</span>
+          ) : null}
         </DropdownMenuItem>,
       );
     }
@@ -1619,6 +1867,19 @@ export function RunbookEditor({
           {trialBlocks ? 'Retire (needs publish rights while a trial runs)' : 'Retire'}
         </DropdownMenuItem>,
       );
+    } else if (!detail.live && !retired && !builtin && canManage && !demo && everPublished) {
+      // Round 19: a version moved back to trial with no version meanwhile leaves nothing live.
+      moreItems.push(
+        <DropdownMenuItem
+          key="retire"
+          disabled
+          className="flex-col items-start gap-0.5 data-[disabled]:opacity-100"
+          data-retire-none-live=""
+        >
+          <span className="text-muted-foreground">Retire</span>
+          <span className="text-xs text-muted-foreground">{RETIRE_NONE_LIVE_TEXT}</span>
+        </DropdownMenuItem>,
+      );
     }
     if (moreItems.length) moreItems.push(<DropdownMenuSeparator key="sep" />);
     moreItems.push(
@@ -1629,10 +1890,38 @@ export function RunbookEditor({
     );
   }
 
+  // Round 19 (SPEC §5.2): the empty Trial view offers the header's control, or says why not.
+  const emptyTrialAction: React.ReactNode =
+    affordance.control === 'start' ? (
+      trialReady ? (
+        <Button type="button" onClick={() => setStartTrialOpen(true)} data-empty-start-trial="">
+          <FlaskConical aria-hidden />
+          Start trial
+        </Button>
+      ) : affordance.reason ? (
+        <p className="text-sm text-muted-foreground">{affordance.reason.text}</p>
+      ) : null
+    ) : affordance.control === 'change' && detail?.live ? (
+      <TrialChooser
+        triggerRef={emptyChooserRef}
+        liveVersion={detail.live.version}
+        canEdit={canManage}
+        moveBack={{ eligible: !!returnEligibility?.eligible, message: returnEligibility?.message || 'Move back to trial is not available for this runbook.' }}
+        hasEarlier={hasEarlierVersion}
+        onTrialEdit={trialAnEdit}
+        onMoveBack={() => openMoveBack('empty')}
+        onEarlier={() => openHistory('empty')}
+      />
+    ) : affordance.reason ? (
+      <p className="text-sm text-muted-foreground">{affordance.reason.text}</p>
+    ) : null;
+  // Step titles of the version in trial, for the step use and lookup breakdowns.
+  const stepTitles = new Map((version?.definition.steps ?? []).map((st) => [st.id, st.title] as const));
+
   const actions = (
     <div className="flex flex-wrap items-center justify-end gap-2" data-editor-actions="">
       {!isNew && detail ? (
-        <Button ref={historyButtonRef} type="button" variant="ghost" onClick={() => setHistoryOpen(true)}>
+        <Button ref={historyButtonRef} type="button" variant="ghost" onClick={() => openHistory('button')}>
           <HistoryIcon aria-hidden />
           History
         </Button>
@@ -1793,11 +2082,24 @@ export function RunbookEditor({
           </Callout>
         ) : null}
 
-        <GovernanceStrip detail={stripDetail} username={username} isNew={isNew} dirty={dirty} canDuplicate={builtin && canManage && !demo} />
+        <GovernanceStrip
+          detail={stripDetail}
+          username={username}
+          isNew={isNew}
+          dirty={dirty}
+          canDuplicate={builtin && canManage && !demo}
+          onOpenTrial={hasTrialView ? () => showView('trial') : undefined}
+        />
 
         {readOnlyReason ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <ReadOnlyNote id={READ_ONLY_NOTE_ID}>{readOnlyReason}</ReadOnlyNote>
+            {demo ? (
+              <div id={READ_ONLY_NOTE_ID}>
+                <DemoNotice>{DEMO_RUNBOOKS_TEXT}</DemoNotice>
+              </div>
+            ) : (
+              <ReadOnlyNote id={READ_ONLY_NOTE_ID}>{readOnlyReason}</ReadOnlyNote>
+            )}
             {inTrial && canPublish && !demo ? (
               <Button
                 ref={stopEditRef}
@@ -1813,23 +2115,89 @@ export function RunbookEditor({
           </div>
         ) : null}
 
-        {/* Round 17 (E3): why the version cannot start a trial, said before the click. */}
-        {canPublish && !demo && !builtin && !retired && publishable && !activeTrial && trialEligibility && !trialEligibility.eligible ? (
-          <p id={TRIAL_REASON_ID} className="flex items-start gap-1.5 text-sm text-muted-foreground" data-trial-reason={trialEligibility.reason ?? ''}>
+        {/* Round 17 (E3) and Round 19 (SPEC §5.1): why the trial control cannot be used, said
+            before the click; focusable, so a library action that cannot run lands here. */}
+        {affordance.reason ? (
+          <p
+            id={TRIAL_REASON_ID}
+            tabIndex={-1}
+            className="flex items-start gap-1.5 text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-trial-reason={
+              affordance.reason.kind === 'muted' ? 'publisher' : builtin ? 'builtin' : retired ? 'retired' : dirty ? 'unsaved' : trialEligibility?.reason ?? ''
+            }
+          >
             <FlaskConical className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            <span>{`Start trial is not available: ${trialEligibility.message}`}</span>
+            <span>
+              {affordance.reason.text}
+              {affordance.reason.kind === 'reason' && affordance.reason.duplicate && !demo ? (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => void duplicate()}
+                    data-duplicate-link=""
+                  >
+                    Duplicate to customise
+                  </button>
+                </>
+              ) : null}
+            </span>
           </p>
         ) : null}
+        {trialEditNote && view === 'edit' && !publishable && !activeTrial ? (
+          demo ? (
+            // Demo mode saves nothing, so the note says why no trial starts from an edit.
+            <div role="note" data-trial-edit-note="demo">
+              <DemoNotice>{DEMO_TRIAL_EDIT_TEXT}</DemoNotice>
+            </div>
+          ) : (
+            <p className="flex items-start gap-1.5 text-sm text-foreground" role="note" data-trial-edit-note="">
+              <FlaskConical className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span>{SAVE_THEN_TRIAL_TEXT}</span>
+            </p>
+          )
+        ) : null}
 
-        <AppliesWhenEditor
-          value={working.applies_when}
-          onChange={readOnly ? undefined : (applies_when) => change({ ...working, applies_when })}
-          readOnly={readOnly}
-          suggestions={suggestions}
-          issues={appliesIssues}
-        />
+        {view === 'trial' || view === 'performance' ? (
+          // Round 19 (SPEC §5.1): in the Trial and Performance views Applies when is one line,
+          // so the reading sits above the fold; the conditions open on request.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-applies-collapsed="">
+            <span className="text-muted-foreground">
+              {`Applies when: ${conditionCount(working.applies_when).toLocaleString()} ${conditionCount(working.applies_when) === 1 ? 'condition' : 'conditions'}`}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2"
+              aria-expanded={conditionsOpen}
+              onClick={() => setConditionsOpen((v) => !v)}
+            >
+              {conditionsOpen ? 'Hide conditions' : 'Show conditions'}
+            </Button>
+          </div>
+        ) : null}
+        {view !== 'trial' && view !== 'performance' ? null : conditionsOpen ? (
+          <AppliesWhenEditor value={working.applies_when} readOnly suggestions={suggestions} issues={appliesIssues} />
+        ) : null}
+        {view !== 'trial' && view !== 'performance' ? (
+          <AppliesWhenEditor
+            value={working.applies_when}
+            onChange={readOnly ? undefined : (applies_when) => change({ ...working, applies_when })}
+            readOnly={readOnly}
+            suggestions={suggestions}
+            issues={appliesIssues}
+          />
+        ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-4 gap-y-2',
+            (view === 'trial' || view === 'performance') && 'surface-panel sticky top-[var(--header-h)] z-20 rounded-lg px-3 py-2',
+          )}
+          data-view-band={view === 'trial' || view === 'performance' ? 'sticky' : undefined}
+        >
           <SegmentedControl<EditorView>
             aria-label="View"
             size="sm"
@@ -1839,11 +2207,37 @@ export function RunbookEditor({
               { value: 'edit', label: readOnly ? 'Steps' : 'Edit' },
               { value: 'preview', label: 'Preview as analyst' },
               { value: 'source', label: 'Source' },
-              // Round 17: the Trial view, for a runbook with a current or an earlier trial.
+              // Round 17: the Trial view; Round 19: listed for every operator runbook.
               ...(hasTrialView ? [{ value: 'trial' as const, label: 'Trial' }] : []),
+              // Round 19: Performance, for a runbook with a version that was ever published.
+              ...(hasPerformanceView ? [{ value: 'performance' as const, label: 'Performance' }] : []),
             ]}
           />
-          {!isWide && view !== 'trial' ? (
+          {view === 'trial' && canCases && !trialScoped && trialState.view?.trial ? (
+            isPhone ? (
+              <Select value={trialTab} onValueChange={(v) => setTrialTab(v as TrialTab)}>
+                <SelectTrigger aria-label="Section" className="h-8 w-48" data-trial-tab-select="">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TRIAL_TABS.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <SegmentedControl<TrialTab>
+                aria-label="Trial section"
+                size="sm"
+                value={trialTab}
+                onValueChange={setTrialTab}
+                options={TRIAL_TABS.map((t) => ({ value: t.value, label: t.label }))}
+              />
+            )
+          ) : null}
+          {!isWide && view !== 'trial' && view !== 'performance' ? (
             <MatchSummaryButton buttonRef={matchButtonRef} state={match.state} preview={match.preview} onOpen={() => setMatchOpen(true)} />
           ) : null}
           {savedStamp ? (
@@ -1853,30 +2247,75 @@ export function RunbookEditor({
           ) : null}
         </div>
 
-        {view === 'trial' && trialScoped ? (
+        {view === 'trial' && !canCases ? (
+          <Panel as="section" title="Trial" data-trial-panel="no-cases">
+            <p className="text-sm text-muted-foreground">{NO_CASES_TRIAL_TEXT}</p>
+          </Panel>
+        ) : null}
+
+        {view === 'trial' && canCases && trialScoped ? (
           <Panel as="section" title="Trial" data-trial-panel="scope">
             <p className="text-sm text-muted-foreground">{TRIAL_SCOPE_TEXT}</p>
           </Panel>
         ) : null}
 
-        {view === 'trial' && trialState.view ? (
-          <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse" aria-busy="true" />}>
-            <TrialPanel
-              runbookId={runbookId}
-              view={trialState.view}
-              username={username}
-              titles={libraryTitles}
-              refreshKey={trialRefreshKey}
-            />
+        {view === 'trial' && canCases && !trialScoped && !trialState.view ? (
+          trialState.status === 'error' ? (
+            <Panel as="section" title="Trial" data-trial-panel="error">
+              <Callout
+                intent="error"
+                role="alert"
+                title="The trial could not be read"
+                action={
+                  <Button type="button" variant="outline" size="sm" onClick={trialState.reload}>
+                    Retry
+                  </Button>
+                }
+              >
+                {trialState.error ?? 'The trial could not be read right now.'}
+              </Callout>
+            </Panel>
+          ) : (
+            <div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Loading the trial" />
+          )
+        ) : null}
+
+        {view === 'trial' && canCases && trialState.view ? (
+          <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+            <div data-trial-view="">
+              <TrialPanel
+                runbookId={runbookId}
+                view={trialState.view}
+                username={username}
+                titles={libraryTitles}
+                refreshKey={trialRefreshKey}
+                tab={trialTab}
+                onTab={setTrialTab}
+                costView={canCost}
+                sourcesView={canSources}
+                error={trialState.status === 'error' ? trialState.error : null}
+                onRetry={trialState.reload}
+                emptyAction={emptyTrialAction}
+                stepTitles={stepTitles}
+              />
+            </div>
+          </React.Suspense>
+        ) : null}
+
+        {view === 'performance' ? (
+          <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+            <div data-performance-view="">
+              <PerformancePanel runbookId={runbookId} canCases={canCases} noneLive={!detail?.live && !builtin} />
+            </div>
           </React.Suspense>
         ) : null}
 
         {/* The `hidden` attribute alone loses to the `grid` display class, so the Trial view
             swaps the class too (the editor stays mounted, keeping its place and unsaved edits). */}
         <div
-          hidden={view === 'trial'}
+          hidden={view === 'trial' || view === 'performance'}
           className={cn(
-            view === 'trial' ? 'hidden' : 'grid',
+            view === 'trial' || view === 'performance' ? 'hidden' : 'grid',
             'min-w-0 items-start gap-4 md:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)] min-[1680px]:grid-cols-[18rem_minmax(0,1fr)_22rem]',
           )}
           data-editor-layout={isWide ? 'three' : isPhone ? 'phone' : 'two'}
@@ -1959,7 +2398,7 @@ export function RunbookEditor({
             canRestore={canManage && !demo && !builtin}
             restoreBlocked={changed ? 'Save or discard your changes first, so restoring a version does not replace them.' : null}
             onRestore={restoreVersion}
-            returnFocusRef={historyButtonRef}
+            returnFocusRef={historyReturn}
             trials={trialHistoryLines(trialState.view, formatDay, (name) => who(name, username))}
           />
         ) : null}
@@ -2045,6 +2484,7 @@ export function RunbookEditor({
               onStart={startTrial}
               busy={busy === 'start-trial'}
               returnFocusRef={trialButtonRef}
+              demo={demo}
             />
             <StopTrialDialog
               open={stopTrialOpen}
@@ -2054,6 +2494,7 @@ export function RunbookEditor({
               onStop={(reason) => stopTrial(reason, stopTrialMode === 'edit')}
               busy={busy === 'stop-trial'}
               returnFocusRef={stopTrialMode === 'edit' ? stopEditRef : moreTriggerRef}
+              demo={demo}
             />
             <PublishFromTrialDialog
               open={publishTrialOpen}
@@ -2070,6 +2511,20 @@ export function RunbookEditor({
               returnFocusRef={trialButtonRef}
             />
           </>
+        ) : null}
+        {detail?.live && !isNew && !builtin ? (
+          <MoveBackDialog
+            open={moveBackOpen}
+            onOpenChange={setMoveBackOpen}
+            runbookId={runbookId}
+            liveVersion={detail.live.version}
+            onMove={moveBackToTrial}
+            busy={busy === 'return-to-trial'}
+            demo={demo}
+            username={username}
+            returnFocusRef={moveBackReturn}
+            onFocusAfterSuccess={() => focusFirstHeading('[data-trial-view]')}
+          />
         ) : null}
       </div>
       <LiveRegion />

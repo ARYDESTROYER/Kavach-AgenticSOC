@@ -82,6 +82,64 @@ function useVersionDocs(runbookId: string, revision: number) {
   return { get, load, error };
 }
 
+/** The same-text sentence (D5) and what to do about it, under the live version's Restore. */
+export const SAME_AS_LIVE_RESTORE_NOTE =
+  "This version's text is the live version's, so both investigations would get the same guidance. Edit the draft before starting its trial.";
+
+/** A withdrawn reason, clamped to three lines with "Show all" (plain text, #9). */
+function WithdrawnReason({ text }: { text: string }) {
+  const [all, setAll] = React.useState(false);
+  const id = React.useId();
+  const long = text.length > 240 || text.split('\n').length > 3;
+  return (
+    <span className="block">
+      <span id={id} className={all ? 'whitespace-pre-line [overflow-wrap:anywhere]' : 'line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]'}>
+        {text}
+      </span>
+      {long ? (
+        <Button type="button" variant="ghost" size="sm" className="h-7 px-2" aria-expanded={all} aria-controls={id} onClick={() => setAll((v) => !v)}>
+          {all ? 'Show less' : 'Show all'}
+        </Button>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Round 19 (SPEC §5.5): what Move back to trial did to a version: withdrawn (with the reason),
+ * made live again while another was in trial, or a copy of another version's text.
+ */
+function VersionEvents({ v, username, versions }: { v: RunbookVersionListItem; username: string | null; versions: RunbookVersionListItem[] }) {
+  const lines: React.ReactNode[] = [];
+  if (v.withdrawn_at) {
+    lines.push(
+      <li key="withdrawn" data-version-withdrawn="">
+        <span className="font-medium text-foreground">
+          {`Moved back to trial ${formatDay(v.withdrawn_at)} by ${who(v.withdrawn_by, username)}${v.withdrawn_reason ? ':' : ''}`}
+        </span>
+        {v.withdrawn_reason ? <WithdrawnReason text={v.withdrawn_reason} /> : null}
+      </li>,
+    );
+  }
+  if (v.reinstated_at) {
+    const copy = versions.find((other) => other.copied_from != null && other.version > v.version);
+    lines.push(
+      <li key="reinstated" data-version-reinstated="">
+        {`Live again ${formatDay(v.reinstated_at)}, by ${who(v.reinstated_by, username)}${copy ? `, while v${copy.version.toLocaleString()} was in trial` : ''}`}
+      </li>,
+    );
+  }
+  if (v.copied_from != null) {
+    lines.push(
+      <li key="copied" data-version-copied="">
+        {`Copy of v${v.copied_from.toLocaleString()}'s text`}
+      </li>,
+    );
+  }
+  if (!lines.length) return null;
+  return <ul className="basis-full space-y-1 text-sm text-muted-foreground">{lines}</ul>;
+}
+
 export function HistorySheet({
   open,
   onOpenChange,
@@ -228,6 +286,12 @@ export function HistorySheet({
                       <RotateCcw aria-hidden />
                       {`Restore v${v.version.toLocaleString()} as draft`}
                     </Button>
+                  ) : null}
+                  <VersionEvents v={v} username={username} versions={versions} />
+                  {canRestore && v.state === 'published' && v.version === live && !blocked ? (
+                    <p className="basis-full text-xs text-muted-foreground" data-restore-same-as-live="">
+                      {SAME_AS_LIVE_RESTORE_NOTE}
+                    </p>
                   ) : null}
                   {notesOf(v).length ? (
                     <ul

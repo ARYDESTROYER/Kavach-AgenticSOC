@@ -19,12 +19,20 @@ import { INCUMBENT_LABEL } from './text';
 const PAD_L = 'pl-4 xl:pl-5 3xl:pl-6';
 const PAD_R = 'pr-4 xl:pr-5 3xl:pr-6';
 
-type GroupColumn = 'paired' | 'discordant' | 'trial_right' | 'normal_right' | 'waiting';
-type GroupRow = { paired: number; discordant: number; trial_right: number; normal_right: number; waiting?: number };
+/**
+ * Round 19 (D31): the Round 17 Waiting column is Hidden. A row's answer columns count only the
+ * paired cases that can be shown; Hidden counts the ones still open or in review.
+ */
+type GroupColumn = 'paired' | 'discordant' | 'trial_right' | 'normal_right' | 'hidden';
+type GroupRow = { paired: number; discordant: number; trial_right: number; normal_right: number; waiting?: number; blinded?: number };
+
+function columnValue(column: GroupColumn, row: GroupRow): number {
+  return column === 'hidden' ? (row.blinded ?? 0) : row[column];
+}
 
 /** One count of a group, with its explanation (hover line, click panel). */
 function NumberCell({ column, group, row, last = false }: { column: GroupColumn; group: string; row: GroupRow; last?: boolean }) {
-  const value = column === 'waiting' ? (row.waiting ?? 0) : row[column];
+  const value = columnValue(column, row);
   return (
     <TableCell density="compact" className={`text-right tabular-nums ${last ? PAD_R : ''}`}>
       <TrialFigure explanation={explainTrialGroupCell(column, group, row)}>{value.toLocaleString()}</TrialFigure>
@@ -37,11 +45,11 @@ const COLUMN_LABEL: Readonly<Record<GroupColumn, string>> = {
   discordant: 'Differed',
   trial_right: 'Trial right',
   normal_right: 'Normal right',
-  waiting: 'Waiting',
+  hidden: 'Hidden',
 };
 
-const INCUMBENT_COLUMNS: readonly GroupColumn[] = ['paired', 'discordant', 'trial_right', 'normal_right', 'waiting'];
-const RULE_COLUMNS: readonly GroupColumn[] = ['paired', 'discordant', 'trial_right', 'normal_right'];
+const INCUMBENT_COLUMNS: readonly GroupColumn[] = ['paired', 'hidden', 'discordant', 'trial_right', 'normal_right'];
+const RULE_COLUMNS: readonly GroupColumn[] = ['paired', 'hidden', 'discordant', 'trial_right', 'normal_right'];
 
 /** One group on a phone: its name, then each count with its explanation. */
 function GroupItem({
@@ -69,7 +77,7 @@ function GroupItem({
       </div>
       <dl className="grid grid-cols-3 gap-x-3 gap-y-2">
         {columns.map((column) => {
-          const value = column === 'waiting' ? (row.waiting ?? 0) : row[column];
+          const value = columnValue(column, row);
           return (
             <div key={column} className="min-w-0">
               <dt className="text-xs text-muted-foreground">{COLUMN_LABEL[column]}</dt>
@@ -121,7 +129,7 @@ export function TrialIncumbents({ view, titles }: { view: RunbookTrialView; titl
     <Panel
       as="section"
       title="Compared with what the normal investigation had"
-      caption="The guidance each paired case was investigated with"
+      caption="The guidance each paired case was investigated with. Answers count only cases that are classified, or closed with no review pending."
       padding="none"
       data-trial-incumbents=""
     >
@@ -139,10 +147,10 @@ export function TrialIncumbents({ view, titles }: { view: RunbookTrialView; titl
                 Guidance
               </TableHead>
               <NumberHead>Paired</NumberHead>
+              <NumberHead>Hidden</NumberHead>
               <NumberHead>Differed</NumberHead>
               <NumberHead>Trial right</NumberHead>
-              <NumberHead>Normal right</NumberHead>
-              <NumberHead last>Waiting</NumberHead>
+              <NumberHead last>Normal right</NumberHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -153,10 +161,10 @@ export function TrialIncumbents({ view, titles }: { view: RunbookTrialView; titl
                   {kind ? <span className="block text-xs text-muted-foreground">{kind}</span> : null}
                 </TableCell>
                 <NumberCell column="paired" group={group} row={row} />
+                <NumberCell column="hidden" group={group} row={row} />
                 <NumberCell column="discordant" group={group} row={row} />
                 <NumberCell column="trial_right" group={group} row={row} />
-                <NumberCell column="normal_right" group={group} row={row} />
-                <NumberCell column="waiting" group={group} row={row} last />
+                <NumberCell column="normal_right" group={group} row={row} last />
               </TableRow>
             ))}
           </TableBody>
@@ -176,15 +184,22 @@ export function TrialRules({ rows }: { rows: RunbookTrialRuleRow[] }) {
   if (!rows.length) return null;
   const groupOf = (row: RunbookTrialRuleRow) => (row.rule ? `for rule ${row.rule}` : 'with no rule recorded');
   return (
-    <Panel as="section" title="By rule" caption="The ten rules with the most paired cases" padding="none" data-trial-rules="">
+    <Panel
+      as="section"
+      title="By rule"
+      caption="The ten rules with the most paired cases. Answers count only cases that are classified, or closed with no review pending."
+      padding="none"
+      data-trial-rules=""
+    >
       <div className="hidden sm:block">
-        <Table className="min-w-[30rem]" aria-label="Paired cases by rule" scrollLabel="Paired cases by rule, scrolls sideways">
+        <Table className="min-w-[34rem]" aria-label="Paired cases by rule" scrollLabel="Paired cases by rule, scrolls sideways">
           <TableHeader>
             <TableRow>
               <TableHead density="compact" className={PAD_L}>
                 Rule
               </TableHead>
               <NumberHead>Paired</NumberHead>
+              <NumberHead>Hidden</NumberHead>
               <NumberHead>Differed</NumberHead>
               <NumberHead>Trial right</NumberHead>
               <NumberHead last>Normal right</NumberHead>
@@ -199,6 +214,7 @@ export function TrialRules({ rows }: { rows: RunbookTrialRuleRow[] }) {
                   </span>
                 </TableCell>
                 <NumberCell column="paired" group={groupOf(row)} row={row} />
+                <NumberCell column="hidden" group={groupOf(row)} row={row} />
                 <NumberCell column="discordant" group={groupOf(row)} row={row} />
                 <NumberCell column="trial_right" group={groupOf(row)} row={row} />
                 <NumberCell column="normal_right" group={groupOf(row)} row={row} last />

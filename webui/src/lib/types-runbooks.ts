@@ -458,6 +458,18 @@ export interface RunbookVersionDoc {
   superseded_at: string | null;
   retired_by: string | null;
   retired_at: string | null;
+  /**
+   * Round 19 Move back to trial: who withdrew this published version and why (it is then
+   * superseded), who made it live again while another was in trial, and the version whose
+   * text this one copies. Absent from an older server.
+   */
+  withdrawn_by?: string | null;
+  withdrawn_at?: string | null;
+  /** Plain text: render as text. */
+  withdrawn_reason?: string | null;
+  reinstated_by?: string | null;
+  reinstated_at?: string | null;
+  copied_from?: number | null;
   review_notes: RunbookReviewNote[];
   import_notes: string[];
   /**
@@ -478,6 +490,14 @@ export interface RunbookVersionListItem {
    * from an older server.
    */
   review_notes?: RunbookReviewNote[];
+  /** Round 19 Move back to trial, as on `RunbookVersionDoc`. Absent from an older server. */
+  withdrawn_by?: string | null;
+  withdrawn_at?: string | null;
+  /** Plain text: render as text. */
+  withdrawn_reason?: string | null;
+  reinstated_by?: string | null;
+  reinstated_at?: string | null;
+  copied_from?: number | null;
 }
 
 /**
@@ -507,6 +527,12 @@ export interface RunbookDetail {
    * (Round 17). Null when the viewer cannot start one; absent from an older server.
    */
   trial_eligibility?: RunbookTrialEligibility | null;
+  /**
+   * Round 19: whether the live version can be moved back to trial, and why not. Sent to a
+   * holder of `runbooks:publish` on an operator runbook with a live version and no trial
+   * running; null otherwise, absent from an older server.
+   */
+  return_to_trial?: RunbookTrialEligibility | null;
 }
 
 /**
@@ -681,6 +707,73 @@ export interface RunbookMetrics {
     note: 'comparison, not cause';
   };
   recent_runs: RunbookMetricsRecentRun[];
+}
+
+/** Round 19: the runs of one version (`version` 0: every version) and the cases it guided. */
+export interface RunbookPerformanceVersionRow {
+  version: number;
+  started: number;
+  completed: number;
+  abandoned: number;
+  active: number;
+  median_minutes: number | null;
+  /** From 10 completed runs. */
+  p90_minutes: number | null;
+  guided_cases: number;
+  auto_closed: number;
+  escalated: number;
+  left_for_person: number;
+}
+
+export interface RunbookPerformancePhaseRow {
+  phase: PhaseId;
+  median_minutes: number | null;
+  runs: number;
+}
+
+export interface RunbookPerformanceStepRow {
+  step_id: string;
+  /** Plain text. */
+  title: string;
+  phase: string;
+  position: number;
+  median_minutes: number | null;
+  done: number;
+  skipped: number;
+}
+
+export interface RunbookPerformanceGuided {
+  cases: number;
+  verdicts: Record<string, number>;
+  auto_closed: number;
+  escalated: number;
+  left_for_person: number;
+  classified: number;
+  people_false_positive: number;
+  people_threat: number;
+  agreed: RunbookTrialShare;
+  auto_closed_threats: number;
+  mttr_p50_minutes: number | null;
+  mttr_cases: number;
+}
+
+/**
+ * `GET /api/runbooks/{id}/performance?window=` (Round 19; `cases:read`): runs started in the
+ * window, how they were attached, phase and step medians, the guided cases created in the
+ * window and the cohorts (comparison, not cause). `partial` marks lower bounds. No cost.
+ */
+export interface RunbookPerformance {
+  runbook_id: string;
+  window_label: string;
+  partial: boolean;
+  generated_at: string;
+  runs: RunbookPerformanceVersionRow;
+  by_version: RunbookPerformanceVersionRow[];
+  attached_by: Record<'rule' | 'fallback' | 'person' | 'suggestion', number>;
+  phases: RunbookPerformancePhaseRow[];
+  steps: RunbookPerformanceStepRow[];
+  guided: RunbookPerformanceGuided;
+  cohorts: RunbookMetrics['cohorts'];
 }
 
 /**
@@ -977,6 +1070,14 @@ export type RunbookErrorCode =
   | 'runbook_trial_reason_required'
   /** 409: the settings require a trial before an operator version is published. */
   | 'runbook_trial_required'
+  /**
+   * Round 19: 503, Move back to trial wrote the library but the trial could not start (the
+   * detail says `reverted` and `trial`); 503 a trial read failed; 400 a records cursor that
+   * this server did not issue for these filters.
+   */
+  | 'runbook_trial_not_started'
+  | 'runbook_trial_unavailable'
+  | 'runbook_trial_cursor_invalid'
   /** 409 on a case close sent with `require_open_steps_reason` (see {@link RunbookStepsOpenDetail}). */
   | 'runbook_steps_open'
   /** 410: an old-shape write (`/api/playbooks*`, `{id, content}` bodies, run-playbook). */
@@ -1003,6 +1104,10 @@ export type RunbookTrialPhase = 'collecting' | 'complete' | 'ended';
 export type RunbookTrialEndReason = 'published' | 'stopped' | 'sent_back' | 'retired' | 'version_changed';
 /** The one reading a trial shows, never a score. */
 export type RunbookTrialReading = 'trial_behind' | 'not_enough_evidence' | 'trial_ahead' | 'no_clear_difference';
+/** Round 19: how a trial started (`returned`: Move back to trial). */
+export type RunbookTrialOrigin = 'start' | 'returned';
+/** Round 19: what new cases get while a version moved back to trial is measured. */
+export type RunbookReturnMeanwhile = 'previous' | 'none';
 /** Why a version cannot start a trial: the investigator would never be given it. */
 export type RunbookTrialIneligibleReason =
   | 'runbooks_off'
@@ -1015,7 +1120,12 @@ export type RunbookTrialIneligibleReason =
   | 'after_verdict'
   | 'never_matches_before_verdict'
   | 'invalid'
-  | 'over_guidance_limit';
+  | 'over_guidance_limit'
+  // Round 19: the text equals the live version's; Move back to trial refusals.
+  | 'same_as_live'
+  | 'has_working_version'
+  | 'trial_running'
+  | 'not_published';
 /** What an arm would do with a case: close it automatically, escalate it, or leave it for a person. */
 export type RunbookTrialAction = 'close' | 'escalate' | 'person';
 export type RunbookTrialExclusion =
@@ -1052,6 +1162,11 @@ export interface RunbookTrialSummary {
   started_by: string | null;
   paired: number | null;
   reading: RunbookTrialReading | null;
+  /** Round 19 (hidden like `paired` without `cases:read`). Absent from an older server. */
+  target_pairs?: number | null;
+  min_days?: number | null;
+  origin?: RunbookTrialOrigin;
+  reading_at?: string | null;
 }
 
 /** The settings snapshotted on a trial when it starts. `sample_rate` null is automatic. */
@@ -1065,7 +1180,15 @@ export interface RunbookTrialSettings {
   disagreement_review: boolean;
 }
 
-export interface RunbookTrialCounters {
+/** Round 19: the calls, tokens and cost of one model or role (cost null without `cost:view`). */
+export interface RunbookTrialSpendCellView {
+  calls: number;
+  tokens: number;
+  cost_usd: number | null;
+}
+
+/** The counters as a viewer sees them (Round 19: every cost null without `cost:view`). */
+export interface RunbookTrialCountersView {
   population: number;
   sampled: number;
   recorded: number;
@@ -1074,7 +1197,16 @@ export interface RunbookTrialCounters {
   excluded: Record<string, number>;
   skipped: Record<string, number>;
   cap_days: number;
+  /** Round 19: the separate investigations' spend in all (null without `cost:view`). */
+  spend_usd?: number | null;
+  /** Round 19: the Lookup dry run per step id (`other` for steps after the 12th). */
+  lookup_steps?: Record<string, Record<'ok' | 'empty' | 'partial' | 'error' | 'not_applicable', number>>;
+  /** Round 19: spend by model (8 named, then `other`; names are plain text) and by role. */
+  models?: Record<string, RunbookTrialSpendCellView>;
+  roles?: Record<string, RunbookTrialSpendCellView>;
 }
+/** The Round 17 name of the counters a trial view carries. */
+export type RunbookTrialCounters = RunbookTrialCountersView;
 
 /** `count` of `of`; `rate` and its Wilson 95% `interval` only from `minimum` (30). */
 export interface RunbookTrialShare {
@@ -1170,7 +1302,10 @@ export interface RunbookTrialIncumbentRow {
   discordant: number;
   trial_right: number;
   normal_right: number;
+  /** Round 19: always 0 (kept for one release); the Console shows `blinded` as Hidden. */
   waiting: number;
+  /** Round 19: paired cases hidden while open or in review; answers count only the others. */
+  blinded?: number;
 }
 
 /** The People column: a comparison, not a cause. */
@@ -1193,6 +1328,8 @@ export interface RunbookTrialRuleRow {
   discordant: number;
   trial_right: number;
   normal_right: number;
+  /** Round 19: paired cases hidden while open or in review; answers count only the others. */
+  blinded?: number;
 }
 
 export interface RunbookTrialSeparate {
@@ -1223,7 +1360,15 @@ export interface RunbookTrialMetaView {
   end_reason: RunbookTrialEndReason | null;
   end_note: string | null;
   settings: RunbookTrialSettings;
-  counters: RunbookTrialCounters;
+  counters: RunbookTrialCountersView;
+  /** Round 19. Absent from an older server. */
+  reading_at?: string | null;
+  origin?: RunbookTrialOrigin;
+  returned_from_version?: number | null;
+  meanwhile?: RunbookReturnMeanwhile | null;
+  restored_version?: number | null;
+  /** The ended trial the withdrawn version was published from (the banner link). */
+  published_from_trial?: string | null;
 }
 
 /** `GET /api/runbooks/{id}/trial`. Every cost is null (and `cost_withheld` true) without `cost:view`. */
@@ -1243,16 +1388,26 @@ export interface RunbookTrialView {
   previous: RunbookTrialSummary[];
   cost_withheld: boolean;
   spend_usd: number | null;
+  /** Round 19: the progress toward the target and the projection. Absent from an older server. */
+  progress?: RunbookTrialProgress | null;
   generated_at: string;
 }
 
-/** One arm of a record; `hidden: 'until_closed'` withholds the verdict and the action. */
+/** One arm of a record; `hidden: 'until_closed'` withholds every answer below. */
 export interface RunbookTrialRecordArmView {
   hidden: 'until_closed' | null;
   verdict: string | null;
   action: RunbookTrialAction | null;
   status: string | null;
   cost_usd: number | null;
+  /** Round 19 (null while hidden; `calls`, `tokens` and `tools` null when not recorded). */
+  confidence?: number | null;
+  risk_score?: number | null;
+  seconds?: number | null;
+  calls?: number | null;
+  tokens?: number | null;
+  tool_steps?: number | null;
+  tools?: Record<string, number> | null;
 }
 
 export interface RunbookTrialRecordView {
@@ -1270,13 +1425,65 @@ export interface RunbookTrialRecordView {
   review_requested: boolean | null;
   excluded: boolean;
   exclusion_reason: RunbookTrialExclusion | null;
+  /**
+   * Round 19: the record's attributes (shown even while hidden: they are not answers).
+   * `source_label` is the source's display name only for `sources:read`; untrusted text.
+   * `lookups` is null while hidden. Absent from an older server.
+   */
+  day?: string;
+  tier?: number | null;
+  severity?: string | null;
+  source_id?: string | null;
+  source_label?: string | null;
+  entity_kind?: string | null;
+  lookups?: RunbookTrialLookupCounts | null;
 }
 
-/** `GET /api/runbooks/{id}/trial/records`: 50 blinded records a page, newest first. */
+/** Round 19: a record's Lookup dry run counts by status. */
+export interface RunbookTrialLookupCounts {
+  ok: number;
+  empty: number;
+  partial: number;
+  error: number;
+  not_applicable: number;
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/records`: 50 blinded records a page. Round 19 filters:
+ * attribute filters (`rule`, `day`, `incumbent`, `severity`, `source_id`, `entity_kind`,
+ * `tier`, `people`, `excluded`) may return hidden records; answer filters (`disagreement`,
+ * `normal_action`, `trial_action`, `verdict_cell`) consider paired records that can be shown.
+ * `sort` is `newest` (default), `oldest`, `rule` or `case`.
+ */
 export interface RunbookTrialRecordsPage {
   records: RunbookTrialRecordView[];
   total: number;
   next_cursor: string | null;
+  /** Round 19: records matching every filter. */
+  filtered_total?: number;
+  /** Round 19: with an answer filter, the hidden paired records matching the attribute filters. */
+  hidden_by_blinding?: number;
+}
+
+/** Round 19: the query of `GET /api/runbooks/{id}/trial/records`. */
+export interface RunbookTrialRecordsQuery {
+  trial_id?: string;
+  cursor?: string;
+  rule?: string;
+  day?: string;
+  incumbent?: RunbookTrialIncumbentKind;
+  severity?: string;
+  source_id?: string;
+  entity_kind?: string;
+  tier?: 0 | 1 | 2 | 3;
+  people?: 'false_positive' | 'true_positive' | 'waiting' | 'unlabelled';
+  excluded?: 'true' | 'false' | RunbookTrialExclusion;
+  disagreement?: 'true' | 'false';
+  normal_action?: RunbookTrialAction;
+  trial_action?: RunbookTrialAction;
+  /** `<normal>:<trial>` over FALSE_POSITIVE, TRUE_POSITIVE, NEEDS_HUMAN and none. */
+  verdict_cell?: string;
+  sort?: 'newest' | 'oldest' | 'rule' | 'case';
 }
 
 /**
@@ -1310,6 +1517,338 @@ export interface RunbookTrialPreview {
    * server, which reads as false.
    */
   scoped?: boolean;
+  /**
+   * Round 19 estimates: paired cases a day (`min(per_day, max_cases_per_day)`), the days to
+   * the target (null with no case a day), and with `cost:view` the median normal investigation
+   * cost and the target's cost. For `mode=return`: the live version, its open runs and the
+   * meanwhile options. Absent from an older server.
+   */
+  estimated_paired_per_day?: number | null;
+  estimated_days?: number | null;
+  median_case_cost_usd?: number | null;
+  estimated_cost_usd?: number | null;
+  live_version?: number | null;
+  open_runs_on_live?: number | null;
+  meanwhile_options?: RunbookReturnMeanwhileOption[];
+}
+
+/** Round 19: one choice of what new cases get while a version moved back to trial is measured. */
+export interface RunbookReturnMeanwhileOption {
+  meanwhile: RunbookReturnMeanwhile;
+  available: boolean;
+  version: number | null;
+  published_at: string | null;
+  published_by: string | null;
+  over_guidance_budget: boolean;
+  invalid: boolean;
+  same_as_live: boolean;
+  builtin_matches_again: string | null;
+  builtin_title: string;
+  /** The option's sentence. */
+  message: string;
+}
+
+/** `POST /api/runbooks/{id}/return-to-trial` (Round 19). */
+export interface RunbookReturnToTrialBody {
+  expected_revision: number;
+  /** The live version's number. */
+  version: number;
+  /** The live version's content hash. */
+  content_hash: string;
+  meanwhile?: RunbookReturnMeanwhile;
+  /** 1 to 5,000 characters. */
+  reason: string;
+  target_pairs?: number | null;
+  min_days?: number | null;
+}
+
+/** Round 19: the progress toward a trial's target and the projection. */
+export interface RunbookTrialProgress {
+  paired: number;
+  target_pairs: number;
+  days_running: number;
+  min_days: number;
+  max_days: number;
+  /** b + c. */
+  classified: number;
+  /** 10 before the target, 0 from it. */
+  classified_needed: number;
+  discordant: number;
+  disagreement_rate: RunbookTrialShare;
+  paired_last_7_days: number;
+  window_days: number;
+  per_day: number | null;
+  remaining_pairs: number;
+  projected_target_day: string | null;
+  projection: 'ended' | 'sampling_stopped' | 'reached' | 'no_recent_pairs' | 'after_max_days' | 'on_track';
+  sampling_stopped_reason: 'record_bound' | 'max_days' | null;
+  projected_paired_at_end: number | null;
+  min_days_day: string;
+  sampling_ends_day: string;
+  smallest_one_sided: number;
+  needed_c_for_ahead: number | null;
+  needed_b_for_behind: number | null;
+  alpha: number;
+  interim: boolean;
+}
+
+/** Round 19 telemetry: one funnel step (`of` the step it is part of). */
+export interface RunbookTrialFunnelStep {
+  key: 'matched' | 'sampled' | 'identical' | 'recorded' | 'not_recorded' | 'left_out' | 'running' | 'not_consulted'
+    | 'paired' | 'disagreed' | 'classified';
+  count: number;
+  of: number | null;
+  reasons: Record<string, number>;
+}
+
+export interface RunbookTrialOutcomeArm {
+  arm: 'normal' | 'trial';
+  classified: number;
+  false_positive: number;
+  threat: number;
+  closed_false_positive: number;
+  not_closed_false_positive: number;
+  closed_threat: number;
+  not_closed_threat: number;
+  right_calls: RunbookTrialShare;
+  agreed: RunbookTrialShare;
+  missed_threat_rate: RunbookTrialShare;
+  extra_work_rate: RunbookTrialShare;
+}
+
+export interface RunbookTrialMatrixCell {
+  normal: string;
+  trial: string;
+  count: number;
+}
+
+export interface RunbookTrialPairedDifference {
+  classified: number;
+  b: number;
+  c: number;
+  difference: number;
+}
+
+/** `low` inclusive, `high` exclusive (null: open end). */
+export interface RunbookTrialBin {
+  low: number;
+  high: number | null;
+  normal: number;
+  trial: number;
+}
+
+export type RunbookTrialMetric =
+  | 'seconds' | 'cost_usd' | 'confidence' | 'risk_score' | 'calls' | 'tokens' | 'tool_steps' | 'resolve_seconds';
+
+export interface RunbookTrialDistribution {
+  metric: RunbookTrialMetric;
+  n_normal: number;
+  n_trial: number;
+  missing_normal: number;
+  missing_trial: number;
+  /** p50 from 3 values, p90 from 10; null below. */
+  p50_normal: number | null;
+  p90_normal: number | null;
+  p50_trial: number | null;
+  p90_trial: number | null;
+  bins: RunbookTrialBin[];
+}
+
+export interface RunbookTrialCalibrationBin {
+  low: number;
+  high: number;
+  normal_classified: number;
+  trial_classified: number;
+  normal_right: RunbookTrialShare;
+  trial_right: RunbookTrialShare;
+}
+
+export interface RunbookTrialToolRow {
+  tool: 'es_query' | 'enrich' | 'rag_retrieve' | 'other';
+  normal_cases: RunbookTrialShare | null;
+  trial_cases: RunbookTrialShare;
+  normal_calls: number | null;
+  trial_calls: number;
+}
+
+export interface RunbookTrialStepUse {
+  step_id: string;
+  /** Plain text. */
+  title: string;
+  lookup_tool: string;
+  investigator_tool: string | null;
+  used: RunbookTrialShare | null;
+}
+
+export interface RunbookTrialLookupStepRow {
+  step_id: string;
+  title: string;
+  ok: number;
+  empty: number;
+  partial: number;
+  error: number;
+  not_applicable: number;
+}
+
+/** `paired` and `blinded` count every paired case; answers count only the `shown` ones. */
+export interface RunbookTrialBreakdownRow {
+  /** The records filter value of this row (`not_recorded` when the record lacks it). */
+  key: string;
+  /** Plain text: a source's display name only for `sources:read`, else the key. */
+  label: string;
+  paired: number;
+  blinded: number;
+  shown: number;
+  discordant: number;
+  trial_right: number;
+  normal_right: number;
+  unlabelled: number;
+  normal_close: number;
+  trial_close: number;
+}
+
+/** One operator day; ring fields null once the day left the 120-day ring; no spend. */
+export interface RunbookTrialDayPoint {
+  day: string;
+  in_ring: boolean;
+  population: number | null;
+  sampled: number | null;
+  shadows: number | null;
+  identical: number | null;
+  skipped: Record<string, number> | null;
+  cap_reached: boolean | null;
+  recorded: number;
+  paired: number;
+  excluded: number;
+  blinded: number;
+  discordant: number;
+  reading: RunbookTrialReading | null;
+  reading_paired: number | null;
+  b: number | null;
+  c: number | null;
+}
+
+export interface RunbookTrialSpendRow {
+  /** Plain text. */
+  name: string;
+  calls: number;
+  tokens: number;
+  cost_usd: number | null;
+}
+
+export interface RunbookTrialSpend {
+  spend_usd: number | null;
+  per_paired_usd: number | null;
+  projected_to_target_usd: number | null;
+  by_model: RunbookTrialSpendRow[];
+  by_role: RunbookTrialSpendRow[];
+}
+
+export interface RunbookTrialLimits {
+  /** All trials since 00:00 UTC (null without `cost:view`). */
+  trials_spent_today_usd: number | null;
+  daily_spend_usd: number | null;
+  budget_headroom: number;
+  max_cases_per_day: number;
+  max_shadow_runs_per_day: number;
+  cap_days: number;
+  skips: Record<string, number>;
+}
+
+export interface RunbookTrialReviews {
+  requested: number;
+  pending: number;
+  completed: number;
+  expired: number;
+  classifications: Record<'false_positive' | 'true_positive' | 'benign' | 'unsure', number>;
+  trial_right: number;
+  normal_right: number;
+}
+
+export type RunbookTrialBreakdownKey = 'rule' | 'severity' | 'source' | 'entity_kind' | 'tier' | 'incumbent';
+
+/** `GET /api/runbooks/{id}/trial/telemetry` (Round 19). */
+export interface RunbookTrialTelemetry {
+  runbook_id: string;
+  trial_id: string;
+  version: number | null;
+  generated_at: string;
+  cost_withheld: boolean;
+  paired: number;
+  /** Paired records hidden now. */
+  blinded: number;
+  funnel: RunbookTrialFunnelStep[];
+  normal_outcomes: RunbookTrialOutcomeArm | null;
+  trial_outcomes: RunbookTrialOutcomeArm | null;
+  paired_difference: RunbookTrialPairedDifference;
+  verdict_decision: Record<
+    | 'same_verdict_same_decision'
+    | 'same_verdict_different_decision'
+    | 'different_verdict_same_decision'
+    | 'different_verdict_different_decision',
+    number
+  >;
+  verdict_decision_hidden: number;
+  action_matrix: RunbookTrialMatrixCell[];
+  verdict_matrix: RunbookTrialMatrixCell[];
+  matrix_n: number;
+  matrix_hidden: number;
+  /** `cost_usd` is left out without `cost:view`. */
+  distributions: RunbookTrialDistribution[];
+  calibration: RunbookTrialCalibrationBin[];
+  risk_differs: number;
+  tools: RunbookTrialToolRow[];
+  step_use: RunbookTrialStepUse[];
+  lookups: RunbookTrialLookupStepRow[];
+  breakdowns: Partial<Record<RunbookTrialBreakdownKey, RunbookTrialBreakdownRow[]>>;
+  rules_total: number;
+  rules_truncated: boolean;
+  days: RunbookTrialDayPoint[];
+  days_truncated: boolean;
+  /** The operator time zone the days are in (`SlaPolicy.timezone`, "UTC" when unset). */
+  day_zone: string;
+  spend: RunbookTrialSpend;
+  limits: RunbookTrialLimits;
+  reviews: RunbookTrialReviews;
+  people_resolve: RunbookTrialDistribution | null;
+  test: RunbookTrialTest | null;
+}
+
+/** Round 19: one trial of `GET /api/runbook-trials`. */
+export interface RunbookTrialListItem {
+  runbook_id: string;
+  /** Plain text. */
+  title: string;
+  origin: RunbookOrigin;
+  trial_id: string;
+  version: number;
+  trial_origin: RunbookTrialOrigin;
+  /** The published version whose text a moved-back trial copied (`returned` only). */
+  returned_from_version: number | null;
+  phase: RunbookTrialPhase;
+  started_at: string;
+  started_by: string;
+  ended_at: string | null;
+  ended_by: string | null;
+  end_reason: RunbookTrialEndReason | null;
+  /** The stored reading, never recomputed here. */
+  reading: RunbookTrialReading | null;
+  paired: number;
+  reading_at: string | null;
+  target_pairs: number;
+  min_days: number;
+  days_running: number;
+  spend_usd: number | null;
+  live_version: number | null;
+}
+
+/** `GET /api/runbook-trials` (Round 19): running trials first, then ended in 90 days (at most 25). */
+export interface RunbookTrialsOverview {
+  trials: RunbookTrialListItem[];
+  running: number;
+  max_active_trials: number;
+  cost_withheld: boolean;
+  generated_at: string;
 }
 
 /** `POST /api/runbooks/{id}/trial`. */
