@@ -188,8 +188,9 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   // Middle-ellipsis keeps the distinguishing tail of a long id visible (CM-8); the full
   // id stays in the hover detail.
   const caseLabel = caseFullLabel ? middleEllipsis(caseFullLabel, 12, 6) : 'Opened case';
-  // The stored trigger sentence, as the Summary and Evidence show it (equal severity ends
-  // read as one value).
+  // The stored trigger sentence, verbatim as the Summary and Evidence show it (equal severity
+  // ends read as one value). It is a record, so its figures stay as stored (a threshold
+  // case's raw count, seconds and N) while the card's own figures use thousands separators.
   const correlationSummary = triggerSentenceText(correlation.reason) || [
     correlation.group_by ? `Grouped by ${humanizeToken(correlation.group_by)}` : '',
     correlation.window_seconds ? secondsLabel(correlation.window_seconds) : '',
