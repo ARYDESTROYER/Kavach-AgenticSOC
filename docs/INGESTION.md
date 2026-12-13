@@ -113,13 +113,23 @@ Every connector publishes a `ConnectorManifest` (`connectors/base.py`) declaring
 its `ingest_modes`, `query_language`, capabilities, and — crucially — the
 `auth_fields` + `config_fields` the wizard renders. The flow:
 
-1. Wizard lists available connectors (`GET /api/connectors`).
-2. Operator picks one → the wizard renders its fields (host, token, topic, index
-   pattern, entity field mappings, …).
-3. **Test connection** (`POST /api/connectors/test`) validates auth/reachability
-   and returns a sample count.
-4. Save → the source is configured; secrets go to the secret store
-   (`configured ✓` only in the UI, never echoed), non-secret config is persisted.
+1. The wizard's Data sources step, or **Add source** on the Sources page, lists the
+   available connectors (`GET /api/connectors`) in a grouped, searchable picker.
+2. The operator picks one, and the stepped Add a source flow renders its fields (host,
+   token, topic, index pattern, entity field mappings, and a feed's role as a required
+   choice).
+3. **Test connection** runs in groups, one `POST /api/sources/test` each under one
+   `run_id` (since Round 19): for a pull source the connection, the key's identity and
+   privileges, the indices and fields, the data and samples and a preview of the next
+   poll (21 checks); for a push source the receiver checks R1 to R6 and a parse preview
+   (`POST /api/sources/parse-preview`, never ingested). Each check shows its evidence and
+   what to do, and a key with more access than Agentic SOC allows stops the test. The
+   last report per source is stored without secrets (`GET /api/sources/{id}/test`). The
+   one-shot `POST /api/connectors/test` remains for scripts and is deprecated.
+4. Save: the configuration and the secrets go in one audited write (`POST /api/sources`
+   with `secrets`); secrets go to the secret store (`configured ✓` only in the UI, never
+   echoed), non-secret config is persisted, and a key is only ever sent to the address
+   it was saved for. A too-powerful key is refused (`422 source_key_too_powerful`).
 
 This is how an operator "adds the SIEM they wish" with zero code change. Community
 connectors install out-of-tree via the `tlsoc.connectors` entry-point group

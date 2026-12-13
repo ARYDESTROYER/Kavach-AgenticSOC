@@ -200,12 +200,15 @@ Choose **Live environment** or **Synthetic demo**:
 
 ### Stage 2 — Data sources
 
-This is the heart of the vendor-agnostic design. The step embeds the same
-manifest-driven **`SourceEditor`** the standalone Sources page uses (§2) — no
-per-connector UI code. Pick a connector from `GET /api/connectors` (grouped by
-category: `siem`, `edr_xdr`, `transport`, `queue`, `object_store`, `file`) and the
-editor renders a validated form from that connector's `auth_fields` +
-`config_fields`.
+This is the heart of the vendor-agnostic design. Since Round 19 the step embeds
+the same stepped **Add a source** flow the Sources page uses (§2), with no
+per-connector UI code. Pick a connector from `GET /api/connectors` in the grouped,
+searchable connector picker (categories `siem`, `edr_xdr`, `transport`, `queue`,
+`object_store`, `file`); each step renders a validated form from that connector's
+`auth_fields` and `config_fields`. A pull source goes through Connect, Test, Choose
+data, Map fields and Review; a push source through Configure, Field mapping and
+Review, then Check delivery. A feed's role (Alerts, Events or Ignore) is a required
+choice, with the suggested role pre-selected and its reason.
 
 - **Pull sources** (Elasticsearch / OpenSearch / Wazuh): supply the cluster URL,
   a **read-only** API key, an optional CA cert, and the **field mapping**
@@ -239,14 +242,16 @@ or newer and is fail-closed: missing/unreadable material stops that receiver ins
 of silently accepting plaintext TCP. UDP and plain TCP remain unauthenticated
 plaintext transports and should be used only on a separately trusted network.
 
-**Test connection** (`POST /api/connectors/test`) evaluates the current draft
-without saving it. Saving sends per-source secret fields to
-`POST /api/sources/{id}/secrets` and non-secret configuration to
-`POST /api/sources`. You can add multiple sources and mark one pull source
-**primary** (the agent's main read surface). Secret values are never returned; the
-source record exposes only configured field names.
+The **Test** step runs Test connection on the draft without saving it
+(`POST /api/sources/test`, one check group a request; see §2b). A key with more
+access than Agentic SOC allows stops the flow; **Save without a passing test** saves
+the source turned off. Saving sends the configuration and the per-source secrets in
+one audited write (`POST /api/sources` with `secrets` and `expected_updated_at`).
+You can add multiple sources and mark one pull source **primary** (the agent's main
+read surface). Secret values are never returned; the source record exposes only
+configured field names. A key is only ever sent to the address it was saved for.
 
-An open source editor is a guarded draft. Back, a progress-stage link, or Close on
+An open source draft is guarded. Back, a progress-stage link, or Close on
 a setup re-run first asks whether to discard it; cancel keeps the draft in place.
 
 ### Stage 3 — AI runtime
@@ -292,14 +297,15 @@ switch, and enrichment remain editable under **Settings** (§25).
 ## 2. Managing sources (day-to-day)
 
 **Sources** is a standalone top-level **Platform** nav page (`webui/src/soc/pages/
-Sources.tsx`) — not nested inside Settings. It presents every configured source as
-a dense, sortable, QRadar-style **`DataTable`** (`webui/src/soc/components/
-DataTable.tsx`), the same shape as a "Log Source Management" console: a toolbar
-(faceted filter + free-text search + a live "Log Sources (N)" count + a prominent
-**"+ New Log Source"** + a manage-columns gear), multi-row **bulk-select** with an
-Enable / Disable / Remove strip, and per-row **Status** dot, **Last Event**, an
-inline **Enabled** toggle, and a kebab menu (Browse logs · Make primary · Edit ·
-Remove).
+Sources.tsx`), not nested inside Settings. Since Round 19 it lists every configured
+source with a status word and its reason (Error, Silent, Listening, Active, Ready,
+Idle or Disabled), **Last test** (Ready, warnings, problems, Incomplete or Not
+tested, and "changed since"), a 24-hour sparkline, the events and cases opened in
+the last 24 hours, figures with Explain above the rows, key banners (a key that is
+too powerful, a key lost at restart), "Role not declared" for a source whose feeds
+declare no role, filters and search, bulk **Turn on**, **Turn off** and **Remove**,
+and a row menu: **Open**, **Test now**, **Open in Logs**, **Make primary**, **Edit
+configuration** and **Remove**. On a phone each source is a stacked row.
 
 **Status** and **Last Event** are derived, honestly, from `GET /api/sources/health`
 — the durable poll cursor age for a PULL source, the live-tail buffer depth for a
@@ -308,8 +314,25 @@ PUSH receiver. Since Round 10 the health payload also carries `last_poll_at` /
 source whose feeds **all** raise now honestly reports unhealthy instead of merely
 looking quiet), and the page shows a top-of-table **coverage banner** rolled up
 from `GET /api/sources/coverage` — see §33 for the full coverage-observability
-story. Add/Edit open the manifest-driven **`SourceEditor`** in a dialog (the same
-form the wizard uses, §1); **Browse** opens the **`SourceLogsSheet`** (§2a).
+story. **Add source** opens the stepped Add a source flow in a side sheet (the same
+flow the wizard uses, §1); a source's name opens its page.
+
+**The source page** (`#/sources?sourceId=<id>&tab=<tab>`, a lazy chunk) has these tabs;
+a push source has no Feeds or Fields tab:
+
+- **Overview**: the status and its reason, findings, six figures, volume against its
+  usual band, polls, cases opened from it, the receiver (push) and the last test
+  (`GET /api/sources/{id}/insights`).
+- **Feeds**: each feed with its pattern, role, cursor and lag, **Preview next poll**
+  (the query with Copy), and **Split into feeds** for an un-fed source.
+- **Fields**: what this visit's checks saw (values are never stored).
+- **Events**: the newest 25 events of the last 24 hours, each opening the event sheet,
+  and **Open in Logs**.
+- **Test**: Test connection (§2b).
+- **Configuration**: the source's settings in sections with a sticky **Save**, **Test
+  changes** in a side sheet, and a prompt before unsaved changes are left; read only in
+  Demo Mode.
+- **History**: configuration changes, tests, key checks and polls, newest first.
 
 | Action | Endpoint |
 |---|---|
@@ -318,8 +341,12 @@ form the wizard uses, §1); **Browse** opens the **`SourceLogsSheet`** (§2a).
 | Fleet-wide coverage rollup (feeds the banner + Overview tile, §33) | `GET /api/sources/coverage` |
 | List available connectors (+ field schema) | `GET /api/connectors`, `GET /api/connectors/{source_type}` |
 | Add / update a source | `POST /api/sources` |
-| Set / clear a per-source secret | `POST /api/sources/{id}/secrets` |
-| Test connectivity | `POST /api/connectors/test` |
+| Set / clear a per-source secret | `POST /api/sources/{id}/secrets` (or `secrets` on `POST /api/sources`) |
+| Run Test connection, one group at a time | `POST /api/sources/test` (see §2b) |
+| Read a source's last stored test report | `GET /api/sources/{id}/test` |
+| Preview how a push source parses a payload | `POST /api/sources/parse-preview` |
+| Read a source page's figures | `GET /api/sources/{id}/insights` |
+| Legacy one-shot test (deprecated) | `POST /api/connectors/test` |
 | Browse a source's recent logs | `GET /api/sources/{id}/logs?limit=&query=&from=&to=` (see §2a) |
 | Delete a source | `DELETE /api/sources/{id}` |
 
@@ -347,6 +374,11 @@ backend restart unless also supplied via env/`.env`.
 
 ### Test connection — what `ok`, `mode`, and `cluster_monitor` mean
 
+Since Round 19 the Console runs the stepped Test connection of §2b. The legacy
+one-shot route below keeps its answer shape for scripts; it is resolved like a saved
+source, audited as `source.tested` (group `legacy`), refused with `409
+source_demo_active` while Demo Mode is on, and deprecated in OpenAPI.
+
 `POST /api/connectors/test` returns a `ConnectionTest`: `{ ok, message, mode?,
 cluster_monitor? }`. For a **pull** source the test runs the **cheap, scoped,
 read-only search first** — that read is the authoritative pass/fail gate, so a
@@ -355,40 +387,66 @@ privileges):
 
 - **`ok:true`, `mode:"read_only"`** — the scoped read succeeded but the key lacks
   `cluster_monitor` (the expected, healthy state for a least-privilege read-only
-  key). The UI shows a green *"Read-only access verified — N events readable in
-  `<pattern>`. Cluster-monitor privilege not granted (expected for a read-only
-  key)."* callout.
+  key). The message reads "Read access verified: N events readable in
+  '<pattern>'.", or "Read access verified, but '<pattern>' holds no events." when
+  the count is zero.
 - **`ok:true`, `mode:"full"`, `cluster_monitor:true`** — the scoped read succeeded
-  **and** the key can also `ping()` the cluster (has `cluster_monitor`). A green
-  "Connection verified" callout.
+  **and** the read-only key can also read the cluster's info (cluster `monitor`); the
+  management key is never used for this.
 - **`ok:false`** — only when the **scoped read itself fails**: auth (`401`/`403` on
   the index → wrong/under-scoped key) or network/TLS (URL not routable, or a
   private CA isn't trusted). A failed `ping()` alone is **not** a failure.
 
-> A read-only key cannot do `HEAD /` (a cluster-level op), so the test no longer
-> gates on `ping()` — `ping()` is now only the extra `cluster_monitor` signal that
-> upgrades `mode` to `full`. (See `docs/TROUBLESHOOTING.md` §D.)
+> A read-only key cannot do `HEAD /` (a cluster-level op), so the test does not
+> gate on it; the cluster `monitor` read is only the extra signal that upgrades
+> `mode` to `full`. A failure is described by the same classifier as §2b, which never
+> echoes the raw error. (See `docs/TROUBLESHOOTING.md` §D.)
+
+### 2b. Test connection, step by step
+
+A source's **Test** tab, the Add flow's Test step and **Test changes** run one test
+in groups, one `POST /api/sources/test` each under one `run_id`, and draw each group
+as it lands:
+
+| Group | Checks |
+|---|---|
+| Connection | C1 URL, C2 Reach and TLS |
+| Identity and privileges | C3 Identity, C4 Privileges, C5 Cluster and version |
+| Indices and fields | C11 Field capabilities, C7 Time field, C6 Index resolution, C12 Entity coverage, C13 Mapping coverage |
+| Data and samples | C8 Freshness, C9 Ingestion lag, C10 Volume, C14 Alerts versus events, C15 Scope filters, C18 Sample events, C22 Reporting hosts, C23 Datasets |
+| Preview | C16 Poll preview, C17 Point in time and window, C21 Latency |
+
+A push source runs the receiver group instead: R1 Endpoint, R2 Authentication, R3 Signed
+request, R4 Listener, R5 Consumer, R6 Recent deliveries; **Check
+delivery** adds **Send a test event**, **Listen for the next event** and the parse
+preview (`POST /api/sources/parse-preview`, at most 20 events, never ingested).
+
+Each row shows its evidence, what to do, any fix, the requests it sent and **Re-run
+this check**. **Options** (window, sample size, scope filters, feed) re-run only the
+checks they affect; the sample viewer shows Fields, Raw, Normalised and Excluded;
+**Copy report** writes Markdown. The first failure opens by itself. A key that is
+`elastic`, `kibana_system`, a superuser, or can write, delete or manage on a feed
+pattern stops the test, and a save of a new or changed connection with it answers
+`422 source_key_too_powerful`. The last report per source is stored without secrets,
+samples or values in the `source_tests` namespace and read with
+`GET /api/sources/{id}/test`; each request writes one `source.tested` audit row.
+OpenSearch and the Wazuh indexer answer "not Elasticsearch" and stop at identity: the
+bundled driver reads Elasticsearch only.
 
 ---
 
 ## 2a. Browse a source's logs
 
-From the Sources table's kebab menu, **"Browse logs"** (and the table's
-**Browsable** column) is shown only for sources the **server** reports as
-browsable — `GET /api/sources` returns `can_browse` per source from the same
-predicate the browse routes gate on, which resolves to the connector's `browse`
-capability (`capabilities:["browse"]`: all pull connectors, and every push
-receiver, which the registry augments automatically). It opens the
-**`SourceLogsSheet`**, a live window onto that one source's recent events, backed
-by `GET /api/sources/{id}/logs?limit=&query=&from=&to=` (auth-protected).
-
-| Control | What it does |
-|---|---|
-| **Table** | One row per event: timestamp · `source.ip` · module/rule · severity · message. |
-| **Expand a row** | Reveals the **raw `_source`** document in a code block. |
-| **Search box** | Free-text `query` filter passed to the source. |
-| **Time range** | A date-range picker (`from`/`to`); defaults to the **last 15m**. |
-| **Live tail** | A toggle that auto-refreshes every **10s** so new events stream in. |
+**Open in Logs** (in a source's row menu, on its page and on its **Events** tab) is
+shown only for sources the **server** reports as browsable: `GET /api/sources`
+returns `can_browse` per source from the same predicate the browse routes gate on,
+which resolves to the connector's `browse` capability (`capabilities:["browse"]`: all
+pull connectors, and every push receiver, which the registry augments
+automatically). It opens the Logs explorer on that source (`@source`, §2c). A
+source's **Events** tab lists its newest 25 events of the last 24 hours through
+`GET /api/sources/{id}/logs?limit=&query=&from=&to=` (auth-protected), each opening
+the event sheet: the event as a table of fields or as JSON, and the events around
+it.
 
 How the rows are produced depends on the source's runtime mode:
 
@@ -447,16 +505,34 @@ level: `info`, `low`, `medium`, `high` or `critical`) and `severity_gte` (that l
 above), each projected through the source's own severity scale. While a filter is
 active the envelope adds `matched: {count, relation}` (`eq` or `gte`) and each
 `sources[]` item adds `exact`, `total` and `total_relation`; read the count from
-`matched`, never by adding up the rows. The Logs page shows them as removable chips
-("Rule is", "Severity is High", "Severity High or above") when it is opened from a rule's
-sheet or a chat answer, and the rule sheet (`GET /api/rules/summary`) reports the same
-count. See
+`matched`, never by adding up the rows. A link that opens Logs with them (from a rule's
+sheet or a chat answer) is rewritten once into the explorer's query (`@rule:...`,
+`@level:...`; since Round 19, §2c), and the rule sheet (`GET /api/rules/summary`) reports
+the same count. See
 `docs/reference/api.md` (Rules: summary and exact filters).
 
-**Deliberately deferred** (do not assume these exist): pagination / PIT / cursors,
-structured `ip`/`user`/`host` filters, sort control, column/field selection, saved views, `deep_link`
-"open in Kibana/Wazuh" plumbing, export or download of browsed rows, durable
-storage for push-source logs, and any LLM summarisation of a browsed window.
+**Deliberately deferred on these two browse routes** (do not assume these exist):
+pagination / PIT / cursors, structured `ip`/`user`/`host` filters, sort control,
+column/field selection, saved views, `deep_link` "open in Kibana/Wazuh" plumbing,
+export or download of browsed rows, durable storage for push-source logs, and any LLM
+summarisation of a browsed window.
+
+### 2c. The Logs explorer
+
+Since Round 19 the **Logs** page (**Triage → Logs**) is an explorer over every
+browse-capable source, on its own routes under `/api/logs/explore` (`sources:read`,
+the read-only client, never sent to a model): one query language (`field:value`,
+phrases, value lists, `AND`, `OR`, `NOT`, comparisons, ranges, patterns and the
+keywords `@source`, `@feed`, `@role`, `@level`, `@rule`, `@ip`, `@user`, `@host`,
+`@domain`, `@hash`, `@url`), a volume chart, a field sidebar, an entity band,
+autocomplete, Live, keyboard shortcuts and a phone list. It pages 200 rows at a time
+with a signed cursor, up to 2,000 rows and 90 days a query, sorts newest or oldest
+first and lets you choose columns. Each data read writes one coalesced
+`logs.searched` audit row per viewer, query and set of sources every ten minutes.
+Links from earlier versions (their rule, severity, source and entity keys) are
+rewritten once into the query language. See the Help Center page Logs and search
+(`docs/analyst/logs-search.md`) and the API reference (`docs/reference/api.md`, Logs
+explorer).
 
 ---
 
@@ -1485,7 +1561,7 @@ actually happened.
 ## 13. Multi-source correlation — Auto-Correlate + cross-source related cases
 
 By default each configured source is correlated on its own. Two controls change
-that, both in the **`SourceEditor`** (§2, and on the `SourceInstance` config):
+that, both in a source's **Configuration** (§2, and on the `SourceInstance` config):
 
 - **Auto-Correlate (per source).** A switch on each source. When **on** (default),
   that source's correlated clusters auto-forward into triage. When **off**, its
@@ -1512,7 +1588,7 @@ breakdown, and the case facts link to it; the Cases list can filter to related-o
 **Per-source field-mapping overrides + connector help.** Beyond the wizard's field
 mapping, a source's config can carry `field_mappings_extra` overrides applied at
 ingest. Each connector field can also ship contextual setup help (`help_link` /
-`help_code`), rendered as a (?) `HelpTip` in the `SourceEditor` so you can see, e.g.,
+`help_code`), rendered as a (?) `HelpTip` in a source's **Configuration** so you can see, e.g.,
 the exact read-only API-key grant for that connector inline.
 
 ---
@@ -2845,7 +2921,7 @@ The retired direct `POST /api/admin/reset` mutation returns `410 Gone` with
 A pull source's index patterns are richer **feeds**. The model keeps its wire key
 (`config.index_patterns`) and class name (`IndexPattern`) for back-compat, but each
 entry carries a per-feed **role**, query, mapping, severity floor, and correlation
-behaviour. Edit them in the **`SourceEditor`** (§2, a source's Feeds panel); the
+behaviour. Edit them on a source's page (§2, the **Configuration** tab's feeds); the
 source round-trips through the existing `POST /api/sources` (additive `config`, no
 migration).
 

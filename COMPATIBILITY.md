@@ -56,8 +56,16 @@ hint, never an import-time crash.
 | Source | `SourceType` | Transport | How | Extra pip |
 |---|---|---|---|---|
 | Elasticsearch | `elasticsearch` | PULL (ES `_search` API) | read-only API key at `ES_URL`; reuses the centralised query builder | none beyond base `elasticsearch[async]` |
-| OpenSearch | `opensearch` | PULL | subclasses the Elastic connector; Lucene query language; tags OCSF `metadata.source_type=opensearch` | none |
-| Wazuh | `wazuh` | PULL (Wazuh indexer = OpenSearch) | subclasses the Elastic/OpenSearch connector; Wazuh alert → OCSF mapping | none |
+| OpenSearch | `opensearch` | PULL | subclasses the Elastic connector; Lucene query language; tags OCSF `metadata.source_type=opensearch`. **Not readable yet** (see the note below) | none |
+| Wazuh | `wazuh` | PULL (Wazuh indexer = OpenSearch) | subclasses the Elastic/OpenSearch connector; Wazuh alert → OCSF mapping. **Not readable yet** (see the note below) | none |
+
+> **OpenSearch and the Wazuh indexer (0.2.1).** These sources can be saved, but the
+> bundled Elasticsearch driver sends an Elasticsearch product check and API key header
+> that those servers do not answer as Elasticsearch does, so the source reads **Error**
+> ("this backend reads Elasticsearch only") and Test connection reports "not
+> Elasticsearch" and stops at identity. Before 0.2.1 this read as a key or network
+> failure. A read path for them is on the roadmap. Connect a Wazuh deployment to its
+> indexer, not its dashboard.
 
 > `SourceType` also enumerates Splunk, Microsoft Sentinel, QRadar, Chronicle,
 > CrowdStrike, SentinelOne, and Defender as **planned** pull/stream connectors.
