@@ -178,6 +178,21 @@ describe('EventsTab', () => {
     }
   });
 
+  it('keeps the permanent reason for a real source without browse while Demo mode is on', () => {
+    const search = vi.fn(async () => RESULT);
+    h.demoActive = true;
+    try {
+      show(search, { ...SOURCE, source_type: 'plugin-siem', can_browse: false, demo: false } as SourceInstance);
+      // It could not list its events outside Demo mode either, so Demo mode is not the reason.
+      expect(screen.getByTestId('source-events-unlisted')).toHaveTextContent(SOURCE_EVENTS_UNLISTED);
+      expect(screen.getByTestId('source-events-unlisted')).not.toHaveTextContent(SOURCE_EVENTS_DEMO_ONLY);
+      expect(search).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Open in Logs' })).toBeNull();
+    } finally {
+      h.demoActive = false;
+    }
+  });
+
   it('says the bare sentence for a Demo source, or with Demo mode off, without Open in Logs (leftover L10)', async () => {
     const none = () =>
       new ApiError(503, 'No source can be searched yet. Add a source in Sources.', {

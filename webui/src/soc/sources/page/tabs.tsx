@@ -344,7 +344,9 @@ export function EventsTab({
     >
       {read.state === 'unlisted' ? (
         <p className="px-4 py-3 text-sm text-muted-foreground" data-testid="source-events-unlisted">
-          {demoActive && !source.demo ? SOURCE_EVENTS_DEMO_ONLY : SOURCE_EVENTS_UNLISTED}
+          {/* The Demo sentence only for a source that could list its events outside Demo
+              mode; one without the browse capability keeps its own, permanent reason. */}
+          {demoActive && !source.demo && listable ? SOURCE_EVENTS_DEMO_ONLY : SOURCE_EVENTS_UNLISTED}
         </p>
       ) : null}
       {source.enabled === false && read.state !== 'unlisted' ? (
