@@ -12,7 +12,12 @@
   and fixed (UIF built first in one part, the five packages each in two parts), then merged
   with two integration agents fixing the seams, folding into the same untagged **0.2.1**
   Testing candidate (no version change); an integration review of the merged tree (42
-  confirmed findings) went to five fix groups. **EVR**, event logs beside alerts: a cluster
+  confirmed findings) was fixed in five groups with five more items found on the way (47 in
+  all): the key-address rule closed on every path, open Event activity out of every open
+  figure but chat's `case_stats` and the open breakdown charts, the lifecycle clocks starting
+  when a case left Event activity, module values never allowlisted as rules (`rule_kind`,
+  `409 rule_is_module`), Logs search on push sources, the source Events tab on the one event
+  table, the Demo's role split and Inbox, and time zones. **EVR**, event logs beside alerts: a cluster
   from a feed declared as Events goes to an investigation only on a signal
   (`backend/app/engine/events_routing.py`, `events_routing.mode`, default `signal`; feeds
   that declare no role keep the Round 10 routing score), the rest wait in Case Manager's
@@ -20,15 +25,17 @@
   `engine/case_members.py`), and `budget.events_share` (0.6) stops event investigations at
   that share of the AI budget. **EVT**, the Logs explorer: one query language
   (`connectors/filter_grammar.py`, ROADMAP HUNT-04), seven routes under `/api/logs/explore`
-  (`api/routes_logs_explore.py`, `engine/log_explore.py`), one `EventTable` for Logs and case
-  Evidence and one `EventSheet` that also opens events from a source's Events tab and chat
+  (`api/routes_logs_explore.py`, `engine/log_explore.py`), one `EventTable` for Logs, case
+  Evidence and a source's Events tab (`SourceLogsSheet` is removed) and one `EventSheet` that
+  also opens events from chat
   (`webui/src/soc/components/logs/`), and a Demo corpus of about 5,000 ECS documents
   (`engine/demo_event_logs.py`). **SRC**, sources: a lazy page per source
   (`webui/src/soc/sources/**`), a 21-check Test connection in five groups and receiver checks
   (`engine/source_test.py`, `api/routes_source_test.py`, the KV namespace `source_tests`),
   `GET /api/sources/{id}/insights` (`api/routes_source_insights.py`), a stepped Add a source
   flow (the `SourceEditor` dialog is retired), and one connection resolver that sends a key
-  only to its own address (`es/source_connection.py`); OpenSearch and Wazuh read "this
+  only to its own address (`es/source_connection.py`; an environment `CONNECTOR_SECRETS` key
+  is bound to its source id); OpenSearch and Wazuh read "this
   backend reads Elasticsearch only". **TRIAL**: the trial control is always present with its
   reason, **Move back to trial**, trial telemetry, a Trials panel and a Performance view
   (`engine/runbook_performance.py`). **UIF and UIX**: `@/lib/time`, the Appearance group
@@ -711,7 +718,8 @@ backend/app/
                    entity role fields and the clause typed per field from `_field_caps`) ·
                    filter_grammar (Round 19: the Logs query language) · demo.py · receivers/
   es/              base · client (two keys) · fake · querybuilder · indices · Round 19
-                   source_connection (the one resolver: a key goes only to its own address)
+                   source_connection (the one resolver: a key goes only to its own address,
+                   the client is built from the address the checks compared)
   engine/          correlation · risk · case_manager (decide()/apply() — #3) · case_id · poller ·
                    poller_manager (Round-4 — fans out over EVERY enabled PULL source) · ingest ·
                    metrics (+ Round-3 posture + evidence-qualified case-level knowledge-reference

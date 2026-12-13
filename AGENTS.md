@@ -289,8 +289,12 @@ backend/app/
                      indexed and an explicit `awaiting_reason`, and since Round 19
                      `member_count` as `long`) · source_connection (Round 19, D38: the ONE
                      connection resolver; a key is sent only to the address it was saved
-                     for, and a client that cannot be built is an `UnbuildableLogClient`,
-                     never the shared client) + Round 19 read-only client methods on `_ro`
+                     for, the client is built from the address the checks compared (a URL
+                     parsers read two ways, or an IPv4 address in an unusual numeric form,
+                     is refused), and a client that cannot be built is an
+                     `UnbuildableLogClient`, never the shared client; an environment
+                     `CONNECTOR_SECRETS` key is bound to its source id) + Round 19
+                     read-only client methods on `_ro`
                      only (`info_logs`, `authenticate_logs`, `authinfo_logs`,
                      `has_privileges_logs`, `resolve_index_logs`, `index_settings_logs`,
                      `field_caps_logs(include_unmapped=)`)
@@ -497,6 +501,7 @@ backend/app/
                      1,000 member references, `member_count`, the eviction floor, hourly
                      attach history and `EventAttachBuffer`) · demo_event_activity (the
                      Demo's three Event activity cases from its declared event records,
+                     with the role split and routing counters the seed writes beside them,
                      `DemoRoutingContext` at $0, `connector_reader`) · forwarding (nine
                      gates, the routing keys and the decision as recorded) · log_explore
                      (EVT: the Logs explorer over the read-only connector methods: targets,
@@ -835,7 +840,10 @@ backend/app/
                      (`cases:write`, a pending proposal from a sample of the case's own
                      events) and `/allowlist` (`settings:manage`), each audited before it
                      is saved; `409 event_activity_required`, `409 single_rule_required`,
-                     `422 events_not_readable` and `422 suppression_not_derivable`; beside
+                     `409 rule_is_module` (the allowlist, for a value read from the
+                     default rule field `event.module`, which the triage read reports as
+                     `rule_kind`), `422 events_not_readable` and `422
+                     suppression_not_derivable`; beside
                      it the forwarding explainer adds the routing keys, `recorded` and
                      `unknown_reason`, `Case.routing` carries `held`, and the triage SLA
                      reading adds `start_source`] · routes_logs_explore [Round 19: the
@@ -986,15 +994,18 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      WizardSourceFlow], draft, save, status, explain; lib/api-sources.ts,
                      lib/types-sources.ts; the SourceEditor dialog is retired, the
                      ConnectorPicker rewritten and lib/connectors.ts gone) ·
-                     components/logs/** (EVT: EventTable [the one event table: column
-                     registry, windowed above 400 rows, one tab stop], EventSheet [the one
+                     components/logs/** (EVT: EventTable [the one event table, for Logs,
+                     case Evidence and a source's Events tab (which reads the explorer's
+                     search): column registry, windowed above 400 rows, one tab stop],
+                     EventSheet [the one
                      event viewer, Surrounding events], LogLevelBadge, event-columns,
                      event-fields, SurroundingEvents, EventPhoneList, SearchInLogs,
                      source-types, and explorer/** [LogsExplorer, QueryBar, SourceStrip,
                      VolumeChart, FieldSidebar, EntityBand, compose, live-tail,
                      explorer-url, legacy-link]; lib/api-logs.ts, lib/types-logs.ts,
                      lib/query-text.ts with its golden table query-text.contract.json;
-                     UnifiedLogsSheet and LogEventSheet are gone) · Event activity (EVR:
+                     UnifiedLogsSheet, LogEventSheet and SourceLogsSheet are gone) · Event
+                     activity (EVR:
                      casedetail/queue-events, casedetail/records/EventActivityActions,
                      settings/event-routing, EventRoutingPanel, NoiseEventLane,
                      BudgetEventsShare; lib/case-members.ts, lib/api-events-routing.ts,
@@ -1213,7 +1224,11 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
   and is never replaced by the deployment's key, changing a saved source's address needs
   the key for the new address (`422 source_key_required`, also on `PUT /api/settings`),
   choosing the deployment's connection clears the source's own key, and saving the primary
-  source never rewrites the deployment's own Elasticsearch connection.
+  source never rewrites the deployment's own Elasticsearch connection. Moving the
+  deployment's `es_url` through `POST /api/setup/secrets` needs its keys in the same request
+  (`422 deployment_key_required`), a key sent in a source's config goes to the in-memory
+  tier (`PUT /api/settings` refuses one, `422 source_secret_in_settings`), and an
+  environment `CONNECTOR_SECRETS` key is bound to its source id, not an address.
 
 ## 7. Build / run / test cheatsheet
 
@@ -1398,7 +1413,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each reviewed twice and
 fixed (UIF built first in one part, the five packages each in two parts), then merged with two
 integration agents fixing the seams and an integration review of the merged tree (42 confirmed
-findings) going to five fix groups, folding into the same untagged **0.2.1** Testing candidate
+findings, fixed in five groups with five more items found on the way, 47 in all), folding into
+the same untagged **0.2.1** Testing candidate
 (no version change): event logs beside alerts, sent to an investigation on a signal, with Event
 activity in Case Manager and an events share of the AI budget (EVR); a Logs explorer with one
 query language and one event table and sheet (EVT); a page for each source and a Test connection
@@ -2029,7 +2045,8 @@ a retelling — do not re-derive round detail from here.
   10 gate); records whose feed declares no role keep the Round 10 gate (D41); a cluster no
   signal sent stays a candidate as **Event activity**, a fifth Case Manager scope outside
   Active, the SLA tiles and the response clock, with **Why is this waiting?**, Suppress similar
-  and the allowlist (`api/routes_event_activity.py`) and a link to set asset criticality;
+  and the allowlist (`api/routes_event_activity.py`; never for a module value, `409
+  rule_is_module`) and a link to set asset criticality;
   `budget.events_share` (0.6) stops event investigations at that share of the AI budget, never
   routing to `NEEDS_HUMAN`; a case keeps its newest 1,000 member references and counts every
   event it attached in `member_count` (`engine/case_members.py`); `GET /api/cases` gains
@@ -2038,8 +2055,8 @@ a retelling — do not re-derive round detail from here.
   **The Logs explorer** (EVT): one query language (`connectors/filter_grammar.py`, ROADMAP
   HUNT-04) compiled to the Query DSL with bound values and to a linear-time Python match, seven
   `/api/logs/explore` routes (`api/routes_logs_explore.py`, `engine/log_explore.py`, coalesced
-  `logs.searched` rows), one `EventTable` (Logs and case Evidence) and one `EventSheet` (those,
-  a source's Events tab and chat), Surrounding events, Live, the field sidebar, the entity band,
+  `logs.searched` rows), one `EventTable` (Logs, case Evidence and a source's Events tab) and
+  one `EventSheet` (those and chat), Surrounding events, Live, the field sidebar, the entity band,
   autocomplete, keys and a phone list, and a Demo corpus of about 5,000 ECS documents over 14
   days (`engine/demo_event_logs.py`). **Sources** (SRC): the operator asked for a detailed
   source page and a Test connection that tests everything and shows what it sees. Each source
@@ -2071,8 +2088,19 @@ a retelling — do not re-derive round detail from here.
   integration fixed the seams (the one event sheet everywhere, open-case figures without Event
   activity, the `member_count` sort field and mapping, the Demo's Event activity cases and its
   date fields, an inert page behind an open select, the Team range in the address), then an
-  integration review of the merged tree from four lenses (42 of 43 findings confirmed) went to
-  five fix groups. Five feature routers (53 in all), one KV namespace (`source_tests`) and the
+  integration review of the merged tree from four lenses (42 of 43 findings confirmed) was
+  fixed in five groups, with five more items found on the way (47 in all): the key-address rule
+  holds on every path (one address for the check and the client, link-local in any written
+  form, the legacy test, type changes, settings removals and resets, no key kept in a source's
+  config with `422 source_secret_in_settings`, and the deployment's keys kept at its address
+  with `422 deployment_key_required`); open Event activity is left out of every open figure but
+  chat's `case_stats` and the open breakdown charts, and MTTA, dwell, MTTR, the response trend
+  and Team activity's time to acknowledge start when a case left it; a module value reads as
+  **Module** and is never allowlisted as a detection rule (`rule_kind` on the triage read, `409
+  rule_is_module`); Logs search reads push sources; a source's Events tab uses the one event
+  table and `SourceLogsSheet` is removed; the Demo writes its role split and sends only real
+  Inbox items; and every time names its zone. Five feature routers (53 in all), one KV
+  namespace (`source_tests`) and the
   additive `member_count` mapping; `decide()`, `engine/risk.py` and `engine/signatures.py`
   untouched (#3); no model call added (#6); no new index, table or dependency (#12). The round's
   limitations are in `docs/releases/known-limitations.md` under Version 0.2.1.
