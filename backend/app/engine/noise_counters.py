@@ -284,7 +284,7 @@ _FIRST_TICK_GRACE_SECONDS = 3600
 
 
 def _cases_predate_counters(cases: list[Case], coverage_start: Any) -> bool:
-    """True when a counted case was opened before the alert counters began covering.
+    """True when a counted case was opened before the record counters began covering.
 
     The counters are hourly buckets, and a poll tick records its alerts AFTER it opens
     that tick's cases (and after that tick's investigations), so the tick's cases can
