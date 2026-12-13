@@ -1,0 +1,247 @@
+"""Demo Mode Event activity (Round 19 EVR, SPEC section 6, C04, C38).
+
+Three Event activity cases built directly from the Demo event corpus (never through the pipeline,
+no model call, #6), deterministic from the corpus and ``now_millis``:
+
+* a busy server: the ``srv-`` host with the most events in the 24 hours before ``now_millis`` (its
+  newest 1,000 events kept, ``member_count`` all of them);
+* a workstation: the ``ws-`` host with the most process-start events;
+* a quiet host: the ``srv-`` host with the fewest events, at least 3 (never the busy server).
+
+Only records from feeds DECLARED as Events count (``role_declared`` and not the alerts role): the
+corpus says which records are event activity, the builder never decides it. Host names are corpus
+data, never hard-coded here, and stay untrusted log values (#9).
+
+Each case is open with no verdict, ``origin_role="event"``, ``awaiting_reason=NO_SIGNAL_REASON``,
+the ``entered`` history mark and the routing record :func:`route_decision` gives with the Demo
+readings below. An entity the route would send to an investigation (a signal fired) is not built:
+a case that claims no signal must be one. Risk is ``compute_risk`` over the members with its
+recorded inputs, as the pipeline records a candidate. ``decide()`` is never involved (#3).
+
+:class:`DemoRoutingContext` gives the Demo pipeline deterministic readings at $0: the anomaly
+baseline learning (120 of 504 observations), reputation read with nothing cached, no events share
+(``applies=false``, reason ``off``) and no asset cooldown.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
+
+from ..config import Preferences
+from ..constants import CaseStatus, EntityType, SourceSurface
+from ..models import Case, RawEvent
+from ..utils import dotted_get
+from .case_members import merge_members, member_fields
+from .events_routing import (
+    NO_SIGNAL_REASON,
+    AnomalyReading,
+    EventRoutingContext,
+    EventsShareState,
+    ReputationReading,
+    SignalReadings,
+    _public_ip,
+    candidate_summary,
+    counterpart_addresses,
+    event_activity_entry,
+    route_decision,
+    routing_record,
+)
+
+logger = logging.getLogger("tlsoc.engine.demo_event_activity")
+
+#: The window the entities are chosen over.
+DEMO_EVENT_WINDOW_MS = 24 * 3_600_000
+#: The Demo anomaly baseline: still learning (C38).
+DEMO_ANOMALY_OBSERVED = 120
+DEMO_ANOMALY_TARGET = 504
+#: The least events the quiet host has.
+QUIET_HOST_MIN_EVENTS = 3
+
+SERVER_PREFIX = "srv-"
+WORKSTATION_PREFIX = "ws-"
+
+ReadEvents = Callable[[int, int], Awaitable[list[RawEvent]]]
+
+
+# --------------------------------------------------------------------------- #
+# The Demo routing context
+# --------------------------------------------------------------------------- #
+class _OffShare:
+    """The Demo events share: never applies (reason ``off``), never reached, never audited."""
+
+    def __init__(self, prefs: Preferences) -> None:
+        share = float(getattr(prefs.budget, "events_share", 0.6) or 0.0)
+        self._state = EventsShareState(share, False, False, None, None, None, None, "off")
+
+    def invalidate(self) -> None:
+        return None
+
+    async def state(self) -> EventsShareState:
+        return self._state
+
+    async def note_reached(self, _state: EventsShareState) -> None:
+        return None
+
+
+@dataclass
+class DemoRoutingContext(EventRoutingContext):
+    """Deterministic routing readings for the Demo pipeline (C38). Reads nothing, costs nothing."""
+
+    async def readings(self, cluster: Any, prefs: Preferences) -> SignalReadings:
+        threshold = float(getattr(prefs.baseline, "modified_z_threshold", 3.5))
+        anomaly = AnomalyReading(warm=False, modified_z=0.0, median=0.0, threshold=threshold,
+                                 n=DEMO_ANOMALY_OBSERVED, target=DEMO_ANOMALY_TARGET)
+        ioc = float(getattr(prefs.threat_context, "ioc_malicious_threshold", 50))
+        addresses = 0
+        try:
+            entity_ip = _public_ip(cluster.entity.value) if cluster.entity is not None else None
+            addresses = (1 if entity_ip else 0) + len(counterpart_addresses(cluster))
+        except Exception:  # noqa: BLE001 - a count never breaks routing
+            addresses = 0
+        reputation = ReputationReading("read", addresses, 0, 0, ioc, None)
+        return SignalReadings(anomaly=anomaly, reputation=reputation)
+
+    def share_tracker(self, prefs: Preferences) -> Any:  # type: ignore[override]
+        return _OffShare(prefs)
+
+    def asset_cooldown(self, signature: str, *, hours: int = 24) -> bool:
+        return False
+
+    def note_asset_forward(self, signature: str) -> None:
+        return None
+
+    async def note_share_reached(self, state: EventsShareState) -> None:
+        return None
+
+
+# --------------------------------------------------------------------------- #
+# The three cases
+# --------------------------------------------------------------------------- #
+def _host_of(ev: RawEvent) -> str:
+    name = ev.host or dotted_get(ev.source or {}, "host.name")
+    return str(name).strip() if isinstance(name, str) else ""
+
+
+def _is_process_start(ev: RawEvent) -> bool:
+    src = ev.source or {}
+    category = dotted_get(src, "event.category")
+    kind = dotted_get(src, "event.type")
+    categories = category if isinstance(category, list) else [category]
+    kinds = kind if isinstance(kind, list) else [kind]
+    return "process" in categories and "start" in kinds
+
+
+def _declared_event(ev: RawEvent) -> bool:
+    return bool(getattr(ev, "role_declared", False)) and getattr(ev, "index_role", "events") != "alerts"
+
+
+def _iso(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).isoformat()
+
+
+def _case_id(signature: str) -> str:
+    """A Demo case id (the ``demo-`` prefix the Demo write guard requires), stable per signature."""
+    return "demo-evt-" + hashlib.sha256(f"demo-event-activity|{signature}".encode()).hexdigest()[:20]
+
+
+def choose_hosts(events: list[RawEvent]) -> list[tuple[str, str]]:
+    """``[(label, host)]`` for the busy server, the workstation and the quiet host (pure). A role with no
+    qualifying host is left out. Ties break on the host name."""
+    by_host: dict[str, list[RawEvent]] = {}
+    for ev in events:
+        host = _host_of(ev)
+        if host:
+            by_host.setdefault(host, []).append(ev)
+    servers = {h: v for h, v in by_host.items() if h.casefold().startswith(SERVER_PREFIX)}
+    stations = {h: v for h, v in by_host.items() if h.casefold().startswith(WORKSTATION_PREFIX)}
+    out: list[tuple[str, str]] = []
+    busy = min(servers, key=lambda h: (-len(servers[h]), h)) if servers else None
+    if busy:
+        out.append(("busy_server", busy))
+    starts = {h: sum(1 for ev in v if _is_process_start(ev)) for h, v in stations.items()}
+    starts = {h: n for h, n in starts.items() if n > 0}
+    if starts:
+        out.append(("workstation", min(starts, key=lambda h: (-starts[h], h))))
+    quiet_pool = {h: v for h, v in servers.items() if h != busy and len(v) >= QUIET_HOST_MIN_EVENTS}
+    if quiet_pool:
+        out.append(("quiet_host", min(quiet_pool, key=lambda h: (len(quiet_pool[h]), h))))
+    return out
+
+
+async def build_demo_event_activity(
+    read_events: ReadEvents, now_millis: int, prefs: Preferences, *,
+    context: EventRoutingContext | None = None,
+) -> list[Case]:
+    """The three Demo Event activity cases (module doc). Never raises: a failed read gives []."""
+    from ..agents.pipeline import machine_case_title
+    from .risk import compute_risk, compute_routing_risk
+    from .risk_explain import explain_risk
+
+    start = int(now_millis) - DEMO_EVENT_WINDOW_MS
+    try:
+        read = await read_events(start, int(now_millis))
+    except Exception as exc:  # noqa: BLE001 - the Demo seeds without these cases
+        logger.warning("Demo event activity read failed: %s", exc)
+        return []
+    events = [ev for ev in read or [] if _declared_event(ev) and start <= int(ev.timestamp_millis or 0) <= now_millis]
+    ctx = context or DemoRoutingContext()
+    from .correlation import cluster_from_events
+
+    out: list[Case] = []
+    for label, host in choose_hosts(events):
+        members = sorted((ev for ev in events if _host_of(ev) == host),
+                         key=lambda ev: (int(ev.timestamp_millis or 0), ev.index, ev.id))
+        cluster = cluster_from_events(EntityType.HOST, host, members)
+        try:
+            readings = await ctx.readings(cluster, prefs)
+            score = compute_routing_risk(cluster, prefs, reputation=None).total
+            decision = route_decision(cluster, prefs, routing_score=score, readings=readings,
+                                      asset_cooldown=None)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Demo event activity routing failed for %s: %s", label, exc)
+            continue
+        if decision.forward or decision.gate != "no_signal":
+            # A signal (or the volume gate) would send this entity to an investigation: not Event activity.
+            logger.info("Demo event activity: the %s entity routes to %s; not seeded", label, decision.gate)
+            continue
+        breakdown = compute_risk(cluster, prefs, 0.0)
+        created_ms = int(cluster.first_seen_millis or members[0].timestamp_millis or now_millis)
+        updated_ms = int(cluster.last_seen_millis or created_ms)
+        breakdown.inputs = explain_risk(cluster, prefs, 0.0, reputation_source="not_looked_up",
+                                        scored_at=_iso(updated_ms))
+        merge = merge_members(None, cluster)
+        created = _iso(created_ms)
+        case = Case(
+            case_id=_case_id(cluster.signature),
+            cluster_signature=cluster.signature,
+            created_at=created,
+            updated_at=_iso(updated_ms),
+            source_surface=SourceSurface.AUTOMATED_SCAN,
+            origin_surface=SourceSurface.AUTOMATED_SCAN,
+            rule_ids=sorted(set(cluster.rule_values)),
+            entity=cluster.entity,
+            source_id=cluster.source_id,
+            source_name=cluster.source_name,
+            **member_fields(merge),
+            origin_role="event",
+            routing=routing_record(decision, now_ms=int(now_millis)),
+            first_seen_millis=int(cluster.first_seen_millis or created_ms),
+            risk_score=breakdown.total,
+            risk_breakdown=breakdown,
+            verdict=None,
+            status=CaseStatus.OPEN,
+            title=machine_case_title(cluster)[:200],
+            summary=candidate_summary(NO_SIGNAL_REASON),
+            awaiting_reason=NO_SIGNAL_REASON,
+            history=[event_activity_entry(created, "entered")],
+            trigger_reason=cluster.trigger_reason,
+            retrieval_history_status="available",
+            retrieval_observation_status="not_measured",
+            tags=["demo"],
+        )
+        out.append(case)
+    return out
