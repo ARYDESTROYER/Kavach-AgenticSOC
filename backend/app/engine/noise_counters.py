@@ -329,8 +329,13 @@ def build_noise_reduction(
     prefs: Any = None,
     generated_at: str,
     now: Any = None,
+    open_event_activity: int | None = None,
 ) -> dict[str, Any]:
     """Assemble the ``GET /api/metrics/noise-reduction`` §D contract (pure).
+
+    ``open_event_activity`` (Round 19) is the open Event activity counted now over the whole
+    store (``metrics_shared.open_event_activity_count``), which the Event activity lane
+    reports as is; ``None`` (not counted) reads ``null``, never the windowed cases' part of it.
 
     ``cases`` is the store page (BEFORE window filtering); ``counters`` is the
     :meth:`NoiseCounterStore.read_window` result. ``ingested``/``clustered`` come from the
@@ -493,13 +498,14 @@ def build_noise_reduction(
         # reduction on its stated basis and the Event activity lane.
         **_role_split_blocks(counters, window_cases, available=available,
                              ingested_total=ingested_total if isinstance(ingested_total, int) else None,
-                             coverage_start=coverage_start if isinstance(coverage_start, str) else None),
+                             coverage_start=coverage_start if isinstance(coverage_start, str) else None,
+                             open_event_activity=open_event_activity),
     }
 
 
 def _role_split_blocks(
     counters: dict[str, Any], window_cases: list[Case], *, available: bool,
-    ingested_total: int | None, coverage_start: str | None,
+    ingested_total: int | None, coverage_start: str | None, open_event_activity: int | None = None,
 ) -> dict[str, Any]:
     """Round 19 (EVR, 4.8, C12): ``role_split``, ``alert_reduction`` and ``event_lane`` (pure).
 
@@ -507,7 +513,10 @@ def _role_split_blocks(
     ``alert_feeds`` when the split is available and the window's split hours hold event-feed
     records (records: every record minus those from feeds declared as Events; cases: the windowed
     cases whose origin is not ``event``), else ``all_records`` (every record and case, as before).
-    ``event_lane`` is null without a split. Never raises."""
+    ``event_lane`` is null without a split. Its ``event_activity_open`` is ``open_event_activity``,
+    the store's count now (the integration review BE-SEAM-5: an Event activity case is long-lived,
+    so the cases created in the window would under-report it), ``None`` when not counted. Never
+    raises."""
     try:
         split = counters.get("role_split") or {}
         split_from = split.get("from") if isinstance(split, dict) else None
@@ -544,7 +553,6 @@ def _role_split_blocks(
         if not has_split:
             return {"role_split": role_split, "alert_reduction": alert_reduction, "event_lane": None}
         from ..constants import ROUTING_SIGNALS
-        from .events_routing import is_event_activity
 
         routing = counters.get("routing") or {}
         by_signal = routing.get("by_signal") or {}
@@ -554,7 +562,8 @@ def _role_split_blocks(
         event_lane = {
             "records": events_ingested,
             "clusters": events_clustered,
-            "event_activity_open": sum(1 for c in window_cases if is_event_activity(c)),
+            "event_activity_open": (int(open_event_activity) if isinstance(open_event_activity, int)
+                                    and not isinstance(open_event_activity, bool) else None),
             "forwarded_on_signal": forwarded,
             "held": held,
         }

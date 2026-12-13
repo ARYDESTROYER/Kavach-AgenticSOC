@@ -1895,6 +1895,9 @@ async def metrics_noise_reduction(
         prefs=getattr(state, "execution_prefs", None),
         generated_at=iso_now(),
         now=now,
+        # Round 19 (the integration review BE-SEAM-5): the lane's open Event activity is the
+        # store's count now, as Settings and the Case Manager scope read it.
+        open_event_activity=population.open_event_activity,
     )
     rate = await _events_per_min(state, payload, counters, window_hours=wh, now=now)
     payload["events_per_min"] = rate.per_min

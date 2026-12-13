@@ -77,9 +77,14 @@ export function NoiseEventLane({ data }: { data: NoiseReduction }) {
               <div key={key} className="flex min-w-0 flex-col" data-lane-figure={key}>
                 <dt className="flex-1 break-words text-xs text-muted-foreground">{label}</dt>
                 <dd className="text-sm font-semibold tabular-nums text-foreground">
-                  <ExplainTrigger explanation={explainEventLaneFigure({ key, value: lane[key] })}>
-                    <span>{fmtNumber(lane[key])}</span>
-                  </ExplainTrigger>
+                  {typeof lane[key] === 'number' ? (
+                    <ExplainTrigger explanation={explainEventLaneFigure({ key, value: lane[key] })}>
+                      <span>{fmtNumber(lane[key])}</span>
+                    </ExplainTrigger>
+                  ) : (
+                    // The store could not count it now: a dash, never a figure from the window.
+                    <span>{fmtNumber(null)}</span>
+                  )}
                 </dd>
               </div>
             ))}

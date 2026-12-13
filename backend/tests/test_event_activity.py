@@ -389,6 +389,38 @@ async def test_the_open_stock_leaves_open_event_activity_out(app_state) -> None:
     assert active == 2 and picked_and_alert == 3  # the closed one is not open
 
 
+async def test_the_noise_lane_counts_open_event_activity_now(app_state, monkeypatch) -> None:
+    """Round 19 integration review (BE-SEAM-5): the Event activity lane's figure is the store's
+    open Event activity now, as Settings and the Case Manager scope count it, not the part of it
+    created inside the window (an Event activity case lives for days)."""
+    from app.api.routes_metrics import metrics_noise_reduction
+    from app.engine import noise_counters as EN
+
+    for case in _store_population_cases():
+        await app_state.cases.save(case)
+    now = datetime.now(timezone.utc)
+    counters = {
+        "available": True, "since": (now - timedelta(days=5)).isoformat(),
+        "coverage_start": (now - timedelta(days=5)).isoformat(), "incomplete": False,
+        "ingested": {**EN.zero_bands(), "low": 100}, "clustered": {**EN.zero_bands(), "low": 10},
+        "suppressed": 0, "ignored": 0, "by_source": {},
+        "events_ingested": {**EN.zero_bands(), "low": 40}, "events_clustered": {**EN.zero_bands(), "low": 3},
+        "routing": {"by_signal": {}, "no_signal": 3}, "role_split": {"from": (now - timedelta(days=5)).isoformat(),
+                                                                    "complete": True},
+    }
+
+    async def _read_window(*_a, **_k):
+        return counters
+
+    monkeypatch.setattr(app_state.noise_counters, "read_window", _read_window)
+    body = await metrics_noise_reduction(window_hours=24, state=app_state, _=None)
+    assert body["event_lane"]["event_activity_open"] == 2  # s1 was created 3 days ago
+    # The pure builder never presents the windowed part as the figure.
+    lane = EN.build_noise_reduction(_store_population_cases(), counters, window_hours=24,
+                                    generated_at=now.isoformat(), now=now)["event_lane"]
+    assert lane["event_activity_open"] is None
+
+
 async def test_the_open_event_activity_count_is_one_request_on_sql_too() -> None:
     """The SQL store counts open Event activity with its own ``activity`` filter, like the Case
     Manager's scope; a store that cannot filter it reads ``None`` (not counted), never a guess."""

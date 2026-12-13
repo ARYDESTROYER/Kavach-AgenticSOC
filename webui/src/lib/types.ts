@@ -4872,7 +4872,8 @@ export interface NoiseAlertReduction {
 export interface NoiseEventLane {
   records: number;
   clusters: number;
-  event_activity_open: number;
+  /** Open Event activity counted now over the whole store; null when it could not be counted. */
+  event_activity_open: number | null;
   /** Event clusters sent to an investigation on a signal (not on the routing score). */
   forwarded_on_signal: number;
   /** Held without a signal, or waiting on the events share or the per-tick cap. */

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { DASH } from '@/lib/format';
 import type { EventsRoutingSummary, NoiseReduction, NoiseRoutingDay } from '@/lib/types';
 
 const navigate = vi.fn();
@@ -51,6 +52,23 @@ describe('the Event routing panel (X3, X8)', () => {
 });
 
 describe('the noise flow Event activity lane (X3)', () => {
+  it('shows the open Event activity the server counted now, and a dash when it could not', () => {
+    // The integration review (BE-SEAM-5): the figure is the store's count now, or null.
+    const base = {
+      stages: [{ key: 'ingested', label: 'Records ingested', total: 100 }],
+      role_split: { available: true, complete: true, from: null, events_ingested: 80, other_ingested: 20, events_clustered: 5 },
+    };
+    const lane = { records: 80, clusters: 5, forwarded_on_signal: 1, held: 4 };
+    const { rerender, container } = render(
+      <NoiseEventLane data={{ ...base, event_lane: { ...lane, event_activity_open: 7 } } as unknown as NoiseReduction} />,
+    );
+    const figure = () => container.querySelector('[data-lane-figure="event_activity_open"] dd');
+    expect(figure()).toHaveTextContent('7');
+    rerender(<NoiseEventLane data={{ ...base, event_lane: { ...lane, event_activity_open: null } } as unknown as NoiseReduction} />);
+    expect(figure()).toHaveTextContent(DASH);
+    expect(figure()?.querySelector('button')).toBeNull();
+  });
+
   it('opens Event activity in Case Manager', async () => {
     navigate.mockReset();
     const data = {
