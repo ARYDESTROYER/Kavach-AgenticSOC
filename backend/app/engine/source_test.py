@@ -2296,10 +2296,14 @@ def _c10(ctx: _DataContext) -> SourceTestCheck:
     prefs = ctx.target.prefs
     drain_pit_min = drain_off_min = None
     interval_min = None
+    # A per-feed finding names its feed when the source has more than one (review
+    # DEMO-13): a quiet Detections feed must not read as the whole source dropping.
+    several = len(ctx.rows) > 1
     for row in ctx.rows:
         if row.profile is None:
             continue
         f = row.feed
+        named = quote(f.label or f.pattern) if several and f.feed_id else None
         series = _hourly(_bucket(row.profile, "d7", "buckets", "d7", "hourly", "buckets"), ctx.now)
         hourly = [a + b for a, b in zip(hourly, series)]
         last24 = sum(series[-24:])
@@ -2315,12 +2319,15 @@ def _c10(ctx: _DataContext) -> SourceTestCheck:
         usual = _median(with_data) if len(with_data) >= 4 else None
         per_feed.append({"feed_id": f.feed_id, "total_24h": last24, "peak": peak})
         if peak > drain_pit:
-            findings.append(("warn", f"The busiest hour ({fmt_n(peak)} events) is more than one feed drains at a "
+            where = f"The {named} feed's busiest hour" if named else "The busiest hour"
+            findings.append(("warn", f"{where} ({fmt_n(peak)} events) is more than one feed drains at a "
                                      f"{interval} second interval ({fmt_n(drain_pit)} an hour).",
                              "Lower the poll interval, or split the feed."))
         if usual and last24 < 0.3 * usual:
-            findings.append(("warn", f"The last 24 hours hold {_pct(last24, usual)}% of a usual 24 hours "
-                                     f"({fmt_n(usual)}).", "Check the shipper and the source's own ingestion."))
+            sentence = (f"The {named} feed's last 24 hours hold {_pct(last24, usual)}% of its usual 24 hours "
+                        f"({fmt_n(usual)})." if named else
+                        f"The last 24 hours hold {_pct(last24, usual)}% of a usual 24 hours ({fmt_n(usual)}).")
+            findings.append(("warn", sentence, "Check the shipper and the source's own ingestion."))
     total_24h = sum(hourly[-24:])
     total_7d = sum(hourly)
     peak_pos = max(range(168), key=lambda i: hourly[i]) if any(hourly) else None

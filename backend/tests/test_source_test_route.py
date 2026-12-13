@@ -352,7 +352,9 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
 # Sources SPEC section 6: the seeded Demo's pins. The Demo client knows its date fields (D34,
 # R-EVT-1: ``DemoElasticSource`` sets them), so C7 passes and the data group runs. Exact where
 # the result does not follow the clock: C8 warns because the newest detection is a storyline
-# alert about 20 hours old (the corpus's own detections are two days old or more); C11, C12, C14
+# alert about 20 hours old (the corpus's own detections are two days old or more), and C10 may
+# warn that the same quiet Detections feed holds few of its usual alerts today, naming that feed
+# (review DEMO-13); both are expected Demo warnings; C11, C12, C14
 # and C15 read the mappings, the feeds and the settings. Set membership where EVT's feeds or the
 # corpus's day and business hours may move it: C18 samples the newest events, which carry a user,
 # a source address and a host or not by the hour (C6 stays {pass, warn}).
@@ -373,13 +375,20 @@ def test_demo_elastic_pinned_statuses_and_receivers(client) -> None:
         assert state._demo.elastic.client.log_date_fields == {"@timestamp", "event.created", "event.ingested"}
         run = "d" * 32
         seen: dict[str, str] = {}
+        said: dict[str, str] = {}
         for group in st.GROUP_ORDER:
             r = client.post("/api/sources/test", json={"group": group, "source_id": "demo-elastic", "run_id": run})
             assert r.status_code == 200, r.text
             assert r.json()["demo"] is True and r.json()["stop_reason"] is None
             seen.update({c["id"]: c["status"] for c in r.json()["checks"]})
+            said.update({c["id"]: c["summary"] for c in r.json()["checks"]})
         assert {k: seen.get(k) for k in DEMO_EXACT} == DEMO_EXACT
         assert {k: seen.get(k) for k in DEMO_SETS if seen.get(k) not in DEMO_SETS[k]} == {}
+        # Review DEMO-13: the expected Demo warnings name the feed they are about, the quiet
+        # Detections feed, never the whole source (its event logs feed is busy).
+        assert said["C8"].startswith("The newest event in 'logs-demo-ecs-alerts-*' is "), said["C8"]
+        if seen["C10"] == "warn":
+            assert said["C10"].startswith("The 'Detections' feed's "), said["C10"]
         preview = client.post("/api/sources/test", json={"group": "preview", "source_id": "demo-elastic"})
         c16 = {c["id"]: c for c in preview.json()["checks"]}["C16"]
         assert c16["summary"] == "Demo mode never polls this source into cases."
