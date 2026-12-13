@@ -4,10 +4,15 @@
  * the value in any role is found. The value becomes query text ONLY through the one
  * serialiser (`@/lib/query-text`, #9); a value it refuses, or an entity kind Logs has no
  * keyword for, draws nothing. Reading Logs needs `sources:read`; without it nothing shows.
+ *
+ * It sits in the case's entity row beside Copy and Ask AI, so it takes their labelled chip
+ * shape (Round 19 INT): one row of three alike actions, not two chips and a text link.
  */
 import { Search } from 'lucide-react';
 
 import { conditionText } from '@/lib/query-text';
+import { cn } from '@/lib/cn';
+import { focusRing } from '@/lib/ui-recipes';
 
 import { useAuth } from '@/soc/auth';
 import { pageHash } from '@/soc/router';
@@ -47,10 +52,13 @@ export function SearchInLogs({ type, value }: { type: string | null | undefined;
   return (
     <a
       href={href}
-      className="inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-card px-2 py-1 text-2xs font-medium leading-normal text-primary transition-colors hover:border-primary/40 hover:bg-primary/10 print:hidden [&_svg]:size-3',
+        focusRing,
+      )}
       data-testid="search-in-logs"
     >
-      <Search className="size-3.5" aria-hidden />
+      <Search aria-hidden />
       Search in Logs
     </a>
   );
