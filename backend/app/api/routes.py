@@ -1047,8 +1047,11 @@ async def list_sources(
     # health view, the demo overlays, and `GET /api/logs` cannot disagree about which
     # sources are browsable. Never trust a client-side re-derivation.
     reg = get_registry()
+    from .routes_source_test import withhold_config_secrets
+
+    # SEC-6: a field the connector marks secret is never shown from a source's config.
     rows = [
-        {**s.model_dump(mode="json"), "can_browse": _source_can_browse(reg, s)}
+        withhold_config_secrets({**s.model_dump(mode="json"), "can_browse": _source_can_browse(reg, s)})
         for s in state.prefs.sources
     ]
     return {"sources": rows}
@@ -1133,6 +1136,8 @@ async def upsert_source(
         public_key_check,
         refuse_key_left_at_old_address,
         remember_saved_posture,
+        split_config_secrets,
+        withhold_config_secrets,
     )
 
     stored_source = state.prefs.source_by_id(body.id)
@@ -1144,12 +1149,15 @@ async def upsert_source(
             "updated_at": stored_source.updated_at,
         })
     secrets_in = dict(body.secrets or {})
+    # SEC-6: a source key sent in the config goes to the secret tier, never the
+    # document; a secret field stored there before is kept, unseen.
+    config = split_config_secrets(stored_source, st.value, dict(body.config or {}), secrets_in)
     # S17 (#1): a saved key never follows its source to a new address.
     refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
-                                   config=dict(body.config or {}), secrets_in=secrets_in)
+                                   config=dict(config), secrets_in=secrets_in)
     key_check = await check_key_before_save(
         state, request, source_id=body.id, source_type=st.value, stored=stored_source,
-        config=dict(body.config or {}), secrets_in=secrets_in,
+        config=dict(config), secrets_in=secrets_in,
         display_name=body.display_name or manifest.display_name)
 
     # Atomic read-modify-write (mutate_prefs): the existing-source read, the upsert, and
@@ -1184,7 +1192,7 @@ async def upsert_source(
             # receiver marked primary would otherwise be rebuilt as an Elastic connector
             # and could query the unrelated global data view.
             is_primary=(body.is_primary and mode == IngestMode.PULL and not reg.is_receiver(st)),
-            config=body.config,
+            config=dict(config),
             configured_secrets=_secret_names_after(existing, secrets_in),
             # Same carry-forward hazard as `configured_secrets` above: the severity-ladder
             # ceiling is set from the source editor, but EVERY enable/disable/make-primary
@@ -1248,7 +1256,7 @@ async def upsert_source(
     await remember_saved_posture(state, body.id, key_check)
     state.rebuild_log_source()
     await state.reconcile_receivers()
-    return {"ok": True, "sources": [s.model_dump(mode="json") for s in prefs.sources],
+    return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in prefs.sources],
             "key_check": public_key_check(key_check)}
 
 
@@ -1323,7 +1331,9 @@ async def delete_source(
         receiver_status.forget(source_id)
     except Exception:  # noqa: BLE001 (the stored test is advisory)
         logger.warning("source test cleanup after source delete failed; continuing", exc_info=True)
-    return {"ok": True, "sources": [s.model_dump(mode="json") for s in remaining]}
+    from .routes_source_test import withhold_config_secrets
+
+    return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in remaining]}
 
 
 @router.post("/sources/{source_id}/secrets")
@@ -1989,8 +1999,10 @@ async def get_settings(
     state: AppState = Depends(get_state),
     _=Depends(require_permission("settings", "read")),
 ) -> dict[str, Any]:
+    from .routes_source_test import withhold_prefs_secrets
+
     return {
-        "prefs": state.prefs.model_dump(mode="json"),
+        "prefs": withhold_prefs_secrets(state.prefs.model_dump(mode="json")),
         "configured": state.secrets.configured_status(),
         "read_only": state.prefs.read_only_settings_mode,
     }
@@ -2583,10 +2595,11 @@ async def put_settings(
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
-        from .routes_source_test import refuse_keys_left_in_settings
+        from .routes_source_test import keep_config_secrets_in_settings, refuse_keys_left_in_settings
 
         refuse_keys_left_in_settings(state, current, validated)
-        return validated
+        # SEC-6: settings never carry a source key, and keep a secret field stored before.
+        return keep_config_secrets_in_settings(current, validated)
 
     # The legacy one-line summary keeps naming the top-level keys the body sent (never
     # their values, #10); the structured ``changes`` carry what actually changed.
@@ -2635,7 +2648,9 @@ async def put_settings(
     await _record_settings_rule_versions(state, request, old_prefs, prefs)
     if prefs.setup_complete and prefs.polling_enabled and not prefs.caps.kill_switch:
         state.poller.start()
-    return {"ok": True, "prefs": prefs.model_dump(mode="json")}
+    from .routes_source_test import withhold_prefs_secrets
+
+    return {"ok": True, "prefs": withhold_prefs_secrets(prefs.model_dump(mode="json"))}
 
 
 class CaseIdPreviewBody(BaseModel):
@@ -2673,7 +2688,9 @@ async def get_settings_section(
 
     if section not in section_keys():
         raise HTTPException(status_code=404, detail=f"Unknown settings section: {section}")
-    dumped = state.prefs.model_dump(mode="json")
+    from .routes_source_test import withhold_prefs_secrets
+
+    dumped = withhold_prefs_secrets(state.prefs.model_dump(mode="json"))
     return {"section": section, "value": dumped.get(section)}
 
 

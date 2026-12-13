@@ -305,3 +305,71 @@ def test_a_settings_write_that_drops_a_source_drops_its_key(monkeypatch) -> None
         conn = _resolve_saved(client, "corp")
         assert conn.problem is not None and conn.problem[0] == "credential_missing"
         assert "SAVED-SECRET-KEY" not in repr(conn)
+
+
+def test_a_key_sent_in_the_config_goes_to_the_secret_tier(monkeypatch) -> None:
+    """SEC-6: a key a request puts in a source's config is never stored in the config
+    document nor shown back; it goes to the in-memory tier with its name recorded."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        state = client.app.state.tlsoc
+        r = client.post("/api/sources", json={
+            "id": "corp", "source_type": "elasticsearch",
+            "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*",
+                       "es_api_key": "PLAINTEXT-KEY"}})
+        assert r.status_code == 200, r.text
+        assert "PLAINTEXT-KEY" not in r.text
+        assert "PLAINTEXT-KEY" not in client.get("/api/sources").text
+        assert "PLAINTEXT-KEY" not in client.get("/api/settings").text
+        assert "PLAINTEXT-KEY" not in client.get("/api/settings/sources").text
+        stored = state.prefs.source_by_id("corp")
+        assert "es_api_key" not in stored.config and "PLAINTEXT-KEY" not in stored.model_dump_json()
+        assert stored.configured_secrets == ["es_api_key"]
+        assert state.secrets.source_secrets("corp") == {"es_api_key": "PLAINTEXT-KEY"}
+        conn = _resolve_saved(client, "corp")
+        assert conn.key_origin == "saved" and conn.overrides["es_api_key"] == "PLAINTEXT-KEY"
+        rows = _source_rows(client)
+        assert rows and all("PLAINTEXT-KEY" not in str(x) for x in rows)
+
+
+def test_a_key_an_earlier_version_stored_in_the_config_is_never_shown(monkeypatch) -> None:
+    """SEC-6: a value an earlier version stored in a config keeps working and is never
+    shown; a client that sends the config back without it (the Console after a list
+    read) keeps it, and a settings write can neither add one nor drop one."""
+    _no_network(monkeypatch)
+    with _client() as client:
+        state = client.app.state.tlsoc
+        assert client.post("/api/sources", json={
+            "id": "corp", "source_type": "elasticsearch",
+            "config": {"es_url": "https://es.corp:9200", "data_view_pattern": "x-*"}}).status_code == 200
+        legacy = state.prefs.model_copy(deep=True)
+        for src in legacy.sources:
+            if src.id == "corp":
+                src.config["es_api_key"] = "LEGACY-KEY"
+        client.portal.call(state.update_prefs, legacy)
+        listed = client.get("/api/sources")
+        assert "LEGACY-KEY" not in listed.text
+        assert "LEGACY-KEY" not in client.get("/api/settings").text
+        row = next(s for s in listed.json()["sources"] if s["id"] == "corp")
+        toggled = client.post("/api/sources", json={
+            "id": "corp", "source_type": "elasticsearch", "enabled": False, "config": row["config"]})
+        assert toggled.status_code == 200, toggled.text
+        assert "LEGACY-KEY" not in toggled.text
+        assert state.prefs.source_by_id("corp").config.get("es_api_key") == "LEGACY-KEY"
+        assert _resolve_saved(client, "corp").overrides.get("es_api_key") == "LEGACY-KEY"
+        # A settings write that sends the sources back without it keeps it.
+        sources = client.get("/api/settings").json()["prefs"]["sources"]
+        kept = client.put("/api/settings", json={"sources": sources})
+        assert kept.status_code == 200, kept.text
+        assert "LEGACY-KEY" not in kept.text
+        assert state.prefs.source_by_id("corp").config.get("es_api_key") == "LEGACY-KEY"
+        # A settings write cannot carry a new credential.
+        for s in sources:
+            if s["id"] == "corp":
+                s["config"]["es_api_key"] = "SETTINGS-KEY"
+        refused = client.put("/api/settings", json={"sources": sources})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"]["code"] == "source_secret_in_settings"
+        assert "SETTINGS-KEY" not in refused.text
+        assert state.prefs.source_by_id("corp").config.get("es_api_key") == "LEGACY-KEY"
+

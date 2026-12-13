@@ -552,6 +552,101 @@ def refuse_key_left_at_old_address(state: AppState, *, stored: Any, source_type:
         raise _error(422, "source_key_required", sentence, source_id=getattr(stored, "id", None))
 
 
+# --------------------------------------------------------------------------- #
+# SEC-6: a secret never lives in, or is shown from, a source's config
+# --------------------------------------------------------------------------- #
+def config_secret_keys(*source_types: Any) -> set[str]:
+    """The connector fields the manifests of ``source_types`` mark secret (an
+    Elasticsearch key, a webhook token, a RabbitMQ URL with its password)."""
+    keys: set[str] = set()
+    for kind in source_types:
+        value = str(getattr(kind, "value", kind) or "")
+        if value:
+            keys.update(manifest_labels(value)[1])
+    return keys
+
+
+def withhold_config_secrets(row: dict[str, Any]) -> dict[str, Any]:
+    """A source as a response shows it: every field its manifest marks secret is left
+    out of its config, as the audit rows withhold it. A value an earlier version stored
+    there keeps working; it is only never shown."""
+    config = row.get("config")
+    if not isinstance(config, dict):
+        return row
+    hidden = config_secret_keys(row.get("source_type"))
+    if not hidden.intersection(config):
+        return row
+    return {**row, "config": {k: v for k, v in config.items() if k not in hidden}}
+
+
+def withhold_prefs_secrets(dumped: dict[str, Any]) -> dict[str, Any]:
+    """``withhold_config_secrets`` for every source in a dumped Preferences document."""
+    sources = dumped.get("sources")
+    if not isinstance(sources, list):
+        return dumped
+    return {**dumped, "sources": [withhold_config_secrets(s) if isinstance(s, dict) else s for s in sources]}
+
+
+def split_config_secrets(stored: Any, source_type: str, config: dict[str, Any],
+                         secrets_in: dict[str, Any]) -> dict[str, Any]:
+    """The config a source save stores (SEC-6). A key for the source's reads
+    (``es_api_key``) the request put in the config goes to ``secrets_in`` (the in-memory
+    tier), never into the document, unless it is the value already stored there. Any
+    secret field stored in the config before, which responses never show, is kept where
+    it was when the request leaves it out and neither sets nor clears that secret, so
+    a client that sends a listed config back loses nothing."""
+    from ..es.source_connection import KEY_FIELD
+
+    stored_type = getattr(stored, "source_type", None) if stored is not None else None
+    keys = config_secret_keys(source_type, stored_type)
+    old = dict(getattr(stored, "config", None) or {}) if stored is not None else {}
+    clean = dict(config)
+    for key in sorted(keys):
+        value = clean.get(key)
+        if key in secrets_in:
+            clean.pop(key, None)  # set or cleared through the secret tier
+        elif value in (None, ""):
+            clean.pop(key, None)
+            if old.get(key) not in (None, ""):
+                clean[key] = old[key]
+        elif key == KEY_FIELD and old.get(key) != value:
+            clean.pop(key)
+            secrets_in[key] = value
+    return clean
+
+
+def keep_config_secrets_in_settings(current: Any, validated: Any) -> Any:
+    """The same rule for a settings write, which cannot carry a key: a new or changed
+    ``es_api_key`` in a source's config answers ``422 source_secret_in_settings``; a
+    secret field stored in the config before, which settings responses never show, is
+    kept when the write leaves it out."""
+    from ..es.source_connection import KEY_FIELD
+
+    before = {s.id: s for s in getattr(current, "sources", []) or []}
+    rebuilt = []
+    changed = False
+    for src in getattr(validated, "sources", []) or []:
+        old = before.get(src.id)
+        keys = config_secret_keys(src.source_type, getattr(old, "source_type", None))
+        old_cfg = dict(getattr(old, "config", None) or {}) if old is not None else {}
+        cfg = dict(src.config or {})
+        for key in sorted(keys):
+            value = cfg.get(key)
+            if value in (None, ""):
+                cfg.pop(key, None)
+                if old_cfg.get(key) not in (None, ""):
+                    cfg[key] = old_cfg[key]
+            elif key == KEY_FIELD and old_cfg.get(key) != value:
+                raise _error(422, "source_secret_in_settings",
+                             f"Source {engine.quote(src.id)} carries a key in its settings. "
+                             "Enter a source's key on its source page.", source_id=src.id)
+        if cfg != dict(src.config or {}):
+            changed = True
+            src = src.model_copy(update={"config": cfg})
+        rebuilt.append(src)
+    return validated.model_copy(update={"sources": rebuilt}) if changed else validated
+
+
 def refuse_keys_left_in_settings(state: AppState, current: Any, validated: Any) -> None:
     """The same rule for a settings write that changes a source's address: settings
     cannot carry a key, so the address is changed from the source's page instead."""
