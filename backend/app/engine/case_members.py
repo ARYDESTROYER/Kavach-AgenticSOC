@@ -13,8 +13,8 @@ bound, and must not save, refresh the index and nudge every open Case Manager on
 * :class:`EventAttachBuffer` holds new members of an event activity case between saves (at most every
   ``events_routing.attach_save_seconds``; sooner on a reason band, routing, origin or doubling change, or
   when the case stops being event activity). A save that fails or is cancelled puts them back, marked
-  with the saves that may have stored them, so a save which landed before it raised is never counted
-  twice.
+  with the saves that may have stored them (a member key each stored, or the member count one wrote
+  when it stored no new key), so a save which landed before it raised is never counted twice.
 
 Pure apart from the buffer. Bounds drop references, never cases, and every reader says so (#4). Never
 read by ``decide()`` (#3).
@@ -228,9 +228,14 @@ def append_attach_history(history: list[dict[str, Any]], added: int, now_iso: st
 # --------------------------------------------------------------------------- #
 # The attach buffer
 # --------------------------------------------------------------------------- #
-#: The witness keys of the saves that carried a count or an entry and failed after they were sent, oldest
+#: What shows a sent save landed (:func:`save_witness`): a member key it stored (``str``), or, for a save
+#: that stored no new key, the member count it wrote (``int``), which the stored case reaches only once that
+#: save, or a later one carrying the same count, landed (every save that raises the count takes from the
+#: buffer first).
+Witness = str | int
+#: The witnesses of the saves that carried a count or an entry and failed after they were sent, oldest
 #: first. Any of them may have landed, so the count is stored when the stored case holds ANY of them.
-Chain = tuple[str, ...]
+Chain = tuple[Witness, ...]
 
 
 class _Pending:
@@ -245,8 +250,9 @@ class _Pending:
         self.since = float(since)
         #: Counts carried by saves that failed after they were sent, by witness chain: such a save may have
         #: landed, so :meth:`EventAttachBuffer.take` hands a count out again only when the stored case
-        #: holds none of its chain's witness keys (each the newest new member its save carried). A save's
-        #: overflow count, and its put-back entries that the bound evicted since.
+        #: holds none of its chain's witnesses (each the newest new member its save carried, or the count
+        #: it wrote when it carried none). A save's overflow count, and its put-back entries that the bound
+        #: evicted since.
         self.unsure: dict[Chain, int] = {}
         #: The put-back entries of such saves, by key, with their chain: a save may have stored them, so
         #: one the bound evicts joins its chain's count, never the certain ``overflow``.
@@ -282,16 +288,36 @@ class PendingTake(NamedTuple):
     marks: tuple[tuple[str, Chain], ...] = ()
 
 
-def save_witness(merge: MemberMerge) -> str | None:
-    """The member key that shows a save of ``merge`` landed: its newest new key, which the merge appends
-    last, so the member bound never evicts it from that save. None when the merge added no key."""
-    return merge.new_entries[-1][0] if merge.new_entries else None
+def save_witness(merge: MemberMerge) -> Witness | None:
+    """What shows a save of ``merge`` landed (None when it adds nothing).
+
+    Its newest new key, which the merge appends last, so the member bound never evicts it from that save.
+    A merge that adds only a count (every pending reference it carries is stored already, and the cluster
+    brings none) stores no new key: its witness is then the member count it writes. The stored count
+    reaches it once that save lands; only a save that raises the count without first taking this count from
+    the buffer could reach it otherwise, and every save does take (a take that raises aside), so a
+    count-only save that may have landed is never counted again."""
+    if merge.new_entries:
+        return merge.new_entries[-1][0]
+    if merge.added > 0:
+        return int(merge.count)
+    return None
 
 
-def _stored_keys(case: Any) -> set[str]:
+def _witness_test(case: Any):
+    """A function of a :data:`Witness` that is True when ``case`` holds it: it holds the key, or its member
+    count reached the count. Nothing is held without a case."""
     if case is None:
-        return set()
-    return set(getattr(case, "member_event_keys", None) or [])
+        return lambda _witness: False
+    keys = set(getattr(case, "member_event_keys", None) or [])
+    count = case_member_count(case)
+
+    def holds(witness: Witness) -> bool:
+        if isinstance(witness, int):
+            return count >= witness
+        return witness in keys
+
+    return holds
 
 
 def _counted_by(case: Any):
@@ -332,16 +358,17 @@ class EventAttachBuffer:
     (:meth:`restore`) for the next flush or attach, since those events can already be behind the
     durable polling cursor (#4). A pipeline build holds its take (:meth:`hold`) until it saves
     (:meth:`settle`) or releases the case lock (:meth:`release_held`). A save that raised after it was
-    sent may have landed, so what it carried comes back marked with a witness key (its newest new
-    member, which that save stores and the member bound never evicts from it): the next :meth:`take`
-    leaves out the entries the stored case holds, and the save's overflow count, with any of its entries
-    the per-case bound evicted meanwhile, is handed out again only when the stored case lacks the
-    witness. A take resolved against a copy that may be out of date (a re-read failed, so a caller's or
-    a run's earlier copy stands in) cannot tell that an earlier save did not land, so what it hands out
-    keeps the earlier witnesses and gains the new one (a witness chain): it is stored when the stored
-    case holds any of them. A copy read under the case lock (``current``) settles the chain. Each take
-    is resolved against the copy its save replaces, so every attached event is counted once (an event
-    whose time is unknown aside, as the floor rule cannot date it). A crash loses the pending
+    sent may have landed, so what it carried comes back marked with a witness (its newest new member,
+    which that save stores and the member bound never evicts from it; for a save that carried only a
+    count, the member count it wrote): the next :meth:`take` leaves out the entries the stored case
+    holds, and the save's overflow count, with any of its entries the per-case bound evicted meanwhile,
+    is handed out again only when the stored case lacks the witness. A take resolved against a copy that
+    may be out of date (a run's re-read failed, or an attach's found no case, so an earlier copy stands
+    in) cannot tell that an earlier save did not land, so what it hands out keeps the earlier witnesses
+    and gains the new one (a witness chain): it is stored when the stored case holds any of them. A copy
+    read under the case lock (``current``) settles the chain. Each take is resolved against the copy its
+    save replaces, so every attached event is counted once (an event whose time is unknown aside, as the
+    floor rule cannot date it). A crash loses the pending
     references, which the case's ``member_count`` then misses (a known limitation), and so does a
     failed save while the buffer is over its bound (:meth:`flush_over_limit`) or as the server stops
     (:meth:`flush_all`). Alert-born and Active cases never buffer."""
@@ -352,7 +379,7 @@ class EventAttachBuffer:
         self._pending: dict[str, _Pending] = {}
         self._saved_at: dict[str, float] = {}
         #: Takes of pipeline builds that have not saved yet: ``case_id -> (take, witness, since)``.
-        self._held: dict[str, tuple[PendingTake, str | None, float]] = {}
+        self._held: dict[str, tuple[PendingTake, Witness | None, float]] = {}
         self._total = 0
 
     # ----- bookkeeping ----------------------------------------------------- #
@@ -403,8 +430,8 @@ class EventAttachBuffer:
         ``against`` is the stored case the take is merged into, and the copy its save replaces (None: no
         stored case, or not known). Entries a merge into it would not count (it holds them, or they are at
         or below its floor) are left out, so a put-back entry a landed save stored never comes back once
-        it is read. A count of failed saves one of whose witness keys it holds was stored by that save, so
-        it is left out; every other is handed out.
+        it is read. A count of failed saves one of whose witnesses it holds (a key, or a member count it
+        reached) was stored by that save, so it is left out; every other is handed out.
 
         ``current`` says ``against`` was read under the case lock, so it is the stored case: a count it
         shows no witness of was never stored, and the take hands it out as certain. Otherwise ``against``
@@ -416,12 +443,12 @@ class EventAttachBuffer:
         p = self._pending.get(case_id)
         if p is None:
             return PendingTake([], 0, 0)
-        stored = _stored_keys(against) if p.unsure else set()
+        holds = _witness_test(against) if p.unsure else None
         held = _counted_by(against)
         overflow = p.overflow
         carried: list[tuple[Chain, int]] = []
         for chain, n in p.unsure.items():
-            if any(witness in stored for witness in chain):
+            if holds is not None and any(holds(witness) for witness in chain):
                 continue  # a save that carried it landed, and ``against`` holds what it stored
             overflow += n
             if not current:
@@ -435,18 +462,19 @@ class EventAttachBuffer:
         return PendingTake(entries, overflow, p.floor_millis, tuple(carried), marks)
 
     def restore(self, case_id: str, taken: PendingTake, *, since: float | None = None,
-                witness: str | None = None) -> None:
+                witness: Witness | None = None) -> None:
         """Put ``taken`` back after its save failed or was cancelled, ahead of anything added since.
 
         The kept entries go back as they were, with the floor (no floor test: they were kept, not
         evicted). ``witness`` (:func:`save_witness`) says the save was sent and may have landed: the
         overflow count then waits beside it (see :meth:`take`), and each kept entry is marked with it, so
         one the per-case bound evicts later (by :meth:`add`, or here) joins that count instead of the
-        certain overflow; without a witness both are certain. What the take carried from earlier saves
-        that may have landed (``taken.unsure``, ``taken.marks``) keeps their witnesses: with a witness the
-        chain gains it, so the count stays stored when the stored case holds any of them; without one it
-        goes back unchanged. ``since`` is when the take's first entry arrived, so the next flush comes due
-        on the same clock."""
+        certain overflow; without a witness both are certain. A sent save that carried a count always has
+        one (the count it wrote, when it stored no new key), so its count never comes back as certain.
+        What the take carried from earlier saves that may have landed (``taken.unsure``, ``taken.marks``)
+        keeps their witnesses: with a witness the chain gains it, so the count stays stored when the
+        stored case holds any of them; without one it goes back unchanged. ``since`` is when the take's
+        first entry arrived, so the next flush comes due on the same clock."""
         if not taken.entries and not taken.overflow:
             return
         later = self._pending.pop(case_id, None)
@@ -617,7 +645,7 @@ class EventAttachBuffer:
             taken = self.take(case_id, against=fresh, current=True)
             if fresh is None or (not taken.entries and not taken.overflow):
                 return False
-            witness: str | None = None
+            witness: Witness | None = None
             try:
                 merge = merge_members(fresh, None, extra=taken.entries, extra_count=taken.overflow,
                                       extra_floor_millis=taken.floor_millis)

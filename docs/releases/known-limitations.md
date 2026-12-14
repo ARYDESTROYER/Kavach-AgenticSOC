@@ -563,6 +563,25 @@ events cannot be read back.
 
 **Required change:** none.
 
+### A rebuild whose second read fails saves the copy its run began with
+
+An investigation, a candidate's rebuild, a close by a rule declared benign and the failure
+path read the case again just before they save it. When that read fails, they save the copy
+read when the run began, which erases what was saved to the case since: a person's work, as
+in 0.2.0, and event references that an attach or a timed save of waiting Event activity
+stored meanwhile, so `member_count` misses them until a poll reads those events again. An
+attach is different: when its read under the case lock fails, it saves nothing, and the poll
+tick fails before its cursor moves and comes again (a pushed batch is retried, or lost by a
+transport that cannot retry, as under **Push receipt is not durable**), just as when the
+case lookup itself fails, so the tick's other clusters are handled again. When that read
+finds no case, the attach still saves the copy it was given. A save that adds only a count,
+because every waiting reference it carries is stored already, is recognised by the count it
+wrote; when it was made from an older copy whose count the stored case had already passed, a
+failure of that save is taken as stored, and `member_count` can miss that count.
+
+**Required change:** a rebuild whose second read fails should go back to its retry boundary
+instead of saving the older copy.
+
 ### Why is this waiting? cannot walk a push source's events
 
 For a case from a push source, **Why is this waiting?** shows the decision and the signal

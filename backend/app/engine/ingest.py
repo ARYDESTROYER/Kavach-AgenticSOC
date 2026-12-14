@@ -267,8 +267,16 @@ async def attach_cluster(
     keeps one attach entry per hour, and an event activity case whose reason band,
     routing record and origin did not change buffers its new members in the pipeline's
     ``event_attach_buffer`` until a save is due. Only a copy re-read under the case lock
-    buffers: when the re-read fails (or there is no lock) the caller's copy may predate a
-    saved event, which it would judge new, so that attach saves at once."""
+    buffers: when the re-read finds no case (or there is no lock) the caller's copy may
+    predate a saved event, which it would judge new, so that attach saves at once.
+
+    A re-read that fails raises before anything is taken, buffered or saved (Round 19
+    EVR): saving the caller's copy instead would erase what was saved since it was read
+    (a timed flush's references and their ``member_count`` share, or a person's work).
+    The error goes to the caller's retry boundary, as a failed ``find_open_by_signature``
+    in the same critical section does: the poll tick is not committed (its cursor does
+    not advance, so the cluster comes again on the next tick), a pushed batch is
+    retried, and the deferred drain and event detection try again later (#4)."""
     case_lock = getattr(pipeline, "case_lock", None) if pipeline is not None else None
     buffer = getattr(pipeline, "event_attach_buffer", None) if pipeline is not None else None
     case_id = getattr(existing, "case_id", None)
@@ -280,9 +288,12 @@ async def attach_cluster(
     async with case_lock(case_id):
         try:
             fresh = await cases.get(case_id)
-        except Exception as exc:  # noqa: BLE001 - the attach must not fail on this read
-            logger.warning("Re-reading case %s before an attach failed: %s", case_id, exc)
-            fresh = None
+        except Exception as exc:
+            # Never save over the caller's copy here: it may be older than the stored case.
+            logger.warning(
+                "Re-reading case %s before an attach failed (%s); the attach is retried", case_id, exc,
+            )
+            raise
         if fresh is None or fresh is existing or type(fresh) is not type(existing):
             # The caller's copy stands in (the store's own object when ``fresh is existing``).
             return await _attach_cluster_to(
@@ -309,11 +320,12 @@ async def _attach_cluster_to(
     members wait in the buffer: the buffer keeps the newest 1,000 by key and counts the rest, and a count
     cannot be checked against the stored case later, so what it counts must be new to the stored case,
     not merely to a copy that may predate a saved event. Only then does the buffer's take settle the
-    witness chains of earlier failed saves; a caller's copy may predate a save that landed, so it keeps
-    them."""
+    witness chains of earlier failed saves; a caller's copy (no case lock, or a re-read that found no
+    case) may predate a save that landed, so it keeps them."""
     from ..models import CaseRouting
     from .case_members import (
         PendingTake,
+        Witness,
         append_attach_history,
         apply_members,
         case_member_count,
@@ -360,7 +372,7 @@ async def _attach_cluster_to(
     if buffer is not None and case_id:
         since = buffer.pending_since(case_id)
         taken = buffer.take(case_id, against=existing, current=current)
-    witness: str | None = None
+    witness: Witness | None = None
     try:
         merge = merge_members(existing, cluster, extra=taken.entries, extra_count=taken.overflow,
                               extra_floor_millis=taken.floor_millis)

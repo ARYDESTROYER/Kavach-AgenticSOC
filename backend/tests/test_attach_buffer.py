@@ -5,9 +5,10 @@ in the pipeline's buffer and saves at most every ``attach_save_seconds``; a band
 change, a doubling of the stored member count and leaving Event activity save at once; ``flush_all``
 saves every pending merge; Active and alert-born cases save on every attach as before; a save that fails
 or is cancelled (a timed flush, an attach, a pipeline build) keeps the buffered references, counted
-once, also when the save landed before it raised and the per-case bound evicts them afterwards, and when
-a failed re-read leaves an earlier copy to stand in; shutdown saves what a cancelled investigation put
-back. Offline."""
+once, also when the save landed before it raised and the per-case bound evicts them afterwards, when it
+carried only a count, and when an earlier copy stands in (a run's failed re-read, or an attach's re-read
+that finds no case); an attach whose re-read fails raises before it saves over a newer case; shutdown
+saves what a cancelled investigation put back. Offline."""
 
 from __future__ import annotations
 
@@ -738,21 +739,25 @@ async def test_a_candidate_rebuild_whose_save_landed_then_raised_counts_a_later_
 
 class _DictStore:
     """A minimal case store over copies, whose next save can fail before or after it is written, and whose
-    next read can fail (``get_fail``). ``since_settled`` holds every copy written since the last save that
-    returned, or since the copy the last buffer take was resolved against (that take drops what the copy
-    holds): a caller's or a run's earlier copy that stands in for a failed re-read is one of these. An older
-    one would erase a settled save, which no buffer can repair."""
+    next read can fail (``get_fail``) or find no case (``get_none``). ``since_settled`` holds every copy
+    written since the last save that returned, or since the copy the last buffer take was resolved against
+    (that take drops what the copy holds): a caller's or a run's earlier copy that stands in for a re-read
+    is one of these. An older one would erase a settled save, which no buffer can repair."""
 
     def __init__(self, case) -> None:
         self.cases = {case.case_id: case.model_copy(deep=True)}
         self.fail: str | None = None
         self.get_fail = False
+        self.get_none = False
         self.since_settled = [case.model_copy(deep=True)]
 
     async def get(self, case_id):
         if self.get_fail:
             self.get_fail = False
             raise RuntimeError("read timed out")
+        if self.get_none:
+            self.get_none = False
+            return None
         case = self.cases.get(case_id)
         return None if case is None else case.model_copy(deep=True)
 
@@ -826,10 +831,10 @@ async def test_every_event_is_counted_once_through_interleaved_failed_saves(seed
 
 
 # --------------------------------------------------------------------------- #
-# PR 158 review, third pass: a take resolved against a copy that may predate a save that landed (its re-read
-# failed, so the caller's or the run's earlier copy stands in) keeps the earlier witnesses with the new one,
-# so a later failed save never counts them twice; a take that raises loses nothing; shutdown saves what a
-# cancelled investigation put back.
+# PR 158 review, third pass: a take resolved against a copy that may predate a save that landed (a run's
+# re-read failed, or an attach's found no case, so an earlier copy stands in) keeps the earlier witnesses
+# with the new one, so a later failed save never counts them twice; a take that raises loses nothing;
+# shutdown saves what a cancelled investigation put back.
 # --------------------------------------------------------------------------- #
 CID = "case-v"
 T0 = 1_700_000_000_000
@@ -877,10 +882,12 @@ async def _land_a_timed_flush(store: _DictStore, buffer: EventAttachBuffer, burs
 
 @asyncio_mark
 @pytest.mark.parametrize("burst", [1000, 1200])
-async def test_an_attach_whose_re_read_fails_after_a_landed_flush_counts_every_event_once(burst: int) -> None:
+async def test_an_attach_whose_re_read_finds_no_case_after_a_landed_flush_counts_every_event_once(
+    burst: int,
+) -> None:
     """S1 lands and raises; 300 new events wait (their adds push put-back entries out of the newest 1,000);
-    the next attach is due, its re-read fails so the caller's copy from before S1 stands in, and its save
-    fails before it is written; the poll comes again with a fresh copy."""
+    the next attach is due, its re-read finds no case so the caller's copy from before S1 stands in, and its
+    save fails before it is written; the poll comes again with a fresh copy."""
     clock = _wall_clock()
     buffer = EventAttachBuffer(clock=clock)
     store = _DictStore(_activity_case(10_000))
@@ -894,7 +901,7 @@ async def test_an_attach_whose_re_read_fails_after_a_landed_flush_counts_every_e
     assert store.cases[CID].member_count == 10_000 + burst  # waiting
     clock.t += 200
     late = cluster_from_events(EntityType.IP, IP, _batch(burst + 300, 2, "y"))
-    store.get_fail, store.fail = True, "before"
+    store.get_none, store.fail = True, "before"
     with pytest.raises(RuntimeError, match="store timed out"):
         await attach_cluster(store, before_s1, late, pipeline=pipe, prefs=prefs)
     clock.t += 1
@@ -955,10 +962,11 @@ async def test_a_build_on_its_start_copy_after_a_landed_flush_counts_every_event
 
 @asyncio_mark
 async def test_an_attach_on_an_earlier_copy_saves_at_once_so_no_stored_event_is_counted_again() -> None:
-    """The re-read fails and the caller's copy predates a save of 1,200 events, which a poll now reads
-    again with 300 new ones. Judged against that copy all 1,500 read as new; had they waited in the buffer,
-    the 500 it counts beyond the newest 1,000 could never be checked against the stored case again. The
-    attach saves at once instead (over the caller's copy, as the fallback always has), so each counts once."""
+    """The re-read finds no case and the caller's copy predates a save of 1,200 events, which a poll now
+    reads again with 300 new ones. Judged against that copy all 1,500 read as new; had they waited in the
+    buffer, the 500 it counts beyond the newest 1,000 could never be checked against the stored case again.
+    The attach saves at once instead (over the caller's copy, as that fallback always has), so each counts
+    once."""
     from app.engine.case_members import apply_members, merge_members
 
     clock = _wall_clock()
@@ -972,7 +980,7 @@ async def test_an_attach_on_an_earlier_copy_saves_at_once_so_no_stored_event_is_
     await store.save(saved)
     assert store.cases[CID].member_count == 11_200
     clock.t += 1
-    store.get_fail = True
+    store.get_none = True
     again = cluster_from_events(EntityType.IP, IP, seen + _batch(1200, 300, "z"))
     assert await attach_cluster(store, earlier, again, pipeline=pipe, prefs=routing_prefs())
     assert len(buffer) == 0 and store.cases[CID].member_count == 11_500  # saved at once
@@ -1114,10 +1122,11 @@ async def _fuzz_build(store: _DictStore, pipe: _Pipe, cluster, start_copy, modes
 @asyncio_mark
 @pytest.mark.parametrize("seed", range(24))
 async def test_every_event_is_counted_once_when_earlier_copies_stand_in_for_failed_re_reads(seed: int) -> None:
-    """Fuzz: attaches, timed flushes and pipeline builds whose re-read may fail (the caller's or the run's
-    earlier copy, any written since the last settled save, stands in), whose saves succeed, fail before
-    they are written, or land and raise, with re-reads of recent events and failed polls delivered again.
-    After a clean final flush ``member_count`` is the number of distinct events, exactly."""
+    """Fuzz: attaches, timed flushes and pipeline builds whose re-read may fail (a run's earlier copy, any
+    written since the last settled save, stands in; an attach raises, so its poll comes again) or, for an
+    attach, find no case (the caller's earlier copy stands in), whose saves succeed, fail before they are
+    written, or land and raise, with re-reads of recent events and failed polls delivered again. After a
+    clean final flush ``member_count`` is the number of distinct events, exactly."""
     import random
 
     rng = random.Random(7_000 + seed)
@@ -1141,6 +1150,9 @@ async def test_every_event_is_counted_once_when_earlier_copies_stand_in_for_fail
         op = rng.choice(["attach", "attach", "flush", "build"])
         mode = rng.choice([None, None, "before", "landed"])
         store.get_fail = rng.random() < 0.35
+        if op == "attach" and store.get_fail and rng.random() < 0.5:
+            # The re-read finds no case: the caller's copy stands in (a failed one raises instead).
+            store.get_fail, store.get_none = False, True
         if op == "flush":
             store.fail = mode
             await buffer.flush_due(store, pipe, save_seconds=0)
@@ -1170,7 +1182,7 @@ async def test_every_event_is_counted_once_when_earlier_copies_stand_in_for_fail
                 # A cluster delivered again may have attached to a copy that already held it: from here an
                 # earlier copy would erase it outside the buffer, as a settled save would.
                 store.since_settled = [store.cases[CID].model_copy(deep=True)]
-        store.fail, store.get_fail = None, False
+        store.fail, store.get_fail, store.get_none = None, False, False
         assert len(buffer) == sum(p.size() for p in buffer._pending.values())
     if redeliver:
         await attach_cluster(store, store.cases[CID].model_copy(deep=True),
@@ -1182,3 +1194,82 @@ async def test_every_event_is_counted_once_when_earlier_copies_stand_in_for_fail
     assert final.member_count == 5 + len(delivered)
     if not built:
         assert sum(_attach_added(final)) == len(delivered)
+
+
+# --------------------------------------------------------------------------- #
+# PR 158 review, fourth pass: a save that carries only a count (every reference it takes is stored already)
+# is witnessed by the count it writes, so a landed save that raised is never counted again; and an attach
+# whose re-read fails raises before it saves the caller's copy over a newer case.
+# --------------------------------------------------------------------------- #
+def _holding(case_id: str, first: int, n: int):
+    """A case holding the references ``n{first}`` to ``n{first + n - 1}`` (as :func:`_entries` makes them),
+    counted ``n``."""
+    from app.models import Case, Entity
+
+    keys = [f"n{i}" for i in range(first, first + n)]
+    return Case(case_id=case_id, cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+                entity=Entity(type=EntityType.IP, value=IP), member_count=n, member_event_keys=keys,
+                member_event_ids=list(keys), member_event_millis=[5_000 + i for i in range(first, first + n)])
+
+
+@asyncio_mark
+@pytest.mark.parametrize("landed", [True, False])
+async def test_a_save_that_adds_only_a_count_is_counted_once_whether_or_not_it_landed(landed: bool) -> None:
+    """1,200 events wait: the newest 1,000 kept, 200 counted. The stored case holds every kept one already,
+    so the flush merges only the count of 200 and stores no new key to show it landed. Its witness is the
+    count it writes (1,200): landed and raised, the next flush finds the stored count there and saves
+    nothing; failed before it was written, the count comes back and the next flush stores it."""
+    from app.engine.case_members import merge_members, save_witness
+
+    stored = _holding("case-k", 200, 1000)
+    count_only = merge_members(stored, None, extra_count=200)
+    assert count_only.added == 200 and not count_only.new_entries
+    assert save_witness(count_only) == 1200
+    store = _DictStore(stored)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("case-k", _entries(1200))
+    assert buf.pending_count("case-k") == 1200 and len(buf) == 1000
+    store.fail = "landed" if landed else "before"
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    assert store.cases["case-k"].member_count == (1200 if landed else 1000)
+    assert buf.pending_count("case-k") == 200  # the kept 1,000 are stored; the count waits beside 1,200
+    assert await buf.flush_due(store, None, save_seconds=0) == (0 if landed else 1)
+    final = store.cases["case-k"]
+    assert final.member_count == 1200 and _attach_added(final) == [200]
+    assert len(buf) == 0 and buf.pending_count("case-k") == 0
+
+
+@asyncio_mark
+async def test_an_attach_whose_re_read_fails_never_saves_over_a_flush_another_pass_saved() -> None:
+    """A poll reads the case; a timed flush from another source's pass then saves 300 waiting events under
+    the case lock; the poll's attach re-reads under that lock and the read fails. Saving the poll's copy
+    would erase the flush (its references and its share of ``member_count``). The attach raises instead,
+    before it takes, buffers or saves anything, so the poll tick fails before its cursor advances; the
+    tick comes again, reads the case and counts each event once."""
+    clock = _wall_clock()
+    buffer = EventAttachBuffer(clock=clock)
+    store = _DictStore(_activity_case(10_000))
+    pipe = _Pipe(buffer)
+    prefs = routing_prefs()
+    waiting = _batch(0, 300, "w")
+    await attach_cluster(store, store.cases[CID].model_copy(deep=True),
+                         cluster_from_events(EntityType.IP, IP, waiting), pipeline=pipe, prefs=prefs)
+    assert buffer.pending_count(CID) == 300 and store.cases[CID].member_count == 10_000
+    polled = store.cases[CID].model_copy(deep=True)  # the poll finds the open case
+    clock.t += 200
+    assert await buffer.flush_due(store, pipe, save_seconds=120) == 1  # another pass's timed flush
+    assert store.cases[CID].member_count == 10_300
+    late = cluster_from_events(EntityType.IP, IP, _batch(300, 2, "y"))
+    store.get_fail = True
+    with pytest.raises(RuntimeError, match="read timed out"):
+        await attach_cluster(store, polled, late, pipeline=pipe, prefs=prefs)
+    kept = store.cases[CID]
+    assert kept.member_count == 10_300 and len(buffer) == 0 and not buffer.case_ids()
+    assert {e.event_key() for e in waiting} <= set(kept.member_event_keys)
+    clock.t += 1
+    await attach_cluster(store, store.cases[CID].model_copy(deep=True), late, pipeline=pipe, prefs=prefs)
+    await buffer.flush_all(store, pipe)
+    final = store.cases[CID]
+    assert final.member_count == 10_302 and sum(_attach_added(final)) == 302
+    assert {e.event_key() for e in waiting + _batch(300, 2, "y")} <= set(final.member_event_keys)
+    assert len(buffer) == 0
