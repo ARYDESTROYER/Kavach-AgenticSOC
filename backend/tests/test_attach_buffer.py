@@ -5,8 +5,9 @@ in the pipeline's buffer and saves at most every ``attach_save_seconds``; a band
 change, a doubling of the stored member count and leaving Event activity save at once; ``flush_all``
 saves every pending merge; Active and alert-born cases save on every attach as before; a save that fails
 or is cancelled (a timed flush, an attach, a pipeline build) keeps the buffered references, counted
-once, also when the save landed before it raised and the per-case bound evicts them afterwards.
-Offline."""
+once, also when the save landed before it raised and the per-case bound evicts them afterwards, and when
+a failed re-read leaves an earlier copy to stand in; shutdown saves what a cancelled investigation put
+back. Offline."""
 
 from __future__ import annotations
 
@@ -736,13 +737,22 @@ async def test_a_candidate_rebuild_whose_save_landed_then_raised_counts_a_later_
 
 
 class _DictStore:
-    """A minimal case store over copies, whose next save can fail before or after it is written."""
+    """A minimal case store over copies, whose next save can fail before or after it is written, and whose
+    next read can fail (``get_fail``). ``since_settled`` holds every copy written since the last save that
+    returned, or since the copy the last buffer take was resolved against (that take drops what the copy
+    holds): a caller's or a run's earlier copy that stands in for a failed re-read is one of these. An older
+    one would erase a settled save, which no buffer can repair."""
 
     def __init__(self, case) -> None:
         self.cases = {case.case_id: case.model_copy(deep=True)}
         self.fail: str | None = None
+        self.get_fail = False
+        self.since_settled = [case.model_copy(deep=True)]
 
     async def get(self, case_id):
+        if self.get_fail:
+            self.get_fail = False
+            raise RuntimeError("read timed out")
         case = self.cases.get(case_id)
         return None if case is None else case.model_copy(deep=True)
 
@@ -750,9 +760,34 @@ class _DictStore:
         fail, self.fail = self.fail, None
         if fail == "landed":
             self.cases[case.case_id] = case.model_copy(deep=True)
+            self.since_settled.append(case.model_copy(deep=True))
         if fail is not None:
             raise RuntimeError("store timed out")
         self.cases[case.case_id] = case.model_copy(deep=True)
+        self.since_settled = [case.model_copy(deep=True)]
+
+    def resolved_against(self, copy) -> None:
+        """A buffer take was resolved against ``copy``: copies written before it no longer stand in."""
+        if copy is None:
+            return
+        dump = copy.model_dump()
+        for idx in range(len(self.since_settled) - 1, -1, -1):
+            if self.since_settled[idx].model_dump() == dump:
+                del self.since_settled[:idx]
+                return
+
+
+class _ObservedBuffer(EventAttachBuffer):
+    """The buffer, telling a :class:`_DictStore` which copy each take was resolved against."""
+
+    def __init__(self, store: _DictStore, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._store = store
+
+    def take(self, case_id, **kwargs):
+        taken = super().take(case_id, **kwargs)
+        self._store.resolved_against(kwargs.get("against"))
+        return taken
 
 
 @asyncio_mark
@@ -788,3 +823,362 @@ async def test_every_event_is_counted_once_through_interleaved_failed_saves(seed
     final = store.cases["case-z"]
     assert final.member_count == 5 + len(seen)
     assert sum(_attach_added(final)) == len(seen)
+
+
+# --------------------------------------------------------------------------- #
+# PR 158 review, third pass: a take resolved against a copy that may predate a save that landed (its re-read
+# failed, so the caller's or the run's earlier copy stands in) keeps the earlier witnesses with the new one,
+# so a later failed save never counts them twice; a take that raises loses nothing; shutdown saves what a
+# cancelled investigation put back.
+# --------------------------------------------------------------------------- #
+CID = "case-v"
+T0 = 1_700_000_000_000
+
+
+class _Pipe:
+    def __init__(self, buffer: EventAttachBuffer) -> None:
+        self.event_attach_buffer = buffer
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def case_lock(self, case_id: str) -> asyncio.Lock:
+        return self._locks.setdefault(case_id, asyncio.Lock())
+
+
+def _activity_case(member_count: int = 5):
+    case = _member_case(CID)
+    case.member_count = member_count
+    case.origin_role = "event"
+    case.awaiting_reason = NO_SIGNAL_REASON
+    return case
+
+
+def _batch(first: int, n: int, tag: str):
+    """``n`` new events after the ``first`` already made, one second apart, in time order."""
+    return events(IP, n, id_prefix=tag, start_ms=T0 + first * 1000, span_s=float(max(0, n - 1)))
+
+
+def _wall_clock() -> _Clock:
+    import time
+
+    clock = _Clock()
+    clock.t = time.time() + 2  # ``due`` compares with the stored ``updated_at``
+    return clock
+
+
+async def _land_a_timed_flush(store: _DictStore, buffer: EventAttachBuffer, burst: int) -> None:
+    """``burst`` events wait, then a timed flush lands and raises (S1)."""
+    from app.engine.case_members import cluster_entries
+
+    buffer.add(CID, cluster_entries(cluster_from_events(EntityType.IP, IP, _batch(0, burst, "w"))))
+    store.fail = "landed"
+    assert await buffer.flush_due(store, None, save_seconds=0) == 0
+    assert store.cases[CID].member_count == 10_000 + burst  # it landed
+
+
+@asyncio_mark
+@pytest.mark.parametrize("burst", [1000, 1200])
+async def test_an_attach_whose_re_read_fails_after_a_landed_flush_counts_every_event_once(burst: int) -> None:
+    """S1 lands and raises; 300 new events wait (their adds push put-back entries out of the newest 1,000);
+    the next attach is due, its re-read fails so the caller's copy from before S1 stands in, and its save
+    fails before it is written; the poll comes again with a fresh copy."""
+    clock = _wall_clock()
+    buffer = EventAttachBuffer(clock=clock)
+    store = _DictStore(_activity_case(10_000))
+    pipe = _Pipe(buffer)
+    prefs = routing_prefs()
+    before_s1 = store.cases[CID].model_copy(deep=True)
+    await _land_a_timed_flush(store, buffer, burst)
+    clock.t += 1
+    await attach_cluster(store, store.cases[CID].model_copy(deep=True),
+                         cluster_from_events(EntityType.IP, IP, _batch(burst, 300, "z")), pipeline=pipe, prefs=prefs)
+    assert store.cases[CID].member_count == 10_000 + burst  # waiting
+    clock.t += 200
+    late = cluster_from_events(EntityType.IP, IP, _batch(burst + 300, 2, "y"))
+    store.get_fail, store.fail = True, "before"
+    with pytest.raises(RuntimeError, match="store timed out"):
+        await attach_cluster(store, before_s1, late, pipeline=pipe, prefs=prefs)
+    clock.t += 1
+    await attach_cluster(store, store.cases[CID].model_copy(deep=True), late, pipeline=pipe, prefs=prefs)
+    await buffer.flush_all(store, pipe)
+    stored = store.cases[CID]
+    assert len(buffer) == 0
+    assert stored.member_count == 10_000 + burst + 302
+    assert sum(_attach_added(stored)) == burst + 302
+
+
+@asyncio_mark
+@pytest.mark.parametrize("burst", [1000, 1200])
+async def test_a_build_on_its_start_copy_after_a_landed_flush_counts_every_event_once(burst: int) -> None:
+    """A run reads its start copy; a timed flush lands and raises and 300 events wait meanwhile; the run's
+    re-read fails so its start copy stands in, and its save fails before it is written; the failure path's
+    re-read and save work (the real ``_members_for`` and ``_CaseWriteHold``)."""
+    from app.agents.pipeline import _CaseWriteHold, _members_for
+    from app.engine.case_members import member_fields
+
+    clock = _wall_clock()
+    buffer = EventAttachBuffer(clock=clock)
+    store = _DictStore(_activity_case(10_000))
+    pipe = _Pipe(buffer)
+    start_copy = store.cases[CID].model_copy(deep=True)  # the run begins
+    await _land_a_timed_flush(store, buffer, burst)
+    clock.t += 1
+    await attach_cluster(store, store.cases[CID].model_copy(deep=True),
+                         cluster_from_events(EntityType.IP, IP, _batch(burst, 300, "z")), pipeline=pipe,
+                         prefs=routing_prefs())
+    assert store.cases[CID].member_count == 10_000 + burst
+    own = cluster_from_events(EntityType.IP, IP, _batch(burst + 300, 2, "y"))
+
+    async def build(existing, mode):
+        merge = _members_for(existing, own, buffer, CID)
+        case = existing.model_copy(deep=True)
+        for name, value in member_fields(merge).items():
+            setattr(case, name, value)
+        store.fail = mode
+        await store.save(case)
+        buffer.settle(CID)
+
+    hold = _CaseWriteHold(pipe.case_lock(CID), lambda: buffer.release_held(CID))
+    try:
+        await hold.hold()
+        try:
+            await build(start_copy, "before")  # the re-read failed: the start copy
+        except RuntimeError:
+            await hold.hold()
+            await build(await store.get(CID), None)  # the failure path's re-read works
+        hold.release()
+    finally:
+        hold.release()
+    await buffer.flush_all(store, pipe)
+    assert len(buffer) == 0
+    assert store.cases[CID].member_count == 10_000 + burst + 302
+
+
+@asyncio_mark
+async def test_an_attach_on_an_earlier_copy_saves_at_once_so_no_stored_event_is_counted_again() -> None:
+    """The re-read fails and the caller's copy predates a save of 1,200 events, which a poll now reads
+    again with 300 new ones. Judged against that copy all 1,500 read as new; had they waited in the buffer,
+    the 500 it counts beyond the newest 1,000 could never be checked against the stored case again. The
+    attach saves at once instead (over the caller's copy, as the fallback always has), so each counts once."""
+    from app.engine.case_members import apply_members, merge_members
+
+    clock = _wall_clock()
+    buffer = EventAttachBuffer(clock=clock)
+    store = _DictStore(_activity_case(10_000))
+    pipe = _Pipe(buffer)
+    earlier = store.cases[CID].model_copy(deep=True)
+    seen = _batch(0, 1200, "w")
+    saved = store.cases[CID].model_copy(deep=True)
+    apply_members(saved, merge_members(saved, cluster_from_events(EntityType.IP, IP, seen)))
+    await store.save(saved)
+    assert store.cases[CID].member_count == 11_200
+    clock.t += 1
+    store.get_fail = True
+    again = cluster_from_events(EntityType.IP, IP, seen + _batch(1200, 300, "z"))
+    assert await attach_cluster(store, earlier, again, pipeline=pipe, prefs=routing_prefs())
+    assert len(buffer) == 0 and store.cases[CID].member_count == 11_500  # saved at once
+    await buffer.flush_all(store, pipe)
+    assert store.cases[CID].member_count == 11_500
+
+
+def test_a_take_on_a_copy_that_may_be_out_of_date_keeps_the_earlier_witness() -> None:
+    """The chain: a count carried by two failed saves is stored when the stored case holds either witness,
+    and a copy read under the case lock that holds neither settles it as never stored."""
+    from app.models import Case, Entity
+
+    def holding(*keys: str) -> Case:
+        return Case(case_id="c", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+                    entity=Entity(type=EntityType.IP, value=IP), member_event_keys=list(keys))
+
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("c", [(f"a{i}", f"a{i}", 100 + i) for i in range(1200)])
+    buf.restore("c", buf.take("c", current=True), since=0.0, witness="a1199")  # S1 may have landed
+    second = buf.take("c", against=holding("o0"))  # a copy from before S1: not current
+    assert second.overflow == 200 and len(second.entries) == 1000
+    assert second.unsure == ((("a1199",), 200),) and len(second.marks) == 1000
+    for stored in (holding("a1199"), holding("w2")):
+        buf.restore("c", second, since=0.0, witness="w2")  # S2 may have landed too
+        assert buf.take("c", against=stored).overflow == 0  # either save stored the 200
+    buf.restore("c", second, since=0.0, witness="w2")
+    assert buf.take("c", against=holding("o0")).overflow == 200  # neither landed: counted
+    # Read under the case lock, a copy holding neither witness shows neither save landed: the chain is
+    # settled, and a later failed save S3 carries the count alone.
+    buf.restore("c", second, since=0.0, witness="w2")
+    settled = buf.take("c", against=holding("o0"), current=True)
+    assert settled.overflow == 200 and settled.unsure == () and settled.marks == ()
+    buf.restore("c", settled, since=0.0, witness="w3")
+    assert buf.take("c", against=holding("a1199")).overflow == 200
+    assert len(buf) == 0
+
+
+@asyncio_mark
+async def test_repeated_failed_flushes_keep_one_witness_per_count() -> None:
+    """A store that keeps refusing writes (a read-only index) while reads work: each flush reads the case
+    under its lock, so the witness chains never grow."""
+    store = _DictStore(_member_case("case-r"))
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    for i in range(30):
+        buf.add("case-r", [(f"n{i}-{j}", f"n{i}-{j}", 5_000 + 100 * i + j) for j in range(60)])
+        store.fail = "before"
+        assert await buf.flush_due(store, None, save_seconds=0) == 0
+        pending = buf._pending["case-r"]
+        assert all(len(chain) == 1 for chain in pending.unsure)
+        assert all(len(chain) == 1 for chain in pending.unsure_keys.values())
+    assert buf.pending_count("case-r") == 30 * 60
+    assert await buf.flush_due(store, None, save_seconds=0) == 1
+    assert store.cases["case-r"].member_count == 5 + 30 * 60
+
+
+def test_a_take_that_raises_leaves_the_entries_in_the_buffer() -> None:
+    class _Unreadable:
+        @property
+        def member_event_keys(self):
+            raise RuntimeError("bad copy")
+
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("c", _entries(1200))
+    buf.restore("c", buf.take("c"), since=0.0, witness="n1199")
+    with pytest.raises(RuntimeError, match="bad copy"):
+        buf.take("c", against=_Unreadable())
+    assert buf.pending_count("c") == 1200 and len(buf) == 1000
+
+
+@asyncio_mark
+async def test_shutdown_saves_what_a_cancelled_investigation_put_back(secrets, mock_provider) -> None:
+    """An investigation started from the API still holds its take when the server stops: cancelling it puts
+    the take back after the first flush, and the second flush saves it."""
+    from app.agents.pipeline import _members_for
+    from app.es.fake import InMemoryESClient
+    from app.state import AppState
+
+    overrides = {"anthropic": mock_provider, "openai": mock_provider, "mock": mock_provider}
+    state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
+    await state.startup(start_poller=False)
+    pipeline = state.real_pipeline
+    buffer = EventAttachBuffer(clock=lambda: 0.0)
+    pipeline.event_attach_buffer = buffer
+    await state.real_cases.save(_activity_case())
+    buffer.add(CID, _entries(40))
+    holding = asyncio.Event()
+
+    async def investigation() -> None:
+        hold = pipeline._case_write_hold(CID)
+        try:
+            await hold.hold()
+            existing = await state.real_cases.get(CID)
+            _members_for(existing, cluster_from_events(EntityType.IP, IP, _batch(0, 2, "y")), buffer, CID)
+            holding.set()
+            await asyncio.Event().wait()  # still running at shutdown
+        finally:
+            hold.release()
+
+    state.spawn_mutation_task(investigation())
+    await asyncio.wait_for(holding.wait(), 5)
+    assert len(buffer) == 0 and buffer.pending_count(CID) == 0  # held by the run
+    await state.shutdown()
+    assert (await state.real_cases.get(CID)).member_count == 5 + 40
+    assert len(buffer) == 0
+
+
+async def _fuzz_build(store: _DictStore, pipe: _Pipe, cluster, start_copy, modes: list[str | None]) -> None:
+    """A pipeline build in one write hold: the re-read (which may fail, leaving the start copy), the real
+    ``_members_for``, the save, and on a failed save the failure path's build."""
+    from app.agents.pipeline import _CaseWriteHold, _members_for
+    from app.engine.case_members import member_fields
+
+    buffer = pipe.event_attach_buffer
+    hold = _CaseWriteHold(pipe.case_lock(CID), lambda: buffer.release_held(CID))
+    try:
+        for attempt, mode in enumerate(modes):
+            await hold.hold()
+            try:
+                existing = await store.get(CID)
+            except RuntimeError:
+                existing = start_copy
+            merge = _members_for(existing, cluster, buffer, CID)
+            case = existing.model_copy(deep=True)
+            for name, value in member_fields(merge).items():
+                setattr(case, name, value)
+            store.fail = mode
+            try:
+                await store.save(case)
+            except RuntimeError:
+                if attempt == len(modes) - 1:
+                    raise
+                continue
+            buffer.settle(CID)
+            return
+    finally:
+        hold.release()
+
+
+@asyncio_mark
+@pytest.mark.parametrize("seed", range(24))
+async def test_every_event_is_counted_once_when_earlier_copies_stand_in_for_failed_re_reads(seed: int) -> None:
+    """Fuzz: attaches, timed flushes and pipeline builds whose re-read may fail (the caller's or the run's
+    earlier copy, any written since the last settled save, stands in), whose saves succeed, fail before
+    they are written, or land and raise, with re-reads of recent events and failed polls delivered again.
+    After a clean final flush ``member_count`` is the number of distinct events, exactly."""
+    import random
+
+    rng = random.Random(7_000 + seed)
+    clock = _wall_clock()
+    store = _DictStore(_activity_case())
+    buffer = _ObservedBuffer(store, clock=clock)
+    pipe = _Pipe(buffer)
+    prefs = routing_prefs()
+    made = 0
+    delivered: set[str] = set()
+    window: list = []
+    redeliver: list = []
+    built = False
+
+    def earlier_or_stored():
+        pool = store.since_settled if rng.random() < 0.6 else [store.cases[CID]]
+        return rng.choice(pool).model_copy(deep=True)
+
+    for step in range(30):
+        clock.t += rng.choice([1, 60, 130])
+        op = rng.choice(["attach", "attach", "flush", "build"])
+        mode = rng.choice([None, None, "before", "landed"])
+        store.get_fail = rng.random() < 0.35
+        if op == "flush":
+            store.fail = mode
+            await buffer.flush_due(store, pipe, save_seconds=0)
+            store.fail, store.get_fail = None, False
+            continue
+        size = rng.choice([1, 40, 300, 700, 1100])
+        new = _batch(made, size, f"s{step}")
+        made += size
+        reread = window[-rng.randint(1, min(len(window), 1500)):] if window and rng.random() < 0.4 else []
+        evs = sorted({e.event_key(): e for e in redeliver + reread + new}.values(), key=lambda e: e.timestamp_millis)
+        cluster = cluster_from_events(EntityType.IP, IP, evs)
+        delivered.update(e.event_key() for e in evs)
+        window.extend(new)
+        consumed, redeliver = bool(redeliver), []
+        try:
+            if op == "attach":
+                store.fail = mode
+                await attach_cluster(store, earlier_or_stored(), cluster, pipeline=pipe, prefs=prefs)
+            else:
+                built = True
+                await _fuzz_build(store, pipe, cluster, earlier_or_stored(),
+                                  [mode, rng.choice([None, "before", "landed"])])
+        except RuntimeError:
+            redeliver = evs  # the poll tick failed before its cursor advanced: the cluster comes again
+        else:
+            if consumed:
+                # A cluster delivered again may have attached to a copy that already held it: from here an
+                # earlier copy would erase it outside the buffer, as a settled save would.
+                store.since_settled = [store.cases[CID].model_copy(deep=True)]
+        store.fail, store.get_fail = None, False
+        assert len(buffer) == sum(p.size() for p in buffer._pending.values())
+    if redeliver:
+        await attach_cluster(store, store.cases[CID].model_copy(deep=True),
+                             cluster_from_events(EntityType.IP, IP, redeliver), pipeline=pipe, prefs=prefs)
+    for _ in range(3):
+        await buffer.flush_all(store, pipe)
+    final = store.cases[CID]
+    assert len(buffer) == 0 and not buffer.case_ids()
+    assert final.member_count == 5 + len(delivered)
+    if not built:
+        assert sum(_attach_added(final)) == len(delivered)

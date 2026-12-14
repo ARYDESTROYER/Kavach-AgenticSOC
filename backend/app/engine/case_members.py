@@ -13,7 +13,8 @@ bound, and must not save, refresh the index and nudge every open Case Manager on
 * :class:`EventAttachBuffer` holds new members of an event activity case between saves (at most every
   ``events_routing.attach_save_seconds``; sooner on a reason band, routing, origin or doubling change, or
   when the case stops being event activity). A save that fails or is cancelled puts them back, marked
-  so that a save which landed before it raised is never counted twice.
+  with the saves that may have stored them, so a save which landed before it raised is never counted
+  twice.
 
 Pure apart from the buffer. Bounds drop references, never cases, and every reader says so (#4). Never
 read by ``decide()`` (#3).
@@ -227,6 +228,11 @@ def append_attach_history(history: list[dict[str, Any]], added: int, now_iso: st
 # --------------------------------------------------------------------------- #
 # The attach buffer
 # --------------------------------------------------------------------------- #
+#: The witness keys of the saves that carried a count or an entry and failed after they were sent, oldest
+#: first. Any of them may have landed, so the count is stored when the stored case holds ANY of them.
+Chain = tuple[str, ...]
+
+
 class _Pending:
     __slots__ = ("entries", "overflow", "floor_millis", "since", "unsure", "unsure_keys")
 
@@ -237,14 +243,14 @@ class _Pending:
         self.floor_millis = 0
         #: When the first pending entry arrived (the clock of the buffer).
         self.since = float(since)
-        #: Counts of saves that failed after they were sent, by witness key: such a save may have landed,
-        #: so :meth:`EventAttachBuffer.take` hands a count out again only when the stored case lacks its
-        #: witness key (a new member that save carried). Its overflow count, and its put-back entries that
-        #: the bound evicted since.
-        self.unsure: dict[str, int] = {}
-        #: The put-back entries of such a save, by key, with its witness: the save may have stored them,
-        #: so one the bound evicts joins that witness's count, never the certain ``overflow``.
-        self.unsure_keys: dict[str, str] = {}
+        #: Counts carried by saves that failed after they were sent, by witness chain: such a save may have
+        #: landed, so :meth:`EventAttachBuffer.take` hands a count out again only when the stored case
+        #: holds none of its chain's witness keys (each the newest new member its save carried). A save's
+        #: overflow count, and its put-back entries that the bound evicted since.
+        self.unsure: dict[Chain, int] = {}
+        #: The put-back entries of such saves, by key, with their chain: a save may have stored them, so
+        #: one the bound evicts joins its chain's count, never the certain ``overflow``.
+        self.unsure_keys: dict[str, Chain] = {}
 
     def size(self) -> int:
         return len(self.entries)
@@ -254,20 +260,26 @@ class _Pending:
         key, (_event_id, evicted_ts) = self.entries.popitem(last=False)
         if evicted_ts > 0:
             self.floor_millis = max(self.floor_millis, evicted_ts)
-        witness = self.unsure_keys.pop(key, None)
-        if witness:
-            self.unsure[witness] = self.unsure.get(witness, 0) + 1
+        chain = self.unsure_keys.pop(key, None)
+        if chain:
+            self.unsure[chain] = self.unsure.get(chain, 0) + 1
         else:
             self.overflow += 1
 
 
 class PendingTake(NamedTuple):
     """What :meth:`EventAttachBuffer.take` hands to a save: the kept entries, how many more were counted
-    but not kept, and the newest evicted event time (pass it as ``merge_members(extra_floor_millis=...)``)."""
+    but not kept, and the newest evicted event time (pass it as ``merge_members(extra_floor_millis=...)``).
+
+    ``unsure`` and ``marks`` are for :meth:`EventAttachBuffer.restore` only: the part of ``overflow``
+    that saves which may have landed carried, by witness chain, and the kept entries' chains. A take
+    resolved against a copy read under the case lock hands neither out (that copy settles them)."""
 
     entries: list[tuple[str, str, int]]
     overflow: int
     floor_millis: int
+    unsure: tuple[tuple[Chain, int], ...] = ()
+    marks: tuple[tuple[str, Chain], ...] = ()
 
 
 def save_witness(merge: MemberMerge) -> str | None:
@@ -324,11 +336,15 @@ class EventAttachBuffer:
     member, which that save stores and the member bound never evicts from it): the next :meth:`take`
     leaves out the entries the stored case holds, and the save's overflow count, with any of its entries
     the per-case bound evicted meanwhile, is handed out again only when the stored case lacks the
-    witness. Each take is resolved against the copy its save replaces, so every attached event is
-    counted once (an event whose time is unknown aside, as the floor rule cannot date it). A crash
-    loses the pending references, which the case's ``member_count`` then misses (a known limitation),
-    and so does a failed save while the buffer is over its bound (:meth:`flush_over_limit`). Alert-born
-    and Active cases never buffer."""
+    witness. A take resolved against a copy that may be out of date (a re-read failed, so a caller's or
+    a run's earlier copy stands in) cannot tell that an earlier save did not land, so what it hands out
+    keeps the earlier witnesses and gains the new one (a witness chain): it is stored when the stored
+    case holds any of them. A copy read under the case lock (``current``) settles the chain. Each take
+    is resolved against the copy its save replaces, so every attached event is counted once (an event
+    whose time is unknown aside, as the floor rule cannot date it). A crash loses the pending
+    references, which the case's ``member_count`` then misses (a known limitation), and so does a
+    failed save while the buffer is over its bound (:meth:`flush_over_limit`) or as the server stops
+    (:meth:`flush_all`). Alert-born and Active cases never buffer."""
 
     def __init__(self, *, clock=time.time, max_entries: int = ATTACH_BUFFER_MAX_ENTRIES) -> None:
         self._clock = clock
@@ -356,7 +372,11 @@ class EventAttachBuffer:
         return list(self._pending)
 
     def add(self, case_id: str, entries: Iterable[tuple[str, str, int]]) -> int:
-        """Add new ``(key, id, time)`` entries for ``case_id``; returns how many were new to the buffer."""
+        """Add new ``(key, id, time)`` entries for ``case_id``; returns how many were new to the buffer.
+
+        The entries must be new to the stored case, judged against a copy read under the case lock: the
+        per-case bound counts the oldest without their keys, and a count cannot be checked against the
+        stored case again (the attach path buffers only such a copy's new members)."""
         p = self._pending.get(case_id)
         if p is None:
             p = _Pending(float(self._clock()))
@@ -377,25 +397,42 @@ class EventAttachBuffer:
                 self._total -= 1
         return added
 
-    def take(self, case_id: str, *, against: Any = None) -> PendingTake:
+    def take(self, case_id: str, *, against: Any = None, current: bool = False) -> PendingTake:
         """Remove and return the pending ``(entries, overflow, floor_millis)`` for ``case_id``.
 
         ``against`` is the stored case the take is merged into, and the copy its save replaces (None: no
         stored case, or not known). Entries a merge into it would not count (it holds them, or they are at
         or below its floor) are left out, so a put-back entry a landed save stored never comes back once
-        it is read. A count of a failed save whose witness key it holds was stored by that save, so it is
-        left out; every other is handed out."""
-        p = self._pending.pop(case_id, None)
+        it is read. A count of failed saves one of whose witness keys it holds was stored by that save, so
+        it is left out; every other is handed out.
+
+        ``current`` says ``against`` was read under the case lock, so it is the stored case: a count it
+        shows no witness of was never stored, and the take hands it out as certain. Otherwise ``against``
+        may predate a save that landed, so the take hands the count out with its chain (``unsure``,
+        ``marks``), for :meth:`restore` to keep should this save fail too.
+
+        Everything is read before the case's entries leave the buffer, so a take that raises loses
+        nothing."""
+        p = self._pending.get(case_id)
         if p is None:
             return PendingTake([], 0, 0)
-        self._total -= p.size()
-        overflow = p.overflow
-        if p.unsure:
-            stored = _stored_keys(against)
-            overflow += sum(n for witness, n in p.unsure.items() if witness not in stored)
+        stored = _stored_keys(against) if p.unsure else set()
         held = _counted_by(against)
+        overflow = p.overflow
+        carried: list[tuple[Chain, int]] = []
+        for chain, n in p.unsure.items():
+            if any(witness in stored for witness in chain):
+                continue  # a save that carried it landed, and ``against`` holds what it stored
+            overflow += n
+            if not current:
+                carried.append((chain, n))
         entries = [(k, v[0], v[1]) for k, v in p.entries.items() if held is None or not held(k, v[0], v[1])]
-        return PendingTake(entries, overflow, p.floor_millis)
+        marks: tuple[tuple[str, Chain], ...] = ()
+        if not current and p.unsure_keys:
+            marks = tuple((k, p.unsure_keys[k]) for k, _, _ in entries if k in p.unsure_keys)
+        del self._pending[case_id]
+        self._total -= p.size()
+        return PendingTake(entries, overflow, p.floor_millis, tuple(carried), marks)
 
     def restore(self, case_id: str, taken: PendingTake, *, since: float | None = None,
                 witness: str | None = None) -> None:
@@ -405,8 +442,11 @@ class EventAttachBuffer:
         evicted). ``witness`` (:func:`save_witness`) says the save was sent and may have landed: the
         overflow count then waits beside it (see :meth:`take`), and each kept entry is marked with it, so
         one the per-case bound evicts later (by :meth:`add`, or here) joins that count instead of the
-        certain overflow; without a witness both are certain. ``since`` is when the take's first entry
-        arrived, so the next flush comes due on the same clock."""
+        certain overflow; without a witness both are certain. What the take carried from earlier saves
+        that may have landed (``taken.unsure``, ``taken.marks``) keeps their witnesses: with a witness the
+        chain gains it, so the count stays stored when the stored case holds any of them; without one it
+        goes back unchanged. ``since`` is when the take's first entry arrived, so the next flush comes due
+        on the same clock."""
         if not taken.entries and not taken.overflow:
             return
         later = self._pending.pop(case_id, None)
@@ -414,25 +454,47 @@ class EventAttachBuffer:
         p = _Pending(start)
         p.floor_millis = max(0, int(taken.floor_millis or 0))
         restored_floor = p.floor_millis
+        extended: dict[Chain, Chain] = {}
+
+        def chain_for(chain: Chain) -> Chain:
+            """``chain`` with this save's witness (one tuple per chain, shared by every entry)."""
+            if not witness:
+                return chain
+            out = extended.get(chain)
+            if out is None:
+                out = chain if witness in chain else chain + (witness,)
+                extended[chain] = out
+            return out
+
+        marks = dict(taken.marks or ())
         for key, event_id, ts in taken.entries:
             if key in p.entries:
                 continue
             p.entries[key] = (event_id, int(ts or 0))
-            if witness:
-                p.unsure_keys[key] = witness
-        overflow = max(0, int(taken.overflow or 0))
-        if witness:
-            if overflow:
-                p.unsure[witness] = overflow
-        else:
-            p.overflow = overflow
+            chain = chain_for(tuple(marks.get(key, ())))
+            if chain:
+                p.unsure_keys[key] = chain
+        carried = 0
+        for chain, n in taken.unsure or ():
+            n = max(0, int(n or 0))
+            if n and chain:
+                kept = chain_for(tuple(chain))
+                p.unsure[kept] = p.unsure.get(kept, 0) + n
+                carried += n
+        certain = max(0, int(taken.overflow or 0) - carried)
+        if certain:
+            chain = chain_for(())
+            if chain:
+                p.unsure[chain] = p.unsure.get(chain, 0) + certain
+            else:
+                p.overflow = certain
         if later is not None:
             # Entries added while the save ran (none under the case lock) follow the older restored ones.
             self._total -= later.size()
             p.since = min(p.since, later.since)
             p.overflow += later.overflow
-            for later_witness, n in later.unsure.items():
-                p.unsure[later_witness] = p.unsure.get(later_witness, 0) + n
+            for later_chain, n in later.unsure.items():
+                p.unsure[later_chain] = p.unsure.get(later_chain, 0) + n
             p.floor_millis = max(p.floor_millis, later.floor_millis)
             for key, value in later.entries.items():
                 if key in p.entries:
@@ -551,7 +613,8 @@ class EventAttachBuffer:
                 logger.warning("attach buffer: re-reading case %s failed: %s", case_id, exc)
                 return False
             since = self.pending_since(case_id)
-            taken = self.take(case_id, against=fresh)
+            # Read under the case lock: the stored case itself, which settles any witness chain.
+            taken = self.take(case_id, against=fresh, current=True)
             if fresh is None or (not taken.entries and not taken.overflow):
                 return False
             witness: str | None = None
@@ -577,7 +640,9 @@ class EventAttachBuffer:
             return True
 
     async def flush_all(self, cases: Any, pipeline: Any) -> int:
-        """Save every pending merge (shutdown). Returns how many cases were saved; never raises."""
+        """Save every pending merge (shutdown, once before the tenant writers are cancelled and once
+        after, for the takes a cancelled build put back). Returns how many cases were saved; never
+        raises. A save that fails here loses that case's references, as the process stops."""
         saved = 0
         for case_id in list(self._pending):
             try:

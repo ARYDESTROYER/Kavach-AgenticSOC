@@ -2596,7 +2596,9 @@ def _members_for(existing: Case | None, cluster: Cluster, buffer: Any, case_id: 
     Called under the case's write hold. The take stays held (``EventAttachBuffer.hold``) until the
     build saves the case (``settle``); a build that fails or is cancelled puts it back when its hold is
     released (``_CaseWriteHold``), and a second build in the same hold (the failure path's case) takes
-    it again, so the references are never lost (#4)."""
+    it again, so the references are never lost (#4). ``existing`` may be the copy read when the run
+    began (``_latest_stored_case`` keeps it when its re-read fails), so the take is not ``current``:
+    what it carries from earlier failed saves keeps their witnesses."""
     taken = PendingTake([], 0, 0)
     since: float | None = None
     if buffer is not None and case_id:

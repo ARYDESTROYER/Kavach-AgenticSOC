@@ -266,7 +266,9 @@ async def attach_cluster(
     Round 19 (EVR, D16, C05, C16): members are bounded (``engine/case_members``), history
     keeps one attach entry per hour, and an event activity case whose reason band,
     routing record and origin did not change buffers its new members in the pipeline's
-    ``event_attach_buffer`` until a save is due."""
+    ``event_attach_buffer`` until a save is due. Only a copy re-read under the case lock
+    buffers: when the re-read fails (or there is no lock) the caller's copy may predate a
+    saved event, which it would judge new, so that attach saves at once."""
     case_lock = getattr(pipeline, "case_lock", None) if pipeline is not None else None
     buffer = getattr(pipeline, "event_attach_buffer", None) if pipeline is not None else None
     case_id = getattr(existing, "case_id", None)
@@ -282,15 +284,16 @@ async def attach_cluster(
             logger.warning("Re-reading case %s before an attach failed: %s", case_id, exc)
             fresh = None
         if fresh is None or fresh is existing or type(fresh) is not type(existing):
+            # The caller's copy stands in (the store's own object when ``fresh is existing``).
             return await _attach_cluster_to(
                 cases, existing, cluster, awaiting_reason=awaiting_reason, routing=routing,
-                buffer=buffer, prefs=prefs,
+                buffer=buffer, prefs=prefs, current=fresh is existing,
             )
         # A case a person closed meanwhile keeps the events, not a candidate's label.
         still_open = str(getattr(fresh.status, "value", fresh.status)) in OPEN_CASE_STATUSES
         attached = await _attach_cluster_to(
             cases, fresh, cluster, awaiting_reason=awaiting_reason if still_open else None,
-            routing=routing if still_open else None, buffer=buffer, prefs=prefs,
+            routing=routing if still_open else None, buffer=buffer, prefs=prefs, current=True,
         )
         for name in type(fresh).model_fields:
             setattr(existing, name, getattr(fresh, name))
@@ -300,7 +303,14 @@ async def attach_cluster(
 async def _attach_cluster_to(
     cases: "CaseStore", existing, cluster: Cluster, *, awaiting_reason: str | None = None,
     routing: dict[str, Any] | None = None, buffer: Any = None, prefs: Preferences | None = None,
+    current: bool = False,
 ) -> bool:
+    """``current`` says ``existing`` was re-read under the case lock (Round 19 EVR). Only then may new
+    members wait in the buffer: the buffer keeps the newest 1,000 by key and counts the rest, and a count
+    cannot be checked against the stored case later, so what it counts must be new to the stored case,
+    not merely to a copy that may predate a saved event. Only then does the buffer's take settle the
+    witness chains of earlier failed saves; a caller's copy may predate a save that landed, so it keeps
+    them."""
     from ..models import CaseRouting
     from .case_members import (
         PendingTake,
@@ -330,9 +340,10 @@ async def _attach_cluster_to(
     fresh = merge_members(existing, cluster)
     if fresh.added == 0 and not (reason_changed or routing_changed or origin_changed):
         return False  # nothing new
-    # The attach buffer (C05): an event activity case that only gained members waits for a due save.
+    # The attach buffer (C05): an event activity case that only gained members waits for a due save,
+    # when they were judged new against the stored case itself (``current``).
     if (
-        buffer is not None and case_id and was_activity and fresh.added > 0
+        buffer is not None and case_id and current and was_activity and fresh.added > 0
         and not (reason_changed or routing_changed or origin_changed)
     ):
         buffer.add(case_id, fresh.new_entries)
@@ -348,7 +359,7 @@ async def _attach_cluster_to(
     since: float | None = None
     if buffer is not None and case_id:
         since = buffer.pending_since(case_id)
-        taken = buffer.take(case_id, against=existing)
+        taken = buffer.take(case_id, against=existing, current=current)
     witness: str | None = None
     try:
         merge = merge_members(existing, cluster, extra=taken.entries, extra_count=taken.overflow,

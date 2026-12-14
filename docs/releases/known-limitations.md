@@ -554,8 +554,9 @@ A case keeps the references of its newest 1,000 member events and counts every e
 attached once (`member_count`). An event older than the newest one it dropped is not
 counted when it arrives late. An event whose time is unknown cannot be dated against that
 floor and may be counted again when a poll reads it again. A crash, or a failed save while
-the attach buffer is over its bound, loses references still waiting in the buffer (a crash
-all of them, a failed save that case's), so the count misses them. A push source's Event
+the attach buffer is over its bound or while the server stops, loses references still
+waiting in the buffer (a crash all of them, a failed save that case's), so the count misses
+them. A push source's Event
 activity cannot show events older than its 500-event ring, and **Suppress similar** on
 such a case reads only the events still in that ring; when none are left it says the
 events cannot be read back.
