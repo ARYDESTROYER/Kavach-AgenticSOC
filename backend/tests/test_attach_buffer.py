@@ -1218,7 +1218,11 @@ async def test_a_save_that_adds_only_a_count_is_counted_once_whether_or_not_it_l
     """1,200 events wait: the newest 1,000 kept, 200 counted. The stored case holds every kept one already,
     so the flush merges only the count of 200 and stores no new key to show it landed. Its witness is the
     count it writes (1,200): landed and raised, the next flush finds the stored count there and saves
-    nothing; failed before it was written, the count comes back and the next flush stores it."""
+    nothing; failed before it was written, the count comes back and the next flush stores it.
+
+    The buffer state is built by hand (every kept key already stored, the count still waiting): fuzzes of
+    the real attach, flush and pipeline paths never reached a count-only save, so this test pins the count
+    witness directly."""
     from app.engine.case_members import merge_members, save_witness
 
     stored = _holding("case-k", 200, 1000)
