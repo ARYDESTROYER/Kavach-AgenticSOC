@@ -81,6 +81,7 @@ from ..models import (
     RunbookReturnToTrialBody,
     RunbookTrialMeta,
     RunbookTrialPreview,
+    RunbookTrialProgress,
     RunbookTrialRecordsPage,
     RunbookTrialStartBody,
     RunbookTrialStopBody,
@@ -393,7 +394,14 @@ async def build_view(state: AppState, runbook_id: str, *, include_cost: bool) ->
         return view
     records = await store.records(meta.trial_id)
     labels = await _labels(state, [r.case_id for r in records], now, complete=True)
-    figures = stats.figures(meta, records, labels, now=now, include_cost=include_cost)
+    # The figures and the progress are pure folds over what was just read (the trial, its
+    # records and the labels). At a trial's 2,000 records they take tens of milliseconds
+    # together, so each runs in a worker thread, given only these objects and never a
+    # store, the bus or the state. The thread still shares the interpreter lock, so the
+    # event loop gets its turn every few milliseconds instead of waiting for the whole
+    # fold. The reading is stored on the loop in between, since the progress reads the
+    # trial as it stands after that write.
+    figures = await asyncio.to_thread(stats.figures, meta, records, labels, now=now, include_cost=include_cost)
     active = meta.phase != "ended"
     records_full = False
     if active:
@@ -401,10 +409,9 @@ async def build_view(state: AppState, runbook_id: str, *, include_cost: bool) ->
         meta = await _record_progress(state, meta, figures, records_full=records_full)
     # Round 19: the counters' costs are withheld without cost:view (SPEC 4.2).
     view.trial = stats.meta_view(meta, include_cost=include_cost)
-    pairs = [r for r in records if r.trial_id == meta.trial_id and stats.kind_of(r) == "paired"]
-    view.progress = stats.progress_of(
-        meta, records, labels, stats.discordance(pairs, labels), figures.test, now=now,
-        today=_operator_day(state, now), start_day=_start_day(state, meta, now), records_full=records_full,
+    view.progress = await asyncio.to_thread(
+        _progress, meta, records, labels, figures.test, now=now, today=_operator_day(state, now),
+        start_day=_start_day(state, meta, now), records_full=records_full,
     )
     view.reading = figures.reading
     view.normal = figures.normal
@@ -419,6 +426,18 @@ async def build_view(state: AppState, runbook_id: str, *, include_cost: bool) ->
     view.spend_usd = figures.spend_usd
     view.previous = [RT.summary_of(m) for m in previous_source[:5]]
     return view
+
+
+def _progress(meta: RunbookTrialMeta, records: list[Any], labels: dict[str, stats.CaseLabel], test: Any, *,
+              now: datetime, today: str, start_day: str, records_full: bool) -> RunbookTrialProgress:
+    """The progress card of the trial view (pure, so :func:`build_view` runs it in a
+    worker thread): the trial's paired records, their disagreements and
+    :func:`stats.progress_of`, whose needed counts are at most three bounded searches."""
+    pairs = [r for r in records if r.trial_id == meta.trial_id and stats.kind_of(r) == "paired"]
+    return stats.progress_of(
+        meta, records, labels, stats.discordance(pairs, labels), test, now=now,
+        today=today, start_day=start_day, records_full=records_full,
+    )
 
 
 async def _record_progress(state: AppState, meta: RunbookTrialMeta, figures: Any, *,
@@ -603,9 +622,11 @@ async def build_telemetry(state: AppState, runbook_id: str, *, trial_id: str | N
     names = source_labels_for(state, sources_read)
     # The telemetry is a pure fold over what was just read (the records, the labels, the
     # day documents and the version's definition). At a trial's 2,000 records it takes
-    # over a tenth of a second, so it runs in a worker thread and the event loop keeps
-    # serving other requests, polling and the event stream meanwhile. The thread is given
-    # only these objects, never a store, the bus or the state.
+    # over a tenth of a second, so it runs in a worker thread, given only these objects
+    # and never a store, the bus or the state. The thread still shares the interpreter
+    # lock, so this adds no parallel work: the event loop gets its turn every few
+    # milliseconds, and keeps serving other requests, polling and the event stream,
+    # instead of waiting for the whole fold.
     out = await asyncio.to_thread(
         stats.telemetry,
         meta, records, labels, now=now, today=today, start_day=start_day, days=days,

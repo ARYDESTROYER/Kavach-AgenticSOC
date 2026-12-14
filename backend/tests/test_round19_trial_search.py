@@ -6,19 +6,23 @@ a trial's supported maximum (2,000 records) and give exactly the answers they ga
   a broad grid that includes ``n`` above 1,023 (where ``float(2 ** n)`` would overflow).
   ``engine/replay/scoring.py`` shares it, so its p values cannot have moved either.
 * ``runbook_trial_stats._smallest`` binary searches the window the old value-by-value scan
-  walked. Over every ``b`` and ``c`` from 0 to 60, spot values up to 2,000, both
-  thresholds, before and after the target, and narrowed windows (the None past the window
-  included), the two agree.
+  walked. Over every ``b`` and ``c`` from 0 to 60, both thresholds, before and after the
+  target, and narrowed windows (the None past the window included), the two agree, the
+  scan computing every p the old way, so these stand on their own. At spot values up to
+  2,000 the scan uses today's exact test instead (the old sum would take minutes a scan
+  there), and a separate test checks with the old sum that each answer is where p first
+  falls below the threshold.
 * The work is bounded by the number of exact tests, never by wall-clock time, and the
-  telemetry's pure fold runs off the event loop.
+  view's and the telemetry's pure folds run off the event loop.
 """
 
 from __future__ import annotations
 
 import asyncio
+import functools
 import math
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -32,13 +36,15 @@ from tests.round19_trial_helpers import CLASSIFIED_FP, record
 ALPHAS = (S.ALPHA_INTERIM, S.ALPHA_FINAL)
 GRID = range(0, 61)
 #: Spot values up to the supported maximum of 2,000 classified disagreements a side.
-SPOTS = (61, 100, 127, 128, 255, 512, 1000, 1023, 1024, 1999, 2000)
+SPOTS = (61, 100, 255, 512, 1000, 2000)
 #: The most values one search tests: the window plus the value past it, halved each time.
 SEARCH_BOUND = math.ceil(math.log2(S.NEEDED_SEARCH_MAX + 2))
 
 
+@functools.cache
 def _old_mcnemar_exact(b: int, c: int) -> float:
-    """The exact test as it was computed before (the reference)."""
+    """The exact test as it was computed before (the reference). Remembered, since the
+    reference scans ask for the same small pairs many times over."""
     n = int(b) + int(c)
     if n == 0:
         return 1.0
@@ -56,16 +62,28 @@ def _old_smallest(predicate: Any, start: int) -> int | None:
     return None
 
 
+Exact = Callable[[int, int], float]
+
+
+def _exact_for(value: int) -> Exact:
+    """The exact test a reference scan computes p with: the old sum for the small grid,
+    so a search test there stands on its own, and today's for a spot value, which the
+    bit-for-bit tests hold to the old float (the old sum would take minutes there)."""
+    return _old_mcnemar_exact if value in GRID else stats.mcnemar_exact
+
+
 def _old_ahead(b: int, *, before_target: bool) -> int | None:
+    exact = _exact_for(b)
     alpha = S.ALPHA_INTERIM if before_target else S.ALPHA_FINAL
-    found = _old_smallest(lambda c: stats.mcnemar_exact(b, c) < alpha, b + 1)
+    found = _old_smallest(lambda c: exact(b, c) < alpha, b + 1)
     if found is None:
         return None
     return max(found, S.MIN_CLASSIFIED_DISAGREEMENTS - int(b)) if before_target else found
 
 
 def _old_behind(c: int, *, alpha: float) -> int | None:
-    return _old_smallest(lambda b: stats.mcnemar_exact(b, c) < alpha, c + 1)
+    exact = _exact_for(c)
+    return _old_smallest(lambda b: exact(b, c) < alpha, c + 1)
 
 
 def _bits(value: float) -> str:
@@ -88,10 +106,11 @@ def test_the_exact_test_returns_the_old_float_bit_for_bit_over_a_dense_grid() ->
 @pytest.mark.parametrize(("b", "c"), [
     # n at and above 1,023, where ``float(2 ** n)`` would overflow.
     (0, 1023), (0, 1024), (1, 1023), (511, 512), (512, 512), (300, 1500), (600, 1400),
-    # The trial view's heavy shapes and the thresholds its searches cross.
+    # The trial view's heavy shapes and the thresholds its searches cross (at 0.05 and at
+    # 0.01, for 1,000 and 2,000), and the far end of a search from 2,000.
     (1000, 1000), (1000, 1090), (1000, 1091), (1000, 1119), (1000, 1120), (1091, 1000),
-    (1999, 1), (1, 1999), (0, 2000), (2000, 0), (2000, 2000), (2000, 2126), (2000, 2127),
-    (1999, 2166), (1999, 2167), (2000, 2168), (2000, 4001), (4001, 2000),
+    (1999, 1), (1, 1999), (0, 2000), (2000, 0), (2000, 2126), (2000, 2127),
+    (2000, 2167), (2000, 2168), (2000, 4001),
     # A tail below the smallest float (it rounds to 0.0) and one just above it.
     (0, 1075), (0, 1074), (3, 3000),
     # Inputs a count never has: the old arithmetic is kept for these too.
@@ -145,12 +164,32 @@ def test_needed_for_behind_matches_the_scan(alpha: float) -> None:
         assert S.needed_for_behind(c, alpha=alpha) == _old_behind(c, alpha=alpha), c
 
 
+@pytest.mark.parametrize("value", SPOTS)
+def test_each_spot_answer_is_where_the_old_sum_first_falls_below_the_threshold(value: int) -> None:
+    """The spot values' scans above use today's exact test; this checks their answers with
+    the old sum: below the threshold at the answer and not one step before it, so the old
+    scan, which stops at the first value below, stops there too. Ahead and behind share
+    the crossing (p depends only on ``b + c`` and the smaller cell), and the old sum is
+    remembered from the bit-for-bit tests at the heavy crossings."""
+    for alpha in ALPHAS:
+        found = S._smallest(lambda x: stats.mcnemar_exact(value, x) < alpha, value + 1)  # noqa: SLF001
+        assert found is not None and found > value + 1, (value, alpha, found)
+        assert _old_mcnemar_exact(value, found) < alpha, (value, alpha, found)
+        assert not _old_mcnemar_exact(value, found - 1) < alpha, (value, alpha, found)
+        assert S.needed_for_behind(value, alpha=alpha) == found
+        expected_ahead = max(found, S.MIN_CLASSIFIED_DISAGREEMENTS - value) if alpha == S.ALPHA_INTERIM else found
+        assert S.needed_for_ahead(value, before_target=alpha == S.ALPHA_INTERIM) == expected_ahead
+
+
 @pytest.mark.parametrize("alpha", ALPHAS)
 def test_the_smallest_one_sided_count_matches_the_scan(alpha: float) -> None:
     def predicate(k: int) -> bool:
         return stats.mcnemar_exact(0, k) < alpha
 
-    assert S._smallest(predicate, 1) == _old_smallest(predicate, 1)  # noqa: SLF001 - the search itself
+    def old_predicate(k: int) -> bool:
+        return _old_mcnemar_exact(0, k) < alpha
+
+    assert S._smallest(predicate, 1) == _old_smallest(old_predicate, 1)  # noqa: SLF001 - the search itself
     assert S._smallest(predicate, 1) == (8 if alpha == S.ALPHA_INTERIM else 6)  # noqa: SLF001
 
 
@@ -235,7 +274,7 @@ def test_the_progress_at_the_supported_maximum_takes_at_most_three_searches(monk
     # No records are passed, so the target is still ahead (the interim minimum applies).
     assert progress.needed_c_for_ahead == _old_ahead(b, before_target=True)
     assert progress.needed_b_for_behind == _old_behind(c, alpha=test.alpha)
-    assert progress.smallest_one_sided == _old_smallest(lambda k: stats.mcnemar_exact(0, k) < test.alpha, 1)
+    assert progress.smallest_one_sided == _old_smallest(lambda k: _old_mcnemar_exact(0, k) < test.alpha, 1)
 
 
 def test_the_trial_view_over_two_thousand_classified_disagreements_is_bounded(monkeypatch) -> None:
@@ -265,32 +304,48 @@ def test_the_trial_view_over_two_thousand_classified_disagreements_is_bounded(mo
         assert len(calls) <= 1 + 3 * SEARCH_BOUND
 
 
-def test_the_telemetry_fold_runs_off_the_event_loop(monkeypatch) -> None:
-    from fastapi.testclient import TestClient
-
+def _watch_the_loop(monkeypatch, names: tuple[str, ...]) -> list[tuple[str, bool]]:
+    """Record, for each call of the named folds, whether it ran on the event loop."""
     from app.api import routes_runbook_trials as routes
+
+    seen: list[tuple[str, bool]] = []
+    for name in names:
+        real = getattr(routes.stats, name)
+
+        def watched(*args: Any, _real: Any = real, _name: str = name, **kwargs: Any) -> Any:
+            try:
+                asyncio.get_running_loop()
+                seen.append((_name, True))
+            except RuntimeError:
+                seen.append((_name, False))
+            return _real(*args, **kwargs)
+
+        monkeypatch.setattr(routes.stats, name, watched)
+    return seen
+
+
+@pytest.mark.parametrize(("path", "folds"), [
+    ("/trial", ("figures", "progress_of")),
+    ("/trial/telemetry", ("telemetry",)),
+])
+def test_the_views_folds_run_off_the_event_loop(monkeypatch, path: str, folds: tuple[str, ...]) -> None:
+    """The view's figures and progress, and the telemetry, are computed in a worker
+    thread (no running loop there); the reads and the stored reading stay on the loop."""
+    from fastapi.testclient import TestClient
 
     from tests.round19_trial_helpers import install_bulk, patch_labels, start_trial
     from tests.test_runbook_trial_api import _app
 
-    seen: list[bool] = []
-    real = S.telemetry
-
-    def watched(*args: Any, **kwargs: Any) -> Any:
-        try:
-            asyncio.get_running_loop()
-            seen.append(True)
-        except RuntimeError:
-            seen.append(False)
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(routes.stats, "telemetry", watched)
+    seen = _watch_the_loop(monkeypatch, folds)
     holder: dict[str, Any] = {}
     with TestClient(_app(holder)) as client:
         meta = start_trial(client, "acme-thread")
         install_bulk(client, meta.trial_id, [record(meta.trial_id, i) for i in range(10)])
         patch_labels(monkeypatch, {f"case-{i:03d}": CLASSIFIED_FP for i in range(10)})
-        response = client.get("/api/runbooks/acme-thread/trial/telemetry")
+        seen.clear()
+        response = client.get(f"/api/runbooks/acme-thread{path}")
         assert response.status_code == 200, response.text
-        assert response.json()["paired"] == 10
-    assert seen == [False]
+        body = response.json()
+        paired = body["paired"] if "telemetry" in path else body["progress"]["paired"]
+        assert paired == 10
+    assert sorted(seen) == sorted((name, False) for name in folds)

@@ -873,7 +873,7 @@ History is reconstructed from `git log`.
   seconds in a test with 2,000 classified disagreements on one side): the progress card's
   needed counts are found by binary search over the same window, and the exact McNemar
   test builds each term from the one before, both giving the same figures as before, and
-  the telemetry's figures are computed off the event loop.
+  the view's and the telemetry's figures are computed off the event loop.
 
 - **Event activity in the figures, and module values** (Round 19, the integration review;
   problems in this round's new code, fixed before release).
