@@ -1235,9 +1235,9 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 14,660 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 15,569 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 14,631 passed, 29 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 15,538 passed, 31 skipped, 0 failed with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
@@ -1245,7 +1245,7 @@ uvicorn app.main:app --port 8088
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
 npm run docs:check                         # validate app 0.2.1 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 10,340 passed, 21 skipped / 822 files; zero stderr/console output
+npm run test:strict                        # -> latest recorded full run: 11,113 passed, 21 skipped / 905 files; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1309,8 +1309,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 14,631 passed, 29 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 10,340 passed, 21 skipped / 822 files) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 15,538 passed, 31 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 11,113 passed, 21 skipped / 905 files) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1581,7 +1581,27 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-<!-- R19-BASELINE -->
+**Round 19 baseline (2026-12-14, Round 19 closing gates on `claude/round19` after the integration
+review fixes, the leftovers, the chat open-list fix and the records):** backend **15,538 pytest**
+passed, 31 skipped and 0 failed with the sandbox's proxy and AWS variables unset as CI runs; ruff
+fatal clean over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts`; webui
+**11,113 Vitest** specs passed, 21 skipped / 905 files with zero stderr or captured console output
+(the 21 are the first-paint cases that need a built `dist/`, run without a build as CI does; they
+pass in the build lane); full docs+app build clean (3,750 modules; entry chunk **316,622 B** built
+stamped as CI builds it, 316,576 B unstamped, inside the 318,986 B budget, the
+`PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 19 did not change, and under
+the 400,000 B ceiling; bundle-first-paint 33 of 33 with `REQUIRE_DIST_BUILD=1`); eslint **0
+errors, 0 warnings**; the design gates (37 tokens, contrast on 270 axes, colour-vision separable
+chart ramps, 365 login accent composites), `check:types` (no drift), `docs:check`, `check_docs`
+(91 pages), the knowledge corpus (1,310 chunks), `check_version`, the release notes (newest
+update `0.2.1.2026-12-r19`) and the CI contract (3 workflows, 3 shipping Dockerfiles) pass.
+The Console budgets were measured again on the integrated tree on an idle four-CPU machine
+(`docs/research/2026-12-round19/ui/MEASURE.md`): axe and the reduced-motion check read 0 on every
+page in both themes, opening Sources from What's new reads 84 to 90 ms against 200, and the Logs
+explorer passes all 15 of its budgets; the 2,000-case Cases and Standup cold loads (382 to 498 ms
+against 400), the Cases interaction delay at that scale (96 to 128 ms against 120) and the Chat and
+Runbooks first-load layout shift (0.102, and 0.095 to 0.106, against 0.1) still read over, as
+`docs/releases/known-limitations.md` records.
 
 **Round 18 baseline (2026-12-09, Round 18 closing gates on `claude/round18` after the integration
 fixes and the records):** backend **14,631 pytest** passed, 29 skipped and 0 failed with the
