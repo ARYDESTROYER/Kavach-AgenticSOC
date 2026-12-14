@@ -5,7 +5,8 @@ in the pipeline's buffer and saves at most every ``attach_save_seconds``; a band
 change, a doubling of the stored member count and leaving Event activity save at once; ``flush_all``
 saves every pending merge; Active and alert-born cases save on every attach as before; a save that fails
 or is cancelled (a timed flush, an attach, a pipeline build) keeps the buffered references, counted
-once. Offline."""
+once, also when the save landed before it raised and the per-case bound evicts them afterwards.
+Offline."""
 
 from __future__ import annotations
 
@@ -533,7 +534,9 @@ def test_restore_puts_the_take_back_ahead_of_later_entries_within_the_bound() ->
     holder = Case(case_id="c", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
                   entity=Entity(type=EntityType.IP, value=IP), member_event_keys=["b399"])
     landed = buf.take("c", against=holder)  # the stored case holds the witness: already counted
-    assert landed.overflow == 0 and len(landed.entries) == 1000 and len(buf) == 0
+    # And the take leaves out the entries the stored case holds (here only the witness).
+    assert landed.overflow == 0 and len(landed.entries) == 999 and len(buf) == 0
+    assert "b399" not in {k for k, _, _ in landed.entries}
 
 
 @asyncio_mark
@@ -616,3 +619,172 @@ async def test_an_investigation_whose_save_fails_keeps_the_buffered_events_on_it
     assert out.case_id == case.case_id and stored.error
     assert stored.member_count == 2000 + 1200 + 2
     assert len(buffer) == 0 and buffer.pending_count(case.case_id) == 0
+
+
+# --------------------------------------------------------------------------- #
+# PR 158 review, second pass: the entries a landed save stored come back marked with its witness, so the
+# bound evicting them later (an attach's add, or a restore) never counts them as new overflow.
+# --------------------------------------------------------------------------- #
+@asyncio_mark
+async def test_entries_put_back_after_a_landed_save_are_not_counted_again_when_the_bound_evicts_them() -> None:
+    inner = await _store_with("case-e")
+    store = _SaveFails(inner, landed=True)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("case-e", _entries(1200))
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    assert (await inner.get("case-e")).member_count == 1205  # it landed
+    # 300 new events push 300 of the put-back entries out of the newest 1,000.
+    late = [(f"z{i}", f"z{i}", 9_000 + i) for i in range(300)]
+    buf.add("case-e", late)
+    assert len(buf) == 1000
+    assert await buf.flush_due(store, None, save_seconds=0) == 1
+    stored = await inner.get("case-e")
+    assert stored.member_count == 1505
+    assert sum(_attach_added(stored)) == 1500
+    assert {k for k, _, _ in late} <= set(stored.member_event_keys)
+    assert len(buf) == 0 and buf.pending_count("case-e") == 0
+
+
+@asyncio_mark
+async def test_an_entry_put_back_after_a_save_that_did_not_land_is_counted_when_the_bound_evicts_it() -> None:
+    """The other side of the witness: the save never reached the store, so the evicted entries count."""
+    inner = await _store_with("case-n")
+    store = _SaveFails(inner, landed=False)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("case-n", _entries(1200))
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    buf.add("case-n", [(f"z{i}", f"z{i}", 9_000 + i) for i in range(300)])
+    assert buf.pending_count("case-n") == 1500
+    assert await buf.flush_due(store, None, save_seconds=0) == 1
+    stored = await inner.get("case-n")
+    assert stored.member_count == 1505 and sum(_attach_added(stored)) == 1500
+
+
+@asyncio_mark
+async def test_a_due_attach_after_a_landed_flush_counts_its_events_once(app_state, monkeypatch) -> None:
+    """Through ``attach_cluster``: a 1,200-event burst waits, the due flush lands and raises, and the next
+    attach of 300 new events (due, same buffer, no restart) adds exactly 300."""
+    from app.utils import now_utc, to_millis
+
+    clock = _Clock()
+    buffer = EventAttachBuffer(clock=clock)
+    app_state.pipeline.event_attach_buffer = buffer
+    prefs = routing_prefs(base=app_state.prefs)
+    t0 = to_millis(now_utc()) - 3_000_000
+    first = cluster_from_events(EntityType.IP, IP, events(IP, 2000, id_prefix="r0", start_ms=t0, span_s=1000))
+    await handle_clusters([first], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+                          source_surface=SourceSurface.AUTOMATED_SCAN)
+    case = (await app_state.cases.list(limit=5))[0][0]
+    assert is_event_activity(case) and case.member_count == 2000
+    clock.t += 1
+    burst = events(IP, 1200, id_prefix="w", start_ms=t0 + 1_200_000, span_s=1000)
+    await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, burst),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    assert buffer.pending_count(case.case_id) == 1200
+    _fail_next_save(app_state, monkeypatch, landed=True)
+    clock.t += 121
+    assert await buffer.flush_due(app_state.cases, app_state.pipeline, save_seconds=120) == 0
+    assert (await app_state.cases.get(case.case_id)).member_count == 3200  # it landed
+    clock.t += 1
+    late = events(IP, 300, id_prefix="z", start_ms=t0 + 2_400_000, span_s=300)
+    stored = await app_state.cases.get(case.case_id)
+    await attach_cluster(app_state.cases, stored, cluster_from_events(EntityType.IP, IP, late),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    stored = await app_state.cases.get(case.case_id)
+    assert stored.member_count == 3500
+    assert sum(_attach_added(stored)) == 1500
+    await buffer.flush_all(app_state.cases, app_state.pipeline)
+    assert (await app_state.cases.get(case.case_id)).member_count == 3500 and len(buffer) == 0
+
+
+@asyncio_mark
+async def test_a_candidate_rebuild_whose_save_landed_then_raised_counts_a_later_attach_once(
+    app_state, monkeypatch,
+) -> None:
+    """A pipeline build's take comes back marked with its witness when its hold is released."""
+    from app.utils import now_utc, to_millis
+
+    clock = _Clock()
+    buffer = EventAttachBuffer(clock=clock)
+    app_state.pipeline.event_attach_buffer = buffer
+    prefs = routing_prefs(base=app_state.prefs)
+    t0 = to_millis(now_utc()) - 3_000_000
+    first = cluster_from_events(EntityType.IP, IP, events(IP, 2000, id_prefix="r0", start_ms=t0, span_s=1000))
+    await handle_clusters([first], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+                          source_surface=SourceSurface.AUTOMATED_SCAN)
+    case = (await app_state.cases.list(limit=5))[0][0]
+    clock.t += 1
+    burst = events(IP, 1200, id_prefix="w", start_ms=t0 + 1_200_000, span_s=1000)
+    await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, burst),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    assert buffer.pending_count(case.case_id) == 1200
+    _fail_next_save(app_state, monkeypatch, landed=True)
+    rebuild = events(IP, 2, id_prefix="y", start_ms=t0 + 2_300_000, span_s=1)
+    with pytest.raises(RuntimeError, match="store timed out"):
+        await app_state.pipeline.register_candidate(
+            cluster_from_events(EntityType.IP, IP, rebuild),
+            SourceSurface.AUTOMATED_SCAN, prefs, awaiting_reason=case.awaiting_reason,
+        )
+    assert (await app_state.cases.get(case.case_id)).member_count == 3202  # it landed
+    clock.t += 200
+    late = events(IP, 300, id_prefix="z", start_ms=t0 + 2_400_000, span_s=300)
+    stored = await app_state.cases.get(case.case_id)
+    await attach_cluster(app_state.cases, stored, cluster_from_events(EntityType.IP, IP, late),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    await buffer.flush_all(app_state.cases, app_state.pipeline)
+    assert (await app_state.cases.get(case.case_id)).member_count == 3502 and len(buffer) == 0
+
+
+class _DictStore:
+    """A minimal case store over copies, whose next save can fail before or after it is written."""
+
+    def __init__(self, case) -> None:
+        self.cases = {case.case_id: case.model_copy(deep=True)}
+        self.fail: str | None = None
+
+    async def get(self, case_id):
+        case = self.cases.get(case_id)
+        return None if case is None else case.model_copy(deep=True)
+
+    async def save(self, case):
+        fail, self.fail = self.fail, None
+        if fail == "landed":
+            self.cases[case.case_id] = case.model_copy(deep=True)
+        if fail is not None:
+            raise RuntimeError("store timed out")
+        self.cases[case.case_id] = case.model_copy(deep=True)
+
+
+@asyncio_mark
+@pytest.mark.parametrize("seed", range(40))
+async def test_every_event_is_counted_once_through_interleaved_failed_saves(seed: int) -> None:
+    """Fuzz: bursts of new events (the attach path's filter against the stored case applied), flushes whose
+    save succeeds, fails before it is written, or lands and then raises, and re-reads of recent events.
+    After a clean final flush ``member_count`` is the number of distinct events, exactly."""
+    import random
+
+    from app.engine.case_members import merge_members
+
+    rng = random.Random(seed)
+    store = _DictStore(_member_case("case-z"))
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    seen: list[tuple[str, str, int]] = []
+    for _step in range(30):
+        stored = store.cases["case-z"]
+        # A poll window re-reads recent events, then reads new ones, in time order as a cluster holds them.
+        reread = seen[-rng.randint(1, min(len(seen), 1500)):] if seen and rng.random() < 0.4 else []
+        burst = [(f"e{len(seen) + i}", f"e{len(seen) + i}", 10_000 + len(seen) + i)
+                 for i in range(rng.choice([1, 40, 300, 700, 1100]))]
+        seen.extend(burst)
+        # The attach path adds only what is new to the stored case (``merge_members(existing, cluster)``).
+        new = merge_members(stored, None, extra=reread + burst).new_entries
+        buf.add("case-z", new)
+        if rng.random() < 0.6:
+            store.fail = rng.choice([None, "before", "landed"])
+            await buf.flush_due(store, None, save_seconds=0)
+            store.fail = None
+    while buf.case_ids():
+        await buf.flush_due(store, None, save_seconds=0)
+    final = store.cases["case-z"]
+    assert final.member_count == 5 + len(seen)
+    assert sum(_attach_added(final)) == len(seen)
