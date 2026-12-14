@@ -11182,7 +11182,31 @@
    "page": "releases/known-limitations.md",
    "anchor": "an-event-activity-case-keeps-its-newest-1000-event-references",
    "heading": "An Event activity case keeps its newest 1,000 event references",
-   "text": "A case keeps the references of its newest 1,000 member events and counts every event it\nattached once (`member_count`). An event older than the newest one it dropped is not\ncounted when it arrives late. An event whose time is unknown cannot be dated against that\nfloor and may be counted again when a poll reads it again. A crash, or a failed save while\nthe attach buffer is over its bound, loses references still waiting in the buffer (a crash\nall of them, a failed save that case's), so the count misses them. A push source's Event\nactivity cannot show events older than its 500-event ring, and **Suppress similar** on\nsuch a case reads only the events still in that ring; when none are left it says the\nevents cannot be read back.\n\n**Required change:** none.",
+   "text": "A case keeps the references of its newest 1,000 member events and counts every event it\nattached once (`member_count`). An event older than the newest one it dropped is not\ncounted when it arrives late. An event whose time is unknown cannot be dated against that\nfloor and may be counted again when a poll reads it again. A crash, or a failed save while\nthe attach buffer is over its bound or while the server stops, loses references still\nwaiting in the buffer (a crash all of them, a failed save that case's), so the count misses\nthem. A push source's Event\nactivity cannot show events older than its 500-event ring, and **Suppress similar** on\nsuch a case reads only the events still in that ring; when none are left it says the\nevents cannot be read back.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with",
+   "heading": "A rebuild whose second read fails saves the copy its run began with",
+   "text": "An investigation, a candidate's rebuild, a close by a rule declared benign and the failure\npath read the case again just before they save it. When that read fails, they save the copy\nread when the run began, which erases what was saved to the case since: a person's work, as\nin 0.2.0, and event references that an attach or a timed save of waiting Event activity\nstored meanwhile, so `member_count` misses them until a later poll or pushed batch reads\nthose events again with a new event of the same cluster. That happens only while they are\ninside the correlation look-back (the widest correlation window plus two poll intervals);\nreferences already outside it are not recovered. An attach is different: when its read\nunder the case lock fails, it saves nothing, and the poll tick fails before its cursor moves\nand comes again (a pushed batch is retried, or lost by a transport that cannot retry, as\nunder **Push receipt is not durable**), just as when the case lookup itself fails; see **A\nretried tick can open a second case**. When the attach's read finds no case, the attach\nstill saves the copy it was given. A save that adds only a count, because every waiting\nreference it carries is stored already, is recognised by the count it wrote; when it was\nmade from an older copy whose count the stored case had already passed, a failure of that\nsave is taken as stored, and `member_count` can miss that count.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with",
+   "heading": "A rebuild whose second read fails saves the copy its run began with",
+   "text": "**Required change:** a rebuild whose second read fails should go back to its retry boundary\ninstead of saving the older copy.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-retried-tick-can-open-a-second-case:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-retried-tick-can-open-a-second-case",
+   "heading": "A retried tick can open a second case",
+   "text": "When a poll tick or a pushed batch stops part way (a case lookup that fails, an Event\nactivity attach whose read under the case lock fails, a save that fails), its cursor does\nnot move and its clusters are handled again on the retry, so no event is skipped. A cluster\nfor which the failed tick opened a case that its investigation then closed is not found\nopen on the retry, so it gets a second case, and a second paid investigation when it is\nforwarded again.\n\n**Required change:** a retried tick should recognise the events of a case that the failed\ntick opened and closed.",
    "console": []
   },
   {

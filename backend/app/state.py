@@ -4815,6 +4815,17 @@ class AppState:
         if not demo and is_demo_row:
             raise AssertionError("write-guard: a real store write must NOT carry a demo row")
 
+    async def _flush_event_attach_buffer(self) -> None:
+        """Save the event activity references the real pipeline's attach buffer still holds (Round 19
+        EVR, C05), at shutdown. Never raises: shutdown goes on."""
+        try:
+            pipeline = getattr(self, "_real_pipeline", None)
+            buffer = getattr(pipeline, "event_attach_buffer", None)
+            if buffer is not None:
+                await buffer.flush_all(self._real_cases, pipeline)
+        except Exception:  # noqa: BLE001
+            pass
+
     async def shutdown(self) -> None:
         try:
             # A turn still running at shutdown is abandoned like a reset-cancelled
@@ -4865,15 +4876,12 @@ class AppState:
         except Exception:  # noqa: BLE001
             pass
         await self._stop_receivers()
-        try:
-            # Round 19 (EVR, C05): save the event activity references still buffered.
-            pipeline = getattr(self, "_real_pipeline", None)
-            buffer = getattr(pipeline, "event_attach_buffer", None)
-            if buffer is not None:
-                await buffer.flush_all(self._real_cases, pipeline)
-        except Exception:  # noqa: BLE001
-            pass
+        # Round 19 (EVR, C05): save the event activity references still buffered.
+        await self._flush_event_attach_buffer()
         await self.cancel_mutation_tasks()
+        # An investigation cancelled just now put back the references its build held (its case lock
+        # release returns them to the buffer), after the flush above: save those too.
+        await self._flush_event_attach_buffer()
         await self.gateway.aclose()
         await self.cache.aclose()
         owned = getattr(self, "_owned_log_client", None)

@@ -266,7 +266,17 @@ async def attach_cluster(
     Round 19 (EVR, D16, C05, C16): members are bounded (``engine/case_members``), history
     keeps one attach entry per hour, and an event activity case whose reason band,
     routing record and origin did not change buffers its new members in the pipeline's
-    ``event_attach_buffer`` until a save is due."""
+    ``event_attach_buffer`` until a save is due. Only a copy re-read under the case lock
+    buffers: when the re-read finds no case (or there is no lock) the caller's copy may
+    predate a saved event, which it would judge new, so that attach saves at once.
+
+    A re-read that fails raises before anything is taken, buffered or saved (Round 19
+    EVR): saving the caller's copy instead would erase what was saved since it was read
+    (a timed flush's references and their ``member_count`` share, or a person's work).
+    The error goes to the caller's retry boundary, as a failed ``find_open_by_signature``
+    in the same critical section does: the poll tick is not committed (its cursor does
+    not advance, so the cluster comes again on the next tick), a pushed batch is
+    retried, and the deferred drain and event detection try again later (#4)."""
     case_lock = getattr(pipeline, "case_lock", None) if pipeline is not None else None
     buffer = getattr(pipeline, "event_attach_buffer", None) if pipeline is not None else None
     case_id = getattr(existing, "case_id", None)
@@ -278,19 +288,23 @@ async def attach_cluster(
     async with case_lock(case_id):
         try:
             fresh = await cases.get(case_id)
-        except Exception as exc:  # noqa: BLE001 - the attach must not fail on this read
-            logger.warning("Re-reading case %s before an attach failed: %s", case_id, exc)
-            fresh = None
+        except Exception as exc:
+            # Never save over the caller's copy here: it may be older than the stored case.
+            logger.warning(
+                "Re-reading case %s before an attach failed (%s); the attach is retried", case_id, exc,
+            )
+            raise
         if fresh is None or fresh is existing or type(fresh) is not type(existing):
+            # The caller's copy stands in (the store's own object when ``fresh is existing``).
             return await _attach_cluster_to(
                 cases, existing, cluster, awaiting_reason=awaiting_reason, routing=routing,
-                buffer=buffer, prefs=prefs,
+                buffer=buffer, prefs=prefs, current=fresh is existing,
             )
         # A case a person closed meanwhile keeps the events, not a candidate's label.
         still_open = str(getattr(fresh.status, "value", fresh.status)) in OPEN_CASE_STATUSES
         attached = await _attach_cluster_to(
             cases, fresh, cluster, awaiting_reason=awaiting_reason if still_open else None,
-            routing=routing if still_open else None, buffer=buffer, prefs=prefs,
+            routing=routing if still_open else None, buffer=buffer, prefs=prefs, current=True,
         )
         for name in type(fresh).model_fields:
             setattr(existing, name, getattr(fresh, name))
@@ -300,13 +314,23 @@ async def attach_cluster(
 async def _attach_cluster_to(
     cases: "CaseStore", existing, cluster: Cluster, *, awaiting_reason: str | None = None,
     routing: dict[str, Any] | None = None, buffer: Any = None, prefs: Preferences | None = None,
+    current: bool = False,
 ) -> bool:
+    """``current`` says ``existing`` was re-read under the case lock (Round 19 EVR). Only then may new
+    members wait in the buffer: the buffer keeps the newest 1,000 by key and counts the rest, and a count
+    cannot be checked against the stored case later, so what it counts must be new to the stored case,
+    not merely to a copy that may predate a saved event. Only then does the buffer's take settle the
+    witness chains of earlier failed saves; a caller's copy (no case lock, or a re-read that found no
+    case) may predate a save that landed, so it keeps them."""
     from ..models import CaseRouting
     from .case_members import (
+        PendingTake,
+        Witness,
         append_attach_history,
         apply_members,
         case_member_count,
         merge_members,
+        save_witness,
     )
     from .events_routing import (
         DEFERRED_PREFIX,
@@ -328,9 +352,10 @@ async def _attach_cluster_to(
     fresh = merge_members(existing, cluster)
     if fresh.added == 0 and not (reason_changed or routing_changed or origin_changed):
         return False  # nothing new
-    # The attach buffer (C05): an event activity case that only gained members waits for a due save.
+    # The attach buffer (C05): an event activity case that only gained members waits for a due save,
+    # when they were judged new against the stored case itself (``current``).
     if (
-        buffer is not None and case_id and was_activity and fresh.added > 0
+        buffer is not None and case_id and current and was_activity and fresh.added > 0
         and not (reason_changed or routing_changed or origin_changed)
     ):
         buffer.add(case_id, fresh.new_entries)
@@ -338,46 +363,61 @@ async def _attach_cluster_to(
         new_count = case_member_count(existing) + buffer.pending_count(case_id)
         if not buffer.due(existing, new_count=new_count, save_seconds=seconds):
             return True
-    pending, overflow, pending_floor = buffer.take(case_id) if (buffer is not None and case_id) else ([], 0, 0)
-    merge = merge_members(existing, cluster, extra=pending, extra_count=overflow,
-                          extra_floor_millis=pending_floor)
-    if reason_changed:
-        existing.awaiting_reason = awaiting_reason
-        if is_candidate_summary(existing.summary):
-            existing.summary = candidate_summary(awaiting_reason)
-    if routing is not None:
-        try:
-            existing.routing = CaseRouting.model_validate(routing)
-        except Exception as exc:  # noqa: BLE001 - a malformed record is never stored
-            logger.warning("routing record for case %s not stored: %s", case_id, exc)
-    if origin_changed:
-        if origin_inferred(existing, new_origin):
-            existing.history.append({"ts": iso_now(), "event": "origin_inferred", "origin_role": "event"})
-        existing.origin_role = new_origin
-    added = merge.added
-    if added > 0:
-        apply_members(existing, merge)
-        # An open pre-source-scoping case migrates in place on its first new event.
-        existing.cluster_signature = cluster.signature
-        existing.source_id = cluster.source_id or existing.source_id
-        existing.source_name = cluster.source_name or existing.source_name
-        existing.updated_at = iso_now()
-        existing.rule_ids = sorted(set(existing.rule_ids) | set(cluster.rule_values))
-        append_attach_history(existing.history, added, existing.updated_at)
-        # Carry a deterministic "why this fired" reason onto a case that lacks one
-        # (e.g. a manually-opened case an automated burst now attaches to), without
-        # overwriting a reason it already has.
-        if existing.trigger_reason is None and cluster.trigger_reason is not None:
-            existing.trigger_reason = cluster.trigger_reason
-    now_activity = is_event_activity(existing)
-    if now_activity and not in_event_activity_history(existing.history):
-        existing.history.append(event_activity_entry(existing.updated_at or iso_now(), "entered"))
-    elif (
-        was_activity and not now_activity and reason_changed
-        and str(awaiting_reason or "").startswith(DEFERRED_PREFIX)
-    ):
-        existing.history.append(event_activity_entry(iso_now(), "left", "signal"))
-    await cases.save(existing)
+    # What this save takes from the buffer leaves it only when the save succeeds: a save that fails or
+    # is cancelled puts it back, since those events can be behind the durable polling cursor already
+    # (#4). The rest of the cluster fails with the poll tick before its cursor advances (or with the
+    # push batch). ``witness`` is set once the save is sent, since a sent save may have landed.
+    taken = PendingTake([], 0, 0)
+    since: float | None = None
+    if buffer is not None and case_id:
+        since = buffer.pending_since(case_id)
+        taken = buffer.take(case_id, against=existing, current=current)
+    witness: Witness | None = None
+    try:
+        merge = merge_members(existing, cluster, extra=taken.entries, extra_count=taken.overflow,
+                              extra_floor_millis=taken.floor_millis)
+        if reason_changed:
+            existing.awaiting_reason = awaiting_reason
+            if is_candidate_summary(existing.summary):
+                existing.summary = candidate_summary(awaiting_reason)
+        if routing is not None:
+            try:
+                existing.routing = CaseRouting.model_validate(routing)
+            except Exception as exc:  # noqa: BLE001 - a malformed record is never stored
+                logger.warning("routing record for case %s not stored: %s", case_id, exc)
+        if origin_changed:
+            if origin_inferred(existing, new_origin):
+                existing.history.append({"ts": iso_now(), "event": "origin_inferred", "origin_role": "event"})
+            existing.origin_role = new_origin
+        added = merge.added
+        if added > 0:
+            apply_members(existing, merge)
+            # An open pre-source-scoping case migrates in place on its first new event.
+            existing.cluster_signature = cluster.signature
+            existing.source_id = cluster.source_id or existing.source_id
+            existing.source_name = cluster.source_name or existing.source_name
+            existing.updated_at = iso_now()
+            existing.rule_ids = sorted(set(existing.rule_ids) | set(cluster.rule_values))
+            append_attach_history(existing.history, added, existing.updated_at)
+            # Carry a deterministic "why this fired" reason onto a case that lacks one
+            # (e.g. a manually-opened case an automated burst now attaches to), without
+            # overwriting a reason it already has.
+            if existing.trigger_reason is None and cluster.trigger_reason is not None:
+                existing.trigger_reason = cluster.trigger_reason
+        now_activity = is_event_activity(existing)
+        if now_activity and not in_event_activity_history(existing.history):
+            existing.history.append(event_activity_entry(existing.updated_at or iso_now(), "entered"))
+        elif (
+            was_activity and not now_activity and reason_changed
+            and str(awaiting_reason or "").startswith(DEFERRED_PREFIX)
+        ):
+            existing.history.append(event_activity_entry(iso_now(), "left", "signal"))
+        witness = save_witness(merge)
+        await cases.save(existing)
+    except BaseException:
+        if buffer is not None and case_id:
+            buffer.restore(case_id, taken, since=since, witness=witness)
+        raise
     if buffer is not None and case_id:
         buffer.mark_saved(case_id)
     return added > 0

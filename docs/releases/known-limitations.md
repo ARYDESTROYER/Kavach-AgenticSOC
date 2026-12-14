@@ -554,13 +554,48 @@ A case keeps the references of its newest 1,000 member events and counts every e
 attached once (`member_count`). An event older than the newest one it dropped is not
 counted when it arrives late. An event whose time is unknown cannot be dated against that
 floor and may be counted again when a poll reads it again. A crash, or a failed save while
-the attach buffer is over its bound, loses references still waiting in the buffer (a crash
-all of them, a failed save that case's), so the count misses them. A push source's Event
+the attach buffer is over its bound or while the server stops, loses references still
+waiting in the buffer (a crash all of them, a failed save that case's), so the count misses
+them. A push source's Event
 activity cannot show events older than its 500-event ring, and **Suppress similar** on
 such a case reads only the events still in that ring; when none are left it says the
 events cannot be read back.
 
 **Required change:** none.
+
+### A rebuild whose second read fails saves the copy its run began with
+
+An investigation, a candidate's rebuild, a close by a rule declared benign and the failure
+path read the case again just before they save it. When that read fails, they save the copy
+read when the run began, which erases what was saved to the case since: a person's work, as
+in 0.2.0, and event references that an attach or a timed save of waiting Event activity
+stored meanwhile, so `member_count` misses them until a later poll or pushed batch reads
+those events again with a new event of the same cluster. That happens only while they are
+inside the correlation look-back (the widest correlation window plus two poll intervals);
+references already outside it are not recovered. An attach is different: when its read
+under the case lock fails, it saves nothing, and the poll tick fails before its cursor moves
+and comes again (a pushed batch is retried, or lost by a transport that cannot retry, as
+under **Push receipt is not durable**), just as when the case lookup itself fails; see **A
+retried tick can open a second case**. When the attach's read finds no case, the attach
+still saves the copy it was given. A save that adds only a count, because every waiting
+reference it carries is stored already, is recognised by the count it wrote; when it was
+made from an older copy whose count the stored case had already passed, a failure of that
+save is taken as stored, and `member_count` can miss that count.
+
+**Required change:** a rebuild whose second read fails should go back to its retry boundary
+instead of saving the older copy.
+
+### A retried tick can open a second case
+
+When a poll tick or a pushed batch stops part way (a case lookup that fails, an Event
+activity attach whose read under the case lock fails, a save that fails), its cursor does
+not move and its clusters are handled again on the retry, so no event is skipped. A cluster
+for which the failed tick opened a case that its investigation then closed is not found
+open on the retry, so it gets a second case, and a second paid investigation when it is
+forwarded again.
+
+**Required change:** a retried tick should recognise the events of a case that the failed
+tick opened and closed.
 
 ### Why is this waiting? cannot walk a push source's events
 
