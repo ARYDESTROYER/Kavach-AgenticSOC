@@ -14713,3 +14713,69 @@
 - Tests: backend full suite 15,538 passed, 31 skipped, 0 failed (proxy and AWS variables unset). Ruff fatal clean over the CI scope. webui test:strict 11,113 passed, 21 skipped / 905 files with no stderr (no `dist/`, as CI runs). eslint 0 errors and 0 warnings. npm run gates passed (37 tokens, contrast on 270 axes, CVD ramps, 365 login composites). check:types without drift. The full build is clean; the stamped build:app has 3,750 modules and an entry chunk of 316,622 B (316,576 B unstamped) against 318,986 B, and first paint passes 33 of 33 with REQUIRE_DIST_BUILD=1. docs:check, check_docs (91 pages), build_app_knowledge --check (1,310 chunks), build_release_notes --check (newest update 0.2.1.2026-12-r19), check_version and check_ci_contract (3 workflows, 3 Dockerfiles) pass. After the records and baseline edits, the records, docs, Round 19 and AGENTS-reading tests passed (1,105, 650 and 486).
 - Status: done; pushed, with the pull request into `Testing` opened after this push. Merging waits for the user.
 - Next: the maintainer should retake the first-run source figures (install-04a to install-04c, INSTALL figures 6 to 9, first-run.md) from a fresh install, and the screenshots that still show 0.2.0; run probe_source_test.py on a real 8.19 cluster and on OpenSearch; then M5 canonical bootstrap and the 0.2.1 release steps. Optional ROADMAP follow-ups: a compact case list read, and steady first loads for Chat and Runbooks.
+
+### 2026-12-14 02:30Z, PR 158 review fixer, attach buffer keeps references through a failed or cancelled save
+- Context: an automated review of PR 158 (P1) said a timed flush whose case save failed lost its pending Event activity references, though those events can be behind the durable polling cursor (#4).
+- Did: verified the finding and reproduced it. In engine/case_members.py, flush_case now reads first, then takes, and restores on a failed save (returns False) or a cancelled one (re-raises). restore() puts kept entries back unfiltered, ahead of later ones and within the bound. A save that may have landed keeps its overflow count beside a witness key, so take(against=...) never counts it twice. In engine/ingest.py, _attach_cluster_to restores its take on failure. In agents/pipeline.py, _members_for holds its take until the build saves (settle), and releasing the case write hold puts back an unsaved take, so the failure path's case keeps the buffered references. flush_over_limit drops a failing case and keeps its bound.
+- Tests: tests/test_attach_buffer.py gains 11 cases, 9 of which fail on the previous code. Related modules: 885 passed, 2 skipped. Full backend suite: 15,549 passed, 31 skipped, 0 failed. Ruff fatal clean. decide(), risk.py and signatures.py unchanged.
+- Status: done, committed on r19/cx-members (c2e3512a), not pushed.
+- Next: merge into claude/round19. The known limitation for the 1,000-reference bound already describes the fixed behaviour.
+
+### 2026-12-14 02:40Z, fix agent, Trial view exact-test search off the critical path
+- Context: The PR 158 bot finding (P2) said GET /api/runbooks/{id}/trial ran linear exact McNemar searches on the event loop. I verified it was real: with 2,000 classified disagreements on one side, about 38 s per view.
+- Did:
+  - runbook_trial_stats._smallest is now a binary search over the same window, at most 11 exact tests, with the proof that p never rises in its docstring.
+  - stats.mcnemar_exact builds the binomial terms one from the last with exact integers. It gives the same integer tail and a bit-identical float, and replay scoring shares it.
+  - build_telemetry runs the pure stats.telemetry fold in asyncio.to_thread.
+  - Added one CHANGELOG sentence under Trial review fixes.
+  - New test file: backend/tests/test_round19_trial_search.py.
+- Tests: new file 53 passed. The 26 modules touching the changed code: 688 passed. Records and docs tests: 458 passed. Ruff fatal clean. Measured view build: 7.8 s and 38 s before, 75 to 80 ms after. Telemetry's longest loop stall: 140 to 230 ms before, 32 to 41 ms after.
+- Status: done. Committed on r19/cx-trialstats, not pushed.
+- Next: The orchestrator merges r19/cx-trialstats into claude/round19 and replies on the bot thread. decide(), risk.py and signatures.py are untouched.
+
+### 2026-12-14 02:55Z, fix agent, Trial view figures and progress off the event loop
+- Context: The verifier of the PR 158 trial-search fix (P2) had one minor problem: build_view still ran figures and progress on the loop. It also had three nits: the reference scans used the new exact test, the test time was about 10 s, and the interpreter lock comment could be more precise.
+- Did:
+  - build_view runs stats.figures and a new pure _progress helper (disagreements and progress_of) through asyncio.to_thread. The reading is still stored on the loop between the two hops.
+  - Both thread-hop comments now explain the interpreter lock.
+  - The CHANGELOG Trial review fixes sentence now names the view and the telemetry.
+  - In test_round19_trial_search.py:
+    - The grid reference scans use the old sum, cached.
+    - A new test checks each spot answer with the old sum.
+    - The spot lists are trimmed.
+    - An off-loop test covers both routes.
+- Tests:
+  - New file: 57 passed. The view off-loop test fails on the previous route code.
+  - 32 related modules: 878 passed. CHANGELOG readers: 259 passed.
+  - Ruff fatal clean. check_docs passed with 91 pages, the knowledge corpus is current, and check_version is consistent.
+  - The longest GET /trial loop stall at 2,000 records fell from 81 to 134 ms to 39 to 58 ms. The remainder is the store's record decoding.
+- Status: done. Committed on r19/cx-trialstats as ec283e01, on top of ea183a79. Not pushed.
+- Next: The orchestrator merges r19/cx-trialstats into claude/round19 and replies on the bot thread. decide(), risk.py and signatures.py are untouched.
+
+### 2026-12-14 03:40Z, PR 158 review fixer (second pass), attach buffer counts put-back entries once
+- Context: the verifier found that the first fix (c2e3512a) added a double count. After a save that landed and then raised, the put-back entries were already stored, but a later add() that evicted them from the newest 1,000 counted them as certain overflow. The result was member_count 3,800 instead of 3,500 through attach_cluster, and the attach history was over-counted too.
+- Did: in engine/case_members.py, restore() marks each put-back entry with its save's witness key. One eviction helper sends a marked entry to that witness's count, which take() hands out only when the stored case lacks the witness. take(against=...) leaves out entries a merge into that case would not count, the same test merge_members applies, which also closes the no-witness overflow path. restore() drops later entries at or below the take's floor. Docstrings say what holds. The Help Center, CHANGELOG and known limitation already match, so docs are unchanged.
+- Tests: tests/test_attach_buffer.py gains four regression cases and a 40-seed fuzz of interleaved failed saves; 44 of its 66 cases fail on c2e3512a, all pass now. Related modules: 1,571 passed, 2 skipped. Full backend suite: 15,593 passed, 31 skipped, 0 failed. Ruff fatal clean. decide(), risk.py and signatures.py unchanged.
+- Status: done, committed on r19/cx-members (4c84a14d on top of c2e3512a), not pushed.
+- Next: merge r19/cx-members into claude/round19.
+
+### 2026-12-14 04:30Z, PR 158 review fixer (third pass), attach buffer witness chains and current copies only
+- Context: the verifier found a residual double count. A take resolved against a copy that may be out of date (a failed re-read leaves the caller's or the run's earlier copy) handed out a count that a landed save had stored, then filed it under the new witness only, giving 11,604 against 11,302. It also raised two correct nits: a lost take at shutdown, and a take that raised.
+- Did: in engine/case_members.py, counts and put-back entries carry a witness chain. take(current=True) settles a chain against a copy read under the case lock; other takes hand it out for restore to extend. take reads before it removes entries. A new fuzz then showed a wider root cause: an attach on an earlier copy buffered events the stored case held, and the bound turned them into a count that could not be checked again (12,000 against 11,500, no failed save). So engine/ingest.py now buffers only an attach whose copy was re-read under the case lock. State shutdown flushes again after the tenant writers are cancelled. The known limitation now names a failed save while the server stops, and the knowledge corpus was regenerated.
+- Tests: tests/test_attach_buffer.py has 99 cases (10 fail on 4c84a14d), including a 24-seed fuzz with earlier copies standing in, plus 600 extra stress seeds. The verifier's probes and fuzz pass. Related modules: 1,644 passed, 2 skipped. Full backend suite: 15,626 passed, 31 skipped, 0 failed. Ruff fatal clean; check_docs and the knowledge check pass. decide(), risk.py and signatures.py unchanged.
+- Status: done, committed on r19/cx-members (34996dcf on top of 4c84a14d and c2e3512a), not pushed.
+- Next: merge r19/cx-members into claude/round19. Consider listing the earlier-copy overwrite hazard of a failed re-read in known-limitations.md.
+
+### 2026-12-14 05:11Z, sub agent (PR 158 attach buffer), count witness and a failed attach re-read
+- Context: closed the last verifier's two minor points on branch r19/cx-members, which fixes the PR 158 attach buffer finding.
+- Did: save_witness now returns the member count a save writes when the save stores no new key, so a count-only save that landed and then raised is never counted again; the Witness type is str or int, and _witness_test checks keys and counts (engine/case_members.py). An Event activity attach whose re-read under the case lock fails now raises to the retry boundary before it takes, buffers or saves, instead of saving the caller's copy over a timed flush another pass saved (engine/ingest.py). The poll cursor stays where it was, a pushed batch is retried, and this matches Round 16 B10. Added a known limitation describing what remains (pipeline rebuilds whose second read fails, an attach whose re-read finds no case, the count-only under count) and regenerated the knowledge corpus.
+- Tests: two new tests that fail on the previous code and pass now; test_attach_buffer 102 passed; 54 related modules 1097 passed, 1 skipped; 47 Round 19, Demo and events modules 1998 passed; re-run after the final docstring edits 170 passed, 1 skipped; ruff fatal clean; knowledge check current (1311 chunks); check_docs passed (91 pages); decide(), risk and signatures untouched.
+- Status: done, committed as 8eec792d, not pushed.
+- Next: decide whether pipeline rebuilds should also go to their retry boundary when the second read fails, instead of saving the run's start copy.
+
+### 2026-12-14 06:05Z, sub agent (PR 158 attach buffer), verifier leftovers on the known limitation
+- Context: closed the last verifier's minor point and two nits on branch r19/cx-members, which fixes the PR 158 attach buffer finding.
+- Did: confirmed with a temporary probe that a retried tick opens a second case (and pays a second investigation) for a cluster whose case the failed tick opened and its investigation closed. This predates the branch and the failed case lookup reaches it too. Documented it in the known limitation "A rebuild whose second read fails saves the copy its run began with", with a required change. Said there that erased references come back only while they are inside the correlation look-back. Noted in the count-only witness test that its buffer state is built by hand. Regenerated the knowledge corpus. No application code changed.
+- Tests: test_attach_buffer with the docs and knowledge modules 417 passed; 12 member and ingest modules 315 passed, 1 skipped; ruff fatal clean; knowledge corpus current (1312 chunks); check_docs passed (91 pages); decide(), risk and signatures untouched.
+- Status: done, committed as 92020191, not pushed.
+- Next: decide whether a retried tick should recognise the events of a case it opened and closed before it failed, and whether pipeline rebuilds should go to their retry boundary when the second read fails.

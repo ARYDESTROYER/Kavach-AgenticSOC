@@ -852,7 +852,12 @@ History is reconstructed from `git log`.
   stop time. In Demo Mode the share follows the Demo budget and the bulk job reads the Demo
   stack. **Suppress similar** samples the case's own source (a push source's live-tail ring
   included) and answers `422 events_not_readable` when nothing can be read back.
-  `routing.forwarded` is written only for feeds declared as Events.
+  `routing.forwarded` is written only for feeds declared as Events. A save of an Event
+  activity case's waiting event references that fails or is cancelled puts them back for
+  the next save, instead of losing events the poll cursor had already passed, and a save
+  that may have landed before it failed is counted once; an attach whose read of the case
+  fails stops the poll tick before its cursor moves, so the tick comes again, and a server
+  that stops saves the references once more after cancelling running investigations.
 
 - **Logs review fixes** (Round 19, EVT; problems in this round's new code, found in review
   before release). Each explorer lane carries its page's own id, so a
