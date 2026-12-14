@@ -9,6 +9,7 @@ disconnect or process restart never turns the browser into the source of truth.
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import logging
 import math
@@ -54,6 +55,36 @@ _HANDLER_FIRST_CHECKPOINT_KINDS = frozenset({JobKind.AUDIT_EXPORT})
 _REINVESTIGATE_FAILED = (
     "The automated investigation failed; the case was routed to a person for review."
 )
+
+
+#: Round 19 (EVR, C14): the item failure of a bulk reinvestigation of Event activity while the
+#: events share is reached (a fixed sentence, never an exception text).
+_EVENT_ACTIVITY_SHARE_REACHED = (
+    "The day's AI spend reached the share of the budget for event clusters, so this one was not "
+    "investigated."
+)
+
+
+async def _refuse_event_activity_over_share(state: Any, case: Any) -> None:
+    """Fail a bulk reinvestigation item when the case is Event activity and the events share is
+    reached (before its audit row and rebuild). Fail open: no routing context, no refusal. The active
+    stack's pipeline and settings are read (Demo: the Demo routing context over the Demo settings, so
+    the tenant's real spend never refuses a Demo case)."""
+    from .events_routing import is_event_activity
+
+    if not is_event_activity(case):
+        return
+    pipeline = getattr(state, "pipeline", None) or getattr(state, "real_pipeline", None)
+    ctx = getattr(pipeline, "routing_signals", None)
+    if ctx is None:
+        return
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
+    try:
+        share = await ctx.share_tracker(prefs).state()
+    except Exception:  # noqa: BLE001 - fail open
+        return
+    if share.reached:
+        raise RuntimeError(_EVENT_ACTIVITY_SHARE_REACHED)
 
 
 class JobCancelled(RuntimeError):
@@ -735,6 +766,9 @@ class JobRunner:
                 job.params.get("model"),
                 ("router", "investigator", "formatter"),
             )
+            # Round 19 (EVR, C14): a bulk run over Event activity respects the events share, so
+            # clearing a big scope in one click cannot spend the alerts' part of the budget.
+            await _refuse_event_activity_over_share(self.state, case)
             await self.state.control_audit.record(
                 action_type=ActionType.DECISION,
                 surface=case.source_surface.value,
@@ -1762,8 +1796,10 @@ class JobRunner:
                 raise
         elif scope == ResetScope.SOURCES:
             # Source reset keeps environment-provided entries but drops live additions.
+            # A deep copy, so a key set later under an environment-provided id never
+            # writes into the boot snapshot the next reset restores (SEC-3).
             boot = self.state._boot_runtime_secrets.get("connector_secrets", {})
-            self.state.secrets.connector_secrets = dict(boot)
+            self.state.secrets.connector_secrets = copy.deepcopy(boot)
         try:
             result = await reset_service(
                 self.state,

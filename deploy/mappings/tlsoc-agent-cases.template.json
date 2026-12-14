@@ -46,6 +46,9 @@
         "member_event_ids": {
           "type": "keyword"
         },
+        "member_count": {
+          "type": "long"
+        },
         "risk_score": {
           "type": "float"
         },

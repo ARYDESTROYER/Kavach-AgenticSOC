@@ -10,7 +10,7 @@
  * off nothing can be attributed to a person and the page says that instead.
  *
  * Layout, in the Console's grammar: the header (title, help tip naming the time zone,
- * the range control, refresh, freshness), one KPI strip (people active, cases closed by
+ * the shared range picker in its days mode (Round 19 UIX 5.6), refresh, freshness), one KPI strip (people active, cases closed by
  * people, acknowledged, reviews completed, median time to acknowledge), the work per day
  * stacked by kind, and the people table (sortable, ordered by name; never a ranking or a
  * score, SPEC D3.5) with a CSV download. A row opens the person sheet.
@@ -24,7 +24,8 @@
 import * as React from 'react';
 import { Download } from 'lucide-react';
 
-import { fmtNumber, humanizeAge } from '@/lib/format';
+import { fmtNumber } from '@/lib/format';
+import { formatRelative, zoneName } from '@/lib/time';
 import { EXPORT_MIME, UTF8_BOM, downloadText, exportFileName } from '@/lib/download';
 import { getTeamActivity, teamErrorCode, teamErrorMessage } from '@/lib/api-team';
 import type { PersonActivity, TeamActivity as TeamActivityData, TeamKind } from '@/lib/types-team';
@@ -32,10 +33,12 @@ import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Callout, LoadingState, Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
+import { useViewerZone } from '@/soc/appearance';
 import { useOptionalAuth } from '@/soc/auth';
 import { Unauthorized } from '@/soc/components/Can';
 import { ChartCard } from '@/soc/components/ChartCard';
 import { DataTable, TruncatedText, type DataTableColumn, type SortState } from '@/soc/components/DataTable';
+import { DemoNotice } from '@/soc/components/DemoNotice';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
@@ -43,8 +46,10 @@ import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { RefreshButton } from '@/soc/components/RefreshButton';
+import { TimeRangePicker } from '@/soc/components/TimeRangePicker';
+import { TimeText } from '@/soc/components/TimeText';
 import { useReturnFocus } from '@/soc/hooks/useReturnFocus';
-import { settingsSectionHash } from '@/soc/router';
+import { settingsSectionHash, useNavigateOptional } from '@/soc/router';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 
 import { PageAccess, usePermission } from './PageAccess';
@@ -52,11 +57,13 @@ import { UpdatedStamp } from './analytics-shared';
 import { PersonSheet } from './team/PersonSheet';
 import { explainPeopleActive, explainTeamMedian, type TeamTotalsWithTimes } from './team/team-explain';
 import { TeamDailyChart } from './team/TeamDailyChart';
-import { TeamRangeControl } from './team/TeamRangeControl';
 import {
   CHART_WORDS,
   DEFAULT_TEAM_RANGE,
   OTHER_KINDS_TEXT,
+  TEAM_CALENDAR_RANGES,
+  TEAM_CLAMP_WARNING,
+  TEAM_QUICK_RANGES,
   PERSON_KIND_WORDS,
   fmtSeconds,
   otherCount,
@@ -67,6 +74,9 @@ import {
   rangeLabel,
   rangeWindow,
   reviewsText,
+  teamPickerValue,
+  teamRangeFromPicker,
+  teamRangeFromToken,
   windowHasWork,
   type TeamRange,
 } from './team/team-format';
@@ -191,7 +201,7 @@ function peopleColumns(): DataTableColumn<PersonActivity>[] {
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
               {personRole(p) ? <TruncatedText>{personRole(p)}</TruncatedText> : null}
               {PERSON_KIND_WORDS[p.kind] ? (
-                <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs font-normal">
+                <Badge variant="outline" size="sm" className="shrink-0 font-normal">
                   {PERSON_KIND_WORDS[p.kind]}
                 </Badge>
               ) : null}
@@ -226,10 +236,10 @@ function peopleColumns(): DataTableColumn<PersonActivity>[] {
       kind: 'time',
       width: 120,
       sortable: true,
-      text: (p) => (p.last_active ? humanizeAge(p.last_active) : NOT_IN_WINDOW),
+      text: (p) => (p.last_active ? formatRelative(p.last_active) : NOT_IN_WINDOW),
       cell: (p) =>
         p.last_active ? (
-          <span title={new Date(p.last_active).toLocaleString()}>{humanizeAge(p.last_active)}</span>
+          <TimeText kind="relative" value={p.last_active} detail />
         ) : (
           <span className="text-muted-foreground">{NOT_IN_WINDOW}</span>
         ),
@@ -311,10 +321,27 @@ function ackContext(data: TeamActivityData): string {
   return `over ${fmtNumber(team.ack_samples)} ${team.ack_samples === 1 ? 'case' : 'cases'}`;
 }
 
-function TeamView() {
+function TeamView({ routeRange }: { routeRange?: string }) {
   const auth = useOptionalAuth();
   const can = usePermission();
-  const [range, setRange] = React.useState<TeamRange>(DEFAULT_TEAM_RANGE);
+  const zone = useViewerZone();
+  const navigate = useNavigateOptional();
+  // The range lives in the hash (`#/team?range=now-7d`, Round 19 UIX 6), so a reload, a
+  // link or Back keeps it; a token the page cannot read opens Today.
+  const [range, setRange] = React.useState<TeamRange>(() => teamRangeFromToken(routeRange).range);
+  // The pick was over 92 days and the page keeps its last 92 (UIX 5.6).
+  const [clamped, setClamped] = React.useState(() => teamRangeFromToken(routeRange).clamped);
+  const [seenRoute, setSeenRoute] = React.useState(routeRange);
+  if (routeRange !== seenRoute) {
+    // Another link, Back or Forward: the hash's range wins. The echo of the page's own
+    // pick names the range already shown, and keeps its "last 92 days" note.
+    setSeenRoute(routeRange);
+    const pick = teamRangeFromToken(routeRange);
+    if (rangeWindow(pick.range) !== rangeWindow(range)) {
+      setRange(pick.range);
+      setClamped(pick.clamped);
+    }
+  }
   const [nonce, setNonce] = React.useState(0);
   const windowToken = rangeWindow(range);
   const loaded = useTeamActivityData(windowToken, nonce);
@@ -333,6 +360,24 @@ function TeamView() {
   const people = React.useMemo(() => sortPeople(data?.people ?? [], sort), [data, sort]);
   const openPerson = openKey === null ? null : (data?.people.find((p) => p.key === openKey) ?? null);
   const timezone = data?.timezone ?? null;
+  // The zone the last answer counted its days in, kept while the next window loads so the
+  // trigger keeps naming it.
+  const zoneRef = React.useRef<string | null>(null);
+  if (timezone) zoneRef.current = timezone;
+  const countedIn = timezone ?? zoneRef.current;
+  const pickerValue = React.useMemo(() => teamPickerValue(range, zone, countedIn), [range, zone, countedIn]);
+  const onPick = React.useCallback(
+    (value: Parameters<typeof teamRangeFromPicker>[0]) => {
+      const pick = teamRangeFromPicker(value, zone);
+      const token = rangeWindow(pick.range);
+      // The hash keeps the range (Today, the default, leaves it bare); a range change
+      // replaces the history entry, so Back leaves the page.
+      setRange(pick.range);
+      setClamped(pick.clamped);
+      navigate('team', token === rangeWindow(DEFAULT_TEAM_RANGE) ? undefined : { range: token });
+    },
+    [zone, navigate],
+  );
   const rbacOff = Boolean(auth?.authEnabled && !auth.rbacEnabled);
 
   const download = () => {
@@ -350,7 +395,14 @@ function TeamView() {
       help={pageHelp(timezone)}
       controls={
         <>
-          <TeamRangeControl value={range} onChange={setRange} timezone={timezone} />
+          <TimeRangePicker
+            chrome="command"
+            presets={TEAM_QUICK_RANGES}
+            calendar={TEAM_CALENDAR_RANGES}
+            custom="days"
+            value={pickerValue}
+            onChange={onPick}
+          />
           <RefreshButton
             display="icon"
             label="Refresh team activity"
@@ -405,11 +457,7 @@ function TeamView() {
             {partialLine(data)}
           </Callout>
         ) : null}
-        {data.demo ? (
-          <p className="text-sm text-muted-foreground" data-testid="team-demo-note">
-            Demo Mode: showing Demo work.
-          </p>
-        ) : null}
+        {data.demo ? <DemoNotice data-testid="team-demo-note">Showing Demo work.</DemoNotice> : null}
         <KpiStrip label="Team summary" data-testid="team-kpis">
           <KpiTile
             label="People active"
@@ -493,6 +541,16 @@ function TeamView() {
   return (
     <PageContainer variant="wide">
       {header}
+      {countedIn && countedIn !== zoneName(zone) ? (
+        <p className="text-sm text-muted-foreground" data-testid="team-zone-line">
+          Days are counted in {countedIn}, the SLA time zone.
+        </p>
+      ) : null}
+      {clamped ? (
+        <Callout intent="warning" data-testid="team-clamped">
+          {TEAM_CLAMP_WARNING}
+        </Callout>
+      ) : null}
       {rbacOff ? (
         <Callout
           intent="warning"
@@ -507,10 +565,10 @@ function TeamView() {
   );
 }
 
-export default function TeamActivityPage() {
+export default function TeamActivityPage({ range }: { range?: string } = {}) {
   return (
     <PageAccess resource="team" action="view" title={PAGE_TITLE} message="You do not have access to Team activity.">
-      <TeamView />
+      <TeamView routeRange={range} />
     </PageAccess>
   );
 }

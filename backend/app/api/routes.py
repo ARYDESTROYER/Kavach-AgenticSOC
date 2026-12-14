@@ -711,6 +711,50 @@ async def _repair_audit_store_keys(
                      "(%d dropped since start): %s", names, total, exc)
 
 
+_DEPLOYMENT_KEY_FIELDS = ("es_api_key", "es_mgmt_api_key")
+
+
+def _refuse_keys_left_at_old_deployment_address(state: AppState, updates: dict[str, Any]) -> None:
+    """SEC-5 (D38, #1): moving the deployment's Elasticsearch address to another
+    endpoint never takes the keys entered for the old one along. The request names the
+    read and management keys for the new address, or clears them, in the same request,
+    and no source may hold its own key for the deployment's address (a source with no
+    URL of its own and its own key), since that key would follow the move. Otherwise
+    ``422 deployment_key_required`` and nothing changes."""
+    if "es_url" not in updates:
+        return
+    from ..es.source_connection import KEY_FIELD, endpoint_of
+
+    old_url = str(getattr(state.secrets, "es_url", "") or "").strip()
+    new_url = str(updates.get("es_url") or "").strip()
+    old_end, new_end = endpoint_of(old_url), endpoint_of(new_url)
+    same = (old_end == new_end) if (old_end is not None and new_end is not None) else (
+        old_url.lower() == new_url.lower())
+    if same:
+        return
+    missing = [name for name in _DEPLOYMENT_KEY_FIELDS
+               if getattr(state.secrets, name, None) and name not in updates]
+    riding = sorted(
+        src.id for src in state.prefs.sources
+        if not str((src.config or {}).get("es_url") or "").strip()
+        and (state.secrets.source_secrets(src.id).get(KEY_FIELD) or (src.config or {}).get(KEY_FIELD))
+    )
+    if not missing and not riding:
+        return
+    parts = []
+    if missing:
+        parts.append("Enter the Elasticsearch keys for this address, or clear them, in the same request.")
+    if riding:
+        named = ", ".join(f"'{sid}'" for sid in riding[:5]) + (" and others" if len(riding) > 5 else "")
+        parts.append(f"Sources {named} use this deployment's address with a key of their own: "
+                     "give them their own address or clear their key first.")
+    raise HTTPException(status_code=422, detail={
+        "code": "deployment_key_required",
+        "message": " ".join(parts) + " A key is never sent to a new address.",
+        "keys": missing, "sources": riding,
+    })
+
+
 @router.post("/setup/secrets")
 async def setup_secrets(
     body: SecretsUpdate,
@@ -727,6 +771,7 @@ async def setup_secrets(
     updates = body.model_dump(exclude_unset=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No secret values provided")
+    _refuse_keys_left_at_old_deployment_address(state, updates)
     # Round 14 (SPEC §3.6): audited before it applies, recording the key NAMES only.
     def _row(names: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -834,6 +879,13 @@ class SourceUpsert(BaseModel):
     # divides without raising, would read every severity from that source as
     # Informational, and would re-serialize as the non-standard token ``Infinity``.
     severity_scale_max: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    # Round 19 (SRC SPEC 4.6): the one atomic save. ``secrets`` are write-only (never
+    # echoed, never stored in the config document): their names are recorded with the
+    # source and their values go to the in-memory tier only after the audited write;
+    # ``None`` or "" clears one. ``expected_updated_at`` is the ``updated_at`` the editor
+    # loaded; a source someone else saved since answers ``409 source_changed``.
+    secrets: dict[str, str | None] | None = None
+    expected_updated_at: str | None = None
 
     @field_validator("severity_scale_max", mode="before")
     @classmethod
@@ -879,9 +931,10 @@ async def get_connector(source_type: str, state: AppState = Depends(get_state)) 
     return manifest.model_dump(mode="json")
 
 
-@router.post("/connectors/test")
+@router.post("/connectors/test", deprecated=True)
 async def test_connector(
     body: ConnectorTestRequest,
+    request: Request,
     state: AppState = Depends(get_state),
     _=Depends(require_permission("sources", "manage")),
 ) -> dict[str, Any]:
@@ -890,9 +943,45 @@ async def test_connector(
     Draft config/secrets are request-scoped and never written to Preferences or the
     secret tier. With an empty body, preserve the legacy primary-source test.
     """
+    from .routes_source_test import write_tested_row
+
+    # Round 19 (SRC SPEC 6, C3): while Demo mode is on, a real source is never read (its
+    # row would land only in the throwaway Demo audit); the new route refuses the same way.
+    if state.demo_active:
+        raise HTTPException(status_code=409, detail={
+            "code": "source_demo_active", "message": "Turn Demo mode off to test a real source."})
+
+    async def _answer(result: Any, *, source_id: str | None, target_id: str, name: str, source_type: str,
+                      endpoint: str | None, draft: bool, cfg_hash: str) -> dict[str, Any]:
+        # Round 19 (SRC SPEC 4.1, S15): one ``source.tested`` row (group ``legacy``)
+        # before the answer, the empty-body branch included.
+        ok = bool(getattr(result, "ok", result.get("ok") if isinstance(result, dict) else False))
+        statuses = {"legacy": "pass" if ok else "fail"}
+        counts = {"pass": 1 if ok else 0, "warn": 0, "fail": 0 if ok else 1}
+        await write_tested_row(
+            state, request, group="legacy", check=None, source_id=source_id, target_id=target_id, name=name,
+            source_type=source_type, endpoint=endpoint, draft=draft, demo=False, config_hash=cfg_hash,
+            patterns=[], options={}, statuses=statuses, counts=counts, outcome="success",
+            run_id=secrets_mod.token_hex(16), receiver=False)
+        return result.model_dump(mode="json") if hasattr(result, "model_dump") else result
+
+    import secrets as secrets_mod
+
+    from ..engine.source_test import config_hash as _config_hash
+    from ..es.source_connection import resolve_source_connection
+
     if not body.source_id and not body.source_type and not body.config and not body.secrets:
         result = await state.log_source.test_connection(state.prefs)
-        return result.model_dump(mode="json")
+        primary = state.prefs.primary_source()
+        conn = resolve_source_connection(
+            deployment=state.secrets, saved=primary,
+            saved_secrets=(state.secrets.source_secrets(primary.id) if primary is not None else {}))
+        return await _answer(result, source_id=getattr(primary, "id", None),
+                             target_id=getattr(primary, "id", None) or "primary",
+                             name=getattr(primary, "display_name", "") or "Primary source",
+                             source_type=(primary.source_type.value if primary is not None else "elasticsearch"),
+                             endpoint=conn.endpoint, draft=False,
+                             cfg_hash=_config_hash(dict(getattr(primary, "config", {}) or {})))
 
     saved = state.prefs.source_by_id(body.source_id) if body.source_id else None
     source_type_raw = body.source_type or (saved.source_type.value if saved else None)
@@ -918,21 +1007,49 @@ async def test_connector(
             "detail": {"supported": False},
         }
 
-    effective_config: dict[str, Any] = {
-        **((saved.config or {}) if saved else {}),
-        **body.config,
-        **(state.secrets.source_secrets(saved.id) if saved else {}),
-        **{k: v for k, v in body.secrets.items() if v not in (None, "")},
-    }
-    draft = SourceInstance(
-        id=(body.source_id or f"test-{source_type.value}"),
-        source_type=source_type,
-        display_name=(saved.display_name if saved else "Connection test"),
-        enabled=True,
-        ingest_mode=IngestMode.PULL,
-        config=effective_config,
-    )
-    es_client, owned = state.es_client_for_source(draft)
+    # Round 19 (SRC SPEC 4.1): the one resolver decides the address and the key. A
+    # saved key merges only when the draft's endpoint is the saved one; a blank URL on
+    # a draft fails without a network call; a client that cannot be built fails (no
+    # fallback to the shared cluster).
+    conn = resolve_source_connection(
+        deployment=state.secrets, config=body.config, draft_secrets=body.secrets, saved=saved,
+        saved_secrets=(state.secrets.source_secrets(saved.id) if saved else {}),
+        source_type=source_type.value)
+    non_secret = {k: v for k, v in {**((saved.config or {}) if saved else {}), **body.config}.items()
+                  if k != "es_api_key"}
+    pattern = str(non_secret.get("data_view_pattern") or "")
+    target_id = body.source_id or f"draft-{source_type.value}"
+    name = (saved.display_name if saved else "") or "Connection test"
+    cfg_hash = _config_hash({**non_secret, "source_type": source_type.value})
+    if conn.problem is not None:
+        from ..connectors.base import ConnectionTest
+
+        kind, sentence = conn.problem
+        return await _answer(ConnectionTest(ok=False, message=sentence, detail={"data_view": pattern, "error_kind": kind}),
+                             source_id=getattr(saved, "id", None), target_id=target_id, name=name,
+                             source_type=source_type.value, endpoint=conn.endpoint, draft=True, cfg_hash=cfg_hash)
+    # The client is built from the connection resolved above, never resolved again: a
+    # second pass over a draft that kept the saved source's id would read the saved key
+    # from the secret tier and bind it to the draft's address (SEC-2, S17, #1).
+    connector_id = body.source_id or f"test-{source_type.value}"
+    if conn.kind == "own":
+        from ..engine import source_test as source_test_engine
+
+        try:
+            es_client = source_test_engine.CLIENT_FACTORY(state.secrets.model_copy(update=conn.overrides))
+        except Exception as exc:  # noqa: BLE001
+            from ..audit.changes import redact_text
+            from ..connectors.base import ConnectionTest
+
+            reason, _removed = redact_text(str(exc))
+            return await _answer(
+                ConnectionTest(ok=False, message=f"The connection settings cannot be used: {reason[:200]}.",
+                               detail={"data_view": pattern, "error_kind": "settings_unusable"}),
+                source_id=getattr(saved, "id", None), target_id=target_id, name=name,
+                source_type=source_type.value, endpoint=conn.endpoint, draft=True, cfg_hash=cfg_hash)
+        owned = True
+    else:
+        es_client, owned = state.es, False
     try:
         from ..connectors.elastic import ElasticConnector
         from ..connectors.opensearch import OpenSearchConnector
@@ -949,13 +1066,15 @@ async def test_connector(
                 detail=f"Draft connection testing is not implemented for {source_type.value}",
             )
         connector = connector_cls(
-            es_client, config=effective_config, connector_id=draft.id
+            es_client, config=non_secret, connector_id=connector_id
         )
         result = await connector.test_connection(state.prefs)
-        return result.model_dump(mode="json")
     finally:
         if owned:
             await es_client.close()
+    return await _answer(result, source_id=getattr(saved, "id", None), target_id=target_id, name=name,
+                         source_type=source_type.value, endpoint=conn.endpoint, draft=saved is None or bool(body.config),
+                         cfg_hash=cfg_hash)
 
 
 @router.get("/sources")
@@ -973,8 +1092,11 @@ async def list_sources(
     # health view, the demo overlays, and `GET /api/logs` cannot disagree about which
     # sources are browsable. Never trust a client-side re-derivation.
     reg = get_registry()
+    from .routes_source_test import withhold_config_secrets
+
+    # SEC-6: a field the connector marks secret is never shown from a source's config.
     rows = [
-        {**s.model_dump(mode="json"), "can_browse": _source_can_browse(reg, s)}
+        withhold_config_secrets({**s.model_dump(mode="json"), "can_browse": _source_can_browse(reg, s)})
         for s in state.prefs.sources
     ]
     return {"sources": rows}
@@ -1052,6 +1174,37 @@ async def upsert_source(
     else:
         mode = manifest.ingest_modes[0] if manifest.ingest_modes else IngestMode.PULL
 
+    # Round 19 (SRC SPEC 4.6): a change someone else saved first answers 409, and a key
+    # with more access than Agentic SOC allows is refused before anything is written (D9).
+    from .routes_source_test import (
+        check_key_before_save,
+        public_key_check,
+        refuse_key_left_at_old_address,
+        remember_saved_posture,
+        split_config_secrets,
+        withhold_config_secrets,
+    )
+
+    stored_source = state.prefs.source_by_id(body.id)
+    if (body.expected_updated_at is not None and stored_source is not None
+            and str(stored_source.updated_at) != str(body.expected_updated_at)):
+        raise HTTPException(status_code=409, detail={
+            "code": "source_changed",
+            "message": "Someone changed this source after you opened it. Reload it to see their changes.",
+            "updated_at": stored_source.updated_at,
+        })
+    secrets_in = dict(body.secrets or {})
+    # SEC-6: a source key sent in the config goes to the secret tier, never the
+    # document; a secret field stored there before is kept, unseen.
+    config = split_config_secrets(stored_source, st.value, dict(body.config or {}), secrets_in)
+    # S17 (#1): a saved key never follows its source to a new address.
+    refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
+                                   config=dict(config), secrets_in=secrets_in)
+    key_check = await check_key_before_save(
+        state, request, source_id=body.id, source_type=st.value, stored=stored_source,
+        config=dict(config), secrets_in=secrets_in,
+        display_name=body.display_name or manifest.display_name)
+
     # Atomic read-modify-write (mutate_prefs): the existing-source read, the upsert, and
     # the save all happen under the prefs write lock against the FRESHEST prefs, so a
     # concurrent full-document writer (e.g. the nightly threshold-tuner) can't clobber
@@ -1084,8 +1237,8 @@ async def upsert_source(
             # receiver marked primary would otherwise be rebuilt as an Elastic connector
             # and could query the unrelated global data view.
             is_primary=(body.is_primary and mode == IngestMode.PULL and not reg.is_receiver(st)),
-            config=body.config,
-            configured_secrets=(list(existing.configured_secrets) if existing else []),
+            config=dict(config),
+            configured_secrets=_secret_names_after(existing, secrets_in),
             # Same carry-forward hazard as `configured_secrets` above: the severity-ladder
             # ceiling is set from the source editor, but EVERY enable/disable/make-primary
             # posts a body without it, and a bare rebuild would silently wipe the operator's
@@ -1121,21 +1274,43 @@ async def upsert_source(
     # with the changed fields (a source URL cut to scheme and host, credentials and any
     # field the connector marks secret withheld).
     existed = any(s.id == body.id for s in state.prefs.sources)
+    # The secret NAMES this save sets or clears (never a value): a rotated key leaves
+    # the document unchanged, so the row records them itself (Round 19 SRC, SPEC 4.6).
+    credentials = (f"; {_secret_names_summary('credentials', secrets_in)}" if secrets_in else "")
     _before, prefs = await audited_prefs_write(
         state,
         transform=_apply,
         actor=current_username(request) or "",
         context=audit_context(request),
-        summary=f"{'updated' if existed else 'added'} source '{body.id}' ({st.value})",
+        summary=f"{'updated' if existed else 'added'} source '{body.id}' ({st.value}){credentials}",
         action="source.updated" if existed else "source.created",
         surface="sources",
         target=AuditTarget(type="source", id=body.id,
                            label=body.display_name or manifest.display_name or body.id),
         secret_fields=_source_secret_paths([{"id": body.id, "source_type": st.value}]),
+        extra_changes=_secret_name_changes(f"sources[{body.id}].secrets", secrets_in),
     )
+    # The values go to the in-memory tier only after the audited write saved their names.
+    for field_name, value in secrets_in.items():
+        state.secrets.set_source_secret(body.id, field_name, value)
+    if not existed:
+        # A new source never inherits a key check cached for an earlier one of its id.
+        from ..engine import source_posture
+
+        source_posture.forget(state, body.id)
+    await remember_saved_posture(state, body.id, key_check)
     state.rebuild_log_source()
     await state.reconcile_receivers()
-    return {"ok": True, "sources": [s.model_dump(mode="json") for s in prefs.sources]}
+    return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in prefs.sources],
+            "key_check": public_key_check(key_check)}
+
+
+def _secret_names_after(existing: Any, secrets_in: dict[str, Any]) -> list[str]:
+    """The secret NAMES a source records after a save (Round 19 atomic save): the stored
+    ones, plus every name the request sets, minus every name it clears."""
+    names = set(existing.configured_secrets) if existing is not None else set()
+    cleared = {k for k, v in secrets_in.items() if v in (None, "")}
+    return sorted((names | (set(secrets_in) - cleared)) - cleared)
 
 
 @router.delete("/sources/{source_id}")
@@ -1181,12 +1356,29 @@ async def delete_source(
     # stops over-reporting inbound volume from a source that is gone. Advisory only —
     # neither feeds case_manager.decide() (#3) nor recomputes a cluster_signature (#4) —
     # and best-effort, so a counter glitch never fails a delete that already succeeded.
+    #
+    # Round 19 (SRC S19): only THIS source's counters go (EVR's ``clear_source``), since
+    # clearing the whole document wiped every other source's volume history. A counter
+    # store without it (a stand-in) clears nothing.
     try:
-        await state.noise_counters.clear()
+        clear_source = getattr(state.noise_counters, "clear_source", None)
+        if callable(clear_source):
+            await clear_source(source_id)
         await state.baseline_store.clear()
     except Exception:  # noqa: BLE001 — advisory counters; never fail the source delete
         logger.warning("noise/baseline clear after source delete failed; continuing", exc_info=True)
-    return {"ok": True, "sources": [s.model_dump(mode="json") for s in remaining]}
+    try:
+        from ..engine import receiver_status, source_posture
+        from .routes_source_test import source_test_store
+
+        await source_test_store(state).delete(source_id)
+        source_posture.forget(state, source_id)
+        receiver_status.forget(source_id)
+    except Exception:  # noqa: BLE001 (the stored test is advisory)
+        logger.warning("source test cleanup after source delete failed; continuing", exc_info=True)
+    from .routes_source_test import withhold_config_secrets
+
+    return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in remaining]}
 
 
 @router.post("/sources/{source_id}/secrets")
@@ -1206,6 +1398,13 @@ async def set_source_secrets(
     src = next((s for s in state.prefs.sources if s.id == source_id), None)
     if src is None:
         raise HTTPException(status_code=404, detail="Source not found")
+    # Round 19 (SRC SPEC 4.6, D9): a rotated key is checked against the saved address
+    # before it is stored; one with more access than Agentic SOC allows is refused.
+    from .routes_source_test import check_key_before_save, public_key_check, remember_saved_posture
+
+    key_check = await check_key_before_save(
+        state, request, source_id=source_id, source_type=src.source_type.value, stored=src,
+        config=dict(src.config or {}), secrets_in=dict(body), display_name=src.display_name or source_id)
     configured: list[str] = []
     # ``set_source_secret`` clears a field for None or "" and sets it otherwise.
     cleared = {field for field, value in body.items() if value in (None, "")}
@@ -1256,7 +1455,8 @@ async def set_source_secrets(
     ):
         state.rebuild_log_source()
     await state.reconcile_receivers()
-    return {"ok": True, "configured_secrets": configured}
+    await remember_saved_posture(state, source_id, key_check)
+    return {"ok": True, "configured_secrets": configured, "key_check": public_key_check(key_check)}
 
 
 class AnalyzeSampleRequest(BaseModel):
@@ -1351,6 +1551,10 @@ async def ingest_push(
     try:
         events = receiver.handle_request(body, headers, state.prefs)
     except PermissionError as exc:
+        # Round 19 (SRC R6): refused credentials are counted for the source page.
+        from ..engine import receiver_status
+
+        receiver_status.note_auth_failure(source_id)
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     from ..engine.ingest import IngestBatchError
 
@@ -1710,9 +1914,17 @@ async def sources_health(
     # READ time only (never persisted), hiding real tenant health just like other active
     # demo stores. They are push-style adapters, not durable pull pollers, so no cursor
     # or wall-clock activity is fabricated.
+    # Round 19 (SRC SPEC 4.8, 4.11): additive findings, lost secret names, the key
+    # posture, the last stored test, the receiver state and the last 24 hours' volume;
+    # the key check refresher starts here (single flight, real stack only).
+    from ..engine import source_insights, source_posture
+
     if state.demo_active:
-        return {"sources": state.demo_source_health_overlay()}
+        return {"sources": await source_insights.enrich_demo_health_rows(
+            state, state.demo_source_health_overlay())}
     out = await _sources_health_rows(state)
+    out = await source_insights.enrich_health_rows(state, out)
+    source_posture.schedule(state)
     return {"sources": out}
 
 
@@ -1765,6 +1977,18 @@ async def sources_coverage(
         "alerts_triaged_24h": int(alerts_triaged),
         "worst_last_event_seconds": rollup["worst_last_event_seconds"],
     }
+    # Round 19 (SRC SPEC 4.8): additive. ``cases_opened_24h`` names what
+    # ``alerts_triaged_24h`` (kept) always counted; ``events_24h`` sums the enabled
+    # sources' ingested events from the durable hourly counters (Demo: held events).
+    try:
+        from ..engine import source_insights
+
+        enriched = (await source_insights.enrich_demo_health_rows(state, rows) if state.demo_active
+                    else await source_insights.enrich_health_rows(state, rows))
+        payload["events_24h"] = int(sum(int(r.get("events_24h") or 0) for r in enriched if r.get("enabled")))
+    except Exception:  # noqa: BLE001 (a counter hiccup degrades to 0, never a 500)
+        payload["events_24h"] = 0
+    payload["cases_opened_24h"] = int(alerts_triaged)
     if state.demo_active:
         payload["demo"] = True
     return payload
@@ -1820,8 +2044,10 @@ async def get_settings(
     state: AppState = Depends(get_state),
     _=Depends(require_permission("settings", "read")),
 ) -> dict[str, Any]:
+    from .routes_source_test import withhold_prefs_secrets
+
     return {
-        "prefs": state.prefs.model_dump(mode="json"),
+        "prefs": withhold_prefs_secrets(state.prefs.model_dump(mode="json")),
         "configured": state.secrets.configured_status(),
         "read_only": state.prefs.read_only_settings_mode,
     }
@@ -2385,6 +2611,13 @@ async def put_settings(
         _reject_out_of_range_remember_me(body)
         _reject_out_of_range_auto_close_review(body)
         _reject_out_of_range_runbooks(body)
+        # Round 19 (EVR, 4.2): events routing and the events share of the budget.
+        from .events_routing_settings import (
+            keep_changed_on_upgrade,
+            reject_out_of_range_events_routing,
+        )
+
+        reject_out_of_range_events_routing(body)
         # Round 16 (B51): values that would save but cannot work answer 422.
         _reject_incoherent_settings(body, current)
         # Round 14 (SPEC §4.10.19): a retired runbook key the body CHANGES
@@ -2393,6 +2626,8 @@ async def put_settings(
         # read-only mirror, so without this the write would answer 200 and change nothing.
         mapped = map_retired_runbook_writes(body, current)
         merged = _deep_update(current.model_dump(mode="json"), mapped)
+        # Round 19 (EVR, C34): ``changed_on_upgrade`` clears when the body saves the mode.
+        keep_changed_on_upgrade(body, merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -2404,7 +2639,12 @@ async def put_settings(
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
-        return validated
+        # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
+        from .routes_source_test import keep_config_secrets_in_settings, refuse_keys_left_in_settings
+
+        refuse_keys_left_in_settings(state, current, validated)
+        # SEC-6: settings never carry a source key, and keep a secret field stored before.
+        return keep_config_secrets_in_settings(current, validated)
 
     # The legacy one-line summary keeps naming the top-level keys the body sent (never
     # their values, #10); the structured ``changes`` carry what actually changed.
@@ -2441,13 +2681,21 @@ async def put_settings(
                 raise
             await _require_super_admin_for(request, state, message=SSO_SUPER_ADMIN_MESSAGE)
             sso_authority["checked"] = True
+    # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
+    # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
+    # never inherits a key bound to the old address.
+    kept_ids = {s.id for s in prefs.sources}
+    for removed in {s.id for s in old_prefs.sources} - kept_ids:
+        state.secrets.connector_secrets.pop(removed, None)
     # #10 / G6 R5: record an immutable version snapshot for every rule this save CHANGED
     # (detection / correlation / case-automation) so DetectionRulesHome edits populate the
     # ledger + rollback UI. Best-effort; a versioning glitch never fails the save.
     await _record_settings_rule_versions(state, request, old_prefs, prefs)
     if prefs.setup_complete and prefs.polling_enabled and not prefs.caps.kill_switch:
         state.poller.start()
-    return {"ok": True, "prefs": prefs.model_dump(mode="json")}
+    from .routes_source_test import withhold_prefs_secrets
+
+    return {"ok": True, "prefs": withhold_prefs_secrets(prefs.model_dump(mode="json"))}
 
 
 class CaseIdPreviewBody(BaseModel):
@@ -2485,7 +2733,9 @@ async def get_settings_section(
 
     if section not in section_keys():
         raise HTTPException(status_code=404, detail=f"Unknown settings section: {section}")
-    dumped = state.prefs.model_dump(mode="json")
+    from .routes_source_test import withhold_prefs_secrets
+
+    dumped = withhold_prefs_secrets(state.prefs.model_dump(mode="json"))
     return {"section": section, "value": dumped.get(section)}
 
 
@@ -6380,7 +6630,7 @@ async def list_roles(
     override + the admin-managed custom roles) for the webui's permission checks + the
     RBAC settings view. Folds the out-of-band :class:`CustomRoleStore` roles into the
     surfaced matrix so a stored custom role appears alongside the built-ins."""
-    from ..rbac.policy import resolve_matrix
+    from ..rbac.policy import DEFAULT_MATRIX, resolve_matrix
 
     from .deps import _rbac_config_with_custom_roles
 
@@ -6397,11 +6647,28 @@ async def list_roles(
             raw_custom_roles.append(cr.model_dump(mode="json"))
         elif isinstance(cr, dict):
             raw_custom_roles.append(dict(cr))
+    matrix = resolve_matrix(rbac)
+    # ADDITIVE (Round 19 UIX SPEC 4.5): the built-in roles whose resolved grants differ
+    # from the built-in defaults (an override, the additive resources layer or a deny),
+    # so the Roles page can mark them "Modified". Custom roles never appear here.
+    def _norm(grants: dict[str, list[str]] | None) -> dict[str, list[str]]:
+        return {
+            res: sorted(set(acts or []))
+            for res, acts in (grants or {}).items()
+            if acts
+        }
+
+    defaults = resolve_matrix(None)
+    modified_builtin_roles = [
+        role for role in DEFAULT_MATRIX
+        if _norm(matrix.get(role)) != _norm(defaults.get(role))
+    ]
     return {
         "roles": [r.value for r in UserRole],
         "default_role": getattr(base, "default_role", UserRole.ANALYST_TIER1.value),
         "rbac_enabled": bool(getattr(base, "enabled", False)),
-        "matrix": resolve_matrix(rbac),
+        "matrix": matrix,
+        "modified_builtin_roles": modified_builtin_roles,
         "custom_roles": raw_custom_roles,
     }
 
@@ -6922,8 +7189,10 @@ class CaseListEcho(BaseModel):
 # ``CASES_MAPPING`` AND has a real ORDER BY expression in the SQL repository's
 # ``_case_sort_column`` (``risk_score`` via its numeric JSON extraction). ``severity_band``
 # is deliberately absent: it is derived at READ time after paging and is not stored,
-# mapped or materialised anywhere, so no store can order by it.
-CASE_SORT_FIELDS: tuple[str, ...] = ("created_at", "updated_at", "risk_score")
+# mapped or materialised anywhere, so no store can order by it. Round 19 (EVR 4.10):
+# ``member_count`` (mapped ``long``, a JSON integer in SQL) with rows that never stored it
+# last in both directions on every store and on the queue scan.
+CASE_SORT_FIELDS: tuple[str, ...] = ("created_at", "updated_at", "risk_score", "member_count")
 CASE_SORT_ORDERS: tuple[str, ...] = ("desc", "asc")
 CASE_SORT_FIELD_DEFAULT = CASE_SORT_FIELDS[0]
 CASE_SORT_ORDER_DEFAULT = CASE_SORT_ORDERS[0]
@@ -7054,7 +7323,13 @@ CASE_QUEUE_SCAN_FIELDS: tuple[str, ...] = (
     # Round 14 (SPEC §4.6.1): the rule filter and search read ``rule_ids``; the
     # ``closed_by`` filter reads the decider and the analyst-policy payload.
     "rule_ids", "decision_by", "analyst_policy",
+    # Round 19 (EVR, 4.10): the Event activity predicate and the ``member_count`` sort.
+    "origin_role", "awaiting_reason", "member_count",
 )
+#: Round 19 (EVR, 4.10): the ``activity`` values of ``GET /api/cases`` (Event activity only, or
+#: everything but it) and the extra sort the bundled stores push down (legacy rows last).
+CASE_QUEUE_ACTIVITY: tuple[str, ...] = ("exclude", "only")
+CASE_MEMBER_COUNT_SORT = "member_count"
 # Round 14 (SPEC §4.6.1, D27): who closed a terminal case, the engine's own values
 # (``case_aggregate`` ``closed_by``): ``agent`` (an automatic close), ``analyst`` (a
 # person), ``analyst_policy`` (an operator's declared-benign policy) and ``system``
@@ -7184,10 +7459,33 @@ def _queue_row_severity(case: Case, prefs: Preferences) -> str:
     return _queue_band(band, getattr(case, "risk_score", None))
 
 
-def _queue_sort_key(row: Any, field: str) -> tuple[Any, str]:
+def _queue_is_event_activity(row: Any) -> bool:
+    """:func:`app.engine.events_routing.is_event_activity` over a raw stored row or a Case."""
+    from ..constants import OPEN_CASE_STATUSES
+
+    if str(_queue_value(row, "status") or "") not in OPEN_CASE_STATUSES:
+        return False
+    if str(_queue_value(row, "origin_role") or "") != "event":
+        return False
+    if _queue_value(row, "verdict") not in (None, "") or _queue_value(row, "decision_by") not in (None, ""):
+        return False
+    if str(_queue_value(row, "assignee") or "").strip():
+        return False
+    reason = str(_queue_value(row, "awaiting_reason") or "")
+    return bool(reason) and not reason.startswith("deferred:")
+
+
+def _queue_sort_key(row: Any, field: str, *, descending: bool = True) -> tuple[Any, str]:
     tiebreak = str(_queue_value(row, "case_id") or "")
     if field == "title":
         return (_queue_title(row), tiebreak)
+    if field == CASE_MEMBER_COUNT_SORT:
+        # Round 19 (EVR 4.10): every member attached. A row that never stored the count sorts
+        # last in both directions, as the stores' ``missing: _last`` and NULLS LAST do.
+        raw = _queue_value(row, "member_count")
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            return (int(raw), tiebreak)
+        return (-1 if descending else float("inf"), tiebreak)
     if field == "risk_score":
         risk = _queue_value(row, "risk_score")
         number = float(risk) if isinstance(risk, (int, float)) and not isinstance(risk, bool) else -1.0
@@ -7224,17 +7522,25 @@ def _queue_page_matches(
     prefs: Preferences,
     rule: str | None = None,
     closed_by: str | None = None,
+    activity: str | None = None,
+    descending: bool = True,
 ) -> list[tuple[Any, str]]:
     """The ``(sort key, case id)`` of every row of one scan page that matches the
     queue filters. Pure and synchronous, so a large page runs in a worker thread.
     Only a row that a window or severity filter must judge is validated, and only
-    its projected fields."""
+    its projected fields. ``descending`` is the order the keys are read in (a row
+    without a ``member_count`` keys last either way)."""
     from ..stores.base import case_in_created_window
 
     extra = _queue_rule_closed_by_check(rule, closed_by, prefs)
     out: list[tuple[Any, str]] = []
     for row in rows:
         if statuses and str(_queue_value(row, "status") or "") not in statuses:
+            continue
+        # Round 19 (EVR, 4.10): only or exclude Event activity.
+        if activity == "only" and not _queue_is_event_activity(row):
+            continue
+        if activity == "exclude" and _queue_is_event_activity(row):
             continue
         if extra is not None and not extra(row):
             continue
@@ -7259,7 +7565,7 @@ def _queue_page_matches(
             validated = validated or Case.model_validate(row)
             if _queue_row_severity(validated, prefs) != severity:
                 continue
-        key = _queue_sort_key(row, sort_field)
+        key = _queue_sort_key(row, sort_field, descending=descending)
         out.append((key, key[1]))
     return out
 
@@ -7305,6 +7611,7 @@ async def _scan_case_queue(
     verdict: str | None = None,
     rule: str | None = None,
     closed_by: str | None = None,
+    activity: str | None = None,
 ) -> tuple[list[Case], int]:
     """One exact pass over the case store for the queue filters → (page, total).
 
@@ -7332,6 +7639,7 @@ async def _scan_case_queue(
         _queue_page_matches, statuses=statuses, surface=surface, entity=entity,
         terms=terms, assignee_key=assignee_key, verdict=verdict, severity=severity,
         lo=lo, hi=hi, sort_field=sort_field, prefs=prefs, rule=rule, closed_by=closed_by,
+        activity=activity, descending=descending,
     )
     try:
         while not started or cursor is not None:
@@ -7426,6 +7734,7 @@ async def _review_case_queue(
         rows, statuses=statuses, surface=surface, entity=entity, terms=terms,
         assignee_key=assignee.casefold(), verdict=verdict, severity=severity, lo=lo, hi=hi,
         sort_field=sort_field, prefs=state.execution_prefs, rule=rule, closed_by=closed_by,
+        descending=sort_order == "desc",
     )
     by_id = {str(row.case_id): row for row in rows}
     ordered = sorted(matched, key=lambda item: item[0], reverse=sort_order == "desc")
@@ -7463,6 +7772,11 @@ async def list_cases(
     # Round 15 (SPEC D6.12): the Review scope (``pending``, ``completed``, ``disagreed``
     # or ``expired`` auto-close reviews), echoed as ``review_applied``.
     review: str | None = None,
+    # Round 19 (EVR, 4.10, D16): ``only`` or ``exclude`` Event activity (echoed as
+    # ``activity_applied`` with ``events_routing``), and ``compact`` which drops the member
+    # lists from every row (``compact_applied``; the full model stays the default).
+    activity: str | None = None,
+    compact: bool | None = None,
     state: AppState = Depends(get_state),
     _=Depends(require_permission("cases", "read")),
     request: Request = None,  # type: ignore[assignment]
@@ -7559,14 +7873,32 @@ async def list_cases(
             status_code=400,
             detail=f"unknown review '{review_filter}'; expected one of {list(REVIEW_QUEUE_STATES)}",
         )
+    # Round 19 (EVR, 4.10): the Event activity scope; any other value is a 400, and it
+    # answers a different question than the Review scope.
+    activity_filter = str(activity or "").strip().casefold() or None
+    if activity_filter and activity_filter not in CASE_QUEUE_ACTIVITY:
+        raise HTTPException(
+            status_code=400,
+            detail=f"unknown activity '{activity_filter}'; expected one of {list(CASE_QUEUE_ACTIVITY)}",
+        )
+    if activity_filter and review_filter:
+        raise HTTPException(
+            status_code=400, detail="activity and review are mutually exclusive; send one",
+        )
+    compact_rows = bool(compact)
+    # A store whose listing cannot push the activity filter or the member-count sort down
+    # (a third-party repository) is answered by the exact queue scan instead.
+    pushdown_ok = _store_lists_activity(state.cases)
     queue_scan = bool(
         search_terms or assignee_filter or severity_filter or verdict_filter
         or rule_filter is not None or closed_by_filter
         or sort_field in CASE_QUEUE_SCAN_SORTS
+        or ((activity_filter or sort_field == CASE_MEMBER_COUNT_SORT) and not pushdown_ok)
     )
     extended = (
         sort_field is not None or sort_order is not None or status_group is not None
         or queue_scan or review_filter is not None
+        or activity_filter is not None or compact_rows
     )
 
     if status_group is not None:
@@ -7679,6 +8011,7 @@ async def list_cases(
             sort_order=applied_sort_order,
             limit=applied_limit,
             offset=applied_offset,
+            activity=activity_filter,
         )
     elif from_ or to or status_group:
         # ``status_group`` is passed ONLY when one was asked for. ``list_window`` is a
@@ -7686,6 +8019,8 @@ async def list_cases(
         # handing an override a keyword it predates would break a deployment that never
         # uses the group at all.
         group_kw: dict[str, Any] = {"status_group": status_group} if status_group else {}
+        if activity_filter:
+            group_kw["activity"] = activity_filter
         cases, total, window_total_exact = await state.cases.list_window(
             created_from=from_, created_to=to,
             status=status, source_surface=surface, entity_value=entity,
@@ -7694,10 +8029,12 @@ async def list_cases(
             **group_kw,
         )
     else:
+        activity_kw: dict[str, Any] = {"activity": activity_filter} if activity_filter else {}
         cases, total = await state.cases.list(
             status=status, source_surface=surface, entity_value=entity,
             limit=applied_limit, offset=applied_offset,
             sort_field=applied_sort_field, sort_order=applied_sort_order,
+            **activity_kw,
         )
     # ADDITIVE (Round-7 W0.7): populate the read-time advisory bands (severity/impact/
     # urgency/priority) for the list surface. Fail-open per case — never 500 (#3).
@@ -7718,6 +8055,12 @@ async def list_cases(
     if not spend:
         for row in body.get("cases") or []:
             _withhold_case_spend(row)
+    if compact_rows:
+        # Round 19 (EVR, D16): the member lists (up to 1,000 keys, ids and times a case)
+        # leave every row; the case detail reads them from ``GET /api/cases/{id}``.
+        for row in body.get("cases") or []:
+            for key in ("member_event_ids", "member_event_keys", "member_event_millis"):
+                row.pop(key, None)
     if not extended:
         return JSONResponse(body)
     body.update(
@@ -7748,7 +8091,27 @@ async def list_cases(
         body["closed_by_applied"] = closed_by_filter
     if review_filter:
         body["review_applied"] = review_filter
+    if activity_filter:
+        body["activity_applied"] = activity_filter
+        # The active stack's settings (Demo: the Demo copy its Settings and pipeline route with).
+        routing_cfg = state.execution_prefs.events_routing
+        body["events_routing"] = {
+            "mode": routing_cfg.mode, "changed_on_upgrade": bool(routing_cfg.changed_on_upgrade),
+        }
+    if compact_rows:
+        body["compact_applied"] = True
     return JSONResponse(body)
+
+
+def _store_lists_activity(store: Any) -> bool:
+    """Round 19 (EVR, 4.10): whether the case store's listing takes ``activity`` (the bundled
+    Elasticsearch and SQL stores push it and the member-count sort down)."""
+    import inspect
+
+    try:
+        return "activity" in inspect.signature(store.list).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 @router.get("/cases/{case_id}", response_model=Case)
@@ -9286,6 +9649,7 @@ async def case_rationale(
 async def case_forwarding(
     case_id: str,
     state: AppState = Depends(get_state),
+    request: Request = None,  # type: ignore[assignment]
     _=Depends(require_permission("cases", "read")),
 ) -> dict[str, Any]:
     """Explain, READ-ONLY, WHY this case's cluster did/didn't auto-forward to the LLM
@@ -9308,14 +9672,29 @@ async def case_forwarding(
     )
     if cluster is None:
         # No member events retrievable (e.g. purged logs) — return an honest,
-        # non-erroring "unknown" gate rather than fabricating a decision.
+        # non-erroring "unknown" gate rather than fabricating a decision. Round 19 (EVR,
+        # X18): a push source has nothing to read back at all, said as such
+        # (``unknown_reason``), so minutes-old events are not called "no longer retrievable".
+        from .routes_case_events import _resolve_source
+
+        try:
+            _src, why = _resolve_source(state, case)
+        except Exception:  # noqa: BLE001 - the reason is advisory
+            why = None
+        push = why == "push_source_not_retrievable"
         return {
             "case_id": case_id,
             "gate": "unknown",
+            "unknown_reason": "push_source" if push else "not_retrievable",
             "forwarded": False,
             "dropped": False,
-            "sentence": "The originating events for this case are no longer retrievable, "
-                        "so the forwarding decision cannot be reconstructed.",
+            "sentence": (
+                "This case's events came from a push source, which cannot be read back, so the "
+                "gates cannot be walked again with today's settings."
+                if push else
+                "The originating events for this case are no longer retrievable, "
+                "so the forwarding decision cannot be reconstructed."
+            ),
             "source_id": case.source_id,
             "is_alert": False,
             "notes": [],
@@ -9324,9 +9703,62 @@ async def case_forwarding(
             "routing_total": None,
             "risk_floor": None,
             "routing_gate_applied": False,
+            # Round 19 (EVR, 4.5): the routing keys, and the decision as recorded.
+            "routing_mode": state.execution_prefs.events_routing.mode,
+            "role_declared": False,
+            "forwarded_by": None,
+            "signals": [],
+            "origin_role": case.origin_role,
+            "events_share": None,
+            "recorded": _recorded_routing(case),
         }
-    explanation = explain_forwarding(cluster, state.prefs)
-    return {"case_id": case_id, **explanation.to_dict()}
+    # Round 19 (EVR, 4.5): today's readings and share from the pipeline's routing context
+    # (Demo: the Demo context), the stored origin in place of the case, the cooldown. The
+    # share's amounts need cost:view; ``reached`` is returned to every caller (the stored
+    # reason already tells a cases:read reader).
+    ctx = getattr(state.pipeline, "routing_signals", None)
+    readings = None
+    share = None
+    cooldown = None
+    # The active stack's settings (Demo: the Demo copy, so the Demo share reads the Demo budget and
+    # the gates are walked with the Demo routing settings and allowlist the Demo just changed).
+    live_prefs = state.execution_prefs
+    if ctx is not None:
+        try:
+            readings = await ctx.readings(cluster, live_prefs)
+            share = await ctx.share_tracker(live_prefs).state()
+            cooldown = ctx.cooldown_for(live_prefs)
+        except Exception as exc:  # noqa: BLE001 - an explanation never fails on a reading
+            logger.debug("forwarding readings failed for %s: %s", case_id, exc)
+    explanation = explain_forwarding(
+        cluster, live_prefs, readings=readings, share=share,
+        existing_origin=case.origin_role, asset_cooldown=cooldown, existing_case=case,
+    )
+    out = {"case_id": case_id, **explanation.to_dict(), "recorded": _recorded_routing(case)}
+    if share is not None:
+        out["events_share"] = share.to_dict(amounts=await _case_spend_visible(request))
+    return out
+
+
+def _recorded_routing(case: Case) -> dict[str, Any] | None:
+    """Round 19 (EVR, C08): ``case.routing`` as the forwarding route returns it ("At the time"):
+    ``{mode, gate, fired, signals, rank, decided_at, held}`` (ISO from ``decided_at_ms``; ``held``
+    ``share`` or ``cap`` when a hold kept a sent cluster waiting), or None."""
+    record = getattr(case, "routing", None)
+    if record is None:
+        return None
+    at = int(getattr(record, "decided_at_ms", 0) or 0)
+    return {
+        "mode": record.mode,
+        "gate": record.gate,
+        "forwarded_by": record.forwarded_by,
+        "fired": list(record.fired),
+        "signals": [dict(sig) for sig in record.signals],
+        "rank": int(record.rank),
+        "role_declared": bool(record.role_declared),
+        "decided_at": _millis_to_iso(at) if at > 0 else None,
+        "held": getattr(record, "held", None),
+    }
 
 
 # --------------------------------------------------------------------------- #

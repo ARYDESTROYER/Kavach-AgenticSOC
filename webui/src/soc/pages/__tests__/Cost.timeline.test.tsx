@@ -74,6 +74,16 @@ describe('spendTimeline', () => {
     expect(sum(t.hourly)).toBe(7);
   });
 
+  it('labels hours and days in the viewer zone through @/lib/time (Round 19 UIX 5.5)', () => {
+    const hourly = spendTimeline([], 24, NOW, 'utc')!;
+    expect(hourly.buckets[0].x).toBe('28 Oct, 13:00');
+    expect(hourly.buckets[24].x).toBe('29 Oct, 13:00');
+    const daily = spendTimeline([], 168, NOW, 'utc')!;
+    expect(daily.buckets.map((b) => b.x)).toEqual([
+      '22 Oct', '23 Oct', '24 Oct', '25 Oct', '26 Oct', '27 Oct', '28 Oct', '29 Oct',
+    ]);
+  });
+
   it('is null when the server sends no series', () => {
     expect(spendTimeline(undefined, 24, NOW)).toBeNull();
   });

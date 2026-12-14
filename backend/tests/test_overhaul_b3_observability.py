@@ -204,10 +204,13 @@ def test_sources_health_new_fields_and_no_secrets(client):
         assert isinstance(row["silent"], bool)
         # #10 — a health row NEVER carries a secret, even when the source config had one.
         for k in row:
-            assert "secret" not in k
+            # Round 19 (SRC SPEC 4.8): ``secret_lost`` lists secret NAMES lost at restart,
+            # never a value.
+            assert "secret" not in k or k == "secret_lost"
             assert "api_key" not in k
         for v in row.values():
             assert v != "SHOULD-NEVER-LEAK"
+        assert "SHOULD-NEVER-LEAK" not in str(row)
 
 
 # --------------------------------------------------------------------------- #

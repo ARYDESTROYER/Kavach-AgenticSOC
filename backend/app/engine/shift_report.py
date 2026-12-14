@@ -79,7 +79,23 @@ def _status_value(case: Case) -> str:
 
 
 def _is_attention(case: Case) -> bool:
-    return _status_value(case) in _ATTENTION_STATUSES
+    # Round 19 (EVR, 4.11): open Event activity (no signal sent it, nobody picked it up) is not
+    # attention work and has no SLA; a case without an ``event`` origin is never left out.
+    if _status_value(case) not in _ATTENTION_STATUSES:
+        return False
+    if getattr(case, "origin_role", None) == "event":
+        from .events_routing import is_event_activity
+
+        return not is_event_activity(case)
+    return True
+
+
+def _is_event_activity_open(case: Case) -> bool:
+    if getattr(case, "origin_role", None) != "event" or _status_value(case) not in _ATTENTION_STATUSES:
+        return False
+    from .events_routing import is_event_activity
+
+    return is_event_activity(case)
 
 
 def case_age_minutes(case: Case, *, now: Any = None) -> float:
@@ -366,9 +382,12 @@ def sla_aging(
     breached: list[dict[str, Any]] = []
     about_to: list[dict[str, Any]] = []
     total_open = 0
+    activity_excluded = 0
 
     for case in cases:
         if not _is_attention(case):
+            if _is_event_activity_open(case):
+                activity_excluded += 1
             continue
         total_open += 1
         level = _sla_level(case, prefs)
@@ -415,7 +434,9 @@ def sla_aging(
 
     breached.sort(key=lambda r: r["overdue_minutes"], reverse=True)
     about_to.sort(key=lambda r: r["age_minutes"], reverse=True)
+    extra: dict[str, Any] = {"event_activity_excluded": activity_excluded} if activity_excluded else {}
     return {
+        **extra,
         "enabled": enabled,
         # The fraction the rule used, never a caller's value it ignored.
         "warn_fraction": _metrics.SLA_AT_RISK_FRACTION,

@@ -660,9 +660,11 @@ export interface IndexPattern {
   /**
    * The kind of records this feed carries. `alerts` = pre-triaged detections, every
    * one auto-investigated; `events` = raw logs, correlated then allowlist-gated;
-   * `ignore` (Wave 6) = the feed is dropped (skipped at ingest entirely).
+   * `ignore` (Wave 6) = the feed is dropped (skipped at ingest entirely). Absent on a
+   * legacy entry whose role was never declared: the backend reads it as `events` and keeps
+   * the Round 10 routing for it (D40, D41); the editor writes it only once chosen.
    */
-  role: 'events' | 'alerts' | 'ignore' | string;
+  role?: 'events' | 'alerts' | 'ignore' | string;
   /**
    * Per-pattern (sub-source) Auto-Correlate toggle (F6, legacy). Defaults TRUE so
    * today's behaviour is byte-identical. Historically drove BOTH correlation and
@@ -881,6 +883,51 @@ export interface SourceHealthRow {
    * backend truth that replaces the pure-client 24h staleness guess.
    */
   silent?: boolean;
+  // --- Round 19 (SRC, sources SPEC 4.8): additive; types for the wire in lib/types-sources.ts. //
+  /** The classifier's word for a failed poll (`dns`, `unauthorized`, `credential_lost`...). */
+  poll_error_kind?: string | null;
+  /** The fixed sentence the Console shows under Error (server-authored, plain text). */
+  status_reason?: string | null;
+  /** Error and warning findings: key too powerful, key lost, poll failed, not Elasticsearch,
+   * receiver retrying, window truncated, an Events feed that mostly holds alerts. */
+  findings?: { level: 'error' | 'warning'; code: string; sentence: string }[];
+  /** Secret NAMES whose values were lost at restart (never a value). */
+  secret_lost?: string[];
+  key_posture?: {
+    status: 'ok' | 'too_powerful' | 'unknown';
+    reasons: string[];
+    sentence: string;
+    checked_at?: string | null;
+    via: 'test' | 'check' | 'save';
+  } | null;
+  /** The last stored test (`stale` when the configuration changed since). */
+  last_test?: {
+    finished_at: string;
+    overall: 'ready' | 'warnings' | 'problems' | 'incomplete';
+    counts: Record<string, number>;
+    config_hash: string;
+    stale: boolean;
+    hosts_24h?: number | null;
+    hosts_quiet?: number | null;
+    actor?: string;
+    complete?: boolean;
+  } | null;
+  /** 16 hex over the non-secret configuration, compared with `last_test.config_hash`. */
+  config_hash?: string | null;
+  receiver?: {
+    state: 'not_started' | 'running' | 'listening' | 'retrying' | 'stopped' | 'route';
+    since?: string | null;
+    error?: string | null;
+    restarts: number;
+    bound?: string | null;
+    auth_failures: number;
+  } | null;
+  /** Events ingested in the last 24 hours (durable hourly counters; Demo: held events). */
+  events_24h?: number | null;
+  /** 24 hourly counts, oldest first. */
+  volume_24h?: number[] | null;
+  /** `held` on the Demo Elasticsearch row (events in the Demo copy, never ingested). */
+  volume_unit?: 'held' | 'ingested';
   /** `true` on the Demo-Mode overlay rows (never a real configured source). */
   demo?: boolean;
 }
@@ -913,6 +960,10 @@ export interface SourceCoverage {
   alerts_triaged_24h: number;
   /** Worst (largest) seconds-since-last-event across enabled sources (0 when none seen). */
   worst_last_event_seconds: number;
+  /** Round 19 (SRC): events ingested in the last 24 hours across enabled sources. */
+  events_24h?: number;
+  /** Round 19 (SRC): the same count as `alerts_triaged_24h`, named for what it counts. */
+  cases_opened_24h?: number;
 }
 
 /**
@@ -937,6 +988,10 @@ export interface SourceLogRow {
    * can be opened again by index and id together (`GET /api/logs/event`).
    */
   index?: string;
+  /** Round 19 (EVT, additive): the role of the feed the event came from. */
+  role?: 'events' | 'alerts';
+  /** Round 19 (EVT, additive): the id of that feed (`''` for a source without feeds). */
+  feed_id?: string;
 }
 
 /**
@@ -1908,6 +1963,8 @@ export interface Preferences {
 
   background_scan_enabled?: boolean;
   auto_forward_allowlist?: string[];
+  /** Round 19 (EVR): how a cluster from a feed declared as Events reaches an investigation. */
+  events_routing?: EventsRoutingConfig;
 
   enrichment?: EnrichmentConfig;
   rag?: RagConfig;
@@ -2495,6 +2552,31 @@ export type Disposition =
   | 'undetermined'
   | string;
 
+/** Round 19 (EVR): where a case's member events came from. */
+export type CaseOriginRole = 'alert' | 'event' | 'mixed';
+
+/** Round 19 (EVR): one routing signal as recorded (numbers and fixed words only). */
+export interface CaseRoutingSignal {
+  signal: 'allowlist' | 'rule' | 'severity' | 'reputation' | 'anomaly' | 'asset' | string;
+  state: 'fired' | 'not_fired' | 'learning' | 'off' | 'unavailable' | 'not_read' | 'not_applicable' | string;
+  value: number | null;
+  threshold: number | null;
+}
+
+/** Round 19 (EVR): `Case.routing`, the events routing decision as recorded (backend `CaseRouting`). */
+export interface CaseRouting {
+  mode: 'signal' | 'volume' | string;
+  gate: 'alert' | 'allowlist' | 'signal' | 'volume' | 'no_signal' | 'risk_floor' | 'events_share' | string;
+  forwarded_by: string | null;
+  fired: string[];
+  rank: number;
+  role_declared: boolean;
+  decided_at_ms: number;
+  signals: CaseRoutingSignal[];
+  /** What held a cluster the gate sent: the events share or the per-tick cap; absent or null otherwise. */
+  held?: 'share' | 'cap' | null;
+}
+
 /** One append-only lifecycle transition on a case (status timeline). */
 export interface StatusHistoryEntry {
   from_status?: string;
@@ -2521,6 +2603,19 @@ export interface Case {
   entity?: Entity;
   member_event_ids?: string[];
   member_event_keys?: string[];
+  /**
+   * Round 19 (EVR): the roles of the member events since creation (`null`: created before
+   * 0.2.1 or members from a feed with no declared role, read as unknown).
+   */
+  origin_role?: CaseOriginRole | null;
+  /** Every distinct member event attached; the lists keep the newest 1,000. */
+  member_count?: number;
+  /** Each retained member's event time, parallel to the keys (0 when unknown). */
+  member_event_millis?: number[];
+  /** The newest evicted member's event time (0: nothing evicted). */
+  member_floor_millis?: number;
+  /** The events routing decision as recorded when it was made. */
+  routing?: CaseRouting | null;
   risk_score?: number;
   verdict?: string;
   confidence?: number;
@@ -2736,7 +2831,16 @@ export interface CasesResponse {
   closed_by_applied?: CaseClosedBy | null;
   /** The multi-status lifecycle group that was applied, if any. */
   status_group_applied?: string | null;
+  /** Round 19 (EVR): the Event activity filter applied, present only when `activity` was sent. */
+  activity_applied?: CaseListActivity | null;
+  /** Round 19 (EVR): `true` when `compact=true` left the three member lists out of every row. */
+  compact_applied?: boolean;
+  /** Round 19 (EVR): the routing mode beside an Event activity listing. */
+  events_routing?: { mode: 'signal' | 'volume'; changed_on_upgrade: boolean } | null;
 }
+
+/** Round 19 (EVR): `GET /api/cases?activity=`: only Event activity, or everything else. */
+export type CaseListActivity = 'exclude' | 'only';
 
 /**
  * Who closed a terminal case, in the exact-aggregation engine's values (the
@@ -4143,6 +4247,11 @@ export interface Metrics {
   active_risk_index?: number;
   /** How many non-terminal (open) cases the `active_risk_index` mean was taken over. */
   active_risk_case_count?: number;
+  /**
+   * Round 19: open Event activity counted now over the whole store (null when it could not be
+   * counted). These cases are in `by_status`; the Case Manager's Active scope leaves them out.
+   */
+  event_activity_open?: number | null;
   /** Mean time-to-resolution in minutes. */
   mttr_minutes: number;
   resolved_count: number;
@@ -4730,7 +4839,73 @@ export interface NoiseReduction {
     /** How many cases were actually fetched + tallied. */
     fetched: number;
   };
+  /** Round 19 (EVR): records from feeds declared as Events, over the hours written with the split. */
+  role_split?: NoiseRoleSplit;
+  /** Round 19 (EVR): the Alert reduction on its stated basis; `null` when it could not be read. */
+  alert_reduction?: NoiseAlertReduction | null;
+  /** Round 19 (EVR): the Event activity lane; `null` without a split. */
+  event_lane?: NoiseEventLane | null;
+  /** Round 19 (EVR): the routing counters per UTC day of the window (oldest first). */
+  routing_by_day?: NoiseRoutingDay[];
   [key: string]: unknown;
+}
+
+/** Round 19 (EVR): `NoiseReduction.role_split`. */
+export interface NoiseRoleSplit {
+  available: boolean;
+  /** Every hour with counts carries the split (hours before the upgrade have none). */
+  complete: boolean;
+  /** The first split hour in the window (ISO), or `null`. */
+  from: string | null;
+  events_ingested: number | null;
+  other_ingested: number | null;
+  events_clustered: number | null;
+}
+
+/**
+ * Round 19 (EVR): `NoiseReduction.alert_reduction`. `alert_feeds`: records from every feed
+ * except those declared as Events and the cases they opened; `all_records`: every record.
+ */
+export interface NoiseAlertReduction {
+  basis: 'alert_feeds' | 'all_records';
+  records: number | null;
+  cases: number;
+  /** A percentage, or the em-dash placeholder when not computable. */
+  rate: NoiseReduction['reduction']['overall_pct'] | null;
+  from: string | null;
+}
+
+/** Round 19 (EVR): `NoiseReduction.event_lane`. */
+export interface NoiseEventLane {
+  records: number;
+  clusters: number;
+  /** Open Event activity counted now over the whole store; null when it could not be counted. */
+  event_activity_open: number | null;
+  /** Event clusters sent to an investigation on a signal (not on the routing score). */
+  forwarded_on_signal: number;
+  /** Held without a signal, or waiting on the events share or the per-tick cap. */
+  held: number;
+}
+
+/** Round 19 (EVR): one UTC day of `NoiseReduction.routing_by_day`. */
+export interface NoiseRoutingDay {
+  day: string;
+  by_signal: Record<string, number>;
+  no_signal: number;
+  deferred_share: number;
+  deferred_cap: number;
+  undeclared_volume: number;
+  event_clusters: number;
+}
+
+/** Round 19 (EVR): `GET /api/events-routing`. */
+export interface EventsRoutingSummary {
+  mode: 'signal' | 'volume';
+  changed_on_upgrade: boolean;
+  /** Sources still routed on the routing score because a feed declares no role (names need `sources:read`). */
+  undeclared: Array<{ source_id: string; name: string; implicit: boolean }>;
+  /** `null` when the count could not be read. */
+  counts: { event_activity_open: number | null };
 }
 
 /**
@@ -4745,8 +4920,12 @@ export interface NoiseLineageRow {
   severity: string;
   clustering: {
     available?: boolean;
+    /** Round 19: what the inputs were (`event`, `mixed`, `alert`, or null before the roles). */
+    origin_role?: 'alert' | 'event' | 'mixed' | null;
     cluster_id?: string;
     input_count?: number;
+    /** Round 19: how many of `input_count` members the case still lists (it keeps the newest). */
+    input_listed?: number;
     input_refs?: string[];
     input_refs_truncated?: number;
     source_count?: number;
@@ -5313,6 +5492,15 @@ export interface RagDocument {
   dim?: number;
   added_at?: string;
   tags?: string[];
+  /**
+   * Round 19 (UIX SPEC 4.2): on a resolved-case document (`source` `resolved_case`,
+   * id `resolved_case:<case_id>`) only: the case number, or null when the case has none,
+   * the caller lacks `cases:read`, row scope hides it, or it is not among the 200 most
+   * recently updated closed cases. Plain text (#9). Other documents omit the key.
+   */
+  case_label?: string | null;
+  /** Round 19 (UIX SPEC 4.2): the instant that case became terminal (ISO), else null. */
+  case_closed_at?: string | null;
   /** Populated only by GET /api/rag/documents/{id} (the drill-in view). */
   chunks?: RagChunk[];
   [key: string]: unknown;
@@ -5322,6 +5510,15 @@ export interface RagDocument {
 export interface RagDocumentsResponse {
   documents: RagDocument[];
   count: number;
+}
+
+/**
+ * GET /api/nav/counts (Round 19 UIX SPEC 4.1, `proposals:read`): the navigation rail's
+ * counts. `approvals` is the proposals waiting for a decision (pending or applying), the
+ * set the Approvals page's Pending view shows. A store that cannot be read answers 0.
+ */
+export interface NavCounts {
+  approvals: number;
 }
 
 /** GET /api/rag/stats — corpus health header. */
@@ -6010,8 +6207,49 @@ export interface BudgetConfig {
   monthly_usd?: number | null;
   /** Warn at this fraction of a ceiling (0..1). */
   soft_warn_pct?: number;
+  /**
+   * Round 19 (EVR): the share of each ceiling that investigations of event clusters may
+   * use (0..1, default 0.6). 1 turns the share off.
+   */
+  events_share?: number;
   /** Whether crossing a ceiling merely warns or BLOCKS further LLM spend. */
   on_exceed?: 'warn' | 'block' | string;
+}
+
+/**
+ * Round 19 (EVR, SPEC 4.12): `GET /api/budget/status` `events_share`, the events share of
+ * the AI budget now. `reached` reaches every caller; the amounts are `null` without
+ * `cost:view`. `reached_at` is the newest `routing.events_share_reached` row of the UTC day.
+ */
+export interface EventsShareStatus {
+  share: number;
+  applies: boolean;
+  reached: boolean;
+  /** `off` (budget off), `share_off` (share 1.0), `no_ceiling`, `warn_mode`, `applies`. */
+  reason: 'off' | 'share_off' | 'no_ceiling' | 'warn_mode' | 'applies' | string;
+  window: 'daily' | 'monthly' | null;
+  limit_usd: number | null;
+  monthly_limit_usd: number | null;
+  reached_at: string | null;
+}
+
+/**
+ * Round 19 (EVR): `Preferences.events_routing` (mirrors backend `EventsRoutingConfig`).
+ * Routing only: never read by the close or escalate decision.
+ */
+export interface EventsRoutingConfig {
+  /** `signal`: an event cluster goes to an investigation on a signal; `volume`: the routing score gate. */
+  mode?: 'signal' | 'volume';
+  severity_signal?: 'high' | 'critical' | 'off';
+  mitre_rule_signal?: boolean;
+  /** 1 to 100, default 70. */
+  asset_criticality_min?: number;
+  /** 0 to 168 hours, default 24. */
+  asset_cooldown_hours?: number;
+  /** 30 to 3600 seconds, default 120. */
+  attach_save_seconds?: number;
+  /** Set by the upgrade; cleared when an admin saves `mode`. */
+  changed_on_upgrade?: boolean;
 }
 
 /**
@@ -6526,6 +6764,8 @@ export interface CaseEventsPage {
   reason: CaseEventsUnavailableReason | null;
   returned: number;
   expected: number;
+  /** Round 19 (EVR): every member event the case attached (the lists keep the newest 1,000). */
+  member_total?: number;
   truncated: boolean;
   limit: number;
   next_cursor: string | null;

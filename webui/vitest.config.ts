@@ -27,5 +27,11 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // A `*.tz.test.ts` file pins its own zone (Round 19 UIF): it sets `process.env.TZ` at run
+    // time, which Node honours only in a process's main thread, never in a worker thread. So
+    // those files run in a child process (`forks`); every other file keeps the default pool
+    // and the host's zone. Anchored at this directory: a bare `**` never crosses a dot
+    // directory (a checkout under `.claude/worktrees`).
+    poolMatchGlobs: [[`${path.resolve(__dirname, 'src')}/**/*.tz.test.{ts,tsx}`, 'forks']],
   },
 });

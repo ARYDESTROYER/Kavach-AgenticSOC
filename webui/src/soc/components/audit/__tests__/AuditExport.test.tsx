@@ -134,7 +134,7 @@ describe('the Export menu', () => {
     renderAudit();
     await screen.findByText('Settings changed 1');
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    expect(await screen.findByText('Audit exports are not available in Demo Mode.')).toBeInTheDocument();
+    expect(await screen.findByText('Audit exports are not available in Demo mode.')).toBeInTheDocument();
   });
 });
 

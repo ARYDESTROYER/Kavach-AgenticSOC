@@ -274,7 +274,7 @@ describe('Overview — Human vs AI card', () => {
     // read as part of it — while the clause that says which population it is moved to the
     // help popover, asserted against the exported constant (see the note on the share
     // denominator above for why the popover itself is not driven open here).
-    expect(alerts).toHaveTextContent('125 alerts ingested');
+    expect(alerts).toHaveTextContent('125 records ingested');
     expect(alerts).not.toHaveTextContent(/ingest-hour tally/i);
     expect(HUMAN_VS_AI_HELP).toMatch(/ingest-hour tally, not this case cohort/i);
   });
@@ -451,7 +451,7 @@ describe('Overview — Human vs AI card', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );
@@ -513,7 +513,7 @@ describe('Overview — Human vs AI card', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );

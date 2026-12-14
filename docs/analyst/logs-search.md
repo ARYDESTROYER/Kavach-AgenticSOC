@@ -1,54 +1,247 @@
 ---
 title: Logs and search
-description: Browse recent normalized events and find cases, sources, and destinations without changing source data.
+description: Search every event your sources hold with one query language, read an event and the events around it, and find cases, sources and destinations without changing source data.
 ---
 
 # Logs and search
 
-Open **Triage → Logs** to inspect recent events across enabled, browse-capable
-sources. This surface is read-only and requires `sources:read` when RBAC is enabled.
+Open **Triage → Logs** to explore the events of every enabled source that can be
+browsed. Logs is read-only and needs `sources:read` when role-based access is on.
 
-## Unified logs
+## The explorer
 
-The unified view in **Triage → Logs** fans out to each source and merges rows newest
-first. Every row includes `source_id` and source name so identical-looking events remain
-attributable.
+The page reads, from the top:
 
-- Pull connectors perform a bounded search with the source's own field mapping,
-  index scope, TLS settings, and read-only credential.
-- Push, queue, and object-store receivers show their recent in-process browse buffer.
-- A source timeout or read error is returned as a per-source failure; successful
-  sources still render.
-- The result is capped at 200 rows per source and 200 merged rows (the page asks for
-  150).
+- **The header** holds the time range, **Off** or **Live**, **Refresh results** and
+  **Keyboard shortcuts**. The time range offers the last 15 minutes, 1 hour, 4 hours,
+  24 hours, 7, 14 or 30 days, the calendar ranges (Today, Yesterday, This week, Last week,
+  This month, in your time zone) and a **Custom range**. Logs opens on the last hour (the
+  last 24 hours in Demo mode) and reads at most 90 days at a time.
+- **The query bar**: type a query (see [The query language](#the-query-language)) and
+  press Enter. **Query syntax** opens a short cheat sheet.
+- **The source strip**: one chip per source with the number of events it matched, or
+  what happened to it: *Not searched* (select the **?** beside it for the reason, for
+  example "The query names other sources."), *Did not answer in 8 s*, *Could not be read*,
+  *Does not allow patterns* or *Left out after row 200*. A source searched over the events
+  it keeps in memory says *Held in memory*. **Try again** runs the whole search again from
+  the first row. The name of a source that was not searched or did not answer opens its
+  page in **Sources** on **Test**, to find out why. **Queries sent** shows the KQL and the
+  Query DSL each source was sent, with Copy.
+- **The field sidebar** (shown from 1,400 pixels wide; **Show fields** brings it back
+  on a narrower screen, and on a phone it is behind **Fields**): the common fields first
+  (`source.ip`, `destination.ip`, `user.name`, `host.name`, `event.action`,
+  `event.outcome` and others, then each source's own mapped fields, so a Wazuh or
+  custom-mapped source is never empty), then every other field, 40 at a time. Each row
+  shows the share of matching events that have the field. Open a row for its top five
+  values, each with **Filter for** and **Filter out**, then **Add as column**, **Show
+  events that have this field** and how the counts were taken. **Hide empty fields** is on
+  by default.
+- **Events over time**: one bar per interval (at most 120 bars), split by **Level**,
+  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a
+  bar to read that interval, or drag across bars to read the span; **Back to** returns to
+  the window you came from. From the keyboard the chart is one stop: Left and Right move
+  between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape
+  clears it.
+- **The status line**: how many events match ("4,812 events", or "At least 10,000
+  events" until the chart's exact count arrives), **Newest first** or **Oldest first**,
+  the rows shown ("Rows 1 to 200 of 4,812") and **Columns**. Each figure explains itself
+  when you hover or select it.
+- **The event table**: Time, Source, Level, Rule, Host and Message by default. The time
+  is in your time zone and the column header names it; a group row marks each new day.
+  An alert carries a bell beside its level. **Columns** adds Role, User, Source IP,
+  Destination, Action, Outcome and any field (**Add as column** in the sidebar or the
+  event sheet), and **Reset** returns to the defaults; your choice follows you to other
+  devices. With an entity condition in the query, **Matched as** joins the columns.
+- **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or
+  the query.
 
-The page header holds the time range and Refresh. The time-range pill offers the last
-15 minutes, 1 hour, 4 hours, 24 hours or 7 days, and a refresh choice of **Off** or
-**Live** (a live tail that reads again every 10 seconds). Below it, filter the logs by
-free text, such as a word from the message, a rule or a host name, and press Enter to
-search. The search and the time range apply to pull sources. A push, queue or
-object-store receiver returns its live-tail buffer, which ignores the search and, unless
-an exact filter (below) is set, the time range too; a note above the table names those
-sources.
+While a new search runs, the results you were reading stay on screen, dimmed, and each
+part (rows, chart, fields) is replaced in place as its own answer arrives, so nothing
+jumps. If some sources did not answer, a note says how many and the results leave them
+out. If none answered, the page says so and each chip says why.
 
-The events sit on one panel titled with what it holds, for example "Latest 150 events"
-with "from 3 sources" (or "from 2 of 3 sources" when one did not answer) beside it. The
-table reads newest first:
+### Pivot on an entity
 
-- **Time (UTC)** shows each event's time of day; the date is a group row above the
-  events of that day, shown once when the day changes.
-- **Source** shows the source's short name (its configured name without a trailing
-  part in brackets, so "Splunk Enterprise Security (HEC)" reads "Splunk Enterprise
-  Security"); the full name is the cell's tooltip.
-- **Rule** is a link: pressing it opens the rule's sheet (see below).
-- **Severity** shows the named level only (Info, Low, Medium, High or Critical); the
-  tooltip gives the raw score and the scale it was read on ("Score 12 on a 0 to 16
-  scale"), because each source declares its own severity scale.
-- **Message** is the widest column and reads on two lines before it is cut; the whole
-  message is its tooltip. A row's expansion shows its source and destination IP, user,
-  host and the raw payload, kept for provenance.
+**Search this IP in any role** (from the event sheet) and the Round 18 chat links write
+an entity condition such as `@ip:"10.40.1.42"`. An entity band then appears above the
+chart: the value and its role, when it was first and last seen in the range, and
+**Matched as** (how many events hold the value in each role field: source, destination,
+client, server, host or related). An event can hold the value in several roles, so these
+counts overlap and do not add up. **Remove** takes the condition out of the query;
+**Ask AI** asks chat about the value.
 
-On a phone the events are a list rather than a table.
+## The query language
+
+One query language serves Logs today and hunting later. It is close to KQL.
+
+| You type | It finds |
+|---|---|
+| `user.name:alice` | events whose `user.name` is exactly `alice` |
+| `message:"failed password"` | a phrase; quote any value that holds a space, a bracket or a quote |
+| `event.outcome:(failure OR unknown)` | any of several values (at most 100) |
+| `NOT event.outcome:success` or `-event.outcome:success` | everything else |
+| `destination.port >= 1024`, `@timestamp > now-15m` | a comparison on a number or a time |
+| `network.bytes:[1000 TO *]` | a range; `*` leaves an end open |
+| `process.name:power*` | a pattern (`*` and `?`), which must start with a character |
+| `process.name:*` | events that have the field at all |
+| `failed` or `"failed password"` | free text over the message fields |
+
+`AND`, `OR` and `NOT` are written in upper case; a lowercase `and`, `or` or `not` is
+searched as a word, and the bar says so. `NOT` binds tightest, then `AND`, then `OR`;
+writing two conditions side by side means `AND`. Use brackets to group.
+
+**Letter case.** Keyword fields compare letter case exactly: `user.name:Alice` does not
+find `alice`. Analysed text fields (such as `message` on most mappings) and free text
+ignore letter case.
+
+**Quoting and backslashes.** Inside quotes, write `\"` for a quote and `\\` for a
+backslash; a backslash before any other character stays a backslash, so
+`process.executable:"C:\Windows\System32\cmd.exe"` finds that path as typed. A quoted
+value is never a pattern: `file.name:"*"` finds a file named `*`.
+
+**Colons.** After `field:`, a value runs to the next space or bracket, so
+`@ip:2001:db8::1`, `url.full:http://a.example/x` and
+`@timestamp > 2026-12-12T09:30:00Z` read as one value each.
+
+### Filter by rule, severity, source or entity
+
+In **Triage → Logs**, filter by rule with `@rule:"Port scan against the web tier"`, by
+severity with `@level:high` or `@level>=high`, by source with
+`@source:"Elasticsearch (ECS logs)"` and by an entity with `@ip:192.0.2.150`. A rule's
+sheet (**Open all N in Logs**), a case's **Open in Logs** and chat answers write these
+filters for you.
+
+**Keywords.** Words that start with `@` are the product's own:
+
+| Keyword | Value |
+|---|---|
+| `@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url` | the value in any role field of its kind (`@ip` takes a network such as `10.0.0.0/8`) |
+| `@ip.source`, `@ip.destination`, `@user.source`, `@user.destination`, `@domain.source`, `@domain.destination` | the same, in one direction |
+| `@level` | `info`, `low`, `medium`, `high` or `critical` on each source's own severity scale; also `@level>=high` |
+| `@role` | `events` or `alerts`, from the source's feeds |
+| `@feed` | a feed id |
+| `@source` | a source id or its name |
+| `@rule` | a rule, exactly as named |
+
+**When something is wrong.** About 300 milliseconds after you stop typing, the query is
+checked: a problem is underlined at its exact place and listed under the bar ("Problem:
+No source in this search has a field named "event.outcom"." with **Use event.outcome**).
+Select a problem to move the cursor there. A query with a problem does not run; the
+results of the last query that ran stay, and the bar says which query that was. Notes,
+such as a field that only some sources have, never stop a search.
+
+**Suggestions.** While you type, the bar suggests fields (with their type), the `@`
+keywords and, after `field:`, values the sources hold. Up and Down move into the list,
+Tab or Enter inserts the chosen suggestion, Enter with nothing chosen runs the query, and
+Escape closes the list.
+
+**Clicks write the query for you.** Filter for, Filter out, Search this IP in any role and
+every Open in Logs turn a value into query text one way only, always as a quoted value,
+so a value that looks like query syntax (`") OR ("`) stays a value. A value that cannot be
+searched for (a line break, a control or invisible character, more than 1,024
+characters) leaves the action disabled with "This value cannot be searched for. Copy it
+instead." A filter added to a query with `OR` at the top is bracketed first, a filter that
+is already there changes nothing, and Filter out replaces its own Filter for.
+
+## The event sheet
+
+Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels
+wide; full screen on a phone). The sheet reads the event again from its source and shows
+its time in your time zone (the other zone in the tooltip), source, index, event id, role
+and feed ("Alert, Detections feed"), level, rule, addresses, user, host, action, outcome
+and message, then the record:
+
+- **Table** lists every field and value; **Find a field or value** narrows it. Each row's
+  menu offers **Filter for this value**, **Filter out this value**, **Add as column**,
+  **Search this IP in any role** (on address, user, host, domain, hash and URL fields) and
+  **Copy value**; an entity value also offers **Ask AI**.
+- **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.
+
+The footer has **Copy link** (a Logs link that opens this event with your columns and
+sort), **Surrounding events**, and **Previous event** and **Next event** when the list
+allows. Moving to the next event keeps the current one on screen, dimmed, until the next
+one arrives. While the sheet is open beside the list, the list keeps its time, level, host
+and message columns clear of the sheet. When the source no longer holds the event, the
+sheet says why, with **Try again** when the source did not answer.
+
+The **Rule** of an event is its detection rule. An ordinary event whose source names no
+rule shows the module that logged it as **Module** instead, and the table leaves its Rule
+cell empty, so a routine DNS or web event never reads as a rule.
+
+The same sheet opens from a source's **Events** tab, a case's **Evidence** and a chat
+answer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on
+the event's source around the event's time.
+
+### Surrounding events
+
+**Surrounding events** shows the events just before and after this one, with the event
+marked **This event**. **Around** picks the **Same source**, **Same host** or **Same
+user**; **Show 5 earlier** and **Show 5 later** read more (then 25 at a time, up to 100
+each side). An event with no host or user says so and shows the source's events instead.
+**Back to the event** returns. Selecting one of the surrounding events opens it: on Logs
+it becomes the open row; in a case's Evidence, a source's Events tab or a chat answer it
+opens in the same sheet, with **Back to the first event**.
+
+## Live
+
+Set the time range's refresh to **Live** to follow new events: every 5 seconds, while the
+tab is visible and the window ends now, new events appear at the top and are briefly
+highlighted (not with reduced motion). The rate line ("about 2.4 events a second") explains
+how it was worked out. Live pauses while the pointer is on the rows, a row has keyboard
+focus, or an event or a rule is open; while it waits it counts the new events ("Live paused
+while you read. 12 new events.") and **Resume** carries on. When more new events arrived
+than one refresh shows, a row between the new and the older events says how many are not
+shown, with **Show them**, which searches exactly that gap. After three failed refreshes
+Live stops and says so. Live follows the newest events, so it runs with **Newest first**
+and on a window that ends now; picking it with **Oldest first** or a window fixed in the
+past says why it stays off.
+
+## Keyboard
+
+| Key | Where | Does |
+|---|---|---|
+| `/` | Logs | focus the query |
+| `g` | Logs | go to the results (the row you last used, or the first) |
+| `?` | Logs | list these keys |
+| `j` or Down, `k` or Up | the table | next or previous row |
+| Right, Left | a row | move between the row's time and its rule |
+| Enter or `o` | the table | open the event |
+| `[` and `]` | the event sheet | previous or next event |
+| `f`, `F` | a field row of the sheet | filter for, filter out the value |
+| `c` | a field row of the sheet | add the field as a column |
+| Escape | anywhere | close the innermost layer |
+| Shift+L | Logs | turn Live on or off |
+
+The table is one stop for Tab: Tab reaches the row you last used and the next Tab leaves the
+table. **Skip to the results**, the first stop after the query, goes there directly.
+Keys never fire while you type in a field, or with Ctrl, Alt or Cmd held. Inside a case,
+the event sheet's keys stay in the sheet and the Case Manager's own keys keep their
+meaning.
+
+## Links and the URL
+
+The address holds the query as typed, the window (relative and calendar ranges are kept
+as written, so a link reads the same to whoever opens it) and the open event, so Back
+undoes a search and a link reopens the same view. Links from earlier versions still
+open: their rule, severity, source and entity filters are written into the query once.
+
+## Sources held in memory and event logs that arrive by push
+
+A pull source (Elasticsearch, OpenSearch, Wazuh) is searched natively over everything its
+index pattern holds, typed by its own field mapping and read with its read-only key. A
+push, queue or object-store receiver keeps only its newest 500 events in memory; Logs
+searches those, comparing values exactly, and its chip says *Held in memory*.
+
+!!! warning "Forward event logs you want to search"
+
+    To search event logs that arrive by push (syslog, HTTP, queues), forward them to
+    Elasticsearch or OpenSearch as well and add that cluster as a pull source. The push
+    buffer is volatile: restarting the backend clears it.
+
+**Check a cluster before you rely on it.** An operator can run
+`scripts/probe_log_explore.py` against an index with a read-only key: it reads the field
+capabilities, sends the explorer's searches, chart and field reads, and prints each
+request's status, time, total and any refused clause, never a document value.
 
 ## A rule's sheet
 
@@ -62,45 +255,25 @@ top source IPs and targets, the latest alerts, the cases, and the rule's facts (
 is defined, its tuning and any "declared benign" policy). Each part checks its own
 permission, so a missing permission hides one part, never the sheet, and the sheet never
 states a zero it did not count. Opening it calls no model. **Open all N in Logs** opens
-**Triage → Logs** filtered to that rule (the number only when the count is exact),
-**Show the N cases** opens those cases, and **Ask AI about this rule** asks chat about
-it.
-
-## Exact filters
-
-Opened from a rule's sheet or a chat answer, **Triage → Logs** can carry exact filters
-the server applies: "Rule is" (the exact rule value), "Severity is High" (one named
-level) and "Severity High or above". Each is a removable chip. While "Rule is" is set
-the Rule column is left out, and the event count above the table is the server's matched
-count ("381 events · last 3 days", or "At least 1,000 events" when a source could not
-count exactly), never a sum of the rows shown. The filters apply to a live-tail buffer
-too, and while one is set the buffer is also kept to the time range, so its rows match
-the window the header names. A linked window longer than 90 days keeps every filter and
-reads the last 90 days of that window, and the header says so.
-
-### An entity from chat
-
-**Open in Logs** under a chat answer about one value ("Investigate all logs from
-198.51.100.77") opens **Triage → Logs** with an entity chip, for example "IP is
-198.51.100.77, any role": every event that holds the value in any role field of its kind
-(source, destination, client, server, host or the related fields), or in one direction
-("as destination") when the answer asked for one. The count above the table is the
-server's, over the answer's window, so Logs shows the population the answer counted.
-Remove the chip to browse the window without it.
-
-!!! warning "Recent push logs are not an archive"
-
-    The push browse buffer is volatile. Restarting the backend clears it. Cases keep
-    selected identifiers and evidence, but the authoritative raw event should remain
-    in the sending system, broker, or object store.
+Logs on that rule, **Show the N cases** opens those cases, and **Ask AI about this rule**
+asks chat about it.
 
 ## Browse one source
 
-From **Platform → Sources**, open a source and choose its log view when available.
-This runs the same bounded source-specific search or buffer read. An empty result can
-mean a quiet source, an overly narrow time range, a mapping mismatch, or a source that
-has not received data; check source health and coverage before concluding that the
-pipeline is broken.
+From **Platform → Sources**, open a source and choose its **Events** tab: its newest 25
+events of the last 24 hours in the same event table, with how many events it holds in that
+time. Select a row to open the event sheet. **Open in Logs**, on the tab or in the source's
+row menu on the Sources list, opens the explorer on that source. A source that is turned off
+still shows its events: the tab says that nothing new arrives from it and shows the events
+it still holds. A source whose connector cannot list events is not read; the tab says "This
+source cannot list its events." and offers no **Open in Logs**. While Demo mode is on, a
+real source that could list its events says "Demo mode is on, and the Demo view reads only
+the Demo sources, so this source's events are not listed here." An empty result can mean a
+quiet source, a mapping mismatch or a source that has not received data; check source health
+before concluding that the pipeline is broken.
+
+A case's **Evidence** offers **Search in Logs** beside its primary entity: Logs opens on the
+last 7 days with every event that holds the value in any role (`@ip:"203.0.113.9"`).
 
 ## Global search and command palette
 
@@ -125,18 +298,21 @@ to the top, unless you already moved it with the arrow keys or the pointer.
 Global search is bounded and requires `cases:read`. It is a navigation aid, not an
 unbounded raw-event search engine.
 
-**Open in Logs** on a Workspace Chat result opens this page with the exact query,
-source, and absolute time window behind that result, so you can inspect the events
-yourself. It is offered only when the Logs page can apply the same filter. **Live tail**
-is unavailable only while that window ends at a fixed time in the past, because nothing
-new can arrive in it; choose another time range to follow new events.
+**Open in Logs** on a Workspace Chat result opens Logs with the exact query and absolute
+time window behind that result, so you can inspect the events yourself.
+
+## What is recorded
+
+Each person's searches are recorded as **Logs searched** rows (one per query and set of
+sources every ten minutes, naming the query and the sources read), and opening an event or
+its surrounding events as **Log event viewed**. Nothing you search is sent to a model.
 
 ## Treat log content as data
 
 Log messages, field names, entities, and raw payload values can be attacker
-controlled. Agentic SOC renders them as plain data and fences them before model use. Do not
-copy an instruction embedded in a log into a trusted runbook or memory entry without
-independent verification.
+controlled. Agentic SOC renders them as plain text and fences them before any model use.
+Do not copy an instruction embedded in a log into a trusted runbook or memory entry
+without independent verification.
 
 Continue with [Investigation](investigation.md) or the
 [source support matrix](../sources/support-matrix.md).

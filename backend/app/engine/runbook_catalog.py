@@ -51,6 +51,7 @@ and advisory guidance only.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import os
@@ -66,6 +67,7 @@ from ..audit.changes import diff_changes, is_secret_key, redact_text
 from ..constants import TERMINAL_CASE_STATUSES
 from ..models import (
     AUDIT_CHANGE_VALUE_MAX_CHARS,
+    RUNBOOK_STEP_MAX_REASON_CHARS,
     MatchPreview,
     MatchPreviewCase,
     MatchPreviewCounts,
@@ -472,7 +474,10 @@ def operator_detail(
         retired=doc.retired_version if doc.retired else None,
         versions=[
             RunbookVersionListItem(version=v.version, state=v.state, published_by=v.published_by,
-                                   published_at=v.published_at, review_notes=list(v.review_notes))
+                                   published_at=v.published_at, review_notes=list(v.review_notes),
+                                   withdrawn_by=v.withdrawn_by, withdrawn_at=v.withdrawn_at,
+                                   withdrawn_reason=v.withdrawn_reason, reinstated_by=v.reinstated_by,
+                                   reinstated_at=v.reinstated_at, copied_from=v.copied_from)
             for v in sorted(versions, key=lambda v: v.version, reverse=True)
         ],
         open_runs_by_version=dict(open_runs or {}),
@@ -985,7 +990,13 @@ def unchanged_save(doc: Any, defn: RunbookDefinition) -> bool:
 def t_discard_draft(doc: Any, *, actor: str, now: str) -> tuple[Any | None, RunbookVersionDoc]:
     """Remove the working version. Returns ``(new document, removed version)``; the new
     document is ``None`` when nothing else is left (a never-published runbook
-    disappears). Published history is never deleted."""
+    disappears). Published history is never deleted.
+
+    Round 19: when the removed version is a Move back to trial copy (``copied_from``
+    M) and the runbook is left with no live, retired or working version (it was moved
+    back with No version meanwhile), version M becomes ``retired``, so the runbook reads
+    Retired and can be restored instead of vanishing from every list
+    (:func:`discard_retired_version` names it)."""
     working = working_version(doc)
     if working is None:
         raise state_error("There is no draft to discard.")
@@ -993,7 +1004,25 @@ def t_discard_draft(doc: Any, *, actor: str, now: str) -> tuple[Any | None, Runb
     if not remaining:
         return None, working
     left = doc.model_copy(update={"versions": remaining, **_touch(doc, actor, now)})
+    copied = working.copied_from
+    if (copied is not None and left.live is None and left.retired_version is None
+            and working_version(left) is None):
+        source = left.version(int(copied))
+        if source is not None and source.state == "superseded":
+            retired = source.model_copy(update={"state": "retired", "retired_by": actor, "retired_at": now})
+            left = left.model_copy(update={"versions": _replace_version(left, int(copied), retired)})
     return with_editors(left, working.version, ()), working
+
+
+def discard_retired_version(before: Any, after: Any | None) -> int | None:
+    """The version a discard retired (Round 19, :func:`t_discard_draft`), or None."""
+    if after is None:
+        return None
+    was = {v.version: v.state for v in before.versions}
+    for item in after.versions:
+        if item.state == "retired" and was.get(item.version) == "superseded":
+            return int(item.version)
+    return None
 
 
 def _require_version(doc: Any, number: int) -> RunbookVersionDoc:
@@ -1145,6 +1174,111 @@ def t_restore_version(doc: Any, number: int, *, actor: str, now: str) -> Any:
     # The restored text was published once, so it was approved; the restorer is its
     # only new writer.
     return with_editors(updated, created.version, [actor])
+
+
+# --------------------------------------------------------------------------- #
+# Round 19: Move back to trial (D28: the live text is copied, never edited in place).
+# --------------------------------------------------------------------------- #
+RETURN_ONLY_LIVE = "Only the live version can be moved back to trial."
+RETURN_HAS_WORKING = (
+    "This runbook has a draft or a version in review. Discard it, or publish it, before moving the "
+    "live version back to trial."
+)
+RETURN_NO_PREVIOUS = "There is no earlier published version to make live. Choose No version meanwhile."
+
+
+def previous_published(doc: Any, number: int) -> RunbookVersionDoc | None:
+    """The highest-numbered version below ``number`` that was published once and is
+    now ``superseded`` (what Move back to trial makes live again), or None."""
+    found = [
+        v for v in doc.versions
+        if v.version < int(number) and v.state == "superseded" and v.published_at
+    ]
+    return max(found, key=lambda v: v.version) if found else None
+
+
+def previous_invalid(version: RunbookVersionDoc) -> CatalogError:
+    return invalid(
+        publishable_issues(version.definition, origin="operator", version=version.version),
+        message=(f"Version {version.version:,} has problems to fix, so it cannot be made live again. "
+                 "Choose No version meanwhile."),
+    )
+
+
+def t_return_to_trial(doc: Any, number: int, *, meanwhile: str, reason: str, actor: str, now: str) -> Any:
+    """Move the live version ``number`` back to trial (``runbooks:publish``, D28).
+
+    Version ``number`` is withdrawn (``superseded`` with ``withdrawn_by``, ``_at`` and
+    ``_reason``); its text is copied to the next version number, in review, with
+    ``copied_from`` ``number`` (published text never changes in place, so a later Send
+    back and edit never rewrites it). With ``meanwhile`` ``previous`` the highest earlier
+    published version is checked again and made live (``reinstated_by``, ``_at``); with
+    ``none`` no version of this runbook is live. The copy's writers are the live text's
+    writers (:func:`version_editors`), so its later publish keeps the distinct-approver
+    rule; the withdrawer is not added. Review dates are not changed."""
+    live = doc.live
+    if live is None or int(live.version) != int(number):
+        raise state_error(RETURN_ONLY_LIVE)
+    if working_version(doc) is not None:
+        raise state_error(RETURN_HAS_WORKING)
+    restored = None
+    if meanwhile == "previous":
+        restored = previous_published(doc, number)
+        if restored is None:
+            raise state_error(RETURN_NO_PREVIOUS)
+        if publishable_issues(restored.definition, origin=doc.origin, version=restored.version):
+            raise previous_invalid(restored)
+    next_number = doc.next_version_number()
+    copy = new_version(live.definition, number=next_number, state="in_review", author=live.author, now=now)
+    copy = copy.model_copy(update={
+        "submitted_by": actor, "submitted_at": now, "copied_from": int(number), "review_notes": [],
+    })
+    versions: list[RunbookVersionDoc] = []
+    for item in doc.versions:
+        if item.version == live.version:
+            item = item.model_copy(update={
+                "state": "superseded", "superseded_at": now, "withdrawn_by": actor, "withdrawn_at": now,
+                "withdrawn_reason": (reason or "").strip()[:RUNBOOK_STEP_MAX_REASON_CHARS] or None,
+            })
+        elif restored is not None and item.version == restored.version:
+            item = item.model_copy(update={"state": "published", "reinstated_by": actor, "reinstated_at": now})
+        versions.append(item)
+    versions.append(copy)
+    editors = version_editors(doc, int(number))
+    updated = doc.model_copy(update={
+        "versions": sorted(versions, key=lambda v: v.version), **_touch(doc, actor, now),
+    })
+    return with_editors(updated, next_number, editors)
+
+
+def t_undo_return_to_trial(doc: Any, *, copied: int, number: int, restored: int | None, actor: str,
+                           now: str) -> Any:
+    """Undo :func:`t_return_to_trial` when its trial could not start (D4): the copy
+    ``copied`` (in review, ``copied_from`` ``number``) is removed, version ``number``
+    is live again with its withdrawn fields cleared, and ``restored`` (if any) is
+    ``superseded`` again with its reinstated fields cleared."""
+    copy = doc.version(int(copied))
+    if copy is None or copy.state != "in_review" or copy.copied_from != int(number):
+        raise state_error("The version moved back to trial changed, so the move cannot be undone.")
+    source = doc.version(int(number))
+    if source is None or source.state != "superseded":
+        raise state_error("The withdrawn version changed, so the move cannot be undone.")
+    versions: list[RunbookVersionDoc] = []
+    for item in doc.versions:
+        if item.version == int(copied):
+            continue
+        if restored is not None and item.version == int(restored) and item.state == "published":
+            item = item.model_copy(update={"state": "superseded", "reinstated_by": None, "reinstated_at": None})
+        elif item.version == int(number):
+            item = item.model_copy(update={
+                "state": "published", "superseded_at": None, "withdrawn_by": None, "withdrawn_at": None,
+                "withdrawn_reason": None,
+            })
+        versions.append(item)
+    if sum(1 for v in versions if v.state == "published") != 1:
+        raise state_error("Another version is live now, so the move cannot be undone.")
+    updated = doc.model_copy(update={"versions": versions, **_touch(doc, actor, now)})
+    return with_editors(updated, int(copied), ())
 
 
 def new_operator_runbook(defn: RunbookDefinition, *, actor: str, now: str, origin: str = "operator",
@@ -1379,11 +1513,20 @@ def source_types_of(prefs: Any) -> dict[str, str]:
     return out
 
 
-async def recent_cases(cases_store: Any, *, days: int, limit: int) -> list[Any]:
-    """The newest ``limit`` cases created in the last ``days`` days, newest first."""
+async def recent_cases(cases_store: Any, *, days: int, limit: int, activity: str | None = None) -> list[Any]:
+    """The newest ``limit`` cases created in the last ``days`` days, newest first. ``activity``
+    (``exclude``, Round 19) is passed to a store whose window listing takes it, so open Event
+    activity does not fill the read; a store that cannot leaves it to the caller."""
     since = _iso(now_utc() - timedelta(days=days))
+    window_args: dict[str, Any] = {}
+    if activity is not None:
+        try:
+            if "activity" in inspect.signature(cases_store.list_window).parameters:
+                window_args["activity"] = activity
+        except (TypeError, ValueError):
+            pass
     rows, _total, _exact = await cases_store.list_window(
-        created_from=since, limit=limit, sort_field="created_at", sort_order="desc",
+        created_from=since, limit=limit, sort_field="created_at", sort_order="desc", **window_args,
     )
     out = []
     for row in rows:
@@ -2256,6 +2399,10 @@ __all__ = [
     "state_changes",
     "summary_from_row",
     "t_discard_draft",
+    "discard_retired_version",
+    "previous_published",
+    "t_return_to_trial",
+    "t_undo_return_to_trial",
     "t_publish",
     "t_reject",
     "t_restore",

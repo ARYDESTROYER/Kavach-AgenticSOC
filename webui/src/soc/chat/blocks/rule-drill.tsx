@@ -163,13 +163,32 @@ export interface AnswerRuleLinkProps {
 }
 
 /**
+ * The accessible name of an answer's rule link whose visible text is not the rule value
+ * (Round 19 leftover L11, WCAG 2.5.3 Label in Name): "Open rule <shown> (<value>)", as the
+ * Logs explorer names it, so speech input can say what it shows; `undefined` (RuleLink's
+ * own "Open rule <value>") when it shows the value itself.
+ */
+export function answerRuleLabel(rule: string, children: React.ReactNode): string | undefined {
+  const shown = typeof children === 'string' || typeof children === 'number' ? String(children) : null;
+  return shown !== null && shown !== rule ? `Open rule ${shown} (${rule})` : undefined;
+}
+
+/**
  * A rule name in an answer that opens its rule sheet: the shared `RuleLink` (inline mono,
  * a quiet dotted underline, "Open rule <value>"), on the card's sheet host.
  */
 export function AnswerRuleLink({ target, origin, children, className, title }: AnswerRuleLinkProps) {
   const t = ruleSheetTarget(target, origin);
   return (
-    <RuleLink rule={t.rule} window={t.window} sourceId={t.sourceId} origin={t.origin} className={className} title={title}>
+    <RuleLink
+      rule={t.rule}
+      window={t.window}
+      sourceId={t.sourceId}
+      origin={t.origin}
+      className={className}
+      title={title}
+      label={answerRuleLabel(t.rule, children)}
+    >
       {children}
     </RuleLink>
   );

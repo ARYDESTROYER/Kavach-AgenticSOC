@@ -12,6 +12,7 @@
  * caller to render as text (#9).
  */
 import type { AssetRangeReading, SlaClockWire, SlaReadingWire } from '@/lib/explain/builders';
+import { isEventActivity } from '@/lib/case-members';
 import type { Case, SlaPolicy, TriageRelatedCase, TriageRelationship } from '@/lib/types';
 
 import { serverSlaReading, slaReading, type SlaReading } from './caseFacts';
@@ -62,6 +63,7 @@ export function triageSla(response: unknown): SlaReadingWire | null {
   return {
     clock: typeof sla.clock === 'string' ? sla.clock : 'response',
     start_at: str(sla.start_at),
+    start_source: str(sla.start_source),
     anchor: typeof sla.anchor === 'string' ? sla.anchor : 'created',
     responded_at: str(sla.responded_at),
     target_minutes: num(sla.target_minutes) ?? null,
@@ -167,6 +169,19 @@ export function readTriageRelated(response: unknown, selfId?: string | null): Tr
   return out;
 }
 
+/** What the case's rule values name: a detection rule, or the module that logged the events. */
+export type TriageRuleKind = 'module' | 'rule';
+
+/**
+ * The triage read's `rule_kind` (Round 19, the integration review BE-SEAM-1 and DEMO-2): `module`
+ * when the case's rule values name the module that logged the events (the default rule field,
+ * event.module), `rule` otherwise, or null when the read does not say (an older server).
+ */
+export function triageRuleKind(response: unknown): TriageRuleKind | null {
+  const value = record(response)?.rule_kind;
+  return value === 'module' || value === 'rule' ? value : null;
+}
+
 /**
  * The meta strip's SLA phrase from the server's reading ("Response due in 45m",
  * "Resolution overdue by 2h"): `caseFacts.serverSlaReading`, the one formatter, which
@@ -194,5 +209,11 @@ export function caseSlaReading(
 ): SlaReading | null {
   const server = slaFromServer(serverSla, now);
   if (server || terminal) return server;
+  // Round 19 (EVR, C11): Event activity has no SLA (the triage read says
+  // `sla_not_tracked`), so the policy is not read for it either.
+  if (isEventActivity(c)) return null;
   return slaPolicy ? slaReading(c, slaPolicy, now) : null;
 }
+
+/** Round 19 (EVR, SPEC 5.3): the words where an Event activity case's SLA would be. */
+export const NO_SLA_EVENT_ACTIVITY = 'No SLA: event activity';

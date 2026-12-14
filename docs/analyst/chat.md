@@ -662,13 +662,17 @@ row or bar you opened it from stays marked, and the keys you type stay in the sh
   such as a case's own window, names its times in UTC, such as "Oct 29, 12:14 to 12:17
   UTC", and the Alerts figure reads the same label. When you pick another window, a
   screen reader hears what it now shows once the figures arrive, for example "Last 7
-  days: 381 alerts from this rule."
+  days: 381 alerts from this rule." The sheet calls the rule's matched records alerts,
+  events or records, by what they are: alerts when every one comes from an alert feed,
+  events when every one comes from a feed that declares the events role, records when they
+  are mixed or not known (a source or feed that declares no role). The figures, headings,
+  empty lines and actions below use the same word.
 - **Key figures.** Alerts in the window, with "≥" and "At least this many" when part of
   the count could not be counted exactly (the note under the chart says why). Cases,
   Still open ("of N cases") and Analyst outcome count every case the rule ever opened, all
   time, the same cases **Show the N cases** lists. Still open appears once the rule has
-  opened a case; before that, Cases reads 0 and Analyst outcome says "no cases from this
-  rule". Analyst outcome counts only what an analyst decided: confirmed, benign, and not
+  opened a case, and counts open Event activity too; before that, Cases reads 0 and Analyst
+  outcome says "no cases from this rule". Analyst outcome counts only what an analyst decided: confirmed, benign, and not
   graded (cases no analyst classified, including cases closed by an analyst policy or
   closed without a classification). The AI verdict is never counted as an analyst
   outcome. Under the figures: when the rule was last and first seen, in UTC.
@@ -687,11 +691,12 @@ row or bar you opened it from stays marked, and the keys you type stay in the sh
   agent detected", has no Ask AI yet. Following an action closes the sheet.
 - **Sections**, each with its own access line ("You do not have access to log sources.",
   "... to cases.", "... to detection rules.", "... to tuning."):
-    - **Alerts over time by severity**, captioned "exact", "sampled" (drawn from each
-      source's newest 200 events) or "not exact" (a source did not answer, or a store
-      answered in part), with the reason underneath;
+    - **Alerts over time by severity** (or events or records, as above), captioned
+      "exact", "sampled" (drawn from each source's newest 200 events) or "not exact" (a
+      source did not answer, or a store answered in part), with the reason underneath;
     - **Top source IPs** and **Top targets**, with the same captions;
-    - **Latest alerts**: the newest 5, shown to you only and never sent to the assistant;
+    - **Latest alerts** (or events or records): the newest 5, shown to you only and never
+      sent to the assistant;
     - **Cases from this rule**: the newest 5, by case number, with status and the AI
       verdict;
     - **About this rule**: defined in the source SIEM, or "A suite rule, <name>, enabled"
@@ -1309,6 +1314,15 @@ instead. The suggestion "What should I do next on case …?" reads your own open
 too, so its answer can say whether the case is your only one and list your others.
 Asked right after you assign a case, it already counts and lists that case: the count
 and the list always describe the same cases.
+
+Chat's open counts, its lists of open cases and **Open now** leave open
+[Event activity](case-manager.md#event-activity) out, as the Case Manager's **Active** scope
+does, so an answer's open count and its open list always describe the same cases. Asked how
+many open cases are Event activity, chat counts every open case and names the Event activity
+among them. A split into open and closed cases, and the **Still open** figure of a case list
+that holds open and closed cases, still include open Event activity, as the Cases list does
+without its **Active** filter; a list of cases with one status (for example open) includes it
+too. The Case Manager's **Event activity** scope lists it.
 
 The shift report names the 5 most overdue open cases and the 5 closest to their response
 target (nearest first), each with who has it; its totals count every one. An answer from

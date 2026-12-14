@@ -1,0 +1,295 @@
+{
+  "status": 200,
+  "body": {
+    "rows": [
+      {
+        "id": "push:223f78c57b8e:1a6001847df6b2d187b828685f684c85",
+        "ts": "2026-12-13T03:03:53.606000+00:00",
+        "ts_ms": 1797131033606,
+        "source_id": "demo-splunk",
+        "source_name": "Splunk Enterprise Security (HEC)",
+        "role": "events",
+        "feed_id": "",
+        "level": "medium",
+        "severity": 30.0,
+        "rule": "Successful portal API request",
+        "source_ip": "10.20.23.106",
+        "user": "njoshi",
+        "host": "sql02",
+        "message": "10.20.23.106 - njoshi [13/Dec/2026:03:03:53 +0000] \"GET /api/v2/applications HTTP/1.1\" 200 842 \"https://portal.demo.example/\" \"Mozilla/5.0\""
+      },
+      {
+        "id": "push:6d68f87e5ee2:f85386dc249a6e2a1d9a6dfd8a530fbf",
+        "ts": "2026-12-13T03:03:53.606000+00:00",
+        "ts_ms": 1797131033606,
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "role": "events",
+        "feed_id": "",
+        "level": "medium",
+        "severity": 30.0,
+        "rule": "Allowed application flow",
+        "source_ip": "10.20.36.135",
+        "user": "akulkarni",
+        "host": "backup01",
+        "message": "Allowed application flow: akulkarni on backup01 from 10.20.36.135"
+      },
+      {
+        "id": "push:e3f2b894d187:845b36ef8284add65d2fd045a038a496",
+        "ts": "2026-12-13T03:03:53.606000+00:00",
+        "ts_ms": 1797131033606,
+        "source_id": "demo-wazuh",
+        "source_name": "Wazuh Manager (endpoint telemetry)",
+        "role": "events",
+        "feed_id": "",
+        "level": "medium",
+        "severity": 30.0,
+        "rule": "Expected signed process start",
+        "source_ip": "10.20.39.180",
+        "user": "admin_ops",
+        "host": "LP-WS-001",
+        "message": "Expected signed process start: admin_ops on LP-WS-001 from 10.20.39.180"
+      },
+      {
+        "id": "push:af88d89d119f:f045b5536eba8ad41d942468a7ae19c8",
+        "ts": "2026-12-13T03:03:53.606000+00:00",
+        "ts_ms": 1797131033606,
+        "source_id": "demo-syslog",
+        "source_name": "Network & Linux (RFC 5424 Syslog)",
+        "role": "events",
+        "feed_id": "",
+        "level": "medium",
+        "severity": 30.0,
+        "rule": "SSH session accepted",
+        "source_ip": "10.20.23.52",
+        "user": "njoshi",
+        "host": "dc01",
+        "message": "SSH session accepted: njoshi on dc01 from 10.20.23.52"
+      },
+      {
+        "id": "push:a820050fa02b:457b0a1fb94c5ddc08fd370cc1f2669e",
+        "ts": "2026-12-13T03:03:53.606000+00:00",
+        "ts_ms": 1797131033606,
+        "source_id": "demo-entra-id",
+        "source_name": "Microsoft Entra ID / Active Directory",
+        "role": "events",
+        "feed_id": "",
+        "level": "medium",
+        "severity": 30.0,
+        "rule": "Successful interactive sign-in",
+        "source_ip": "10.20.34.106",
+        "user": "rmenon@lumenpay.example",
+        "host": "LP-WS-019",
+        "message": "Successful interactive sign-in: rmenon on LP-WS-019 from 10.20.34.106"
+      }
+    ],
+    "sources": [
+      {
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "ok": true,
+        "error": null,
+        "mode": "native",
+        "has_feeds": true,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 76,
+        "total": {
+          "count": 308,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 297,
+        "warnings": [],
+        "kql": "*",
+        "dsl": {
+          "size": 200,
+          "sort": [
+            {
+              "@timestamp": {
+                "order": "desc"
+              }
+            }
+          ],
+          "query": {
+            "bool": {
+              "filter": [
+                {
+                  "range": {
+                    "@timestamp": {
+                      "gte": 1797044640110,
+                      "lte": 1797131040110,
+                      "format": "epoch_millis"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "_source": {
+            "includes": [
+              "@timestamp",
+              "source.ip",
+              "user.name",
+              "host.name",
+              "event.module",
+              "rule.name",
+              "event.severity",
+              "message",
+              "description",
+              "full_log",
+              "event.original",
+              "log.message",
+              "event.action",
+              "rule.description",
+              "destination.ip",
+              "destination.port",
+              "event.outcome",
+              "rule.id"
+            ]
+          },
+          "track_total_hits": 10000,
+          "timeout": "7500ms"
+        }
+      },
+      {
+        "source_id": "demo-splunk",
+        "source_name": "Splunk Enterprise Security (HEC)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 40,
+        "total": {
+          "count": 40,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 297,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 30,
+        "total": {
+          "count": 30,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 297,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-wazuh",
+        "source_name": "Wazuh Manager (endpoint telemetry)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 18,
+        "total": {
+          "count": 21,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 297,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-syslog",
+        "source_name": "Network & Linux (RFC 5424 Syslog)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 18,
+        "total": {
+          "count": 18,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 297,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-entra-id",
+        "source_name": "Microsoft Entra ID / Active Directory",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 18,
+        "total": {
+          "count": 18,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 297,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      }
+    ],
+    "total": {
+      "count": 435,
+      "relation": "eq"
+    },
+    "first": 1,
+    "last": 200,
+    "more": true,
+    "cursor": "eyJkIjoiZGVtb3J1bi04MTRkZDRlZTJkNWI0NTJiOGVlODBjZWYxZDU2OGU1OCIsImlhdCI6MTc5NzEzMTA0MCwibiI6MjAwLCJudyI6MTc5NzEzMTA0MDExMCwicCI6eyJkZW1vLWVsYXN0aWMiOnsiYiI6MTc5NzEwOTc1MDYxMywiZCI6ZmFsc2UsImsiOlsibG9ncy1kZW1vLWVjcy1ldmVudHMtMjAyNi4xMi4xMlx1MDAxZmRlbW8tZXMtNDQwNSJdLCJ4IjpmYWxzZX0sImRlbW8tZW50cmEtaWQiOnsiYiI6MTc5NzEzMDkxMzc1OCwiZCI6dHJ1ZSwiayI6WyJkZW1vLWVudHJhLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0xNC0wIiwiZGVtby1lbnRyYS1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMTktMCIsImRlbW8tZW50cmEtbmF0aXZlXHUwMDFmZGVtby10dW5lLTI0LTAiLCJkZW1vLWVudHJhLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0yOS0wIiwiZGVtby1lbnRyYS1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtNC0wIiwiZGVtby1lbnRyYS1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtOS0wIl0sIngiOmZhbHNlfSwiZGVtby1xcmFkYXIiOnsiYiI6MTc5NzEyNzE4MjQ2NywiZCI6dHJ1ZSwiayI6WyJkZW1vLXFyYWRhci1uYXRpdmVcdTAwMWZkZW1vLWhpc3QtMS0wIl0sIngiOmZhbHNlfSwiZGVtby1zcGx1bmsiOnsiYiI6MTc5NzEwOTc1ODE1NiwiZCI6dHJ1ZSwiayI6WyJkZW1vLXNwbHVuay1uYXRpdmVcdTAwMWZkZW1vLWhpc3QtMC0wIl0sIngiOmZhbHNlfSwiZGVtby1zeXNsb2ciOnsiYiI6MTc5NzEzMDkxMzc1OCwiZCI6dHJ1ZSwiayI6WyJkZW1vLXN5c2xvZy1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMTMtMCIsImRlbW8tc3lzbG9nLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0xOC0wIiwiZGVtby1zeXNsb2ctbmF0aXZlXHUwMDFmZGVtby10dW5lLTIzLTAiLCJkZW1vLXN5c2xvZy1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMjgtMCIsImRlbW8tc3lzbG9nLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0zLTAiLCJkZW1vLXN5c2xvZy1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtOC0wIl0sIngiOmZhbHNlfSwiZGVtby13YXp1aCI6eyJiIjoxNzk3MTMwOTEzNzU4LCJkIjpmYWxzZSwiayI6WyJkZW1vLXdhenVoLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0xMi0wIiwiZGVtby13YXp1aC1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtMTctMCIsImRlbW8td2F6dWgtbmF0aXZlXHUwMDFmZGVtby10dW5lLTItMCIsImRlbW8td2F6dWgtbmF0aXZlXHUwMDFmZGVtby10dW5lLTIyLTAiLCJkZW1vLXdhenVoLW5hdGl2ZVx1MDAxZmRlbW8tdHVuZS0yNy0wIiwiZGVtby13YXp1aC1uYXRpdmVcdTAwMWZkZW1vLXR1bmUtNy0wIl0sIngiOmZhbHNlfX0sInFoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsInMiOiJkZXNjIiwic3JjIjpbImRlbW8tZWxhc3RpYyIsImRlbW8tc3BsdW5rIiwiZGVtby1xcmFkYXIiLCJkZW1vLXdhenVoIiwiZGVtby1zeXNsb2ciLCJkZW1vLWVudHJhLWlkIl0sInN1YiI6ImMxYzIyNGIwM2NkOWJjN2I2YTg2ZDc3ZjVkYWNlNDAxOTE3NjZjNDg1Y2Q1NWRjNDhjYWY5YWM4NzMzMzVkNmYiLCJ0Ijo0MzUsInRyIjoiZXEiLCJ2IjoxLCJ3IjpbMTc5NzA0NDY0MDExMCwxNzk3MTMxMDQwMTEwXX0.cL9b8iTfTJgHzhjymcW2sVUDM7b3wgAHCD07ZSFZPRo",
+    "position_approximate": false,
+    "newer": null,
+    "window": {
+      "from_ms": 1797044640110,
+      "to_ms": 1797131040110,
+      "from_iso": "2026-12-12T03:04:00.110Z",
+      "to_iso": "2026-12-13T03:04:00.110Z",
+      "now_ms": 1797131040110
+    },
+    "query": {
+      "q": "",
+      "ok": true,
+      "normalised": "",
+      "issues": [],
+      "tokens": [],
+      "entity": null,
+      "fields": [],
+      "top_or": false,
+      "conjuncts": []
+    },
+    "partial": false
+  },
+  "_trimmed": {
+    "rows": "5 of 200 kept"
+  }
+}

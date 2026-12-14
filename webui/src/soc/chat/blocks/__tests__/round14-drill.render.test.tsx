@@ -41,6 +41,7 @@ import { latestFixture, summaryFixture } from '@/soc/components/__tests__/rule-s
 import AnswerBlocks from '../AnswerBlocks';
 import { BlockBody, withChartDrill } from '../BlockCard';
 import { RowTrend } from '../renderers/RowTrend';
+import { answerRuleLabel } from '../rule-drill';
 import { parseBlock } from '../schema';
 import type { AnswerBlock, ChartBlock, EntityBlock, TableBlock } from '../schema';
 import sample from './fixtures/severity-sample.json';
@@ -161,6 +162,24 @@ describe('a rule table in an answer', () => {
     const { container } = show(parseBlock(base));
     expect(screen.getByRole('button', { name: `Open rule ${hostile}` })).toHaveTextContent(hostile);
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('names a rule link by what it shows and the rule it opens when the two differ (leftover L11)', async () => {
+    // WCAG 2.5.3 Label in Name: speech input says what it sees, so the accessible name holds it.
+    const base = structuredClone(sample.rules_table);
+    base.rows[0][0] = 'SSH brute force';
+    base.drill[0].opts.rule = 'LP-SSH-1001';
+    show(parseBlock(base));
+    const link = screen.getByRole('button', { name: 'Open rule SSH brute force (LP-SSH-1001)' });
+    expect(link).toHaveTextContent('SSH brute force');
+    expect(link.getAttribute('aria-label')).toContain(link.textContent ?? '');
+    fireEvent.click(link);
+    expect(getRuleSheetRequest()?.rule).toBe('LP-SSH-1001');
+    // Let the sheet it opened settle before the test ends.
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription('From your answer');
+    // A link that shows the value itself keeps the plain name.
+    expect(answerRuleLabel('web_scan', 'web_scan')).toBeUndefined();
+    expect(answerRuleLabel('r-1', 'Port scan')).toBe('Open rule Port scan (r-1)');
   });
 
   it('a model-made table names its rules as plain text', () => {

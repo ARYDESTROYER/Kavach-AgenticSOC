@@ -97,6 +97,13 @@ export type NavOpts = {
   logEntity?: string;
   logEntityKind?: string;
   logEntityRole?: string;
+  /**
+   * Logs (Round 19, EVT SPEC 5.10): `q` is the explorer's query as typed (shared with the
+   * Audit log's search key); `view` the columns and sort of a copied link
+   * (`cols=a,b;sort=asc`); `ev` the open event (`{source_id}|{index}|{id}`).
+   */
+  view?: string;
+  ev?: string;
   /*
    * Round 14 deep links (SPEC §2.2, §4.5.1, §4.6.6, §4.8.2, §4.10.12). Each is a durable
    * hash key of ONE page, validated by the router (`DEEP_LINK_KEYS` / `hashKeys` in
@@ -115,8 +122,32 @@ export type NavOpts = {
    * `completed`, `disagreed`, `expired`); a durable hash key (`#/case_manager?review=pending`).
    */
   review?: string;
+  /**
+   * Case Manager (Round 19 EVR, SPEC 5.2): open the Event activity scope. In memory only:
+   * the router never writes it to the hash, so a reload opens Active.
+   */
+  queueScope?: 'events';
   /** Runbooks: the runbook the editor opens, or `new`. */
   id?: string;
+  /**
+   * Team activity (Round 19 UIX 6): the range as its server window token (`today`,
+   * `yesterday`, `now-7d`, `now-30d` or `YYYY-MM-DD..YYYY-MM-DD`); a durable hash key
+   * (`#/team?range=now-7d`). The page re-reads it with `teamRangeFromToken`.
+   */
+  range?: string;
+  /*
+   * Runbooks (Round 19 TRIAL, SPEC §5): in-memory requests only. The router never writes
+   * them to the hash (an href carries `id` alone), so a refresh, a new tab or a typed link
+   * opens the runbook on its default view and the library at its top.
+   */
+  /** Runbooks: the editor view to open (`edit`, `preview`, `source`, `trial`, `performance`). */
+  runbookView?: 'edit' | 'preview' | 'source' | 'trial' | 'performance';
+  /** Runbooks: the Trial view's sub-view to open. */
+  trialTab?: 'overview' | 'outcomes' | 'breakdowns' | 'over_time' | 'sample' | 'cases';
+  /** Runbooks: a dialog to open once after load (cleared by the editor after use). */
+  runbookAction?: 'start-trial' | 'return-to-trial' | 'stop-trial';
+  /** Runbooks library: the panel to scroll to and focus (`trials`). */
+  runbookPanel?: 'trials';
   /** Audit log: the scope (`people`, `agent` or `all`). */
   scope?: string;
   /** Audit log: the server-side search text (untrusted, bounded, control-free). */

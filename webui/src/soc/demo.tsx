@@ -31,6 +31,31 @@ const POLL_MS = 20_000;
 
 const OFF: DemoStatus = { mode: 'off', active: false, run_id: null };
 
+/**
+ * The last demo answer this browser saw (Round 19 INT, SRC 13): a layout hint only, so the
+ * top bar draws the chips a reload will end up with (the Demo chip, or the health pill it
+ * mutes) before the first read lands, and the header does not shift. Never a security or
+ * write decision: `active` stays the read's answer. Read and written defensively (a private
+ * window, blocked storage): without it the hint is off.
+ */
+const DEMO_HINT_KEY = 'soc.demo.active-hint';
+
+function readDemoHint(): boolean {
+  try {
+    return window.localStorage.getItem(DEMO_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDemoHint(active: boolean): void {
+  try {
+    window.localStorage.setItem(DEMO_HINT_KEY, active ? '1' : '0');
+  } catch {
+    /* storage refused: the next load guesses off */
+  }
+}
+
 export interface DemoContextValue {
   /** The live demo status (defaults to an OFF stub before the first fetch). */
   status: DemoStatus;
@@ -38,6 +63,12 @@ export interface DemoContextValue {
   active: boolean;
   /** Whether this session's first status read is still pending (also while signed out). */
   loading: boolean;
+  /**
+   * Layout only: `active` once a read landed, else the last answer this browser saw. The
+   * top bar reserves the chips with it so a reload does not shift the header; nothing that
+   * gates an action reads it.
+   */
+  expected?: boolean;
   /**
    * False while `status` is the OFF stand-in, not an answer: before the first read lands
    * and after a failed read (a network blip, a 502/503, a 429, no grant). True when it
@@ -64,6 +95,8 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const sessionKey = useSessionKey();
   // The last answer of this session's reads; null while none has landed (`loading`).
   const [status, setStatus] = React.useState<DemoStatus | null>(null);
+  // Read once per provider: the guess for the first frames, until a read answers.
+  const [hint] = React.useState(readDemoHint);
   // The read session a reply belongs to: null without a session and after unmount, so
   // nothing is requested then and a reply from an ended session never lands.
   const sessionRef = React.useRef<object | null>(null);
@@ -77,7 +110,11 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         // No demo endpoint / no grant / backend down: the OFF stand-in (inert).
       }
-      if (sessionRef.current === session) setStatus(next);
+      if (sessionRef.current === session) {
+        setStatus(next);
+        // Only a real answer teaches the next load (the OFF stand-in of a failed read does not).
+        if (next !== OFF) writeDemoHint(isDemoActive(next));
+      }
     }
     return next;
   }, []);
@@ -101,9 +138,10 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       active: isDemoActive(status),
       loading: !status,
       confirmed: !!status && status !== OFF,
+      expected: status ? isDemoActive(status) : hint,
       refresh,
     }),
-    [status, refresh],
+    [status, hint, refresh],
   );
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
@@ -117,7 +155,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
 export function useDemo(): DemoContextValue {
   const ctx = React.useContext(DemoContext);
   if (ctx) return ctx;
-  return { status: OFF, active: false, loading: false, refresh: async () => OFF };
+  return { status: OFF, active: false, loading: false, expected: false, refresh: async () => OFF };
 }
 
 export interface DemoGuard {

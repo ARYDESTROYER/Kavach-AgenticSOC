@@ -51,6 +51,8 @@ makes every automatic close or escalate decision.
 ## Queue scope and ordering
 
 Choose **Active** for non-terminal work, **Mine** for active cases assigned to you,
+**Event activity** for open clusters of event records that no signal sent to an
+investigation (see [Event activity](#event-activity) below),
 **Review** for the cases the AI agent closed that were picked for an
 [auto-close review](../automation/auto-close-review.md), and **All** to include resolved
 and closed records. **Review** shows how many reviews are waiting and is offered while the
@@ -62,6 +64,72 @@ page in the browser, so an old open case is never missing from Active. The scope
 the foot of the list always states how many cases are loaded out of the exact total, for
 example "1 of 68 active · 50 loaded", and **Load more** beside it pages through the rest,
 50 at a time.
+
+### Event activity
+
+A feed declared as **Events** sends raw logs. Its records are correlated into clusters and
+scored like any other, but a cluster goes to a paid investigation only when a routing
+signal fires (an allowlisted rule, a detection rule mapped to ATT&CK, a high or critical
+event, a known bad address in the reputation cache, a baseline anomaly, or a critical asset
+that is busy and shows a sign beyond volume), never on volume alone. Every other cluster is
+still a case: it waits in **Event activity** until someone picks it up. The routing is set
+in **Settings → Advanced → Event routing**; see
+[Event routing](../automation/index.md#event-routing).
+
+- **Offered when there is something there.** The scope appears beside Active and Mine
+  while it holds cases, with their count (up to 99, then "99+"). At the default queue
+  widths it shows a dashed circle and the count; a queue widened to 640 px or more shows
+  the words **Event activity** and the count in a badge. Its name always reads "Event
+  activity, 12 not investigated". **Open Event activity** on the Overview's noise flow and
+  on the Metrics Event routing panel, and **Open in Case Manager** in Settings, open it; a
+  reload opens Active.
+- **What counts.** An open case built only from event records, with no AI verdict, no
+  decision, no owner and a hold reason that is not a budget or slot wait. Event activity is
+  not in Active, the SLA, aging or the backlog figures. The scope line, for example "312
+  event clusters · 50 loaded", explains its count when you point at it. A cluster a signal
+  sent that waits for budget room or a free investigation slot stays in Active and reads
+  **Waiting for budget room** or **Waiting for a free slot** (**Budget wait** or **Slot
+  wait** beside a clock in a narrow queue).
+- **The rows.** Each row reads **Event activity · 312 events**; in a narrow queue the dashed
+  circle and **312 events** stay and the words give way. The scope sorts by **Most
+  events** by default, or **Latest**. A row that gains events updates in place and does
+  not move; the order refreshes on **N new cases · Show**, Refresh or a sort change.
+- **Open one.** The Summary reads **Not sent to the AI** and "Event activity: no signal
+  sent these events to an investigation", with **Why it waits and what you can do**, which
+  opens the case facts (`]`). They hold the waiting card: **Why is this waiting?** shows
+  the decision **At the time** it was made (and, when a signal fired but the events share
+  or the per-poll cap held it, says so), then the six signals **With today's settings**. Under it, three tools tune clusters like it, one case and one
+  rule at a time: **Suppress similar** drafts a pending suppression proposal for Approvals,
+  **Send this rule's event clusters to an investigation** puts the case's rule on the
+  auto-forward allowlist (`settings:manage`; its confirm names the value and says it reaches
+  every source), and **Set asset criticality** opens the asset editor. Each asks you to
+  confirm.
+- **A module is not a rule.** On an Elasticsearch source whose rule field is the default
+  `event.module`, the case's value names the module that logged the events, not a detection
+  rule. The case facts (`]`) then label it **Module** ("Logged by module nginx"), and the
+  allowlist action is not offered. A person who could use it sees a note instead: "These
+  events carry no detection rule: their rule value names the module that logged them, so
+  their clusters are not sent to an investigation from here. A module can be added to the
+  allowlist in Settings." The server refuses the same request (`409 rule_is_module`),
+  because allowlisting a module would send every event cluster of that module, from every
+  source, to an investigation. Until the case's triage read says whether its value is a
+  module, the allowlist action stays disabled. **Suppress similar** still
+  works on one field and value, and its confirm and the drafted proposal name the module.
+- **Leave it.** Investigate, assign, acknowledge or close it as any other case. Once it has
+  a verdict, an owner or a person's decision it moves to Active, and its SLA starts from
+  that moment ("No SLA: event activity" until then), and so do its MTTA, dwell and MTTR; a
+  close made while it was Event activity is not timed. A false-positive or benign close made
+  while it was Event activity is left out of the analyst-confirmed outcomes the tuner and
+  Agent effectiveness learn from; a true positive you classify on it, or grade later, still
+  counts. Team activity still counts the close.
+- **Bulk work.** Close, assign and set status work as anywhere. **Reinvestigate** takes up
+  to 25 event clusters at a time, and its confirmation says where the events share of the
+  AI budget stands: investigations of event clusters stop at that share, so some may not
+  run.
+- **Busy cases.** A case keeps references to its newest 1,000 events and counts all of
+  them; the Summary's Scope says "The case keeps its newest 1,000 of 100,000 events." Its
+  history keeps one attach entry per hour, for example "312 new events attached (12 times,
+  14:02 to 14:58)".
 
 Above the list, the queue has two rows of controls. The first holds the scope, **Live**,
 **Refresh case queue**, a view menu (the sort order, **Compact rows**, **Hide queue** and
@@ -331,7 +399,7 @@ offer **Ask AI**, which opens a Workspace chat about that value (see
 
 | Tab | Key | Purpose |
 | --- | --- | --- |
-| Summary | Alt+1 | The case at a glance, as a visual incident overview: a review note on a case waiting for its auto-close review and an investigation error, when present, then modules on calm panels, each with one small graphic drawn from what the case recorded (except the AI summary) and one link to the tab or section that holds all of it. **Situation** comes first, a band of three instruments: the AI verdict and its confidence on a meter against the auto-close bar of today's policy, with a one-line caption ("Meets bar 85% and ceiling 30 · today's policy", "Auto-close off for true positives", "Never auto-closes"; the whole sentence, whether the confidence and the risk together meet it, is on hover and read aloud), then one decision row, who settled the case as recorded ("Sent to an analyst by the case policy", "Closed automatically by the case policy", or a person's own close, "Closed by meera.pillai", with a small "agrees with AI" mark when the person's classification agrees with the AI; what the policy did before a person's close is in the Decision record; tagged Code, or Analyst when a person settled it, and named Analyst policy when an operator's declared-benign policy closed it) and **View record**, which opens the **Decision record** beside the case with the policy inputs word for word and the automation applied; the risk score as a stacked bar of the factors recorded when it was scored (each factor's points, explained on hover, and the auto-close ceiling as a tick; a case scored before the weights were recorded says so and lists the stored factor values); and, under an SLA policy, the response and resolve clocks, each a bar of the time used against its target ("Met in 10m of 2h", "Overdue by 42h"). **AI summary** (AI) follows: the model's own reading in at most three sentences, the **Recommended action** while the case is open, the logs the investigation queried, and up to four **Key findings**, each marked Found on a true positive or a case that needs a person, otherwise Finding, and Clear for a ruled-out check, whose event chips open those events on Evidence (a case the AI has not assessed says so, untagged, with its system summary; a queued or running AI investigation adds one line). **Response** (with a runbook) draws the run as a phase strip, one cell per step, with the next required step and **Open step**. **Attack chain** (AI) places the MITRE ATT&CK techniques on the tactics in kill-chain order, counting techniques, never tactics: each technique is drawn once, at the first of its tactics, with "+3 tactics" when ATT&CK lists it under more; up to three techniques are compact chips over a fifteen-tick position strip, and the full row of fifteen tactics draws from four techniques under three or more tactics; "+N more" opens Threat context. **Activity** draws two lanes with their own scales, so a ten-minute burst beside a four-day hold reads right: the detection window (the events as ticks, or a histogram past 40, saying "first 50 shown" when the case holds more events than one read returns) and the case clock (opened, decided, acknowledged, closed, numbered and listed in UTC, with the time to first response and to resolve in words, and "The AI investigation then replaced the close." when an AI run decided again after a person closed the case); **How this case was built** opens the six-stage input-to-decision story beside the case (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses). **Scope** (SIEM) shows who touched what: a small flow from the events' sources (source addresses, else users) to their targets (destinations, else hosts), then the other values the events name, each with **Copy** and **Ask AI**; when every value is in every event it says so once, and event count bars show only when the counts differ. It reads the events only if you may read sources, and otherwise shows the primary entity and the rule's values and says why. **Related cases** (Code) lists up to five cases linked by correlation or with the same entity, with one dot per case up to three and a bar of their verdicts from four, a hover card on each number, and the campaign; **All related** opens them all on Evidence. The modules sit in one column on a narrow pane, two from a pane about 36rem wide and three from about 64rem, packed so no column is left with a gap |
+| Summary | Alt+1 | The case at a glance, as a visual incident overview: a review note on a case waiting for its auto-close review and an investigation error, when present, then modules on calm panels, each with one small graphic drawn from what the case recorded (except the AI summary) and one link to the tab or section that holds all of it. **Situation** comes first, a band of three instruments: the AI verdict and its confidence on a meter against the auto-close bar of today's policy, with a one-line caption ("Meets bar 85% and ceiling 30 · today's policy", "Auto-close off for true positives", "Never auto-closes"; the whole sentence, whether the confidence and the risk together meet it, is on hover and read aloud), then one decision row, who settled the case as recorded ("Sent to an analyst by the case policy", "Closed automatically by the case policy", or a person's own close, "Closed by meera.pillai", with a small "agrees with AI" mark when the person's classification agrees with the AI; what the policy did before a person's close is in the Decision record; tagged Code, or Analyst when a person settled it, and named Analyst policy when an operator's declared-benign policy closed it) and **View record**, which opens the **Decision record** beside the case with the policy inputs word for word and the automation applied; the risk score as a stacked bar of the factors recorded when it was scored (each factor's points, explained on hover, and the auto-close ceiling as a tick; a case scored before the weights were recorded says so and lists the stored factor values); and, under an SLA policy, the response and resolve clocks, each a bar of the time used against its target ("Met in 10m of 2h", "Overdue by 42h"). **AI summary** (AI) follows: the model's own reading in at most three sentences, the **Recommended action** while the case is open, the logs the investigation queried, and up to four **Key findings**, each marked Found on a true positive or a case that needs a person, otherwise Finding, and Clear for a ruled-out check, whose event chips open those events on Evidence (a case the AI has not assessed says so, untagged, with its system summary; a queued or running AI investigation adds one line). **Response** (with a runbook) draws the run as a phase strip, one cell per step, with the next required step and **Open step**. **Attack chain** (AI) places the MITRE ATT&CK techniques on the tactics in kill-chain order, counting techniques, never tactics: each technique is drawn once, at the first of its tactics, with "+3 tactics" when ATT&CK lists it under more; up to three techniques are compact chips over a fifteen-tick position strip, and the full row of fifteen tactics draws from four techniques under three or more tactics; "+N more" opens Threat context. **Activity** draws two lanes with their own scales, so a ten-minute burst beside a four-day hold reads right: the detection window (the events as ticks, or a histogram past 40, saying "first 50 shown" when the case holds more events than one read returns) and the case clock (opened, decided, acknowledged, closed, numbered and listed in your time zone, which the module names as Evidence does, with the time to first response and to resolve in words, and "The AI investigation then replaced the close." when an AI run decided again after a person closed the case); **How this case was built** opens the six-stage input-to-decision story beside the case (Risk Assigned shows the arithmetic with the weights and event count of the scoring run, or with today's weights, said so, for a case scored before 0.2; Decision shows the decision recorded at the time; only the final marker pulses). **Scope** (SIEM) shows who touched what: a small flow from the events' sources (source addresses, else users) to their targets (destinations, else hosts), then the other values the events name, each with **Copy** and **Ask AI**; when every value is in every event it says so once, and event count bars show only when the counts differ. It reads the events only if you may read sources, and otherwise shows the primary entity and the rule's values and says why. **Related cases** (Code) lists up to five cases linked by correlation or with the same entity, with one dot per case up to three and a bar of their verdicts from four, a hover card on each number, and the campaign; **All related** opens them all on Evidence. The modules sit in one column on a narrow pane, two from a pane about 36rem wide and three from about 64rem, packed so no column is left with a gap |
 | Evidence | Alt+2 | What the sources said: **What happened** (why the detection fired and the source evidence, shown as untrusted data), **Entities** (the primary entity with its scope, type and enrichment, to copy or ask about), **Threat context** (IOC reputation, MITRE ATT&CK mapping, and the redacted persisted alert → correlation cluster → opened case explanation), then the related cases (every case the Summary's Related cases counts: the same entity or rule, and the ones correlation grouped across sources, each with how it relates; never merged), the signature's anomaly baseline when it has one, and the case's raw events (see [Every record of a case](#every-record-of-a-case)) |
 | AI investigation | Alt+3 | The AI's work only, under one advisory line: **AI assessment** (the model's reasoning, what it found and ruled out, the reproduction query, and the full assessment evidence one click away), the action the AI recommended (**Recommended action** while the case is open, **Recommended at triage** once it ended), the detailed **Investigation inputs**, the **Investigation trace** (folded; **Show trace**, a filter by All, Agent, Tool, Code, People, Chat or Runbook, and **Jump to decision**; each step's **Details** show what it recorded), and earlier gradings of the AI. The number on the tab counts the AI's own steps, the same number as the trace's "N AI steps" |
 | Response | Alt+4 | For people who can read runbooks, the runbook on the case: its strip, progress, Next step card and phases (see [Work the runbook](#work-the-runbook)), then **Other tasks**, the case's free-form tasks. Everyone else sees the tasks alone, under **Tasks** |
@@ -376,7 +444,8 @@ Every record a case keeps can be reached from the case:
 - **Findings.** **More** shows a finding's full text. **Cites N events** opens the
   event table filtered to those events.
 - **Waiting and on hold.** A case still waiting for an investigation says why, and
-  **Why is this waiting?** lists the gates that decided it, using today's settings. A
+  **Why is this waiting?** lists the gates that decided it, using today's settings; a case
+  routed since version 0.2.1 first shows the decision as it was recorded. A
   case on hold shows the reason given when it was put on hold.
 - **Trace details.** On the AI investigation tab, open a trace step's **Details** to see
   the model, latency, tokens, cost and how the cost was found, plus the tool input,

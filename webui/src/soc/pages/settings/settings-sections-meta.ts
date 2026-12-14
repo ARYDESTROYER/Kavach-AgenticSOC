@@ -179,11 +179,11 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     id: 'customization',
     group: 'account',
     title: 'Appearance',
-    blurb: 'Your theme, saved views, and the organization terminology.',
-    help: 'Your theme and saved views. Administrators can also set the organization terminology here. The default theme is set in Branding.',
+    blurb: 'Your theme, table density, time zone, saved views, and the organization terminology.',
+    help: 'Your theme, how tightly table rows sit, the time zone times are shown in, and your saved views. Administrators can also set the organization terminology here. The default theme is set in Branding.',
     icon: Palette,
     width: 'full',
-    keywords: ['theme', 'dark mode', 'light mode', 'appearance', 'saved views', 'views', 'terminology', 'labels', 'rename', 'customize', 'customization', 'columns', 'reduce transparency', 'transparency', 'frosted glass', 'blur', "what's new", 'release notes'],
+    keywords: ['theme', 'dark mode', 'light mode', 'appearance', 'saved views', 'views', 'terminology', 'labels', 'rename', 'customize', 'customization', 'columns', 'reduce transparency', 'transparency', 'frosted glass', 'blur', "what's new", 'release notes', 'table density', 'density', 'compact', 'row height', 'time zone', 'timezone', 'utc', 'local time'],
   },
 
   /* ---- General (org, low blast radius) ---------------------------------- */
@@ -522,11 +522,11 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     id: 'advanced',
     group: 'organization',
     title: 'Advanced',
-    blurb: 'Per-case caps, the kill switch, background scans, the auto-forward allowlist and the settings lock.',
+    blurb: 'Per-case caps, the kill switch, background scans, event routing, the auto-forward allowlist and the settings lock.',
     help: 'Limits and switches that affect every investigation. Change them with care.',
     icon: SlidersHorizontal,
     perm: SETTINGS_MANAGE,
-    keywords: ['advanced', 'caps', 'kill switch', 'suppression', 'rule catalog', 'read-only', 'lock', 'budget', 'allowlist'],
+    keywords: ['advanced', 'caps', 'kill switch', 'suppression', 'rule catalog', 'read-only', 'lock', 'budget', 'allowlist', 'event routing'],
     // NOTE: `excluded_rules` / `in_scope_rules` are intentionally NOT owned here: no
     // control in the Settings tree edits them, so listing them lit a dirty dot that
     // could never trigger. Re-add them only if/when a real editor is built.
@@ -534,6 +534,8 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
       'caps',
       'auto_forward_allowlist',
       'background_scan_enabled',
+      // Round 19 (EVR): the Event routing group.
+      'events_routing',
       'rag',
       'read_only_settings_mode',
     ],
@@ -654,6 +656,7 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'advanced', anchor: 'advanced-caps', label: 'Per-case caps', keywords: ['caps', 'budget', 'max tokens', 'max cost', 'concurrency'] },
   { section: 'advanced', anchor: 'advanced-killswitch', label: 'Kill switch', keywords: ['kill switch', 'pause', 'stop', 'disable'] },
   { section: 'advanced', anchor: 'advanced-scans', label: 'Background scans', keywords: ['background scan', 'scans', 'automated scans', 'comprehensive ingestion'] },
+  { section: 'advanced', anchor: 'advanced-event-routing', label: 'Event routing', keywords: ['events', 'event routing', 'signal', 'volume', 'routing score', 'event activity', 'role'] },
   { section: 'advanced', anchor: 'advanced-allowlist', label: 'Auto-forward allowlist', keywords: ['allowlist', 'auto-forward'] },
   { section: 'advanced', anchor: 'advanced-suppression', label: 'Suppression rules in retrieval', keywords: ['suppression', 'retrieval', 'trusted context'] },
   { section: 'advanced', anchor: 'advanced-lock', label: 'Settings lock', keywords: ['read-only', 'lock', 'settings lock'] },

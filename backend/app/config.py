@@ -1963,7 +1963,63 @@ class BudgetConfig(BaseModel):
     daily_usd: float | None = 10.0
     monthly_usd: float | None = None
     soft_warn_pct: float = Field(default=0.8, ge=0.0, le=1.0)
+    # Round 19 (EVR, D15): investigations of event clusters stop once the AI spend (chat excluded,
+    # alert spend included) reaches this share of ``daily_usd`` (and of ``monthly_usd`` when set),
+    # so alerts keep the rest. Applies in ``warn`` mode too. 1.0 turns the share off; 0.0 stops
+    # them. Routing only (#3). Repaired on load (``Preferences._events_routing_on_load``).
+    events_share: float = Field(default=0.6, ge=0.0, le=1.0)
     on_exceed: Literal["warn", "block"] = "block"
+
+
+class EventsRoutingConfig(BaseModel):
+    """How a cluster from a feed declared as Events reaches a paid investigation (Round 19 EVR, D13).
+
+    Routing only: never read by ``decide()``, never changes ``compute_risk`` (#3). ``signal``: forward
+    on a signal (``engine/events_routing.py``). ``volume``: the Round 10 gate. Alerts-role clusters
+    and records whose feed declares no role are never affected. Every field is repaired on load
+    (``Preferences._events_routing_on_load``) and a settings write out of range answers 422
+    (``api/events_routing_settings.py``)."""
+
+    mode: Literal["signal", "volume"] = "signal"
+    severity_signal: Literal["high", "critical", "off"] = "high"
+    mitre_rule_signal: bool = True
+    asset_criticality_min: int = Field(default=70, ge=1, le=100)
+    asset_cooldown_hours: int = Field(default=24, ge=0, le=168)
+    attach_save_seconds: int = Field(default=120, ge=30, le=3600)
+    # Set by the load migration; cleared when an admin saves ``mode`` explicitly (C34).
+    changed_on_upgrade: bool = False
+
+
+#: Round 19 (EVR): the repair bounds of the numeric ``events_routing`` fields, read by the load
+#: repair and the 422 check so the two never drift: ``key -> (minimum, maximum, default)``.
+EVENTS_ROUTING_INT_BOUNDS: dict[str, tuple[int, int, int]] = {
+    "asset_criticality_min": (1, 100, 70),
+    "asset_cooldown_hours": (0, 168, 24),
+    "attach_save_seconds": (30, 3600, 120),
+}
+
+
+def _stored_feed_declares_events(source: Any) -> bool:
+    """Round 19 (EVR, 4.2): whether one stored source dict declares an Events role explicitly: an
+    enabled feed entry that is a dict with ``"role": "events"``, or a push source whose
+    ``config.role`` is ``events``. Pure over the raw stored document (the load migration)."""
+    if not isinstance(source, dict) or source.get("enabled", True) is False:
+        return False
+    cfg = source.get("config")
+    if not isinstance(cfg, dict):
+        return False
+    mode = str(source.get("ingest_mode") or "pull").strip().lower()
+    if mode != "pull" and str(cfg.get("role") or "").strip().lower() == "events":
+        return True
+    patterns = cfg.get("index_patterns")
+    if not isinstance(patterns, list):
+        return False
+    for entry in patterns:
+        if not isinstance(entry, dict) or entry.get("enabled", True) is False:
+            continue
+        if str(entry.get("role") or "").strip().lower() == "events":
+            return True
+    return False
 
 
 _DOMAIN_SUFFIX_RE = re.compile(r"^(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,62})(?:\.[a-z0-9_](?:[a-z0-9_-]{0,62}))*$")
@@ -4222,6 +4278,34 @@ CURRENT_AUTOPILOT_CONFIG_VERSION = 1
 _PERSISTED_CONFIG_MARKERS = ("data_view_pattern", "poll_interval_seconds", "setup_complete")
 
 
+def _repair_int(raw: Any, lo: int, hi: int, default: int) -> int:
+    """Round 19 (EVR): a stored whole number repaired: a bool or non-number reads ``default``,
+    else ``int(round(x))`` clamped to ``lo..hi`` (NaN and infinity read ``default``)."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        return default
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        return default
+    if math.isnan(number) or math.isinf(number):
+        return default
+    return max(lo, min(hi, int(round(number))))
+
+
+def _repair_share(raw: Any) -> float:
+    """Round 19 (EVR): a stored ``budget.events_share`` repaired: a bool, non-number or NaN reads
+    0.6, else the number clamped to 0..1."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        return 0.6
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        return 0.6
+    if math.isnan(number):
+        return 0.6
+    return max(0.0, min(1.0, number))
+
+
 class Preferences(BaseModel):
     """The complete UI-editable configuration. Every field has a working default."""
 
@@ -4382,6 +4466,99 @@ class Preferences(BaseModel):
         data["show_autopilot_banner"] = True
         data["autopilot_config_version"] = CURRENT_AUTOPILOT_CONFIG_VERSION
         return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def _events_routing_on_load(cls, data: Any) -> Any:
+        """Round 19 (EVR, 4.2): migrate and repair ``events_routing`` and ``budget.events_share``.
+
+        Never raises, never rejects. A persisted document (every ``_PERSISTED_CONFIG_MARKERS`` key)
+        without an ``events_routing`` key adopts ``{"mode": "signal", "changed_on_upgrade":
+        <declared>}``, where ``<declared>`` is true only when some enabled source declares an Events
+        feed explicitly: only then does the upgrade change any routing (records whose feed declares
+        no role keep the Round 10 gate whatever the mode). Then every field is repaired (a copy, one
+        warning per repaired key): an unknown ``mode`` or ``severity_signal`` reads ``signal`` and
+        ``high``; a non-bool switch its default; a numeric field a bool or non-number its default,
+        else rounded and clamped; a non-dict block the defaults; ``budget.events_share`` a bool,
+        non-number or NaN 0.6, else clamped to 0..1."""
+        if not isinstance(data, dict) or not data:
+            return data
+        out: dict[str, Any] | None = None
+
+        def _copy() -> dict[str, Any]:
+            nonlocal out
+            if out is None:
+                out = dict(data)
+            return out
+
+        if "events_routing" not in data and all(k in data for k in _PERSISTED_CONFIG_MARKERS):
+            sources = data.get("sources")
+            declared = isinstance(sources, list) and any(
+                _stored_feed_declares_events(src) for src in sources
+            )
+            _copy()["events_routing"] = {"mode": "signal", "changed_on_upgrade": bool(declared)}
+        current = (out or data).get("events_routing", None)
+        if "events_routing" in (out or data):
+            if not isinstance(current, dict):
+                logger.warning(
+                    "Preferences.events_routing=%r is not an object; repaired to the defaults", current,
+                )
+                _copy()["events_routing"] = {}
+            else:
+                block = dict(current)
+                changed = False
+                for key, allowed, default in (
+                    ("mode", ("signal", "volume"), "signal"),
+                    ("severity_signal", ("high", "critical", "off"), "high"),
+                ):
+                    if key not in block:
+                        continue
+                    raw = block[key]
+                    norm = str(raw).strip().lower() if isinstance(raw, str) else None
+                    value = norm if norm in allowed else default
+                    if value != raw:
+                        if norm != value:
+                            logger.warning(
+                                "Preferences.events_routing.%s=%r is not valid; repaired %r -> %r",
+                                key, raw, raw, value,
+                            )
+                        block[key] = value
+                        changed = True
+                for key, default in (("mitre_rule_signal", True), ("changed_on_upgrade", False)):
+                    if key in block and not isinstance(block[key], bool):
+                        logger.warning(
+                            "Preferences.events_routing.%s=%r is not true or false; repaired %r -> %r",
+                            key, block[key], block[key], default,
+                        )
+                        block[key] = default
+                        changed = True
+                for key, (lo, hi, default) in EVENTS_ROUTING_INT_BOUNDS.items():
+                    if key not in block:
+                        continue
+                    raw = block[key]
+                    value = _repair_int(raw, lo, hi, default)
+                    if value != raw or type(raw) is not int:
+                        logger.warning(
+                            "Preferences.events_routing.%s=%r is out of range; repaired %r -> %d",
+                            key, raw, raw, value,
+                        )
+                        block[key] = value
+                        changed = True
+                if changed:
+                    _copy()["events_routing"] = block
+        budget = (out or data).get("budget")
+        if isinstance(budget, dict) and "events_share" in budget:
+            raw = budget["events_share"]
+            value = _repair_share(raw)
+            if value != raw or isinstance(raw, bool):
+                logger.warning(
+                    "Preferences.budget.events_share=%r is out of range; repaired %r -> %r",
+                    raw, raw, value,
+                )
+                fixed = dict(budget)
+                fixed["events_share"] = value
+                _copy()["budget"] = fixed
+        return out if out is not None else data
 
     @staticmethod
     def autopilot_bounds(profile: str) -> dict[str, float]:
@@ -4673,6 +4850,9 @@ class Preferences(BaseModel):
     # STANDARDS.md). The ``autopilot_profile`` dial scales it (conservative 90 / balanced
     # 70 / aggressive 40). Advisory to routing only — NEVER feeds ``decide()`` (#3).
     auto_investigate_risk_floor: int = Field(default=70, ge=0, le=100)
+    # Round 19 (EVR, D13): how clusters from feeds declared as Events reach an investigation
+    # (signal by default; ``volume`` keeps the gate above). Routing only, never feeds ``decide()``.
+    events_routing: EventsRoutingConfig = Field(default_factory=EventsRoutingConfig)
 
     # --- Enrichment / RAG / standup (Surfaces 3-4, Section 6.5/6.6) ---
     enrichment: EnrichmentConfig = Field(default_factory=EnrichmentConfig)
@@ -5128,6 +5308,11 @@ _MODSEC_SUBRULES: tuple[tuple[str, str, str], ...] = (
     ("modsec_rce", "932", "ModSecurity OWASP CRS RCE (rule.id 932xxx)"),
     ("modsec_scanner", "913", "ModSecurity OWASP CRS scanner detection (rule.id 913xxx)"),
 )
+
+
+#: Round 19 (EVR, 4.3): the bundled ModSecurity detection sub-rules, a routing ``rule`` signal for a
+#: cluster from a feed declared as Events (a statement that the rule is a detection).
+MODSEC_DETECTION_RULES: frozenset[str] = frozenset(name for name, _prefix, _desc in _MODSEC_SUBRULES)
 
 
 def default_rule_catalog() -> list[RuleDefinition]:

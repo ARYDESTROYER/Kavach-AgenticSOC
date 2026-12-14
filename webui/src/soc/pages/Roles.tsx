@@ -48,6 +48,7 @@ import { DataTable, type DataTableColumn } from '@/soc/components/DataTable';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { LoadError } from '@/soc/components/LoadError';
 import { RefreshButton } from '@/soc/components/RefreshButton';
+import { HelpTip } from '@/soc/components/HelpTip';
 import { ProtectedRoute, useCan } from '@/soc/components/Can';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import {
@@ -58,6 +59,7 @@ import {
   rolesApi,
   roleLabel,
   foldRetiredRunbookAlias,
+  roleDefaultDescription,
   BUILTIN_ROLES,
   RESOURCE_ORDER,
   RESOURCE_ACTIONS,
@@ -93,7 +95,12 @@ interface RoleRow {
   /** Count of distinct resources the role touches (from the resolved matrix). */
   resourceCount: number;
   custom?: CustomRole;
+  /** A built-in role whose stored grants differ from its defaults (Round 19 UIX 5.12). */
+  modified?: boolean;
 }
+
+/** The help on a Modified built-in role. */
+const MODIFIED_HELP = "This role's permissions were changed from the defaults. The matrix shows what it can do now.";
 
 function emptyDraft(): RoleDraft {
   return { name: '', description: '', inherits: [], grants: {}, denies: {} };
@@ -206,6 +213,7 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
   const rows: RoleRow[] = React.useMemo(() => {
     if (!data) return [];
     const out: RoleRow[] = [];
+    const modified = new Set(data.modified_builtin_roles ?? []);
     for (const name of Object.keys(data.matrix)) {
       const builtin = BUILTIN_ROLES.has(name);
       const grants = data.matrix[name] ?? {};
@@ -215,6 +223,7 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
         description: builtin ? '' : (customRoles.get(name)?.description ?? ''),
         resourceCount: Object.keys(grants).length,
         custom: builtin ? undefined : customRoles.get(name),
+        modified: builtin && modified.has(name),
       });
     }
     // Built-ins first (in their canonical order), then custom roles alphabetically.
@@ -292,11 +301,12 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
 
   // Declared widths make the table fixed-layout: every cell is one line (cut text keeps a
   // hover title) and a narrow screen scrolls the table sideways instead of wrapping words.
+  // The description is the one cell that wraps, so a built-in role's default reads whole.
   const columns: DataTableColumn<RoleRow>[] = [
     {
       id: 'name',
       header: 'Role',
-      minWidth: '10rem',
+      width: '11rem',
       text: (r) => roleLabel(r.name),
       cell: (r) => <span className="font-medium text-foreground">{roleLabel(r.name)}</span>,
     },
@@ -309,13 +319,28 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
     {
       id: 'description',
       header: 'Description',
-      minWidth: '12rem',
-      text: (r) => (r.builtin ? 'Platform-defined role' : r.description || DASH),
-      cell: (r) => (
-        <span className="text-sm text-muted-foreground">
-          {r.builtin ? 'Platform-defined role' : r.description || DASH}
-        </span>
-      ),
+      minWidth: '16rem',
+      wrap: true,
+      // A built-in role says what it can do by default (Round 19 UIX 5.12), and a role an
+      // operator changed is marked Modified. A custom role's description is plain text (#9).
+      text: (r) =>
+        r.builtin ? `${roleDefaultDescription(r.name) || DASH}${r.modified ? ' Modified.' : ''}` : r.description || DASH,
+      cell: (r) =>
+        r.builtin ? (
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className="min-w-0">{roleDefaultDescription(r.name) || DASH}</span>
+            {r.modified ? (
+              <span className="inline-flex items-center gap-1" data-testid={`role-modified-${r.name}`}>
+                <Badge size="sm" variant="outline">
+                  Modified
+                </Badge>
+                <HelpTip label={`About ${roleLabel(r.name)} being modified`} text={MODIFIED_HELP} />
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <span className="text-sm text-muted-foreground">{r.description || DASH}</span>
+        ),
     },
     {
       id: 'resources',
@@ -346,7 +371,8 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
             <Plus className="size-4" aria-hidden />
             New custom role
           </Button>
-          <RefreshButton refreshing={loading} onClick={() => void load()} />
+          {/* One primary beside an icon refresh (Round 19 UIX 5.12, sweep 14). */}
+          <RefreshButton display="icon" label="Refresh roles" refreshing={loading} onClick={() => void load()} />
         </div>
       }
     >
@@ -386,6 +412,9 @@ export function RolesInner({ embedded = false }: RolesInnerProps) {
             rows={rows}
             getRowId={(r) => r.name}
             loading={loading}
+            // The first load holds the six built-in rows' height (Round 19 UIX), so the
+            // simulator below does not jump when the roles land.
+            className={loading && rows.length === 0 ? 'min-h-96' : undefined}
             surface="panel"
             ariaLabel="RBAC roles"
             empty="No roles yet."

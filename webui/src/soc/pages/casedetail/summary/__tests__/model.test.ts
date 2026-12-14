@@ -127,6 +127,17 @@ describe('detectionLead (Round 17 review: how the detection fired, never the rul
     }
   });
 
+  it('never says investigated for a case built from event records (Round 19 EVR)', () => {
+    const every = { mode: 'every', n: 1, window_seconds: 120, severity_min: 50, severity_max: 50 };
+    const leadFor = (origin_role: string | null) =>
+      detectionLead({ case_id: 'x', origin_role, trigger_reason: every } as unknown as Case);
+    // A signal, not the rule's mode, sends an event cluster to an investigation.
+    expect(leadFor('event')).toBe('Every occurrence is clustered · source severity 50');
+    expect(leadFor('alert')).toBe('Every occurrence is investigated · source severity 50');
+    expect(leadFor('mixed')).toBe('Every occurrence is investigated · source severity 50');
+    expect(leadFor(null)).toBe('Every occurrence is investigated · source severity 50');
+  });
+
   it("reads an older trigger's stored sentence, and nothing when none was recorded", () => {
     expect(lead({ sentence: '40 failed logins in 2 minutes from 203.0.113.9.' })).toBe('40 failed logins in 2 minutes from 203.0.113.9.');
     expect(lead({ sentence: "'r' event from ip 1.2.3.4; severity 75\u201375" })).toBe("'r' event from ip 1.2.3.4; severity 75");

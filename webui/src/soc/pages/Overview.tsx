@@ -119,6 +119,7 @@ import {
 
 import { useNavigateOptional, type Navigate } from '@/soc/router';
 import { api } from '@/lib/api';
+import { isEventActivity } from '@/lib/case-members';
 import type {
   Case,
   CasesResponse,
@@ -134,14 +135,15 @@ import {
   fmtMoney,
   fmtNumber,
   fmtTokens,
-  humanizeAge,
   humanizeToken,
 } from '@/lib/format';
+import { formatRelative } from '@/lib/time';
+import { TimeText } from '@/soc/components/TimeText';
 import { cn } from '@/lib/cn';
 
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
-import { LoadingState, PANEL_GAP, PANEL_PADDING } from '@/design-system';
+import { PANEL_GAP, PANEL_PADDING } from '@/design-system';
 import {
   TimeRangePicker,
   DEFAULT_RANGE,
@@ -192,6 +194,8 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { HelpTip } from '@/soc/components/HelpTip';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
 import { AutomationNudge } from './AutomationNudge';
 import { CaseDetail } from '@/soc/pages/CaseDetail';
 import { StartDemoButton } from '@/soc/components/StartDemoButton';
@@ -225,6 +229,14 @@ import { GrantsUnknownNotice, isPermissionRefusal, usePageGrants } from './PageA
  * "the app booted" (they import this constant rather than hardcoding the copy).
  */
 export const PAGE_TITLE = 'Cyber Defence Center';
+
+/** The page header's help tip (Round 19 UIX 5.2, sweep 14). */
+export const PAGE_HELP =
+  'The Cyber Defence Center for the range you pick: what needs attention now, how the agent and the team are doing, and what it cost. Select a figure to see how it is calculated.';
+
+/** The phone strip's disclosure (Round 19 UIX 5.2, sweep 15): four tiles, then the rest. */
+const KPI_STRIP_ID = 'overview-kpi-strip';
+const PHONE_KPI_COUNT = 4;
 
 interface OverviewProps {
   /**
@@ -1236,7 +1248,6 @@ function TopCasesPanel({
               const displayTitle =
                 (k.title || k.cluster_signature || k.rule_ids?.[0] || '').trim() ||
                 'Untitled case';
-              const age = humanizeAge(k.updated_at || k.created_at);
               const status = latestCaseStatus(k.status);
               // A TERMINAL row states the outcome of record (Round 12, D15): the analyst's
               // classification once a human made one, otherwise how it was closed. One
@@ -1289,17 +1300,14 @@ function TopCasesPanel({
                             {displayId}
                           </span>
                           <span aria-hidden>·</span>
-                          <span className="shrink-0 tabular-nums">{age || 'Just now'}</span>
+                          <TimeText kind="relative" value={k.updated_at || k.created_at} className="shrink-0" />
                         </span>
                       </span>
                       {/* Status badge over the terminal OUTCOME (Round 12 review): on the
                           metadata line the outcome word took the identifier's room, so the
                           most common rows (auto-closed) showed the least of their id. */}
                       <span className="flex shrink-0 flex-col items-end gap-0.5">
-                        <Badge
-                          variant={status.variant}
-                          className="shrink-0 rounded-sm px-1.5 py-0.5 text-2xs font-medium"
-                        >
+                        <Badge variant={status.variant} size="sm" className="shrink-0 rounded-sm font-medium">
                           {status.label}
                         </Badge>
                         {outcomeWord ? (
@@ -1643,7 +1651,7 @@ function Freshness({ slices }: { slices: readonly FreshnessSlice[] }) {
   useNow(15_000);
   const oldest = oldestFreshness(slices);
   if (!oldest) return null;
-  const age = humanizeAge(oldest.at);
+  const age = formatRelative(oldest.at);
   if (!age || age === DASH) return null;
   const what = `${joinNames(oldest.names)} data`;
   const lead =
@@ -2309,6 +2317,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
    * the page (masthead and focused controls included) on every LIVE tick.
    */
   const [firstLoadSettled, setFirstLoadSettled] = React.useState(false);
+  // The phone strip's disclosure (Round 19 UIX 5.2): closed on every visit, never stored.
+  const [phoneKpisOpen, setPhoneKpisOpen] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   /**
    * When the case list and the metric totals were last READ successfully: the two halves of
@@ -2713,7 +2723,10 @@ export default function Overview({ onNavigate }: OverviewProps) {
 
     for (const k of cases) {
       const st = (k.status || '').toLowerCase();
-      const isOpen = OPEN_STATUSES.has(st);
+      // Round 19 (EVR, the integration review DEMO-6): open Event activity is not open work,
+      // as the flow's `queue_depth` and the Open cases stock read it, so this cohort leaves
+      // it out too and the three "open" figures stay one cohort.
+      const isOpen = OPEN_STATUSES.has(st) && !isEventActivity(k);
       const isClosed = CLOSED_STATUSES.has(st);
       if (isOpen) open += 1;
       if (isClosed) resolved += 1;
@@ -2740,7 +2753,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
     let resolved = 0;
     for (const k of prevCases) {
       const st = (k.status || '').toLowerCase();
-      if (OPEN_STATUSES.has(st)) open += 1;
+      if (OPEN_STATUSES.has(st) && !isEventActivity(k)) open += 1;
       else if (CLOSED_STATUSES.has(st)) resolved += 1;
     }
     return { open, resolved };
@@ -3602,8 +3615,11 @@ export default function Overview({ onNavigate }: OverviewProps) {
         drilldown: {
           key: 'open-cases',
           title: 'Open cases',
-          population: 'Cases in a non-terminal state right now, not filtered by the window.',
-          match: (c) => OPEN_STATUSES.has((c.status || '').toLowerCase()),
+          population: 'Cases in a non-terminal state right now, Event activity aside, not filtered by the window.',
+          // Event activity is not open work (Round 19 EVR): the store leaves it out
+          // (`activity=exclude`) and the predicate does too.
+          match: (c) => OPEN_STATUSES.has((c.status || '').toLowerCase()) && !isEventActivity(c),
+          activity: 'exclude',
           // The SAME lifecycle set, resolved by the store instead of carved out of a
           // mixed page. The predicate above still runs, and now selects nothing the
           // request has not already selected.
@@ -3911,11 +3927,14 @@ export default function Overview({ onNavigate }: OverviewProps) {
         value: openNowCount,
         noun: 'open cases',
         window: 'Now, any arrival date',
-        // A stock measured now, never limited to the window (numbers review).
+        // A stock measured now, never limited to the window (numbers review). Round 19 (the
+        // integration review): the server leaves open Event activity out, as the Case
+        // Manager's Active scope does, so the explanation says so.
         windowSource: 'Not limited by the time range above',
-        provenanceNote: 'Counted by the server over every open case, whenever it arrived.',
-        summary: `${fmtNumber(openNowCount)} cases are open now, whenever they arrived.`,
-        formula: 'count of cases that are not resolved or closed, all time',
+        provenanceNote:
+          'Counted by the server over every open case, whenever it arrived. Open Event activity is left out, as in the Case Manager Active scope.',
+        summary: `${fmtNumber(openNowCount)} cases are open now, whenever they arrived. Open Event activity is not counted.`,
+        formula: 'count of cases that are not resolved or closed, all time, open Event activity left out',
         caveats: openNowComplete ? [] : ['The store held more cases than were read, so this is a lower bound.'],
       }),
       'false-positive-rate': fpPercent === undefined
@@ -4310,15 +4329,12 @@ export default function Overview({ onNavigate }: OverviewProps) {
    */
   const containerClass = 'space-y-8 3xl:space-y-10 4xl:max-w-[2400px]';
 
-  // ----- Blocking load uses the Console's one centered motion grammar. ---- //
-  if (loading && !firstLoadSettled) {
-    return (
-      <PageContainer variant="wide" className={containerClass}>
-        {postureFeed}
-        <LoadingState label="Loading dashboard" layout="page" shape="page" />
-      </PageContainer>
-    );
-  }
+  /**
+   * The first load (Round 19 UIX 5.2): no page ring. The header, the strip with a loading
+   * numeral in each tile and the panels' frames are there at once, each frame with its own
+   * delayed loader, so nothing moves when the data lands.
+   */
+  const firstLoading = loading && !firstLoadSettled;
 
   // The onboarding empty state claims the store holds no cases, which only the store-wide
   // total can prove: without `metrics:view` a quiet window is not an empty install, so the
@@ -4440,6 +4456,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
       <PageHeader
         data-testid="page-hero"
         title={PAGE_TITLE}
+        help={PAGE_HELP}
         sticky
         // Pinned from `sm` up only (Round 12 review): on a phone the title, three controls
         // and the freshness stamp stack to ~108px, a fifth of a 390×844 screen held by
@@ -4517,6 +4534,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
           {canMetrics ? (
             <div>
               <Stagger
+                id={KPI_STRIP_ID}
                 data-testid="kpi-strip"
                 // First load only, and quick: 40ms a tile, ≤200ms in all (Round 12 motion).
                 step={40}
@@ -4526,6 +4544,12 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   // tiles take three short rows instead of six full-width ones.
                   'grid grid-cols-2 overflow-hidden md:grid-cols-3 xl:grid-cols-6',
                   PANEL,
+                  // Below 640px the strip shows its first four tiles until "Show all
+                  // figures" (Round 19 UIX 5.2): the rest are hidden, and the second row is
+                  // the last, so it draws no rule under it.
+                  !phoneKpisOpen &&
+                    kpis.length > PHONE_KPI_COUNT &&
+                    'max-sm:[&>*:nth-child(n+5)]:hidden max-sm:[&>*:nth-child(n+3)]:border-b-0',
                 )}
                 /*
                  * Exact divider math for SIX tiles at 2 / 3 / 6 columns. A cell may
@@ -4565,13 +4589,16 @@ export default function Overview({ onNavigate }: OverviewProps) {
                     <KpiTile
                       ref={tileRef(kpi.testId)}
                       label={kpi.label}
-                      testId={kpi.testId}
-                      value={kpi.value}
+                      // A loading tile is not yet the figure: its own test id until the data lands.
+                      testId={firstLoading ? `${kpi.testId}-loading` : kpi.testId}
+                      // A first load shows a loading numeral and "Loading" in every tile
+                      // (Round 19 UIX 5.2), so the strip never waits for its data.
+                      value={firstLoading ? <LoadingNumeral /> : kpi.value}
                       // The scale context rides on its OWN line under the numeral, never
                       // beside it (flex shrank the numeral first: "72%" read as "7…").
-                      context={kpi.context}
-                      sub={kpi.sub}
-                      bound={kpi.bound}
+                      context={firstLoading ? undefined : kpi.context}
+                      sub={firstLoading ? 'Loading' : kpi.sub}
+                      bound={firstLoading ? undefined : kpi.bound}
                       help={kpi.help}
                       askTopic={kpiTopic(kpi.testId)}
                       onHelpOpenChange={onHelpOpenChange(kpi.testId)}
@@ -4595,7 +4622,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
                       roll={rollKpis}
                       pending={postureStale}
                       goodDirection={kpi.goodDirection}
-                      countTo={postureStale ? undefined : kpi.countTo}
+                      countTo={postureStale || firstLoading ? undefined : kpi.countTo}
                       format={kpi.format}
                       formatCompact={fmtSnapshotCenter}
                       onClick={() => toggleKpiPanel(kpi.testId)}
@@ -4625,7 +4652,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   // popover is open (two stacked explanations of one numeral is worse than
                   // either alone, and the focus return would otherwise pop one back open).
                   const formula = kpi.drilldown.explanation?.summary;
-                  return kpi.trend || formula ? (
+                  // A loading tile (Round 19 UIX 5.2) has no trend or arithmetic to preview.
+                  return !firstLoading && (kpi.trend || formula) ? (
                     <MetricHoverTrend
                       key={kpi.testId}
                       {...(kpi.trend ?? { metric: kpi.label, points: undefined, windowLabel: '' })}
@@ -4652,6 +4680,23 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   );
                 })}
               </Stagger>
+
+              {kpis.length > PHONE_KPI_COUNT ? (
+                // Below 640px only: the strip's first four tiles, then this button (a normal
+                // tab stop after the strip; not remembered).
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2 w-full sm:hidden"
+                  aria-expanded={phoneKpisOpen}
+                  aria-controls={KPI_STRIP_ID}
+                  data-testid="kpi-strip-more"
+                  onClick={() => setPhoneKpisOpen((open) => !open)}
+                >
+                  {phoneKpisOpen ? 'Show fewer figures' : `Show all figures (${kpis.length})`}
+                </Button>
+              ) : null}
 
               {/* The drill-down PORTALS to `document.body` (Radix Dialog), so it is never a
                   child of the strip whose `nth-child` math counts cells. It grows out of the
@@ -4683,6 +4728,30 @@ export default function Overview({ onNavigate }: OverviewProps) {
             <MetricsRestrictedNotice />
           )}
 
+          {firstLoading ? (
+            // The first load (Round 19 UIX 5.2): the two rows' frames, each with its own
+            // delayed loader, where the flow and the cases will be.
+            <div className={cn('flex min-w-0 flex-col', PANEL_GAP)} data-testid="overview-loading-frames">
+              <div className={cn('grid min-w-0 items-stretch xl:grid-cols-12', PANEL_GAP)}>
+                <div className={cn('min-w-0 xl:col-span-8', PANEL, PANEL_PADDING)}>
+                  <DelayedLoadingState label="Loading the alert flow" layout="panel" />
+                </div>
+                <div className={cn('min-w-0 xl:col-span-4', PANEL, PANEL_PADDING)}>
+                  <DelayedLoadingState label="Loading Human vs AI" layout="panel" />
+                </div>
+              </div>
+              <div className={cn('grid min-w-0 items-stretch xl:grid-cols-12', PANEL_GAP)}>
+                <div className={cn('min-w-0 xl:col-span-8', PANEL, PANEL_PADDING)}>
+                  <DelayedLoadingState label="Loading cases and response" layout="panel" />
+                </div>
+                <div className={cn('min-w-0 xl:col-span-4', PANEL, PANEL_PADDING)}>
+                  <DelayedLoadingState label="Loading the latest cases" layout="panel" />
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {firstLoading ? null : (
+          <>
           {/* ---- THE FLOW ROW AND THE CASES ROW -------------------------------------
               Two rows of modules with NO titles of their own (Round 14, operator choice C3
               B; the "Alert flow" and "Cases and response" band headers are gone). Each
@@ -5585,6 +5654,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
               </CollapsibleContent>
             </section>
           </Collapsible>
+          </>
+          )}
         </div>
       )}
 

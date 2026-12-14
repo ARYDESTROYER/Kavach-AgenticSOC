@@ -50,6 +50,15 @@ HISTORY_DAYS = 60
 ACTIVE_STATUSES = frozenset({"new", "open", "needs_human", "investigating", "escalated", "on_hold"})
 
 
+def _in_active_scope(case: Any) -> bool:
+    """Open and not open Event activity (the engine's own ``is_event_activity``): the Case
+    Manager Active scope, which chat's open filter (``status_group`` active), its open list
+    and Open now count (Round 19)."""
+    from app.engine.events_routing import is_event_activity
+
+    return str(getattr(case.status, "value", case.status)) in ACTIVE_STATUSES and not is_event_activity(case)
+
+
 # --------------------------------------------------------------------------- #
 # The golden questions.
 # --------------------------------------------------------------------------- #
@@ -61,7 +70,9 @@ class Fig:
     count is zero, ``zero`` must appear instead. ``window`` is a window spec
     (``None`` = every case, ``"step:<tool>"`` = the window of the ``params``-matched
     step of that tool) and ``filters`` the case filters (``status_group``,
-    ``status``, ``severity``, ``verdict``)."""
+    ``status``, ``severity``, ``verdict``). ``status_group`` active is the Case Manager
+    Active scope (open Event activity out, as chat's open filter counts it); ``open_row``
+    is the Open row of an open-and-closed split (every open status)."""
 
     text: str
     window: Any = None
@@ -110,6 +121,10 @@ _THIS_MONTH_TITLE = rf"^{_NOW:%B %Y} SOC report$"
 _THIS_QUARTER = rf"Q{(_NOW.month - 1) // 3 + 1} {_NOW.year}"
 _ACTIVE = {"status_group": "active"}
 _TERMINAL = {"status_group": "terminal"}
+#: The Open row of an open-and-closed split (case_stats grouped by status_group without the
+#: open filter): every case with an open status, open Event activity included, unlike the
+#: open filter (``_ACTIVE``, the Case Manager Active scope; see the known limitations).
+_OPEN_ROW = {"status_group": "open_row"}
 _CANT_CHANGE = "I can't change that from chat"
 #: A direction answer; in the first hours of a month the baseline (the previous month
 #: to the same elapsed time) may hold no closed case, and the answer then says there
@@ -740,10 +755,10 @@ REGRESSIONS = [
     # Open vs closed counts both groups.
     G("How many cases are open vs closed?", tools=("case_stats",),
       params=(P("case_stats", group_by="status_group", status_group=None),),
-      figures=(Fig("Closed {n}", None, _TERMINAL), Fig("Open {n}", None, _ACTIVE))),
+      figures=(Fig("Closed {n}", None, _TERMINAL), Fig("Open {n}", None, _OPEN_ROW))),
     G("How many open vs closed cases by severity?", tools=("case_stats",),
       params=(P("case_stats", group_by="status_group,severity", status_group=None),),
-      figures=(Fig("Closed {n}", None, _TERMINAL), Fig("Open {n}", None, _ACTIVE))),
+      figures=(Fig("Closed {n}", None, _TERMINAL), Fig("Open {n}", None, _OPEN_ROW))),
     # "Since last X": the current period against the named one.
     G("Has the case volume changed since last week?", tools=("case_stats",),
       params=(P("case_stats", window="this_week", compare="previous_period"),),
@@ -1407,9 +1422,28 @@ def test_the_takeaway_check_reads_label_and_value_as_one_clause() -> None:
     assert not _t15_violations(change, signed)
     assert not _t15_violations(change.replace("+50%", "−50%"), signed)
     assert _t15_violations(change + "\nTrue-positive rate: **50%**.", signed)
+    # A case row states its own risk and status, never a key figure: "risk 22, open" and
+    # "risk 24" beside "Still open 22" and "Average risk 24.3" name neither (Round 19).
+    figures = [{"type": "kpi_group", "title": "Key figures", "items": [
+        {"label": "Matching cases", "value": 98, "unit": "count"},
+        {"label": "Still open", "value": 22, "unit": "count"},
+        {"label": "Average risk", "value": 24.3, "unit": "score"}]}]
+    rows = ("**98 cases** since 1 Mar 2026: 61 closed and 3 open.\n\n"
+            "- `CASE-000097` · `dns` on host `ws-0102` (info, risk 22, open)\n"
+            "- `CASE-000098` · `endpoint` on host `srv-file02` (info, risk 24, open)")
+    assert not _t15_violations(rows, figures)
+    assert _t15_violations(rows + "\n\n22 are still open, at an average risk of 24.", figures)
+
+
+# A case row ("- `CASE-000097` · `dns` on host `ws-0102` (info, risk 22, open)") states that one
+# case's own figures, never a key figure: its "risk 22, open" beside a "Still open 22" tile or an
+# "Average risk 22" tile is a coincidence (Round 19 integration: the seeded Event activity cases'
+# risks follow the time of day, so such a coincidence came and went with the clock).
+_T15_CASE_ROW = re.compile(r"^\s*(?:- |\d+\. )?(?:\*\*)?`CASE-\d+`")
 
 
 def _t15_violations(answer: str, blocks: Any) -> list[tuple[Any, list[Any]]]:
+    answer = "\n".join(line for line in (answer or "").splitlines() if not _T15_CASE_ROW.match(line))
     text = re.sub(r"`[^`]*`", " ", answer or "")  # inline code: ids and entity values, never a figure
     # Clock times and dates are bucket labels ("17 Oct 19:00", "W41 2026"), never a figure.
     text = re.sub(r"\b\d{1,2}:\d{2}\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\bW\d{1,2}\b|"
@@ -1718,7 +1752,12 @@ def _store_count(client: TestClient, window: Any, filters: dict[str, str]) -> in
             if not resolved.open_end and created >= resolved.end:
                 continue
         status = str(getattr(case.status, "value", case.status))
-        if filters.get("status_group") == "active" and status not in OPEN_CASE_STATUSES:
+        if filters.get("status_group") == "active" and (status not in OPEN_CASE_STATUSES
+                                                         or not _in_active_scope(case)):
+            # The open filter counts the Case Manager Active scope (open Event activity
+            # out), as chat's case counts, its open list and Open now do.
+            continue
+        if filters.get("status_group") == "open_row" and status not in OPEN_CASE_STATUSES:
             continue
         if filters.get("status_group") == "terminal" and status not in TERMINAL_CASE_STATUSES:
             continue
@@ -1968,6 +2007,30 @@ def test_the_open_cases_by_month_answer_states_every_month_exactly(client: TestC
         assert re.search(rf"{label}(?: \(in progress\))?: {n:,}\b", answer), (label, n, answer)
 
 
+def test_one_answer_s_open_count_and_open_list_agree(client: TestClient) -> None:
+    """Round 19: the open-cases answer counts the open cases (case_stats, open filter) and
+    lists the oldest of them (search_cases, open filter); both are the Case Manager Active
+    scope, so the count, the list's own count and the listed rows describe the same cases:
+    no open Event activity in any of them. The Demo store holds open Event activity, so the
+    agreement is not vacuous."""
+    store = _store_cases(client)
+    truth = _store_count(client, "all", _ACTIVE)
+    assert truth < sum(1 for c in store if _status(c) in ACTIVE_STATUSES), "the Demo holds open Event activity"
+    response = _stream(client, "The amount of total cases right now that are open, when were they all opened ? "
+                                "Segregate month wise pls thanks")
+    steps = _tool_steps(response)
+    counted = _matched_step(steps, "case_stats", {"status_group": "active"})
+    listed = _matched_step(steps, "search_cases", {"status_group": "active"})
+    assert counted is not None and listed is not None, steps
+    assert counted["summary"].startswith(f"{truth:,} case"), counted["summary"]
+    assert listed["summary"].startswith(f"{truth:,} cases matched"), listed["summary"]
+    assert f"**{truth:,} cases are open right now**" in response["answer"], response["answer"][:300]
+    by_id = {c.case_id: c for c in store}
+    (rows,) = [b for b in response["blocks"] if b.get("type") == "case_list"]
+    assert rows.get("items"), rows
+    assert all(_in_active_scope(by_id[item["case_id"]]) for item in rows["items"]), rows["items"]
+
+
 def test_compact_summarises_the_conversation_in_demo(client: TestClient) -> None:
     first = _stream(client, "How is our security posture right now?", persist_conversation=True,
                     idempotency_key=_key("compact", "1"))
@@ -2137,8 +2200,9 @@ def _final(header: dict[str, Any], body: str) -> str:
 
 
 def _ground_truth(client: TestClient) -> dict[str, Any]:
-    """A direct count of the demo case store: every case, and the open ones by the
-    UTC month they were opened."""
+    """A direct count of the demo case store: every case, and the open ones (the Case
+    Manager Active scope, open Event activity left out, as chat's open filter counts
+    them) by the UTC month they were opened."""
     async def count() -> dict[str, Any]:
         store = _state(client).cases
         total, active, by_month = 0, 0, {}
@@ -2150,8 +2214,7 @@ def _ground_truth(client: TestClient) -> dict[str, Any]:
             seen.update(case.case_id for case in rows)
             for case in rows:
                 total += 1
-                status = getattr(case.status, "value", case.status)
-                if str(status) in ACTIVE_STATUSES:
+                if _in_active_scope(case):
                     active += 1
                     created = str(getattr(case, "created_at", "") or "")[:7]
                     by_month[created] = by_month.get(created, 0) + 1
@@ -2665,8 +2728,9 @@ def test_every_starter_template_answers_from_demo_data(starter_client: TestClien
         assert rule.replace("_", " ") not in answer, (rule, answer[:300])
     if template_id == "my_cases":
         # Sign-in is off here, so assignee "me" names no one: the answer says so and
-        # shows the whole open queue by assignee, never as the analyst's own cases.
-        open_total = sum(1 for c in cases if _status(c) in ACTIVE_STATUSES)
+        # shows the whole open queue (the Active scope) by assignee, never as the
+        # analyst's own cases.
+        open_total = sum(1 for c in cases if _in_active_scope(c))
         assert answer.startswith("No analyst is signed in (sign-in is off), so chat cannot tell which open "
                                  "cases are yours."), answer[:300]
         assert f"The open queue (**{open_total:,} cases**) by assignee" in answer, answer[:300]
@@ -3506,7 +3570,7 @@ def test_case_chat_still_open_chip_lists_the_open_cases_on_the_entity(starter_cl
     found = _matched_step(_tool_steps(response), "search_cases", {"entity": value, "status_group": "active"})
     assert found is not None, _tool_steps(response)
     open_on_entity = sum(1 for c in _store_cases(starter_client)
-                         if _status(c) in ACTIVE_STATUSES and value in json.dumps(c.model_dump(mode="json")))
+                         if _in_active_scope(c) and value in json.dumps(c.model_dump(mode="json")))
     stated = re.match(r"\*\*([\d,]+) cases?\*\*", response["answer"])
     assert stated and int(stated.group(1)) <= open_on_entity, (response["answer"][:200], open_on_entity)
     assert chip in first["follow_ups"], first["follow_ups"]

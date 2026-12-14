@@ -23,6 +23,7 @@ from ..constants import (
 )
 from ..models import Case
 from ..utils import stable_signature
+from .case_members import case_member_count
 from .priority import band_of_case
 
 _MAX_INPUT_REFS = 12
@@ -59,7 +60,10 @@ def build_clustering_explanation(
     members = _member_inputs(case)
     trigger = case.trigger_reason
     observed = int(getattr(trigger, "observed_count", 0) or 0)
-    input_count = len(members) or observed
+    # Round 19 leftover L14: every distinct member the case counts (``member_count``), not
+    # only the newest references it keeps (an Event activity case over the kept bound);
+    # ``input_listed`` says how many of them the case still lists.
+    input_count = max(case_member_count(case), len(members)) or observed
 
     source_breakdown = {
         str(source): max(0, int(count or 0))
@@ -98,10 +102,17 @@ def build_clustering_explanation(
         if str(value)
     ))
     cluster_id = str(case.cluster_signature or "")
+    # Round 19 (EVR): what the inputs were, so the story says events for a case built from feeds
+    # declared as Events and records for one built from both kinds (alerts otherwise, and for a
+    # case from before the roles).
+    origin = case.origin_role if case.origin_role in ("alert", "event", "mixed") else None
+    noun = {"event": "Event", "mixed": "Record"}.get(origin or "", "Alert")
     return {
         "available": bool(cluster_id or input_count or trigger),
+        "origin_role": origin,
         "cluster_id": cluster_id,
         "input_count": input_count,
+        "input_listed": len(members),
         "input_refs": [_safe_ref(value) for value in members[:_MAX_INPUT_REFS]],
         "input_refs_truncated": max(0, len(members) - _MAX_INPUT_REFS),
         "source_count": max(len(source_breakdown), 1 if case.source_id else 0),
@@ -127,7 +138,7 @@ def build_clustering_explanation(
         "cross_source_cluster_id": str(case.cross_source_cluster_id or ""),
         "related_cases": (explicit_related + recalled)[:_MAX_RELATED],
         "limitations": (
-            "Alert references are redacted stable identifiers; raw alert payloads are not returned."
+            f"{noun} references are redacted stable identifiers; raw {noun.lower()} payloads are not returned."
         ),
     }
 

@@ -1,0 +1,119 @@
+"""Round 19 SRC (sources SPEC 4.2): the in-memory client answers the source checks.
+
+Identity (both flavours), privileges in the real ``_has_privileges`` shape, unknown
+privilege names, index resolution (closed, hidden, data streams, aliases), settings,
+``terms`` on ``_index`` with sub-aggregations, ``include_unmapped`` and
+``log_date_fields``; and the defaults leave every existing answer unchanged.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.es.fake import FakeHTTPError, InMemoryESClient
+
+
+@pytest.fixture
+def es() -> InMemoryESClient:
+    c = InMemoryESClient()
+    c.add_log("logs-a-2026.12.01", {"@timestamp": "2026-12-01T10:00:00Z", "host": {"name": "h1"}})
+    c.add_log("logs-a-2026.12.02", {"@timestamp": "2026-12-02T10:00:00Z", "host": {"name": "h2"},
+                                    "event": {"kind": "alert"}})
+    c.add_log("logs-b", {"@timestamp": "not a date"})
+    c.add_log(".hidden-logs", {"@timestamp": "2026-12-02T11:00:00Z"})
+    c.add_log(".ds-logs-net-2026.12.02-000001", {"@timestamp": "2026-12-02T12:00:00Z"})
+    return c
+
+
+async def test_identity_elasticsearch_and_opensearch(es: InMemoryESClient) -> None:
+    ident = await es.authenticate_logs()
+    assert ident["api_key"]["name"] == "agentic-soc-read" and ident["username"] == "agentic-soc-reader"
+    with pytest.raises(FakeHTTPError) as info:
+        await es.authinfo_logs()
+    assert info.value.status_code == 404
+    es.log_flavour = "opensearch"
+    with pytest.raises(FakeHTTPError) as info2:
+        await es.authenticate_logs()
+    assert info2.value.status_code == 404 and info2.value.meta.status == 404
+    assert (await es.authinfo_logs())["user_name"] == "agentic-soc-reader"
+
+
+async def test_info_needs_monitor(es: InMemoryESClient) -> None:
+    with pytest.raises(FakeHTTPError) as info:
+        await es.info_logs()
+    assert info.value.status_code == 403
+    es.log_cluster_monitor = True
+    assert (await es.info_logs())["version"]["number"] == "8.19.12"
+
+
+async def test_privileges_shape_and_unknown_names(es: InMemoryESClient) -> None:
+    resp = await es.has_privileges_logs(
+        ["monitor", "manage"], [{"names": ["logs-*"], "privileges": ["read", "view_index_metadata", "write"]}])
+    assert resp["index"]["logs-*"] == {"read": True, "view_index_metadata": True, "write": False}
+    assert resp["cluster"] == {"monitor": False, "manage": False}
+    assert resp["has_all_requested"] is False
+    es.log_privileges = {"cluster": {"monitor"}, "index": {"all"}}
+    resp2 = await es.has_privileges_logs(["monitor"], [{"names": ["logs-*"], "privileges": ["delete"]}])
+    assert resp2["index"]["logs-*"]["delete"] is True and resp2["cluster"]["monitor"] is True
+    es.log_unknown_privileges = {"manage_data_stream_lifecycle"}
+    with pytest.raises(FakeHTTPError, match=r"unknown index privilege \[manage_data_stream_lifecycle\]"):
+        await es.has_privileges_logs([], [{"names": ["x"], "privileges": ["manage_data_stream_lifecycle"]}])
+
+
+async def test_resolve_index_states(es: InMemoryESClient) -> None:
+    es.closed_log_indices = {"logs-a-2026.12.01"}
+    resp = await es.resolve_index_logs("*")
+    by_name = {row["name"]: row for row in resp["indices"]}
+    assert by_name["logs-a-2026.12.01"]["attributes"] == ["closed"]
+    assert by_name["logs-b"]["attributes"] == ["open"]
+    assert "hidden" in by_name[".hidden-logs"]["attributes"]
+    assert by_name[".ds-logs-net-2026.12.02-000001"]["data_stream"] == "logs-net"
+    assert resp["data_streams"][0]["timestamp_field"] == "@timestamp"
+    # A search does not read the closed index.
+    hits = await es.search_logs("logs-a-*", {"size": 10})
+    assert {h["_index"] for h in hits["hits"]["hits"]} == {"logs-a-2026.12.02"}
+
+
+async def test_settings_answer(es: InMemoryESClient) -> None:
+    es.log_settings = {"logs-b": {"index.max_result_window": 50000}}
+    resp = await es.index_settings_logs("logs-*", ["index.max_result_window"])
+    assert resp["logs-b"]["settings"] == {"index.max_result_window": 50000}
+    assert resp["logs-a-2026.12.02"]["defaults"] == {"index.max_result_window": 10000}
+
+
+async def test_index_terms_with_sub_aggregations(es: InMemoryESClient) -> None:
+    resp = await es.search_logs("logs-*", {"size": 0, "aggs": {
+        "idx": {"terms": {"field": "_index", "size": 10},
+                "aggs": {"newest": {"max": {"field": "@timestamp"}}}},
+        "f": {"filters": {"filters": {"a": {"term": {"_index": "logs-b"}}}}}}})
+    buckets = {b["key"]: b for b in resp["aggregations"]["idx"]["buckets"]}
+    assert set(buckets) == {"logs-a-2026.12.01", "logs-a-2026.12.02", "logs-b"}
+    assert buckets["logs-a-2026.12.02"]["newest"]["value"] is not None
+    assert buckets["logs-b"]["newest"]["value"] is None
+    assert resp["aggregations"]["f"]["buckets"]["a"]["doc_count"] == 1
+    # terms buckets on a normal field also take sub-aggregations.
+    resp2 = await es.search_logs("logs-a-*", {"size": 0, "timeout": "3s", "aggs": {
+        "hosts": {"terms": {"field": "host.name", "size": 5}, "aggs": {"last": {"max": {"field": "@timestamp"}}}}}})
+    assert {b["key"] for b in resp2["aggregations"]["hosts"]["buckets"]} == {"h1", "h2"}
+
+
+async def test_field_caps_dates_and_unmapped(es: InMemoryESClient) -> None:
+    plain = await es.field_caps_logs("logs-*", ["@timestamp"])
+    assert set(plain["fields"]["@timestamp"]) == {"keyword"}  # the default: unchanged
+    es.log_date_fields = {"@timestamp"}
+    caps = await es.field_caps_logs("logs-*", ["@timestamp", "event.kind"], include_unmapped=True)
+    ts = caps["fields"]["@timestamp"]
+    assert ts["date"]["indices"] == ["logs-a-2026.12.01", "logs-a-2026.12.02"]
+    assert ts["keyword"]["indices"] == ["logs-b"]
+    kind = caps["fields"]["event.kind"]
+    assert kind["keyword"]["indices"] == ["logs-a-2026.12.02"]
+    assert sorted(kind["unmapped"]["indices"]) == ["logs-a-2026.12.01", "logs-b"]
+
+
+async def test_errors_per_read(es: InMemoryESClient) -> None:
+    es.log_errors = {"search": FakeHTTPError(401, "unable to authenticate"),
+                     "pit": FakeHTTPError(400, "no pit")}
+    with pytest.raises(FakeHTTPError):
+        await es.search_logs("logs-*", {"size": 1})
+    with pytest.raises(FakeHTTPError):
+        await es.open_log_pit("logs-*")

@@ -1,0 +1,897 @@
+{
+  "checks": [
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 13,
+          "method": "GET",
+          "path": "/logs-demo-ecs-*/_field_caps?fields=*",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 14,
+      "evidence": {
+        "by_family": {
+          "date": 1,
+          "ip": 6,
+          "keyword": 31,
+          "number": 5
+        },
+        "conflicts": [],
+        "conflicts_more": 0,
+        "mapped_conflicts": 0,
+        "text_only_mapped": [],
+        "total": 43
+      },
+      "fixes": [],
+      "group": "indices",
+      "id": "C11",
+      "remediation": null,
+      "status": "pass",
+      "summary": "43 fields: 31 keyword, 0 text, 6 ip, 5 number, 1 date, 0 other. No conflicts on mapped fields.",
+      "title": "Field capabilities"
+    },
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 10,
+          "method": "GET",
+          "path": "/logs-demo-ecs-*/_field_caps?fields=@timestamp&include_unmapped=true",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 10,
+      "evidence": {
+        "configured": "@timestamp",
+        "date_fields": [
+          {
+            "indices_with": 8,
+            "path": "@timestamp",
+            "types": [
+              "date"
+            ]
+          }
+        ],
+        "family": "date",
+        "indices_total": 8,
+        "indices_with": 8
+      },
+      "fixes": [],
+      "group": "indices",
+      "id": "C7",
+      "remediation": null,
+      "status": "pass",
+      "summary": "'@timestamp' is a date in all 8 matched indices.",
+      "title": "Time field"
+    },
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 3,
+          "method": "GET",
+          "path": "/_resolve/index/logs-demo-ecs-*?expand_wildcards=all",
+          "status": 200,
+          "timed_out": false
+        },
+        {
+          "body": {
+            "aggs": {
+              "all": {
+                "filters": {
+                  "filters": {
+                    "all": {
+                      "match_all": {}
+                    }
+                  }
+                }
+              },
+              "idx": {
+                "aggs": {
+                  "newest": {
+                    "max": {
+                      "field": "@timestamp"
+                    }
+                  },
+                  "oldest": {
+                    "min": {
+                      "field": "@timestamp"
+                    }
+                  }
+                },
+                "terms": {
+                  "field": "_index",
+                  "size": 100
+                }
+              },
+              "present": {
+                "filters": {
+                  "filters": {
+                    "host_field": {
+                      "exists": {
+                        "field": "host.name"
+                      }
+                    },
+                    "message_field": {
+                      "exists": {
+                        "field": "message"
+                      }
+                    },
+                    "rule_field": {
+                      "exists": {
+                        "field": "event.module"
+                      }
+                    },
+                    "rule_name_field": {
+                      "exists": {
+                        "field": "rule.name"
+                      }
+                    },
+                    "severity_field": {
+                      "exists": {
+                        "field": "event.severity"
+                      }
+                    },
+                    "source_ip_field": {
+                      "exists": {
+                        "field": "source.ip"
+                      }
+                    },
+                    "time_field": {
+                      "exists": {
+                        "field": "@timestamp"
+                      }
+                    },
+                    "user_field": {
+                      "exists": {
+                        "field": "user.name"
+                      }
+                    }
+                  }
+                }
+              },
+              "sev_max": {
+                "max": {
+                  "field": "event.severity"
+                }
+              },
+              "top_host_field": {
+                "terms": {
+                  "field": "host.name",
+                  "size": 5
+                }
+              },
+              "top_rule_field": {
+                "terms": {
+                  "field": "event.module",
+                  "size": 5
+                }
+              },
+              "top_rule_name_field": {
+                "terms": {
+                  "field": "rule.name",
+                  "size": 5
+                }
+              },
+              "top_severity_field": {
+                "terms": {
+                  "field": "event.severity",
+                  "size": 5
+                }
+              },
+              "top_source_ip_field": {
+                "terms": {
+                  "field": "source.ip",
+                  "size": 5
+                }
+              },
+              "top_user_field": {
+                "terms": {
+                  "field": "user.name",
+                  "size": 5
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": [
+                  {
+                    "range": {
+                      "@timestamp": {
+                        "format": "epoch_millis",
+                        "gte": 1797045736507,
+                        "lte": 1797132136507
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 6,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 9,
+      "evidence": {
+        "data_stream_fields": {},
+        "feeds": [
+          {
+            "aliases": [],
+            "data_streams": 0,
+            "events": 21,
+            "feed_id": "",
+            "indices": [
+              {
+                "data_stream": null,
+                "events": 0,
+                "name": "logs-demo-ecs-2026.12.06",
+                "newest": null,
+                "oldest": null,
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 0,
+                "name": "logs-demo-ecs-2026.12.07",
+                "newest": null,
+                "oldest": null,
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 0,
+                "name": "logs-demo-ecs-2026.12.08",
+                "newest": null,
+                "oldest": null,
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 0,
+                "name": "logs-demo-ecs-2026.12.09",
+                "newest": null,
+                "oldest": null,
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 0,
+                "name": "logs-demo-ecs-2026.12.10",
+                "newest": null,
+                "oldest": null,
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 0,
+                "name": "logs-demo-ecs-2026.12.11",
+                "newest": null,
+                "oldest": null,
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 20,
+                "name": "logs-demo-ecs-2026.12.12",
+                "newest": "2026-12-12T22:57:26.970000+00:00",
+                "oldest": "2026-12-12T06:11:17.926000+00:00",
+                "state": "open"
+              },
+              {
+                "data_stream": null,
+                "events": 1,
+                "name": "logs-demo-ecs-2026.12.13",
+                "newest": "2026-12-13T01:58:43.806000+00:00",
+                "oldest": "2026-12-13T01:58:43.806000+00:00",
+                "state": "open"
+              }
+            ],
+            "more": 0,
+            "pattern": "logs-demo-ecs-*"
+          }
+        ]
+      },
+      "fixes": [],
+      "group": "indices",
+      "id": "C6",
+      "remediation": null,
+      "status": "pass",
+      "summary": "'logs-demo-ecs-*' matches 8 open indices; 21 events in the last 24 hours.",
+      "title": "Index resolution"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "aggs": {
+              "all": {
+                "filters": {
+                  "filters": {
+                    "all": {
+                      "match_all": {}
+                    }
+                  }
+                }
+              },
+              "present": {
+                "filters": {
+                  "filters": {
+                    "0": {
+                      "exists": {
+                        "field": "source.ip"
+                      }
+                    },
+                    "1": {
+                      "exists": {
+                        "field": "destination.ip"
+                      }
+                    },
+                    "10": {
+                      "exists": {
+                        "field": "related.hosts"
+                      }
+                    },
+                    "11": {
+                      "exists": {
+                        "field": "url.domain"
+                      }
+                    },
+                    "12": {
+                      "exists": {
+                        "field": "destination.domain"
+                      }
+                    },
+                    "13": {
+                      "exists": {
+                        "field": "dns.question.name"
+                      }
+                    },
+                    "14": {
+                      "exists": {
+                        "field": "file.hash.sha256"
+                      }
+                    },
+                    "2": {
+                      "exists": {
+                        "field": "client.ip"
+                      }
+                    },
+                    "3": {
+                      "exists": {
+                        "field": "server.ip"
+                      }
+                    },
+                    "4": {
+                      "exists": {
+                        "field": "host.ip"
+                      }
+                    },
+                    "5": {
+                      "exists": {
+                        "field": "related.ip"
+                      }
+                    },
+                    "6": {
+                      "exists": {
+                        "field": "user.name"
+                      }
+                    },
+                    "7": {
+                      "exists": {
+                        "field": "related.user"
+                      }
+                    },
+                    "8": {
+                      "exists": {
+                        "field": "host.name"
+                      }
+                    },
+                    "9": {
+                      "exists": {
+                        "field": "host.hostname"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "query": {
+              "bool": {
+                "filter": [
+                  {
+                    "range": {
+                      "@timestamp": {
+                        "format": "epoch_millis",
+                        "gte": 1797045736517,
+                        "lte": 1797132136517
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": false
+          },
+          "duration_ms": 5,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 6,
+      "evidence": {
+        "kinds": {
+          "domain": [
+            {
+              "family": "keyword",
+              "label": "url",
+              "path": "url.domain",
+              "populated_pct": 24,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "keyword",
+              "label": "destination",
+              "path": "destination.domain",
+              "populated_pct": 0,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "keyword",
+              "label": "dns",
+              "path": "dns.question.name",
+              "populated_pct": 29,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "keyword",
+              "label": "related",
+              "path": "related.hosts",
+              "populated_pct": 100,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": null,
+              "label": "source",
+              "path": "source.domain",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            }
+          ],
+          "hash": [
+            {
+              "family": "keyword",
+              "label": "file",
+              "path": "file.hash.sha256",
+              "populated_pct": 0,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": null,
+              "label": "file",
+              "path": "file.hash.sha1",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            },
+            {
+              "family": null,
+              "label": "file",
+              "path": "file.hash.md5",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            },
+            {
+              "family": null,
+              "label": "process",
+              "path": "process.hash.sha256",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            },
+            {
+              "family": null,
+              "label": "related",
+              "path": "related.hash",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            }
+          ],
+          "host": [
+            {
+              "family": "keyword",
+              "label": "host",
+              "path": "host.name",
+              "populated_pct": 100,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "keyword",
+              "label": "host",
+              "path": "host.hostname",
+              "populated_pct": 100,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "keyword",
+              "label": "related",
+              "path": "related.hosts",
+              "populated_pct": 100,
+              "searchable": true,
+              "skip_reason": null
+            }
+          ],
+          "ip": [
+            {
+              "family": "ip",
+              "label": "source",
+              "path": "source.ip",
+              "populated_pct": 71,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "ip",
+              "label": "destination",
+              "path": "destination.ip",
+              "populated_pct": 62,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "ip",
+              "label": "client",
+              "path": "client.ip",
+              "populated_pct": 24,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "ip",
+              "label": "server",
+              "path": "server.ip",
+              "populated_pct": 24,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "ip",
+              "label": "host",
+              "path": "host.ip",
+              "populated_pct": 100,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "ip",
+              "label": "related",
+              "path": "related.ip",
+              "populated_pct": 100,
+              "searchable": true,
+              "skip_reason": null
+            }
+          ],
+          "url": [
+            {
+              "family": null,
+              "label": "url",
+              "path": "url.full",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            },
+            {
+              "family": null,
+              "label": "url",
+              "path": "url.original",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            }
+          ],
+          "user": [
+            {
+              "family": "keyword",
+              "label": "user",
+              "path": "user.name",
+              "populated_pct": 71,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": "keyword",
+              "label": "related",
+              "path": "related.user",
+              "populated_pct": 71,
+              "searchable": true,
+              "skip_reason": null
+            },
+            {
+              "family": null,
+              "label": "source",
+              "path": "source.user.name",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            },
+            {
+              "family": null,
+              "label": "destination",
+              "path": "destination.user.name",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            },
+            {
+              "family": null,
+              "label": "target",
+              "path": "user.target.name",
+              "populated_pct": null,
+              "searchable": false,
+              "skip_reason": "not in this data view"
+            }
+          ]
+        },
+        "window_total": 21
+      },
+      "fixes": [],
+      "group": "indices",
+      "id": "C12",
+      "remediation": null,
+      "status": "pass",
+      "summary": "Chat can search IP, user and host values in this source.",
+      "title": "Entity coverage"
+    },
+    {
+      "calls": [],
+      "duration_ms": 9,
+      "evidence": {
+        "feeds": [
+          {
+            "feed_id": "",
+            "fields": [
+              {
+                "exists": true,
+                "family": "date",
+                "mapping": "time_field",
+                "max": null,
+                "path": "@timestamp",
+                "populated_pct": 100,
+                "top": []
+              },
+              {
+                "exists": true,
+                "family": "ip",
+                "mapping": "source_ip_field",
+                "max": null,
+                "path": "source.ip",
+                "populated_pct": 71,
+                "top": [
+                  {
+                    "count": 3,
+                    "value": "10.20.7.31"
+                  },
+                  {
+                    "count": 1,
+                    "value": "10.20.1.20"
+                  },
+                  {
+                    "count": 1,
+                    "value": "10.20.1.24"
+                  },
+                  {
+                    "count": 1,
+                    "value": "10.20.1.25"
+                  },
+                  {
+                    "count": 1,
+                    "value": "10.20.1.26"
+                  }
+                ]
+              },
+              {
+                "exists": true,
+                "family": "keyword",
+                "mapping": "user_field",
+                "max": null,
+                "path": "user.name",
+                "populated_pct": 71,
+                "top": [
+                  {
+                    "count": 4,
+                    "value": "rmenon"
+                  },
+                  {
+                    "count": 2,
+                    "value": "akulkarni"
+                  },
+                  {
+                    "count": 2,
+                    "value": "ldsouza"
+                  },
+                  {
+                    "count": 2,
+                    "value": "sgupta"
+                  },
+                  {
+                    "count": 1,
+                    "value": "dsingh"
+                  }
+                ]
+              },
+              {
+                "exists": true,
+                "family": "keyword",
+                "mapping": "host_field",
+                "max": null,
+                "path": "host.name",
+                "populated_pct": 100,
+                "top": [
+                  {
+                    "count": 5,
+                    "value": "web-portal"
+                  },
+                  {
+                    "count": 3,
+                    "value": "LP-WS-002"
+                  },
+                  {
+                    "count": 3,
+                    "value": "vpn01"
+                  },
+                  {
+                    "count": 2,
+                    "value": "LP-LT-RMENON"
+                  },
+                  {
+                    "count": 2,
+                    "value": "appsrv01"
+                  }
+                ]
+              },
+              {
+                "exists": true,
+                "family": "keyword",
+                "mapping": "rule_field",
+                "max": null,
+                "path": "event.module",
+                "populated_pct": 100,
+                "top": [
+                  {
+                    "count": 6,
+                    "value": "dns"
+                  },
+                  {
+                    "count": 6,
+                    "value": "endpoint"
+                  },
+                  {
+                    "count": 5,
+                    "value": "nginx"
+                  },
+                  {
+                    "count": 2,
+                    "value": "system"
+                  },
+                  {
+                    "count": 2,
+                    "value": "vpn"
+                  }
+                ]
+              },
+              {
+                "exists": true,
+                "family": "keyword",
+                "mapping": "rule_name_field",
+                "max": null,
+                "path": "rule.name",
+                "populated_pct": 5,
+                "top": [
+                  {
+                    "count": 1,
+                    "value": "Impossible travel sign-in"
+                  }
+                ]
+              },
+              {
+                "exists": true,
+                "family": "number",
+                "mapping": "severity_field",
+                "max": 74.0,
+                "path": "event.severity",
+                "populated_pct": 100,
+                "top": [
+                  {
+                    "count": 7,
+                    "value": "15.0"
+                  },
+                  {
+                    "count": 6,
+                    "value": "10.0"
+                  },
+                  {
+                    "count": 6,
+                    "value": "12.0"
+                  },
+                  {
+                    "count": 1,
+                    "value": "40.0"
+                  },
+                  {
+                    "count": 1,
+                    "value": "74.0"
+                  }
+                ]
+              },
+              {
+                "exists": true,
+                "family": "keyword",
+                "mapping": "message_field",
+                "max": null,
+                "path": "message",
+                "populated_pct": 100,
+                "top": []
+              }
+            ]
+          }
+        ]
+      },
+      "fixes": [],
+      "group": "indices",
+      "id": "C13",
+      "remediation": "Events without it are not searched by address.",
+      "status": "warn",
+      "summary": "'source.ip' is set on 71% of events in 'logs-demo-ecs-*'.",
+      "title": "Mapping coverage"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 40,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:22:16.523156+00:00",
+  "group": "indices",
+  "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "source_id": "demo-elastic",
+  "source_name": "Elasticsearch (ECS logs)",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:22:16.483456+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": false,
+  "suggestions": {
+    "mappings": {},
+    "patterns": [],
+    "roles": {},
+    "severity_scale_max": null,
+    "time_field": null
+  }
+}

@@ -1,8 +1,8 @@
 /**
  * Top bar fold (top-bar-fold.ts): labels fold by what is actually in the bar.
  *
- * Live tour, 1280 with the rail pinned and every chip present (a source notice, "Enable
- * updates", "State store unreachable", "Christopher Richardson", "Agent effectiveness"):
+ * Live tour, 1280 with the rail pinned and every chip present (a source notice, which
+ * Round 19 moved into the release badge's popover, "Enable updates", "State store unreachable", "Christopher Richardson", "Agent effectiveness"):
  * the width tiers kept every label, so the search field squeezed to 26px and its shortcut
  * hint drew over the bell. These specs model the bar's geometry (jsdom has no layout) and
  * pin the order labels fold in, that the decision never depends on the current fold (so
@@ -43,13 +43,14 @@ describe('resolveTopBarFold', () => {
 
   it('folds the fewest items, least important first, until the field has its room', () => {
     // The live worst case at 1280: 26px of room. Product (absent below 72rem) saves
-    // nothing, the account name 165px; that is not enough, the source label 50px is.
-    const { measure } = roomModel(26, { product: 0, account: 120, source: 40, update: 100 });
-    expect(resolveTopBarFold(measure, MIN)).toEqual(['product', 'account', 'source']);
+    // nothing, the account name 120px; that is not enough, the update label 100px is.
+    // (Round 19: the source notice left the bar for the release badge's popover.)
+    const { measure } = roomModel(26, { product: 0, account: 120, update: 100, health: 80 });
+    expect(resolveTopBarFold(measure, MIN)).toEqual(['product', 'account', 'update']);
   });
 
   it('keeps the order: health and the demo chip are the last words to go', () => {
-    expect(TOP_BAR_FOLD_ORDER).toEqual(['product', 'account', 'source', 'update', 'health', 'demo']);
+    expect(TOP_BAR_FOLD_ORDER).toEqual(['product', 'account', 'update', 'health', 'demo']);
     const { measure } = roomModel(0, { health: 100, demo: 100 });
     expect(resolveTopBarFold(measure, MIN)).toEqual([...TOP_BAR_FOLD_ORDER]);
   });
@@ -172,9 +173,9 @@ describe('useTopBarFold', () => {
     );
     // 1040 - 48 padding - 120 nav - 24 gaps = 848 for the field and the cluster, and the
     // cluster is 300 plus whatever labels show.
-    const bar = modelBar({ width: 1040, labels: { account: 165, source: 50, update: 100, health: 150 } });
+    const bar = modelBar({ width: 1040, labels: { account: 165, update: 100, health: 150 } });
     const view = render(<Harness header={bar.header} search={bar.search} />);
-    // 848 - 765 = 83px of room: folding the account name (165) is enough.
+    // 848 - 715 = 133px of room: folding the account name (165) is enough.
     expect(bar.header.getAttribute(TOP_BAR_FOLD_ATTRIBUTE)).toBe('product account');
 
     // A wider bar: everything fits again and the attribute goes.
@@ -182,10 +183,10 @@ describe('useTopBarFold', () => {
     act(() => resize?.([], {} as ResizeObserver));
     expect(bar.header.hasAttribute(TOP_BAR_FOLD_ATTRIBUTE)).toBe(false);
 
-    // A narrower bar: the source and update labels fold too, health stays.
+    // A narrower bar: the update label folds too, health stays.
     bar.setWidth(900);
     act(() => resize?.([], {} as ResizeObserver));
-    expect(bar.header.getAttribute(TOP_BAR_FOLD_ATTRIBUTE)).toBe('product account source update');
+    expect(bar.header.getAttribute(TOP_BAR_FOLD_ATTRIBUTE)).toBe('product account update');
 
     // A content change without a resize (a label shrinks): the MutationObserver refits.
     bar.setLabels({ account: 40, health: 60 });

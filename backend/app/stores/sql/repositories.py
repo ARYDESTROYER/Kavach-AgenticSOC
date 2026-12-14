@@ -196,6 +196,9 @@ def _case_sort_column(sort_field: str) -> Any:
         return cast(readable_json(CaseRow.doc)["risk_score"].as_float(), Float)
     if sort_field in {"created_at", "updated_at"}:
         return getattr(CaseRow, sort_field)
+    if sort_field == "member_count":
+        # Round 19 (EVR, 4.10): a JSON integer; legacy rows (none stored) sort last.
+        return cast(readable_json(CaseRow.doc)["member_count"].as_integer(), Integer)
     return CaseRow.created_at
 
 
@@ -212,10 +215,45 @@ def _case_order_by(sort_field: str, sort_order: str) -> list[Any]:
     descending = sort_order == "desc"
     column = _case_sort_column(sort_field)
     tiebreaker = CaseRow.case_id
+    if sort_field == "member_count":
+        # Missing values last in both directions (the Elasticsearch ``missing: _last``).
+        return [
+            column.is_(None).asc(),
+            column.desc() if descending else column.asc(),
+            tiebreaker.desc() if descending else tiebreaker.asc(),
+        ]
     return [
         column.desc() if descending else column.asc(),
         tiebreaker.desc() if descending else tiebreaker.asc(),
     ]
+
+
+def _sql_event_activity() -> Any:
+    """Round 19 (EVR, 4.10): the Event activity predicate over the JSON document (SQLite and
+    PostgreSQL). Mirrors :func:`app.engine.events_routing.is_event_activity`.
+
+    Every term is two-valued (never SQL NULL): an absent ``origin_role`` (a legacy case or one
+    from a feed with no declared role) reads ``""``, so ``NOT`` of the predicate keeps that row
+    in Active instead of dropping it as unknown."""
+    doc = readable_json(CaseRow.doc)
+    reason = func.coalesce(doc["awaiting_reason"].as_string(), "")
+    return and_(
+        CaseRow.status.in_(list(_OPEN_STATUSES)),
+        func.coalesce(doc["origin_role"].as_string(), "") == "event",
+        doc["verdict"].as_string().is_(None),
+        doc["decision_by"].as_string().is_(None),
+        func.coalesce(doc["assignee"].as_string(), "") == "",
+        reason != "",
+        ~reason.like(f"{DEFERRED_REASON_PREFIX}%"),
+    )
+
+
+def _sql_activity_clause(activity: str | None) -> Any | None:
+    if activity == "only":
+        return _sql_event_activity()
+    if activity == "exclude":
+        return ~_sql_event_activity()
+    return None
 
 
 class SqlCaseRepository(CaseRepository):
@@ -225,6 +263,9 @@ class SqlCaseRepository(CaseRepository):
     #: on the ``cases`` realtime topic after every successful save.
     case_event_bus: Any = None
     publishes_case_events: bool = True
+    #: Round 19: :meth:`aggregate` applies :func:`_sql_event_activity` to the open stock
+    #: when a spec sets ``open_now_excludes_event_activity`` (see ``CaseRepository``).
+    aggregate_open_now_excludes_event_activity: bool = True
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -312,9 +353,15 @@ class SqlCaseRepository(CaseRepository):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int]:
         stmt = select(CaseRow)
         count_stmt = select(func.count()).select_from(CaseRow)
+        # Round 19 (EVR, 4.10): only or exclude Event activity.
+        activity_clause = _sql_activity_clause(activity)
+        if activity_clause is not None:
+            stmt = stmt.where(activity_clause)
+            count_stmt = count_stmt.where(activity_clause)
         if status:
             stmt = stmt.where(CaseRow.status == status)
             count_stmt = count_stmt.where(CaseRow.status == status)
@@ -335,7 +382,7 @@ class SqlCaseRepository(CaseRepository):
         return cases, total
 
     async def list_deferred_candidates(
-        self, *, older_than: str, limit: int, after: Any = None,
+        self, *, older_than: str, limit: int, after: Any = None, exclude_origin: str | None = None,
     ) -> list[Case]:
         """The cap-deferred candidates, oldest created first, in ONE query (Round 16
         B11): ``status = 'open'``, no ``verdict`` in the JSON document, its
@@ -362,6 +409,9 @@ class SqlCaseRepository(CaseRepository):
             .where(awaiting.like(f"{DEFERRED_REASON_PREFIX}%"))
             .where(CaseRow.updated_at < str(older_than or ""))
         )
+        if exclude_origin:
+            # Round 19 (EVR, C22): the first drain pass leaves event-born candidates out.
+            stmt = stmt.where(func.coalesce(_sql_json_text("origin_role"), "") != str(exclude_origin))
         if (
             isinstance(after, (list, tuple)) and len(after) == 2
             and all(isinstance(part, str) for part in after)
@@ -384,9 +434,46 @@ class SqlCaseRepository(CaseRepository):
         # The JSON predicates are exact on SQLite and PostgreSQL; the shared rule is
         # checked again so a store quirk can never hand the drain a decided case.
         return DeferredCandidates(
-            [case for case in cases if is_deferred_candidate(case, older_than=older_than)],
+            [
+                case for case in cases
+                if is_deferred_candidate(case, older_than=older_than)
+                and not (exclude_origin and case.origin_role == exclude_origin)
+            ],
             next_after=next_after,
         )
+
+    async def list_event_deferred_candidates(
+        self, *, older_than: str, decided_after_ms: int, limit: int,
+    ) -> list[Case]:
+        """Round 19 (EVR, C21): one page of event-born deferred candidates for the drain's second
+        pass, ``routing.rank`` then ``routing.decided_at_ms`` descending (missing last), then
+        ``case_id`` (SQLite and PostgreSQL through the JSON accessors)."""
+        if limit <= 0:
+            return []
+        doc = readable_json(CaseRow.doc)
+        decider = _sql_json_text("decision_by")
+        rank = cast(doc[("routing", "rank")].as_integer(), Integer)
+        decided = cast(doc[("routing", "decided_at_ms")].as_integer(), Integer)
+        stmt = (
+            select(CaseRow)
+            .where(CaseRow.status == CaseStatus.OPEN.value)
+            .where(_sql_json_text("verdict").is_(None))
+            .where(or_(decider.is_(None), decider != PERSON_DECIDER))
+            .where(_sql_json_text("awaiting_reason").like(f"{DEFERRED_REASON_PREFIX}%"))
+            .where(CaseRow.updated_at < str(older_than or ""))
+            .where(_sql_json_text("origin_role") == "event")
+            .where(decided >= int(decided_after_ms))
+            .order_by(rank.is_(None).asc(), rank.desc(), decided.is_(None).asc(), decided.desc(),
+                      CaseRow.case_id.asc())
+            .limit(int(limit))
+        )
+        async with self._sm() as session:
+            rows = (await session.execute(stmt)).scalars().all()
+        cases = [Case.model_validate(row.doc) for row in rows]
+        return [
+            c for c in cases
+            if is_deferred_candidate(c, older_than=older_than) and c.origin_role == "event"
+        ]
 
     async def list_window(
         self,
@@ -401,6 +488,7 @@ class SqlCaseRepository(CaseRepository):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int, bool]:
         """Native ``created_at`` window push-down → (cases, total, exact).
 
@@ -453,6 +541,7 @@ class SqlCaseRepository(CaseRepository):
             cases, total = await self.list(
                 status=status, source_surface=source_surface, entity_value=entity_value,
                 limit=limit, offset=offset, sort_field=sort_field, sort_order=sort_order,
+                activity=activity,
             )
             return cases, total, proven
 
@@ -463,6 +552,8 @@ class SqlCaseRepository(CaseRepository):
             CaseRow.source_surface == source_surface if source_surface else None,
             CaseRow.entity_value == entity_value if entity_value else None,
             CaseRow.status.in_(list(group)) if group is not None else None,
+            # Round 19 (EVR, 4.10): only or exclude Event activity.
+            _sql_activity_clause(activity),
         ):
             if clause is not None:
                 stmt = stmt.where(clause)
@@ -733,7 +824,10 @@ class SqlCaseRepository(CaseRepository):
         ``source_surface`` columns and the JSON fields ``verdict``, ``decision_by``,
         ``disposition``, ``assignee`` and ``source_id`` (``json_extract`` on SQLite,
         ``->>`` on PostgreSQL via SQLAlchemy's JSON accessor), filtered by the exact
-        filters, windowed on the canonical ``created_at`` column. Calendar buckets come
+        filters (and the ``event_activity`` filter, :func:`_sql_activity_clause`),
+        windowed on the canonical ``created_at`` column. A spec with
+        ``open_now_excludes_event_activity`` leaves open Event activity out of the open
+        stock and of a bucket's open part by the same predicate. Calendar buckets come
         from the UTC hour (``substr(created_at, 1, 13)``) folded into ``spec.window.tz``
         periods in Python — exact whenever every UTC hour maps into one local period
         (any whole-hour offset zone); otherwise, or when a non-canonical legacy
@@ -1023,11 +1117,15 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
         filters = normalise_case_filters(spec.filters or {})
     except ValueError:
         return None
-    if any(key not in _SQL_FILTER_FIELDS for key in filters):
+    if any(key not in _SQL_FILTER_FIELDS and key != "event_activity" for key in filters):
         return None
 
     clauses: list[Any] = []
     for key, values in filters.items():
+        if key == "event_activity":
+            # Round 19: the case list's ``activity`` predicate (one value, validated).
+            clauses.append(_sql_activity_clause(values[0]))
+            continue
         column = _SQL_FILTER_FIELDS[key]()
         if key == "status_group":
             statuses = sorted({s for v in values for s in CASE_STATUS_GROUPS.get(v, ())})
@@ -1053,11 +1151,13 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
         ),
     )
     want_open = "open_now" in metrics
+    # Round 19: Open now as the Case Manager Active scope counts it (open Event activity out).
+    open_excludes_activity = want_open and bool(getattr(spec, "open_now_excludes_event_activity", False))
     unit = spec.bucket
     zone, _ = zone_for(window.tz)
     group_cols = [_SQL_GROUP_FIELDS[name]().label(f"g{i}") for i, name in enumerate(group_by)]
     cols = list(group_cols)
-    if want_open:
+    if want_open and not open_excludes_activity:
         cols.append(CaseRow.status.label("st"))
     hour = func.substr(CaseRow.created_at, 1, 13).label("hr")
     if unit:
@@ -1114,7 +1214,10 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
                     bkey = bucket_of(mapping["hr"])
                     if bkey is False:
                         return None
-                opened = count if want_open and str(mapping["st"]) in active else 0
+                opened = (
+                    count if want_open and not open_excludes_activity and str(mapping["st"]) in active
+                    else 0
+                )
                 state.acc(gkey, bkey).add_counts(count, opened)
         state.total = int((await session.execute(
             select(func.count()).select_from(CaseRow).where(*clauses, *in_window)
@@ -1132,6 +1235,27 @@ async def _sql_case_pushdown(sessionmaker: Any, spec: Any) -> Any | None:
         )).one()
         if want_open:
             open_clauses = [*clauses, CaseRow.status.in_(sorted(active))]
+            if open_excludes_activity:
+                open_clauses.append(~_sql_event_activity())
+            if open_excludes_activity and unit:
+                # A bucket's open part: the window's cases that are open now and not open
+                # Event activity, the fold's ``_facts`` reading, counted per group and period.
+                part_cols = [*group_cols, hour]
+                stmt = (
+                    select(*part_cols, func.count().label("n"))
+                    .select_from(CaseRow)
+                    .where(*open_clauses, *in_window)
+                    .group_by(*part_cols)
+                )
+                for row in (await session.execute(stmt)).all():
+                    mapping = row._mapping
+                    gkey = tuple(
+                        _sql_group_value(name, mapping[f"g{i}"]) for i, name in enumerate(group_by)
+                    )
+                    bkey = bucket_of(mapping["hr"])
+                    if bkey is False:
+                        return None
+                    state.acc(gkey, bkey).add_counts(0, int(mapping["n"] or 0))
             state.open_total = int((await session.execute(
                 select(func.count()).select_from(CaseRow).where(*open_clauses)
             )).scalar() or 0)

@@ -38,7 +38,9 @@ indexed (it holds source-controlled rule values, and the cases index date-detect
 value such as ``2026-01-01`` would otherwise map a field as a date and fail every later
 case save), and ``awaiting_reason`` is mapped explicitly as text with a ``keyword``
 sub-field, identical to the dynamic default, so the deferred drain's prefix query works
-on new and old indices alike. When bootstrap cannot give the cases mapping the
+on new and old indices alike. Round 19 adds ``member_count`` the same way (``long``, what the
+dynamic mapping gives an integer), so the count is a case sort field on every index; an
+index that already maps it keeps its mapping. When bootstrap cannot give the cases mapping the
 ``inputs`` field, the case store leaves it out of the stored document
 (:func:`cases_risk_inputs_storable`), so a case always lands.
 """
@@ -77,6 +79,9 @@ CASES_MAPPING = {
             "properties": {"type": {"type": "keyword"}, "value": {"type": "keyword"}}
         },
         "member_event_ids": {"type": "keyword"},
+        # Round 19 (EVR 4.10): every member event attached, a sortable count (what the
+        # dynamic mapping gives a JSON integer, stated so ``member_count`` is a sort field).
+        "member_count": {"type": "long"},
         "risk_score": {"type": "float"},
         "verdict": {"type": "keyword"},
         "confidence": {"type": "float"},

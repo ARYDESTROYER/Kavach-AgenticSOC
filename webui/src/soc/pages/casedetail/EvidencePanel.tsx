@@ -45,6 +45,7 @@ import type { Navigate } from '@/soc/router';
 import { AskAi } from './AskAi';
 import { entityScope, entityTypeLabel } from './caseFacts';
 import { CaseEvents } from './records/CaseEvents';
+import { SearchInLogs } from '@/soc/components/logs/SearchInLogs';
 import { CASE_MANAGER_PANEL_PADDING, CopyChip, PanelSection } from './shared';
 import { relatedItems } from './summary/related-model';
 
@@ -105,6 +106,8 @@ const KeyEntities: React.FC<{ c: Case }> = ({ c }) => {
               <CopyChip value={entityValue} label="Copy indicator" />
               {/* Opens a NEW Workspace chat, never the case chat (#5). */}
               <AskAi type={entityType} value={entityValue} reveal={false} />
+              {/* Round 19 (EVT SPEC 5.12): every event that holds the value, the last 7 days. */}
+              <SearchInLogs type={entityType} value={entityValue} />
             </div>
           </div>
           {rows.length ? (

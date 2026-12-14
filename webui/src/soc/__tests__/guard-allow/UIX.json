@@ -1,0 +1,21 @@
+{
+  "package": "UIX",
+  "note": "Round 19 UIF ratchet: files the UIX package owns (the sweep names them). UIX lowered each entry as it migrated (sentence-case labels, type-scale steps, @/lib/time) and deleted it at 0 (Round 19 UIX part 2, item (m)). Three remain, each at its floor: soc/chat/blocks/charts/rebin.ts 1 and soc/pages/team/team-format.ts 2 compute with an IANA zone (chat chart re-binning, Team event times in the operator zone), which @/lib/time does not offer; soc/pages/settings/case-policy.tsx 1 checks that an IANA zone name exists (a validation, never a date shown), moved here from backlog.json (D45). INT fixed soc/components/BudgetCard.tsx (its Live spend subheading is sentence case now) and deleted its entry.",
+  "entries": [
+    {
+      "rule": "direct-date-format",
+      "file": "soc/chat/blocks/charts/rebin.ts",
+      "max": 1
+    },
+    {
+      "rule": "direct-date-format",
+      "file": "soc/pages/settings/case-policy.tsx",
+      "max": 1
+    },
+    {
+      "rule": "direct-date-format",
+      "file": "soc/pages/team/team-format.ts",
+      "max": 2
+    }
+  ]
+}

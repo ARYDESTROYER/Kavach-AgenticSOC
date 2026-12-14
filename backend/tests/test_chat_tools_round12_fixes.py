@@ -595,6 +595,10 @@ def test_prompt_routes_open_cases_to_the_active_group() -> None:
     assert system.count('"input": {"status_group": "active"}') == 2
     assert ("Open or still-open cases: status_group active (new, open, needs_human, investigating, "
             "escalated, on_hold)") in system
+    # Round 19: the open filter is the Case Manager Active scope (case_stats and search_cases
+    # leave open Event activity out); the prompt says so, beside the observation notes.
+    assert ("status_group active (new, open, needs_human, investigating, escalated, on_hold), the Case "
+            "Manager Active scope without open Event activity; closed cases: status_group terminal") in system
     assert "status is one exact lifecycle value" in system
     assert "noise_funnel takes no compare" in system
     assert "the to date is included" in system and "write now-6M for six months" in system

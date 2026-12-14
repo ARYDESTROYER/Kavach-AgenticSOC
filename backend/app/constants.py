@@ -392,6 +392,10 @@ REVIEW_REASONS: tuple[str, ...] = (REVIEW_REASON_RANDOM, REVIEW_REASON_RUNBOOK_T
 # --------------------------------------------------------------------------- #
 CASE_FILES_NS = "case_files"
 AUTO_CLOSE_REVIEW_NS = "auto_close_review"
+# Round 19 (SRC, sources SPEC 4.9, D11): the last test report and key check of each
+# source, one secret-free document per source (``s-<sha256(source_id)>``), at most 48
+# KiB, cleared by deleting the source, the sources reset and the factory reset.
+SOURCE_TESTS_NS = "source_tests"
 
 # Round 15 (SPEC D6.7, D6.9): the one token that marks an auto-close review. It is the
 # ``FeedbackEntry.origin`` of a review grade, the ``event`` of the case history entry
@@ -585,6 +589,12 @@ TERMINAL_CASE_STATUSES: tuple[str, ...] = (
     CaseStatus.RESOLVED.value,
     CaseStatus.CLOSED.value,
 )
+#: Round 19 (EVR, D16): a case keeps at most this many member keys, ids and times (the newest);
+#: ``Case.member_count`` counts all.
+CASE_MEMBER_KEYS_MAX = 1000
+#: Round 19 (EVR, C16): at most this many hourly ``attach`` history entries; older ones fold into one
+#: rolled-up entry.
+CASE_ATTACH_HOURS_MAX = 168
 
 
 class Disposition(str, Enum):
@@ -914,6 +924,21 @@ class IndexRole(str, Enum):
     EVENTS = "events"
     ALERTS = "alerts"
     IGNORE = "ignore"
+
+
+#: Round 19 (EVR): ``Case.origin_role`` values. Absent (None): created before 0.2.1, or members from a
+#: feed with no declared role.
+ORIGIN_ROLES: tuple[str, ...] = ("alert", "event", "mixed")
+#: Round 19 (EVR, D13): ``events_routing.mode`` and ``events_routing.severity_signal`` values.
+EVENTS_ROUTING_MODES: tuple[str, ...] = ("signal", "volume")
+EVENTS_SEVERITY_SIGNALS: tuple[str, ...] = ("high", "critical", "off")
+#: Round 19 (EVR): signals in evaluation and display order, and the deferred-drain rank of each
+#: (higher drains first).
+ROUTING_SIGNALS: tuple[str, ...] = ("allowlist", "rule", "severity", "reputation", "anomaly", "asset")
+ROUTING_SIGNAL_RANK: dict[str, int] = {
+    "allowlist": 7, "reputation": 6, "severity_critical": 5, "anomaly": 4, "rule": 3,
+    "severity_high": 2, "asset": 1,
+}
 
 
 class UsageOutcome(str, Enum):

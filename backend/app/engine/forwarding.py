@@ -30,9 +30,17 @@ with what actually happened:
   4. ``severity_floor``     — every member is below its feed's ``severity_floor``
                               (``cluster.auto_investigate_eligible`` is False).
   5. ``auto_correlate``     — the per-source and/or per-feed Auto-Correlate toggle is OFF.
-  6. ``risk_floor``         — an events-role cluster that is neither allowlisted nor
-                              above the available-signal routing floor → candidate.
-  7. ``forwarded``          — all gates pass → auto-investigated.
+  6. ``no_signal``:         Round 19 (EVR): a cluster from a feed declared as Events,
+                              in ``signal`` mode, on which no routing signal fired.
+  7. ``risk_floor``:        an events-role cluster that is neither allowlisted nor
+                              above the available-signal routing floor → candidate (volume
+                              mode, or a feed that declares no role).
+  8. ``events_share``:      Round 19 (EVR, D15): an eligible event-born cluster held as a
+                              deferred candidate because the AI spend reached the share.
+  9. ``forwarded``:         all gates pass → auto-investigated.
+
+Gate 6 is :func:`app.engine.events_routing.route_decision`, THE routing predicate the ingest
+path uses too, so the explanation can never disagree with what happened.
 
 ``cost_gate`` / ``budget`` are surfaced ADVISORY-only in the explanation's ``notes`` (they
 are enforced deeper in the pipeline / by the pre-flight :class:`app.engine.budget.BudgetGate`,
@@ -47,6 +55,7 @@ from __future__ import annotations
 
 import fnmatch
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..config import Preferences
 from ..constants import IndexRole
@@ -62,7 +71,9 @@ GATES: tuple[str, ...] = (
     "background_scan",
     "severity_floor",
     "auto_correlate",
+    "no_signal",
     "risk_floor",
+    "events_share",
     "forwarded",
 )
 
@@ -97,6 +108,15 @@ class ForwardingExplanation:
     # Empty when no routing score was computed.
     routing_terms: list[dict] = field(default_factory=list)
     routing_weight_total: float | None = None
+    # Round 19 (EVR, 4.5): the mode applied to this cluster, whether its feed declares a role,
+    # the decision gate that forwarded it, every signal's state and sentence (code-built, #9), the
+    # cluster's origin and the events share (amounts withheld by the route without cost:view).
+    routing_mode: str | None = None
+    role_declared: bool = False
+    forwarded_by: str | None = None
+    signals: list[dict] = field(default_factory=list)
+    origin_role: str | None = None
+    events_share: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -112,6 +132,12 @@ class ForwardingExplanation:
             "routing_gate_applied": self.routing_gate_applied,
             "routing_terms": [dict(term) for term in self.routing_terms],
             "routing_weight_total": self.routing_weight_total,
+            "routing_mode": self.routing_mode,
+            "role_declared": self.role_declared,
+            "forwarded_by": self.forwarded_by,
+            "signals": [dict(sig) for sig in self.signals],
+            "origin_role": self.origin_role,
+            "events_share": dict(self.events_share) if self.events_share is not None else None,
         }
 
 
@@ -239,34 +265,75 @@ def _routing_terms(cluster: Cluster, prefs: Preferences, routing) -> tuple[list[
 # --------------------------------------------------------------------------- #
 # The public narrator.
 # --------------------------------------------------------------------------- #
-def explain_forwarding(cluster: Cluster, prefs: Preferences) -> ForwardingExplanation:
+def _join_sentences(parts: list[str]) -> str:
+    parts = [p for p in parts if p]
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0]
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def explain_forwarding(
+    cluster: Cluster,
+    prefs: Preferences,
+    *,
+    readings=None,
+    share=None,
+    existing_origin: str | None = None,
+    asset_cooldown=None,
+    existing_case: Any = None,
+) -> ForwardingExplanation:
     """Explain, read-only, WHICH gate decided auto-investigation for ``cluster``.
 
     Walks the SAME ordered gates as :func:`app.engine.ingest.handle_clusters` and
     returns a :class:`ForwardingExplanation` naming the FIRST deciding gate. Advisory
-    only — it NEVER calls ``decide()`` and never mutates anything (#3)."""
+    only: it NEVER calls ``decide()`` and never mutates anything (#3).
+
+    Round 19 (EVR, 4.5), all optional so every earlier caller keeps working: ``readings``
+    (:class:`~app.engine.events_routing.SignalReadings`; None reads ``not_read``), ``share``
+    (an :class:`~app.engine.events_routing.EventsShareState`), ``existing_origin`` (the stored
+    case's ``origin_role``, standing in for the case in the share rule) and ``asset_cooldown``.
+    ``existing_case`` (the stored case itself) takes precedence over ``existing_origin``: the share
+    rule then reads exactly what ingest reads (a legacy case keeps no origin once it has a verdict
+    or a person's decision)."""
+    from .events_routing import (
+        cluster_origin_role,
+        merge_origin_role,
+        route_decision,
+        share_subject,
+    )
+
     sid = cluster.source_id
     is_alert = bool(cluster.is_alert)
     notes: list[str] = []
 
     # Advisory cost/budget context (NOT a forwarding gate — surfaced only). It never
-    # overrides the seven gates below; the pre-flight BudgetGate fails safe to
+    # overrides the gates below; the pre-flight BudgetGate fails safe to
     # NEEDS_HUMAN downstream (#3), never a silent close.
-    if not _passes_suppression(cluster, prefs):
-        pass  # handled as gate #2 below
     if prefs.caps.kill_switch:
         notes.append("kill switch is engaged (all investigations are stopped)")
 
     floor = float(prefs.auto_investigate_risk_floor)
+    origin = cluster_origin_role(cluster)
+    share_dict = share.to_dict() if share is not None else None
 
     def _mk(gate: str, forwarded: bool, dropped: bool, sentence: str,
             routing_total: float | None = None, gate_applied: bool = False,
-            terms: list[dict] | None = None, weight_total: float | None = None) -> ForwardingExplanation:
+            terms: list[dict] | None = None, weight_total: float | None = None,
+            decision=None) -> ForwardingExplanation:
         return ForwardingExplanation(
             gate=gate, forwarded=forwarded, dropped=dropped, sentence=sentence,
             source_id=sid, is_alert=is_alert, notes=notes,
             routing_total=routing_total, risk_floor=floor, routing_gate_applied=gate_applied,
             routing_terms=list(terms or []), routing_weight_total=weight_total,
+            routing_mode=(decision.mode if decision is not None else (
+                prefs.events_routing.mode if origin is not None else "volume")),
+            role_declared=(decision.role_declared if decision is not None else origin is not None),
+            forwarded_by=(decision.forwarded_by if decision is not None and forwarded else None),
+            signals=[s.to_dict() for s in (decision.signals if decision is not None else ())],
+            origin_role=origin,
+            events_share=share_dict,
         )
 
     # 1) IGNORE feed — the only role that DROPS entirely (no case, no candidate).
@@ -308,39 +375,99 @@ def explain_forwarding(cluster: Cluster, prefs: Preferences) -> ForwardingExplan
                      "source or one of its feeds, routing the cluster to manual triage.",
         )
 
-    # 6) Events clusters forward when explicitly allowlisted OR when their
-    # available-signal routing score reaches the configured floor. Reputation is
-    # unknown before investigation, exactly as in handle_clusters.
+    # 6) THE routing predicate (``events_routing.route_decision``). Reputation is unknown
+    # before investigation, exactly as in handle_clusters.
     routing = compute_routing_risk(cluster, prefs, reputation=None)
     routing_score = routing.total
     terms, weight_total = _routing_terms(cluster, prefs, routing)
-    floor_applies = not _on_allowlist(cluster, prefs)
-    if floor_applies and routing_score < prefs.auto_investigate_risk_floor:
+    decision = route_decision(
+        cluster, prefs, routing_score=routing_score, readings=readings,
+        asset_cooldown=asset_cooldown,
+    )
+    volume_mode = decision.mode == "volume"
+    floor_applies = volume_mode and not _on_allowlist(cluster, prefs)
+    undeclared_note = (
+        " Its feed does not declare a role, so it is routed on the routing score as before "
+        "version 0.2.1." if (not decision.role_declared and not is_alert) else ""
+    )
+    if decision.gate == "no_signal":
+        return _mk(
+            "no_signal", forwarded=False, dropped=False,
+            sentence=(
+                "Registered as a candidate: event clusters go to an investigation on a signal, "
+                "and none fired: " + _join_sentences([s.sentence for s in decision.signals]) + "."
+            ),
+            routing_total=routing_score, gate_applied=False,
+            terms=terms, weight_total=weight_total, decision=decision,
+        )
+    if decision.gate == "risk_floor":
         return _mk(
             "risk_floor", forwarded=False, dropped=False,
             sentence=(
                 "Registered as a candidate: its rules are not on the auto-forward "
                 f"allowlist and its available-signal routing score {_score_text(routing_score)} "
                 f"is below the configured floor {_score_text(prefs.auto_investigate_risk_floor)}."
+                + undeclared_note
             ),
             routing_total=routing_score, gate_applied=True,
-            terms=terms, weight_total=weight_total,
+            terms=terms, weight_total=weight_total, decision=decision,
         )
 
-    # 7) All gates passed → auto-forwarded to the investigator.
-    if is_alert:
-        why = "it is an alerts-role SIEM detection"
-    elif _on_allowlist(cluster, prefs):
-        why = "its rules are on the auto-forward allowlist"
-    else:
-        why = (
-            f"its available-signal routing score {_score_text(routing_score)} reaches the "
-            f"configured floor {_score_text(prefs.auto_investigate_risk_floor)}"
+    # 8) The events share (Round 19 EVR, D15): an eligible event-born cluster waits.
+    if (
+        share is not None and getattr(share, "reached", False)
+        and (
+            share_subject(existing_case, cluster) if existing_case is not None
+            else _share_subject(existing_origin, cluster, merge_origin_role)
         )
+    ):
+        pct = int(round(float(share.share) * 100))
+        budget_words = "the daily budget" if share.window != "monthly" else "the 30-day budget"
+        spend_words = "the day's AI spend" if share.window != "monthly" else "the 30-day AI spend"
+        return _mk(
+            "events_share", forwarded=False, dropped=False,
+            sentence=(
+                f"Registered as a deferred candidate: {spend_words} reached {pct}% of {budget_words}, "
+                "so investigations of event clusters wait until there is room."
+            ),
+            routing_total=routing_score, gate_applied=floor_applies,
+            terms=terms, weight_total=weight_total, decision=decision,
+        )
+
+    # 9) All gates passed → auto-forwarded to the investigator.
+    if decision.mode == "signal" and not is_alert:
+        fired = [s.sentence for s in decision.signals if s.state == "fired"]
+        sentence = ("Auto-investigated: background scan is on, the cluster is above its "
+                    "severity_floor, Auto-Correlate is on, and a signal fired: "
+                    + _join_sentences(fired) + ".")
+    else:
+        if is_alert:
+            why = "it is an alerts-role SIEM detection"
+        elif _on_allowlist(cluster, prefs):
+            why = "its rules are on the auto-forward allowlist"
+        else:
+            why = (
+                f"its available-signal routing score {_score_text(routing_score)} reaches the "
+                f"configured floor {_score_text(prefs.auto_investigate_risk_floor)}"
+            )
+        sentence = (f"Auto-investigated: background scan is on, the cluster is above its "
+                    f"severity_floor, Auto-Correlate is on, and {why}." + undeclared_note)
     return _mk(
         "forwarded", forwarded=True, dropped=False,
-        sentence=f"Auto-investigated: background scan is on, the cluster is above its "
-                 f"severity_floor, Auto-Correlate is on, and {why}.",
+        sentence=sentence,
         routing_total=routing_score, gate_applied=floor_applies,
-        terms=terms, weight_total=weight_total,
+        terms=terms, weight_total=weight_total, decision=decision,
     )
+
+
+def _share_subject(existing_origin: str | None, cluster: Cluster, merge) -> bool:
+    """The events share rule with the stored origin standing in for the case."""
+
+    class _Stored:
+        origin_role = existing_origin
+        status = "open"
+        verdict = None
+        decision_by = None
+
+    stored = _Stored() if existing_origin is not None else None
+    return merge(stored, cluster) == "event"

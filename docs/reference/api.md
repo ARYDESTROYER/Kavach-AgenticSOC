@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 312 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 331 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -159,9 +159,12 @@ the exact request model and every operation under a prefix.
 | Users and roles | `/api/users*`, `/api/roles*` | User lifecycle, built-in/custom roles, permission preview, and simulation |
 | Role-based access | `GET /api/rbac`, `PUT /api/rbac` | Read whether role-based access is on and turn it on or off; see [Role-based access switch](#role-based-access-switch) |
 | Team activity | `GET /api/team/activity`, `GET /api/team/people`, `GET /api/team/people/{username}/events` | Per-person work counts from the audit log; see [Team activity](#team-activity) |
-| Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` | Discover connector manifests and test source access |
+| Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` (deprecated in OpenAPI) | Discover connector manifests; the legacy one-shot test keeps its shape (use `POST /api/sources/test`) |
 | Sources and ingest | `/api/sources*`, `POST /api/ingest/{source_id}`, `POST /api/poll`, `GET /api/logs`, `GET /api/logs/event` | Configure feeds, accept pushed records, poll pull sources, inspect health, browse logs (with exact `rule`, `severity`, `severity_gte` and entity filters), and read one raw event |
-| Cases | `GET /api/cases`, `GET /api/cases/{case_id}`, `POST /api/cases/{case_id}/action`, `POST /api/cases/bulk` | List, filter (including `q`, `assignee`, `severity`, `status_group`, an exact AI `verdict`, an exact `rule`, `closed_by`, and the auto-close `review` state), retrieve, export, and act on cases |
+| Test connection and source figures | `POST /api/sources/test`, `GET /api/sources/{source_id}/test`, `POST /api/sources/parse-preview`, `GET /api/sources/{source_id}/insights` | Run Test connection one group at a time, read a source's last report, preview how a push source parses a payload, and read a source page's figures; see [Sources: Test connection and insights](#sources-test-connection-and-insights) |
+| Logs explorer | `POST /api/logs/explore/parse`, `/search`, `/histogram`, `/fields`, `/values`; `GET /api/logs/explore/catalog`, `/context` | Search every source with one query language, page, chart, count fields and read the events around one; see [Logs explorer](#logs-explorer) |
+| Event routing | `GET /api/events-routing`, `POST /api/cases/{case_id}/event-activity/suppression`, `POST /api/cases/{case_id}/event-activity/allowlist` | The routing mode, the sources whose feeds declare no role, the open Event activity count, and the two Event activity actions; see [Event routing and Event activity](#event-routing-and-event-activity) |
+| Cases | `GET /api/cases`, `GET /api/cases/{case_id}`, `POST /api/cases/{case_id}/action`, `POST /api/cases/bulk` | List, filter (including `q`, `assignee`, `severity`, `status_group`, an exact AI `verdict`, an exact `rule`, `closed_by`, the auto-close `review` state and `activity`), sort (including `member_count`), read in compact form (`compact=true`), retrieve, export, and act on cases |
 | Case investigation | `/api/cases/{case_id}/triage`, `/timeline`, `/trace`, `/stages`, `/rationale`, `/threat-context`, `/forwarding`, `/events`, `/usage`; `POST /investigate`, `/reinvestigate`, `/feedback` | Explain evidence, agent work, deterministic routing, raw events, AI usage, and analyst feedback; see [Case records](#case-records) and [Explained numbers](#explained-numbers) |
 | AI investigation runs | `GET /api/investigations/active` | The AI investigations queued or running now and those that just finished; see [AI investigation runs](#ai-investigation-runs) |
 | Case collaboration | `/api/cases/{case_id}/thread*`, `/tasks*`, `/activity`, `/comment`, `/assign`, `/tags`, `/notify` | Discussion, reactions, tasks, ownership, activity, and manual notification |
@@ -170,7 +173,7 @@ the exact request model and every operation under a prefix.
 | Workspace | `POST /api/chat`, `POST /api/chat/stream`, `GET /api/chat/context`, `POST /api/chat/turns/{turn_id}/cancel`, `GET /api/chat/turns/active`, `GET /api/chat/turns/{turn_id}/events`, `POST /api/chat/turns/{turn_id}/seen`, `GET /api/chat/topics/{topic_id}`, `POST /api/chat/entity-question`, `GET /api/chat/starters`, `POST /api/chat/starters/events`, `/api/chat/conversations*`, `/api/chat/feedback*`, `POST /api/investigate`, `POST /api/overview`, `GET /api/search`, `/scans`, `/personas` | Console chat (blocking and streamed) with per-user history, rejoining running answers, suggested questions, the step inspector, answer ratings, entity investigation, cross-surface search, scan queues, and personas |
 | Chat reports | `GET/POST /api/reports`, `GET/PATCH/DELETE /api/reports/{report_id}`, `POST /api/reports/add`, `POST /api/reports/from-answer`, `POST /api/reports/from-conversation`, `POST /api/reports/{report_id}/summary` | Owner-scoped reports built from saved chat answers, with an optional AI summary |
 | Detection and automation | `/api/rules*` (including `GET /api/rules/summary` and `/api/rules/analyst-policies*`), `/api/tuning*`, `/api/baseline*`, `/api/campaigns*`, `/api/batch*`, `/api/proposals*` | Rule lifecycle, safe preview/version rollback, analyst-grounded recommendations, baselines, reconciled campaigns, batch jobs, and approvals |
-| Runbook library | `/api/runbooks*` (list, metrics, validate, match preview, import, drafts, versions, governance, export, reindex) | Write, review, publish, retire and export runbooks; see [Runbooks](#runbooks) |
+| Runbook library | `/api/runbooks*` (list, metrics, validate, match preview, import, drafts, versions, governance, export, reindex, trials, Move back to trial, Performance), `GET /api/runbook-trials` | Write, review, trial, publish, retire and export runbooks; see [Runbooks](#runbooks) |
 | Runbooks on cases | `/api/cases/{case_id}/runbooks*`, `POST /api/runbooks/progress`, `POST /api/runbooks/lookup-test` | Start, work and finish a runbook on a case; queue progress; test a lookup |
 | Retired procedure routes | `GET /api/playbooks*` (read aliases), writes and `POST /api/cases/{case_id}/run-playbook` (`410 runbooks_moved`) | Kept for one release; see [Retired procedure routes](#retired-procedure-routes) |
 | Knowledge and memory | `/api/rag/*` (including `/api/rag/precedent/composition` and `/api/rag/precedent/exclusions*`), `/api/memory*`, `POST /api/threat-context/import` | Import/search/delete knowledge, inspect precedent composition, evict individual precedent records durably, and manage operator memory |
@@ -180,7 +183,7 @@ the exact request model and every operation under a prefix.
 | Standup and handoff | `/api/standup*` | Shift report, acknowledgements, and action items |
 | Notifications | `/api/notifications/providers`, `/channels/*`, `/preview`, `/test`, `/prefs`, `/inbox*` | Channel catalog/secrets, safe previews, tests, per-user preferences, and in-app inbox |
 | Application background jobs | `POST/GET /api/jobs`, `GET /api/jobs/{job_id}`, `POST /cancel`, `GET /artifact` | Self-scoped durable work, progress, cooperative cancellation, bounded failures, result projections, and verified retained artifacts |
-| Preferences and presentation | `/api/settings*`, `/api/prefs/*`, `/api/branding`, `/api/terminology`, `/api/views*`, `/api/budget*`, `/api/llm/*`, `/api/models` | Organization/user preferences, saved views, model routing/pricing, branding, and budget controls |
+| Preferences and presentation | `/api/settings*`, `/api/prefs/*`, `/api/branding`, `/api/terminology`, `/api/views*`, `/api/budget*`, `/api/llm/*`, `/api/models`, `GET /api/nav/counts` | Organization/user preferences, saved views, model routing/pricing, branding, budget controls, and the navigation rail's Approvals count (`proposals:read`, never audited, 0 when the store cannot be read) |
 | Release-source discovery | `GET /api/releases/upstream`, `POST /api/releases/upstream/check` | Read cached or force a cooldown-bounded refresh of public Stable/Testing source metadata; never deploys or activates code |
 | Supervised application updates | `GET /api/system-updates/status`, `POST /preflight`, `POST /jobs`, `GET /jobs/{job_id}`, `POST /cancel`, `POST /rollback`, `GET /receipt` | Capability and blocker discovery plus a fresh-auth, built-in-super-admin control plane for one supported signed Compose/PostgreSQL application update; host operations stay behind the private supervisor socket |
 | Improvement worker health | `GET /api/schedulers/health` | Process-local threshold-tuner, campaign, event-driven baseline, and Batch health; list-only, never a personal Inbox job |
@@ -282,9 +285,21 @@ decides. See [Runbook trials](../intelligence/runbooks.md#trials).
 | --- | --- |
 | `GET /api/runbooks/{id}/trial` | The current (or last) trial (`RunbookTrialView`): the reading (`trial_ahead`, `no_clear_difference`, `trial_behind`, `not_enough_evidence`) with its reasons, both arms, the disagreements and the paired test, the People column, the breakdowns by incumbent and by rule, the Lookup dry run, what is shown apart, and the last five trials. Needs `runbooks:read` and `cases:read`; cost figures need `cost:view` (`cost_withheld` otherwise). Cached per viewer for 60 seconds and dropped on every trial write. `503 runbook_trial_unavailable` when the trial, its cases or the auto-close review ledger cannot be read; a reading is never built on, or stored from, such a read (a case the store could not read counts as unknown, not absent) |
 | `GET /api/runbooks/{id}/trial/records?trial_id=&cursor=` | The sampled cases, 50 a page, newest first, with a signed cursor (`400 runbook_trial_cursor_invalid` for one this server did not issue). While a classification can still arrive (the case is open, or closed with a review of it pending) both arms read `hidden: until_closed`, with no verdict, action or cost, and `review_requested` is `null`, for every viewer; a case stays hidden too while it, or the review ledger, cannot be read |
-| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped), whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). `scoped` is true when row-level data scope applies to the caller, so no case was counted. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
+| `GET /api/runbooks/{id}/trial/preview` | What a trial of the working version would sample: the cases of the last 30 days it would have guided on the facts as they stood before their verdict (`at_least` when the read was capped); Event activity, open or closed while it was, is left out of the population, the pace and the median cost. Also whether it can start and why not, the settings a start would snapshot, and whether the AI budget has a daily or monthly limit for the headroom rule (`headroom_daily`, `headroom_monthly`). `scoped` is true when row-level data scope applies to the caller, so no case was counted. Needs `runbooks:manage` or `runbooks:publish` to see the working version |
 | `POST /api/runbooks/{id}/trial` | `{version, content_hash, expected_revision, target_pairs?, min_days?}` (`runbooks:publish`): start a trial of the version in review, or of a draft, which the start sends for review in the same write. A version the investigator would not be given cannot start: `422 runbook_trial_ineligible` with `reason` (`fallback`, `after_verdict`, `never_matches_before_verdict`, `over_guidance_limit`, `invalid`, `builtin`, `guidance_off`, `trials_off`, ...) and the sentence. Also `409 runbook_trial_state` (a trial is already running), `409 runbook_trial_limit` (`runbooks.trial.max_active_trials`), `403 runbook_distinct_approver`, `409 runbook_conflict` |
 | `POST /api/runbooks/{id}/trial/stop` | `{reason, expected_revision?}` (`runbooks:publish`): stop the trial; the version stays In review. `409 runbook_trial_state` when no trial runs |
+| `GET /api/runbooks/{id}/trial/telemetry?trial_id=` | Every figure of one trial beyond the reading (Round 19): the funnel, both arms' outcomes, the paired difference, the agreement matrices, distributions and calibration, tool and step use, lookups by step, the breakdowns, the day series (`day_zone`), spend, limits, reviews and people's resolve time. Needs `runbooks:read` and `cases:read`; answers of cases still open or in review count only in the whole-trial totals, and costs need `cost:view` |
+| `POST /api/runbooks/{id}/return-to-trial` | `{expected_revision, version, content_hash, meanwhile, reason, target_pairs?, min_days?}` (`runbooks:publish`, no distinct approver, no fresh sign-in): move the live version back to trial (Round 19). Its text is copied to the next version number, in review and in trial; `meanwhile` (`previous` or `none`) makes the previous published version live again or leaves none live. The library is written first, then the trial starts; when it cannot start, the write is reverted in the same request and the `detail` carries `reverted`, `trial`, `cause` and `trial_ended`. `409 runbook_demo_readonly` in Demo Mode; `422 runbook_trial_ineligible` with `same_as_live`, `has_working_version`, `trial_running` or `not_published` among the reasons |
+| `GET /api/runbook-trials` | Every running trial and those ended in the last 90 days (at most 25 ended), for the library's Trials panel (Round 19), with `returned_from_version` for a moved-back trial. Needs `runbooks:read` and `cases:read`; a viewer without `runbooks:manage` or `runbooks:publish` sees only trials of runbooks with a public version; `spend_usd` needs `cost:view`; `409 runbook_scope_unsupported` under row-level data scope |
+| `GET /api/runbooks/{id}/performance?window=` | A published runbook's Performance (Round 19, `runbooks:read` and `cases:read`): its runs (p90 from 10 completed runs), by version, how they were attached, phase and step medians, the cases it guided and the with and without cohorts (`"comparison, not cause"`); no cost field |
+
+Since Round 19 the records list takes filters (answered with `filtered_total` and
+`hidden_by_blinding`) and a version 2 keyset cursor, the preview takes `mode=start|return`
+and `meanwhile` and adds estimates, Start trial refuses a version whose text is the live
+version's (`same_as_live`), and the Round 17 `per_rule` and `incumbents` rows count only
+cases that can be shown and carry `blinded`. Move back to trial is audited as
+`runbook.returned_to_trial`, `runbook.return_to_trial_failed`,
+`runbook.return_to_trial_reverted` and `runbook.return_to_trial_revert_failed`.
 
 While a trial runs, its version cannot be edited or discarded (`409
 runbook_trial_active`: stop the trial to edit it). A trial whose version changed by other
@@ -634,7 +649,8 @@ answers `503 audit_unavailable`. This applies to `PUT /api/settings`, `PUT
 /api/auth/sso/providers/{id}/secret`, `PUT /api/prefs/user` when it changes
 `misc.dashboards_hidden` or `misc.dismissed_intros`, `POST /api/sources`, `DELETE
 /api/sources/{id}`, `POST /api/sources/{id}/secrets`, `POST /api/setup/secrets`, `POST
-/api/setup/complete`, `PUT /api/rbac`, every runbook and dashboard write, adding or
+/api/setup/complete`, `PUT /api/rbac`, every runbook and dashboard write, the Event activity
+suppression and allowlist actions, adding or
 deleting a case screenshot, recording an auto-close review, the job submissions that
 are recorded first, and every job file download. The SSO callback redirects with
 `sso_error=audit_unavailable`. Sign-in, sign-out and session events are never blocked: a
@@ -661,7 +677,12 @@ the audit rows of a request carry the same id.
 
 `GET /api/metrics/breakdown` returns exact case or usage counts grouped by one field, or
 by two as a cross-tab, over a window. The built-in dashboards read it; it uses the same
-aggregation engine as chat's exact case counts, so the two always agree.
+aggregation engine as chat's exact case counts, so the two agree. Chat's open filter (its
+case counts, and its case search's rows and figures) and its `open_now` leave open Event
+activity out, as this endpoint does with `activity=exclude`; asked for `event_activity_open`,
+chat's case counts with the open filter keep it in. Chat's split into open and closed cases
+still counts it (see the
+[known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity)).
 
 | Parameter | Meaning |
 | --- | --- |
@@ -673,6 +694,7 @@ aggregation engine as chat's exact case counts, so the two always agree.
 | `top` | Groups kept, 1 to 50 (default 10); the rest is one exact "other" row |
 | `filter_rule` | Cases only: count only cases carrying this exact rule value (1 to 256 characters, matched as stored) |
 | `status_group` | Cases only: `open` or `closed` |
+| `activity` | Cases only (Round 19): `exclude` leaves open Event activity out, as the Case Manager's Active scope does, and `only` keeps only it. Without it the `open_now` column counts open Event activity. The SOC operations board's **Unassigned** and every dashboard chart over the open cases send `exclude`, so they agree with **Open now**; the **Top detection rules** table does not, so its **Open now** column counts open Event activity |
 
 Case rows carry two families that are never mixed: AI verdicts (`verdict_tp`,
 `verdict_fp`, `verdict_needs_human`) and the analyst outcome (`analyst_tp`, `analyst_fp`,
@@ -702,7 +724,7 @@ missing grant or a failing store degrades one section, never the sheet.
 
 | Section | Grant | Holds |
 | --- | --- | --- |
-| `alerts` | `sources:read` | The rule's events in the window: `count` with `count_relation` (`eq` or `gte`), first and last seen, a severity series by named level and the sources that answered |
+| `alerts` | `sources:read` | The rule's events in the window: `count` with `count_relation` (`eq` or `gte`), first and last seen, a severity series by named level, the sources that answered and `record_kind` (`alerts`, `events` or `records`, see below) |
 | `top_source_ips` | `sources:read` | The 10 source IPs with most events |
 | `top_targets` | `sources:read` | The 10 hosts and users with most events |
 | `cases` | `cases:read` | Every case the rule ever opened, all time whatever `window` is: count, still open, the analyst outcome and the 5 newest. Reused for up to 15 seconds |
@@ -718,6 +740,16 @@ each source's newest events) can come with an exact count. A source that answere
 part of its data (a failed shard, a timeout) keeps its native total as an "at least"
 floor, and the reasons say that part of the log store did not answer. No model call, no
 raw rows, no audit row.
+
+`alerts.record_kind` (Round 19, additive) says what the counted records are: `alerts` when
+every one comes from an alert feed, `events` when every one comes from a feed or push
+source that declares the events role, `records` when they are mixed or not known (a source
+without feeds, a feed or push source without a declared role). A source decides from the
+records it read when it read every match, else from the one role its feeds (or a push
+source's declared role) allow, so a source with both an Alerts and an Events feed and more
+than 200 matches says `records`. It is `null` when no count was read (no grant, no source
+to read, no source answered, or the section failed) and absent from an older server; the
+sheet then says alerts.
 
 `GET /api/logs` takes three exact filters, each optional: `rule` (an equality match
 against any rule identity of an event: its rule field, its rule name field or the suite's
@@ -780,7 +812,12 @@ id and its secret; for Google Vertex AI a token and a project. The mock provider
 as ready only in Demo Mode. This public route never names the provider.
 
 `POST /api/setup/secrets` (`settings:manage`) answers `{ok, configured,
-ai_runtime_ready, ai_runtime_provider}`, read after the keys were applied.
+ai_runtime_ready, ai_runtime_provider}`, read after the keys were applied. Since Round 19 a
+request that moves `es_url` to another endpoint must also name `es_api_key` and
+`es_mgmt_api_key` (a value, or `null` to clear) for each key the deployment holds, and no
+source may use the deployment's address with a key of its own; otherwise it answers `422
+deployment_key_required` with `keys` and `sources` and changes nothing, since a key is never
+sent to a new address.
 `ai_runtime_provider` is one of `openai`, `anthropic`, `openai_compatible`, `azure`,
 `bedrock`, `vertex` or `mock`: the provider of the first of the two roles that cannot be
 called, else the investigator's. The setup wizard words its notices from these fields.
@@ -1002,6 +1039,130 @@ investigation total equals it. Rows
 written by 0.2 or later carry their rates and `price_basis` (see
 [State, audit, and cost](../concepts/state-audit-cost.md#model-usage-and-cost)).
 
+## Event routing and Event activity
+
+A cluster from a feed declared as Events goes to an investigation only when a signal fires
+(Round 19, `events_routing.mode` `signal`; `volume` keeps the routing score); see
+[Automation](../automation/index.md#event-routing).
+
+- `GET /api/events-routing` (`cases:read`; source names need `sources:read`) answers
+  `{mode, changed_on_upgrade, undeclared: [{source_id, name, implicit}], counts:
+  {event_activity_open}}`; the count is `null` when the store cannot be read, and in Demo
+  Mode no source is listed as undeclared.
+- `PUT /api/settings` takes the `events_routing` block (`mode`, `severity_signal`,
+  `mitre_rule_signal`, `asset_criticality_min`, `asset_cooldown_hours`,
+  `attach_save_seconds`) and `budget.events_share`, and answers `422` for a malformed or
+  out-of-range field; stored values are repaired on load. See
+  [Configuration](configuration.md#event-routing).
+- `GET /api/cases` takes `activity=only|exclude` (`400` for another value, or with `review`),
+  `compact=true` (each row without its member id lists) and `sort_field=member_count` (rows
+  without a count sort last). It echoes `activity_applied` and `events_routing` when
+  `activity` was sent and `compact_applied` with `compact=true`; `sortable_fields` lists
+  `member_count`. The full model stays the default this release; `compact=true` is the path
+  forward. Read member data from `GET /api/cases/{case_id}`, never from a compact row.
+- Cases carry `origin_role` (`alert`, `event`, `mixed`; absent reads `unknown`),
+  `member_count`, `member_event_millis`, `member_floor_millis` and `routing` (the mode, the
+  gate, the signals and what `held` a sent cluster).
+- `POST /api/cases/{case_id}/event-activity/suppression` (`cases:write`) drafts a pending
+  suppression proposal from a sample of the case's own events, read from its own source;
+  `POST /api/cases/{case_id}/event-activity/allowlist` (`settings:manage`) puts the case's
+  rule on the auto-forward allowlist (`added: false` when it is already there). Both need an
+  open Event activity case with one rule (`409 event_activity_required`, `409
+  single_rule_required`) and write their audit row before anything is saved; the suppression
+  answers `422 suppression_not_derivable` or `422 events_not_readable` when it cannot draft.
+  The allowlist refuses a value read from the default rule field `event.module` of an
+  Elasticsearch-family source, which names the module that logged the events
+  (`409 rule_is_module`); the triage read's `rule_kind` says so beforehand, and the
+  suppression's rationale names the module.
+- `GET /api/budget/status` adds `events_share` (`share`, `applies`, `reached`, `reason`,
+  `window`, `reached_at`; the amounts need `cost:view`), and `PUT /api/budget` takes
+  `events_share` (0 to 1).
+- `GET /api/cases/{case_id}/forwarding` walks nine gates and adds the routing keys,
+  `recorded` and, when the case's events cannot be read back (gate `unknown`),
+  `unknown_reason` (`push_source` or `not_retrievable`); the triage SLA reading adds
+  `start_source`; `GET /api/metrics/noise-reduction` adds `role_split`, `alert_reduction`,
+  `event_lane` and `routing_by_day`.
+- Audit actions `routing.forwarded` (before a run, only for feeds declared as Events) and
+  `routing.events_share_reached` (once per UTC day).
+- Open Event activity is left out of the Active Risk Index, which states
+  `event_activity_excluded` when it left any out, of the posture's `open_now`, of chat's open
+  filter (its case counts unless `event_activity_open` is asked for, and its case search's
+  rows and figures, so an answer's open count and its open list agree), and of the open
+  figures the Console draws except the **Top detection rules** table's **Open now** and the
+  rule sheet's **Still open** (see the
+  [known limitations](../releases/known-limitations.md#some-open-case-lists-and-figures-still-count-open-event-activity));
+  `GET /api/metrics` carries `event_activity_open` (the open
+  Event activity counted now, `null` when not counted; it is in `by_status`), and the noise
+  reduction's `event_lane.event_activity_open` is the same count now. MTTA, dwell, MTTR and
+  the response trend start when a case left Event activity, and a close made while it was
+  Event activity gives them no sample. A `case.changed` frame for an Event activity case
+  carries `activity: true`.
+
+## Logs explorer
+
+Seven routes under `/api/logs/explore` (Round 19), all `sources:read`, on the read-only log
+client, never sent to a model; see [Logs and search](../analyst/logs-search.md).
+
+| Route | Answer |
+| --- | --- |
+| `POST /parse` `{q}` | The parsed query, its normalised form and its issues with positions (`LogQueryParse`) |
+| `POST /search` | Rows (200 a page, at most 2,000 a query, at most 90 days), each source's status and a signed cursor (`LogExploreResult`); `since` serves Live |
+| `POST /histogram` | Zero-filled bars split by `level`, `role`, `source` or `matched_as` (`LogHistogramResult`) |
+| `POST /fields` | Field presence, top values and distinct counts (`LogFieldsResult`) |
+| `GET /catalog` | The common fields and each source's own fields (`LogFieldCatalog`) |
+| `POST /values` | Values of one field for autocomplete (`LogValuesResult`) |
+| `GET /context` | The events before and after one event, by source, host or user (`LogContextResult`) |
+
+A newer call on the same viewer, route and lane supersedes the one in flight (`409
+logs_superseded`); a viewer may run 12 calls at once and the process 32 (`429 logs_busy`,
+`Retry-After: 2`). Query problems answer `400 logs_query_invalid` with `issues`; a window
+over 90 days `400 logs_window_too_wide`; an expired or foreign cursor `400
+logs_cursor_invalid`; no searchable source `503 logs_no_sources`. Every data read that read a
+source writes one coalesced `logs.searched` audit row per viewer, normalised query and set of
+sources every ten minutes (target type `logs`); `/context` writes `logs.event_viewed`. Log
+rows on every route gain `role` and `feed_id`; explorer rows also carry `rule_kind` (`name`,
+`module` or `field`) and, when the rule identity cases are counted by differs from the rule
+name shown, `rule_id`. On a push source `@role` and the entity keywords are decided per row.
+
+## Sources: Test connection and insights
+
+| Route | Contract |
+| --- | --- |
+| `POST /api/sources/test` | `sources:manage`. One check group a request (`connection`, `identity`, `indices`, `data`, `preview`, or `receiver` for a push source) under one `run_id`, for a saved source or a draft, with `options` (window, sample size, sample view, scope filters, feed); `check` re-runs one check (C1 to C18, C21 to C23, R1 to R6). One `source.tested` audit row per request (the Add flow's Check pattern requests coalesce to one row per person, source, address and configuration every ten minutes). `409 source_demo_active` for a real source in Demo Mode, `413 source_test_too_large` for an oversized request, `429 source_test_busy` past two tests at once or 30 a minute per person, or four at once in the process (the parse preview shares the bound) |
+| `GET /api/sources/{source_id}/test` | `sources:read`. The stored last report of a saved source (secret-free, no samples or values; `404 source_test_none` when untested), kept in the `source_tests` key-value namespace |
+| `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited |
+| `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds, the last test, the key posture and the receiver state; a part that is late reads `timeout` |
+
+`POST /api/sources` takes `secrets` and `expected_updated_at` and answers `key_check`. A save
+can answer `409 source_changed` (someone saved since), `422 source_key_too_powerful` (the key
+is `elastic`, `kibana_system`, a superuser or a service account token, or can write, delete
+or manage on a feed pattern or administer the cluster;
+also on `POST /api/sources/{source_id}/secrets`) or `422 source_key_required` (an address
+change, also through a type change, without the key for the new address; `PUT /api/settings`
+refuses the same move). A key is only ever sent to the address it was saved for (a per-source
+key supplied through the environment is bound to its source id; see the
+[known limitations](../releases/known-limitations.md)). A new or changed source key
+(`es_api_key`) sent in a source's config goes to the in-memory secret tier, and `PUT
+/api/settings` refuses one (`422 source_secret_in_settings`); a key stored in a config before
+0.2.1 keeps working, unseen, until it is replaced or cleared. Every answer that lists sources (`GET /api/sources`, the save and
+delete answers, `GET` and `PUT /api/settings`, `GET /api/settings/sources`) leaves out the
+source key and every config field the connector marks secret. A secret field stored in a
+config is cleared only with `secrets: {"<field>": null}` on `POST /api/sources`; sending it
+empty or leaving it out keeps it. Source health rows add `findings`,
+`poll_error_kind`, `status_reason`, `secret_lost`, `key_posture`, `last_test`, `config_hash`,
+`receiver`, `events_24h` and `volume_24h` (with `volume_unit` `held` for a Demo source,
+counted from the events it holds); coverage adds `events_24h` and
+`cases_opened_24h`. `DELETE /api/sources/{source_id}` now clears that source's noise
+counters and its stored test report, and the sources and factory resets clear the
+`source_tests` namespace. `POST /api/connectors/test` keeps its answer shape (a push
+receiver answers `mode: "push"` without a read or a row), is audited as `source.tested`
+(group `legacy`), answers `409 source_demo_active` in Demo Mode and is deprecated in
+OpenAPI.
+
+Smaller additions (Round 19): `GET /api/rag/documents` adds `case_label` and
+`case_closed_at` to each resolved-case document, `GET /api/roles` adds
+`modified_builtin_roles`, and `GET /api/nav/counts` serves the Approvals rail count.
+
 ## Explained numbers
 
 `GET /api/cases/{case_id}/triage` adds, at read time and without storing them:
@@ -1019,6 +1180,11 @@ written by 0.2 or later carry their rates and `price_basis` (see
   context or its MITRE mapping is switched off, and on the not-found shell. The read calls
   no enrichment provider and writes nothing; the case's Summary shows the techniques from
   it.
+- `rule_kind` (Round 19): `module` when the case's rule values were read from the default
+  rule field `event.module` of an Elasticsearch-family source, so they name the module that
+  logged the events, else `rule`; `null` on the not-found shell. It is decided from the
+  source's configuration only (no log read). The case facts label such values **Module**,
+  and the Event activity allowlist is not offered for them.
 - `related` (Round 18): at most five other cases from the case store, each `{case_id,
   case_number, title, verdict, status, created_at, relationship}`: the cases correlation
   linked to this one first, then the newest cases with the same primary entity (the same
@@ -1055,6 +1221,17 @@ store `503`, never a zero.
 | `409 open_case_exists` | A reinvestigation or case investigation of a closed case whose events another open case holds |
 | `409 source_demo_readonly` | A write to a Demo source while Demo Mode is on |
 | `401 session_invalid` | Every call to the deprecated `POST /api/auth/refresh` |
+| `409 source_changed` | A source save after someone else saved it since (`expected_updated_at`) |
+| `409 source_demo_active` | A real source's test, or the legacy connection test, while Demo Mode is on |
+| `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
+| `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |
+| `422 source_secret_in_settings` | A `PUT /api/settings` that carries a new or changed source key in a source's config |
+| `422 deployment_key_required` | A `POST /api/setup/secrets` that moves `es_url` to another endpoint without naming the keys for it, or while a source uses the deployment's address with a key of its own |
+| `400 logs_query_invalid` and the other `logs_*` codes | The Logs explorer; see [Logs explorer](#logs-explorer) |
+| `409 event_activity_required`, `409 single_rule_required` | An Event activity action on a case that is not open Event activity, or whose events come from more than one rule |
+| `409 rule_is_module` | The Event activity allowlist for a value read from the default rule field `event.module` |
+| `422 suppression_not_derivable`, `422 events_not_readable` | Suppress similar when no safe field and value covers most of the events, or the events cannot be read back |
+| `422 runbook_trial_ineligible` with `same_as_live` | A trial of a version whose text is the live version's |
 
 ## Scheduler and telemetry evidence
 
@@ -1513,8 +1690,10 @@ changes a cluster signature, scores risk, or participates in the case decision. 
 object reports availability, input/source counts, a source breakdown, correlation
 mode/threshold/window/grouping/reason, opened-case status/verdict, and bounded related
 cases. Up to 12 member references are returned as stable one-way hashes, with a
-truncation count; raw source identifiers and alert payloads are excluded. Consumers
-must tolerate `available: false` or incomplete fields for older cases.
+truncation count; raw source identifiers and alert payloads are excluded. `input_count`
+counts every member, also beyond the 1,000 references an Event activity case keeps, and
+the additive `input_listed` (Round 19) says how many of them the case still lists.
+Consumers must tolerate `available: false` or incomplete fields for older cases.
 
 ## Application background jobs
 

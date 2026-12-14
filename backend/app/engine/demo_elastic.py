@@ -16,6 +16,13 @@ answer that resolved the C2 domain names the address in ``related.ip`` only. Eve
 value is synthetic (RFC 5737 documentation ranges outside the Demo org) and untrusted
 log data like any other (#9). The source is read only: nothing polls it into cases, it
 never enters ``Preferences.sources`` and it lives on the throwaway Demo stack.
+
+Round 19 (EVT SPEC 6, D25, D34): the events corpus of ``engine/demo_event_logs.py`` (about
+5,000 documents over the 14 days before the Demo starts) follows the Round 18 documents;
+every document that carries a rule, the 37 Round 18 detections included (ids and content
+unchanged), sits in a ``logs-demo-ecs-alerts-*`` index, and two feeds (Detections on the
+alerts indices, ECS event logs on the rest) give every row its role. ``@timestamp`` is
+pinned as a ``date`` on every index, as a real mapping types it.
 """
 
 from __future__ import annotations
@@ -28,6 +35,7 @@ from ..connectors.elastic import ElasticConnector
 from ..es.fake import InMemoryESClient
 from ..utils import now_utc, to_millis
 from . import demo_generator as gen
+from .demo_event_logs import ALERTS_INDEX_PREFIX, add_event_logs
 
 #: The public id, name and data view of the Demo Elasticsearch source.
 DEMO_ELASTIC_SOURCE_ID = "demo-elastic"
@@ -36,6 +44,16 @@ DEMO_ELASTIC_INDEX_PREFIX = "logs-demo-ecs-"
 DEMO_ELASTIC_DATA_VIEW = f"{DEMO_ELASTIC_INDEX_PREFIX}*"
 DEMO_ELASTIC_PROTOCOL = "Elasticsearch REST (read-only key)"
 DEMO_ELASTIC_FORMAT = "ECS documents (Query DSL, _field_caps)"
+#: Round 19 (EVT SPEC 6): the two feeds; the longer alerts pattern wins on the alerts
+#: indices, so the detections read ``role: alerts`` and everything else ``events``.
+DEMO_ELASTIC_FEEDS: tuple[dict[str, str], ...] = (
+    {"id": "ecs-alerts", "pattern": f"{ALERTS_INDEX_PREFIX}*", "role": "alerts", "label": "Detections"},
+    {"id": "ecs-logs", "pattern": DEMO_ELASTIC_DATA_VIEW, "role": "events", "label": "ECS event logs"},
+)
+#: The data view the feeds make (``ElasticConnector._effective_prefs`` joins them).
+DEMO_ELASTIC_EFFECTIVE_VIEW = ",".join(f["pattern"] for f in DEMO_ELASTIC_FEEDS)
+#: The date fields the in-memory client reports as ``date`` (SRC's R-EVT-1, D34).
+DEMO_ELASTIC_DATE_FIELDS = frozenset({"@timestamp", "event.created", "event.ingested"})
 
 # The storyline addresses, as the native Demo sources use them (``demo_sources``).
 _TOR_IP = "198.51.100.77"        # the C2 / anonymiser address appsrv02 beacons to
@@ -58,9 +76,9 @@ def _iso(ts_millis: int) -> str:
     return datetime.fromtimestamp(ts_millis / 1000.0, tz=timezone.utc).isoformat()
 
 
-def _index_for(ts_millis: int) -> str:
+def _index_for(ts_millis: int, prefix: str = DEMO_ELASTIC_INDEX_PREFIX) -> str:
     day = datetime.fromtimestamp(ts_millis / 1000.0, tz=timezone.utc)
-    return f"{DEMO_ELASTIC_INDEX_PREFIX}{day:%Y.%m.%d}"
+    return f"{prefix}{day:%Y.%m.%d}"
 
 
 class _Builder:
@@ -74,7 +92,11 @@ class _Builder:
             category: list[str], rule: str | None = None, src: tuple[str, int | None] | None = None,
             dst: tuple[str, int | None] | None = None, host: tuple[str, str] | None = None,
             user: str | None = None, related_ip: list[str] | None = None, extra: dict[str, Any] | None = None,
+            index_prefix: str | None = None,
             ) -> None:
+        """One document. Round 19: ``index_prefix`` names its daily index; without one a
+        document that carries a rule goes to the alerts index and any other to the
+        Round 18 prefix."""
         doc: dict[str, Any] = {
             "@timestamp": _iso(ts),
             "event": {"kind": "alert" if rule else "event", "module": module, "category": category,
@@ -113,13 +135,15 @@ class _Builder:
         if hosts:
             related["hosts"] = list(dict.fromkeys(hosts))
         doc["related"] = related
-        self.docs.append((_index_for(ts), f"demo-es-{len(self.docs) + 1:04d}", doc))
+        prefix = index_prefix or (ALERTS_INDEX_PREFIX if rule else DEMO_ELASTIC_INDEX_PREFIX)
+        self.docs.append((_index_for(ts, prefix), f"demo-es-{len(self.docs) + 1:04d}", doc))
         self.newest = max(self.newest, ts)
 
 
 def _seed_documents(seed: int, now_millis: int) -> _Builder:
-    """The Demo Elasticsearch documents: the storylines with their ECS roles, and a
-    week of routine traffic. Deterministic for ``seed`` and ``now_millis``."""
+    """The Demo Elasticsearch documents: the storylines with their ECS roles, a week of
+    routine traffic and, since Round 19, the events corpus (``demo_event_logs``).
+    Deterministic for ``seed`` and ``now_millis``."""
     org = gen.build_org(seed)
     rng = random.Random(f"{seed}:demo-elastic")
 
@@ -257,6 +281,9 @@ def _seed_documents(seed: int, now_millis: int) -> _Builder:
             b.add(ts, module="endpoint", action="start", outcome="success", severity=12.0, category=["process"],
                   host=(h.name, h.ip), user=who, message=f"{proc} started by {who} on {h.name}",
                   extra={"process": {"name": proc, "parent": {"name": "explorer.exe"}}})
+    # Round 19 (EVT SPEC 6): the events corpus, after the Round 18 documents (whose ids
+    # and content stay as they were).
+    add_event_logs(b, seed, now_millis)
     return b
 
 
@@ -270,16 +297,33 @@ class DemoElasticSource:
         self._now = int(now_millis if now_millis is not None else to_millis(now_utc()))
         self.client = InMemoryESClient()
         built = _seed_documents(int(seed), self._now)
+        indices: set[str] = set()
         for index, doc_id, doc in built.docs:
             self.client.add_log(index, doc, doc_id=doc_id)
+            indices.add(index)
+        # Round 19 (EVT SPEC 6, D34): ``@timestamp`` is a ``date`` on every index (the
+        # in-memory client would infer ``keyword`` from the text), and the date fields
+        # SRC's client reads as dates.
+        for index in sorted(indices):
+            self.client.set_log_field_types(index, {"@timestamp": "date"})
+        self.client.log_date_fields = set(DEMO_ELASTIC_DATE_FIELDS)
         self.events_total = len(built.docs)
+        self.alerts_total = sum(1 for index, _id, _doc in built.docs if index.startswith(ALERTS_INDEX_PREFIX))
         self.last_event_millis = built.newest
+        self._stamps = sorted(int(to_millis(datetime.fromisoformat(doc["@timestamp"])))
+                              for _i, _d, doc in built.docs)
         self.connector = ElasticConnector(
             self.client,
             config={"display_name": DEMO_ELASTIC_NAME, "data_view_pattern": DEMO_ELASTIC_DATA_VIEW,
-                    "time_field": "@timestamp"},
+                    "time_field": "@timestamp", "index_patterns": [dict(f) for f in DEMO_ELASTIC_FEEDS]},
             connector_id=DEMO_ELASTIC_SOURCE_ID,
         )
+
+    def count_since(self, millis: int) -> int:
+        """How many documents are stamped at or after ``millis`` (Round 19)."""
+        import bisect
+
+        return len(self._stamps) - bisect.bisect_left(self._stamps, int(millis))
 
     def overlay_row(self) -> dict[str, Any]:
         """The source as ``state.demo_sources_overlay()`` lists it."""
@@ -296,7 +340,8 @@ class DemoElasticSource:
             "can_browse": True,
             "demo": True,
             "config": {"protocol": DEMO_ELASTIC_PROTOCOL, "format": DEMO_ELASTIC_FORMAT,
-                       "data_view_pattern": DEMO_ELASTIC_DATA_VIEW},
+                       "data_view_pattern": DEMO_ELASTIC_EFFECTIVE_VIEW,
+                       "index_patterns": [dict(f) for f in DEMO_ELASTIC_FEEDS]},
             "configured_secrets": [],
         }
 
@@ -318,7 +363,7 @@ class DemoElasticSource:
             "state": "ready" if mode == "live" else "static",
             "buffer_depth": self.events_total,
             "events_total": self.events_total,
-            "alerts_total": 0,
+            "alerts_total": self.alerts_total,
             "system_detections_total": 0,
             "last_event_millis": self.last_event_millis,
             "events_per_min": 0.0,

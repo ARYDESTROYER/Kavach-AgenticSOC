@@ -3,7 +3,10 @@
  *
  * * The range control's presets and custom range, mapped to the server's window tokens
  *   by the page itself (`today`, `yesterday`, `now-7d`, `now-30d`, `YYYY-MM-DD..YYYY-MM-DD`),
- *   never through `resolveRange`, which speaks Elasticsearch date math.
+ *   never through `resolveRange`, which speaks Elasticsearch date math. Round 19 (UIX 5.6):
+ *   the page uses the shared `TimeRangePicker` in its days mode; `teamRangeFromPicker` and
+ *   `teamPickerValue` map between the picker's value and the page's range, and
+ *   `teamRangeFromToken` reads a server token back.
  * * The words for each counted kind, each kind of person and each review figure.
  * * The people table's CSV, through the shared formula-defusing encoder (`lib/csv.ts`):
  *   display names are text people typed.
@@ -12,6 +15,8 @@
  */
 import { csvDocument, type CsvCell } from '@/lib/csv';
 import { fmtNumber } from '@/lib/format';
+import { addDays, formatDay, fromZonedInput, toMs, toZonedParts, type ViewerZone } from '@/lib/time';
+import type { TimeRange } from '@/soc/components/TimeRangePicker';
 import { fmtDuration } from '@/lib/format-values';
 import type {
   PersonActivity,
@@ -66,37 +71,127 @@ export function customRangeDays(from: string, to: string): number {
   return Math.round((b - a) / 86_400_000) + 1;
 }
 
-/** Why a custom range cannot be read, or null when it can. */
-export function customRangeError(from: string, to: string): string | null {
-  if (!from || !to) return null;
-  const days = customRangeDays(from, to);
-  if (Number.isNaN(days)) return 'Enter a start and an end date.';
-  if (days < 1) return 'The end must be on or after the start.';
-  if (days > TEAM_MAX_DAYS) return `Choose at most ${TEAM_MAX_DAYS} days.`;
-  return null;
-}
-
 /** The server window token for a range. */
 export function rangeWindow(range: TeamRange): string {
   if (range.kind === 'custom') return `${range.from}..${range.to}`;
   return TEAM_PRESETS.find((p) => p.id === range.preset)?.window ?? 'today';
 }
 
-const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const DAY_YEAR_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-/** "20 Nov" (or "20 Nov 2025" outside the current year) for an ISO date. */
+/** "20 Nov" (or "20 Nov 2025" outside the current year) for an ISO date, never shifted a day. */
 export function dayLabel(iso: string, now: Date = new Date()): string {
   const ms = dayMs(iso);
   if (Number.isNaN(ms)) return iso;
-  const date = new Date(ms);
-  return date.getUTCFullYear() === now.getUTCFullYear() ? DAY_FORMAT.format(date) : DAY_YEAR_FORMAT.format(date);
+  return formatDay(ms, { zone: 'utc', year: 'auto', now: now.getTime() });
 }
+
+/**
+ * The picker's quick ranges (Round 19 UIX 5.6), each carrying the server token it reads as.
+ * The date math is only how the picker shows and marks them; the page sends the token.
+ */
+export const TEAM_RANGES: readonly (TimeRange & { token: string; preset: TeamPreset['id'] })[] = [
+  { from: 'now/d', to: 'now', label: 'Today', token: 'today', preset: 'today' },
+  { from: 'now-1d/d', to: 'now/d', label: 'Yesterday', token: 'yesterday', preset: 'yesterday' },
+  { from: 'now-7d', to: 'now', label: 'Last 7 days', token: 'now-7d', preset: '7d' },
+  { from: 'now-30d', to: 'now', label: 'Last 30 days', token: 'now-30d', preset: '30d' },
+];
+
+/**
+ * The picker's two columns (Round 19 UIX review, UIX-R-8): the rolling ranges as Quick
+ * ranges and the server's day tokens (Today, Yesterday) as Calendar ranges, as on the
+ * Audit log. A two-column menu lists the plain words only, never the date math.
+ */
+export const TEAM_QUICK_RANGES: readonly TimeRange[] = TEAM_RANGES.filter((r) => !r.from.includes('/'));
+export const TEAM_CALENDAR_RANGES: readonly TimeRange[] = TEAM_RANGES.filter((r) => r.from.includes('/'));
+
+/** A `YYYY-MM-DD` date moved by whole days. */
+function shiftDate(date: string, days: number): string {
+  return new Date(dayMs(date) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The trigger's words for a custom range: both ends as days, the year once when they share
+ * it, and the zone the days are counted in ("1 Aug to 30 Nov 2026, days in Asia/Kolkata").
+ */
+export function teamCustomLabel(from: string, to: string, timezone?: string | null): string {
+  const last = formatDay(dayMs(to), { zone: 'utc' });
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  const first = sameYear ? formatDay(dayMs(from), { zone: 'utc', year: 'auto', now: dayMs(to) }) : formatDay(dayMs(from), { zone: 'utc' });
+  const days = from === to ? last : `${first} to ${last}`;
+  return timezone ? `${days}, days in ${timezone}` : days;
+}
+
+/** The phone form of a custom range: the days alone, without the year ("1 Aug to 30 Nov"). */
+function teamCustomShortLabel(from: string, to: string): string {
+  const now = dayMs(to);
+  const a = formatDay(dayMs(from), { zone: 'utc', year: 'auto', now });
+  const b = formatDay(now, { zone: 'utc', year: 'auto', now });
+  return from === to ? b : `${a} to ${b}`;
+}
+
+/**
+ * The picker value for a range: a preset's own entry, or a custom range as the days-mode
+ * window (the start of the From day to the start of the day after the To day, in the
+ * form's zone) with the page's own label.
+ */
+export function teamPickerValue(range: TeamRange, zone: ViewerZone, timezone?: string | null): TimeRange {
+  if (range.kind === 'preset') {
+    const hit = TEAM_RANGES.find((r) => r.preset === range.preset) ?? TEAM_RANGES[0];
+    return { from: hit.from, to: hit.to, label: hit.label };
+  }
+  const fromMs = fromZonedInput(range.from, '00:00', zone);
+  const lastMs = fromZonedInput(range.to, '00:00', zone);
+  const toMsValue = lastMs === null ? null : addDays(lastMs, 1, zone);
+  const iso = (ms: number | null) => (ms === null ? '' : new Date(ms).toISOString());
+  const label = teamCustomLabel(range.from, range.to, timezone);
+  const shortLabel = teamCustomShortLabel(range.from, range.to);
+  return { from: iso(fromMs), to: iso(toMsValue), label, shortLabel };
+}
+
+/** What a pick becomes: the page's range, and whether it was shortened to the last 92 days. */
+export interface TeamPick {
+  range: TeamRange;
+  clamped: boolean;
+}
+
+/**
+ * The page's range for a picker value: a preset by its date math, else the days the window
+ * covers in the form's zone (`to` is the start of the day after the To day, so 1 ms before it
+ * lands on the To day itself). A range over 92 days keeps its last 92.
+ */
+export function teamRangeFromPicker(value: TimeRange, zone: ViewerZone): TeamPick {
+  const preset = TEAM_RANGES.find((r) => r.from === value.from && r.to === value.to);
+  if (preset) return { range: { kind: 'preset', preset: preset.preset }, clamped: false };
+  const fromMs = toMs(value.from);
+  const toMsValue = toMs(value.to);
+  if (fromMs === null || toMsValue === null || toMsValue <= fromMs) return { range: DEFAULT_TEAM_RANGE, clamped: false };
+  const a = toZonedParts(fromMs, zone).date;
+  const b = toZonedParts(toMsValue - 1, zone).date;
+  return clampTeamRange(a, b);
+}
+
+/** A custom range of days, shortened to its last {@link TEAM_MAX_DAYS} when longer. */
+export function clampTeamRange(from: string, to: string): TeamPick {
+  const days = customRangeDays(from, to);
+  if (Number.isNaN(days) || days < 1) return { range: DEFAULT_TEAM_RANGE, clamped: false };
+  if (days <= TEAM_MAX_DAYS) return { range: { kind: 'custom', from, to }, clamped: false };
+  return { range: { kind: 'custom', from: shiftDate(to, -(TEAM_MAX_DAYS - 1)), to }, clamped: true };
+}
+
+/**
+ * The page's range for a server token (a link or a reload): a preset's token, or two dates
+ * `A..B` (shortened to the last 92 days); anything else is Today.
+ */
+export function teamRangeFromToken(token: string | null | undefined): TeamPick {
+  const raw = (token ?? '').trim();
+  const preset = TEAM_RANGES.find((r) => r.token === raw);
+  if (preset) return { range: { kind: 'preset', preset: preset.preset }, clamped: false };
+  const m = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(raw);
+  if (!m || Number.isNaN(dayMs(m[1])) || Number.isNaN(dayMs(m[2]))) return { range: DEFAULT_TEAM_RANGE, clamped: false };
+  return clampTeamRange(m[1], m[2]);
+}
+
+/** The sentence shown when a pick was shortened to the last 92 days. */
+export const TEAM_CLAMP_WARNING = `Team activity reads at most ${TEAM_MAX_DAYS} days, so it shows the last ${TEAM_MAX_DAYS} days of the range you picked.`;
 
 /** A fixed offset the server may name the operator zone with ("+05:30", "-0400"). */
 const OFFSET_ZONE = /^([+-])(\d{2}):?(\d{2})$/;

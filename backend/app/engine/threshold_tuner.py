@@ -864,9 +864,12 @@ def shadow_eval_hides_true_positive(prop: TuningProposal, cases: list[Case]) -> 
 def _observed_count(case: Case) -> int | None:
     """The member count a cluster fired with, best-effort. Prefer the explicit member
     id list, else a trigger-reason observed_count, else None (unknown → conservative)."""
-    ids = getattr(case, "member_event_keys", None) or getattr(case, "member_event_ids", None)
-    if ids:
-        return len(ids)
+    # Round 19 (EVR, C15): every member attached (the retained list keeps the newest 1,000).
+    from .case_members import case_member_count
+
+    count = case_member_count(case)
+    if count:
+        return count
     tr = getattr(case, "trigger_reason", None)
     oc = getattr(tr, "observed_count", None) if tr is not None else None
     if isinstance(oc, int) and oc > 0:

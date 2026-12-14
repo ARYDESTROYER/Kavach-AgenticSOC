@@ -25,11 +25,11 @@
  * as HTML.
  */
 import * as React from 'react';
-import { CheckCircle2, Check, Clipboard, ClipboardCheck, FileText, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Check, ChevronDown, Clipboard, ClipboardCheck, FileText, Plus, Trash2 } from 'lucide-react';
 
 import { api } from '@/lib/api';
 import type { StandupResponse } from '@/lib/types';
-import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeAge, humanizeToken } from '@/lib/format';
+import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { Callout, LoadingState, Panel, PANEL_GAP } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
@@ -44,10 +44,12 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
 import { KpiTile } from '@/soc/components/KpiTile';
 import { KpiStrip } from '@/soc/components/KpiStrip';
+import { useStripDensity } from '@/soc/components/strip-density';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
 import { followLink } from '@/soc/components/nav-shared';
-import { RiskBadge, SeverityBadge, StatusBadge } from '@/soc/components/badges';
+import { CaseStatus, RiskBadge } from '@/soc/components/badges';
+import { SeverityWord } from '@/soc/components/SeverityWord';
 import { ProvenanceTag, severityProvenance } from '@/soc/components/ProvenanceTag';
 import { Can } from '@/soc/components/Can';
 import { isSafeCaseId } from '@/soc/case-result-route';
@@ -85,6 +87,7 @@ import {
   slaRowOverMinutes,
 } from './Standup.explain';
 import { RiskExplain } from './casedetail/explain/RiskExplain';
+import { TimeText } from '@/soc/components/TimeText';
 
 /** A KPI tile's explain slot: the numeral inside the Explain trigger. */
 function explainSlot(explanation: Explanation | null): ((numeral: React.ReactNode) => React.ReactNode) | undefined {
@@ -166,6 +169,33 @@ function PageLink({
     >
       {children}
     </a>
+  );
+}
+
+/**
+ * The "Show all N" disclosure of a Standup list (UIX SPEC 5.4): a ghost button whose
+ * trailing chevron turns over while the list is open.
+ */
+function ShowAllButton({
+  expanded,
+  controls,
+  total,
+  onToggle,
+}: {
+  expanded: boolean;
+  controls: string;
+  total: number;
+  onToggle: () => void;
+}) {
+  return (
+    <Button variant="ghost" size="sm" aria-expanded={expanded} aria-controls={controls} onClick={onToggle}>
+      {expanded ? 'Show fewer' : `Show all ${fmtNumber(total)}`}
+      <ChevronDown
+        className={cn('size-3.5 motion-safe:transition-transform', expanded && 'rotate-180')}
+        aria-hidden
+        data-testid="show-all-chevron"
+      />
+    </Button>
   );
 }
 
@@ -282,14 +312,17 @@ export function GeneratedStamp({
   generatedAt: string | null | undefined;
 }) {
   useTick(30_000);
-  const age = generatedAt ? humanizeAge(generatedAt) : '';
-  const hasAge = Boolean(age) && age !== DASH;
+  const hasAge = Boolean(generatedAt) && !Number.isNaN(Date.parse(generatedAt ?? ''));
   if (!shift && !hasAge) return null;
   return (
     <span className="whitespace-nowrap text-sm text-muted-foreground" title={shift?.detail} data-testid="standup-stamp">
       {shift ? shift.label : null}
       {shift && hasAge ? ' · ' : null}
-      {hasAge ? `Generated ${age}` : null}
+      {hasAge ? (
+        <>
+          Generated <TimeText kind="relative" value={generatedAt} />
+        </>
+      ) : null}
     </span>
   );
 }
@@ -541,11 +574,12 @@ export default function Standup({ onNavigate }: StandupProps) {
 /* ========================================================= delta strip ===== */
 
 function DeltaStrip({ deltas, hours }: { deltas: Record<string, DeltaCell>; hours: number }) {
+  const density = useStripDensity();
   const present = DELTA_META.filter((m) => deltas[m.key]);
   if (!present.length) return null;
   return (
     // The group's name carries the range the counts were read for.
-    <KpiStrip label={`Shift counts, ${rangeWords(hours)}`} data-testid="standup-strip">
+    <KpiStrip label={`Shift counts, ${rangeWords(hours)}`} density={density} data-testid="standup-strip">
       {present.map((m) => {
         const cell = deltas[m.key];
         return (
@@ -619,15 +653,7 @@ function AttentionQueuePanel({
       aside={evidenceComplete ? undefined : <Badge variant="warning">Limited data</Badge>}
       actions={
         attention.length > QUEUE_PREVIEW ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={showAll}
-            aria-controls={listId}
-            onClick={() => setShowAll((v) => !v)}
-          >
-            {showAll ? 'Show fewer' : `Show all ${fmtNumber(attention.length)}`}
-          </Button>
+          <ShowAllButton expanded={showAll} controls={listId} total={attention.length} onToggle={() => setShowAll((v) => !v)} />
         ) : undefined
       }
       data-testid="standup-attention"
@@ -701,14 +727,15 @@ function AttentionRowItem({
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:w-full max-sm:pl-9">
         {row.severity_band ? (
           <span className="inline-flex items-center gap-1">
-            <SeverityBadge severity={row.severity_band} />
+            <SeverityWord severity={row.severity_band} />
             {/* Severity provenance flips per row, so the tag lives beside the badge: the
                 queue never shows a band derived from the risk score as if it were the
                 source's own severity, next to that very risk badge. */}
             <ProvenanceTag kind={severityProvenance(row.severity_source)} variant="icon" />
           </span>
         ) : null}
-        <StatusBadge status={row.status} />
+        {/* Round 19 (UIX SPEC 5.4): the one case status grammar, a glyph and the word. */}
+        <CaseStatus status={row.status} />
         {/* The risk chip opens the case's own risk calculation (the recorded inputs when
             the server sends the breakdown, else today's reconstruction on first open). */}
         <RiskExplain caseId={row.case_id} score={row.risk_score} breakdown={row.risk_breakdown ?? null}>
@@ -746,15 +773,7 @@ function SlaPanel({
       actions={
         <>
           {enabled && breached.length > SLA_PREVIEW ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={showAll}
-              aria-controls={listId}
-              onClick={() => setShowAll((v) => !v)}
-            >
-              {showAll ? 'Show fewer' : `Show all ${fmtNumber(breached.length)}`}
-            </Button>
+            <ShowAllButton expanded={showAll} controls={listId} total={breached.length} onToggle={() => setShowAll((v) => !v)} />
           ) : null}
           {/* The shift-scoped breach pressure; the full SLA attainment and lifecycle timing
               rollup lives in one place, Metrics, Posture (only for those who may open it). */}
@@ -994,7 +1013,7 @@ function ActionItemsPanel({ items, onChanged }: { items: ActionItem[]; onChanged
                   </p>
                   <p className="mt-0.5 truncate text-sm text-muted-foreground">
                     {item.owner ? `${item.owner} · ` : ''}
-                    {humanizeAge(item.created_at)}
+                    <TimeText kind="relative" value={item.created_at} />
                     {item.note ? ` · ${item.note}` : ''}
                   </p>
                 </div>
@@ -1088,7 +1107,9 @@ function AcknowledgePanel({
         {myAck ? (
           <p className="flex items-center gap-2 text-sm text-success-text">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden />
-            You acknowledged this handoff {humanizeAge(myAck.at)}.
+            <span>
+              You acknowledged this handoff <TimeText kind="relative" value={myAck.at} />.
+            </span>
           </p>
         ) : (
           <Can
@@ -1131,15 +1152,7 @@ function AcknowledgePanel({
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-foreground">Acknowledged by</h3>
               {acks.length > ACK_PREVIEW ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={showAll}
-                  aria-controls={listId}
-                  onClick={() => setShowAll((v) => !v)}
-                >
-                  {showAll ? 'Show fewer' : `Show all ${fmtNumber(acks.length)}`}
-                </Button>
+                <ShowAllButton expanded={showAll} controls={listId} total={acks.length} onToggle={() => setShowAll((v) => !v)} />
               ) : null}
             </div>
             <ul id={listId} className="flex flex-col gap-1.5" aria-label="Acknowledgements">
@@ -1147,7 +1160,7 @@ function AcknowledgePanel({
                 <li key={`${a.user}-${a.at}-${i}`} className="flex items-center gap-2 text-sm">
                   {/* Username: plain text. */}
                   <span className="font-medium text-foreground">{a.user || 'operator'}</span>
-                  <span className="text-muted-foreground">{humanizeAge(a.at)}</span>
+                  <TimeText kind="relative" value={a.at} className="text-muted-foreground" />
                   {a.note ? <span className="truncate text-muted-foreground">· {a.note}</span> : null}
                 </li>
               ))}

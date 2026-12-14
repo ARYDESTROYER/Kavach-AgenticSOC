@@ -380,14 +380,15 @@ describe('Board page', () => {
     await waitFor(() =>
       expect(breakdownMock).toHaveBeenCalledWith(expect.objectContaining({ by: 'rule', window: 'now-720h' }), expect.anything()),
     );
-    // Only the four whole windows are offered (no custom range).
+    // Only the four whole windows are offered (no custom range), in plain words: a board
+    // does not opt in to the range codes (Round 19 INT, UIX 2).
     fireEvent.click(screen.getByRole('button', { name: 'Last 30d, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Last 24 hoursnow-24h',
-      'Last 7 daysnow-7d',
-      'Last 30 daysnow-30d',
-      'Last 90 daysnow-90d',
+      'Last 24 hours',
+      'Last 7 days',
+      'Last 30 days',
+      'Last 90 days',
     ]);
   });
 

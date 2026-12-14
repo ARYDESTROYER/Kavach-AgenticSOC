@@ -138,7 +138,24 @@ def _confirmation(case: Case) -> tuple[str | None, str | None, str | None]:
     :func:`analyst_confirmed_outcome` and :func:`analyst_confirmation_time` are both
     thin projections of this, so the label and the instant that produced it can never
     disagree about which piece of evidence won.
+
+    Round 19 (EVR, C13): a case closed while it was Event activity (cleared, often in bulk,
+    without an investigation) carries no false-positive label, so no statistic learns that
+    a rule is noise from benign clearing. A true-positive label (graded feedback or an
+    explicit classification) is kept: clearing never produces one, and dropping it would
+    hide a real threat found in Event activity from the tuner's true-positive guard.
     """
+    outcome, source, confirmed_at = _classified(case)
+    if outcome == "false_positive" and getattr(case, "origin_role", None) == "event":
+        from .events_routing import closed_as_event_activity
+
+        if closed_as_event_activity(case):
+            return None, None, None
+    return outcome, source, confirmed_at
+
+
+def _classified(case: Case) -> tuple[str | None, str | None, str | None]:
+    """The label before the Event activity rule of :func:`_confirmation`."""
     latest: tuple[datetime, int, str, str] | None = None
     for index, item in enumerate(case.feedback or []):
         raw = str(_value(item, "actual_outcome") or "").strip().lower()

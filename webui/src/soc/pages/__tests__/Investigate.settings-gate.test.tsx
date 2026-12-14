@@ -42,7 +42,8 @@ function renderPage() {
   );
 }
 
-const lookbackTrigger = () => screen.getAllByRole('combobox').find((el) => /Last \d+ (hours|days)/.test(el.textContent ?? ''));
+// Round 19: the Lookback is the shared time range control (a button named by its range).
+const lookbackTrigger = () => screen.getByRole('button', { name: /, time range$/ });
 
 beforeEach(() => {
   getSettingsMock.mockReset();

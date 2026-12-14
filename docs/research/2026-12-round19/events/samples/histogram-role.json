@@ -1,0 +1,207 @@
+{
+  "status": 200,
+  "body": {
+    "interval": "15m",
+    "interval_ms": 900000,
+    "calendar": false,
+    "series": [
+      {
+        "key": "events",
+        "label": "Events"
+      },
+      {
+        "key": "alerts",
+        "label": "Alerts"
+      }
+    ],
+    "buckets": [
+      {
+        "start_ms": 1797044400000,
+        "counts": {
+          "events": 2,
+          "alerts": 0
+        }
+      },
+      {
+        "start_ms": 1797045300000,
+        "counts": {
+          "events": 3,
+          "alerts": 0
+        }
+      },
+      {
+        "start_ms": 1797046200000,
+        "counts": {
+          "events": 3,
+          "alerts": 0
+        }
+      },
+      {
+        "start_ms": 1797047100000,
+        "counts": {
+          "events": 3,
+          "alerts": 0
+        }
+      },
+      {
+        "start_ms": 1797048000000,
+        "counts": {
+          "events": 3,
+          "alerts": 0
+        }
+      },
+      {
+        "start_ms": 1797048900000,
+        "counts": {
+          "events": 3,
+          "alerts": 0
+        }
+      }
+    ],
+    "total": {
+      "count": 435,
+      "relation": "eq"
+    },
+    "first_ms": 1797044709682,
+    "last_ms": 1797131033606,
+    "sources": [
+      {
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "ok": true,
+        "error": null,
+        "mode": "native",
+        "has_feeds": true,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 308,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 266,
+        "warnings": [],
+        "kql": "*",
+        "dsl": null
+      },
+      {
+        "source_id": "demo-splunk",
+        "source_name": "Splunk Enterprise Security (HEC)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 40,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 246,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 30,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 246,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-wazuh",
+        "source_name": "Wazuh Manager (endpoint telemetry)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 21,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 246,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-syslog",
+        "source_name": "Network & Linux (RFC 5424 Syslog)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 18,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 246,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-entra-id",
+        "source_name": "Microsoft Entra ID / Active Directory",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 18,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 246,
+        "warnings": [],
+        "kql": null,
+        "dsl": null
+      }
+    ],
+    "window": {
+      "from_ms": 1797044640110,
+      "to_ms": 1797131040110,
+      "from_iso": "2026-12-12T03:04:00.110Z",
+      "to_iso": "2026-12-13T03:04:00.110Z",
+      "now_ms": 1797131040110
+    },
+    "partial": false
+  },
+  "_trimmed": {
+    "buckets": "6 of 97 kept"
+  }
+}

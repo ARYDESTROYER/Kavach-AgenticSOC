@@ -175,6 +175,8 @@ export interface HealthDiagnosticsData {
   health: DiagnosticsHealth | null;
   autoClose: AutoCloseHealth | null;
   busy: boolean;
+  /** Whether this viewer may read either signal (otherwise nothing is ever asked). */
+  reads: boolean;
   reload: () => Promise<void>;
 }
 
@@ -308,6 +310,7 @@ export function useHealthDiagnosticsData(windowHours = 24): HealthDiagnosticsDat
     health: current ? snapshot.health : null,
     autoClose: current ? snapshot.autoClose : null,
     busy: current ? snapshot.busy : true,
+    reads: (canDiagnostics && hasDiagnosticsMethod) || (canMetrics && hasAutoCloseMethod),
     reload: run,
   };
 }

@@ -531,6 +531,31 @@ with HTTP 422, so an administrator never gets a value they did not type. None of
 values is read by the close or escalate decision, and a review never changes a case's
 status, decider or disposition. See [Auto-close review](../automation/auto-close-review.md).
 
+### Event routing
+
+`events_routing` decides how a cluster from a feed explicitly declared as Events reaches a
+paid investigation (Round 19), edited under **Settings → Advanced → Event routing**;
+`budget.events_share` is edited on the Budget card on **Models** (**Stop event
+investigations at**) and through `PUT /api/budget`:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `events_routing.mode` | `signal` | `signal`, `volume` | `signal`: a cluster goes to an investigation only when a signal fires; `volume`: the Round 10 routing score gate. Records whose feed declares no role keep the routing score gate in both modes |
+| `events_routing.severity_signal` | `high` | `high`, `critical`, `off` | The severity signal fires on high or critical events, on critical only, or never, on the source's own scale |
+| `events_routing.mitre_rule_signal` | `true` | `true`, `false` | A detection rule mapped to ATT&CK, or a bundled ModSecurity detection, is a signal |
+| `events_routing.asset_criticality_min` | 70 | 1 to 100 | The asset criticality from which a busy asset with a sign beyond volume is a signal |
+| `events_routing.asset_cooldown_hours` | 24 | 0 to 168 | Hours before the asset signal can send the same cluster signature again |
+| `events_routing.attach_save_seconds` | 120 | 30 to 3,600 | How often a busy Event activity case saves the events it gathered |
+| `events_routing.changed_on_upgrade` | `false` | `true`, `false` | Set by the upgrade when a feed is declared as Events; cleared when an administrator changes the mode or keeps it |
+| `budget.events_share` | 0.6 | 0 to 1 | Investigations of event clusters stop once the day's AI spend, chat excluded, reaches this share of the daily budget (or of the 30-day budget), so alerts keep the rest; 1.0 turns the share off |
+
+A preferences document stored before Round 19 adopts `{"mode": "signal"}` on load, marked
+`changed_on_upgrade` only when an enabled source declares an Events feed. Stored values are
+repaired on load (an unknown mode reads `signal`, a number out of range is clamped, a
+malformed share reads 0.6), but a settings write with an out-of-range or malformed value is
+refused with HTTP 422. Routing never changes the risk score or the close or escalate
+decision. See [Automation](../automation/index.md#event-routing).
+
 ### Discounted alert inference
 
 Fresh preferences use the bundled OpenAI model ID `gpt-5.6-luna` for all six completion roles

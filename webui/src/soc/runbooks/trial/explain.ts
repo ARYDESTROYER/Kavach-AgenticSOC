@@ -18,7 +18,7 @@ import type {
   RunbookTrialTest,
 } from '@/lib/types-runbooks';
 
-import { READING_LABEL, percent, plural, secondsText, usd } from './text';
+import { READING_LABEL, money, percent, plural, secondsText } from './text';
 
 /** The fixed constants of the reading (`engine/runbook_trial_stats.py`), never settings. */
 export const TRIAL_MIN_PAIRS = 30;
@@ -271,18 +271,19 @@ export function explainTrialPeople(kind: 'false_positive' | 'threat' | 'resolve'
 
 /** One count of a breakdown table (by the guidance the normal investigation had, or by rule). */
 export function explainTrialGroupCell(
-  column: 'paired' | 'discordant' | 'trial_right' | 'normal_right' | 'waiting',
+  column: 'paired' | 'discordant' | 'trial_right' | 'normal_right' | 'waiting' | 'hidden',
   group: string,
-  row: { paired: number; discordant: number; trial_right: number; normal_right: number; waiting?: number },
+  row: { paired: number; discordant: number; trial_right: number; normal_right: number; waiting?: number; blinded?: number },
 ): Explanation {
   const classified = row.trial_right + row.normal_right;
-  const value = column === 'waiting' ? (row.waiting ?? 0) : row[column];
+  const value = column === 'waiting' ? (row.waiting ?? 0) : column === 'hidden' ? (row.blinded ?? 0) : row[column];
   const titles = {
     paired: 'Paired',
     discordant: 'Differed',
     trial_right: 'Trial right',
     normal_right: 'Normal right',
     waiting: 'Waiting',
+    hidden: 'Hidden',
   } as const;
   const summaries = {
     paired: `${plural(value, 'paired case')} ${group}.`,
@@ -290,6 +291,7 @@ export function explainTrialGroupCell(
     trial_right: `${value.toLocaleString()} of the ${plural(classified, 'classified disagreement')} ${group}: the trial closed a false positive, or did not close a threat.`,
     normal_right: `${value.toLocaleString()} of the ${plural(classified, 'classified disagreement')} ${group}: the normal investigation closed a false positive, or did not close a threat.`,
     waiting: `${value.toLocaleString()} of the ${plural(row.discordant, 'disagreement')} ${group} are not classified yet and can still be.`,
+    hidden: `${value.toLocaleString()} of ${plural(row.paired, 'paired case')} ${group} are hidden while open or in review; the answer columns count only the others.`,
   } as const;
   const formulas = {
     paired: 'count of paired cases in this group',
@@ -297,6 +299,7 @@ export function explainTrialGroupCell(
     trial_right: 'count of classified disagreements in this group where the trial was right',
     normal_right: 'count of classified disagreements in this group where the normal investigation was right',
     waiting: 'disagreements in this group not classified yet, case open or review pending',
+    hidden: 'paired cases in this group still open, or closed with a review pending',
   } as const;
   return trialCount({
     metric: `trial_group_${column}`,
@@ -332,10 +335,10 @@ export function explainTrialSpend(spend: number): Explanation {
     metric: 'trial_spend',
     title: 'Spent on separate investigations',
     value: spend,
-    display: usd(spend),
-    summary: `The ledger cost of every separate investigation of this trial so far: ${usd(spend)}.`,
+    display: money(spend),
+    summary: `The ledger cost of every separate investigation of this trial so far: ${money(spend)}.`,
     formula: 'sum of the cost recorded for each separate investigation',
-    inputs: [['Spend so far', usd(spend), 'Cost ledger, Runbook trial surface']],
+    inputs: [['Spend so far', money(spend), 'Cost ledger, Runbook trial surface']],
     caveats: ['Inside the daily AI budget; separate investigations stop at the budget headroom and at the trials’ own daily cap.'],
   });
 }
@@ -349,7 +352,7 @@ export function explainTrialMedian(
   const value = kind === 'cost' ? arm.median_cost_usd : arm.median_seconds;
   if (value == null) return null;
   const n = arm.would_close.of;
-  const display = kind === 'cost' ? usd(value) : secondsText(value);
+  const display = kind === 'cost' ? money(value) : secondsText(value);
   const what = kind === 'cost' ? 'cost per case' : 'time to a verdict';
   return {
     metric: `trial_median_${kind}`,

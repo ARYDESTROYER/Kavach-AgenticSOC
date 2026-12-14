@@ -482,6 +482,24 @@ describe('HealthDiagnostics surface', () => {
     expect(autoCloseMock).not.toHaveBeenCalled();
   });
 
+  it('holds its place while the first reads are out, and never for a viewer who reads neither', async () => {
+    // Round 19 UIX: the page below must not jump about 400px when the signals land.
+    diagnosticsMock.mockReturnValue(new Promise(() => {}));
+    autoCloseMock.mockReturnValue(new Promise(() => {}));
+    const pending = render(<HealthDiagnostics />);
+    const holder = screen.getByTestId('health-diagnostics-loading');
+    expect(within(holder).getByRole('heading', { level: 2, name: 'Agent health' })).toBeInTheDocument();
+    expect(holder.querySelector('.min-h-80')).not.toBeNull();
+    expect(screen.queryByTestId('health-diagnostics')).toBeNull();
+    pending.unmount();
+
+    hasPermissionMock.mockReturnValue(false);
+    const { container } = render(<HealthDiagnostics />);
+    // Not even for one frame: nothing will be asked, so nothing holds a place.
+    expect(container.querySelector('[data-testid="health-diagnostics-loading"]')).toBeNull();
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('has no refresh of its own and reads both signals again when the page refreshes', async () => {
     diagnosticsMock.mockResolvedValue(health());
     autoCloseMock.mockResolvedValue(autoClose());

@@ -456,6 +456,39 @@ def test_the_preview_counts_on_the_facts_before_the_verdict(box) -> None:
     assert preview["settings"]["target_pairs"] == 100 and preview["max_active_trials"] == 5
 
 
+def test_open_event_activity_never_fills_the_preview_read(box, monkeypatch) -> None:
+    """Round 19 integration review BE-SEAM-7: the preview reads its window with open Event
+    activity left out at the store, so a busy Events feed cannot push the cases a trial would
+    sample out of the bounded read (and set "at least")."""
+    from app.api import routes_runbook_trials as routes
+    from app.constants import CaseStatus
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    from tests.test_runbook_library_api import make_case, seed_cases
+
+    client, state = box["client"], box["state"]
+    _in_review(client, "acme-window")
+    seed_cases(client, state, [
+        make_case("case-w1", hours_ago=5.0, rule_ids=["linux_auth"]),
+        # Newer, so it would take the read's only slot.
+        make_case("case-w2", hours_ago=1.0, rule_ids=["linux_auth"], status=CaseStatus.OPEN,
+                  origin_role="event", awaiting_reason=NO_SIGNAL_REASON),
+    ])
+    calls: list[dict[str, Any]] = []
+    original = catalog.recent_cases
+
+    async def spy(store, **kwargs):
+        calls.append(dict(kwargs))
+        return await original(store, **kwargs)
+
+    monkeypatch.setattr(catalog, "recent_cases", spy)
+    monkeypatch.setattr(routes, "PREVIEW_MAX_CASES", 1)
+    preview = client.get("/api/runbooks/acme-window/trial/preview").json()
+    assert preview["considered"] == 1 and preview["matched"] == 1
+    assert preview["at_least"] is False
+    assert [c.get("activity") for c in calls] == ["exclude"]
+
+
 # --------------------------------------------------------------------------- #
 # Visibility and grants (critiques 14, 23c)
 # --------------------------------------------------------------------------- #

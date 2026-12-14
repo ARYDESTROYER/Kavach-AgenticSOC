@@ -22,6 +22,9 @@ const h = vi.hoisted(() => ({
   perms: new Set<string>(),
   demo: { active: false, confirmed: true, loading: false, status: { mode: 'off' as string, run_id: null as string | null } },
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
+  // Round 19: Audit times follow the Appearance zone; these tests read them in UTC.
+  misc: { time_zone: 'utc' } as Record<string, unknown>,
+  patchMisc: vi.fn(async () => true),
 }));
 
 vi.mock('@/lib/api-audit', () => ({
@@ -58,6 +61,10 @@ vi.mock('@/soc/auth', () => ({
   }),
 }));
 vi.mock('@/soc/demo', () => ({ useDemo: () => h.demo }));
+vi.mock('@/soc/prefs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/soc/prefs')>()),
+  useOptionalPrefs: () => ({ prefs: { misc: h.misc }, ready: true, loaded: true, patchMisc: h.patchMisc }),
+}));
 vi.mock('sonner', () => ({ toast: h.toast }));
 
 import { ApiError } from '@/lib/api';
@@ -126,6 +133,8 @@ beforeEach(() => {
   h.perms = new Set();
   h.demo = { active: false, confirmed: true, loading: false, status: { mode: 'off', run_id: null } };
   h.list.mockResolvedValue(page(rows(3)));
+  h.misc = { time_zone: 'utc' };
+  h.patchMisc.mockClear();
   setViewport(1440);
 });
 
@@ -477,7 +486,7 @@ describe('Audit log: states', () => {
     h.list.mockResolvedValue(page([rec({ record_id: 'demo:mem:1', demo: true, event_label: 'Verdict' })]));
     renderAudit();
     expect(await screen.findByTestId('audit-demo-note')).toHaveTextContent(
-      'Demo Mode: agent activity is demo data; sign-ins and settings changes are real.',
+      'Demo mode: Agent activity is demo data; sign-ins and settings changes are real.',
     );
     expect(within(screen.getByRole('grid', { name: 'Audit events' })).getByText('Demo')).toBeInTheDocument();
   });

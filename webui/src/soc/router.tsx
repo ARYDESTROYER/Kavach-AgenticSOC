@@ -141,7 +141,7 @@ const NAV_ID = /^[\w.:-]{1,128}$/;
 const navId = re(NAV_ID);
 // No space: a hand-typed `+05:00` reaches URLSearchParams as a space and must fail
 // closed (pageHash writes `+` as `%2B`, which round-trips).
-const navTime = re(/^(now(-\d{1,5}[mhdw])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
+const navTime = re(/^(now(-\d{1,5}[smhdwM])?(\/[smhdwM])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
 const severity = re(/^(info|low|medium|high|critical)$/);
 const logText = text(512);
 /** "Rule is": the exact rule value, 256 characters, spaces and any letters allowed. */
@@ -174,14 +174,22 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
     rule: ruleValue,
     severity,
     severity_gte: severity,
+    // Round 19 (EVT SPEC 5.10): the explorer's query, copied view and open event.
+    q: text(2000),
+    view: logText,
+    ev: text(1024),
   },
   // `builtin:<id>`, a personal board id, `u:<sha8>` or `new` (SPEC §2.2 item 4).
   dashboards: { board: navId },
   // `new` is reserved, so no runbook can carry it (SPEC §4.10.2).
   runbooks: { id: re(/^[a-z0-9][a-z0-9_-]{0,63}$/) },
+  // Round 19: a source's page and tab (sources SPEC 5.2; the page checks the tab word).
+  sources: { sourceId: navId, tab: navId },
   // Round 16 (SPEC §4.4 WP07): a release (`v`) and one of its highlights (`h`); the page
   // uses only values that name a release and a highlight it ships.
   whats_new: { v: navId, h: navId },
+  // Round 19 (UIX 6): Team activity's range, a server window token (a preset or `A..B` days).
+  team: { range: re(/^(today|yesterday|now-(7|30)d|\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d)$/) },
   audit: {
     scope: re(/^(people|agent|all)$/),
     from: navTime,
@@ -416,7 +424,7 @@ function replaceHash(hash: string): void {
  * page and changes only these replaces the history entry, so tab clicks never stack Back
  * steps: Back leaves the page.
  */
-const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'] };
+const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'], team: ['range'] };
 
 /** True when `to` is `from` with only a {@link VIEW_KEYS} value changed, on `page`. */
 function changesOnlyView(page: PageId, from: string, to: string): boolean {

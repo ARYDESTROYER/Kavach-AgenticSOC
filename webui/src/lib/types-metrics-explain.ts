@@ -65,6 +65,11 @@ export interface MetricExplainResponse {
   generated_at: string;
   population: string;
   population_size: number;
+  /**
+   * Round 19: how many open Event activity cases the figure left out (the Active risk
+   * index), present only when any was.
+   */
+  event_activity_excluded?: number;
   headline: 'p50' | 'mean' | 'ratio';
   value: number | string | null;
   available: boolean;

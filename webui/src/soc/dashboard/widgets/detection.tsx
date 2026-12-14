@@ -1,7 +1,7 @@
 /**
  * Detection and data health widgets (Round 14, SPEC §4.4.3, §4.4.4):
  *
- * - `chart.noise_funnel` "Noise reduction": raw alerts to cases to outcomes over the
+ * - `chart.noise_funnel` "Noise reduction": raw records to cases to outcomes over the
  *   window, on a square-root scale so the last stages stay visible. Its headline is the
  *   shared Alert reduction rule (the Cyber Defence Center's figure, never a second
  *   formula). While row-level scope is on, its case stages are hidden (D16).
@@ -61,6 +61,7 @@ import {
   type WidgetState,
 } from './common';
 import { autoCloseGapReason, sentence } from './kpi-eval';
+import { currentViewerZone, formatDay } from '@/lib/time';
 
 /**
  * The cases-opened note when the window opened more cases than the counters counted
@@ -92,9 +93,9 @@ export { PARTIAL_COVERAGE_NOTE };
 
 /**
  * The stages the board shows, in flow order, each with its plain-words note. Alert stages
- * need the alert counters; case stages are left out while row-level scope is on.
+ * need the record counters; case stages are left out while row-level scope is on.
  *
- * Honesty: when the alert counters cover only part of the window (`counters.incomplete`)
+ * Honesty: when the record counters cover only part of the window (`counters.incomplete`)
  * the alert counts are lower bounds and no share is derived from them (a share of
  * minutes of alerts against a whole window of cases is no measurement). When the case
  * tally hit its cap (`cases_meta.truncated`) the case counts are lower bounds and their
@@ -110,10 +111,10 @@ export function funnelRows(data: NoiseReduction, opts: { caseStages: boolean }):
   if (ingested != null) {
     rows.push({
       key: 'ingested',
-      label: 'Alerts ingested',
+      label: 'Records ingested',
       value: ingested,
       bound: alertsPartial,
-      note: 'raw alerts from every source',
+      note: 'raw records from every source',
       tone: 'bg-accent-bar',
     });
   }
@@ -198,9 +199,9 @@ export function NoiseFunnelWidget(props: WidgetProps) {
   const max = rows.reduce((m, r) => Math.max(m, Math.sqrt(Math.max(0, r.value))), 0);
   const notes = [
     'Bar length uses a square-root scale so the last stages stay visible.',
-    data && !data.counters?.available ? 'Alert stages start when the alert counters do.' : null,
+    data && !data.counters?.available ? 'Record stages start when the record counters do.' : null,
     data?.counters?.available && data.counters.incomplete
-      ? 'The alert counters cover only part of this window, so alert counts are lower bounds.'
+      ? 'The record counters cover only part of this window, so record counts are lower bounds.'
       : null,
     caseStages && data?.cases_meta?.truncated ? 'Case counts are partial for this window, so they are lower bounds.' : null,
     !caseStages && objectScoped === true ? `Case stages: ${SCOPED_SENTENCE.toLowerCase()}` : null,
@@ -268,7 +269,7 @@ export function noisyRuleRows(t: TuningRecommendationsResponse, limit = 6): Nois
       const a = applied.get(noise.rule_id);
       if (a) {
         const day = a.applied_at ? new Date(a.applied_at) : null;
-        const when = day && Number.isFinite(day.getTime()) ? ` ${day.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : '';
+        const when = day && Number.isFinite(day.getTime()) ? ` ${formatDay(day, { zone: currentViewerZone(), year: 'auto' })}` : '';
         return { noise, state: 'applied', text: `Applied${when}: ${changeText(a.target, a.before, a.after)}` };
       }
       const p = proposed.get(noise.rule_id);

@@ -204,10 +204,35 @@ export function systemUpdateTriggerPresentation(upgrade: DeploymentUpgradeState)
   };
 }
 
+/**
+ * Why "Updates unavailable" would show, or null when it would not (Round 19 UIX SPEC
+ * 5.1), read from `systemUpdateTriggerPresentation`, so the predicates and their order
+ * are the trigger's own: `unsupported` is a status whose capability is not supported
+ * and needs no bootstrap; `unreadable` is a status read failure
+ * (`connection === 'unavailable'`). The shell then keeps the state out of the top bar
+ * and names it in the release badge's popover, whose "Why" opens this control's sheet
+ * with the blockers and their remediation.
+ */
+export function systemUpdateUnavailableCause(
+  upgrade: DeploymentUpgradeState,
+): 'unsupported' | 'unreadable' | null {
+  // Derived from the trigger itself, so the two can never disagree on the order.
+  if (systemUpdateTriggerPresentation(upgrade).label !== 'Updates unavailable') return null;
+  return upgrade.status && !upgrade.status.capability.supported ? 'unsupported' : 'unreadable';
+}
+
 export interface SystemUpdateControlProps {
   upgrade: DeploymentUpgradeState;
   hasUnsavedChanges: boolean;
   canRollback: boolean;
+  /**
+   * `button` (default) renders the top-bar trigger. `none` renders only the sheet and the
+   * confirm dialog, for a state the release badge's popover names instead (Round 19):
+   * the popover's "Why" opens the sheet with `upgrade.setProgressOpen(true)`.
+   */
+  trigger?: 'button' | 'none';
+  /** Where focus returns when the sheet closes and no trigger button exists. */
+  returnFocusTo?: React.RefObject<HTMLElement>;
 }
 
 /** Top-bar trigger, server-bound preflight, and resumable durable progress sheet. */
@@ -215,6 +240,8 @@ export function SystemUpdateControl({
   upgrade,
   hasUnsavedChanges,
   canRollback,
+  trigger: triggerMode = 'button',
+  returnFocusTo,
 }: SystemUpdateControlProps) {
   const reducedMotion = usePrefersReducedMotion();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
@@ -240,6 +267,7 @@ export function SystemUpdateControl({
   };
 
   if (!trigger.visible) return null;
+  const showButton = triggerMode === 'button';
 
   const preflightBlocked = Boolean(upgrade.preflight?.blockers.length);
   const canCancel = Boolean(
@@ -259,45 +287,47 @@ export function SystemUpdateControl({
       <span className="sr-only" role="status" aria-live="polite">
         {trigger.accessible}
       </span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            ref={triggerRef}
-            type="button"
-            size="sm"
-            variant={trigger.tone}
-            data-testid="system-update-button"
-            className={cn(
-              'h-7 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs',
-              trigger.tone === 'destructive' &&
-                'border-critical/30 bg-critical/10 text-critical-text hover:bg-critical/15',
-            )}
-            aria-label={trigger.accessible}
-            disabled={upgrade.starting}
-            onClick={begin}
-          >
-            {/* A running update is progress, not a refresh: the progress ring turns while
-                a job runs and the update glyph rests otherwise (SPEC §4.9.2 keeps the
-                spinning refresh glyph for RefreshButton alone). */}
-            {trigger.spinning ? (
-              <Loader2
-                className={cn('h-3.5 w-3.5', !reducedMotion && 'animate-spin')}
-                aria-hidden
-                data-update-progress=""
-              />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-            )}
-            {/* The label shows where the top bar has room (`@container/topbar`, 62rem of
-                bar, folding when the bar is crowded); compact, the icon keeps its tooltip
-                and full accessible name. */}
-            <span className={cn('hidden @[62rem]/topbar:inline', TOP_BAR_FOLD_HIDDEN.update)}>
-              {upgrade.starting ? 'Starting…' : trigger.label}
-            </span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{trigger.accessible}</TooltipContent>
-      </Tooltip>
+      {showButton ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              ref={triggerRef}
+              type="button"
+              size="sm"
+              variant={trigger.tone}
+              data-testid="system-update-button"
+              className={cn(
+                'h-7 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs',
+                trigger.tone === 'destructive' &&
+                  'border-critical/30 bg-critical/10 text-critical-text hover:bg-critical/15',
+              )}
+              aria-label={trigger.accessible}
+              disabled={upgrade.starting}
+              onClick={begin}
+            >
+              {/* A running update is progress, not a refresh: the progress ring turns while
+                  a job runs and the update glyph rests otherwise (SPEC §4.9.2 keeps the
+                  spinning refresh glyph for RefreshButton alone). */}
+              {trigger.spinning ? (
+                <Loader2
+                  className={cn('h-3.5 w-3.5', !reducedMotion && 'animate-spin')}
+                  aria-hidden
+                  data-update-progress=""
+                />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {/* The label shows where the top bar has room (`@container/topbar`, 62rem of
+                  bar, folding when the bar is crowded); compact, the icon keeps its tooltip
+                  and full accessible name. */}
+              <span className={cn('hidden @[62rem]/topbar:inline', TOP_BAR_FOLD_HIDDEN.update)}>
+                {upgrade.starting ? 'Starting…' : trigger.label}
+              </span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{trigger.accessible}</TooltipContent>
+        </Tooltip>
+      ) : null}
 
       <ConfirmDialog
         open={confirmOpen}
@@ -378,9 +408,10 @@ export function SystemUpdateControl({
           size="lg"
           className="gap-0 p-0"
           onCloseAutoFocus={(event) => {
-            if (triggerRef.current?.isConnected) {
+            const target = triggerRef.current?.isConnected ? triggerRef.current : returnFocusTo?.current;
+            if (target?.isConnected) {
               event.preventDefault();
-              triggerRef.current.focus();
+              target.focus();
             }
           }}
         >

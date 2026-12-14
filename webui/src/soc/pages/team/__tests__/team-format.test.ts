@@ -11,7 +11,7 @@ import {
   CSV_PARTIAL_NOTE,
   TEAM_MAX_DAYS,
   customRangeDays,
-  customRangeError,
+  clampTeamRange,
   eventClock,
   eventTimeLabel,
   OTHER_KINDS,
@@ -93,11 +93,11 @@ describe('the range control maps to the server window tokens', () => {
   it('bounds a custom range at 92 whole days, both ends included', () => {
     expect(customRangeDays('2026-11-01', '2026-11-01')).toBe(1);
     expect(customRangeDays('2026-08-01', '2026-10-31')).toBe(TEAM_MAX_DAYS);
-    expect(customRangeError('2026-08-01', '2026-10-31')).toBeNull();
-    expect(customRangeError('2026-08-01', '2026-11-01')).toBe('Choose at most 92 days.');
-    expect(customRangeError('2026-11-10', '2026-11-01')).toBe('The end must be on or after the start.');
-    expect(customRangeError('2026-02-30', '2026-03-01')).toBe('Enter a start and an end date.');
-    expect(customRangeError('', '2026-03-01')).toBeNull();
+    expect(clampTeamRange('2026-08-01', '2026-10-31')).toEqual({ range: { kind: 'custom', from: '2026-08-01', to: '2026-10-31' }, clamped: false });
+    // Over 92 days keeps the last 92 (Round 19 UIX 5.6), never refuses.
+    expect(clampTeamRange('2026-08-01', '2026-11-01')).toEqual({ range: { kind: 'custom', from: '2026-08-02', to: '2026-11-01' }, clamped: true });
+    expect(clampTeamRange('2026-11-10', '2026-11-01').range).toEqual({ kind: 'preset', preset: 'today' });
+    expect(clampTeamRange('2026-02-30', '2026-03-01').range).toEqual({ kind: 'preset', preset: 'today' });
   });
 
   it('labels presets and custom ranges', () => {

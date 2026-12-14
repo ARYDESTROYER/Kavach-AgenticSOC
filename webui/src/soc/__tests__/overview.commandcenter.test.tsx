@@ -347,7 +347,7 @@ describe('Overview — Cyber Defence Center', () => {
       'true',
     );
     // Conversion context and the conserved terminal path render in the compact graph.
-    expect(within(funnel).getAllByText('Alerts ingested').length).toBeGreaterThan(0);
+    expect(within(funnel).getAllByText('Records ingested').length).toBeGreaterThan(0);
     expect(within(funnel).getAllByText('After clustering').length).toBeGreaterThan(0);
     expect(within(funnel).getAllByText('Closed by human').length).toBeGreaterThan(0);
     expect(within(funnel).getAllByText('Auto-cleared by AI').length).toBeGreaterThan(0);
@@ -702,6 +702,9 @@ describe('Overview — Cyber Defence Center', () => {
     expect(within(panel).getByTestId('explain-inputs')).not.toHaveTextContent('The time range above');
     expect(panel).toHaveTextContent('Counted by the server over every open case, whenever it arrived.');
     expect(panel).not.toHaveTextContent('over the cases in the window');
+    // Round 19 (the integration review): the stock leaves open Event activity out, and says so.
+    expect(panel).toHaveTextContent('Open Event activity is left out, as in the Case Manager Active scope.');
+    expect(panel).toHaveTextContent('open Event activity left out');
   });
 
   it('a window change leaves no old figure under the new window below the strip (FXD1 review)', async () => {
@@ -719,7 +722,7 @@ describe('Overview — Cyber Defence Center', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', { name: /Last 7 days/i }),
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', { name: /Last 7 days/i }),
     );
     await waitFor(() => expect(within(timing).getAllByText('Loading 7 days').length).toBeGreaterThan(0));
 

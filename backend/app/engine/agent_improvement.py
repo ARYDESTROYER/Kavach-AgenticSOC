@@ -1123,7 +1123,7 @@ def _alert_volume(
     baseline = _noise_period(source.get("baseline"), days=baseline_days)
     if not source.get("available"):
         status = "unavailable"
-        reason = str(source.get("reason") or "durable alert counters are not available")
+        reason = str(source.get("reason") or "durable record counters are not available")
     elif source.get("incomplete"):
         status = "insufficient_evidence"
         reason = "durable counters cover only part of the requested reporting windows"
@@ -1175,7 +1175,7 @@ def _alert_volume(
         "after_clustering_direction": clustered_direction,
         "definition": {
             "formula": "durable ingested and after-clustering counter totals / labelled days",
-            "numerator": "Raw alerts recorded at ingest and alerts remaining after clustering.",
+            "numerator": "Raw records recorded at ingest and records remaining after clustering.",
             "denominator": "The labelled window, normalized per day for comparison.",
             "eligibility": "The retained counter horizon must span both comparison windows.",
             "caveats": (
@@ -1283,7 +1283,7 @@ def _tuning_context(
             "formula": "recorded threshold changes shown beside aggregate alert-volume movement",
             "numerator": "Applied and rolled-back correlation/severity threshold changes.",
             "denominator": "The selected reporting windows; no per-rule outcome denominator exists.",
-            "eligibility": "A readable tuning ledger and complete aggregate alert counters.",
+            "eligibility": "A readable tuning ledger and complete aggregate record counters.",
             "caveats": (
                 "Co-occurrence does not establish that tuning caused the volume change. "
                 "This is detection-threshold tuning, not model training or fine-tuning."

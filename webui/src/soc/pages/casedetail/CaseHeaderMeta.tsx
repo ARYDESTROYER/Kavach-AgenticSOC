@@ -46,7 +46,7 @@
  * verdict or disposition.
  */
 import * as React from 'react';
-import { Bot, Check, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
+import { Bot, Check, Circle, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -79,7 +79,9 @@ import { caseDisplayId, riskValue, statusWords } from './caseFacts';
 import { DecisionExplain } from './explain/DecisionExplain';
 import { FactExplain } from './explain/FactExplain';
 import { RiskExplain } from './explain/RiskExplain';
-import { caseSlaReading } from './triageReads';
+import { NO_SLA_EVENT_ACTIVITY, caseSlaReading } from './triageReads';
+import { isEventActivity } from '@/lib/case-members';
+import { explainNoSla } from '@/lib/explain/events';
 import { REVIEW_BAND_TEXT } from './review/review-plan';
 
 const SLA_TONE: Record<string, string> = {
@@ -454,7 +456,10 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const caseNumber = splitCaseNumber(displayId);
   const severity = severityBand(c.severity_band) ?? severityBand(c.risk_score);
   const status = String(c.status || '').toLowerCase();
-  const StatusGlyph = semanticIcon(status === 'reopened' ? 'investigating' : status);
+  // A status with no glyph of its own (the live `open` of every Event activity case, a value
+  // the Console does not know) draws the neutral circle, as `CaseStatus` does: glyph plus
+  // words, always (CON-10).
+  const StatusGlyph = status ? (semanticIcon(status === 'reopened' ? 'investigating' : status) ?? Circle) : undefined;
   const owner = (c.assignee || '').trim();
   const risk = riskValue(c.risk_score);
   // Once the case ended, its outcome of record replaces the status (never both).
@@ -463,6 +468,8 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const classified = outcome.source === 'analyst' || outcome.source === 'analyst_policy';
   const outcomeFit = classified ? META_OUTCOME.wrapped : META_OUTCOME.badge;
   const sla = outcome.terminal ? null : caseSlaReading(c, slaPolicy, serverSla);
+  // Round 19 (EVR, C11): Event activity has no SLA until someone picks it up.
+  const noSla = !outcome.terminal && sla === null && isEventActivity(c);
   // The SLA's priority is the matrix lookup the triage read explains only when the two
   // name the same level (a case can carry a stored level of its own).
   const priorityExplanation = explainPriority(triage);
@@ -729,6 +736,17 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
           <span aria-hidden>·</span>
           <FactExplain explanation={explainSla(sla.wire)}>
             <span data-testid="case-detail-sla-text">{sla.text}</span>
+          </FactExplain>
+        </span>
+      ) : noSla ? (
+        <span
+          className={cn('shrink-0 items-center gap-1 font-medium text-muted-foreground', META_HIDE.sla, META_RUN_ROOM.sla)}
+          data-meta-item="sla"
+          data-testid="case-detail-sla"
+          data-sla-state="not_tracked"
+        >
+          <FactExplain explanation={explainNoSla()}>
+            <span data-testid="case-detail-sla-text">{NO_SLA_EVENT_ACTIVITY}</span>
           </FactExplain>
         </span>
       ) : null}

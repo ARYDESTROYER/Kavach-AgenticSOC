@@ -59,6 +59,7 @@ import * as React from 'react';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/ui/hover-card';
 import { cn } from '@/lib/cn';
 import { token } from './palette';
+import { formatClock, formatDay } from '@/lib/time';
 
 /** One honest trend point: a bucket label plus its measured value (null = not measured). */
 export interface MetricTrendPoint {
@@ -100,28 +101,20 @@ export interface MetricTrendSeries {
  */
 /**
  * A bucket identity, stated for a reader. Bucket labels are plain text off the wire: an
- * ISO instant ("2026-10-06T05:00:00Z") becomes "Oct 6, 05:00 UTC", a calendar date
- * ("2026-10-05") becomes "Oct 5", and anything else is shown exactly as it came.
+ * ISO instant ("2026-10-06T05:00:00Z") becomes "6 Oct, 05:00 UTC", a calendar date
+ * ("2026-10-05") becomes "5 Oct", and anything else is shown exactly as it came.
  */
 export function bucketWhen(label: string): string {
+  // The server counted these buckets in UTC, so they read in UTC (Round 19 UIX 5.0), in the
+  // Console's day order through `@/lib/time`: "6 Oct, 05:00 UTC", "5 Oct".
   if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
     const ms = Date.parse(`${label}T00:00:00Z`);
-    return Number.isFinite(ms)
-      ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-      : label;
+    return Number.isFinite(ms) ? formatDay(ms, { zone: 'utc', year: 'auto', now: ms }) : label;
   }
   if (!/^\d{4}-\d{2}-\d{2}T/.test(label)) return label;
   const ms = Date.parse(label);
   if (!Number.isFinite(ms)) return label;
-  const when = new Date(ms).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: 'UTC',
-  });
-  return `${when} UTC`;
+  return `${formatDay(ms, { zone: 'utc', year: 'auto', now: ms })}, ${formatClock(ms, { zone: 'utc', seconds: false })} UTC`;
 }
 
 /** Plot geometry, in viewBox units: one 10-unit slot per bucket, a 7-unit column. */

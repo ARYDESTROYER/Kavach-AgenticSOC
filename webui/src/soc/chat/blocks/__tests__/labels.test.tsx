@@ -8,7 +8,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { SeverityBadge, StatusBadge, VerdictBadge } from '@/soc/components/badges';
+import { CaseStatus, SeverityBadge, VerdictBadge } from '@/soc/components/badges';
 import { severityLabel, statusLabel, verdictLabel } from '@/soc/components/semantic-labels';
 
 import { blockTabular, toCSV, toTSV } from '../export-helpers';
@@ -63,8 +63,9 @@ describe('the shared enum words match the badges', () => {
     expect(semanticText('verdict', key)).not.toMatch(/_/);
   });
 
-  it.each(CASE_STATUS_KEYS)('status %s reads as its badge', (key) => {
-    expect(semanticText('status', key)).toBe(badgeText(<StatusBadge status={key} icon={false} />));
+  // A table draws a status with the Round 19 status grammar (CaseStatus: glyph and words).
+  it.each(CASE_STATUS_KEYS)('status %s reads as its status mark', (key) => {
+    expect(semanticText('status', key)).toBe(badgeText(<CaseStatus status={key} />));
     expect(semanticText('status', key)).not.toMatch(/_/);
   });
 

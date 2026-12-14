@@ -39,14 +39,14 @@ import { PageHeader } from '@/soc/components/PageHeader';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { ProtectedRoute, Unauthorized, useCan } from '@/soc/components/Can';
 import { TimeRangePicker } from '@/soc/components/TimeRangePicker';
-import { AuditControlBand, AuditCustomRange, filterChips, loadedActors, type LocalPatch, type ViewPatch } from '@/soc/components/audit/AuditFilters';
+import { AuditControlBand, filterChips, loadedActors, type LocalPatch, type ViewPatch } from '@/soc/components/audit/AuditFilters';
 import { AuditExportDialog, AuditExportMenu } from '@/soc/components/audit/AuditExport';
 import { AuditInspector, INSPECTOR_TITLE_ID, type RelatedKind } from '@/soc/components/audit/AuditInspector';
 import { AuditTable, type AuditTableLayout, type OpenVia } from '@/soc/components/audit/AuditTable';
 import {
   AUDIT_RANGES,
   EMPTY_LOCAL_FILTERS,
-  TIMEZONE_STORAGE_KEY,
+  LEGACY_TIMEZONE_STORAGE_KEY,
   activeFilterCount,
   buildListItems,
   caseLabelsOf,
@@ -59,6 +59,8 @@ import {
   rangeLabel,
   rangePhrase,
   readKey,
+  isRoundedBound,
+  serverBounds,
   timeOf,
   viewFromOpts,
   type AuditExportFileFormat,
@@ -67,6 +69,11 @@ import {
   type AuditView,
 } from '@/soc/components/audit/audit-model';
 import { useDemo } from '@/soc/demo';
+import { DemoNotice } from '@/soc/components/DemoNotice';
+import { TIME_ZONE_PREF_KEY, useViewerZone } from '@/soc/appearance';
+import { useOptionalPrefs } from '@/soc/prefs';
+import { zoneLabel } from '@/lib/time';
+import { useInspectorBeside } from '@/ui/side-sheet';
 import { useElementWidth } from '@/soc/hooks/useElementWidth';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { pageHash, useRoute, type Navigate } from '@/soc/router';
@@ -92,20 +99,50 @@ const WIDER_RANGE: Readonly<Record<string, string>> = {
   'now-30d': 'now-90d',
 };
 
-function readZone(): AuditTimeZone {
+/** The zone Audit kept on its own until Round 19, or null (storage access never throws out). */
+function readLegacyZone(): string | null {
   try {
-    return window.localStorage.getItem(TIMEZONE_STORAGE_KEY) === 'local' ? 'local' : 'utc';
+    return window.localStorage.getItem(LEGACY_TIMEZONE_STORAGE_KEY);
   } catch {
-    return 'utc';
+    return null;
   }
 }
 
-function writeZone(zone: AuditTimeZone) {
+function forgetLegacyZone(): void {
   try {
-    window.localStorage.setItem(TIMEZONE_STORAGE_KEY, zone);
+    window.localStorage.removeItem(LEGACY_TIMEZONE_STORAGE_KEY);
   } catch {
-    /* private window or blocked storage: the choice lasts while the page is open */
+    /* private window or blocked storage: nothing was kept */
   }
+}
+
+/**
+ * Round 19 (UIX SPEC 5.7, CR-35): Audit times now follow the Appearance time zone. An
+ * earlier UTC choice made on this page (its own storage key) is offered back once, while
+ * the viewer has no stored zone; any stored zone, or either answer, deletes the key; a key
+ * reading `local` goes silently.
+ */
+function useLegacyZoneOffer(): { offer: boolean; useUtc: () => void; keepLocal: () => void } {
+  const prefs = useOptionalPrefs();
+  const hasZone = Boolean(prefs?.prefs.misc && TIME_ZONE_PREF_KEY in prefs.prefs.misc);
+  const settled = prefs ? prefs.ready : true;
+  const [legacy, setLegacy] = React.useState<string | null>(readLegacyZone);
+  React.useEffect(() => {
+    if (!legacy || !settled) return;
+    if (legacy !== 'utc' || hasZone) {
+      forgetLegacyZone();
+      setLegacy(null);
+    }
+  }, [legacy, settled, hasZone]);
+  const done = React.useCallback(() => {
+    forgetLegacyZone();
+    setLegacy(null);
+  }, []);
+  const useUtc = React.useCallback(() => {
+    void prefs?.patchMisc({ [TIME_ZONE_PREF_KEY]: 'utc' });
+    done();
+  }, [prefs, done]);
+  return { offer: legacy === 'utc' && settled && !hasZone, useUtc, keepLocal: done };
 }
 
 function replaceHash(hash: string) {
@@ -198,7 +235,10 @@ function AuditLog({ onNavigate }: AuditProps) {
 
   const [local, setLocal] = React.useState<AuditLocalFilters>(EMPTY_LOCAL_FILTERS);
   const [order, setOrder] = React.useState<'desc' | 'asc'>('desc');
-  const [zone, setZone] = React.useState<AuditTimeZone>(readZone);
+  // Round 19 (UIX SPEC 5.7): the viewer's Appearance zone, shared by every page.
+  const zone: AuditTimeZone = useViewerZone();
+  const prefsForZone = useOptionalPrefs();
+  const legacyZone = useLegacyZoneOffer();
   const [list, setList] = React.useState<ListState>(EMPTY_LIST);
   const [loading, setLoading] = React.useState(true);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -215,6 +255,8 @@ function AuditLog({ onNavigate }: AuditProps) {
 
   const phone = useMediaQuery('(max-width: 639.98px)');
   const wide = useMediaQuery('(min-width: 1280px)');
+  // The inspector's modality, from the same rule `SideSheet` reads (Round 19).
+  const inspectorBeside = useInspectorBeside();
   const layout: AuditTableLayout = phone ? 'phone' : wide ? 'wide' : 'medium';
   // The table follows the width the list really has, not the viewport: from 768 px the docked
   // rail takes 240 px of it (B72). Medium needs its 656 px of fixed columns plus a 160 px
@@ -262,7 +304,10 @@ function AuditLog({ onNavigate }: AuditProps) {
   // `readId` names the rows a read answers; `key` adds the Refresh count, so a Refresh
   // reads again while the rows of the same read stay on screen (and stay there, under
   // the error, when that read fails, SPEC §4.5.7).
-  const readId = `${readKey(view, local, order)}|${demoEpoch}`;
+  // A calendar range resolves in the viewer's zone (the server rounds date math in UTC):
+  // the bounds are fixed per read, so Load more continues with the same instants.
+  const rounded = isRoundedBound(view.from) || isRoundedBound(view.to);
+  const readId = `${readKey(view, local, order)}|${demoEpoch}${rounded ? `|${zone}` : ''}`;
   const key = `${readId}|${nonce}`;
   const readIdRef = React.useRef(readId);
   readIdRef.current = readId;
@@ -270,6 +315,13 @@ function AuditLog({ onNavigate }: AuditProps) {
   // read of the list is in flight (its rows will replace them): a page of Load more
   // lands only on the rows its cursor came from.
   const shownLoadRef = React.useRef<string | null>(null);
+  // The view as the server reads it (calendar bounds resolved), fixed for each read.
+  const queryView = React.useMemo(
+    () => ({ ...view, ...serverBounds(view, Date.now(), zone) }),
+    // A Refresh (`nonce`) resolves "now" again; otherwise the instants hold.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view, zone, nonce],
+  );
   const readingRef = React.useRef(true);
   const pagingRef = React.useRef(false);
 
@@ -283,7 +335,7 @@ function AuditLog({ onNavigate }: AuditProps) {
     setOpenRuns(new Set());
     void (async () => {
       try {
-        const page: AuditPage = await listAuditPage(pageQuery(view, local, order), controller.signal);
+        const page: AuditPage = await listAuditPage(pageQuery(queryView, local, order), controller.signal);
         if (controller.signal.aborted) return;
         shownLoadRef.current = key;
         setList({
@@ -324,7 +376,7 @@ function AuditLog({ onNavigate }: AuditProps) {
     pagingRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await listAuditPage(pageQuery(view, local, order, cursor));
+      const page = await listAuditPage(pageQuery(queryView, local, order, cursor));
       if (!stillShown()) return false;
       const records = page.records ?? [];
       setList((prev) =>
@@ -356,7 +408,7 @@ function AuditLog({ onNavigate }: AuditProps) {
       pagingRef.current = false;
       setLoadingMore(false);
     }
-  }, [list.nextCursor, list.key, list.readId, view, local, order]);
+  }, [list.nextCursor, list.key, list.readId, queryView, local, order]);
 
   /* ---------------------------------------------------------------- the view -- */
 
@@ -375,9 +427,20 @@ function AuditLog({ onNavigate }: AuditProps) {
     navigate('audit', optsFromView(clearedView(view)));
   }, [navigate, view]);
 
+  // The Time header's menu sets the Appearance zone for every page (Round 19).
   const changeZone = (next: AuditTimeZone) => {
-    setZone(next);
-    writeZone(next);
+    void prefsForZone?.patchMisc({ [TIME_ZONE_PREF_KEY]: next });
+    legacyZone.keepLocal();
+  };
+
+  // Either answer to the zone Callout removes it, and with it the focused button: focus
+  // lands on the Time column's menu (it names the zone now in force), else on the search.
+  const answerZoneOffer = (answer: () => void) => () => {
+    answer();
+    window.requestAnimationFrame(() => {
+      const timeHeader = document.querySelector<HTMLElement>('[data-audit-time-header]');
+      (timeHeader ?? searchRef.current)?.focus();
+    });
   };
 
   /* --------------------------------------------------------------- the records -- */
@@ -412,7 +475,7 @@ function AuditLog({ onNavigate }: AuditProps) {
     const id = selectedId;
     const controller = new AbortController();
     setFetched({ id, record: null, notFound: false, failed: false, loading: true });
-    const { cursor: _cursor, order: _order, limit: _limit, ...filters } = pageQuery(view, local, order);
+    const { cursor: _cursor, order: _order, limit: _limit, ...filters } = pageQuery(queryView, local, order);
     void getAuditRecord(id, filters, controller.signal)
       .then((record) => {
         if (!controller.signal.aborted) setFetched({ id, record, notFound: false, failed: false, loading: false });
@@ -613,7 +676,7 @@ function AuditLog({ onNavigate }: AuditProps) {
   const wider = !view.to ? WIDER_RANGE[view.from] : undefined;
 
   const exportReason = demo.active
-    ? 'Audit exports are not available in Demo Mode.'
+    ? 'Audit exports are not available in Demo mode.'
     : error
       ? 'The audit log could not be loaded.'
       : !rowsReady || firstLoad
@@ -632,8 +695,8 @@ function AuditLog({ onNavigate }: AuditProps) {
         <span className="font-medium text-foreground">
           {list.relation === 'gte' ? `at least ${list.total.toLocaleString()}` : list.total.toLocaleString()}
         </span>{' '}
-        {list.total === 1 && list.relation === 'eq' ? 'event' : 'events'} · {rangePhrase(view, nowMs)} · times in{' '}
-        {zone === 'utc' ? 'UTC' : 'local time'} · {order === 'desc' ? 'newest first' : 'oldest first'}
+        {list.total === 1 && list.relation === 'eq' ? 'event' : 'events'} · {rangePhrase(view, nowMs, zone)} · times in{' '}
+        {zone === 'utc' ? 'UTC' : `local time (${zoneLabel('local', nowMs)})`} · {order === 'desc' ? 'newest first' : 'oldest first'}
       </p>
       {retention ? <p className="text-xs">{retention}</p> : null}
     </div>
@@ -641,13 +704,18 @@ function AuditLog({ onNavigate }: AuditProps) {
 
   const headerControls = (
     <div className="flex flex-wrap items-center gap-2">
+      {/* Round 19 (UIX SPEC 5.7): one picker with the quick ranges, the calendar ranges and
+          a Custom range in the viewer's zone (it replaces Audit's own custom range form). */}
       <TimeRangePicker
         size="sm"
-        value={{ from: view.from, to: view.to ?? 'now', label: rangeLabel(view, nowMs) }}
+        chrome="command"
+        value={{ from: view.from, to: view.to ?? 'now', label: rangeLabel(view, nowMs, zone) }}
         presets={AUDIT_RANGES}
+        calendar
+        custom
+        zone={zone}
         onChange={(range) => applyView({ from: range.from, to: range.to === 'now' ? null : range.to })}
       />
-      <AuditCustomRange view={view} onApply={(range) => applyView({ from: range.from, to: range.to })} />
       <RefreshButton
         display="icon"
         label="Refresh the audit log"
@@ -835,10 +903,28 @@ function AuditLog({ onNavigate }: AuditProps) {
       {list.retention?.volatile ? (
         <Callout intent="warning">This deployment keeps the audit log in memory; it is lost on restart.</Callout>
       ) : null}
+      {legacyZone.offer ? (
+        <Callout
+          intent="warning"
+          data-testid="audit-zone-migration"
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={answerZoneOffer(legacyZone.useUtc)}>
+                Use UTC everywhere
+              </Button>
+              <Button size="sm" variant="ghost" onClick={answerZoneOffer(legacyZone.keepLocal)}>
+                Keep local time
+              </Button>
+            </div>
+          }
+        >
+          {`Audit times now follow your Appearance time zone (local time, ${zoneLabel('local', nowMs)}). You chose UTC on this page before.`}
+        </Callout>
+      ) : null}
       {demo.active ? (
-        <p className="text-sm text-muted-foreground" data-testid="audit-demo-note">
-          Demo Mode: agent activity is demo data; sign-ins and settings changes are real.
-        </p>
+        <DemoNotice data-testid="audit-demo-note">
+          Agent activity is demo data; sign-ins and settings changes are real.
+        </DemoNotice>
       ) : null}
       {scopeLine}
 
@@ -846,7 +932,7 @@ function AuditLog({ onNavigate }: AuditProps) {
 
       <AuditInspector
         open={inspectorOpen}
-        modal={!wide}
+        modal={!inspectorBeside}
         phone={phone}
         record={shown}
         loading={Boolean(selectedId && !shown && !(fetchedHere && !fetchedHere.loading))}
@@ -884,6 +970,7 @@ function AuditLog({ onNavigate }: AuditProps) {
           filterWords={chips.map((c) => c.label)}
           onOpenJobs={() => navigate('batchjobs')}
           returnFocusRef={exportTriggerRef}
+          zone={zone}
         />
       ) : null}
 

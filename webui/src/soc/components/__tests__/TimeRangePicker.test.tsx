@@ -201,7 +201,7 @@ describe('<TimeRangePicker/> render', () => {
     // composite — see the a11y fix), with the active range marked via aria-current.
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
-    const group = screen.getByRole('group', { name: /Relative time ranges/i });
+    const group = screen.getByRole('group', { name: /Quick ranges/i });
     expect(within(group).getByRole('button', { name: /Last 24 hours/i })).toHaveAttribute(
       'aria-current',
       'true',
@@ -224,8 +224,9 @@ describe('<TimeRangePicker/> render', () => {
     const trigger = screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' });
     expect(trigger).toBeInTheDocument();
     // The cadence stays visible at narrow widths; the separate manual-refresh
-    // button owns the only refresh glyph.
-    expect(trigger).toHaveClass('w-24');
+    // button owns the only refresh glyph. Round 19: led by its timer icon, so 112px.
+    expect(trigger).toHaveClass('w-28');
+    expect(trigger.querySelector('[data-refresh-icon]')).not.toBeNull();
     expect(trigger).not.toHaveClass('sm:w-36');
     // default option set exists
     expect(REFRESH_OPTIONS.map((o) => o.value)).toContain('off');

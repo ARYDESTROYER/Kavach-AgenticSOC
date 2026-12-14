@@ -104,7 +104,7 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { csvField } from '@/lib/csv';
 import { downloadText, EXPORT_MIME, exportFileName, UTF8_BOM } from '@/lib/download';
-import { DASH, fmtNumber, humanizeAge, humanizeToken } from '@/lib/format';
+import { DASH, fmtNumber, humanizeToken } from '@/lib/format';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
@@ -117,7 +117,10 @@ import {
   SelectValue,
 } from '@/ui/select';
 import { LoadingState } from '@/design-system';
-import { SEVERITY_BAND_ORDER, SeverityBadge, StatusBadge, severityBand } from './badges';
+import { CaseStatus, SEVERITY_BAND_ORDER, severityBand } from './badges';
+import { SeverityWord } from './SeverityWord';
+import { TimeText } from './TimeText';
+import { inSentence } from './DataTable';
 import { EmptyState } from './EmptyState';
 import type { KpiBreakdownRow } from './KpiTile';
 import { LoadError } from './LoadError';
@@ -264,6 +267,12 @@ export interface KpiDrilldownSpec {
    * menus and the paging describe the population rather than the page.
    */
   statusGroup?: string;
+  /**
+   * Round 19 (EVR): `'exclude'` asks the store to leave Event activity out (open event
+   * clusters no signal sent to an investigation), as the open-case counts do. `match`
+   * should leave it out too, so a store without the parameter is carved the same way.
+   */
+  activity?: 'exclude';
   /**
    * Where the tile's population predicate is really resolved. `'store'` when the
    * request itself selects it (a `statusGroup`, or a tile with no predicate at all);
@@ -856,7 +865,7 @@ export function KpiDrilldownPanel({
   const pageSizeRef = React.useRef(DRILLDOWN_PAGE_LIMIT);
   const [pageSize, setPageSize] = React.useState(DRILLDOWN_PAGE_LIMIT);
   const offset = page * pageSizeRef.current;
-  const { statusGroup } = spec;
+  const { statusGroup, activity } = spec;
 
   const loadSeq = React.useRef(0);
   const load = React.useCallback(async () => {
@@ -906,6 +915,7 @@ export function KpiDrilldownPanel({
       // stringifies an array into one comma-joined term, which the store applies as a
       // single exact match and which therefore matches nothing, with no error anywhere.
       if (statusGroup) query.status_group = statusGroup;
+      if (activity) query.activity = activity;
       const res = (await api.listCases(query)) as CasesResponse;
       if (seq !== loadSeq.current) return;
       const fresh = res.cases ?? [];
@@ -953,7 +963,8 @@ export function KpiDrilldownPanel({
       // its total then really is the unnarrowed one, and the three-valued read is the
       // windowless one.
       const groupApplied = Boolean(statusGroup) && res.status_group_applied === statusGroup;
-      const narrowed = windowed || groupApplied;
+      const activityApplied = Boolean(activity) && res.activity_applied === activity;
+      const narrowed = windowed || groupApplied || activityApplied;
       setProven(res.window_total_exact === true || (!narrowed && res.window_total_exact == null));
     } catch (e) {
       if (seq === loadSeq.current) setError(e);
@@ -961,7 +972,7 @@ export function KpiDrilldownPanel({
       if (seq === loadSeq.current) setLoading(false);
     }
     // Every request input is listed, so no stale closure can re-send a superseded value.
-  }, [range, spec.windowHours, statusGroup, questionKey, sortOption, offset, page]);
+  }, [range, spec.windowHours, statusGroup, activity, questionKey, sortOption, offset, page]);
 
   React.useEffect(() => {
     void load();
@@ -1838,7 +1849,7 @@ export function KpiDrilldownPanel({
             onRetry={() => void load()}
           />
         ) : loading && rows === null ? (
-          <LoadingState label={`Loading ${casesNoun(spec.title)}`} layout="inline" />
+          <LoadingState label={`Loading ${inSentence(casesNoun(spec.title))}`} layout="inline" />
         ) : visible.length === 0 ? (
           <EmptyState
             compact
@@ -1924,7 +1935,7 @@ export function KpiDrilldownPanel({
                         )}
                       </td>
                       <td className="whitespace-nowrap px-2 py-1.5 align-top text-xs tabular-nums text-muted-foreground">
-                        {humanizeAge(c.created_at)}
+                        <TimeText kind="relative" value={c.created_at} />
                       </td>
                       <td className="px-2 py-1.5 align-top text-sm">
                         <span className="block max-w-[32rem] truncate text-foreground" title={title}>
@@ -1940,16 +1951,10 @@ export function KpiDrilldownPanel({
                         ) : null}
                       </td>
                       <td className="px-2 py-1.5 align-top">
-                        <SeverityBadge
-                          severity={c.severity_band ?? c.risk_score ?? null}
-                          className="rounded-sm px-1.5 py-0.5 text-2xs"
-                        />
+                        <SeverityWord severity={c.severity_band ?? c.risk_score ?? null} />
                       </td>
                       <td className="px-2 py-1.5 align-top">
-                        <StatusBadge
-                          status={c.status}
-                          className="rounded-sm px-1.5 py-0.5 text-2xs"
-                        />
+                        <CaseStatus status={c.status} size="sm" />
                       </td>
                       <td className="px-2 py-1.5 align-top text-xs text-muted-foreground">
                         <span className="block max-w-36 truncate" title={owner || undefined}>

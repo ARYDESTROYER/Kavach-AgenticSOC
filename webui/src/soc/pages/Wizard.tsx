@@ -55,7 +55,7 @@ import { LoadingState } from '@/design-system';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
-import type { SourceEditorProps } from '@/soc/components/SourceEditor';
+import type { SourceEditorProps } from '@/soc/sources/add/WizardSourceFlow';
 import { useAuth } from '@/soc/auth';
 import { isDemoActive, useDemo } from '@/soc/demo';
 import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
@@ -75,8 +75,8 @@ import { StepHeading } from './wizard/StepHeading';
  */
 const SourceEditor = React.lazy(
   (): Promise<{ default: React.ComponentType<SourceEditorProps> }> =>
-    import('@/soc/components/SourceEditor').then(
-      (module) => ({ default: module.SourceEditor }),
+    import('@/soc/sources/add/WizardSourceFlow').then(
+      (module) => ({ default: module.WizardSourceFlow }),
       () => ({ default: SourceEditorUnavailable }),
     ),
 );

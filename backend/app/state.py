@@ -977,6 +977,36 @@ class AppState:
 
         return DemoRunbookLibraryView(self.runbook_library, getattr(demo_stack, "demo_runbooks", None) or {})
 
+    async def _seed_demo_event_activity(self, demo_stack, now_ms: int) -> list:
+        """Round 19 (EVR, SPEC section 6): the Demo Event activity cases, built directly from the Demo
+        Elasticsearch source's records from feeds declared as Events (read only, through the
+        connector's own poll read), numbered after the other seeded cases and saved in the Demo
+        store. A corpus without such records seeds none. Never raises."""
+        try:
+            from .engine.demo_event_activity import (
+                DemoRoutingContext,
+                build_demo_event_activity,
+                connector_reader,
+            )
+
+            elastic = getattr(demo_stack, "elastic", None)
+            if elastic is None:
+                return []
+            dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
+            context = getattr(demo_stack.pipeline, "routing_signals", None) or DemoRoutingContext()
+            cases = await build_demo_event_activity(connector_reader(elastic.connector, dprefs), now_ms,
+                                                    dprefs, context=context)
+            if not cases:
+                return []
+            await demo_stack.number_seeded_cases(cases)
+            for case in cases:
+                self._write_guard(case, demo=True)
+                await demo_stack.cases.save(case)
+            return cases
+        except Exception as exc:  # noqa: BLE001 - Demo Event activity never blocks enable
+            logger.warning("demo event activity seeding failed: %s", exc)
+            return []
+
     async def _seed_demo_runbook_trial(self, demo_stack, cases, seed: int, now_ms: int) -> int:
         """Seed the Demo runbook trial (Round 17, critique 5): the Demo copy of the
         scanning runbook held in memory on ``demo_stack``, and its trial and records in
@@ -990,15 +1020,16 @@ class AppState:
             from .engine.auto_close_review import request_trial_review
             from .engine.demo_runbook_trial import (
                 DEMO_TRIAL_RUNBOOK_ID,
-                demo_trial_runbook,
+                demo_runbooks,
                 seed_demo_runbook_trial,
             )
-            from .stores.runbook_library import StoredRunbookRecord
 
             dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
             now = _dt.fromtimestamp(now_ms / 1000, tz=_tz.utc)
-            record = StoredRunbookRecord(runbook=demo_trial_runbook(now), revision=1)
-            demo_stack.demo_runbooks = {DEMO_TRIAL_RUNBOOK_ID: record}
+            # Round 19: the runbook in trial and the two display-only runbooks (left out
+            # of the Demo's published catalog by ``DemoRunbookLibraryView``).
+            demo_stack.demo_runbooks = demo_runbooks(now)
+            record = demo_stack.demo_runbooks[DEMO_TRIAL_RUNBOOK_ID]
             if getattr(demo_stack, "runbook_trials", None) is None:
                 from .stores.runbook_trials import RunbookTrialStore
 
@@ -1016,6 +1047,82 @@ class AppState:
             )
         except Exception as exc:  # noqa: BLE001 - a seeded trial never blocks enable
             logger.warning("demo runbook trial seeding failed: %s", exc)
+            return 0
+
+    async def _seed_demo_inbox(self, demo_stack, cases, seed: int, now_ms: int) -> int:
+        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): up to four notifications per
+        recipient (a system line, an assignment, a mention and an escalation on seeded
+        cases) in the Demo stack's own inbox, never the real one. Recipients are the
+        accounts (sorted by user name, at most 50) with auth on, else the shared
+        ``default`` bucket. The mention is a real message on the case's thread, written
+        first with what the thread route writes beside it (the post's audit row and the
+        case's "commented" activity entry); without the message there is no mention
+        notification. One ``fanout`` call writes the notifications, then one delivery
+        row per mention notice written, as the route's mention fan-out audits them.
+        Returns the number of notifications written. Never raises."""
+        try:
+            from .constants import ActionType, AuthorType, NotificationCategory
+            from .engine.demo_inbox import build_demo_notifications, demo_mention_message
+            from .models import CaseActivity
+            from .utils import truncate
+
+            if self.secrets.auth_enabled:
+                users = await self.users.list()
+                recipients = sorted({
+                    str(u.username).strip().lower() for u in users if str(u.username).strip()
+                })[:50]
+            else:
+                recipients = ["default"]
+            if not recipients:
+                return 0
+            notes = build_demo_notifications(seed, now_ms, list(cases), recipients)
+            message = demo_mention_message(seed, now_ms, list(cases), recipients)
+            if message is not None:
+                try:
+                    await demo_stack.case_threads.append(message)
+                except Exception as exc:  # noqa: BLE001 - no message, no mention
+                    logger.warning("demo inbox mention message not written: %s", exc)
+                    notes = [n for n in notes if n.category != NotificationCategory.MENTION.value]
+                else:
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.THREAD_POST, ts=message.created_at, surface="case",
+                            actor=message.author, actor_type="human", outcome="success",
+                            case_id=message.case_id,
+                            result_summary=f"thread post (human) mentions={len(message.mentions)}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention audit row not written: %s", exc)
+                    try:
+                        await demo_stack.case_activity.append(CaseActivity(
+                            case_id=message.case_id, kind="commented", actor=message.author,
+                            ts=message.created_at, summary=truncate(message.body, 200),
+                            ref={"message_id": message.id, "author_type": AuthorType.HUMAN.value},
+                        ))
+                    except Exception as exc:  # noqa: BLE001 - the entry is best effort, as on the route
+                        logger.warning("demo inbox mention activity entry not written: %s", exc)
+            if not notes:
+                return 0
+            pending = iter(notes)
+            written = await demo_stack.inbox.fanout(
+                [note.recipient for note in notes], lambda _recipient: next(pending),
+            )
+            if message is not None:
+                # Each mention delivery is the system's, made for the poster, as on the route.
+                for note in written:
+                    if note.category != NotificationCategory.MENTION.value:
+                        continue
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.INAPP_NOTIFY, ts=note.created_at, surface="case",
+                            actor=message.author, actor_type="system", outcome="success",
+                            case_id=message.case_id, result_summary=f"mention -> {note.recipient}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention delivery row not written: %s", exc)
+            return len(written)
+        except Exception as exc:  # noqa: BLE001 - a seeded inbox never blocks enable
+            logger.warning("demo inbox seeding failed: %s", exc)
             return 0
 
     async def _seed_demo_auto_close_reviews(self, demo_stack, cases, seed: int, now_ms: int) -> int:
@@ -1773,6 +1880,15 @@ class AppState:
             # attachment of the matching runbook to a case that needs a person.
             runbook_catalog=self._runbook_catalog,
             runbook_attacher=self._attach_runbook_to_real_case,
+        )
+        # Round 19 (EVR, 4.4): what the events routing gate reads (the realtime baseline when
+        # learning is on, the enrichment cache, the budget gate for the events share, the audit
+        # for its once-a-day row). Read only; never a provider or model call.
+        from .engine.events_routing import EventRoutingContext
+
+        self._real_pipeline.routing_signals = EventRoutingContext(
+            baseline=self._routing_baseline, cache=self.cache,
+            budget_gate=lambda: self.budget_gate, audit=self._real_audit,
         )
         self._real_chat_engine = ChatEngine(
             es, self.gateway, self._real_audit, self._real_cases, self.rag,
@@ -2614,6 +2730,13 @@ class AppState:
             self._realtime_baseline = engine
         return self._realtime_baseline
 
+    async def _routing_baseline(self):
+        """Round 19 (EVR): the realtime baseline engine for the events routing anomaly signal, or
+        None when baseline learning is off (or Demo data is shown). Read only: routing never folds."""
+        if not self._baseline_learning_on():
+            return None
+        return await self._ensure_realtime_baseline()
+
     def _baseline_learning_on(self) -> bool:
         """Whether the baseline PRODUCER should observe this tick: baseline learning is
         enabled AND we are not running against isolated demo data."""
@@ -3352,19 +3475,37 @@ class AppState:
     def es_client_for_source(self, src) -> tuple[BaseESClient, bool]:
         """Return (es_client, owned) honoring the source's per-source ES connection +
         TLS settings. `owned=True` means a fresh client the CALLER must close; `False`
-        means the shared global `self.es`. Falls back to the shared client when the
-        source has no connection overrides or a real client can't be built."""
-        merged = {**(src.config or {}), **self.secrets.source_secrets(src.id)}
-        overrides = _source_es_overrides(merged)
-        if not overrides:
+        means the shared global `self.es`.
+
+        Round 19 (SRC SPEC 4.1): the one resolver (:mod:`app.es.source_connection`)
+        decides the address and the key, so a key only goes to the address it was saved
+        for (S17), a key lost at restart is never replaced by another (S20), and a
+        source whose settings cannot be used is never silently read from the shared
+        cluster (S3, S16): it gets an :class:`UnbuildableLogClient` whose every read
+        raises with the reason, so the poller records Error and browse answers
+        ``source_unavailable``."""
+        from .es.client import UnbuildableLogClient
+        from .es.source_connection import resolve_source_connection
+
+        conn = resolve_source_connection(
+            deployment=self.secrets, saved=src,
+            saved_secrets=self.secrets.source_secrets(src.id),
+        )
+        if conn.problem is not None:
+            return UnbuildableLogClient(*conn.problem), True
+        if conn.kind == "deployment":
             return self.es, False
-        overrides["es_mgmt_api_key"] = None  # never point a global mgmt key at a source URL
         try:
             from .es.client import RealESClient
-            return RealESClient(self.secrets.model_copy(update=overrides)), True
+            return RealESClient(self.secrets.model_copy(update=conn.overrides)), True
         except Exception as exc:  # noqa: BLE001
-            logger.warning("per-source ES client build failed (%s); using shared client", exc)
-            return self.es, False
+            from .audit.changes import redact_text
+
+            reason, _removed = redact_text(str(exc))
+            logger.warning("per-source ES client build failed for %s (%s)", src.id, reason)
+            return UnbuildableLogClient(
+                "settings_unusable",
+                f"The connection settings cannot be used: {reason[:200]}."), True
 
     def _set_owned_log_client(self, client) -> None:
         prev = getattr(self, "_owned_log_client", None)
@@ -3495,6 +3636,13 @@ class AppState:
             self.poller._primary._event_funnel = self._route_event_feed
         except Exception as exc:  # noqa: BLE001
             logger.debug("re-attaching event-funnel hook after rebuild failed (%s)", exc)
+        # Round 19 (SRC SPEC 4.6): a source change re-checks keys that are due.
+        try:
+            from .engine import source_posture
+
+            source_posture.schedule(self)
+        except Exception as exc:  # noqa: BLE001 (advisory)
+            logger.debug("source key check after rebuild did not start (%s)", exc)
 
     def get_prefs(self) -> Preferences:
         return self.prefs
@@ -3645,6 +3793,14 @@ class AppState:
             self.poller.start()
             self._receivers_enabled = True
             await self._start_receivers()
+            # Round 19 (SRC SPEC 4.6): the saved sources' key check, 60 s after startup
+            # (single flight; at most once per source per six hours).
+            try:
+                from .engine import source_posture
+
+                source_posture.schedule(self, delay_s=source_posture.POSTURE_STARTUP_DELAY_S)
+            except Exception as exc:  # noqa: BLE001 (advisory)
+                logger.warning("Source key check did not start (%s); continuing", exc)
             # Round-4 Wave-4: start the gated background schedulers alongside the poller.
             # Each loop independently honours its feature gate; setup, demo, and the kill
             # switch gate all work, while PULL polling may be disabled for a push-only
@@ -3745,16 +3901,24 @@ class AppState:
         behavior permanently stopped the consumer. Restart the same configured
         receiver until reconciliation/shutdown cancels the task.
         """
+        from .engine import receiver_status
+
         delay = 1.0
         while self._receivers_enabled:
             try:
+                # Round 19 (SRC SPEC 4.5): the receiver's state for its source page and
+                # its test (running, listening, retrying with the redacted error, stopped).
+                receiver_status.mark_running(source_id)
                 await receiver.start(emit, self.prefs)
+                receiver_status.mark_stopped(source_id)
                 if not self._receivers_enabled:
                     return
                 logger.warning("Push receiver %s stopped; restarting", source_id)
             except asyncio.CancelledError:
+                receiver_status.mark_stopped(source_id)
                 raise
             except Exception as exc:  # noqa: BLE001 — supervised transport boundary
+                receiver_status.mark_retrying(source_id, exc)
                 logger.error(
                     "Push receiver %s failed; retrying in %.0fs: %s",
                     source_id,
@@ -4042,6 +4206,10 @@ class AppState:
         # mock model; the real service pauses while this stack is the active one.
         demo_stack.trial_shadows = self._demo_trial_shadows(demo_stack)
         demo_stack.pipeline.trial_shadow = demo_stack.trial_shadows
+        # Round 19 (EVR, C38): deterministic $0 routing readings on the Demo pipeline.
+        from .engine.demo_event_activity import DemoRoutingContext
+
+        demo_stack.pipeline.routing_signals = DemoRoutingContext()
 
         # Pre-generate the backdated historical spread so "old" cases exist instantly.
         # Round 16 (B62): each seeded case's risk is computed from its own inputs, with
@@ -4177,6 +4345,12 @@ class AppState:
         # Round 17 (critique 5): the Demo runbook trial, on the Demo stack's own trial
         # store, after the review sample (its blind review joins the same queue).
         await self._seed_demo_runbook_trial(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+        # Round 19 (UIX SPEC 4.4): the Demo inbox, four notifications per recipient.
+        await self._seed_demo_inbox(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+
+        # Round 19 (EVR, SPEC section 6): the Demo Event activity cases, after every other seeded
+        # case (their numbers follow), counted in the funnel below like any other seeded case.
+        event_activity_cases = await self._seed_demo_event_activity(demo_stack, now_ms)
 
         # Seed one coherent, deterministic 24h funnel delta. The transient benign batch
         # contributes inbound volume only. Every seeded case in the current dashboard
@@ -4193,12 +4367,19 @@ class AppState:
             ingested = nc.count_events_by_band(preseed_raws, "ocsf_0_100")
             clustered = nc.zero_bands()
             case_events = nc.zero_bands()
+            # Round 19 (EVR, 4.8): the role split the pipeline writes with every tick. The Event
+            # activity cases' members are the records from feeds declared as Events, each case one
+            # event cluster, each held with no signal, so the noise flow's Event activity lane, the
+            # alert reduction's basis and the Event routing panel agree with Case Manager.
+            events_ingested = nc.zero_bands()
+            events_clustered = nc.zero_bands()
+            no_signal = 0
             cutoff_ms = now_ms - 24 * 60 * 60 * 1000
             try:
                 band_prefs = demo_stack._demo_prefs()  # noqa: SLF001 — same module owner
             except Exception:  # noqa: BLE001 — banding degrades, never blocks demo enable
                 band_prefs = None
-            for case in seeded_counter_cases:
+            for case in (*seeded_counter_cases, *event_activity_cases):
                 created = parse_es_timestamp(case.created_at)
                 if created is None or to_millis(created) < cutoff_ms:
                     continue
@@ -4208,13 +4389,23 @@ class AppState:
                 band = band_of_case(case, band_prefs)
                 clustered[band] += 1
                 members = case.member_event_keys or case.member_event_ids
-                case_events[band] += max(1, len(members))
+                # Round 19 (EVR): an Event activity case counts every member it attached.
+                count = int(case.member_count or 0) if case.origin_role == "event" else 0
+                case_events[band] += max(1, len(members), count)
+                if case.origin_role == "event":
+                    events_ingested[band] += max(1, len(members), count)
+                    events_clustered[band] += 1
+                    if getattr(case.routing, "gate", None) == "no_signal":
+                        no_signal += 1
             ingested = nc.merge_bands(ingested, case_events)
             await demo_stack.noise_counters.record({
                 "ingested": ingested,
                 "clustered": clustered,
                 "suppressed": 0,
                 "ignored": 0,
+                "events_ingested": events_ingested,
+                "events_clustered": events_clustered,
+                "routing": {"no_signal": no_signal},
             })
         except Exception as exc:  # noqa: BLE001 — metrics never block demo enable
             logger.warning("demo coherent funnel seed failed: %s", exc)
@@ -4624,6 +4815,17 @@ class AppState:
         if not demo and is_demo_row:
             raise AssertionError("write-guard: a real store write must NOT carry a demo row")
 
+    async def _flush_event_attach_buffer(self) -> None:
+        """Save the event activity references the real pipeline's attach buffer still holds (Round 19
+        EVR, C05), at shutdown. Never raises: shutdown goes on."""
+        try:
+            pipeline = getattr(self, "_real_pipeline", None)
+            buffer = getattr(pipeline, "event_attach_buffer", None)
+            if buffer is not None:
+                await buffer.flush_all(self._real_cases, pipeline)
+        except Exception:  # noqa: BLE001
+            pass
+
     async def shutdown(self) -> None:
         try:
             # A turn still running at shutdown is abandoned like a reset-cancelled
@@ -4665,8 +4867,21 @@ class AppState:
         except Exception:  # noqa: BLE001
             pass
         self._receivers_enabled = False
+        # Round 19 (SRC SPEC 4.6): the key check refresher stops with the server, before
+        # its loop closes, so no pending check outlives the loop it runs on.
+        try:
+            from .engine import source_posture
+
+            await source_posture.stop(self)
+        except Exception:  # noqa: BLE001
+            pass
         await self._stop_receivers()
+        # Round 19 (EVR, C05): save the event activity references still buffered.
+        await self._flush_event_attach_buffer()
         await self.cancel_mutation_tasks()
+        # An investigation cancelled just now put back the references its build held (its case lock
+        # release returns them to the buffer), after the flush above: save those too.
+        await self._flush_event_attach_buffer()
         await self.gateway.aclose()
         await self.cache.aclose()
         owned = getattr(self, "_owned_log_client", None)

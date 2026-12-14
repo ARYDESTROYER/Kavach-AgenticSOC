@@ -53,6 +53,20 @@ it; Safari and Firefox do not pass that setting on, so choose **On** to apply it
 The choice is saved to the user's account. The console also honours the device's
 reduced-motion and increased-contrast settings.
 
+**Table density** and **Time zone**, also under **Settings → Account → Appearance**,
+are personal too. **Table density** is Default or Compact: Compact fits more rows on a
+screen in the record tables, such as Cases, Sources, Users, Sessions and Runbooks, the
+Logs table and the Audit log. The Case Manager queue follows it too, until you turn
+**Compact rows** on or off in the queue's own view menu; that browser then keeps the
+queue's own choice. **Time zone** is Local (the device's zone, which
+the setting names with its offset, for example "Europe/London, UTC+0") or UTC. Record
+times follow it, with the zone printed beside them ("12 Dec 2026, 21:26 UTC"): when a
+case changed and its timeline, the decision and the facts beside a case, screenshots,
+sessions, approvals, memory, sources, dashboards, and the time range picker's custom
+range and calendar ranges. Some charts and older panels still show this device's time
+without a zone; they move to the chosen zone as their pages are updated. Both choices are
+saved to the user's account; a user who never chooses gets Default and Local.
+
 A few other presentation choices follow the user across devices: the Workspace Chat
 width (Comfortable, Wide, or Full width) and whether the Overview's **Deeper
 analytics** section is open.

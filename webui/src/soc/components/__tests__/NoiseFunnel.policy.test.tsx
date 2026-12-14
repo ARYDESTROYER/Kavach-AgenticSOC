@@ -30,7 +30,7 @@ function fixture(policyClosed: number): NoiseReduction {
     generated_at: '2026-08-16T00:00:00Z',
     bands: ['critical', 'high', 'medium', 'low', 'info'],
     stages: [
-      { ...stage('ingested', 'Alerts ingested', 1000), source: 'counters' },
+      { ...stage('ingested', 'Records ingested', 1000), source: 'counters' },
       { ...stage('clustered', 'After clustering', 200), source: 'counters' },
       { ...stage('cases', 'Cases opened', 40), deterministic: false },
       stage('auto_cleared', 'Auto-cleared by AI', 25),

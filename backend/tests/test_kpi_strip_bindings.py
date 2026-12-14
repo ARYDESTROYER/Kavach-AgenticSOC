@@ -497,6 +497,51 @@ async def test_every_binding_reads_real_fields_with_true_values_on_a_fixture(
     assert denominator == sum(1 for c in in_board if c.verdict is not None and not is_policy_closed(c)) == 5
 
 
+async def test_open_now_and_unassigned_leave_open_event_activity_out(
+    fixture_state: Any, bindings: list[dict[str, Any]],
+) -> None:
+    """Round 19 integration review: open Event activity (always unassigned) is not in Open now, as
+    the Case Manager's Active scope reads it, so the Unassigned cell leaves it out too and stays a
+    part of Open now. Adding one leaves both cells as they were on the fixture."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await fixture_state.cases.save(_case(
+        "evt", hours_ago=2, verdict=None, status=CaseStatus.OPEN, severity_band="low",
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, rule_ids=["endpoint"],
+    ))
+    unassigned = next(b for b in bindings if b["cell"] == "unassigned")
+    assert unassigned["source"]["query"]["activity"] == "exclude"
+    values = await _check_every_binding(fixture_state, bindings)
+    assert values["operations.open_now"] == 4
+    assert values["operations.unassigned"] == 3 <= values["operations.open_now"]
+    # The SOC operations board's "Open cases by status" chart (widget-requests.ts
+    # caseBreakdownRequest, population open) sends activity=exclude: it counts Open now.
+    async with AsyncClient(transport=ASGITransport(app=_api(fixture_state)), base_url="http://test") as client:
+        chart = await _fetch(client, "/api/metrics/breakdown", {
+            "by": "status", "status_group": "open", "activity": "exclude", "window": "all", "top": 10})
+        with_activity = await _fetch(client, "/api/metrics/breakdown", {
+            "by": "status", "status_group": "open", "window": "all", "top": 10})
+    assert chart["total"] == values["operations.open_now"] == 4
+    assert with_activity["total"] == 5
+
+
+def test_counter_reasons_name_the_record_counters() -> None:
+    """Round 19 leftover L12: the durable counters count every record (alerts and events), so
+    the events-per-minute and noise reasons and Agent improvement's say "record counters", as
+    chat and the Console do."""
+    import inspect
+
+    from app.api import routes_metrics
+    from app.engine import agent_improvement
+
+    for name in ("_EPM_NOT_AVAILABLE", "_EPM_NO_START", "_EPM_TOO_RECENT", "_EPM_HOURLY_FAILED",
+                 "_EPM_PARTIAL_SPAN"):
+        text = getattr(routes_metrics, name)
+        assert "record counters" in text and "alert counters" not in text, name
+    for module in (routes_metrics, agent_improvement):
+        assert "alert counters" not in inspect.getsource(module), module.__name__
+
+
 async def test_mttd_and_mttr_carry_available_and_the_window_flags(fixture_state: Any) -> None:
     async with AsyncClient(transport=ASGITransport(app=_api(fixture_state)), base_url="http://test") as client:
         posture = await _fetch(client, "/api/metrics/posture", {"window_hours": BOARD_HOURS})
@@ -613,7 +658,7 @@ async def test_events_per_min_is_null_while_the_counters_are_unavailable(app_sta
     assert body["counters"]["available"] is False and body["events_per_min"] is None
     assert body["events_per_min_since"] is None
     assert body["events_per_min_reason"] == (
-        "The alert counters are not available yet, so the rate is not measured."
+        "The record counters are not available yet, so the rate is not measured."
     )
 
 
@@ -639,10 +684,10 @@ async def test_events_per_min_leaves_out_the_hour_the_counters_began_in(app_stat
     assert lo - 0.01 <= body["events_per_min"] <= hi + 0.01
     assert body["events_per_min"] < 1200 / 60.0                     # the old reading
     # The span measured is said, so the cell never reads as covering the whole window
-    # beside "Alerts ingested" (which does).
+    # beside "Records ingested" (which does).
     assert parse_es_timestamp(body["events_per_min_since"]).timestamp() == measured_from
     assert body["events_per_min_reason"] == (
-        "The alert counters started inside this window, so the rate covers only the time "
+        "The record counters started inside this window, so the rate covers only the time "
         "since the end of the hour they started in."
     )
 
@@ -698,7 +743,7 @@ async def test_events_per_min_is_not_stated_over_a_few_seconds(app_state) -> Non
     assert resolve(body, "stages[key=ingested].total") == 164
     assert body["events_per_min"] is None and body["events_per_min_since"] is None
     assert body["events_per_min_reason"] == (
-        "The alert counters started recently: the hour they started in is left out, and "
+        "The record counters started recently: the hour they started in is left out, and "
         "fewer than five minutes have been measured since."
     )
     assert _EVENTS_PER_MIN_MIN_SPAN_MINUTES == 5.0
@@ -729,7 +774,7 @@ async def test_events_per_min_degrades_when_the_hourly_read_fails(app_state, mon
     body = await _noise(app_state, 24)
     assert body["counters"]["available"] is True and body["events_per_min"] is None
     assert body["events_per_min_reason"] == (
-        "The hourly alert counters could not be read, so the rate is not measured."
+        "The hourly record counters could not be read, so the rate is not measured."
     )
     assert "kv down" not in json.dumps(body)
 

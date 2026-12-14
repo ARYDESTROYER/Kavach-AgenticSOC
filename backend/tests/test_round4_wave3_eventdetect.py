@@ -672,18 +672,22 @@ def test_forwarding_to_dict_is_pure_data() -> None:
     d = explain_forwarding(_cluster(), prefs).to_dict()
     # Round 16 ([comp] R3): the routing total, the floor and whether the floor decided;
     # FXD2: the weighted terms and the weight sum the total was worked from.
+    # Round 19 (EVR, 4.5): the routing keys join the explanation.
     assert set(d) == {"gate", "forwarded", "dropped", "sentence", "source_id",
                       "is_alert", "notes", "routing_total", "risk_floor",
-                      "routing_gate_applied", "routing_terms", "routing_weight_total"}
+                      "routing_gate_applied", "routing_terms", "routing_weight_total",
+                      "routing_mode", "role_declared", "forwarded_by", "signals",
+                      "origin_role", "events_share"}
     # No verdict / status / disposition leaks into the advisory explanation (#3).
     assert "verdict" not in d and "status" not in d and "disposition" not in d
 
 
 def test_forwarding_gate_order_mirrors_ingest_handle_clusters() -> None:
     # The exposed GATES vocabulary is exactly the documented ordered chain.
+    # Round 19 (EVR, 4.5): the nine-gate chain with no_signal and events_share.
     assert GATES == (
         "ignored", "suppressed", "background_scan", "severity_floor",
-        "auto_correlate", "risk_floor", "forwarded",
+        "auto_correlate", "no_signal", "risk_floor", "events_share", "forwarded",
     )
 
 

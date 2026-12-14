@@ -73,8 +73,8 @@ vi.mock('@/lib/api', () => {
 
 // The real editor is a large manifest-driven form with its own tests; here it is a stub
 // so the test pins only how the wizard loads and hosts it.
-vi.mock('@/soc/components/SourceEditor', () => ({
-  SourceEditor: (props: { existing?: { id: string } }) => (
+vi.mock('@/soc/sources/add/WizardSourceFlow', () => ({
+  WizardSourceFlow: (props: { existing?: { id: string } }) => (
     <div data-testid="source-editor-stub">{props.existing ? `editing ${props.existing.id}` : 'new source form'}</div>
   ),
 }));
@@ -465,8 +465,8 @@ describe('Wizard confirmations hand focus back (SPEC §3.3)', () => {
 describe('Wizard source editor chunk that cannot load', () => {
   it('shows a reload notice instead of throwing', async () => {
     vi.resetModules();
-    vi.doMock('@/soc/components/SourceEditor', () => {
-      throw new Error('Failed to fetch dynamically imported module: /assets/SourceEditor-x.js');
+    vi.doMock('@/soc/sources/add/WizardSourceFlow', () => {
+      throw new Error('Failed to fetch dynamically imported module: /assets/WizardSourceFlow-x.js');
     });
     listConnectorsMock.mockReset().mockResolvedValue({ connectors: [CONNECTOR] });
     listSourcesMock.mockReset().mockResolvedValue({ sources: [] });
@@ -495,6 +495,6 @@ describe('Wizard source editor chunk that cannot load', () => {
     expect(notice).toHaveTextContent('The source editor could not load. Reload the page to try again.');
     expect(within(notice).getByRole('button', { name: 'Reload' })).toBeEnabled();
     await waitFor(() => expect(screen.getByRole('region', { name: 'Source editor' })).toBeInTheDocument());
-    vi.doUnmock('@/soc/components/SourceEditor');
+    vi.doUnmock('@/soc/sources/add/WizardSourceFlow');
   });
 });

@@ -29,7 +29,7 @@ import type { RolesResponse, User } from '@/lib/types';
 import { rolesApi, BUILTIN_ROLES, roleLabel, type CustomRole, type GrantMap } from './Roles.api';
 import { RolePermissionSummary } from '@/soc/components/RolePermissionSummary';
 import { RoleMatrixEditor, type RoleDraft } from '@/soc/components/RoleMatrixEditor';
-import { humanizeAge } from '@/lib/format';
+import { TimeText } from '@/soc/components/TimeText';
 import { Button } from '@/ui/button';
 import { Badge } from '@/ui/badge';
 import { Input } from '@/ui/input';
@@ -319,14 +319,14 @@ export function UsersInner({ embedded = false }: UsersInnerProps) {
       header: 'Last sign-in',
       cell: (u) => (
         <span className="text-sm text-muted-foreground">
-          {u.last_login_at ? humanizeAge(u.last_login_at) : 'Never'}
+          {u.last_login_at ? <TimeText kind="relative" value={u.last_login_at} /> : 'Never'}
         </span>
       ),
     },
     {
       id: 'created_at',
       header: 'Created',
-      cell: (u) => <span className="text-sm text-muted-foreground">{humanizeAge(u.created_at)}</span>,
+      cell: (u) => <TimeText kind="relative" value={u.created_at} className="text-sm text-muted-foreground" />,
     },
     {
       id: 'actions',
@@ -350,7 +350,8 @@ export function UsersInner({ embedded = false }: UsersInnerProps) {
               Add user
             </Button>
           </Can>
-          <RefreshButton refreshing={loading} onClick={() => void load()} />
+          {/* One primary beside an icon refresh (Round 19 UIX 5.12, sweep 14). */}
+          <RefreshButton display="icon" label="Refresh users" refreshing={loading} onClick={() => void load()} />
         </div>
       }
     >

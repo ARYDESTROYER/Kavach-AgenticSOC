@@ -55,7 +55,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 import { Badge } from '@/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { useRowPad } from '@/soc/hooks/useRowPad';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { ChartCard, ChartEmpty } from '@/soc/components/ChartCard';
@@ -81,7 +84,7 @@ import {
   type PostureResponse,
   type SlaBreachRow,
 } from './Metrics.posture.api';
-import { deltaView, ratioPct } from './posture.format';
+import { EVENT_ACTIVITY_CLOCK_HELP, deltaView, ratioPct } from './posture.format';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainChange } from '@/lib/explain/builders';
 import { plain } from '@/lib/explain/rounding';
@@ -96,6 +99,7 @@ import {
   slaAttainmentInitial,
 } from '@/soc/components/metrics-explain/builders';
 import { MetricExplain } from '@/soc/components/metrics-explain/MetricExplain';
+import { EventRoutingPanelLazy } from '@/soc/components/EventRoutingPanel.lazy';
 import { TimingExplain } from '@/soc/components/metrics-explain/TimingExplain';
 import {
   AnalyticsWindowPicker,
@@ -135,6 +139,19 @@ const TERMINAL_STATUSES = new Set(['closed', 'resolved']);
 
 /** The panel grid of a tab: one gutter between modules, rows stretch to one height. */
 const MODULE_GRID = cn('grid grid-cols-1 items-stretch md:grid-cols-2 xl:grid-cols-3', PANEL_GAP);
+
+/** The Operational strip's tiles, in order (label, test id): drawn loading on a first load. */
+const OPERATIONAL_TILES: ReadonlyArray<readonly [string, string]> = [
+  ['Total cases', 'total'],
+  ['Needs human', 'needs_human'],
+  ['Resolved or closed', 'closed'],
+  ['MTTR', 'mttr'],
+  ['Agreement rate', 'agreement'],
+  ['Average risk', 'risk'],
+];
+
+/** The Operational module grid's first row, framed while it loads. */
+const OPERATIONAL_FRAMES = ['Verdict mix', 'Disposition mix', 'Persona usage'] as const;
 
 /**
  * One tab's panel, one gutter under the tab list. It carries no display utility: Radix
@@ -269,6 +286,22 @@ export function statusSplit(data: Metrics): { terminal: number; active: number }
     else active += count;
   }
   return { terminal, active };
+}
+
+/**
+ * The active half of the split in words. Round 19 (the integration review CON-12): open Event
+ * activity is not active work, as the Case Manager's Active scope and the Standup read it, so
+ * the server's count of it now (`event_activity_open`) leaves the active figure and is named
+ * beside it. Without that count (an older server) the line reads as before.
+ */
+export function activeSplitText(data: Metrics, split: { active: number }, partial: boolean): string {
+  const reported = data.event_activity_open;
+  const activity =
+    typeof reported === 'number' && Number.isFinite(reported) && reported > 0 ? Math.min(reported, split.active) : 0;
+  const tail = `all time${partial ? ', partial count' : ''}`;
+  return activity
+    ? `${fmtNumber(split.active - activity)} active and ${fmtNumber(activity)} in Event activity, ${tail}`
+    : `${fmtNumber(split.active)} active, ${tail}`;
 }
 
 /** Friendly names of the knowledge corpus sources (the rest are humanised as they come). */
@@ -561,15 +594,48 @@ export function operationalMttr(data: Metrics): {
   if (block && typeof block === 'object') {
     return {
       value: block.available && typeof block.p50 === 'number' ? fmtDuration(block.p50) : DASH,
-      help: 'Median (p50) time from case creation, or detection when recorded, to the first time the case was resolved or closed, over the cases that are resolved or closed now.',
+      help: `Median (p50) time from case creation, or detection when recorded, to the first time the case was resolved or closed, over the cases that are resolved or closed now. ${MTTR_EVENT_ACTIVITY_HELP}`,
       block,
       byDecider: extra.mttr_by_decider,
     };
   }
   return {
     value: data.resolved_count > 0 ? fmtDuration(data.mttr_minutes) : DASH,
-    help: 'Mean time from case creation to the first time the case was resolved or closed.',
+    help: `Mean time from case creation to the first time the case was resolved or closed. ${MTTR_EVENT_ACTIVITY_HELP}`,
   };
+}
+
+/**
+ * How the response clocks treat Event activity (Round 19, the integration review BE-SEAM-8): a
+ * case that left it is timed from when it left, as its SLA is, and a close made while a case
+ * was Event activity is not timed.
+ */
+export const MTTR_EVENT_ACTIVITY_HELP = EVENT_ACTIVITY_CLOCK_HELP;
+
+/** The Performance tab's timing strip help (each ends with where the clock starts, Round 19). */
+export const PERFORMANCE_TIMING_HELP = {
+  mtta: `Median time from case creation to the first analyst acknowledgement. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+  mttr: `Median time from case creation to the first resolved or closed state. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+  dwell: `Median time from case creation to the first response by a person. Automatic closes are not counted. It is time to first response, not time to detect. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+} as const;
+
+/**
+ * The MTTR tile's context (Round 19, the integration review): how many closes the figure timed.
+ * `resolved_count` leaves closes made while a case was Event activity out, so over the whole
+ * store it can be below the Resolved or closed tile beside it; it then says how many of those
+ * were timed. Over the newest cases only (a truncated read) the two populations differ, so it
+ * reads as before.
+ */
+export function mttrContext(
+  data: Pick<Metrics, 'resolved_count'>,
+  split: { terminal: number } | null,
+  population: string,
+): string {
+  const timed = data.resolved_count;
+  if (population === 'all time' && split && split.terminal > timed) {
+    return `${fmtNumber(timed)} of ${fmtNumber(split.terminal)} resolved or closed timed, all time`;
+  }
+  return `${fmtNumber(timed)} resolved or closed, ${population}`;
 }
 
 /**
@@ -682,7 +748,25 @@ function OperationalTab({
   const runbookTitles = useRunbookTitles(data?.runbook_usage);
 
   if (loading) {
-    return <LoadingState label="Loading operational metrics" layout="page" shape="page" />;
+    // The first load (Round 19 UIX 5.5): no page ring. The strip is already there with a
+    // loading numeral in each tile, and the module grid's frames carry their own delayed
+    // loaders, so nothing moves when the figures land.
+    return (
+      <>
+        <KpiStrip label="Operational summary" data-testid="analytics-kpi-strip">
+          {OPERATIONAL_TILES.map(([label, testId]) => (
+            <KpiTile key={testId} label={label} value={<LoadingNumeral />} sub="Loading" testId={testId} />
+          ))}
+        </KpiStrip>
+        <div className={MODULE_GRID} data-testid="analytics-loading-frames">
+          {OPERATIONAL_FRAMES.map((title) => (
+            <Panel key={title}>
+              <DelayedLoadingState label={`Loading ${title.toLowerCase()}`} layout="panel" />
+            </Panel>
+          ))}
+        </div>
+      </>
+    );
   }
   // A load failure already renders the error above; an empty state would contradict it.
   if (failed || !data) return null;
@@ -743,7 +827,7 @@ function OperationalTab({
           value={split ? fmtNumber(split.terminal) : DASH}
           context={
             split
-              ? `${fmtNumber(split.active)} active, all time${statusPartial ? ', partial count' : ''}`
+              ? activeSplitText(data, split, statusPartial)
               : 'status split not reported'
           }
           testId="closed"
@@ -751,7 +835,7 @@ function OperationalTab({
         <KpiTile
           label="MTTR"
           value={mttr.value}
-          context={`${fmtNumber(data.resolved_count)} resolved or closed, ${population}`}
+          context={mttrContext(data, split, population)}
           help={mttr.help}
           testId="mttr"
           explain={
@@ -854,7 +938,7 @@ function OperationalTab({
               <>
                 {/* The one module the range sets on this tab (UI/UX item 7). */}
                 <AnalyticsWindowPicker hours={pickedHours} onChange={onHoursChange} />
-                <RouteTextLink page="cost" onNavigate={onNavigate} className="text-sm">
+                <RouteTextLink page="cost" onNavigate={onNavigate} variant="panel">
                   Open Cost
                 </RouteTextLink>
               </>
@@ -895,6 +979,7 @@ function OperationalTab({
         </ChartCard>
       </div>
 
+      <EventRoutingPanelLazy hours={hours} />
       {knowledge}
     </>
   );
@@ -1361,8 +1446,10 @@ function PerformanceTab({
   loading: boolean;
   hours: number;
 }) {
+  // The viewer's table density on the lifecycle table's body cells (Round 19 UIX 5.5).
+  const rowPad = useRowPad();
   if (loading) {
-    return <LoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
+    return <DelayedLoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
   }
   if (!posture) {
     return (
@@ -1386,20 +1473,20 @@ function PerformanceTab({
       label: 'MTTA (p50)',
       block: lifecycle.mtta_minutes,
       cmp: 'mtta_p50',
-      help: 'Median time from case creation to the first analyst acknowledgement.',
+      help: PERFORMANCE_TIMING_HELP.mtta,
     },
     {
       key: 'mttr',
       label: 'MTTR (p50)',
       block: lifecycle.mttr_minutes,
       cmp: 'mttr_p50',
-      help: 'Median time from case creation to the first resolved or closed state.',
+      help: PERFORMANCE_TIMING_HELP.mttr,
     },
     {
       key: 'dwell',
       label: 'Dwell (p50)',
       block: lifecycle.dwell_minutes,
-      help: 'Median time from case creation to the first response by a person. Automatic closes are not counted. It is time to first response, not time to detect.',
+      help: PERFORMANCE_TIMING_HELP.dwell,
     },
   ];
 
@@ -1464,17 +1551,17 @@ function PerformanceTab({
                 ] as Array<[string, StatBlockShape]>
               ).map(([label, block]) => (
                 <TableRow key={label}>
-                  <TableCell density="compact" className="pl-4 font-medium text-foreground xl:pl-5 3xl:pl-6">
+                  <TableCell density="compact" className={cn('pl-4 font-medium text-foreground xl:pl-5 3xl:pl-6', rowPad)}>
                     {label}
                     {!block.available && block.reason ? (
                       <span className="block text-xs font-normal text-muted-foreground">{block.reason}</span>
                     ) : null}
                   </TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.p50) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.p90) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.mean) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.max) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="pr-4 text-right xl:pr-5 3xl:pr-6">{fmtNumber(block.count)}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.p50) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.p90) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.mean) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.max) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('pr-4 text-right xl:pr-5 3xl:pr-6', rowPad)}>{fmtNumber(block.count)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -1840,7 +1927,7 @@ function PostureTab({
   onNavigate?: Navigate;
 }) {
   if (loading) {
-    return <LoadingState label="Loading posture" layout="panel" shape="panel" />;
+    return <DelayedLoadingState label="Loading posture" layout="panel" shape="panel" />;
   }
   const caption = windowCaption(hours);
   const aging = posture?.aging;

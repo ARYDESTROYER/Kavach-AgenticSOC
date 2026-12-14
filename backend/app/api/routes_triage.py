@@ -50,7 +50,8 @@ from ..engine.case_manager import decide
 from ..engine.case_rationale import LEGACY_SELECTOR_ACTOR, is_selection_row
 from ..engine.priority import advisory_bands, band_of_case, derive_triage
 from ..engine.runbook_model import builtin_runbook, resolve_legacy_runbook_id
-from ..engine.sla_reading import case_sla_reading
+from ..engine.case_members import case_member_count
+from ..engine.sla_reading import case_sla_reading, sla_not_tracked
 from ..models import (
     TRACE_DETAIL_TEXT_CHARS,
     TRACE_DETAIL_TOOL_INPUT_BYTES,
@@ -198,14 +199,24 @@ async def case_triage(
     created_at, relationship}``. ``relationship`` is a list of our own tokens
     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
-    and when the store cannot answer."""
+    and when the store cannot answer.
+
+    Round 19 (the integration review BE-SEAM-1, DEMO-2) adds ``rule_kind``: ``module`` when
+    the case's rule values were read from the default rule field (``event.module``) of an
+    Elasticsearch-family source, so they name the module that logged the events (the Logs
+    explorer's ``rule_kind: module``), else ``rule``. It is decided from the source's
+    configuration only (``routes_event_activity._rule_is_module``, the check the Event
+    activity allowlist refuses on): no log read, never stored; ``null`` on the not-found
+    shell. The Console labels such values Module and does not offer the allowlist action."""
+    from .routes_event_activity import _rule_is_module
+
     prefs = state.execution_prefs
     case = await state.cases.get(case_id)
     if case is None:
         return {
             "case_id": case_id, "found": False, "chips": _empty_chips(),
             "auto_close_policy": None, "sla": None, "mitre": [], "mitre_total": 0,
-            "related": [],
+            "related": [], "rule_kind": None,
         }
     chips = derive_triage(case, prefs)
     techniques = _mitre_techniques(case, prefs)
@@ -218,7 +229,12 @@ async def case_triage(
         "mitre": techniques[:TRIAGE_MITRE_MAX],
         "mitre_total": len(techniques),
         "related": await _related_cases(state.cases, case),
+        "rule_kind": "module" if _rule_is_module(state, case) else "rule",
     }
+    # Round 19 (EVR, C11): an additive key when the case has no SLA by design.
+    not_tracked = sla_not_tracked(case)
+    if not_tracked is not None:
+        out["sla_not_tracked"] = not_tracked
     # The matched range is configuration, shown only to a person who may read the
     # settings (SPEC Appendix C, C5); everyone else, and a call without a request,
     # gets no ``asset_cidr`` key at all.
@@ -1416,9 +1432,15 @@ def _runbook_steps(case: Any, selection_row: Any) -> list[StageStep]:
 def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[TimelineStage]:
     """Project a case + its audit rows into the six ordered narrative stages. Pure /
     read-time / mutates nothing (#3); untrusted source/log text is fenced in steps (#9)."""
-    n = len(case.member_event_keys or case.member_event_ids) or len(case.evidence)
+    # Round 19 (EVR, C15): every member attached, not only the retained references.
+    n = case_member_count(case) or len(case.evidence)
     plural = "s" if n != 1 else ""
     src = case.source_name or "the configured source"
+    # Round 19 (EVR): a case built from records of feeds declared as Events says events; one
+    # from both kinds says records. An alert-born or legacy case keeps "alerts".
+    origin = getattr(case, "origin_role", None)
+    noun = {"event": "event", "mixed": "record"}.get(origin, "alert")
+    received = {"event": "Events received", "mixed": "Records received"}.get(origin, "Alert received")
 
     # The severity chip on the "Alert received" stage. ``Case.severity_band`` /
     # ``severity_source`` are READ-TIME presentation fields no production write path
@@ -1436,9 +1458,9 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
         input_steps.append(StageStep(kind="note", label="evidence",
                                      body=str(case.evidence[0].summary), trusted=False))
     input_stage = TimelineStage(
-        id="input", kind="input", label="Alert received", status="done", deterministic=False,
+        id="input", kind="input", label=received, status="done", deterministic=False,
         ts=case.created_at or None,
-        headline=(f"{n} alert{plural} from {src}" if n else f"Alert from {src}"),
+        headline=(f"{n} {noun}{plural} from {src}" if n else f"{noun.capitalize()} from {src}"),
         state=StageState(severity_band=sev_band, severity_source=sev_source),
         steps=input_steps,
     )
@@ -1451,7 +1473,7 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
     correlate_stage = TimelineStage(
         id="correlate", kind="correlate", label="Correlate", status="done", deterministic=True,
         ts=case.created_at or None,
-        headline=(f"{n} alerts clustered into one case" if n > 1 else "Single-alert case (no cluster)"),
+        headline=(f"{n} {noun}s clustered into one case" if n > 1 else f"Single-{noun} case (no cluster)"),
         steps=corr_steps,
     )
 

@@ -25,6 +25,7 @@ from typing import Any, ClassVar, Literal, NamedTuple
 from pydantic import Field, PrivateAttr, field_validator
 
 from ...constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, CaseStatus, Verdict
+from ...engine.case_members import case_member_count
 from ...models import PHASE_LABELS, Citation, humanise_relative_window
 from ...utils import parse_es_timestamp
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
@@ -211,12 +212,50 @@ class SearchCasesInput(CaseFilters):
     limit: int = Field(default=20, ge=1, le=50)
 
 
+#: Round 19: the open filter (``status_group`` active) lists and counts the Case Manager
+#: Active scope, as chat's case counts and Open now do: open Event activity is left out of
+#: the rows and of every figure. A status filter still lists it with its status.
+SEARCH_ACTIVE_NOTE = (
+    "status_group active lists and counts the Case Manager Active scope, so open Event activity is "
+    "left out of the rows and of every figure. Open Event activity is an open case built from event "
+    "records that no routing signal has sent to an investigation and nobody has picked up; the Case "
+    "Manager lists it in its Event activity scope, and a status filter (status open, for example) "
+    "lists it with the other cases of that status"
+)
+#: Without the open filter, ``open`` is the matching cases with an open status.
+SEARCH_OPEN_SPLIT_NOTE = (
+    "open counts every matching case with an open status, open Event activity included; the open "
+    "filter (status_group active) leaves open Event activity out, as the Case Manager Active scope "
+    "does, so the two can differ"
+)
+
+
+def _lists_activity(store: Any) -> bool:
+    """Whether the case store's window listing takes ``activity`` (the bundled
+    Elasticsearch and SQL stores push it down; Round 19). A store that cannot is listed
+    from a case scan instead, where :func:`_case_matches` applies the same predicate."""
+    try:
+        params = inspect.signature(store.list_window).parameters
+        if "activity" in params:
+            return True
+        forwards = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+        return forwards and "activity" in inspect.signature(store.list).parameters
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def _case_matches(case: Any, args: SearchCasesInput, prefs: Any, window: Any) -> bool:
     status = enum_value(case.status)
     if args.status and status != args.status:
         return False
     if args.status_group == "active" and status not in OPEN_CASE_STATUSES:
         return False
+    if args.status_group == "active":
+        # Round 19: the open filter is the Case Manager Active scope (open Event activity out).
+        from ...engine.events_routing import is_event_activity
+
+        if is_event_activity(case):
+            return False
     if args.status_group == "terminal" and status not in TERMINAL_CASE_STATUSES:
         return False
     if args.verdict and enum_value(case.verdict) != args.verdict:
@@ -413,16 +452,19 @@ class SearchCasesTool(ChatTool):
         undated = int(finite(getattr(counts, "missing_created", 0)) or 0) if counts is not None else 0
         drop_undated = undated > 0 and not bool(getattr(counts, "missing_in_total", True))
         extra = min(undated, _UNDATED_EXTRA_ROWS) if drop_undated else 0
-        listing = await self._list_rows(ctx, args, window, extra=extra)
+        # Filters the store listing cannot apply are applied to a case page in memory:
+        # the open filter too when the store cannot leave open Event activity out.
+        in_memory = args.memory_filters() or (args.status_group == "active" and not _lists_activity(ctx.cases))
+        listing = await self._list_rows(ctx, args, window, extra=extra, in_memory=in_memory)
         if isinstance(listing, ToolOutcome):
             return listing
-        if args.memory_filters() and not _page_agrees(listing, counts):
+        if in_memory and not _page_agrees(listing, counts):
             # The shared case page (kept a few seconds so the lookups of one answer
             # share one read) predates the count just taken: a case changed in between,
             # e.g. it was assigned a moment ago. Read the page again now, so the rows
             # describe the same cases as the count (Round 13 close: "3 open cases are
             # assigned to you" with none listed).
-            listing = await self._list_rows(ctx, args, window, extra=extra, fresh=True)
+            listing = await self._list_rows(ctx, args, window, extra=extra, fresh=True, in_memory=in_memory)
             if isinstance(listing, ToolOutcome):
                 return listing
             if not _page_agrees(listing, counts) and listing.exact and listing.matched is not None:
@@ -436,7 +478,7 @@ class SearchCasesTool(ChatTool):
             listed_count = max(0, listed_count - (len(page) - len(kept)))
             page = kept[: args.limit]
         unlisted = 0
-        if (args.memory_filters() and not listed_exact and counts is not None
+        if (in_memory and not listed_exact and counts is not None
                 and int(getattr(counts, "total", 0) or 0) > listed_count):
             # The newest-cases page holds only some of the matches: list from every
             # case instead (a streaming scan that keeps the top ``limit`` rows), so
@@ -516,12 +558,16 @@ class SearchCasesTool(ChatTool):
 
     async def _list_rows(
         self, ctx: ChatToolContext, args: SearchCasesInput, window: Any, *, extra: int = 0, fresh: bool = False,
+        in_memory: bool | None = None,
     ) -> _Listing | ToolOutcome:
         """The DISPLAY rows (newest first, at most ``limit``, plus ``extra`` from the
         store when undated rows will be left out) and the listing's own count. The
         count is only a fallback: the exact total comes from the aggregator. ``fresh``
-        reads the case page now instead of the shared few-seconds-old copy."""
-        if args.memory_filters():
+        reads the case page now instead of the shared few-seconds-old copy; ``in_memory``
+        filters a case page (default: when a filter the store listing lacks is set)."""
+        if in_memory is None:
+            in_memory = args.memory_filters()
+        if in_memory:
             cases, store_total, ok = await load_case_page(ctx, fresh=fresh)
             if not ok:
                 return ToolOutcome.failure("The case store did not answer")
@@ -530,13 +576,16 @@ class SearchCasesTool(ChatTool):
                 args.sort_field, args.sort_order,
             )
             return _Listing(matched[: args.limit], len(matched), store_total <= len(cases), len(cases), matched)
+        # Round 19: the open filter leaves open Event activity out, as the Case Manager's
+        # Active scope (the Cases API's ``activity=exclude``) does.
+        activity: dict[str, Any] = {"activity": "exclude"} if args.status_group == "active" else {}
         try:
             page, count, exact = await ctx.cases.list_window(
                 created_from=window.created_from,
                 created_to=None if window.all_time and window.trailing else window.iso_to(),
                 status=args.status, status_group=args.status_group,
                 entity_value=args.entity, limit=args.limit + max(0, int(extra)),
-                sort_field=args.sort_field, sort_order=args.sort_order,
+                sort_field=args.sort_field, sort_order=args.sort_order, **activity,
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning("search_cases list failed: %s", exc)
@@ -549,9 +598,13 @@ class SearchCasesTool(ChatTool):
         cannot aggregate (the listing's own count then stands, labelled as such)."""
         from .stats import run_case_aggregate
 
+        filters = args.aggregate_filters()
+        if args.status_group == "active":
+            # Round 19: the Case Manager Active scope, as case_stats counts the open filter.
+            filters["event_activity"] = "exclude"
         try:
             return await run_case_aggregate(
-                ctx, window, filters=args.aggregate_filters(), group_by=("verdict", "status"),
+                ctx, window, filters=filters, group_by=("verdict", "status"),
                 metrics=("count", "mean_risk"),
             )
         except Exception as exc:  # noqa: BLE001 — degrade to the listing's count
@@ -631,6 +684,11 @@ class SearchCasesTool(ChatTool):
             observation["by_status"] = dict(by_status)
         if open_count is not None:
             observation["open"] = open_count
+        if args.status_group == "active":
+            observation["status_group_note"] = SEARCH_ACTIVE_NOTE
+        elif args.status_group is None and not args.status and open_count:
+            # Round 19: the open part of an open-and-closed list is by status.
+            observation["open_note"] = SEARCH_OPEN_SPLIT_NOTE
         if avg_risk is not None:
             observation["average_risk"] = round(avg_risk, 1)
         if count == 0:
@@ -875,7 +933,8 @@ class GetCaseTool(ChatTool):
                 "campaign_id": opt_text(case.campaign_id, 128),
                 "detection_source": opt_text(case.detection_source, 40),
                 "evidence_items": len(case.evidence or []),
-                "member_events": len(case.member_event_ids or []),
+                # Round 19 (EVR, C15): every member attached, not only the retained ones.
+                "member_events": case_member_count(case),
             })
         if "evidence" in include:
             observation["evidence"] = [
@@ -1166,7 +1225,7 @@ class GetCaseTool(ChatTool):
             kpi("risk", "Risk score", case.risk_score, "score", display="gauge"),
             kpi("confidence", "Confidence", (finite(case.confidence) or 0) * 100 if finite(case.confidence) is not None else None, "percent"),
             kpi("evidence", "Evidence items", len(case.evidence or [])),
-            kpi("events", "Member events", len(case.member_event_ids or [])),
+            kpi("events", "Member events", case_member_count(case)),
         ]
         if ctx.has("cost", "view"):
             items.append(kpi("token_cost", "AI cost", finite(case.token_cost), "usd"))

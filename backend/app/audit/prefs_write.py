@@ -30,7 +30,7 @@ from typing import Any, Callable, Mapping, Sequence
 from fastapi import HTTPException
 
 from ..constants import ActionType
-from ..models import AUDIT_TARGET_ID_MAX_CHARS, AuditChange, AuditTarget
+from ..models import AUDIT_MAX_CHANGES, AUDIT_TARGET_ID_MAX_CHARS, AuditChange, AuditTarget
 from .changes import changed_sections, changed_values, count_changes, diff_changes
 from .write import audited_write
 
@@ -159,7 +159,7 @@ def _attempt_input(tool_input: Any, attempt: int, total: int) -> Any:
 
 async def _attempt(state: Any, *, transform: Callable[[Any], Any], summary: Summary,
                    target: AuditTarget | None, secret_fields: Sequence[str],
-                   **row: Any) -> tuple[Any, Any]:
+                   extra_changes: Sequence[Any] = (), **row: Any) -> tuple[Any, Any]:
     """One audited save from a fresh read (see :func:`audited_prefs_write`)."""
     snapshot = state.prefs
     # The stored document is read BEFORE the edit runs, so the recorded "before" is
@@ -168,6 +168,8 @@ async def _attempt(state: Any, *, transform: Callable[[Any], Any], summary: Summ
     after = transform(snapshot)
     after_doc = _dump(after)
     changes = diff_changes(before_doc, after_doc, secret_fields=secret_fields)
+    if extra_changes:
+        changes = [*changes, *extra_changes][:AUDIT_MAX_CHANGES]
     swap = _Swap(transform, snapshot, after, changed_values(before_doc, after_doc))
     saved = await audited_write(
         state,
@@ -196,6 +198,7 @@ async def audited_prefs_write(
     target: AuditTarget | None = None,
     tool_input: Any = None,
     secret_fields: Sequence[str] = (),
+    extra_changes: Sequence[Any] = (),
     attempts: int = SETTINGS_WRITE_ATTEMPTS,
 ) -> tuple[Any, Any]:
     """Apply ``transform`` to the real stored settings, audit-first (module doc).
@@ -214,7 +217,7 @@ async def audited_prefs_write(
         try:
             return await _attempt(
                 state, transform=transform, summary=summary, target=target,
-                secret_fields=tuple(secret_fields),
+                secret_fields=tuple(secret_fields), extra_changes=tuple(extra_changes),
                 action=action, action_type=action_type, actor=actor, actor_type=actor_type,
                 surface=surface, context=context,
                 tool_input=_attempt_input(tool_input, attempt + 1, total_attempts),

@@ -84,6 +84,7 @@ import { shortcutLabel, type ShortcutKey } from '../shortcuts/shortcut-list';
 import { isPendingThreadRow, type ChatRetentionInfo } from '../useChatConversations';
 import { plainSnippet } from './plain-snippet';
 import { focusQuietly, quietFocusGuard } from '../quiet-focus';
+import { formatDay } from '@/lib/time';
 
 export type ConversationExportFormat = 'markdown' | 'html' | 'print';
 
@@ -136,7 +137,7 @@ export function groupConversations(conversations: readonly ChatConversationSumma
     else if (age < 7) fixed[2].conversations.push(conversation);
     else if (age < 30) fixed[3].conversations.push(conversation);
     else {
-      const label = date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      const label = `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
       const group = months.get(label) ?? { label, conversations: [] };
       group.conversations.push(conversation);
       months.set(label, group);
@@ -151,7 +152,7 @@ export function groupConversations(conversations: readonly ChatConversationSumma
   return out;
 }
 
-/** "now", "5m", "3h", "Tue", "Sep 12", "Sep 2025" — the row's quiet time stamp. */
+/** "now", "5m", "3h", "Tue", "12 Sep", "Sep 2025": the row's quiet time stamp. */
 export function shortAge(iso: string, now = new Date()): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return '';
@@ -161,10 +162,18 @@ export function shortAge(iso: string, now = new Date()): string {
   const date = new Date(ms);
   const days = localDay(now) - localDay(date);
   if (days === 0) return `${Math.floor(diff / 3_600_000)}h`;
-  if (days < 7) return date.toLocaleDateString(undefined, { weekday: 'short' });
-  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  if (days < 7) return WEEKDAYS[date.getDay()];
+  // The Console's day order through `@/lib/time` ("12 Sep"), on the rail's local days.
+  if (date.getFullYear() === now.getFullYear()) return formatDay(ms, { zone: 'local', year: 'auto', now: now.getTime() });
+  return `${MONTH_NAMES[date.getMonth()].slice(0, 3)} ${date.getFullYear()}`;
 }
+
+/** Fixed English names, never the browser locale (Round 19, as `@/lib/time` prints). */
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+] as const;
 
 /* -------------------------------------------------------------------------- */
 /* Shortcut hints.                                                             */

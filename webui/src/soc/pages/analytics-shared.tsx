@@ -25,10 +25,14 @@
  * SECURITY (#9): every label passed in is rendered as plain text.
  */
 import * as React from 'react';
+import { ArrowRight } from 'lucide-react';
 
 import type { NavOpts } from '@/lib/types';
 import { cn } from '@/lib/cn';
-import { DASH, fmtNumber, humanizeAge, humanizeToken } from '@/lib/format';
+import { DASH, fmtNumber, humanizeToken } from '@/lib/format';
+import { toMs } from '@/lib/time';
+import { PANEL_LINK_CLASS } from '@/design-system/panel-link';
+import { TimeText } from '@/soc/components/TimeText';
 import { onSignedOut } from '@/lib/session-events';
 import { Panel } from '@/design-system/panel';
 
@@ -142,6 +146,11 @@ export interface RouteTextLinkProps {
   className?: string;
   'aria-label'?: string;
   title?: string;
+  /**
+   * `panel` (Round 19 UIX 5.5): the panel title-row link grammar (`PANEL_LINK_CLASS`) with
+   * its decorative arrow, for a link in a panel's action slot. Default `inline`, a text link.
+   */
+  variant?: 'inline' | 'panel';
 }
 
 /**
@@ -156,6 +165,7 @@ export function RouteTextLink({
   className,
   'aria-label': ariaLabel,
   title,
+  variant = 'inline',
 }: RouteTextLinkProps) {
   const routerNavigate = useNavigateOptional();
   const navigate = onNavigate ?? routerNavigate;
@@ -172,13 +182,19 @@ export function RouteTextLink({
         event.preventDefault();
         navigate(page, opts);
       }}
+      data-panel-link={variant === 'panel' ? '' : undefined}
       className={cn(
-        'rounded-sm font-medium text-primary underline-offset-2 hover:underline',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-panel',
+        variant === 'panel'
+          ? PANEL_LINK_CLASS
+          : [
+              'rounded-sm font-medium text-primary underline-offset-2 hover:underline',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-panel',
+            ],
         className,
       )}
     >
       {children}
+      {variant === 'panel' ? <ArrowRight className="size-3.5 shrink-0" aria-hidden /> : null}
     </a>
   );
 }
@@ -343,22 +359,16 @@ function useTick(ms: number): void {
 
 /**
  * The header's freshness line: when the page's figures were last read ("Updated just
- * now", "Updated 4m ago"), with the exact local time in the tooltip. Nothing before the
- * first successful read.
+ * now", "Updated 4m ago"), the full instant in the viewer's zone for screen readers and in
+ * the shared tooltip on hover and focus (Round 19 UIX 5.0). Nothing before the first
+ * successful read.
  */
 export function UpdatedStamp({ at }: { at: string | null | undefined }) {
   useTick(30_000);
-  if (!at) return null;
-  const age = humanizeAge(at);
-  if (!age || age === DASH) return null;
-  let exact: string | undefined;
-  const parsed = Date.parse(at);
-  if (!Number.isNaN(parsed)) {
-    exact = new Date(parsed).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  }
+  if (!at || toMs(at) === null) return null;
   return (
-    <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground" title={exact} data-testid="analytics-updated">
-      Updated {age}
+    <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground" data-testid="analytics-updated">
+      Updated <TimeText kind="relative" value={at} detail />
     </span>
   );
 }

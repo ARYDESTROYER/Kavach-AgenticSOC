@@ -84,7 +84,7 @@ import { CaseUsageButton } from './records/CaseUsageButton';
 import { NotificationsSent } from './records/NotificationsSent';
 import type { FpPolicy } from './shared';
 import { caseClocks, caseDisplayId, entityTypeLabel, firstEventAt, severityVersusRiskNote } from './caseFacts';
-import { caseSlaReading } from './triageReads';
+import { caseSlaReading, type TriageRuleKind } from './triageReads';
 
 const FIELD_LABEL = 'text-xs font-medium text-muted-foreground';
 
@@ -264,6 +264,14 @@ export interface FactsRailProps {
    * sent only to a person who may read the settings), for the risk explanation.
    */
   assetRange?: AssetRangeReading | null;
+  /**
+   * Round 19 (the integration review DEMO-2): what the case's rule values name (the triage read's
+   * `rule_kind`). `module` labels them Module, as the Logs explorer does, and keeps the Event
+   * activity allowlist action away from them; null when the read does not say.
+   */
+  ruleKind?: TriageRuleKind | null;
+  /** The triage read has not answered yet, so `ruleKind` is not known (null is "not said"). */
+  ruleKindPending?: boolean;
   /** The auto-close entry for the case's verdict (`policyForVerdict`, B27). */
   policy?: FpPolicy;
   /**
@@ -317,6 +325,8 @@ export const FactsRail: React.FC<FactsRailProps> = ({
   slaPolicy,
   serverSla = null,
   assetRange = null,
+  ruleKind = null,
+  ruleKindPending = false,
   policy,
   canViewCost,
   onCaseChange,
@@ -501,7 +511,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
           </p>
         ) : null}
         {/* Why the case still waits for an investigation, when it does (WP14). */}
-        <AwaitingReason caseRecord={c} />
+        <AwaitingReason caseRecord={c} ruleIsModule={ruleKind === 'module'} ruleKindPending={ruleKindPending} />
       </RailSection>
 
       <RailSection {...section('signal')} testId="facts-signal">
@@ -580,7 +590,10 @@ export const FactsRail: React.FC<FactsRailProps> = ({
         </dl>
         {ruleIds.length ? (
           <div className="space-y-1">
-            <span className={cn('block', FIELD_LABEL)}>Detection rule{ruleIds.length === 1 ? '' : 's'}</span>
+            <span className={cn('block', FIELD_LABEL)}>
+              {ruleKind === 'module' ? 'Module' : 'Detection rule'}
+              {ruleIds.length === 1 ? '' : 's'}
+            </span>
             <div className="flex flex-wrap gap-1">
               {/* Round 14 (SPEC §4.6.5): each rule opens its picture, the rule sheet. The
                   rail's rules share one sheet, so a live case update that re-renders them
@@ -607,7 +620,8 @@ export const FactsRail: React.FC<FactsRailProps> = ({
             </div>
             {ruleIds[0] || c.source_name ? (
               <p className="text-xs text-muted-foreground">
-                Seen by <span className="text-foreground">{ruleIds[0] || 'a detection'}</span>
+                {ruleKind === 'module' && ruleIds[0] ? 'Logged by module ' : 'Seen by '}
+                <span className="text-foreground">{ruleIds[0] || 'a detection'}</span>
                 {c.source_name ? (
                   <>
                     {' '}

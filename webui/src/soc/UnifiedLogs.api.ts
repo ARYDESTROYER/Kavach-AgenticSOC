@@ -40,6 +40,12 @@ export interface UnifiedLogRow {
   rule: string | null;
   severity: number;
   message: string;
+  /** Round 18: the index a pull source's event came from (absent for a push source). */
+  index?: string;
+  /** Round 19: the role of the feed the event came from (absent on an older backend). */
+  role?: 'events' | 'alerts';
+  /** Round 19: the id of that feed (`''` for a source without feeds). */
+  feed_id?: string;
   _raw: Record<string, unknown>;
 }
 

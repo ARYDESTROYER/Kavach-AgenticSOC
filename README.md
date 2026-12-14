@@ -15,10 +15,10 @@ The model recommends a verdict. Deterministic code makes the close or escalate d
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-overview-dark.webp">
-  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp" width="960">
+  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp" width="960">
 </picture>
 
-<p align="center"><sub>The Cyber Defence Center, the landing dashboard, showing synthetic Demo Mode data. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.</sub></p>
+<p align="center"><sub>The Cyber Defence Center, the landing dashboard, showing synthetic Demo Mode data. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.</sub></p>
 
 ## Contents
 
@@ -167,8 +167,8 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.0 (the
-Case Manager and Runbooks views 0.2.1) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+All images are real captures of the Console. The product views show version 0.2.1 (the
+Workspace Chat, Settings and Help Center views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
@@ -183,8 +183,8 @@ dark theme by default. Select a thumbnail to open it full size.
       <sub><b>Workspace Chat.</b> A read-only answer with a severity breakdown, its cost and suggested follow-ups.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled: Splunk, QRadar, Wazuh, syslog and Entra ID over push, and Elasticsearch (ECS logs) read by pull with a read-only key, with source counts and alert totals above."></a><br>
-      <sub><b>Sources.</b> The demo's six synthetic sources: five arrive over push transports, and an Elasticsearch source is read with a read-only key.</sub>
+      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled, each with its last event, its last 24 hours and its last test, where Elasticsearch (ECS logs) reads 6 warnings, below the figures 6 of 6 sources enabled, 434 events in 24 hours, 41 cases opened and 0 needing attention."></a><br>
+      <sub><b>Sources.</b> The demo's six synthetic sources, each with its status, its last 24 hours and its last test.</sub>
     </td>
   </tr>
   <tr>
@@ -193,8 +193,8 @@ dark theme by default. Select a thumbnail to open it full size.
       <sub><b>Dashboards.</b> Four built-in boards and your own.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics, Needs attention counting one runbook in trial, and a library of thirteen runbooks: the twelve published built-ins, such as Brute force and password spray, and one in trial."></a><br>
-      <sub><b>Runbooks.</b> The governed library with run statistics.</sub>
+      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics, 14 published runbooks of which 12 are built-in, and Needs attention counting one in trial; the Trials panel with that trial at 31 of 100 paired cases; and a library of 15 runbooks with Completed and Median to complete columns, starting with Brute force and password spray."></a><br>
+      <sub><b>Runbooks.</b> The governed library with run statistics and the running trials.</sub>
     </td>
     <td width="33%" valign="top">
       <a href="docs/assets/screenshots/audit-log.webp"><img src="docs/assets/screenshots/audit-log.webp" width="280" alt="Audit log page with time range, scope tabs, search and filters above a table of audited events with time, outcome, event, actor, target and summary."></a><br>

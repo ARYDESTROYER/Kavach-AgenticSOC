@@ -17,8 +17,8 @@ import {
   ReleaseBadge,
   shouldShowDeploymentActivationFallback,
   supervisedTargetMatchesRunningStable,
-  UpstreamSourceNoticeButton,
 } from '@/soc/AppShell';
+import { UpstreamSourceNoticeSection } from '@/soc/components/ReleaseDetails';
 import type { DeployedReleaseManifest } from '@/lib/deployment-update';
 import type { ReleaseIdentity } from '@/lib/release';
 import type { UpstreamReleaseNotice } from '@/lib/upstream-release';
@@ -89,6 +89,10 @@ describe('ReleaseBadge', () => {
     expect(screen.getByTestId('release-badge')).toHaveTextContent('v0.1.2·Testing');
     fireEvent.click(screen.getByTestId('release-badge'));
     expect(await screen.findByText(/Build provenance is incomplete/i)).toBeVisible();
+    // Round 19 review: with the source notice and the System updates row the body is taller
+    // than a 768px laptop screen, so the popover is bounded to the measured space and scrolls.
+    const surface = screen.getByRole('dialog', { name: /release/i });
+    expect(surface).toHaveClass('max-h-[var(--radix-popover-content-available-height)]', 'overflow-y-auto');
   });
 });
 
@@ -220,13 +224,14 @@ const sourceNotice: UpstreamReleaseNotice = {
   },
 };
 
-describe('UpstreamSourceNoticeButton', () => {
-  it('explains that observed source is not a deployable update', async () => {
-    render(<UpstreamSourceNoticeButton notice={sourceNotice} />);
-    const trigger = screen.getByTestId('upstream-source-notice');
-    expect(trigger).toHaveAccessibleName(/new source version v0\.1\.2 available on Testing/i);
-    fireEvent.click(trigger);
-    expect(await screen.findByText(/has not been deployed here yet/i)).toBeVisible();
+// Round 19 (UIX SPEC 5.1): the notice is a section of the release badge's popover (it
+// was a top-bar chip with its own popover); the same sentences and link.
+describe('UpstreamSourceNoticeSection', () => {
+  it('explains that observed source is not a deployable update', () => {
+    render(<UpstreamSourceNoticeSection notice={sourceNotice} />);
+    const section = screen.getByTestId('upstream-source-notice-section');
+    expect(section).toHaveTextContent('v0.1.2 is available upstream');
+    expect(screen.getByText(/has not been deployed here yet/i)).toBeVisible();
     expect(screen.getByText(/Update button appears only after/i)).toBeVisible();
     expect(screen.getByRole('link', { name: /Review source commit/i })).toHaveAttribute(
       'href',
@@ -234,12 +239,9 @@ describe('UpstreamSourceNoticeButton', () => {
     );
   });
 
-  it('describes same-version divergence without claiming a newer commit', async () => {
-    render(<UpstreamSourceNoticeButton notice={{ ...sourceNotice, kind: 'revision' }} />);
-    const trigger = screen.getByTestId('upstream-source-notice');
-    expect(trigger).toHaveAccessibleName(/differs from this Console build/i);
-    fireEvent.click(trigger);
-    expect(await screen.findByText('Source revision differs')).toBeVisible();
+  it('describes same-version divergence without claiming a newer commit', () => {
+    render(<UpstreamSourceNoticeSection notice={{ ...sourceNotice, kind: 'revision' }} />);
+    expect(screen.getByText('Source revision differs')).toBeVisible();
     expect(screen.getByText(/currently points to a different commit/i)).toBeVisible();
     expect(screen.queryByText(/new source revision/i)).not.toBeInTheDocument();
   });

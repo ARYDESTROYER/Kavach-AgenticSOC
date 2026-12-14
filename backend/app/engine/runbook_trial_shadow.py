@@ -49,6 +49,7 @@ from typing import Any, Awaitable, Callable, Iterable, Mapping, Sequence
 
 from ..audit.audit_log import AuditLogger
 from ..constants import (
+    CASE_PIPELINE_USAGE_ROLES,
     RUNBOOK_TRIAL_ACTOR,
     RUNBOOK_TRIAL_LEDGER_SURFACE,
     ActionType,
@@ -129,6 +130,9 @@ class TrialSnapshot:
     live_case: Any
     #: Which stack produced it (the Demo stack runs its own trials).
     demo: bool = False
+    #: Round 19: the live investigation's run id (its audit rows carry it), for the
+    #: live arm's tool counts.
+    run_id: str | None = None
 
 
 def live_action(case: Any) -> str:
@@ -376,6 +380,9 @@ class ShadowObservation:
     consultation_path: str | None = None
     runbook_consulted: bool | None = None
     steps: int = 0
+    #: Round 19: every tool call by kind (``runbook_trial.tool_kind``), also beyond the
+    #: :data:`MAX_STEP_ROWS` durable rows.
+    tools: dict[str, int] = field(default_factory=dict)
 
 
 class ShadowAuditLogger(AuditLogger):
@@ -398,6 +405,9 @@ class ShadowAuditLogger(AuditLogger):
         action = str(fields.get("action") or "")
         actor = str(fields.get("actor") or "")
         tool_input = fields.get("tool_input")
+        if action_type == ActionType.TOOL_CALL.value:
+            kind = RT.tool_kind(fields.get("tool_name"))
+            self.observed.tools[kind] = int(self.observed.tools.get(kind, 0)) + 1
         if action_type == ActionType.ERROR.value:
             self.observed.error_rows += 1
             summary = str(fields.get("result_summary") or "")
@@ -920,9 +930,12 @@ class TrialShadowService:
         incumbent = snapshot.incumbent
         record = RunbookTrialRecord(
             record_id=RT.new_record_id(), trial_id=cand.trial.trial_id, case_id=snapshot.case_id,
-            case_number=snapshot.case_number, sampled_at=_iso(now), day=day,
-            rate=float(decision.rate), score=float(decision.score),
+            case_number=str(snapshot.case_number or "")[:RT.TRIAL_CASE_NUMBER_MAX_CHARS], sampled_at=_iso(now),
+            day=day, rate=float(decision.rate), score=float(decision.score),
             rule=_rule_of(live)[:256], tier=cand.tier,
+            severity=(str(snapshot.severity)[:RT.TRIAL_SEVERITY_MAX_CHARS] or None) if snapshot.severity else None,
+            source_id=str(getattr(live, "source_id", None) or "")[:RT.TRIAL_SOURCE_ID_MAX_CHARS] or None,
+            entity_kind=_entity_kind(live),
             incumbent=(RunbookTrialIncumbent(
                 runbook_id=str(incumbent.get("runbook_id") or ""), version=incumbent.get("version"),
                 status=str(incumbent.get("status") or ""),
@@ -1004,6 +1017,10 @@ class TrialShadowService:
         cost = float(summary.get("total_cost", 0.0) or 0.0)
         tokens = int(summary.get("total_tokens", 0) or 0)
         calls = int(summary.get("call_count", 0) or 0)
+        try:
+            usage_rows = list(await mirror.records(limit=1000))
+        except Exception:  # noqa: BLE001 - the spend breakdown degrades alone
+            usage_rows = []
         if self._reset_since(job.generation):
             return None
         obs = stack.audit.observed
@@ -1025,17 +1042,21 @@ class TrialShadowService:
             action=(offline_action(getattr(case, "verdict", None), getattr(case, "confidence", 0.0),
                                    getattr(case, "risk_score", 0.0), job.snapshot.prefs)
                     if case is not None and status == "ok" else None),
-            cost_usd=round(cost, 6), calls=calls, tokens=tokens, seconds=seconds,
-            runbook_consulted=obs.runbook_consulted, consultation_path=obs.consultation_path,
+            cost_usd=round(cost, 6), calls=RT.clamp_count(calls),
+            tokens=RT.clamp_count(tokens, RT.TRIAL_TOKENS_MAX), seconds=seconds,
+            runbook_consulted=obs.runbook_consulted,
+            consultation_path=(str(obs.consultation_path)[:RT.TRIAL_PATH_MAX_CHARS] if obs.consultation_path else None),
             retrieval_observation_status=(
                 str(getattr(case, "retrieval_observation_status", "") or "") or None if case is not None else None
             ),
+            tools=RT.clamp_tools(obs.tools) or {},
         )
         return await self._finish(store, job, shadow=shadow, excluded=excluded, calls=calls, tokens=tokens,
-                                  cost=cost)
+                                  cost=cost, usage_rows=usage_rows)
 
     async def _finish(self, store: Any, job: ShadowJob, *, shadow: RunbookTrialShadowArm | None,
-                      excluded: str | None, calls: int, tokens: int, cost: float) -> RunbookTrialRecord | None:
+                      excluded: str | None, calls: int, tokens: int, cost: float,
+                      usage_rows: Sequence[Mapping[str, Any]] = ()) -> RunbookTrialRecord | None:
         """Audit the separate investigation (#2), then make its result visible on the
         record, run the Lookup dry run and ask for a blind review when the arms
         disagree on a case the live path closed."""
@@ -1062,16 +1083,25 @@ class TrialShadowService:
         except Exception as exc:  # noqa: BLE001 - best effort, like every agent audit row
             logger.warning("runbook trial summary row not written: %s", exc)
         lookups = None
+        step_statuses: dict[str, str] = {}
         if (shadow is not None and excluded is None and shadow.status == "ok" and settings.lookup_dry_run
                 and live_action(snap.live_case) != "close"):
-            lookups = await self._lookup_dry_run(job)
+            lookups, step_statuses = await self._lookup_dry_run(job)
+        # Round 19: the live arm's calls, tokens and tool kinds, read once the ledger and
+        # the audit have settled (after the separate investigation).
+        live_calls, live_tokens = await self._live_usage(snap)
+        live_tools = await self._live_tools(snap)
         review_id = None
         if (shadow is not None and excluded is None and shadow.status == "ok" and settings.disagreement_review
                 and live_action(snap.live_case) == "close" and shadow.action and shadow.action != "close"):
             review_id = await self._request_review(job)
 
         def change(record: RunbookTrialRecord) -> RunbookTrialRecord:
-            update: dict[str, Any] = {}
+            update: dict[str, Any] = {
+                "live": record.live.model_copy(update={
+                    "calls": live_calls, "tokens": live_tokens, "tools": live_tools,
+                }),
+            }
             if shadow is not None:
                 update["shadow"] = shadow
             else:
@@ -1086,9 +1116,12 @@ class TrialShadowService:
             return record.model_copy(update=update)
 
         saved = await store.update_record(job.trial.trial_id, job.record_id, change, page_hint=job.page)
-        if excluded:
-            await store.update_current(job.trial.runbook_id, job.trial.trial_id,
-                                       lambda meta, r=excluded: _count_excluded(meta, r))
+        spend = _spend_update(cost=cost, usage_rows=usage_rows, step_statuses=step_statuses,
+                              definition=job.definition)
+        await store.update_current(
+            job.trial.runbook_id, job.trial.trial_id,
+            lambda meta, r=excluded: _count_spend(_count_excluded(meta, r) if r else meta, spend),
+        )
         await self._refresh_reading(store, job.trial, snap.prefs)
         if review_id:
             day = _day(_now(), snap.prefs)
@@ -1125,34 +1158,37 @@ class TrialShadowService:
             figures = stats.figures(current, records, labels, now=now, include_cost=False)
             reading = figures.reading.reading
             paired = int(figures.disagreements.paired)
+            await record_day_snapshot(store, current, figures, now=now, day=_day(now, prefs))
             if reading == current.last_reading and paired == current.last_paired:
                 return
 
             def change(meta: RunbookTrialMeta) -> RunbookTrialMeta:
-                return meta.model_copy(update={"last_reading": reading, "last_paired": paired})
+                return meta.model_copy(update={"last_reading": reading, "last_paired": paired,
+                                               "reading_at": _iso(now)})
 
             await store.update_current(trial.runbook_id, trial.trial_id, change)
         except Exception as exc:  # noqa: BLE001 - the view still computes the reading
             logger.info("runbook trial reading not refreshed: %s", exc)
 
-    async def _lookup_dry_run(self, job: ShadowJob) -> RunbookTrialLookupCounts | None:
+    async def _lookup_dry_run(self, job: ShadowJob) -> tuple[RunbookTrialLookupCounts | None, dict[str, str]]:
         """The trial version's ``on_attach`` lookups, run read-only on a sampled case the
         live path sent to a person, keeping counts by status only (never results, #7,
-        #9). No model call."""
+        #9), and (Round 19) each step id's status. No model call."""
         runner = self.env.lookup
         if runner is None:
-            return None
+            return None, {}
         # ``phases`` are plain phase ids; the steps sit in one ordered list.
         steps = [s for s in (getattr(job.definition, "steps", None) or [])
                  if getattr(s, "kind", "") == "lookup" and getattr(s, "lookup", None) is not None
                  and getattr(s.lookup, "run", "") == "on_attach"]
         if not steps:
-            return None
+            return None, {}
         counts = RunbookTrialLookupCounts()
+        statuses: dict[str, str] = {}
         events = list(getattr(job.snapshot.cluster, "member_events", None) or [])
         for step in steps:
             if not self._live(job.generation):
-                return None
+                return None, {}
             rows: int | None = None
             try:
                 result = await runner(job.snapshot.live_case, step.lookup, events)
@@ -1164,8 +1200,44 @@ class TrialShadowService:
             if status not in ("ok", "empty", "partial", "error", "not_applicable"):
                 status = "error"
             setattr(counts, status, getattr(counts, status) + 1)
+            statuses[str(getattr(step, "id", "") or "")] = status
             await self._lookup_row(job, step.lookup, status=status, rows=rows)
-        return counts
+        return counts, statuses
+
+    async def _live_usage(self, snap: TrialSnapshot) -> tuple[int | None, int | None]:
+        """The live run's model calls and tokens (SPEC 4.6.2, deviation D-b): the ledger
+        has no run id, so the case's rows on the live run's surface, of the pipeline
+        roles, inside the run's time window stand in, reconciled with the run's recorded
+        cost; ``(None, None)`` ("not recorded") when they do not add up or the ledger
+        cannot be read."""
+        try:
+            rows = await self.env.usage().records_for_case(snap.case_id, 500)
+        except Exception:  # noqa: BLE001 - not recorded, never guessed
+            return None, None
+        return live_usage_join(rows, surface=snap.source_surface, started_at=snap.started_at,
+                               seconds=snap.seconds, cost_usd=snap.cost_usd)
+
+    async def _live_tools(self, snap: TrialSnapshot) -> dict[str, int] | None:
+        """The live run's tool calls by kind, from its audit rows (``run_id``), or None
+        without a run id or a row read."""
+        if not snap.run_id:
+            return None
+        try:
+            rows = await self.env.audit().records_for_case(snap.case_id)
+        except Exception:  # noqa: BLE001
+            return None
+        if not rows:
+            return None
+        counts: dict[str, int] = {}
+        for row in rows:
+            if not isinstance(row, Mapping) or row.get("run_id") != snap.run_id:
+                continue
+            kind = getattr(row.get("action_type"), "value", row.get("action_type"))
+            if kind != ActionType.TOOL_CALL.value:
+                continue
+            name = RT.tool_kind(row.get("tool_name"))
+            counts[name] = counts.get(name, 0) + 1
+        return RT.clamp_tools(counts) or {}
 
     async def _lookup_row(self, job: ShadowJob, template: Any, *, status: str, rows: int | None) -> None:
         """One durable ``runbook.trial_shadow_step`` row per dry-run lookup on the real
@@ -1281,11 +1353,13 @@ async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[st
                 out[case_id] = stats.CaseLabel(review=stats.REVIEW_UNKNOWN)
             continue
         review = stats.REVIEW_UNKNOWN if ledger_unread else None
+        classification = None
         if ledger is not None:
             entry = ledger.entry_for_case(case_id)
             if entry is not None:
                 review = entry.state_at(now, int(expiry_days))
-        out[case_id] = stats.label_from_case(case, review=review)
+                classification = str(getattr(entry, "classification", "") or "") or None
+        out[case_id] = stats.label_from_case(case, review=review, review_classification=classification)
     return out
 
 
@@ -1344,6 +1418,167 @@ def _live_arm(snapshot: TrialSnapshot) -> RunbookTrialLiveArm:
         runbook_consulted=snapshot.runbook_consulted,
         consultation_path=snapshot.consultation_path,
     )
+
+
+def _entity_kind(case: Any) -> str | None:
+    entity = getattr(case, "entity", None)
+    kind = getattr(getattr(entity, "type", None), "value", getattr(entity, "type", None))
+    return str(kind)[:RT.TRIAL_ENTITY_KIND_MAX_CHARS] if kind else None
+
+
+def _ts(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+#: The slack after the live run's measured duration in which its last ledger row lands.
+LIVE_USAGE_SLACK_S = 5.0
+
+
+def live_usage_join(rows: Iterable[Mapping[str, Any]], *, surface: str, started_at: Any, seconds: float,
+                    cost_usd: float) -> tuple[int | None, int | None]:
+    """The live run's calls and tokens from one case's ledger rows (pure, SPEC 4.6.2):
+    rows on ``surface``, of the pipeline roles, with ``ts`` in ``[started_at,
+    started_at + seconds + 5 s]``, kept only when their cost adds up to the run's
+    recorded ``cost_usd`` (else ``(None, None)``)."""
+    start = _ts(started_at)
+    if start is None:
+        return None, None
+    end = start + timedelta(seconds=float(seconds or 0.0) + LIVE_USAGE_SLACK_S)
+    calls = tokens = 0
+    cost = 0.0
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        if str(row.get("surface") or "") != str(surface or ""):
+            continue
+        if str(row.get("role") or "") not in CASE_PIPELINE_USAGE_ROLES:
+            continue
+        moment = _ts(row.get("ts"))
+        if moment is None or moment < start or moment > end:
+            continue
+        calls += 1
+        tokens += int(row.get("total_tokens") or 0)
+        cost += float(row.get("cost") or 0.0)
+    recorded = float(cost_usd or 0.0)
+    if abs(cost - recorded) > max(1e-6, 1e-4 * recorded):
+        return None, None
+    return RT.clamp_count(calls), RT.clamp_count(tokens, RT.TRIAL_TOKENS_MAX)
+
+
+@dataclass(frozen=True)
+class _SpendUpdate:
+    cost: float
+    models: dict[str, tuple[int, int, float]]
+    roles: dict[str, tuple[int, int, float]]
+    #: Counter key (a step id, or ``other``) to the statuses to add.
+    steps: dict[str, list[str]]
+
+
+def _spend_update(*, cost: float, usage_rows: Sequence[Mapping[str, Any]], step_statuses: Mapping[str, str],
+                  definition: Any) -> _SpendUpdate:
+    """What one separate investigation adds to the trial's spend counters: its cost,
+    its calls, tokens and cost by model and by role (from its own ledger rows), and the
+    Lookup dry run status of each step (the first 12 Lookup steps in step order by id,
+    the rest under ``other``)."""
+    models: dict[str, list[float]] = {}
+    roles: dict[str, list[float]] = {}
+    for row in usage_rows:
+        if not isinstance(row, Mapping):
+            continue
+        tokens = int(row.get("total_tokens") or 0)
+        amount = float(row.get("cost") or 0.0)
+        for bucket, name in ((models, row.get("model")), (roles, row.get("role"))):
+            key = str(name or "unknown")[:RT.TRIAL_SPEND_NAME_MAX_CHARS]
+            cell = bucket.setdefault(key, [0, 0, 0.0])
+            cell[0] += 1
+            cell[1] += tokens
+            cell[2] += amount
+    named = set(lookup_step_ids(definition)[:RT.TRIAL_LOOKUP_STEPS_MAX])
+    steps: dict[str, list[str]] = {}
+    for step_id, status in step_statuses.items():
+        steps.setdefault(step_id if step_id in named else RT.TRIAL_TOOL_OTHER, []).append(status)
+    return _SpendUpdate(
+        cost=max(0.0, float(cost or 0.0)),
+        models={k: (int(v[0]), int(v[1]), float(v[2])) for k, v in models.items()},
+        roles={k: (int(v[0]), int(v[1]), float(v[2])) for k, v in roles.items()},
+        steps=steps,
+    )
+
+
+def lookup_step_ids(definition: Any) -> list[str]:
+    """The Lookup steps of a version, in step order."""
+    return [str(getattr(s, "id", "") or "") for s in (getattr(definition, "steps", None) or [])
+            if getattr(s, "kind", "") == "lookup"]
+
+
+def _count_spend(meta: RunbookTrialMeta, update: _SpendUpdate) -> RunbookTrialMeta:
+    """Fold one separate investigation's spend into the trial's counters (models
+    beyond :data:`runbook_trial.TRIAL_SPEND_NAMES_MAX` fold into ``other``)."""
+    from ..models import RunbookTrialSpendCell
+
+    counters = meta.counters.model_copy(deep=True)
+    counters.spend_usd = round(float(counters.spend_usd or 0.0) + update.cost, 6)
+
+    def fold(bucket: dict[str, Any], rows: Mapping[str, tuple[int, int, float]], cap: int | None) -> None:
+        for name, (calls, tokens, cost) in rows.items():
+            key = name
+            if cap is not None and key not in bucket and len([k for k in bucket if k != RT.TRIAL_TOOL_OTHER]) >= cap:
+                key = RT.TRIAL_TOOL_OTHER
+            cell = bucket.get(key) or RunbookTrialSpendCell()
+            bucket[key] = RunbookTrialSpendCell(
+                calls=RT.clamp_count(cell.calls + calls, 10 ** 9),
+                tokens=RT.clamp_count(cell.tokens + tokens, 10 ** 12),
+                cost_usd=round(float(cell.cost_usd) + float(cost), 6),
+            )
+
+    fold(counters.models, update.models, RT.TRIAL_SPEND_NAMES_MAX)
+    fold(counters.roles, update.roles, None)
+    for key, statuses in update.steps.items():
+        cell = {name: int((counters.lookup_steps.get(key) or {}).get(name, 0) or 0)
+                for name in ("ok", "empty", "partial", "error", "not_applicable")}
+        for status in statuses:
+            if status in cell:
+                cell[status] += 1
+        counters.lookup_steps[key] = cell
+    return meta.model_copy(update={"counters": counters})
+
+
+def day_snapshot(figures: Any) -> dict[str, Any]:
+    """The reading snapshot a day document keeps for one trial (without its time)."""
+    return {
+        "paired": int(figures.disagreements.paired), "b": int(figures.test.b), "c": int(figures.test.c),
+        "reading": figures.reading.reading,
+    }
+
+
+async def record_day_snapshot(store: Any, trial: RunbookTrialMeta, figures: Any, *, now: datetime,
+                              day: str) -> None:
+    """Upsert today's reading snapshot of ``trial`` in its day document, only when it
+    differs from the stored one (the last write of the day wins). Best effort: a
+    failure leaves a gap in the series."""
+    snap = day_snapshot(figures)
+    try:
+        current = await store.load_day(day)
+        stored = (current.trials.get(trial.trial_id) or {}).get("snap")
+        if isinstance(stored, Mapping) and {k: stored.get(k) for k in snap} == snap:
+            return
+
+        def change(doc: Any) -> Any:
+            entry = doc.trial(trial.trial_id)
+            entry["snap"] = {"at": _iso(now), **snap}
+            return doc
+
+        await store.update_day(day, change)
+    except Exception as exc:  # noqa: BLE001 - a gap in the series, never an error
+        logger.info("runbook trial day snapshot not stored: %s", exc)
 
 
 def _count(meta: RunbookTrialMeta, decision: RT.SampleDecision, first_cap: bool, *,
@@ -1493,25 +1728,26 @@ async def notify_complete(env: TrialEnv, trial: RunbookTrialMeta) -> None:
         await _mark_notified(env, trial, "notified_complete")
 
 
-async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> None:
+async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> bool:
     """"Trial of {title} v{n} would have closed a confirmed threat", once. Sent only
     to a starter who could open the Trial view: it tells the reading (Trial behind) and
     that people confirmed a threat on one of its cases, and links to the view. For a
     starter under row-level data scope, or whose account is gone or lacks the view's
     grants, it is not sent and is marked handled, so it is never retried. When what the
     starter may read cannot be read right now, nothing is sent or marked, so the next
-    read of the trial tries again."""
+    read of the trial tries again. Returns whether the notice was sent (Round 19: the
+    reading notice is then not sent in the same pass)."""
     if trial.notified_missed_threat:
-        return
+        return False
     recipient = str(trial.started_by or "").strip()
     if not recipient:
-        return
+        return False
     access = await _recipient_access(env, trial, recipient)
     if access is None:
-        return
+        return False
     if access != RECIPIENT_READS:
         await _mark_notified(env, trial, "notified_missed_threat")
-        return
+        return False
     sent = await _notify(
         env, trial, event="missed_threat",
         title=f"Trial of {trial.runbook_id} v{trial.version} would have closed a confirmed threat",
@@ -1520,10 +1756,61 @@ async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> None:
     )
     if sent:
         await _mark_notified(env, trial, "notified_missed_threat")
+    return bool(sent)
+
+
+#: Round 19: the readings a reading notice is sent for, and how each is named.
+READING_WORDS = {
+    "trial_ahead": "Trial ahead", "trial_behind": "Trial behind", "no_clear_difference": "No clear difference",
+}
+READING_BODY = "Open the runbook to read why."
+
+
+async def _mark_reading(env: TrialEnv, trial: RunbookTrialMeta, reading: str) -> None:
+    try:
+        await env.store().update_current(
+            trial.runbook_id, trial.trial_id, lambda meta: meta.model_copy(update={"notified_reading": reading}),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
+async def notify_reading(env: TrialEnv, trial: RunbookTrialMeta, reading: str, *,
+                         missed_threat_sent: bool = False) -> None:
+    """Round 19 (SPEC 4.6.2): one Inbox notice to the starter when the stored reading
+    moves into a decided one (Trial ahead, Trial behind, No clear difference) other than
+    the one they were last told of, with the recipient check of the missed-threat
+    notice: sent only to a starter who can open the Trial view; a scoped or no-access
+    starter is never told, and the reading is marked handled. When the same pass sent
+    the missed-threat notice, no reading notice is sent and ``trial_behind`` is
+    recorded as told. No audit row (as the Round 17 notices)."""
+    if reading not in READING_WORDS or reading == trial.notified_reading:
+        return
+    if missed_threat_sent:
+        await _mark_reading(env, trial, "trial_behind")
+        return
+    recipient = str(trial.started_by or "").strip()
+    if not recipient:
+        return
+    access = await _recipient_access(env, trial, recipient)
+    if access is None:
+        return
+    if access != RECIPIENT_READS:
+        await _mark_reading(env, trial, reading)
+        return
+    sent = await _notify(
+        env, trial, event="reading",
+        title=f"Trial of {trial.runbook_id} v{trial.version} now reads {READING_WORDS[reading]}",
+        body=READING_BODY,
+    )
+    if sent:
+        await _mark_reading(env, trial, reading)
 
 
 __all__ = [
     "COMPLETE_BODY", "COMPLETE_BODY_NO_ACCESS", "COMPLETE_BODY_SCOPED", "IDLE_RECHECK_S", "MAX_STEP_ROWS",
+    "READING_BODY", "READING_WORDS", "day_snapshot", "live_usage_join", "lookup_step_ids", "notify_reading",
+    "record_day_snapshot",
     "RECIPIENT_NO_ACCESS", "RECIPIENT_READS", "RECIPIENT_SCOPED", "SHADOW_TAG", "AnchoredLogSource",
     "ShadowAuditLogger", "ShadowJob", "ShadowObservation", "TrialBudgetGate", "TrialEnv", "TrialGateway",
     "TrialShadowService", "TrialSnapshot", "TrialSpendGuard", "TrialStack", "TrialVectorView",

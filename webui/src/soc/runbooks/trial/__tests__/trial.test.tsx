@@ -19,11 +19,13 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 const mocks = vi.hoisted(() => ({
   getRunbookTrialRecords: vi.fn(),
   getRunbookTrialPreview: vi.fn(),
+  getRunbookTrialTelemetry: vi.fn(),
 }));
 
 vi.mock('@/lib/api-runbooks', () => ({
   getRunbookTrialRecords: mocks.getRunbookTrialRecords,
   getRunbookTrialPreview: mocks.getRunbookTrialPreview,
+  getRunbookTrialTelemetry: mocks.getRunbookTrialTelemetry,
 }));
 
 import type { RunbookTrialPreview } from '@/lib/types-runbooks';
@@ -45,6 +47,9 @@ beforeEach(() => {
   mocks.getRunbookTrialRecords.mockReset();
   mocks.getRunbookTrialPreview.mockReset();
   mocks.getRunbookTrialRecords.mockResolvedValue({ records: [record()], total: 1, next_cursor: null });
+  // Round 19: the telemetry never settles in these Round 17 tests (the Overview reads it lazily).
+  mocks.getRunbookTrialTelemetry.mockReset();
+  mocks.getRunbookTrialTelemetry.mockReturnValue(new Promise(() => undefined));
 });
 
 afterEach(() => {
@@ -260,8 +265,16 @@ describe('the whole view', () => {
         />
       </TooltipProvider>,
     );
-    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
-    for (const marker of ['data-trial-reading', 'data-trial-comparison', 'data-trial-disagreements', 'data-trial-people', 'data-trial-incumbents', 'data-trial-rules', 'data-trial-records', 'data-trial-separate']) {
+    // Round 19: the sampled cases moved to the Cases sub-view; the Overview links to them.
+    await waitFor(() => expect(container.querySelector('[data-trial-reading]')).toBeTruthy());
+    expect(container.querySelector('[data-trial-open-cases]')?.textContent).toBe('Open the recorded cases');
+    // The sampled line counts sampled cases, as Sample and spend does (TRIAL-X4).
+    expect((container.querySelector('[data-trial-sampled-line]')?.textContent ?? '').replace(/, explain/g, '')).toContain(
+      '36 sampled cases: 31 paired, 5 not in the comparison.',
+    );
+    // Money reads one way on every trial surface: "$0", never "$0.0000" (TRIAL-X14).
+    expect((container.querySelector('[data-trial-apart="spend"]')?.textContent ?? '').replace(/, explain/g, '')).toMatch(/^\$0 spent/);
+    for (const marker of ['data-trial-reading', 'data-trial-comparison', 'data-trial-disagreements', 'data-trial-people', 'data-trial-incumbents', 'data-trial-rules', 'data-trial-separate']) {
       expect(container.querySelector(`[${marker}]`), marker).toBeTruthy();
     }
     // The table (from sm up) and the phone list name it; only one shows at a time.
@@ -303,7 +316,7 @@ describe('review fixes', () => {
 
   it('makes each breakdown table a named, focusable scroll region, so a keyboard can scroll it on a phone', async () => {
     const { container } = renderPanel();
-    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    await waitFor(() => expect(container.querySelector('[data-trial-reading]')).toBeTruthy());
     for (const marker of ['data-trial-incumbents', 'data-trial-rules']) {
       const table = container.querySelector(`[${marker}] table`) as HTMLElement;
       const region = table.parentElement as HTMLElement;
@@ -321,7 +334,7 @@ describe('review fixes', () => {
       },
     });
     const { container } = renderPanel(view);
-    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    await waitFor(() => expect(container.querySelector('[data-trial-reading]')).toBeTruthy());
     const cells: Element[] = [];
     for (const marker of ['data-trial-comparison', 'data-trial-incumbents', 'data-trial-rules']) {
       for (const row of Array.from(container.querySelectorAll(`[${marker}] tbody tr`))) {
@@ -422,7 +435,7 @@ describe('review fixes', () => {
       ],
     });
     const { container } = renderPanel(view);
-    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    await waitFor(() => expect(container.querySelector('[data-trial-reading]')).toBeTruthy());
     const row = (kind: string) => container.querySelector(`[data-trial-incumbent="${kind}"] td`)!.textContent;
     expect(row('none')).toBe('No runbook');
     expect(row('earlier_version')).toBe('This runbook, v1');
@@ -431,7 +444,7 @@ describe('review fixes', () => {
 
   it('counts the lookup dry run per lookup, not as outcomes of a case', async () => {
     const { container } = renderPanel();
-    await waitFor(() => expect(screen.getByText('CASE-000001')).toBeTruthy());
+    await waitFor(() => expect(container.querySelector('[data-trial-reading]')).toBeTruthy());
     // The explain trigger adds a hidden ", explain" for screen readers; the words are the rest.
     const line = container.querySelector('[data-trial-apart="lookups"]')!.textContent!.replace(', explain', '');
     expect(line).toBe('1 case had a lookup dry run: of its 2 lookups, 1 returned data, 1 came back empty, 0 partial, 0 failed. Only these counts are kept.');
@@ -452,8 +465,10 @@ describe('review fixes', () => {
     render(<TrialRecords runbookId="scanner-triage-tuned" trialId="trial-abc" costWithheld={false} refreshKey={0} />);
     await waitFor(() => expect(screen.getByText('CASE-000002')).toBeTruthy());
     expect(screen.getAllByText(HIDDEN_UNTIL_CLOSED)).toHaveLength(2);
-    expect(screen.getByText('Hidden')).toBeTruthy();
+    // Round 19: the Review column reads Asked, Not asked or Hidden; People reads Hidden too.
+    expect(screen.getAllByText('Hidden').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Requested')).toBeNull();
+    expect(screen.queryByText('Asked')).toBeNull();
   });
 
   it('keeps the pages loaded with Show more when the view refreshes', async () => {

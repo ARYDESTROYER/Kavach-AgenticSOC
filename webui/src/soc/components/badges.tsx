@@ -13,7 +13,7 @@
  * (`aria-hidden`) — the badge TEXT already carries the meaning — and can be turned
  * off per call with `icon={false}` for the rare space-constrained inline use.
  */
-import { Bot, UserCheck, type LucideIcon } from 'lucide-react';
+import { Bot, Circle, UserCheck, type LucideIcon } from 'lucide-react';
 import { Badge, type BadgeProps } from '@/ui/badge';
 import { cn } from '@/lib/cn';
 import { DASH, humanizeToken, fmtPercent, toPercentValue, formatTimestamp } from '@/lib/format';
@@ -242,6 +242,52 @@ export function StatusBadge({ status, className, icon = true }: StatusBadgeProps
       <SemanticGlyph iconKey={statusIconKey(status)} show={icon} />
       {statusLabel(status)}
     </Badge>
+  );
+}
+
+export interface CaseStatusProps {
+  status: string | null | undefined;
+  /**
+   * `sm` (default): 12px words and a 12px glyph, for a table cell, a list row or a card.
+   * `md`: 13px words and a 14px glyph, for a record header.
+   */
+  size?: 'sm' | 'md';
+  className?: string;
+}
+
+/**
+ * CaseStatus: a case's lifecycle status as the Console draws it everywhere (Round 19 UIF,
+ * sweep finding 3): the status glyph and its sentence-case words, no chip and no colour
+ * (status is not a judgement; the colour axes belong to severity, the outcome and the
+ * verdict). An ended case shows its outcome instead, as the filled disposition badge; the AI
+ * verdict is an outline chip. Reopened reads with the investigating glyph; the legacy
+ * `needs_human` reads "Open · awaiting analyst". Empty reads as the dash. Replaces
+ * `StatusBadge` (kept for compatibility while pages migrate).
+ */
+export function CaseStatus({ status, size = 'sm', className }: CaseStatusProps) {
+  const key = String(status ?? '').trim();
+  const words = size === 'md' ? 'text-sm' : 'text-xs';
+  if (!key) {
+    return (
+      <span data-case-status="" className={cn('inline-flex items-center text-muted-foreground', words, className)}>
+        {DASH}
+      </span>
+    );
+  }
+  // A status with no glyph of its own (the live `open`, a value the Console does not know)
+  // draws the neutral circle, as the Case Manager queue does: glyph plus words, always.
+  const Icon: LucideIcon = SEMANTIC_ICON[statusIconKey(key)] ?? Circle;
+  const label = statusLabel(key);
+  return (
+    <span
+      data-case-status={key.toLowerCase()}
+      className={cn('inline-flex min-w-0 items-center gap-1 text-foreground', words, className)}
+    >
+      <Icon className={cn('shrink-0 text-muted-foreground', size === 'md' ? 'size-3.5' : 'size-3')} aria-hidden />
+      <span className="truncate" title={label}>
+        {label}
+      </span>
+    </span>
   );
 }
 

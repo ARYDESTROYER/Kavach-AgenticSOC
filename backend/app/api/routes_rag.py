@@ -162,12 +162,92 @@ async def rag_stats(
 
 @router.get("/rag/documents", response_model=RagDocumentsResponse)
 async def rag_documents(
+    request: Request,
     state: AppState = Depends(get_state),
     _=Depends(require_permission("rag", "read")),
 ) -> dict[str, Any]:
-    """List all documents in the RAG corpus (seeds grouped as seed:<source>)."""
-    docs = await state.rag_service.list_documents()
+    """List all documents in the RAG corpus (seeds grouped as seed:<source>).
+
+    Round 19 (UIX SPEC 4.2): each resolved-case document (``source ==
+    "resolved_case"``, id ``resolved_case:<case_id>``) gains ``case_label`` (the case
+    number) and ``case_closed_at`` (ISO), read from the case store's 200 most recently
+    updated closed cases, only when the caller also holds ``cases:read`` and only for
+    the cases row-level scope lets it read; otherwise both are ``None`` and no case is
+    read. Other documents carry neither key."""
+    docs = [
+        dict(d) if isinstance(d, dict) else d
+        for d in await state.rag_service.list_documents()
+    ]
+    await _label_resolved_cases(request, state, docs)
     return {"documents": docs, "count": len(docs)}
+
+
+_RESOLVED_CASE_PREFIX = "resolved_case:"
+
+
+def _resolved_case_id(doc: Any) -> str | None:
+    """The case id a resolved-case document names, else ``None``."""
+    if not isinstance(doc, dict) or doc.get("source") != "resolved_case":
+        return None
+    did = str(doc.get("document_id") or "")
+    if not did.startswith(_RESOLVED_CASE_PREFIX):
+        return None
+    return did[len(_RESOLVED_CASE_PREFIX):] or None
+
+
+async def _label_resolved_cases(
+    request: Request, state: AppState, docs: list[dict[str, Any]],
+) -> None:
+    """Add ``case_label`` and ``case_closed_at`` to each resolved-case document in
+    place (UIX SPEC 4.2). Never raises: a failed read leaves both ``None``."""
+    named = [(doc, cid) for doc in docs if (cid := _resolved_case_id(doc))]
+    if not named:
+        return
+    labels: dict[str, Any] = {}
+    try:
+        from .deps import has_permission
+
+        if await has_permission(request, "cases", "read"):
+            from .case_labels import resolve_case_labels
+
+            labels = await resolve_case_labels(
+                state.cases,
+                {cid for _doc, cid in named},
+                visible=_case_row_scope(request, state),
+            )
+    except Exception as exc:  # noqa: BLE001 - labels are optional, never a failure
+        logger.warning("rag documents: case labels failed: %s", exc)
+        labels = {}
+    for doc, cid in named:
+        hit = labels.get(cid) or {}
+        doc["case_label"] = hit.get("label")
+        doc["case_closed_at"] = hit.get("closed_at")
+
+
+def _case_row_scope(request: Request, state: AppState) -> Any:
+    """The row-level scope predicate for this caller's case reads, or ``None`` when
+    scope does not apply. The rule the chat starters and the metrics routes use
+    (``chat_starters.object_scoped``, fail closed)."""
+    from ..engine.chat_starters import object_scoped
+    from ..rbac.policy import can_object
+    from .deps import current_user
+
+    try:
+        user = current_user(request)
+    except Exception:  # noqa: BLE001 - the no-auth profile
+        user = None
+    role = getattr(user, "role", "") if user is not None else ""
+    if not object_scoped(state, str(getattr(role, "value", role) or "")):
+        return None
+    rbac = getattr(getattr(state, "prefs", None), "rbac", None)
+
+    def visible(case: Any) -> bool:
+        try:
+            return bool(can_object(user, "cases", "read", case, rbac_config=rbac))
+        except Exception:  # noqa: BLE001 - fail closed for one row
+            return False
+
+    return visible
 
 
 @router.get("/rag/documents/{document_id}")

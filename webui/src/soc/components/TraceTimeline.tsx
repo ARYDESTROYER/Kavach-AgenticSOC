@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { DASH, fmtMoney, fmtTokens, formatTimestamp, humanizeToken } from '@/lib/format';
+import { DASH, fmtMoney, fmtTokens, humanizeToken } from '@/lib/format';
 
 import { Badge } from '@/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible';
@@ -46,6 +46,9 @@ import { AuditLogLink } from '@/soc/components/audit/AuditLink';
 import { activityActorLabel } from '@/soc/components/caseActivityText';
 import type { DecisionPayload, TimelineResponse, TraceSpan } from '@/soc/pages/CaseDetail.api';
 import type { CasePanelPresentation } from '@/soc/pages/casedetail/shared';
+import { useViewerZone } from '@/soc/appearance';
+import { formatClock, zoneLabel, type ViewerZone } from '@/lib/time';
+import { TimeText } from './TimeText';
 
 /**
  * "View in audit log" (Round 14 SPEC §4.5.8): every audit row of this case, in all
@@ -430,7 +433,7 @@ const DecisionStep: React.FC<{ span: TraceSpan }> = ({ span }) => {
             </Badge>
           ) : null}
           <span className="ml-auto text-xs text-muted-foreground">
-            {span.ts ? formatTimestamp(span.ts) : DASH}
+            <TimeText kind="dayTime" value={span.ts} />
           </span>
         </div>
 
@@ -497,7 +500,7 @@ const DecisionStep: React.FC<{ span: TraceSpan }> = ({ span }) => {
 
         {d.objection_window_expires_at ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Objection window open until {formatTimestamp(d.objection_window_expires_at)}.
+            Objection window open until <TimeText kind="dayTime" value={d.objection_window_expires_at} />.
           </p>
         ) : null}
       </div>
@@ -562,7 +565,7 @@ const ReactStep: React.FC<{ span: TraceSpan }> = ({ span }) => {
             {typeof span.tokens === 'number' && span.tokens > 0 ? (
               <span>{fmtTokens(span.tokens)} tok</span>
             ) : null}
-            <span>{span.ts ? formatTimestamp(span.ts) : DASH}</span>
+            <TimeText kind="dayTime" value={span.ts} />
           </span>
         </div>
 
@@ -605,21 +608,15 @@ export interface TraceTimelineProps {
   countsText?: string | null;
 }
 
-function terminalTime(ts?: string | null): string {
+/**
+ * A step's clock in the viewer's zone with the zone printed ("14:03:12 UTC+1"): a case
+ * record, not a server bucket, so it follows Appearance (Round 19 UIX 5.0, section 9).
+ */
+function terminalTime(ts: string | null | undefined, zone: ViewerZone): string {
   if (!ts) return DASH;
   const ms = Date.parse(ts);
   if (Number.isNaN(ms)) return ts;
-  try {
-    return new Date(ms).toLocaleTimeString('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-      timeZone: 'UTC',
-    });
-  } catch {
-    return formatTimestamp(ts);
-  }
+  return `${formatClock(ms, { zone })} ${zoneLabel(zone, ms)}`;
 }
 
 const TERMINAL_LABEL: Record<string, { label: string; tone: string }> = {
@@ -640,6 +637,7 @@ const TerminalTrace: React.FC<{ data: TimelineResponse; spans: TraceSpan[]; coun
 }) => {
   const cut = traceCutText(data);
   const counts = countsText === undefined ? traceCountsText(spans) : countsText;
+  const zone = useViewerZone();
   return (
     <div className="overflow-hidden rounded-[4px] border border-border bg-surface-sunken">
       <div className="flex items-center gap-2 border-b border-border px-4 py-2">
@@ -675,7 +673,7 @@ const TerminalTrace: React.FC<{ data: TimelineResponse; spans: TraceSpan[]; coun
               className="scroll-mt-24 font-mono text-xs leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <time className="text-muted-foreground">{terminalTime(span.ts)}</time>
+                <time className="text-muted-foreground">{terminalTime(span.ts, zone)}</time>
                 <span className={cn('font-semibold', meta.tone)}>[{meta.label}]</span>
                 <span className="text-foreground/80">{spanName(span)}</span>
                 {toolName ? <span className="text-foreground">{toolName}</span> : null}

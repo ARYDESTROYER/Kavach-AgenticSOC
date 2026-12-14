@@ -443,6 +443,8 @@ def test_sources_coverage_route_is_the_rollup_plus_the_case_count(client, monkey
     assert list(out) == [
         "sources_total", "sources_enabled", "sources_silent", "events_per_min",
         "alerts_triaged_24h", "worst_last_event_seconds",
+        # Round 19 (SRC SPEC 4.8): additive, after the historical keys.
+        "events_24h", "cases_opened_24h",
     ]
     rollup = source_health.coverage_rollup(rows, to_millis(now_utc()))
     assert {k: out[k] for k in rollup if k != "worst_last_event_seconds"} == {
@@ -784,8 +786,10 @@ def test_log_row_projection_is_unchanged():
     ev = RawEvent(id="e9", source={"message": ["first", "second"]}, timestamp_millis=0,
                   ip="1.2.3.4", rule=None, rule_name="Named rule")
     row = log_rows.log_row(ev)
+    # Round 19 (EVT SPEC 4.3, re-pinned): every row also carries its feed's role and id.
     assert row == {
         "id": "e9", "ts": "", "source_ip": "1.2.3.4", "user": None, "host": None,
         "rule": "Named rule", "severity": ev.severity, "message": "first",
+        "role": "events", "feed_id": "",
         "_raw": {"message": ["first", "second"]},
     }

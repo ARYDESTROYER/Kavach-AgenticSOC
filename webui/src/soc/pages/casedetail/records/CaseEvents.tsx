@@ -1,9 +1,12 @@
 /**
  * The raw events behind a case (Round 16 SPEC §4.5 WP14, research data-visibility R2):
- * a compact table read from `GET /api/cases/{id}/events`, a page at a time, and for one
- * event a side sheet with a Table view (every field as a path and a value) and a JSON
- * view (the source record, searchable, with Copy JSON and Download). The table offers an
- * NDJSON download of the loaded rows and "Open in Logs" over their time window.
+ * a compact table read from `GET /api/cases/{id}/events`, a page at a time. Since Round 19
+ * (EVT SPEC 5.12) the rows are drawn by the one `EventTable` (time, source, role, level,
+ * rule, message, and the "Cited by finding" marker), under a row naming each day, the first
+ * one too (the time cells print the clock only), and open the one `EventSheet` with the
+ * record the case already holds (no read; "Read again from the source" refetches). The
+ * table offers an NDJSON download of the loaded rows and "Open in Logs" with the rows'
+ * sources and rules as a query over their time window.
  *
  * `filterEventIds` narrows the table to the events one finding cites ("Cites N events");
  * `onClearFilter` clears it. The envelope says honestly what the server could do: a
@@ -21,23 +24,24 @@ import { Download, ExternalLink, X } from 'lucide-react';
 
 import { ApiError } from '@/lib/api';
 import { CASE_EVENTS_PAGE, getCaseEvents } from '@/lib/api-case-records';
+import { memberRetentionText } from '@/lib/case-members';
 import { downloadBlob } from '@/lib/download-blob';
 import { errorMessage } from '@/lib/errorMessage';
 import type { CaseEventRow, CaseEventsPage, CaseEventsUnavailableReason } from '@/lib/types';
 
+import { andText, filterText } from '@/lib/query-text';
+import type { LogExploreRow } from '@/lib/types-logs';
+
 import { LoadingState } from '@/design-system';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
 import { useAuth } from '@/soc/auth';
-import { InlineCode } from '@/soc/components/CodeBlock';
-import { JsonViewer, leafText } from '@/soc/components/JsonTree';
-import { SegmentedControl } from '@/soc/components/SegmentedControl';
+import { EventSheet } from '@/soc/components/logs/EventSheet';
+import { EventTable } from '@/soc/components/logs/EventTable';
+import { eventRowFromLogRow } from '@/soc/components/logs/event-fields';
+import type { EventColumnId } from '@/soc/components/logs/event-columns';
 import { pageHash } from '@/soc/router';
-
-import { eventTime } from './time';
 
 export interface CaseEventsProps {
   caseId: string;
@@ -59,54 +63,10 @@ export const UNAVAILABLE_WORDS: Record<CaseEventsUnavailableReason, string> = {
 const KEY_SEPARATOR = '\u001f';
 
 
-/** A plain cell value (`null` and empty read as nothing). */
-function cell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
-
-/** "2026-11-20 10:00:05 UTC" as the date and the time; any other text whole. */
-export function timeParts(text: string): string[] {
-  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d UTC)$/.exec(text);
-  return m ? [m[1], m[2]] : [text];
-}
-
 /** Whether a row is one of the cited ids (a bare id or an index-qualified key). */
 function rowMatches(row: CaseEventRow, ids: ReadonlySet<string>): boolean {
   if (ids.has(String(row.id))) return true;
   return Boolean(row.index) && ids.has(`${row.index}${KEY_SEPARATOR}${row.id}`);
-}
-
-/** Every leaf of a record as a dotted path and its printed value, at most `limit`. */
-export function flattenRecord(
-  value: unknown,
-  limit = 500,
-): { fields: Array<{ path: string; text: string }>; total: number } {
-  const fields: Array<{ path: string; text: string }> = [];
-  let total = 0;
-  const visit = (node: unknown, path: string, depth: number) => {
-    if (node !== null && typeof node === 'object' && depth < 12) {
-      const entries: Array<[string, unknown]> = Array.isArray(node)
-        ? node.map((item, i) => [`${path}[${i}]`, item])
-        : Object.entries(node).map(([k, v]) => [path ? `${path}.${k}` : k, v]);
-      if (!entries.length) {
-        total += 1;
-        if (fields.length < limit) fields.push({ path: path || '(record)', text: Array.isArray(node) ? '[]' : '{}' });
-      }
-      for (const [p, v] of entries) visit(v, p, depth + 1);
-      return;
-    }
-    total += 1;
-    if (fields.length < limit) fields.push({ path: path || '(record)', text: leafText(node) });
-  };
-  visit(value, '', 0);
-  return { fields, total };
 }
 
 /** A file-name-safe piece of an id. */
@@ -114,35 +74,35 @@ function safeName(value: string): string {
   return value.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'case';
 }
 
-/**
- * The values the Logs page takes from a link (`UnifiedLogs.tsx` `SOURCE_ID_RE` and
- * `RULE_RE`). Logs ignores a link whole when any part breaks them, so a source id or a
- * rule outside them is left out and the window still opens.
- */
-const LOGS_SOURCE_ID_RE = /^[\w.:-]{1,128}$/;
-const LOGS_RULE_RE = /^[^\p{C}\u2028\u2029]{1,256}$/u;
+/** The most values one part of the Logs query takes from the rows (more leaves it out). */
+const LOGS_LINK_VALUES = 20;
 
-/** The Logs view over a window around `rows` (a minute either side), on one source. */
+/**
+ * The Logs view of `rows` (Round 19, EVT SPEC 5.12): their window a minute either side, with
+ * `@source:("a" OR "b") AND @rule:(...)` written by the one value-to-text serialiser. Each
+ * part is there only when it has 1 to 20 values (more leaves that part out, so the window
+ * still opens); a value the serialiser refuses leaves its part out too.
+ */
 export function logsHrefFor(rows: readonly CaseEventRow[]): string | null {
   const times = rows.map((row) => Date.parse(row.ts)).filter((ms) => Number.isFinite(ms));
   if (!times.length) return null;
   const pad = 60_000;
   const iso = (ms: number) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
-  const sources = new Set(
-    rows.map((row) => row.source_id).filter((id): id is string => typeof id === 'string' && LOGS_SOURCE_ID_RE.test(id)),
-  );
-  const rules = new Set(
-    rows
-      .map((row) => row.rule)
-      .filter((rule): rule is string => typeof rule === 'string' && rule.trim() !== '' && LOGS_RULE_RE.test(rule)),
-  );
+  const distinct = (values: Array<unknown>) =>
+    [...new Set(values.filter((v): v is string => typeof v === 'string' && v.trim() !== ''))];
+  const sources = distinct(rows.map((row) => row.source_id));
+  const rules = distinct(rows.map((row) => row.rule));
+  const part = (field: string, values: string[]) =>
+    values.length >= 1 && values.length <= LOGS_LINK_VALUES ? filterText(field, values) : null;
+  const q = andText([part('@source', sources), part('@rule', rules)]);
   return pageHash('logs', {
+    ...(q ? { q } : {}),
     from: iso(Math.min(...times) - pad),
     to: iso(Math.max(...times) + pad),
-    ...(sources.size === 1 ? { sourceId: [...sources][0] } : {}),
-    ...(rules.size === 1 ? { rule: [...rules][0] } : {}),
   });
 }
+
+const CASE_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'source', 'role', 'level', 'rule', 'message'];
 
 interface LoadedEvents {
   rows: CaseEventRow[];
@@ -159,9 +119,6 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
   const [error, setError] = React.useState<unknown>(null);
   const [reload, setReload] = React.useState(0);
   const [openRow, setOpenRow] = React.useState<CaseEventRow | null>(null);
-  // The row's time button, so closing the sheet returns focus where it was (the sheet
-  // opens from state, so Radix has no trigger of its own to return to).
-  const opener = React.useRef<HTMLElement | null>(null);
   const controller = React.useRef<AbortController | null>(null);
 
   const fetchPage = React.useCallback(
@@ -214,6 +171,11 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
   const next = data?.last.next_cursor ?? null;
   const missingCited = filter ? Math.max(0, filter.size - shown.length) : 0;
   const logsHref = logsHrefFor(shown);
+  const shownRows = React.useMemo<LogExploreRow[]>(() => shown.map((row) => eventRowFromLogRow(row)), [shown]);
+  // EVR's one retention line (`lib/case-members.ts`): "The case keeps its newest 500 of 2,340
+  // events." Nothing when the total is absent or not larger than the events kept.
+  const memberTotal = data?.last.member_total;
+  const retention = typeof memberTotal === 'number' ? memberRetentionText(expected, memberTotal) : null;
 
   const downloadPage = () => {
     const text = shown.map((row) => JSON.stringify(row)).join('\n');
@@ -296,111 +258,30 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
 
       {shown.length ? (
         <>
-          {/* Fixed layout: declared widths hold and a long value truncates in its cell, so
-              the table never runs past the pane. Narrow panes keep the time and the
-              message; the rule moves into the message cell. Each column joins only where
-              the message keeps at least 12rem beside the fixed widths (the default
-              1440 layout leaves it about 16rem), so the message is never the column that
-              gives way. */}
-          <Table
-            layout="fixed"
-            containerClassName="rounded-md border border-border"
-            aria-label="Events behind this case"
-          >
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                {/* A narrow pane stacks the date over the time, so the message keeps its room. */}
-                <TableHead density="compact" className="w-[7rem] @[36rem]/events:w-[12.75rem]">
-                  Time
-                </TableHead>
-                <TableHead density="compact" className="hidden w-[30%] @[36rem]/events:table-cell">
-                  Rule
-                </TableHead>
-                <TableHead density="compact" className="hidden w-[5.5rem] @[44rem]/events:table-cell">
-                  Severity
-                </TableHead>
-                <TableHead density="compact" className="hidden w-[8.5rem] @[56rem]/events:table-cell">
-                  Source IP
-                </TableHead>
-                <TableHead density="compact" className="hidden w-[8rem] @[80rem]/events:table-cell">
-                  User
-                </TableHead>
-                <TableHead density="compact" className="hidden w-[8rem] @[80rem]/events:table-cell">
-                  Host
-                </TableHead>
-                <TableHead density="compact">Message</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((row, index) => {
-                const time = eventTime(row.ts);
-                const cited = (row.in_evidence ?? []).map((i) => i + 1);
-                const citedBadge = cited.length ? (
-                  <Badge variant="outline" className="mt-0.5 h-5 max-w-full truncate px-1.5 text-2xs">
-                    {`Cited by finding ${cited.join(', ')}`}
-                  </Badge>
-                ) : null;
-                return (
-                  <TableRow
-                    key={`${row.index ?? ''}-${row.id}-${index}`}
-                    className="cursor-pointer"
-                    data-testid="case-event-row"
-                    onClick={(event) => {
-                      opener.current = event.currentTarget.querySelector('button');
-                      setOpenRow(row);
-                    }}
-                  >
-                    <TableCell density="compact" numeric className="whitespace-nowrap align-top">
-                      <button
-                        type="button"
-                        aria-label={`Open event ${time}`}
-                        aria-haspopup="dialog"
-                        className="rounded-sm text-left font-mono text-xs text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {timeParts(time).map((part, i) => (
-                          <span key={i} className="block @[36rem]/events:inline">
-                            {i ? ' ' : ''}
-                            {part}
-                          </span>
-                        ))}
-                      </button>
-                    </TableCell>
-                    <TableCell density="compact" className="hidden align-top @[36rem]/events:table-cell">
-                      <span className="block truncate text-xs" title={cell(row.rule)}>
-                        {cell(row.rule) || 'No rule'}
-                      </span>
-                      {citedBadge}
-                    </TableCell>
-                    <TableCell density="compact" className="hidden truncate align-top text-xs @[44rem]/events:table-cell">
-                      {cell(row.severity)}
-                    </TableCell>
-                    <TableCell density="compact" className="hidden truncate align-top font-mono text-xs @[56rem]/events:table-cell">
-                      {cell(row.source_ip)}
-                    </TableCell>
-                    <TableCell density="compact" className="hidden align-top text-xs @[80rem]/events:table-cell">
-                      <span className="block truncate" title={cell(row.user)}>
-                        {cell(row.user)}
-                      </span>
-                    </TableCell>
-                    <TableCell density="compact" className="hidden align-top text-xs @[80rem]/events:table-cell">
-                      <span className="block truncate" title={cell(row.host)}>
-                        {cell(row.host)}
-                      </span>
-                    </TableCell>
-                    <TableCell density="compact" className="align-top">
-                      <span className="block truncate text-xs text-muted-foreground @[36rem]/events:hidden" title={cell(row.rule)}>
-                        {cell(row.rule) || 'No rule'}
-                      </span>
-                      <span className="block truncate text-xs text-foreground/90" title={cell(row.message)}>
-                        {cell(row.message)}
-                      </span>
-                      <span className="@[36rem]/events:hidden">{citedBadge}</span>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <EventTable
+            rows={shownRows}
+            columns={CASE_EVENT_COLUMNS}
+            caption="Events behind this case"
+            // A case's events often span days and have no time range around them: every
+            // day is labelled, the first one too, and the rows' names carry their day.
+            leadingDay
+            ruleOrigin="this case"
+            onOpenEvent={(_row, index) => setOpenRow(shown[index] ?? null)}
+            marker={(_row, index) => {
+              const cited = (shown[index]?.in_evidence ?? []).map((i) => i + 1);
+              return cited.length ? (
+                <Badge variant="outline" size="sm" className="max-w-[10rem] shrink-0 truncate">
+                  {`Cited by finding ${cited.join(', ')}`}
+                </Badge>
+              ) : null;
+            }}
+            data-testid="case-events-table"
+          />
+          {retention ? (
+            <p className="text-xs text-muted-foreground" data-testid="case-events-retention">
+              {retention}
+            </p>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             Event values are untrusted source data, shown as plain text and never run.
           </p>
@@ -439,125 +320,12 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
         </div>
       ) : null}
 
-      <EventSheet caseId={caseId} row={openRow} onClose={() => setOpenRow(null)} returnFocusTo={opener} />
+      <EventSheet
+        eventRef={openRow ? { source_id: String(openRow.source_id ?? ''), id: String(openRow.id), index: openRow.index ?? null } : null}
+        initial={openRow ? { row: { ...openRow, _raw: undefined } as Record<string, unknown>, raw: openRow._raw ?? {} } : undefined}
+        onOpenChange={(open) => (open ? undefined : setOpenRow(null))}
+      />
     </div>
-  );
-};
-
-type EventView = 'table' | 'json';
-
-/** One event: every field as a path and a value, or the source record as JSON. */
-const EventSheet: React.FC<{
-  caseId: string;
-  row: CaseEventRow | null;
-  onClose: () => void;
-  returnFocusTo?: React.RefObject<HTMLElement | null>;
-}> = ({ caseId, row, onClose, returnFocusTo }) => {
-  const [view, setView] = React.useState<EventView>('table');
-  const [announce, setAnnounce] = React.useState('');
-  const record = React.useMemo(() => row?._raw ?? {}, [row]);
-  const flat = React.useMemo(() => flattenRecord(record), [record]);
-  const logsHref = row ? logsHrefFor([row]) : null;
-  return (
-    <Sheet open={row !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      <SheetContent
-        side="right"
-        size="lg"
-        className="gap-0 overflow-y-auto p-0"
-        data-testid="case-event-sheet"
-        onCloseAutoFocus={(event) => {
-          const target = returnFocusTo?.current;
-          if (target?.isConnected) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
-      >
-        {row ? (
-          <div className="flex min-h-0 flex-col gap-4 p-5 pt-4">
-            <SheetHeader className="pr-12 text-left">
-              <SheetTitle>{`Event ${eventTime(row.ts)}`}</SheetTitle>
-              <SheetDescription className="[overflow-wrap:anywhere]">
-                {/* UNTRUSTED rule: plain text. */}
-                {cell(row.rule) ? `Rule ${cell(row.rule)}` : 'No rule recorded'}
-              </SheetDescription>
-            </SheetHeader>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-              <dt className="text-muted-foreground">Event id</dt>
-              <dd className="min-w-0">
-                <InlineCode className="text-xs">{cell(row.id)}</InlineCode>
-              </dd>
-              {row.index ? (
-                <>
-                  <dt className="text-muted-foreground">Index</dt>
-                  <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">{cell(row.index)}</dd>
-                </>
-              ) : null}
-              {row.source_id ? (
-                <>
-                  <dt className="text-muted-foreground">Source</dt>
-                  <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">{cell(row.source_id)}</dd>
-                </>
-              ) : null}
-              {row.in_evidence?.length ? (
-                <>
-                  <dt className="text-muted-foreground">Cited by</dt>
-                  <dd>{`Finding ${row.in_evidence.map((i) => i + 1).join(', ')}`}</dd>
-                </>
-              ) : null}
-            </dl>
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl<EventView>
-                size="sm"
-                aria-label="Show the event as"
-                value={view}
-                onValueChange={setView}
-                options={[
-                  { value: 'table', label: 'Table' },
-                  { value: 'json', label: 'JSON' },
-                ]}
-              />
-              {logsHref ? (
-                <a
-                  href={logsHref}
-                  className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ExternalLink className="size-3.5" aria-hidden />
-                  Open in Logs
-                </a>
-              ) : null}
-            </div>
-            <p aria-live="polite" className="sr-only">
-              {announce}
-            </p>
-            {view === 'table' ? (
-              <div className="min-w-0" data-testid="case-event-fields">
-                <dl className="grid grid-cols-1 gap-y-1.5 rounded-md border border-border bg-card p-2 font-mono text-xs sm:grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] sm:gap-x-3">
-                  {flat.fields.map((field, index) => (
-                    <React.Fragment key={`${field.path}-${index}`}>
-                      <dt className="text-muted-foreground [overflow-wrap:anywhere]">{field.path}</dt>
-                      <dd className="min-w-0 text-foreground [overflow-wrap:anywhere]">{field.text}</dd>
-                    </React.Fragment>
-                  ))}
-                </dl>
-                {flat.total > flat.fields.length ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {`and ${(flat.total - flat.fields.length).toLocaleString('en-US')} more fields; the JSON view has them all.`}
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <JsonViewer
-                value={record}
-                label="Event record"
-                filename={`${safeName(caseId)}-event-${safeName(String(row.id))}.json`}
-                onCopied={(ok) => setAnnounce(ok ? 'Copied the event record.' : 'Could not copy the event record.')}
-              />
-            )}
-          </div>
-        ) : null}
-      </SheetContent>
-    </Sheet>
   );
 };
 

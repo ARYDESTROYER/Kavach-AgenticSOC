@@ -14,6 +14,7 @@ import { overdueWords, type SlaClockWire, type SlaReadingWire } from '@/lib/expl
 import type { Explanation } from '@/lib/explain/types';
 import type { Case, RiskBreakdown } from '@/lib/types';
 
+import { isEventActivity } from '@/lib/case-members';
 import { isAutoClosedByAI } from '@/soc/components/badges';
 import { canonicalVerdict, isTerminalStatus, verdictWords } from '@/soc/components/outcome';
 import type { ScoreBand } from '@/soc/components/palette';
@@ -76,6 +77,9 @@ export function pctPair(value: number, bar: number): [string, string] {
   return [`${a}%`, `${b}%`];
 }
 
+/** The Summary verdict headline of an Event activity case (no run is pending). */
+export const EVENT_ACTIVITY_HEADLINE = 'Not sent to the AI';
+
 /**
  * The gate meter's reading: the AI's confidence against the auto-close bar of TODAY's
  * policy for the verdict class (the triage read carries today's policy; the decision
@@ -91,7 +95,8 @@ export function gateReading(c: Case, policy: FpPolicy | undefined): GateReading 
     kind: 'unassessed',
     result: 'none',
     verdict,
-    verdictWords: verdict ? verdictWords(c.verdict) : 'Awaiting AI',
+    // Event activity was never sent to the AI, so nothing awaits it (X12).
+    verdictWords: verdict ? verdictWords(c.verdict) : isEventActivity(c) ? EVENT_ACTIVITY_HEADLINE : 'Awaiting AI',
     confidence: pct,
     confidenceText: pct !== null ? `${Math.round(pct)}%` : '',
     bar: null,

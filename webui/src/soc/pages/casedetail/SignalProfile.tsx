@@ -14,6 +14,7 @@
 import * as React from 'react';
 
 import type { Case, RiskInputs } from '@/lib/types';
+import { caseMemberCount } from '@/lib/case-members';
 import { humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { displayBand, displayScore, trimmed } from '@/lib/explain/rounding';
@@ -287,9 +288,12 @@ export interface SignalProfileProps {
   className?: string;
 }
 
-/** The events the case holds now (its member keys, else its member ids). */
+/**
+ * Every member event the case attached (Round 19 EVR: `member_count`, which counts past the
+ * newest 1,000 references the case keeps; a case stored before 0.2.1 reads its list length).
+ */
 export function caseEventCount(c: Case): number {
-  return c.member_event_keys?.length || c.member_event_ids?.length || 0;
+  return caseMemberCount(c);
 }
 
 /**

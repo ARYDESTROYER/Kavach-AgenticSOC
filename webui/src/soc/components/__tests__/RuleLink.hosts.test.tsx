@@ -59,7 +59,7 @@ import { SignatureList, topSignatureItems } from '@/soc/pages/Overview';
 import Tuning from '@/soc/pages/Tuning';
 import type { TuningRecommendationsResponse } from '@/soc/pages/Tuning.api';
 import { FutileRuleLinks } from '../HealthDiagnostics';
-import { UnifiedLogsBody } from '../UnifiedLogsSheet';
+import { EventTable } from '../logs/EventTable';
 import { resetRuleSheetStoreForTests } from '../rule-sheet-store';
 import { latestFixture, summaryFixture } from './rule-sheet.fixtures';
 
@@ -151,70 +151,39 @@ describe('Case Manager facts rail', () => {
   });
 });
 
-describe('Logs row detail', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
+describe('Logs event table (Round 19: the one event table)', () => {
   it('opens the rule of a row over the Logs window', async () => {
     const user = userEvent.setup();
-    logsMock.mockResolvedValue({
-      ...latestFixture(1),
-      logs: [{ ...latestFixture(1).logs[0], id: 'evt-9', rule: 'auth.failed_login' }],
-    });
-    render(<UnifiedLogsBody initialFrom="now-24h" />);
-    await screen.findByRole('table');
-    await user.click(await screen.findByRole('button', { name: 'Show raw event for evt-9' }));
-    const entities = screen.getByTestId('ulog-row-entities');
-    await user.click(within(entities).getByRole('button', { name: 'Open rule auth.failed_login' }));
+    render(
+      <TooltipProvider>
+        <EventTable
+          caption="Events matching the query"
+          ruleOrigin="Logs"
+          ruleWindow={{ from: 'now-24h', to: 'now', label: 'Last 24 hours' }}
+          rows={[
+            {
+              id: 'evt-9',
+              ts: '2026-10-11T10:05:00Z',
+              ts_ms: Date.parse('2026-10-11T10:05:00Z'),
+              source_id: 'src-1',
+              source_name: 'Prod Elasticsearch',
+              rule: 'auth.failed_login',
+              message: 'failed login',
+            },
+          ]}
+          onOpenEvent={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open rule auth.failed_login' }));
     await expectSheet('auth.failed_login', 'Logs');
     await waitFor(() =>
-      expect(summaryMock).toHaveBeenCalledWith({ rule: 'auth.failed_login', window: 'now-24h' }, expect.any(AbortSignal)),
+      // The row's own source scopes the sheet's figures.
+      expect(summaryMock).toHaveBeenCalledWith(
+        { rule: 'auth.failed_login', window: 'now-24h', source_id: 'src-1' },
+        expect.any(AbortSignal),
+      ),
     );
-  });
-
-  it('keeps the rule sheet open while Logs live tail refreshes: the tail pauses under it and resumes on close', async () => {
-    const base = latestFixture(1).logs[0];
-    let tableReads = 0;
-    logsMock.mockImplementation(async (params: { rule?: string }) => {
-      if (params?.rule) return latestFixture();
-      tableReads += 1;
-      // The first read holds evt-9; every later one only a newer event, so a tick that ran
-      // would drop the expanded row and its rule link.
-      const row =
-        tableReads === 1
-          ? { ...base, id: 'evt-9', rule: 'auth.failed_login' }
-          : { ...base, id: `evt-new-${tableReads}`, ts: '2030-01-01T00:00:00Z', rule: 'other' };
-      return { ...latestFixture(1), logs: [row] };
-    });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<UnifiedLogsBody initialFrom="now-24h" />);
-    await screen.findByRole('table');
-    // Round 14: Live is the time-range pill's cadence (Off or Live), not a switch.
-    await user.click(screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' }));
-    await user.click(await screen.findByRole('option', { name: 'Live' }));
-    expect(tableReads).toBe(1);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show raw event for evt-9' }));
-    const link = within(screen.getByTestId('ulog-row-entities')).getByRole('button', { name: 'Open rule auth.failed_login' });
-    fireEvent.click(link);
-    const dialog = await expectSheet('auth.failed_login', 'Logs');
-    expect(tableReads).toBe(1);
-    await act(async () => {
-      vi.advanceTimersByTime(25_000);
-    });
-    // No table read while the sheet covers the rows, so nothing it was opened from goes.
-    expect(tableReads).toBe(1);
-    expect(screen.getByRole('dialog')).toBe(dialog);
-    expect(link.isConnected).toBe(true);
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(link));
-    // Closed: the tail resumes on its next tick.
-    await act(async () => {
-      vi.advanceTimersByTime(10_500);
-    });
-    await waitFor(() => expect(tableReads).toBe(2));
   });
 });
 

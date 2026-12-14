@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { BarList } from '../BarList';
+import { BAR_FILL, BarList } from '../BarList';
 
 describe('BarList footer row', () => {
   it('renders no trailing footer row when a bar has neither a sub nor showPercent', () => {
@@ -64,5 +64,23 @@ describe('BarList figures and shares (Round 14, audit finding 24)', () => {
     expect(container.querySelector('.uppercase')).toBeNull();
     expect(getByText('60')).toHaveClass('tabular-nums');
     expect(getByText('01')).toHaveClass('tabular-nums');
+  });
+});
+
+describe('BarList fill (Round 19 UIF, sweep finding 19)', () => {
+  it('draws a solid first-chart-colour bar on the muted track by default, never a gradient', () => {
+    const { getByRole } = render(<BarList items={[{ label: 'Alpha', value: 10 }]} />);
+    const bar = getByRole('progressbar', { name: 'Alpha' });
+    expect(bar).toHaveClass(BAR_FILL);
+    expect(BAR_FILL).toBe('bg-chart-1');
+    expect(bar.className).not.toMatch(/accent-bar|gradient/);
+    expect(bar.parentElement).toHaveClass('bg-muted');
+  });
+
+  it("keeps a row's own semantic colour", () => {
+    const { getByRole } = render(<BarList items={[{ label: 'Critical', value: 3, color: 'bg-critical' }]} />);
+    const bar = getByRole('progressbar', { name: 'Critical' });
+    expect(bar).toHaveClass('bg-critical');
+    expect(bar).not.toHaveClass(BAR_FILL);
   });
 });

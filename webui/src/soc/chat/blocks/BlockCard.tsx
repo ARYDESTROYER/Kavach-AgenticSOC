@@ -811,7 +811,7 @@ function BlockCardBody({
         {views.length >= 2 || matrixView ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-2xs uppercase tracking-wide text-muted-foreground">Show as</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Show as</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={showAsValue}
               onValueChange={(v) => {
@@ -844,7 +844,7 @@ function BlockCardBody({
         {series ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-2xs uppercase tracking-wide text-muted-foreground">Series</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Series</DropdownMenuLabel>
             {series.labels.map((label, k) => (
               <DropdownMenuCheckboxItem
                 key={`${k}-${label}`}

@@ -24,7 +24,7 @@
  *     says "In progress".
  *   - The tooltip never derives `new_cases − closed`: policy-closed cases are counted in
  *     arrivals but excluded from `closed`, so the difference is not "still open".
- *   - Alerts ingested is a DIFFERENT population (an ingest tally) and is labelled so.
+ *   - Records ingested is a DIFFERENT population (an ingest tally) and is labelled so.
  *   - While `stale` (the card's totals belong to the previous window) every numeral is
  *     withheld: no axis numbers, no tooltip, no data table — the marks stay, dimmed, so
  *     the frame does not jump.
@@ -602,7 +602,7 @@ function BucketTooltipBody({ point, bands, truncated }: BucketTooltipBodyProps) 
         {contextRow(
           point.alerts,
           fmtNumber,
-          'alerts ingested (not cases)',
+          'records ingested (not cases)',
           'not recorded',
           'human-vs-ai-tooltip-alerts',
         )}
@@ -1130,7 +1130,7 @@ export function CloseAttributionChart({
               <th scope="col">Arrived, incl. policy-closed</th>
               <th scope="col">Sent to human</th>
               <th scope="col">False positive rate</th>
-              <th scope="col">Alerts ingested (not cases)</th>
+              <th scope="col">Records ingested (not cases)</th>
             </tr>
           </thead>
           <tbody>

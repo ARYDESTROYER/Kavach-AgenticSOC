@@ -30,6 +30,7 @@ from typing import Any, Literal
 
 from ..connectors.base import StructuredQuery
 from ..constants import DEFAULT_SEVERITY_SCALE_MAX, SourceType
+from ..ocsf.model import resolve_severity_scale_max
 from .severity_levels import (
     LEVELS_ASCENDING,
     RawSeverityRange,
@@ -95,9 +96,12 @@ def log_message(src: dict[str, Any]) -> str:
     return ""
 
 
-def log_row(ev) -> dict[str, Any]:
+def log_row(ev, scale_max: Any = None) -> dict[str, Any]:
     """Project a RawEvent → the browse-logs row contract. _raw is the full log
-    document (log data, never secrets)."""
+    document (log data, never secrets). Round 19 adds ``role`` and ``feed_id`` and,
+    when the caller knows the source's severity ceiling (``scale_max``), the named
+    ``level`` on that ceiling and the ceiling itself, so a pull source's native value
+    (a Wazuh ``rule.level`` 12 of 15) reads Critical, never Low on the 0 to 100 ladder."""
     import datetime as _dt
     ts_iso = ""
     if getattr(ev, "timestamp_millis", 0):
@@ -111,8 +115,16 @@ def log_row(ev) -> dict[str, Any]:
         "rule": ev.rule or ev.rule_name,
         "severity": ev.severity,
         "message": log_message(ev.source or {}),
+        # Round 19 (EVT SPEC 4.3, additive): the role of the feed the event came from
+        # (``events`` or ``alerts``) and the feed's id (``""`` for a source without feeds).
+        "role": getattr(ev, "index_role", None) or "events",
+        "feed_id": getattr(ev, "feed_id", None) or "",
         "_raw": ev.source or {},
     }
+    if scale_max is not None:
+        ceiling = resolve_severity_scale_max(scale_max) or DEFAULT_SEVERITY_SCALE_MAX
+        row["level"] = level_of_raw(ev.severity, ceiling)
+        row["scale_max"] = float(ceiling)
     index = getattr(ev, "index", "")
     if index and getattr(ev, "source_id", None):
         # Round 18 (additive): the index a pull source's event came from, so a row can

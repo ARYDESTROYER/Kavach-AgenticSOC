@@ -448,8 +448,8 @@ def test_sources_health_shape(client):
     assert push["kind"] == "push"
     assert push["can_browse"] is True
     assert "buffer_depth" in push
-    # No secrets in any health row.
+    # No secrets in any health row. Round 19: ``secret_lost`` lists lost secret NAMES.
     for row in rows.values():
         for k in row:
-            assert "secret" not in k
+            assert "secret" not in k or k == "secret_lost"
             assert "api_key" not in k

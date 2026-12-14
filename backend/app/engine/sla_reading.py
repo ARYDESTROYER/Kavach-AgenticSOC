@@ -89,7 +89,8 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
     stored priority, the ITIL projection the case list shows), or ``None`` when the
     policy is off, the case has no priority with a target, or it has no readable start.
 
-    Keys: ``clock`` (``response`` or ``resolution``), ``start_at``, ``anchor``
+    Keys: ``clock`` (``response`` or ``resolution``), ``start_at``, ``start_source``
+    (``detected_at``, ``created_at`` or, Round 19, ``event_activity_left``), ``anchor``
     (``created``, ``acknowledged`` or ``status_history``), ``responded_at``,
     ``target_minutes``, ``due_at``, ``elapsed_minutes``, ``state``, ``priority``,
     ``priority_source`` (``case_record`` or ``priority_matrix``), plus ``running``,
@@ -99,11 +100,15 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
         targets = getattr(policy, "targets", None) or {}
         if policy is None or not bool(getattr(policy, "enabled", False)) or not targets:
             return None
+        timings = _CaseTimings(case)
+        # Round 19 (EVR, C11): Event activity has no SLA (the triage read says
+        # ``sla_not_tracked: "event_activity"``, :func:`sla_not_tracked`).
+        if timings.event_activity or timings.closed_as_event_activity:
+            return None
         priority = _sla_priority(case, prefs)
         target = targets.get(priority) if priority else None
         if target is None:
             return None
-        timings = _CaseTimings(case)
         reading = sla_case_reading(case, target, timings, now=now or datetime.now(timezone.utc))
         clock = _current_clock(reading)
         if reading.start is None or clock is None:
@@ -116,6 +121,9 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
         return {
             "clock": clock.clock,
             "start_at": _iso(clock.start),
+            # Round 19 (EVR, X11): what started the clock: ``detected_at``, ``created_at`` or
+            # ``event_activity_left`` (the moment a person or a signal took it out of Event activity).
+            "start_source": reading.start_source or None,
             "anchor": _ANCHOR_BY_SOURCE.get(responded_source, "created"),
             "responded_at": _iso(responded),
             "target_minutes": clock.target_minutes,
@@ -138,4 +146,18 @@ def case_sla_reading(case: Case, prefs: Any, *, now: datetime | None = None) -> 
         return None
 
 
-__all__ = ["case_sla_reading"]
+def sla_not_tracked(case: Case) -> str | None:
+    """Round 19 (EVR, C11): why a case has no SLA reading by design: ``event_activity`` for an
+    open case no signal sent and nobody picked up (or one closed while it was), else None."""
+    if getattr(case, "origin_role", None) != "event":
+        return None
+    try:
+        timings = _CaseTimings(case)
+    except Exception:  # noqa: BLE001
+        return None
+    if timings.event_activity or timings.closed_as_event_activity:
+        return "event_activity"
+    return None
+
+
+__all__ = ["case_sla_reading", "sla_not_tracked"]

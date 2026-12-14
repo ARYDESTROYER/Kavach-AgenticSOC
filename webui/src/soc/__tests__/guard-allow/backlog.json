@@ -1,5 +1,66 @@
 {
   "package": "backlog",
-  "note": "Files no Round 14 package owns (recorded by W2a when the guard landed). Each entry is exact and only ever goes down. The orchestrator assigns each file to a package (SPEC 7.1), which then moves the entry into its own file and empties it; this file is empty before WP-GEN.",
-  "entries": []
+  "note": "Files no Round 14 package owns (recorded by W2a when the guard landed). Each entry is exact and only ever goes down. The orchestrator assigns each file to a package (SPEC 7.1), which then moves the entry into its own file and empties it; this file is empty before WP-GEN. Round 19 UIF added the offenders of the widened tracked-capitals rule and the new arbitrary-text-size and direct-date-format rules in files no Round 19 package owns (mostly the chat answer blocks).",
+  "entries": [
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/blocks/renderers/EntityView.tsx",
+      "max": 2
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/blocks/renderers/KpiGroupView.tsx",
+      "max": 1
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/blocks/renderers/MitreView.tsx",
+      "max": 2
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/blocks/renderers/SeverityBreakdownView.tsx",
+      "max": 1
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/blocks/renderers/SimpleViews.tsx",
+      "max": 1
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/blocks/renderers/TimelineView.tsx",
+      "max": 1
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/chat/composer/AccessPopover.tsx",
+      "max": 1
+    },
+    {
+      "rule": "uppercase-tracking",
+      "file": "soc/components/BrandingEditor.tsx",
+      "max": 2
+    },
+    {
+      "rule": "arbitrary-text-size",
+      "file": "soc/components/ColumnsMenu.tsx",
+      "max": 2
+    },
+    {
+      "rule": "arbitrary-text-size",
+      "file": "soc/components/HelpTip.tsx",
+      "max": 1
+    },
+    {
+      "rule": "arbitrary-text-size",
+      "file": "soc/components/MfaSetupCard.tsx",
+      "max": 1
+    },
+    {
+      "rule": "arbitrary-text-size",
+      "file": "soc/components/NotificationsEditor.tsx",
+      "max": 1
+    }
+  ]
 }

@@ -51,7 +51,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from ..audit.context import audit_context
 from ..audit.views import ViewRecorder
 from ..connectors.registry import get_registry
+from ..engine.case_members import case_member_count
 from ..engine.log_rows import log_row
+from ..engine.severity_levels import source_scale_max
 from ..models import (
     CASE_EVENTS_MAX_LIMIT,
     AuditTarget,
@@ -200,8 +202,9 @@ def _evidence_index(case: Case) -> dict[str, list[int]]:
     return cited
 
 
-def _row(ev: RawEvent, case: Case, cited: Mapping[str, list[int]]) -> dict[str, Any]:
-    row = log_row(ev)
+def _row(ev: RawEvent, case: Case, cited: Mapping[str, list[int]], scale_max: float | None = None) -> dict[str, Any]:
+    # Round 19 (EVT RC-04): the level named on the source's own severity ceiling.
+    row = log_row(ev, scale_max=scale_max)
     row["index"] = ev.index or None
     row["source_id"] = ev.source_id or case.source_id
     findings = set(cited.get(ev.id, [])) | set(cited.get(ev.event_key(), []))
@@ -288,6 +291,8 @@ async def case_events(
     envelope: dict[str, Any] = {
         "case_id": case_id, "expected": len(members), "limit": limit,
         "truncated": more, "next_cursor": str(offset + limit) if more else None,
+        # Round 19 (EVR, C15): every member attached; ``expected`` stays the retained count.
+        "member_total": case_member_count(case),
     }
     if not page:
         return CaseEventsPage(**envelope, available=True)
@@ -308,7 +313,8 @@ async def case_events(
     if not kept:
         return CaseEventsPage(**envelope, available=False, reason="aged_out")
     cited = _evidence_index(case)
-    rows = [_row(ev, case, cited) for ev in kept]
+    scale = source_scale_max(state.prefs, case.source_id)
+    rows = [_row(ev, case, cited, scale) for ev in kept]
     await RECORDER.note_case(
         state.audit, actor=current_username(request) or "analyst", case=case,
         returned=len(rows), context=audit_context(request),
