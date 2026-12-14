@@ -868,7 +868,12 @@ History is reconstructed from `git log`.
   name in any time zone; Over time names its zone (`day_zone` on the telemetry) and draws
   whole-number ticks; moving back from a library row, or History from the chooser, returns
   focus to the chooser; the governance strip names the version moved back most recently;
-  the Trials panel says where a moved-back trial came from (`returned_from_version`).
+  the Trials panel says where a moved-back trial came from (`returned_from_version`). A
+  trial view near its 2,000-record bound no longer holds the server for seconds (about 40
+  seconds in a test with 2,000 classified disagreements on one side): the progress card's
+  needed counts are found by binary search over the same window, and the exact McNemar
+  test builds each term from the one before, both giving the same figures as before, and
+  the view's and the telemetry's figures are computed off the event loop.
 
 - **Event activity in the figures, and module values** (Round 19, the integration review;
   problems in this round's new code, fixed before release).

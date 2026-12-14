@@ -51,7 +51,7 @@ import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from ..constants import TERMINAL_CASE_STATUSES
 from ..models import (
@@ -789,11 +789,44 @@ def distribution(metric: str, normal: list[float | None], trial: list[float | No
     )
 
 
-def _smallest(predicate: Any, start: int) -> int | None:
-    for value in range(int(start), int(start) + NEEDED_SEARCH_MAX + 1):
-        if predicate(value):
-            return value
-    return None
+def _smallest(predicate: Callable[[int], bool], start: int) -> int | None:
+    """The smallest value from ``start`` to ``start + NEEDED_SEARCH_MAX`` (both included)
+    for which ``predicate`` holds, or None when it holds for none of them.
+
+    Found by binary search, which gives the answer a value-by-value scan gives as long as
+    the predicate is monotone in the window: false up to some value, true from it on.
+    Every caller passes "exact McNemar p below alpha" for a pair whose smaller cell stays
+    fixed while the other one grows (:func:`needed_for_ahead` grows ``c`` from ``b + 1``,
+    :func:`needed_for_behind` grows ``b`` from ``c + 1``, and the smallest one-sided count
+    grows ``k`` in ``(0, k)`` from 1), and that p never rises as the larger cell grows:
+
+    * With the smaller cell fixed at ``k`` and ``n = b + c``, the tail is ``P(X <= k)`` for
+      ``X`` the number of heads in ``n`` fair coin tosses. One more toss adds a head with
+      chance one half, so the tail over ``n + 1`` tosses is the tail over ``n`` less half
+      the chance of exactly ``k`` heads in ``n``: ``P(X' <= k) = P(X <= k) - P(X = k) / 2``.
+      The exact tail falls with every step.
+    * ``stats.mcnemar_exact`` turns the exact tail into a float with one correctly rounded
+      integer division. Rounding to the nearest float never puts two numbers in the
+      opposite order, so the float tail never rises (two steps can round to the same
+      float, and a tail below the smallest float rounds to 0.0).
+    * Doubling a float is exact and ``min(1, x)`` keeps the order, so p never rises, and
+      "p below alpha" is false up to some value and true from it on.
+
+    The window and the None past it are the scan's. The search treats the value just past
+    the window as true without testing it, so it tests at most
+    ``ceil(log2(NEEDED_SEARCH_MAX + 2))`` values (11) instead of up to 2,001, each one an
+    exact McNemar over up to about 6,000 tosses."""
+    low = int(start)
+    past = low + NEEDED_SEARCH_MAX + 1
+    high = past
+    # Every value below ``low`` is false, ``high`` is true (or the value past the window).
+    while low < high:
+        middle = (low + high) // 2
+        if predicate(middle):
+            high = middle
+        else:
+            low = middle + 1
+    return None if low == past else low
 
 
 def needed_for_ahead(b: int, *, before_target: bool) -> int | None:

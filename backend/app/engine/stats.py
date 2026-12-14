@@ -48,15 +48,29 @@ def mcnemar_exact(b: int, c: int) -> float:
 
     Exact rather than the uncorrected chi-square because ``b + c`` is small here by
     construction, which is precisely where the asymptotic test is wrong.
+
+    With ``n = b + c`` and ``k = min(b, c)`` the p value is ``min(1, 2 * T / 2^n)``, where
+    ``T`` is the integer ``C(n, 0) + C(n, 1) + ... + C(n, k)``. Each term is built from the
+    one before with exact integers, ``C(n, i + 1) = C(n, i) * (n - i) // (i + 1)`` (the
+    division leaves no remainder, since ``C(n, i) * (n - i) = C(n, i + 1) * (i + 1)``), so
+    ``T`` is the very integer a sum of ``math.comb(n, i)`` gives and the float is the same
+    correctly rounded integer division, bit for bit. The cost is ``k`` multiplications by
+    a small number instead of ``k`` binomial coefficients computed afresh: a runbook trial
+    can hold 2,000 classified disagreements, and its progress searches call this a few
+    dozen times a request (``runbook_trial_stats.needed_for_ahead``).
     """
     n = int(b) + int(c)
     if n == 0:
         return 1.0
     k = min(int(b), int(c))
+    tail = 0
+    term = 1  # C(n, i) at the top of each turn, starting from C(n, 0)
+    for i in range(k + 1):
+        tail += term
+        term = term * (n - i) // (i + 1)
     # Integer true division: exact for any n (``float(2 ** n)`` overflows past n = 1023,
     # and a trial's discordant pairs can reach 2,000), and the same value below it.
-    tail = sum(math.comb(n, i) for i in range(k + 1)) / (2 ** n)
-    return min(1.0, 2.0 * tail)
+    return min(1.0, 2.0 * (tail / (2 ** n)))
 
 
 def mcnemar_chi2_corrected(b: int, c: int) -> float | None:
