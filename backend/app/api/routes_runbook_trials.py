@@ -600,10 +600,17 @@ async def build_telemetry(state: AppState, runbook_id: str, *, trial_id: str | N
         max_shadow_runs_per_day=int(config.max_shadow_runs_per_day),
         cap_days=int(meta.counters.cap_days), skips=skips,
     )
-    out = stats.telemetry(
+    names = source_labels_for(state, sources_read)
+    # The telemetry is a pure fold over what was just read (the records, the labels, the
+    # day documents and the version's definition). At a trial's 2,000 records it takes
+    # over a tenth of a second, so it runs in a worker thread and the event loop keeps
+    # serving other requests, polling and the event stream meanwhile. The thread is given
+    # only these objects, never a store, the bus or the state.
+    out = await asyncio.to_thread(
+        stats.telemetry,
         meta, records, labels, now=now, today=today, start_day=start_day, days=days,
         days_truncated=truncated, day_docs=day_docs, definition=definition, include_cost=include_cost,
-        limits=limits, source_labels=source_labels_for(state, sources_read),
+        limits=limits, source_labels=names,
     )
     out.generated_at = iso_now()
     out.day_zone = _operator_zone(state)
