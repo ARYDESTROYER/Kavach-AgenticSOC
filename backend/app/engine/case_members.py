@@ -12,7 +12,7 @@ bound, and must not save, refresh the index and nudge every open Case Manager on
   :data:`~app.constants.CASE_ATTACH_HOURS_MAX` into one rolled-up entry.
 * :class:`EventAttachBuffer` holds new members of an event activity case between saves (at most every
   ``events_routing.attach_save_seconds``; sooner on a reason band, routing, origin or doubling change, or
-  when the case stops being event activity).
+  when the case stops being event activity). A save that fails or is cancelled puts them back.
 
 Pure apart from the buffer. Bounds drop references, never cases, and every reader says so (#4). Never
 read by ``decide()`` (#3).
@@ -227,7 +227,7 @@ def append_attach_history(history: list[dict[str, Any]], added: int, now_iso: st
 # The attach buffer
 # --------------------------------------------------------------------------- #
 class _Pending:
-    __slots__ = ("entries", "overflow", "floor_millis", "since")
+    __slots__ = ("entries", "overflow", "floor_millis", "since", "unsure")
 
     def __init__(self, since: float = 0.0) -> None:
         self.entries: "collections.OrderedDict[str, tuple[str, int]]" = collections.OrderedDict()
@@ -236,6 +236,10 @@ class _Pending:
         self.floor_millis = 0
         #: When the first pending entry arrived (the clock of the buffer).
         self.since = float(since)
+        #: Overflow counts of saves that failed after they were sent, as ``(witness key, count)``: such
+        #: a save may have landed, so :meth:`EventAttachBuffer.take` hands a count out again only when
+        #: the stored case lacks its witness key (a new member that save carried).
+        self.unsure: list[tuple[str, int]] = []
 
     def size(self) -> int:
         return len(self.entries)
@@ -250,6 +254,18 @@ class PendingTake(NamedTuple):
     floor_millis: int
 
 
+def save_witness(merge: MemberMerge) -> str | None:
+    """The member key that shows a save of ``merge`` landed: its newest new key, which the merge appends
+    last, so the member bound never evicts it from that save. None when the merge added no key."""
+    return merge.new_entries[-1][0] if merge.new_entries else None
+
+
+def _stored_keys(case: Any) -> set[str]:
+    if case is None:
+        return set()
+    return set(getattr(case, "member_event_keys", None) or [])
+
+
 class EventAttachBuffer:
     """Pending new members of event activity cases between saves (one per pipeline).
 
@@ -261,14 +277,25 @@ class EventAttachBuffer:
     process has not saved it), or a doubling of the stored ``member_count``. ``flush_due`` (every poll
     tick and every ingest pass) saves a case whose save came due while no new event arrived;
     ``flush_all`` (shutdown) and ``flush_over_limit`` (over :data:`ATTACH_BUFFER_MAX_ENTRIES`, largest
-    first) save under each case lock. A crash loses only the pending references, which the case's
-    ``member_count`` then misses (a known limitation). Alert-born and Active cases never buffer."""
+    first) save under each case lock.
+
+    Entries leave the buffer only with a save. A save that fails, or is cancelled, puts its take back
+    (:meth:`restore`) for the next flush or attach, since those events can already be behind the
+    durable polling cursor (#4). A pipeline build holds its take (:meth:`hold`) until it saves
+    (:meth:`settle`) or releases the case lock (:meth:`release_held`). A save that raised after it was
+    sent may have landed: the kept entries are then counted once anyway (a merge counts a key the case
+    holds once), and the overflow count waits beside a witness key so it is not counted twice. A crash
+    loses the pending references, which the case's ``member_count`` then misses (a known limitation),
+    and so does a failed save while the buffer is over its bound (:meth:`flush_over_limit`). Alert-born
+    and Active cases never buffer."""
 
     def __init__(self, *, clock=time.time, max_entries: int = ATTACH_BUFFER_MAX_ENTRIES) -> None:
         self._clock = clock
         self._max_entries = int(max_entries)
         self._pending: dict[str, _Pending] = {}
         self._saved_at: dict[str, float] = {}
+        #: Takes of pipeline builds that have not saved yet: ``case_id -> (take, witness, since)``.
+        self._held: dict[str, tuple[PendingTake, str | None, float]] = {}
         self._total = 0
 
     # ----- bookkeeping ----------------------------------------------------- #
@@ -277,7 +304,12 @@ class EventAttachBuffer:
 
     def pending_count(self, case_id: str) -> int:
         p = self._pending.get(case_id)
-        return 0 if p is None else p.size() + p.overflow
+        return 0 if p is None else p.size() + p.overflow + sum(n for _w, n in p.unsure)
+
+    def pending_since(self, case_id: str) -> float | None:
+        """When ``case_id``'s first pending entry arrived (None: nothing pending)."""
+        p = self._pending.get(case_id)
+        return None if p is None else p.since
 
     def case_ids(self) -> list[str]:
         return list(self._pending)
@@ -307,24 +339,87 @@ class EventAttachBuffer:
                 self._total -= 1
         return added
 
-    def take(self, case_id: str) -> PendingTake:
-        """Remove and return the pending ``(entries, overflow, floor_millis)`` for ``case_id``."""
+    def take(self, case_id: str, *, against: Any = None) -> PendingTake:
+        """Remove and return the pending ``(entries, overflow, floor_millis)`` for ``case_id``.
+
+        ``against`` is the stored case the take is merged into (None: no stored case, or not known). An
+        overflow count of a failed save whose witness key that case holds was stored by that save, so it
+        is left out; every other is handed out."""
         p = self._pending.pop(case_id, None)
         if p is None:
             return PendingTake([], 0, 0)
         self._total -= p.size()
-        return PendingTake([(k, v[0], v[1]) for k, v in p.entries.items()], p.overflow, p.floor_millis)
+        overflow = p.overflow
+        if p.unsure:
+            stored = _stored_keys(against)
+            overflow += sum(n for witness, n in p.unsure if witness not in stored)
+        return PendingTake([(k, v[0], v[1]) for k, v in p.entries.items()], overflow, p.floor_millis)
 
-    def _restore(self, case_id: str, taken: PendingTake, since: float) -> None:
-        """Put taken entries back after a failed save (the overflow and floor kept)."""
-        p = self._pending.get(case_id)
-        if p is None:
-            p = _Pending(since)
-            self._pending[case_id] = p
-        p.overflow += int(taken.overflow or 0)
-        p.floor_millis = max(p.floor_millis, int(taken.floor_millis or 0))
-        p.since = min(p.since, since)
-        self.add(case_id, taken.entries)
+    def restore(self, case_id: str, taken: PendingTake, *, since: float | None = None,
+                witness: str | None = None) -> None:
+        """Put ``taken`` back after its save failed or was cancelled, ahead of anything added since.
+
+        The kept entries go back as they were, with the floor (no floor test: they were kept, not
+        evicted). ``witness`` (:func:`save_witness`) says the save was sent and may have landed: the
+        overflow count then waits beside it (see :meth:`take`); without one it is certain. ``since`` is
+        when the take's first entry arrived, so the next flush comes due on the same clock."""
+        if not taken.entries and not taken.overflow:
+            return
+        later = self._pending.pop(case_id, None)
+        start = since if since is not None else (later.since if later is not None else float(self._clock()))
+        p = _Pending(start)
+        p.floor_millis = max(0, int(taken.floor_millis or 0))
+        for key, event_id, ts in taken.entries:
+            p.entries.setdefault(key, (event_id, int(ts or 0)))
+        overflow = max(0, int(taken.overflow or 0))
+        unsure = overflow if witness else 0
+        p.overflow = 0 if witness else overflow
+        if later is not None:
+            # Entries added while the save ran (none under the case lock) follow the older restored ones.
+            self._total -= later.size()
+            p.since = min(p.since, later.since)
+            p.overflow += later.overflow
+            p.unsure.extend(later.unsure)
+            p.floor_millis = max(p.floor_millis, later.floor_millis)
+            for key, value in later.entries.items():
+                p.entries.setdefault(key, value)
+        # Over the per-case bound the oldest go first, which are restored ones (``later`` holds at most
+        # the bound): counted as the save's own overflow, unsure when the save may have landed.
+        while len(p.entries) > CASE_MEMBER_KEYS_MAX:
+            _key, (_event_id, evicted_ts) = p.entries.popitem(last=False)
+            if evicted_ts > 0:
+                p.floor_millis = max(p.floor_millis, evicted_ts)
+            if witness:
+                unsure += 1
+            else:
+                p.overflow += 1
+        if witness and unsure:
+            p.unsure.append((witness, unsure))
+        self._total += p.size()
+        self._pending[case_id] = p
+
+    def hold(self, case_id: str, taken: PendingTake, merge: MemberMerge, *,
+             since: float | None = None) -> None:
+        """Remember a take a pipeline build merged (``merge``) into a case it has not saved yet, so a
+        build that fails or is cancelled can put it back (:meth:`release_held`)."""
+        if not taken.entries and not taken.overflow:
+            return
+        self.release_held(case_id)
+        start = since if since is not None else float(self._clock())
+        self._held[case_id] = (taken, save_witness(merge), start)
+
+    def settle(self, case_id: str) -> None:
+        """The build holding ``case_id``'s take saved the case: forget the take and mark the save."""
+        if case_id in self._held:
+            self.mark_saved(case_id)
+
+    def release_held(self, case_id: str) -> None:
+        """Put back the take of a build that ended without saving (:meth:`restore`, with the witness of
+        its merge, since its save may have been sent)."""
+        held = self._held.pop(case_id, None)
+        if held is not None:
+            taken, witness, since = held
+            self.restore(case_id, taken, since=since, witness=witness)
 
     def peek(self, case_id: str) -> tuple[list[tuple[str, str, int]], int]:
         p = self._pending.get(case_id)
@@ -333,6 +428,7 @@ class EventAttachBuffer:
         return [(k, v[0], v[1]) for k, v in p.entries.items()], p.overflow
 
     def mark_saved(self, case_id: str) -> None:
+        self._held.pop(case_id, None)
         self._saved_at[case_id] = float(self._clock())
         if len(self._saved_at) > 4 * CASE_MEMBER_KEYS_MAX * 10:
             # Bound the clock map: forget the oldest marks (they fall back to ``updated_at``).
@@ -379,7 +475,12 @@ class EventAttachBuffer:
 
     # ----- flushing -------------------------------------------------------- #
     async def flush_case(self, cases: Any, pipeline: Any, case_id: str) -> bool:
-        """Save ``case_id``'s pending entries under its case lock (a fresh read). True when saved."""
+        """Save ``case_id``'s pending entries under its case lock (a fresh read). True when saved.
+
+        A failed read leaves the entries pending and returns False. A failed save puts them back
+        (:meth:`restore`) and returns False; a cancelled one (the poll loop stopped at shutdown, before
+        :meth:`flush_all` runs) puts them back and re-raises, since a swallowed cancellation would keep
+        the stopping task running. A case that no longer exists drops them."""
         import contextlib
 
         from ..utils import iso_now
@@ -387,27 +488,37 @@ class EventAttachBuffer:
         case_lock = getattr(pipeline, "case_lock", None) if pipeline is not None else None
         ctx = case_lock(case_id) if callable(case_lock) else contextlib.nullcontext()
         async with ctx:
-            pending = self._pending.get(case_id)
-            since = pending.since if pending is not None else float(self._clock())
-            taken = self.take(case_id)
-            if not taken.entries and not taken.overflow:
+            self.release_held(case_id)
+            if case_id not in self._pending:
                 return False
             try:
                 fresh = await cases.get(case_id)
             except Exception as exc:  # noqa: BLE001 - keep the entries for a later flush
                 logger.warning("attach buffer: re-reading case %s failed: %s", case_id, exc)
-                self._restore(case_id, taken, since)
                 return False
-            if fresh is None:
+            since = self.pending_since(case_id)
+            taken = self.take(case_id, against=fresh)
+            if fresh is None or (not taken.entries and not taken.overflow):
                 return False
-            merge = merge_members(fresh, None, extra=taken.entries, extra_count=taken.overflow,
-                                  extra_floor_millis=taken.floor_millis)
-            if merge.added <= 0:
+            witness: str | None = None
+            try:
+                merge = merge_members(fresh, None, extra=taken.entries, extra_count=taken.overflow,
+                                      extra_floor_millis=taken.floor_millis)
+                if merge.added <= 0:
+                    return False
+                apply_members(fresh, merge)
+                fresh.updated_at = iso_now()
+                append_attach_history(fresh.history, merge.added, fresh.updated_at)
+                # From here the save may land even when it raises.
+                witness = save_witness(merge)
+                await cases.save(fresh)
+            except Exception as exc:  # noqa: BLE001 - keep the entries for a later flush
+                logger.warning("attach buffer: saving case %s failed: %s", case_id, exc)
+                self.restore(case_id, taken, since=since, witness=witness)
                 return False
-            apply_members(fresh, merge)
-            fresh.updated_at = iso_now()
-            append_attach_history(fresh.history, merge.added, fresh.updated_at)
-            await cases.save(fresh)
+            except BaseException:
+                self.restore(case_id, taken, since=since, witness=witness)
+                raise
             self.mark_saved(case_id)
             return True
 
@@ -424,8 +535,8 @@ class EventAttachBuffer:
 
     async def flush_due(self, cases: Any, pipeline: Any, *, save_seconds: int) -> int:
         """Save every pending case whose save is due by time (:meth:`due_ids`), so a quiet Event activity
-        case never holds new events past ``attach_save_seconds``. Returns how many were saved; never
-        raises."""
+        case never holds new events past ``attach_save_seconds``. A case whose save fails stays pending
+        and comes due again at the next call. Returns how many were saved; never raises."""
         saved = 0
         for case_id in self.due_ids(save_seconds=save_seconds):
             try:
@@ -437,20 +548,20 @@ class EventAttachBuffer:
 
     async def flush_over_limit(self, cases: Any, pipeline: Any) -> int:
         """While over :data:`ATTACH_BUFFER_MAX_ENTRIES`, flush the case with the most pending entries. A
-        case whose save fails (its re-read failed, so the entries came back) is dropped from the buffer
-        with :meth:`take` (the bound holds and ``len`` stays right); its references are then missed by its
-        ``member_count``, as after a crash."""
+        case whose flush fails (its read or its save failed, so the entries came back, or the flush
+        raised) is dropped from the buffer with :meth:`take`, so the bound holds and ``len`` stays right;
+        its references are then missed by its ``member_count``, as after a crash."""
         saved = 0
         while self.over_limit() and self._pending:
             largest = max(self._pending, key=lambda cid: self._pending[cid].size())
             try:
                 if await self.flush_case(cases, pipeline, largest):
                     saved += 1
-                elif largest in self._pending:
-                    dropped = self.take(largest)
-                    logger.warning("attach buffer: dropped %d pending references of case %s (save failed)",
-                                   len(dropped.entries) + dropped.overflow, largest)
+                    continue
             except Exception as exc:  # noqa: BLE001
                 logger.warning("attach buffer: flushing case %s failed: %s", largest, exc)
-                break
+            if largest in self._pending:
+                dropped = self.take(largest)
+                logger.warning("attach buffer: dropped %d pending references of case %s (save failed)",
+                               len(dropped.entries) + dropped.overflow, largest)
         return saved

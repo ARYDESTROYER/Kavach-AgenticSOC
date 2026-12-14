@@ -3,9 +3,13 @@
 An attach to an Event activity case whose reason band, routing record and origin did not change waits
 in the pipeline's buffer and saves at most every ``attach_save_seconds``; a band change, a routing
 change, a doubling of the stored member count and leaving Event activity save at once; ``flush_all``
-saves every pending merge; Active and alert-born cases save on every attach as before. Offline."""
+saves every pending merge; Active and alert-born cases save on every attach as before; a save that fails
+or is cancelled (a timed flush, an attach, a pipeline build) keeps the buffered references, counted
+once. Offline."""
 
 from __future__ import annotations
+
+import asyncio
 
 import pytest
 
@@ -334,3 +338,281 @@ async def test_the_poll_manager_flushes_due_attaches_once_per_tick() -> None:
     manager._state = SimpleNamespace(real_pipeline=pipeline, real_cases=object())
     assert await manager._flush_due_attaches(prefs) == 1
     assert calls == [45]
+
+
+# --------------------------------------------------------------------------- #
+# PR 158 review: a save that fails or is cancelled keeps the buffered references (#4). They can already be
+# behind the durable polling cursor, so dropping them lost their references and their member_count share.
+# --------------------------------------------------------------------------- #
+class _SaveFails:
+    """A case store whose ``save`` raises ``times`` times: before writing, or after (``landed``)."""
+
+    def __init__(self, inner, *, times: int = 1, landed: bool = False) -> None:
+        self._inner = inner
+        self.times = times
+        self.landed = landed
+
+    async def get(self, case_id):
+        return await self._inner.get(case_id)
+
+    async def save(self, case):
+        if self.times > 0:
+            self.times -= 1
+            if self.landed:
+                await self._inner.save(case)
+            raise RuntimeError("store timed out")
+        await self._inner.save(case)
+
+
+class _SaveHangs:
+    """A case store whose ``save`` never returns (it writes first when ``landed``), so it can be cancelled."""
+
+    def __init__(self, inner, *, landed: bool = False) -> None:
+        self._inner = inner
+        self.landed = landed
+        self.started = asyncio.Event()
+
+    async def get(self, case_id):
+        return await self._inner.get(case_id)
+
+    async def save(self, case):
+        if self.landed:
+            await self._inner.save(case)
+        self.started.set()
+        await asyncio.Event().wait()
+
+
+def _member_case(case_id: str, n: int = 5):
+    from app.models import Case, Entity
+
+    return Case(case_id=case_id, cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+                entity=Entity(type=EntityType.IP, value=IP), member_count=n,
+                member_event_keys=[f"o{i}" for i in range(n)], member_event_ids=[f"o{i}" for i in range(n)],
+                member_event_millis=[100 + i for i in range(n)])
+
+
+async def _store_with(*case_ids: str):
+    from app.es.fake import InMemoryESClient
+    from app.stores.cases import CaseStore
+
+    store = CaseStore(InMemoryESClient())
+    for case_id in case_ids:
+        await store.save(_member_case(case_id))
+    return store
+
+
+def _entries(n: int, prefix: str = "n") -> list[tuple[str, str, int]]:
+    return [(f"{prefix}{i}", f"{prefix}{i}", 5_000 + i) for i in range(n)]
+
+
+def _attach_added(case) -> list[int]:
+    return [int(e["added_events"]) for e in case.history if e.get("event") == "attach"]
+
+
+def _fail_next_save(app_state, monkeypatch, *, landed: bool = False) -> None:
+    real_save = app_state.cases.save
+    left = {"n": 1}
+
+    async def save(case):
+        if left["n"] > 0:
+            left["n"] -= 1
+            if landed:
+                await real_save(case)
+            raise RuntimeError("store timed out")
+        await real_save(case)
+
+    monkeypatch.setattr(app_state.cases, "save", save)
+
+
+@asyncio_mark
+async def test_a_due_flush_whose_save_fails_keeps_every_entry_for_the_next_flush() -> None:
+    inner = await _store_with("case-f")
+    store = _SaveFails(inner)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    entries = _entries(30)
+    buf.add("case-f", entries)
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    assert buf.pending_count("case-f") == 30 and len(buf) == 30
+    assert (await inner.get("case-f")).member_count == 5
+    assert await buf.flush_due(store, None, save_seconds=0) == 1
+    stored = await inner.get("case-f")
+    assert stored.member_count == 35
+    assert {k for k, _, _ in entries} <= set(stored.member_event_keys)
+    assert _attach_added(stored) == [30]
+    assert len(buf) == 0 and buf.pending_count("case-f") == 0
+
+
+@asyncio_mark
+async def test_a_failed_save_keeps_the_overflow_count_and_the_floor() -> None:
+    inner = await _store_with("case-o")
+    store = _SaveFails(inner)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("case-o", _entries(1200))
+    assert buf.pending_count("case-o") == 1200 and len(buf) == 1000
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    assert buf.pending_count("case-o") == 1200 and len(buf) == 1000
+    assert await buf.flush_due(store, None, save_seconds=0) == 1
+    stored = await inner.get("case-o")
+    assert stored.member_count == 1205
+    assert stored.member_event_keys == [f"n{i}" for i in range(200, 1200)]
+    assert stored.member_floor_millis == 5_000 + 199
+    assert _attach_added(stored) == [1200]
+
+
+@asyncio_mark
+async def test_a_save_that_landed_and_then_raised_is_not_counted_twice() -> None:
+    """The kept entries are counted once by key; the overflow count waits beside its witness key."""
+    inner = await _store_with("case-l")
+    store = _SaveFails(inner, landed=True)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("case-l", _entries(1200))
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    assert (await inner.get("case-l")).member_count == 1205  # it landed
+    assert buf.pending_count("case-l") == 1200  # but the buffer cannot know that yet
+    # The next flush finds every kept key and the witness stored: nothing is new, nothing is saved.
+    assert await buf.flush_due(store, None, save_seconds=0) == 0
+    stored = await inner.get("case-l")
+    assert stored.member_count == 1205 and _attach_added(stored) == [1200]
+    assert len(buf) == 0 and buf.pending_count("case-l") == 0
+
+
+@asyncio_mark
+@pytest.mark.parametrize("landed", [False, True])
+async def test_a_cancelled_save_puts_the_entries_back_and_the_cancellation_goes_on(landed: bool) -> None:
+    """A poll loop stopped at shutdown cancels its flush mid-save: the entries come back for the shutdown
+    flush, and the cancellation is not swallowed."""
+    inner = await _store_with("case-c")
+    store = _SaveHangs(inner, landed=landed)
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("case-c", _entries(1200))
+    task = asyncio.create_task(buf.flush_due(store, None, save_seconds=0))
+    await asyncio.wait_for(store.started.wait(), 5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert buf.pending_count("case-c") == 1200 and len(buf) == 1000
+    assert await buf.flush_all(inner, None) == (0 if landed else 1)
+    stored = await inner.get("case-c")
+    assert stored.member_count == 1205 and _attach_added(stored) == [1200]
+    assert len(buf) == 0
+
+
+@asyncio_mark
+async def test_a_failed_save_over_the_limit_drops_that_case_so_the_bound_holds() -> None:
+    inner = await _store_with("case-a", "case-b")
+    store = _SaveFails(inner)
+    buf = EventAttachBuffer(clock=lambda: 0.0, max_entries=1500)
+    buf.add("case-a", _entries(1000, "a"))
+    buf.add("case-b", _entries(600, "b"))
+    assert buf.over_limit()
+    assert await buf.flush_over_limit(store, None) == 0
+    assert not buf.over_limit() and len(buf) == 600
+    assert "case-a" not in buf.case_ids() and buf.pending_count("case-b") == 600
+    assert (await inner.get("case-a")).member_count == 5  # dropped, as after a crash
+
+
+def test_restore_puts_the_take_back_ahead_of_later_entries_within_the_bound() -> None:
+    from app.models import Case, Entity
+
+    buf = EventAttachBuffer(clock=lambda: 0.0)
+    buf.add("c", [(f"a{i}", f"a{i}", 100 + i) for i in range(800)])
+    taken = buf.take("c")
+    buf.add("c", [(f"b{i}", f"b{i}", 10_000 + i) for i in range(400)])  # arrived while the save ran
+    buf.restore("c", taken, since=0.0)
+    entries, overflow = buf.peek("c")
+    assert len(entries) == 1000 and overflow == 200 and len(buf) == 1000
+    assert [k for k, _, _ in entries[:600]] == [f"a{i}" for i in range(200, 800)]  # the oldest left first
+    assert entries[-1][0] == "b399" and buf.pending_count("c") == 1200
+    # A save that may have landed: the restored count waits beside its witness key.
+    again = buf.take("c")
+    buf.restore("c", again, since=0.0, witness="b399")
+    assert buf.pending_count("c") == 1200 and buf.peek("c")[1] == 0
+    unknown = buf.take("c", against=None)  # no stored case to show the save landed: counted
+    assert unknown.overflow == 200 and len(unknown.entries) == 1000
+    buf.restore("c", again, since=0.0, witness="b399")
+    holder = Case(case_id="c", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+                  entity=Entity(type=EntityType.IP, value=IP), member_event_keys=["b399"])
+    landed = buf.take("c", against=holder)  # the stored case holds the witness: already counted
+    assert landed.overflow == 0 and len(landed.entries) == 1000 and len(buf) == 0
+
+
+@asyncio_mark
+async def test_an_attach_whose_save_fails_puts_the_buffered_events_back(app_state, monkeypatch) -> None:
+    clock = _Clock()
+    buffer = EventAttachBuffer(clock=clock)
+    app_state.pipeline.event_attach_buffer = buffer
+    prefs = routing_prefs(base=app_state.prefs)
+    case = await _register(app_state, prefs)
+    clock.t += 1
+    await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, events(IP, 3, id_prefix="x")),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    assert buffer.pending_count(case.case_id) == 3
+    _fail_next_save(app_state, monkeypatch)
+    clock.t += 200  # the next attach saves
+    with pytest.raises(RuntimeError, match="store timed out"):
+        await attach_cluster(app_state.cases, case,
+                             cluster_from_events(EntityType.IP, IP, events(IP, 2, id_prefix="y")),
+                             pipeline=app_state.pipeline, prefs=prefs)
+    assert buffer.pending_count(case.case_id) == 5
+    assert (await app_state.cases.get(case.case_id)).member_count == 60
+    assert await buffer.flush_all(app_state.cases, app_state.pipeline) == 1
+    assert (await app_state.cases.get(case.case_id)).member_count == 65
+    assert len(buffer) == 0
+
+
+@asyncio_mark
+async def test_a_candidate_rebuild_whose_save_fails_puts_the_buffered_events_back(app_state, monkeypatch) -> None:
+    clock = _Clock()
+    buffer = EventAttachBuffer(clock=clock)
+    app_state.pipeline.event_attach_buffer = buffer
+    prefs = routing_prefs(base=app_state.prefs)
+    case = await _register(app_state, prefs)
+    clock.t += 1
+    await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, events(IP, 3, id_prefix="x")),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    assert buffer.pending_count(case.case_id) == 3
+    _fail_next_save(app_state, monkeypatch)
+    with pytest.raises(RuntimeError, match="store timed out"):
+        await app_state.pipeline.register_candidate(
+            cluster_from_events(EntityType.IP, IP, events(IP, 2, id_prefix="y")),
+            SourceSurface.AUTOMATED_SCAN, prefs, awaiting_reason=case.awaiting_reason,
+        )
+    # The rebuild's take came back when it released the case lock; its cluster comes again with the poll.
+    assert buffer.pending_count(case.case_id) == 3
+    assert await buffer.flush_all(app_state.cases, app_state.pipeline) == 1
+    assert (await app_state.cases.get(case.case_id)).member_count == 63
+
+
+@asyncio_mark
+@pytest.mark.parametrize("landed", [False, True])
+async def test_an_investigation_whose_save_fails_keeps_the_buffered_events_on_its_failure_case(
+    app_state, monkeypatch, landed: bool,
+) -> None:
+    """The run's save raised: the case it routes to a person carries the buffered references, counted once
+    (the overflow beyond the newest 1,000 included) whether or not the run's save landed."""
+    from app.utils import now_utc, to_millis
+
+    clock = _Clock()
+    buffer = EventAttachBuffer(clock=clock)
+    app_state.pipeline.event_attach_buffer = buffer
+    prefs = routing_prefs(base=app_state.prefs)
+    t0 = to_millis(now_utc()) - 3_000_000
+    first = cluster_from_events(EntityType.IP, IP, events(IP, 2000, id_prefix="r0", start_ms=t0, span_s=1000))
+    await handle_clusters([first], prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+                          source_surface=SourceSurface.AUTOMATED_SCAN)
+    case = (await app_state.cases.list(limit=5))[0][0]
+    assert is_event_activity(case) and case.member_count == 2000
+    clock.t += 1
+    burst = events(IP, 1200, id_prefix="w", start_ms=t0 + 1_200_000, span_s=1000)
+    await attach_cluster(app_state.cases, case, cluster_from_events(EntityType.IP, IP, burst),
+                         pipeline=app_state.pipeline, prefs=prefs)
+    assert buffer.pending_count(case.case_id) == 1200 and len(buffer) == 1000
+    _fail_next_save(app_state, monkeypatch, landed=landed)
+    late = events(IP, 2, id_prefix="z", start_ms=t0 + 2_400_000, span_s=1)
+    out = await app_state.pipeline.investigate_cluster(
+        cluster_from_events(EntityType.IP, IP, late), SourceSurface.AUTOMATED_SCAN, prefs,
+    )
+    stored = await app_state.cases.get(case.case_id)
+    assert out.case_id == case.case_id and stored.error
+    assert stored.member_count == 2000 + 1200 + 2
+    assert len(buffer) == 0 and buffer.pending_count(case.case_id) == 0
