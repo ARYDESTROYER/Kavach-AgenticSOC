@@ -18,9 +18,229 @@ node docs/research/2026-12-round19/ui/measure-smoothness.mjs --url http://127.0.
 pages replace an earlier file's) and recomputes the budget failures. The budgets are in
 the SPEC (7.3) and in the script (`BUDGETS`); only a UIX page's budget sets the exit code.
 
-**Treat every figure here as indicative.** The sandbox has 4 CPUs shared with three other
-agents building and testing at the same time; the load average is recorded with each run.
-The orchestrator re-measures on an idle machine at integration.
+**The release figures are the first section below, "Integrated tree on an idle machine
+(2026-12-14)".** The sections after it (Before, After, Part 2 and the Review fix round) were
+measured on 2026-12-13 on a sandbox whose 4 CPUs were shared with three other agents building
+and testing at the same time (the load average is recorded with each run); they are the
+package's history, and their figures are indicative.
+
+## Integrated tree on an idle machine (2026-12-14)
+
+The integrated Round 19 tree, `claude/round19` at `d0f2cb5f`, built stamped as CI builds it
+(`TLSOC_RELEASE_CHANNEL=testing`, `TLSOC_BUILD_SHA` the commit,
+`TLSOC_BUILD_DATE=2026-12-14T00:00:00Z`; entry chunk 316,622 B) and served by `vite preview`
+over the seeded Demo backend (80 cases, 3 of them Event activity). The machine has 4 CPUs and
+ran nothing else: no build, test suite or other Demo. The recipe is the one above, with
+`--label idle-main` and `--label idle-scale`; 1x CPU, 5 runs (medians), both themes, the main
+run with `--axe --reduced-motion` over all 33 pages.
+
+Load average (1 minute, sampled every 15 seconds): 0.15 when the main run started at 00:27:08Z
+and 0.37 to 2.19 while it ran; 0.44 when the scale run started at 00:44:46Z and 0.44 to 1.68
+while it ran; 0.32 when the repeat below started at 00:50:18Z and 0.75 to 2.06 while it ran.
+The load during a run is the measurement itself (Chromium, the Demo backend and `vite
+preview`).
+
+Summary:
+
+- **axe:** 0 violations on all 33 pages and the 12 overlays, both themes, the open Approvals
+  "Group" select included (the shared `ui/select.tsx` now makes the page inert while a list is
+  open, so `aria-hidden-focus` is gone).
+- **Reduced motion:** 0 non-identity samples and 0 CSS transform animations on every surface
+  (the 33 routes, the Audit inspector, the rule sheet and the command palette), both themes.
+- **Demo column, UIX budgets:** every UIX page is inside its budgets except two route headers
+  at the line in the main run, Knowledge 101 ms (light) and Overview 110 ms (dark) against
+  100. Both are run-to-run spread, not a fixed cost: their single runs read 73 to 139 ms and
+  44 to 134 ms, and a repeat of both reads Overview 58 to 60 ms and Knowledge 97 to 104 ms.
+  Cases (118 to 158 ms against 100 on the shared machine) reads 47 to 62 ms in the main run and
+  93 to 102 ms in the repeat (single runs 38 to 172 ms); its INP 96 to 112 ms against 120.
+  The Sources, Logs, Case Manager and Runbooks route timings are inside the every-page
+  budgets.
+- **Every-page budgets (reported, never gating):** Chat CLS 0.102 (both themes, every run) and
+  Runbooks CLS 0.106 (light) and 0.095 (dark; single runs 0.047 to 0.106) against 0.1.
+- **Scale column (2,000 cases, 500 audit rows a page):** cold ready of Cases 412 ms (light) and
+  498 ms (dark), and of Standup 407 ms (dark), against 400; every other scale figure is inside
+  its budget (the other cold loads read 280 to 467 ms). The repeat reads Cases 382 to 497 ms
+  and Standup 431 to 498 ms; there the Cases INP at scale reads 120 to 128 ms against 120 and
+  its route header 62 to 106 ms against 100.
+
+### Demo column
+
+#### light
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 314 | 52 | 105 | 0.000 | 65 | 15 |  | loader 5 |
+| dashboards | UIX | 129 | 36 | 40 | 0.018 | 0 | 0 |  | busy 5 |
+| standup | UIX | 315 | 39 | 75 | 0.000 | 51 | 1 |  | loader 5 |
+| cases | UIX | 300 | 47 | 108 | 0.000 | 82 | 32 | 96 | loader 5 |
+| case_manager | EVR | 278 | 60 | 174 | 0.025 | 0 | 0 | 56 | loader 5 |
+| campaigns | UIX | 169 | 43 | 46 | 0.000 | 0 | 0 |  | loader 5 |
+| logs | EVT | 201 | 50 | 144 | 0.000 | 51 | 1 | 144 | loader 5 |
+| chat | backlog | 208 | 48 | 52 | 0.102 | 0 | 0 |  | loader 5 |
+| investigate | UIX | 197 | 41 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| reports | backlog | 192 | 45 | 48 | 0.000 | 0 | 0 |  | loader 5 |
+| approvals | UIX | 164 | 39 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| knowledge | UIX | 278 | 101 | 112 | 0.000 | 91 | 41 |  | loader 5 |
+| runbooks | TRIAL | 277 | 57 | 90 | 0.106 | 0 | 0 |  | busy 1, loader 4 |
+| memory | UIX | 159 | 44 | 47 | 0.000 | 0 | 0 |  | loader 5 |
+| personas | UIX | 185 | 36 | 39 | 0.000 | 0 | 0 |  | loader 5 |
+| metrics | UIX | 257 | 61 | 87 | 0.000 | 0 | 0 |  | loader 5 |
+| team | UIX | 194 | 41 | 47 | 0.000 | 0 | 0 |  | loader 5 |
+| effectiveness | UIX | 258 | 40 | 73 | 0.002 | 0 | 0 |  | loader 5 |
+| cost | UIX | 242 | 47 | 66 | 0.000 | 0 | 0 |  | loader 5 |
+| models | UIX | 245 | 79 | 88 | 0.000 | 73 | 23 |  | loader 5 |
+| baseline | UIX | 186 | 34 | 39 | 0.000 | 0 | 0 |  | loader 5 |
+| jobs | backlog | 163 | 42 | 46 | 0.000 | 0 | 0 |  | loader 5 |
+| inbox | UIX | 181 | 44 | 51 | 0.000 | 0 | 0 |  | loader 5 |
+| whats_new | UIX | 189 | 48 | 52 | 0.000 | 0 | 0 |  | loader 5 |
+| sources | SRC | 288 | 67 | 80 | 0.003 | 0 | 0 |  | loader 5 |
+| audit | UIX | 279 | 69 | 102 | 0.001 | 53 | 3 |  | loader 5 |
+| tuning | UIX | 291 | 51 | 66 | 0.010 | 0 | 0 |  | busy 5 |
+| settings | backlog | 220 | 39 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| settings_rules | backlog | 235 | 47 | 54 | 0.000 | 0 | 0 |  | loader 5 |
+| users | UIX | 250 | 39 | 51 | 0.001 | 0 | 0 |  | loader 5 |
+| roles | UIX | 272 | 48 | 61 | 0.000 | 0 | 0 |  | loader 5 |
+| docs | UIX | 109 | 40 | 44 | 0.000 | 0 | 0 |  | loader 5 |
+| account | backlog | 315 | 86 | 103 | 0.000 | 72 | 22 |  | loader 5 |
+
+#### dark
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 368 | 110 | 138 | 0.000 | 92 | 42 |  | loader 5 |
+| dashboards | UIX | 157 | 44 | 49 | 0.018 | 0 | 0 |  | busy 5 |
+| standup | UIX | 290 | 47 | 81 | 0.000 | 62 | 12 |  | loader 5 |
+| cases | UIX | 325 | 62 | 145 | 0.000 | 90 | 40 | 112 | loader 5 |
+| case_manager | EVR | 249 | 62 | 173 | 0.025 | 0 | 0 | 72 | loader 5 |
+| campaigns | UIX | 160 | 41 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| logs | EVT | 202 | 51 | 154 | 0.000 | 0 | 0 | 160 | loader 5 |
+| chat | backlog | 193 | 41 | 45 | 0.102 | 0 | 0 |  | loader 5 |
+| investigate | UIX | 203 | 38 | 42 | 0.000 | 0 | 0 |  | loader 5 |
+| reports | backlog | 176 | 46 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| approvals | UIX | 150 | 40 | 45 | 0.001 | 0 | 0 |  | loader 5 |
+| knowledge | UIX | 253 | 78 | 89 | 0.000 | 81 | 31 |  | loader 5 |
+| runbooks | TRIAL | 269 | 51 | 74 | 0.095 | 0 | 0 |  | busy 2, loader 3 |
+| memory | UIX | 157 | 44 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| personas | UIX | 174 | 39 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| metrics | UIX | 224 | 54 | 80 | 0.000 | 0 | 0 |  | loader 5 |
+| team | UIX | 173 | 46 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| effectiveness | UIX | 257 | 44 | 57 | 0.002 | 0 | 0 |  | loader 5 |
+| cost | UIX | 205 | 49 | 55 | 0.000 | 0 | 0 |  | loader 5 |
+| models | UIX | 240 | 60 | 67 | 0.000 | 0 | 0 |  | loader 5 |
+| baseline | UIX | 163 | 38 | 42 | 0.000 | 0 | 0 |  | loader 5 |
+| jobs | backlog | 165 | 38 | 41 | 0.000 | 0 | 0 |  | loader 5 |
+| inbox | UIX | 183 | 40 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| whats_new | UIX | 145 | 51 | 54 | 0.000 | 0 | 0 |  | loader 5 |
+| sources | SRC | 210 | 49 | 58 | 0.003 | 0 | 0 |  | loader 5 |
+| audit | UIX | 216 | 57 | 81 | 0.001 | 0 | 0 |  | loader 5 |
+| tuning | UIX | 276 | 46 | 56 | 0.010 | 0 | 0 |  | busy 5 |
+| settings | backlog | 180 | 43 | 48 | 0.000 | 0 | 0 |  | loader 5 |
+| settings_rules | backlog | 204 | 37 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| users | UIX | 201 | 38 | 43 | 0.001 | 0 | 0 |  | loader 5 |
+| roles | UIX | 222 | 45 | 53 | 0.000 | 0 | 0 |  | loader 5 |
+| docs | UIX | 95 | 41 | 44 | 0.000 | 0 | 0 |  | loader 5 |
+| account | backlog | 283 | 82 | 93 | 0.000 | 80 | 30 |  | loader 5 |
+
+#### Budget failures (every page)
+
+| Page | Column | Measure | Value | Budget | UIX page |
+|---|---|---|---|---|---|
+| knowledge | Demo light | routeHeader | 101 | 100 | yes |
+| overview | Demo dark | routeHeader | 110 | 100 | yes |
+| chat | Demo light | cls | 0.102 | 0.1 | no |
+| chat | Demo dark | cls | 0.102 | 0.1 | no |
+| runbooks | Demo light | cls | 0.106 | 0.1 | no |
+
+### Scale column
+
+#### light
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 467 | 54 | 157 | 0.000 | 58 | 8 |  | loader 5 |
+| standup | UIX | 396 | 40 | 77 | 0.000 | 0 | 0 |  | loader 5 |
+| cases | UIX | 412 | 51 | 137 | 0.000 | 81 | 31 | 96 | loader 5 |
+| case_manager | EVR | 403 | 97 | 170 | 0.025 | 58 | 8 | 64 | loader 5 |
+| investigate | UIX | 320 | 42 | 45 | 0.000 | 0 | 0 |  | loader 5 |
+| audit | UIX | 297 | 84 | 149 | 0.001 | 51 | 1 | 88 | loader 5 |
+
+#### dark
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 419 | 68 | 147 | 0.000 | 58 | 8 |  | loader 5 |
+| standup | UIX | 407 | 41 | 95 | 0.000 | 0 | 0 |  | loader 5 |
+| cases | UIX | 498 | 51 | 133 | 0.000 | 111 | 61 | 120 | loader 5 |
+| case_manager | EVR | 403 | 93 | 170 | 0.025 | 54 | 4 | 56 | loader 5 |
+| investigate | UIX | 330 | 40 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| audit | UIX | 280 | 76 | 157 | 0.001 | 51 | 1 | 88 | loader 5 |
+
+#### Budget failures (every page)
+
+| Page | Column | Measure | Value | Budget | UIX page |
+|---|---|---|---|---|---|
+| cases | scale light | coldReady | 412 | 400 | yes |
+| cases | scale dark | coldReady | 498 | 400 | yes |
+| standup | scale dark | coldReady | 407 | 400 | yes |
+
+### Repeat of the pages at the line
+
+The same recipe again on the pages at or over a line (labels `idle-repeat` and
+`idle-scale-repeat`), 5 runs each, both themes.
+
+Demo column:
+
+| Page | Theme | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP |
+|---|---|---|---|---|---|---|---|---|
+| cases | light | 320 | 102 | 124 | 0.000 | 89 | 39 | 112 |
+| cases | dark | 301 | 93 | 133 | 0.000 | 87 | 37 | 112 |
+| knowledge | light | 273 | 97 | 120 | 0.000 | 80 | 30 |  |
+| knowledge | dark | 291 | 104 | 122 | 0.000 | 79 | 29 |  |
+| overview | light | 341 | 60 | 108 | 0.000 | 78 | 28 |  |
+| overview | dark | 327 | 58 | 108 | 0.000 | 68 | 18 |  |
+
+Scale column:
+
+| Page | Theme | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP |
+|---|---|---|---|---|---|---|---|---|
+| cases | light | 382 | 106 | 145 | 0.000 | 81 | 31 | 120 |
+| cases | dark | 497 | 62 | 132 | 0.000 | 111 | 61 | 128 |
+| standup | light | 431 | 45 | 88 | 0.000 | 0 | 0 |  |
+| standup | dark | 498 | 33 | 80 | 0.000 | 71 | 21 |  |
+
+### Reading the idle run
+
+- **Route headers at the line (Knowledge, Overview, Cases).** Each page's route header spreads
+  widely from run to run (single runs: Knowledge 73 to 139 ms, Overview 44 to 134 ms, Cases 38
+  to 172 ms), so a median of 5 can land on either side of 100: the medians over the two runs
+  are Knowledge 78 to 104 ms, Overview 52 to 110 ms and Cases 47 to 102 ms. No median is over
+  by more than that spread. These three pages have the largest first renders of the UIX pages
+  (a longest task of 65 to 92 ms on a cold load).
+- **Cold ready at scale (Cases, Standup).** The last signal is the loader in every run and the
+  main thread is not the bottleneck (blocking time at most 84 ms). A probe of the resource
+  timings shows two costs inside the measured load. Cases asks for its first page
+  (`/api/cases?limit=200`), and the generator answers 200 full case documents, 839 KB (312 KB
+  for the Demo's 80 cases), in 37 to 108 ms through `page.route`; the five count reads start
+  after it lands. Standup reads no generated data, yet its two Standup reads start at 349 to
+  410 ms in the scale context against 201 to 336 ms in the Demo column: with a context route
+  in place, every request of the page passes through Playwright's interception. The Demo
+  column's cold loads of the same pages are 290 to 325 ms. The figure cannot separate the
+  harness's share from the product's; the product's is the size of the case list page, which
+  the compact row projection for the case list (ROADMAP, Round 19 follow-ups, Event routing)
+  would shrink.
+- **Chat CLS 0.102 (a backlog page).** The start screen is drawn top-anchored (y = 124) in the
+  first frame and then moves to the bottom of the column (0.075); when the starters and the
+  "Since ..." catch-up line arrive, the stack grows upward (0.025). The shared-machine before run
+  read 0.104 to 0.105.
+- **Runbooks CLS 0.095 to 0.106 (a TRIAL page).** In the first frames the library table moves
+  up about 156 px when what sits above it settles, the "Rules with no runbook" line is drawn
+  below the table for one frame and removed, and the table's columns move sideways as the rows
+  arrive (automatic column widths).
+- **Compared with the shared machine** (the Review fix round below): Cases route header 118 to
+  158 ms became 47 to 102 ms, its route ready 143 to 235 ms became 108 to 145 ms and its INP 120
+  to 176 ms became 96 to 112 ms; the Knowledge cold ready 391 to 424 ms became 253 to 291 ms;
+  the Overview cold ready 475 to 524 ms became 314 to 368 ms; the Audit INP at scale 120 to
+  128 ms became 88 ms; the scale cold loads 413 to 741 ms became 280 to 498 ms.
 
 ## Before (UIX base)
 
@@ -683,7 +903,8 @@ What changed, against the before tables:
 - **Audit at scale** (500 rows per page): the first page's render is one long task of 176 to 226 ms; route header
   189 to 252 ms. The Demo column is well inside every budget (route header 39 to 50 ms, CLS 0.002).
 - **Dashboards, Standup, Team, Investigate** (cold ready 432 to 559 ms against 400 to 500): the cold load under a
-  load average of 3 to 5; their route figures are inside budget. The orchestrator re-measures on an idle machine.
+  load average of 3 to 5; their route figures are inside budget. The orchestrator re-measures on an idle machine
+  (done: "Integrated tree on an idle machine (2026-12-14)" above).
 - Overlays "not measured (overlay not found)": the filter sheets of What's new, Auto-tuning and Models and the
   Approvals "Group" select arrive with part 2's items (j) and (k).
 
@@ -712,7 +933,8 @@ overlays, after items (h) to (n) (label `uix2-after`).
   its label and keeps focus.
 
 The timing columns are not re-measured here: the machine is shared with four other Demos (load average 3 to 5).
-The orchestrator re-measures the Demo and scale columns on an idle machine at INT.
+The orchestrator re-measures the Demo and scale columns on an idle machine at INT (done: "Integrated tree on an
+idle machine (2026-12-14)" above).
 
 
 ## Review fix round (Demo and scale columns)
@@ -862,4 +1084,5 @@ change and must sit at identity on every sample, its first included (UIX-R-10).
   own), and a theme write that is not answered 2xx stops the run, so a theme column can never be measured under the
   other theme by mistake. In this run every theme write was answered 200 (the Demo backend's access log); the fix
   came after it, from the screenshot pass, whose own copy of the sign-in had written its themes too early.
-- These figures are indicative; the orchestrator re-measures both columns on an idle machine at INT.
+- These figures are indicative; the orchestrator re-measures both columns on an idle machine at INT (done:
+  "Integrated tree on an idle machine (2026-12-14)" above).

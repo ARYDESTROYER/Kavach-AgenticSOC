@@ -2,8 +2,11 @@
 
 This page records the Logs explorer's performance budgets, measured with
 `measure-explorer.mjs` (beside this file) on a production build against the seeded Demo,
-and which table variant shipped and why. The numbers are indicative: the machine is
-shared, so each run records its load average.
+and which table variant shipped and why. The block under Results is the release figure: the
+integrated tree (`claude/round19` at `d0f2cb5f`) measured on 2026-12-14 on an idle 4-CPU
+machine running nothing else. The runs before it, in the table below, were taken on 2026-12-13
+on a machine shared with other agents' builds and tests, so their numbers are indicative; each
+run records its load average.
 
 ## How to run
 
@@ -41,6 +44,7 @@ end is the last one, on the shipped code):
 | 05:50 | shipped (layout and paint contained) | 1.93, 0.69 | 33.3 ms | 0.007 | 151 ms | 310.1 ms | none |
 | 07:48 | review fix: plain row cells, one wrapper less; budgeted loads now first visits | 2.04, 1.56 | 16.8 ms | 0.237 | 215 ms | 373.7 ms | first rows, CLS (found below) and the longest task |
 | 07:56 | plus the field lists wait for the field names as one line | 2.62, 1.00 | 16.7 ms | 0.032 | 145 ms | 278.0 ms | none |
+| 2026-12-14 00:58 | the integrated tree `d0f2cb5f`, idle machine (the release figure) | 0.75, 0.28 | 16.8 ms | 0.027 | 117 ms | 267.1 ms | none |
 
 - **Scroll.** With 2,000 plain rows in the table, scrolling held about 30 frames a second
   (frame p50 33.4 ms, p95 66.6 ms in a separate probe), while 200 plain rows scrolled at
@@ -66,7 +70,9 @@ end is the last one, on the shipped code):
   `:has()`, on every cell a scroll mounts) and an events row draws its level without a
   wrapper, so a row is about 20 elements and 3.3 KB of markup. The scroll p95 then read
   16.7 and 16.8 ms in the two runs that followed (loads 2.0 to 2.6). The orchestrator's
-  quiet-machine run is still the one that counts.
+  quiet-machine run is still the one that counts: on the integrated tree on an idle machine
+  (2026-12-14) the p95 reads 16.8 ms, inside the budget with the 0.5 ms jitter allowance, so
+  the shipped rows hold it and no further slimming is needed.
 - **Layout shift on a cold load.** The source strip arrived with the first answer and
   pushed the chart and the rows down (two lines of chips and the Queries sent toggle in
   the Demo: about 108 px), and the chart's legend line appeared with its data (22 px). The
@@ -112,25 +118,25 @@ Two corrections to the script itself, made while reading its first results:
 ## Results
 
 <!-- measure-explorer:start -->
-Measured 2026-12-13T07:55:58.278Z on http://127.0.0.1:15555; load average 2.62, 3.22, 3.19 on 4 CPUs (indicative).
+Measured 2026-12-14T00:58:37.655Z on http://127.0.0.1:<web> (the integrated tree `d0f2cb5f`, stamped build, idle machine); load average 0.75, 1.04, 1.26 on 4 CPUs at the start, 0.33 to 0.90 (1 minute) during the run.
 
 | Measure | Value | Budget | Result |
 |---|---|---|---|
-| First rows p95 (ms) | 890.5 | 1000 | pass |
-| Request to paint p95 (ms) | 278 | 400 | pass |
-| Chart ready p95 (ms) | 922 | 1500 | pass |
-| CLS during load, max | 0.032 | 0.1 | pass |
-| Longest task during load (ms) | 145 | 200 | pass |
-| Field shares p95 (ms) | 1123.4 | 2000 | pass |
-| First page bytes | 97950 | 120000 | pass |
-| Mean row bytes | 490 | 600 | pass |
-| Refinement INP max (ms) | 56 | 200 | pass |
+| First rows p95 (ms) | 587.5 | 1000 | pass |
+| Request to paint p95 (ms) | 267.1 | 400 | pass |
+| Chart ready p95 (ms) | 620.9 | 1500 | pass |
+| CLS during load, max | 0.027 | 0.1 | pass |
+| Longest task during load (ms) | 117 | 200 | pass |
+| Field shares p95 (ms) | 819.8 | 2000 | pass |
+| First page bytes | 101677 | 120000 | pass |
+| Mean row bytes | 508 | 600 | pass |
+| Refinement INP max (ms) | 72 | 200 | pass |
 | Refinement CLS max | 0 | 0.02 | pass |
 | Blank frames | 0 | 0 | pass |
-| Load more INP max (ms) | 88 | 200 | pass |
-| Scroll frame p95 (ms) | 16.7 | 16.7 | pass |
+| Load more INP max (ms) | 64 | 200 | pass |
+| Scroll frame p95 (ms) | 16.8 | 16.7 | pass |
 | Longest task while scrolling (ms) | 0 | 200 | pass |
 | Live requests in 60 s | 12 | 13 | pass |
 
-Request to paint p50 221.3 ms; the browser's share (answer received to first row painted) p95 136.5 ms. CLS for a returning viewer (the strip's height remembered), max of 3: 0.004. Rows after Load more: 2000; windowed, 64 rows drawn.
+Request to paint p50 181.6 ms; the browser's share (answer received to first row painted) p95 104 ms. CLS for a returning viewer (the strip's height remembered), max of 3: 0. Rows after Load more: 2000; windowed, 64 rows drawn.
 <!-- measure-explorer:end -->

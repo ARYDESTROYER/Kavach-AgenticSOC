@@ -184,16 +184,22 @@ Measured 2026-12-13 on 4 CPUs shared with other agents (load average 1 to 9 over
   trapped, and axe detects dialogs, not listboxes, as modal. The remedy is in the shared `ui/select.tsx` (not a UIX
   file; for example `inert` on the hidden shell while a list is open); see `MEASURE.md`, "Part 2 (UIX P1): axe".
   Acceptance 7.4 item 3 ("the Approvals queue with Group open" at 0) is not met until INT applies it (UIX-R8,
-  UIX-R-11).
+  UIX-R-11). INT applied it (the page is inert while a list is open): axe reads 0 with the Group select open in
+  both themes on the integrated tree (`MEASURE.md`, "Integrated tree on an idle machine (2026-12-14)").
 - Calendar ranges on the `window_hours` pages need the window grammar on those endpoints first (SPEC 11).
 - A single-column range menu (Entity investigation's Lookback, and every single-column picker before this round)
   prints the date math beside each word (`now-24h`). Hiding it, or showing it only where a page opts in (Logs), is a
   `TimeRangePicker` change (UIF's file), for INT (UIX-R-8; Team is fixed by its two-column menu).
-- The smoothness budgets still over the line under the shared load (`MEASURE.md`, "Review fix round"): Cases route
+- The smoothness budgets read over the line under the shared load (`MEASURE.md`, "Review fix round"): Cases route
   header (118 to 158 ms against 100), route ready (235 ms light) and INP (120 to 176 ms against 120); Knowledge route
   header (96 to 138 ms) and cold ready; the Overview cold load; Audit's INP at scale (120 to 128 ms); and the scale
   column's cold loads (413 to 741 ms), whose 2,000-case and 500-row answers the generator serves inside the measured
-  load. INT re-measures on an idle machine.
+  load. INT re-measured on an idle machine (2026-12-14, `MEASURE.md`, "Integrated tree on an idle machine"): every
+  Demo-column budget holds within run-to-run spread (the Knowledge, Overview and Cases route headers sit at the
+  100 ms line, medians 47 to 110 ms), Audit's INP at scale reads 88 ms, and the scale column's cold loads read 280 to
+  498 ms, over their 400 ms budget only for Cases (382 to 498 ms) and Standup (396 to 498 ms), partly the harness's
+  own request interception; Overview (419 to 467 ms) and Case Manager (403 ms) are inside their own 500 and 600 ms
+  budgets. The every-page CLS of Chat (0.102) and Runbooks (0.095 to 0.106) reads at or just over 0.1.
 - `DataTable`'s sentence-case loading label (`inSentence`) is a UIF file edited by UIX, and `router.tsx`'s `navTime`
   line is the one D42 grants to EVT (byte-identical in both branches): INT signs off both (UIX-R7).
 - UIX-R6 (the analytics suites flaking once with "useOptionalPrefs is not a function") was not reproduced in four

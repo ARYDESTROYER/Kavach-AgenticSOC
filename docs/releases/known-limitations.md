@@ -907,18 +907,26 @@ zone formatting so they agree with the zone the server counted in.
 
 **Required change:** none.
 
-### Console smoothness was measured on a shared machine
+### Some Console budgets read over on an idle machine
 
-The Round 19 smoothness budgets were measured on a four-CPU machine shared with other work,
-so the figures are indicative. Some read over budget there: the Cases route (route header
-118 to 158 ms against 100, interaction delay 120 to 176 ms against 120), the Knowledge route
-header and cold load, the Overview cold load, the Audit log's interaction delay with 500 rows
-(120 to 128 ms), every cold load of the 2,000-case scale run, opening Sources from What's new
-(209 to 253 ms against 200 before the enter-only route change), and scrolling 2,000 Logs rows
-(a frame p95 at or just over 16.7 ms).
+The Round 19 smoothness budgets were measured again on the integrated tree on an idle
+four-CPU machine on 2026-12-14. Every page passes axe and the reduced-motion check in both
+themes, opening Sources from What's new reads 84 to 90 ms against 200, and scrolling 2,000
+Logs rows holds a frame p95 of 16.8 ms (one 60 Hz frame; the budget allows 0.5 ms of timer
+jitter over 16.7 ms). These still read over or at their budgets:
 
-**Required change:** none; the figures are measured again on an idle machine before the
-release.
+- With 2,000 cases (the scale measurement), the Cases cold load reads 382 to 498 ms and the
+  Standup cold load 396 to 498 ms against 400, and the Cases interaction delay 96 to 128 ms
+  against 120. Part of it is the measurement's own request interception; the rest is the size
+  of the case list's first page (200 full cases, about 840 KB).
+- The Chat start screen and the Runbooks library move on a first load: a layout shift of 0.102,
+  and 0.095 to 0.106, against the 0.1 budget for every page.
+- The Knowledge, Overview and Cases route headers sit at their 100 ms budget: medians of 47 to
+  110 ms, single runs from 38 to 172 ms (the Demo column; at 2,000 cases the Cases route header
+  medians read 51 to 106 ms).
+
+**Required change:** none for this release; a compact case list read and steady first loads
+for Chat and Runbooks are on the roadmap.
 
 ### Small interface limits from the sweep
 

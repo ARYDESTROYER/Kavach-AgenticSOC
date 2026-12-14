@@ -831,18 +831,22 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   open figures, chat's open case search (its rows and figures) and the dashboards' open case
   breakdown charts (its leftovers).
   Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
-- ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); rows with less
-  markup if the 2,000-row scroll check fails on a quiet machine (S); a windowed phone list
-  (S); `rule_kind` on case event rows read from the log store (S).
+- ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); a windowed phone
+  list (S); `rule_kind` on case event rows read from the log store (S). Rows with less markup
+  are not needed: the 2,000-row scroll check passed on an idle machine (frame p95 16.8 ms,
+  2026-12-14).
 - ☐ **Interface** (UIX): Review and Inbox counts on the navigation rail (S); the window
   grammar on the `window_hours` endpoints, so Overview, Metrics, Cost, Agent effectiveness,
   Standup and dashboards take calendar ranges (M); an IANA zone option in `@/lib/time` (S);
   page-aware document titles (S); the Analytics configuration forms (Baseline, Campaigns,
   Auto-tuning policy) moved into Settings (M); a projecting case read for the Knowledge labels
-  (S); the real mention notification naming the case by its number (S); re-measuring the
-  smoothness budgets on an idle machine (S): the Sources route from What's new (209 to 253 ms
-  against 200) and the Cases, Knowledge, Overview and Audit figures read over budget on the
-  shared machine.
+  (S); the real mention notification naming the case by its number (S); the Chat start screen
+  and the Runbooks library holding their places on a first load (CLS 0.095 to 0.106 against the
+  every-page 0.1) (S). Re-measuring the smoothness budgets on an idle machine is done
+  (2026-12-14, `docs/research/2026-12-round19/ui/MEASURE.md`): the Sources route reads 84 to
+  90 ms and every Demo-column budget holds within run-to-run spread; at 2,000 cases the Cases
+  and Standup cold loads read 382 to 498 ms against 400, partly the harness's interception
+  (the compact row projection above is the product's share).
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
