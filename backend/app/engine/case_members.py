@@ -231,7 +231,9 @@ def append_attach_history(history: list[dict[str, Any]], added: int, now_iso: st
 #: What shows a sent save landed (:func:`save_witness`): a member key it stored (``str``), or, for a save
 #: that stored no new key, the member count it wrote (``int``), which the stored case reaches only once that
 #: save, or a later one carrying the same count, landed (every save that raises the count takes from the
-#: buffer first).
+#: buffer first). The exception is a count-only save made from an older copy whose count the stored case had
+#: already passed: its witness is held before it is sent, so its failure is taken as stored and that count
+#: can be missed (an under count, never an over count; see the known limitation).
 Witness = str | int
 #: The witnesses of the saves that carried a count or an entry and failed after they were sent, oldest
 #: first. Any of them may have landed, so the count is stored when the stored case holds ANY of them.
@@ -296,7 +298,10 @@ def save_witness(merge: MemberMerge) -> Witness | None:
     brings none) stores no new key: its witness is then the member count it writes. The stored count
     reaches it once that save lands; only a save that raises the count without first taking this count from
     the buffer could reach it otherwise, and every save does take (a take that raises aside), so a
-    count-only save that may have landed is never counted again."""
+    count-only save that may have landed is never counted again. A count-only save made from an older copy
+    whose count the stored case had already passed is the exception: its witness is held before it is sent,
+    so a failure of that save is taken as stored and its count can be missed (an under count, never an over
+    count; the known limitation says so)."""
     if merge.new_entries:
         return merge.new_entries[-1][0]
     if merge.added > 0:

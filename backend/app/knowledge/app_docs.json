@@ -11190,7 +11190,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with",
    "heading": "A rebuild whose second read fails saves the copy its run began with",
-   "text": "An investigation, a candidate's rebuild, a close by a rule declared benign and the failure\npath read the case again just before they save it. When that read fails, they save the copy\nread when the run began, which erases what was saved to the case since: a person's work, as\nin 0.2.0, and event references that an attach or a timed save of waiting Event activity\nstored meanwhile, so `member_count` misses them until a later poll or pushed batch reads\nthose events again with a new event of the same cluster. That happens only while they are\ninside the correlation look-back (the widest correlation window plus two poll intervals);\nreferences already outside it are not recovered. An attach is different: when its read\nunder the case lock fails, it saves nothing, and the poll tick fails before its cursor moves\nand comes again (a pushed batch is retried, or lost by a transport that cannot retry, as\nunder **Push receipt is not durable**), just as when the case lookup itself fails, so the\ntick's other clusters are handled again. A cluster for which the failed tick opened a case\nthat its investigation then closed is not found open on the retry, so it gets a second case\n(and a second paid investigation when it is forwarded again); any failure that stops a tick\npart way does this, the failed case lookup among them. When the attach's read finds no\ncase, the attach still saves the copy it was given. A save that adds only a count, because\nevery waiting reference it carries is stored already, is recognised by the count it wrote;\nwhen it was made from an older copy whose count the stored case had already passed, a\nfailure of that save is taken as stored, and `member_count` can miss that count.",
+   "text": "An investigation, a candidate's rebuild, a close by a rule declared benign and the failure\npath read the case again just before they save it. When that read fails, they save the copy\nread when the run began, which erases what was saved to the case since: a person's work, as\nin 0.2.0, and event references that an attach or a timed save of waiting Event activity\nstored meanwhile, so `member_count` misses them until a later poll or pushed batch reads\nthose events again with a new event of the same cluster. That happens only while they are\ninside the correlation look-back (the widest correlation window plus two poll intervals);\nreferences already outside it are not recovered. An attach is different: when its read\nunder the case lock fails, it saves nothing, and the poll tick fails before its cursor moves\nand comes again (a pushed batch is retried, or lost by a transport that cannot retry, as\nunder **Push receipt is not durable**), just as when the case lookup itself fails; see **A\nretried tick can open a second case**. When the attach's read finds no case, the attach\nstill saves the copy it was given. A save that adds only a count, because every waiting\nreference it carries is stored already, is recognised by the count it wrote; when it was\nmade from an older copy whose count the stored case had already passed, a failure of that\nsave is taken as stored, and `member_count` can miss that count.",
    "console": []
   },
   {
@@ -11198,7 +11198,15 @@
    "page": "releases/known-limitations.md",
    "anchor": "a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with",
    "heading": "A rebuild whose second read fails saves the copy its run began with",
-   "text": "**Required change:** a rebuild whose second read fails should go back to its retry boundary\ninstead of saving the older copy, and a retried tick should recognise the events of a case\nthat the failed tick opened and closed.",
+   "text": "**Required change:** a rebuild whose second read fails should go back to its retry boundary\ninstead of saving the older copy.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-retried-tick-can-open-a-second-case:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-retried-tick-can-open-a-second-case",
+   "heading": "A retried tick can open a second case",
+   "text": "When a poll tick or a pushed batch stops part way (a case lookup that fails, an Event\nactivity attach whose read under the case lock fails, a save that fails), its cursor does\nnot move and its clusters are handled again on the retry, so no event is skipped. A cluster\nfor which the failed tick opened a case that its investigation then closed is not found\nopen on the retry, so it gets a second case, and a second paid investigation when it is\nforwarded again.\n\n**Required change:** a retried tick should recognise the events of a case that the failed\ntick opened and closed.",
    "console": []
   },
   {
