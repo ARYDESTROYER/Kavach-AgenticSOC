@@ -116,6 +116,23 @@ def _ci_workflow() -> dict[str, object]:
         {"uses": PINNED_CHECKOUT},
         {"run": "python -m pytest -q -rs tests/test_verdict_stability_gate.py"},
     ]
+    hunt_evaluation = _job()
+    hunt_evaluation["name"] = "Hunt evaluation gate"
+    hunt_evaluation["timeout-minutes"] = 25
+    hunt_evaluation["env"] = {"HUNT_CANARY_SEEDS": "50", "HUNT_REQUIRE_LOGS_LANE": "0"}
+    hunt_evaluation["steps"] = [
+        {"uses": PINNED_CHECKOUT},
+        {
+            "run": (
+                "modules=(tests/test_hunt_tool_gate.py tests/test_hunt_planner_gate.py "
+                "tests/test_hunt_canaries.py tests/test_hunt_scenarios_contract.py)\n"
+                'logs_lane="tests/test_investigator_logs_corpus.py"\n'
+                'if [[ -f "${logs_lane}" ]]; then modules+=("${logs_lane}")\n'
+                'elif [[ "${HUNT_REQUIRE_LOGS_LANE}" == "1" ]]; then exit 1; fi\n'
+                'python -m pytest -q -rs "${modules[@]}"\n'
+            )
+        },
+    ]
     gated = [
         "quality",
         "bootstrap-bash32",
@@ -123,6 +140,7 @@ def _ci_workflow() -> dict[str, object]:
         "postgres-redis",
         "rollback-lane",
         "verdict-stability",
+        "hunt-evaluation",
     ]
     return {
         "on": {"pull_request": {}, "push": {}},
@@ -134,6 +152,7 @@ def _ci_workflow() -> dict[str, object]:
             "postgres-redis": postgres_redis,
             "rollback-lane": rollback_lane,
             "verdict-stability": verdict_stability,
+            "hunt-evaluation": hunt_evaluation,
             "ci": {
                 "name": "CI passed",
                 "runs-on": "ubuntu-latest",
@@ -360,8 +379,53 @@ class WorkflowPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "whole gate file"):
             policy._assert_ci(Path("ci.yml"), workflow)
 
+    def test_hunt_evaluation_gate_is_required(self) -> None:
+        workflow = _ci_workflow()
+        del workflow["jobs"]["hunt-evaluation"]  # type: ignore[index]
+        workflow["jobs"]["ci"]["needs"].remove("hunt-evaluation")  # type: ignore[index]
+        with self.assertRaisesRegex(ValueError, "hunt evaluation gate is missing"):
+            policy._assert_ci(Path("ci.yml"), workflow)
+
+    def test_hunt_evaluation_gate_runs_every_module_and_names_the_logs_module(self) -> None:
+        for module in (*policy.HUNT_EVALUATION_MODULES, policy.HUNT_LOGS_LANE_MODULE):
+            with self.subTest(module=module):
+                workflow = _ci_workflow()
+                step = workflow["jobs"]["hunt-evaluation"]["steps"][1]  # type: ignore[index]
+                step["run"] = step["run"].replace(module, "tests/test_other.py")
+                with self.assertRaisesRegex(ValueError, f"does not run {module}"):
+                    policy._assert_ci(Path("ci.yml"), workflow)
+
+    def test_hunt_evaluation_gate_keeps_its_budget_seeds_and_switch(self) -> None:
+        cases = (
+            (("timeout-minutes",), 60, "time out after 25 minutes"),
+            (("env", "HUNT_CANARY_SEEDS"), "5", "50 canary seeds"),
+            (("env", "HUNT_REQUIRE_LOGS_LANE"), "maybe", "HUNT_REQUIRE_LOGS_LANE to 0 or 1"),
+            (("name",), "Hunts", "named 'Hunt evaluation gate'"),
+        )
+        for keys, value, message in cases:
+            with self.subTest(keys=keys):
+                workflow = _ci_workflow()
+                target = workflow["jobs"]["hunt-evaluation"]  # type: ignore[index]
+                for key in keys[:-1]:
+                    target = target[key]  # type: ignore[index]
+                target[keys[-1]] = value  # type: ignore[index]
+                with self.assertRaisesRegex(ValueError, message):
+                    policy._assert_ci(Path("ci.yml"), workflow)
+
+    def test_hunt_evaluation_gate_cannot_be_narrowed_or_skip_the_switch(self) -> None:
+        workflow = _ci_workflow()
+        step = workflow["jobs"]["hunt-evaluation"]["steps"][1]  # type: ignore[index]
+        step["run"] = step["run"].replace('-rs "${modules[@]}"', '-rs "${modules[@]}" -k fast')
+        with self.assertRaisesRegex(ValueError, "run its modules whole"):
+            policy._assert_ci(Path("ci.yml"), workflow)
+        workflow = _ci_workflow()
+        step = workflow["jobs"]["hunt-evaluation"]["steps"][1]  # type: ignore[index]
+        step["run"] = step["run"].replace('elif [[ "${HUNT_REQUIRE_LOGS_LANE}" == "1" ]]; then exit 1; fi\n', "fi\n")
+        with self.assertRaisesRegex(ValueError, "missing LOGS module when required"):
+            policy._assert_ci(Path("ci.yml"), workflow)
+
     def test_the_new_lanes_must_enter_the_aggregate(self) -> None:
-        for job_id in ("rollback-lane", "verdict-stability"):
+        for job_id in ("rollback-lane", "verdict-stability", "hunt-evaluation"):
             with self.subTest(job=job_id):
                 workflow = _ci_workflow()
                 workflow["jobs"]["ci"]["needs"].remove(job_id)  # type: ignore[index]

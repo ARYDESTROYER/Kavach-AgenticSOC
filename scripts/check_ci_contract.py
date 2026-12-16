@@ -22,6 +22,19 @@ SHIPPING_DOCKERFILES = (
     ROOT / "updater" / "Dockerfile",
 )
 POSTGRES_ACCEPTANCE_STEP = "Run the PostgreSQL state acceptance tests"
+#: The hunt evaluation gate's modules (Round 20, HUNT-D26), relative to ``backend/``. LOGS'
+#: corpus lane module is named explicitly; ``HUNT_REQUIRE_LOGS_LANE`` decides whether its
+#: absence fails the lane (on from the LOGS part 2 merge).
+HUNT_EVALUATION_JOB = "hunt-evaluation"
+HUNT_EVALUATION_MODULES = (
+    "tests/test_hunt_tool_gate.py",
+    "tests/test_hunt_planner_gate.py",
+    "tests/test_hunt_canaries.py",
+    "tests/test_hunt_scenarios_contract.py",
+)
+HUNT_LOGS_LANE_MODULE = "tests/test_investigator_logs_corpus.py"
+HUNT_EVALUATION_TIMEOUT_MINUTES = 25
+HUNT_CANARY_SEEDS_IN_LANE = "50"
 #: Flags that turn the rollback lane into a one-off rehearsal or drop its
 #: self-forward scenario; the required lane never passes them.
 ROLLBACK_REHEARSAL_FLAGS = ("--pinned-only", "--previous-backend", "--previous-release")
@@ -247,6 +260,7 @@ def _assert_ci(path: Path, workflow: dict[str, Any]) -> None:
     _assert_postgres_acceptance(path, jobs)
     _assert_rollback_lane(path, jobs)
     _assert_verdict_stability(path, jobs)
+    _assert_hunt_evaluation(path, jobs)
     aggregate = jobs.get("ci")
     if not isinstance(aggregate, dict) or aggregate.get("name") != "CI passed":
         raise ValueError(f"{path}: fail-closed aggregate job 'ci' is missing")
@@ -818,6 +832,40 @@ def _assert_verdict_stability(path: Path, jobs: dict[str, Any]) -> None:
         )
     if "--deselect" in text or " -k " in text:
         raise ValueError(f"{path}: verdict stability gate must run the whole gate file")
+
+
+def _assert_hunt_evaluation(path: Path, jobs: dict[str, Any]) -> None:
+    """The hunt evaluation gate runs as its own lane with its time budget, every one of its
+    modules, LOGS' corpus lane module named, 50 canary seeds and the LOGS lane switch."""
+    job = jobs.get(HUNT_EVALUATION_JOB)
+    if not isinstance(job, dict):
+        raise ValueError(f"{path}: hunt evaluation gate is missing")
+    if job.get("name") != "Hunt evaluation gate":
+        raise ValueError(f"{path}: hunt evaluation gate must be named 'Hunt evaluation gate'")
+    if job.get("timeout-minutes") != HUNT_EVALUATION_TIMEOUT_MINUTES:
+        raise ValueError(
+            f"{path}: hunt evaluation gate must time out after "
+            f"{HUNT_EVALUATION_TIMEOUT_MINUTES} minutes"
+        )
+    env = job.get("env") if isinstance(job.get("env"), dict) else {}
+    if str(env.get("HUNT_CANARY_SEEDS")) != HUNT_CANARY_SEEDS_IN_LANE:
+        raise ValueError(
+            f"{path}: hunt evaluation gate must run {HUNT_CANARY_SEEDS_IN_LANE} canary seeds"
+        )
+    if str(env.get("HUNT_REQUIRE_LOGS_LANE")) not in ("0", "1"):
+        raise ValueError(f"{path}: hunt evaluation gate must set HUNT_REQUIRE_LOGS_LANE to 0 or 1")
+    text = _job_run_text(job)
+    if "python -m pytest" not in text:
+        raise ValueError(f"{path}: hunt evaluation gate does not run pytest")
+    for module in (*HUNT_EVALUATION_MODULES, HUNT_LOGS_LANE_MODULE):
+        if module not in text:
+            raise ValueError(f"{path}: hunt evaluation gate does not run {module}")
+    if "HUNT_REQUIRE_LOGS_LANE" not in text:
+        raise ValueError(
+            f"{path}: hunt evaluation gate must fail on a missing LOGS module when required"
+        )
+    if "--deselect" in text or " -k " in text:
+        raise ValueError(f"{path}: hunt evaluation gate must run its modules whole")
 
 
 def _job_run_text(job: Any) -> str:
