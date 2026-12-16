@@ -53,7 +53,7 @@
  * rename (80) is read whole on a phone.
  */
 import * as React from 'react';
-import { Download, FilePlus2, FileText, History, MoreHorizontal, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
+import { Download, FilePlus2, FileText, History, MoreHorizontal, Pencil, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/cn';
@@ -446,7 +446,8 @@ export function ThreadToolbar({
           onClick={onNewChat}
           aria-keyshortcuts={shortcuts?.newChat}
         >
-          <Plus aria-hidden />
+          {/* The rail's New chat glyph, so the two read as one control (D12). */}
+          <SquarePen aria-hidden />
         </HintedIconButton>
       ) : null}
 
