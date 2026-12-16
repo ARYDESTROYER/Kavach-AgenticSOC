@@ -1,0 +1,221 @@
+"""Round 20 HUNT part 2 (SPEC 4.5, 4.6, 9.1 items 46 to 49, 52, 61, 63): the daily event
+review's routes, with sign-in off (the no-auth profile), and the scheduler health row.
+
+The schedule: the plan's one-write PUT with its revision, enable (needs a passing source test)
+and disable; Run now and the active run; the reports; the library; ``hunting_moved`` on
+``PUT /api/settings``; ``hunt_run`` refused by ``POST /api/jobs``; the role floor."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from app.config import SourceInstance
+from app.constants import SourceType
+from app.engine import hunt_plan
+from app.es.fake import InMemoryESClient
+from app.state import AppState
+from tests.conftest import mount_moved_routers
+
+SOURCE = SourceInstance(id="siem", source_type=SourceType.ELASTICSEARCH, is_primary=True,
+                        config={"data_view_pattern": "logs-*", "index_patterns": [
+                            {"id": "ev", "pattern": "logs-events-*", "role": "events", "label": "Events"}]})
+
+
+@pytest.fixture
+def box(secrets, mock_provider, monkeypatch) -> Any:
+    from app.api.routes import router
+    from app.api.routes_hunts import router as hunts_router
+    from app.api.routes_jobs import router as jobs_router
+
+    holder: dict[str, Any] = {}
+    overrides = {"anthropic": mock_provider, "openai": mock_provider, "mock": mock_provider}
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
+        await state.startup(start_poller=False)
+        await state.job_runner.stop()
+        prefs = state.prefs.model_copy(deep=True)
+        prefs.setup_complete = True
+        prefs.sources = [SOURCE]
+        prefs.hunting = prefs.hunting.model_copy(update={"sources": ["siem"]})
+        await state.update_prefs(prefs)
+        app.state.tlsoc = state
+        holder["state"] = state
+        yield
+        await state.shutdown()
+
+    api = FastAPI(lifespan=lifespan)
+    api.include_router(router)
+    api.include_router(hunts_router)
+    api.include_router(jobs_router)
+    mount_moved_routers(api)
+    with TestClient(api) as client:
+        holder["client"] = client
+        yield SimpleNamespace(**holder)
+
+
+def _code(resp: Any) -> str:
+    detail = resp.json().get("detail")
+    return detail.get("code") if isinstance(detail, dict) else str(detail)
+
+
+def test_the_schedule_reads_off_and_never_serves_the_salt(box) -> None:
+    resp = box.client.get("/api/hunts/schedule")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["state"] == "off" and body["plan"]["sources"] == ["siem"] and body["plan_reads"]["fits"]
+    assert "salt" not in resp.text
+    assert [r["source_id"] for r in body["readiness"]] == ["siem"] and body["readiness"][0]["ready"] is False
+
+
+def test_the_plan_saves_once_per_revision(box) -> None:
+    first = box.client.put("/api/hunts/schedule", json={"plan": {"history_days": 21}, "expected_plan_revision": 0})
+    assert first.status_code == 200 and first.json()["plan"]["plan_revision"] == 1
+    assert first.json()["plan"]["history_days"] == 21
+    stale = box.client.put("/api/hunts/schedule", json={"plan": {"history_days": 7}, "expected_plan_revision": 0})
+    assert stale.status_code == 409 and _code(stale) == "hunt_revision_conflict"
+    bad = box.client.put("/api/hunts/schedule", json={"plan": {"schedule": {"local_time": "06:75"}},
+                                                     "expected_plan_revision": 1})
+    assert bad.status_code == 422 and _code(bad) == "hunt_schedule_invalid"
+    assert bad.json()["detail"]["message"].startswith("schedule.local_time:")
+    triage = box.client.put("/api/hunts/schedule", json={"plan": {"slots": {"lead_triage": True}},
+                                                        "expected_plan_revision": 1})
+    assert triage.status_code == 409 and _code(triage) == "hunt_triage_unavailable"
+
+
+def test_the_settings_route_answers_hunting_moved(box) -> None:
+    settings = box.client.get("/api/settings").json()
+    prefs = settings.get("prefs", settings)
+    changed = dict(prefs)
+    changed["hunting"] = {**prefs["hunting"], "history_days": 9}
+    resp = box.client.put("/api/settings", json=changed)
+    assert resp.status_code == 409 and _code(resp) == "hunting_moved"
+    assert resp.json()["detail"]["message"] == "Change the daily event review on the Hunts page, Schedule tab."
+    same = box.client.put("/api/settings", json=prefs)
+    assert same.status_code == 200
+
+
+def test_a_hunt_run_is_never_submitted_through_the_jobs_route(box) -> None:
+    resp = box.client.post("/api/jobs", json={"kind": "hunt_run", "params": {}, "idempotency_key": "hunt-key-1"})
+    assert resp.status_code == 422 and _code(resp) == "hunt_run_not_submittable"
+
+
+def test_enable_needs_a_passing_source_test_and_disable_turns_it_off(box, monkeypatch) -> None:
+    refused = box.client.post("/api/hunts/schedule/enable",
+                              json={"expected_state_revision": 0, "expected_plan_revision": 0})
+    assert refused.status_code == 409 and _code(refused) == "hunt_source_not_ready"
+    assert refused.json()["detail"]["message"] == "siem has no passing source test in the last 7 days. Test it first."
+    monkeypatch.setattr(hunt_plan, "test_passing", lambda _report, _now: True)
+    stale = box.client.post("/api/hunts/schedule/enable",
+                            json={"expected_state_revision": 5, "expected_plan_revision": 0})
+    assert stale.status_code == 409 and _code(stale) == "hunt_revision_conflict"
+    on = box.client.post("/api/hunts/schedule/enable", json={"expected_state_revision": 0,
+                                                            "expected_plan_revision": 0})
+    assert on.status_code == 200
+    body = on.json()
+    assert body["state"] == "on" and body["owner"] == "" and body["generation"] == 1 and body["next_fire"]
+    off = box.client.post("/api/hunts/schedule/disable", json={"expected_state_revision": body["state_revision"]})
+    assert off.status_code == 200 and off.json()["state"] == "off"
+
+
+def test_run_now_is_one_at_a_time_and_the_reports_read(box) -> None:
+    started = box.client.post("/api/hunts/runs", json={})
+    assert started.status_code == 202
+    run_id = started.json()["run_id"]
+    assert box.client.get("/api/hunts/runs/active").json()["active_run"]["run_id"] == run_id
+    again = box.client.post("/api/hunts/runs", json={})
+    assert again.status_code == 409 and _code(again) == "hunt_running"
+    purge = box.client.request("DELETE", "/api/hunts/reports", json={"confirm": "DELETE HUNT REPORTS"})
+    assert purge.status_code == 409 and _code(purge) == "hunt_running"
+    assert box.client.get("/api/hunts/reports").json() == {"items": [], "next": None}
+    missing = box.client.get("/api/hunts/reports/hunt-000000000000")
+    assert missing.status_code == 404 and _code(missing) == "hunt_report_not_found"
+    assert box.client.get("/api/hunts/reports?kind=other").status_code == 422
+
+
+def test_the_purge_needs_its_confirmation(box) -> None:
+    resp = box.client.request("DELETE", "/api/hunts/reports", json={"confirm": "yes"})
+    assert resp.status_code == 400 and _code(resp) == "hunt_confirm_required"
+    ok = box.client.request("DELETE", "/api/hunts/reports", json={"confirm": "DELETE HUNT REPORTS"})
+    assert ok.status_code == 200 and ok.json() == {"deleted": 0}
+
+
+def test_the_library_lists_the_built_in_hunts(box) -> None:
+    items = box.client.get("/api/hunts/library").json()["items"]
+    assert len(items) == 6 and all(i["queries"] for i in items)
+
+
+def test_the_plan_preview_reads_nothing(box) -> None:
+    resp = box.client.post("/api/hunts/plan/preview", json={"plan": {"max_reads_per_run": 10}})
+    assert resp.status_code == 200
+    reads = resp.json()["plan_reads"]
+    # One source: three indicator groups, two first-seen reads, one rare read and four
+    # random-review reads fit exactly and leave nothing for the library.
+    assert reads["fits"] is True and reads["needed"] == 10 and reads["library_remaining"] == 0
+    assert box.state.prefs.hunting.max_reads_per_run == 60  # a preview saves nothing
+
+
+def test_the_health_row_has_the_agreed_shape(box) -> None:
+    async def read() -> dict[str, Any]:
+        return (await box.state.scheduler_health())["workers"]["daily_event_review"]
+
+    row = box.client.portal.call(read)
+    assert row["cadence"] == "daily" and row["local_time"] == "06:00" and row["zone"]
+    assert row["paused_reason"] in (None, "demo", "setup", "kill_switch", "owner_lost", "manual")
+    for key in ("enabled", "gated", "running", "next_run_at", "last_attempt_at", "last_success_at", "last_error",
+                "processed"):
+        assert key in row
+
+
+# --------------------------------------------------------------------------- #
+# The role floor while role-based access is off (HUNT-D23)
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("role,level,allowed", [
+    ("analyst_tier1", "manage", False), ("analyst_tier1", "run", True), ("analyst_tier1", "investigate", False),
+    ("analyst_tier2", "investigate", True), ("auditor", "read", True), ("auditor", "run", False),
+    ("soc_manager", "manage", True),
+])
+def test_the_role_floor(monkeypatch, role: str, level: str, allowed: bool) -> None:
+    from app.api import routes_hunts as rh
+
+    denied: list[Any] = []
+
+    async def record(_request: Any, grants: Any) -> None:
+        denied.append(grants)
+
+    monkeypatch.setattr(rh, "current_user", lambda _r: SimpleNamespace(role=role))
+    monkeypatch.setattr(rh, "_rbac_enabled", lambda _s: False)
+    monkeypatch.setattr(rh, "record_access_denied", record)
+    state = SimpleNamespace(auth=SimpleNamespace(is_enabled=True))
+    try:
+        asyncio.run(rh._floor(SimpleNamespace(), state, level, [("hunts", level)]))  # noqa: SLF001
+        outcome = True
+    except HTTPException as exc:
+        assert exc.status_code == 403 and exc.detail["code"] == "hunts_role_required"
+        assert exc.detail["message"] == rh.FLOOR_MESSAGES[level]
+        outcome = False
+    assert outcome is allowed
+    assert len(denied) == (0 if allowed else 1)
+
+
+def test_the_standup_line_needs_the_read_floor(monkeypatch) -> None:
+    from app.api import deps
+    from app.api import routes_standup as rs
+
+    async def yes(_request: Any, _resource: str, _action: str) -> bool:
+        return True
+
+    monkeypatch.setattr(deps, "has_permission", yes)
+    monkeypatch.setattr(deps, "_rbac_enabled", lambda _s: False)
+    state = SimpleNamespace(auth=SimpleNamespace(is_enabled=True))
+    for role, allowed in (("auditor", True), ("analyst_tier1", True), ("readonly_guest", False)):
+        monkeypatch.setattr(deps, "current_user", lambda _r, role=role: SimpleNamespace(role=role))
+        assert asyncio.run(rs._may_read_hunts(SimpleNamespace(), state)) is allowed  # noqa: SLF001

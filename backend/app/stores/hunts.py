@@ -570,12 +570,12 @@ class HuntStore:
         schedule = await self.read(SCHEDULE_KEY)
         if schedule:
             hidden = {"owner", "owner_display", "owner_generation", "owner_auth_off", "salt", "waiting"}
-            rows.append({"kind": "schedule", **{k: v for k, v in schedule.items() if k not in hidden}})
+            rows.append({"kind": "schedule", "schedule": {k: v for k, v in schedule.items() if k not in hidden}})
         index = await self.read(INDEX_KEY)
         summaries = [r for r in index.get("rows") or [] if isinstance(r, dict)]
         dates: list[str] = []
         for summary in summaries:
-            rows.append({"kind": "report_summary", **summary})
+            rows.append({"kind": "report_summary", "summary": dict(summary)})
             run_id = str(summary.get("run_id") or "")
             found = await self.read_report(run_id) if run_id else None
             if found is not None:
@@ -589,14 +589,14 @@ class HuntStore:
             day = await self.read(leads_key(date))
             for row in day.get("rows") or []:
                 if isinstance(row, dict):
-                    rows.append({"kind": "lead_row", **row})
+                    rows.append({"kind": "lead_row", "row": dict(row)})
         for row in (await self.read(SUPPRESSIONS_KEY)).get("rows") or []:
             if isinstance(row, dict):
-                rows.append({"kind": "suppression", **row})
+                rows.append({"kind": "suppression", "row": dict(row)})
         for month in sorted({d[:7] for d in dates}, reverse=True)[:METRICS_MONTHS]:
             metrics = await self.read(metrics_key(month))
             if metrics:
-                rows.append({"kind": "metrics_month", "month": month, **metrics})
+                rows.append({"kind": "metrics_month", "month": month, "metrics": metrics})
         return rows
 
 
