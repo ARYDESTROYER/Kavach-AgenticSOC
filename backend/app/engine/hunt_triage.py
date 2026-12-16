@@ -569,29 +569,43 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
     return LeadTriage(note, reads_by_source=reads_by_source, cost=cost, full_text=text)
 
 
-async def _lead_row(run: Any, lead: Mapping[str, Any], result: LeadTriage) -> None:
-    """The lead's ``hunt.lead_triaged`` row: reads, cost, status and the full note text."""
+#: How many times the lead's ``hunt.lead_triaged`` row is attempted (its event id makes a retry
+#: idempotent) before a written note is withheld from the report.
+LEAD_ROW_ATTEMPTS = 2
+
+
+async def _lead_row(run: Any, lead: Mapping[str, Any], result: LeadTriage) -> bool:
+    """The lead's ``hunt.lead_triaged`` row: reads, cost, status and the full note text. True
+    when the row is written; a written note is only shown once its row holds the full text (#2)."""
     note = result.note
     lead_id = str(lead.get("lead_id") or "")
     status = str(note.get("status"))
-    try:
-        await run.state.control_audit.record_strict(
-            action_type=ActionType.SCAN, surface=HUNT_LEDGER_SURFACE, actor=HUNT_ACTOR, actor_type="service",
-            action="hunt.lead_triaged", outcome="success" if status == "written" else "partial", run_id=run.run_id,
-            event_id=f"hunt-triage:{run.run_id}:{lead.get('lead_key')}", target={"type": "hunt", "id": lead_id},
-            result_summary=(f"daily event review {run.run_id}: lead {lead.get('lead_key')} "
-                            + ("triaged" if status == "written"
-                               else NOT_TRIAGED.get(str(note.get("not_triaged_reason")), "not triaged").lower())
-                            + f", {int(note.get('reads') or 0)} reads")[:300],
-            tool_input={"lead_id": lead_id, "status": status, "not_triaged_reason": note.get("not_triaged_reason"),
-                        "reads": int(note.get("reads") or 0), "reads_by_source": dict(result.reads_by_source),
-                        "cost_usd": round(float(result.cost), 6), "note": result.full_text[:NOTE_AUDIT_CHARS],
-                        "note_refs": list(note.get("event_refs") or []),
-                        "ungrounded_dropped": int(note.get("ungrounded_dropped") or 0),
-                        "on_behalf_of": run.principal},
-        )
-    except Exception as exc:  # noqa: BLE001 - a missing row never loses the note
-        logger.warning("lead triage row not written: %s", type(exc).__name__)
+    for attempt in range(LEAD_ROW_ATTEMPTS):
+        try:
+            await _write_lead_row(run, lead, result, note, lead_id, status)
+            return True
+        except Exception as exc:  # noqa: BLE001 - the caller withholds the note instead
+            logger.warning("lead triage row not written (attempt %d): %s", attempt + 1, type(exc).__name__)
+    return False
+
+
+async def _write_lead_row(run: Any, lead: Mapping[str, Any], result: LeadTriage, note: Mapping[str, Any],
+                          lead_id: str, status: str) -> None:
+    await run.state.control_audit.record_strict(
+        action_type=ActionType.SCAN, surface=HUNT_LEDGER_SURFACE, actor=HUNT_ACTOR, actor_type="service",
+        action="hunt.lead_triaged", outcome="success" if status == "written" else "partial", run_id=run.run_id,
+        event_id=f"hunt-triage:{run.run_id}:{lead.get('lead_key')}", target={"type": "hunt", "id": lead_id},
+        result_summary=(f"daily event review {run.run_id}: lead {lead.get('lead_key')} "
+                        + ("triaged" if status == "written"
+                           else NOT_TRIAGED.get(str(note.get("not_triaged_reason")), "not triaged").lower())
+                        + f", {int(note.get('reads') or 0)} reads")[:300],
+        tool_input={"lead_id": lead_id, "status": status, "not_triaged_reason": note.get("not_triaged_reason"),
+                    "reads": int(note.get("reads") or 0), "reads_by_source": dict(result.reads_by_source),
+                    "cost_usd": round(float(result.cost), 6), "note": result.full_text[:NOTE_AUDIT_CHARS],
+                    "note_refs": list(note.get("event_refs") or []),
+                    "ungrounded_dropped": int(note.get("ungrounded_dropped") or 0),
+                    "on_behalf_of": run.principal},
+    )
 
 
 async def slot_lead_triage(run: Any, slot: Any, leads: Sequence[Mapping[str, Any]]) -> None:
@@ -615,11 +629,15 @@ async def slot_lead_triage(run: Any, slot: Any, leads: Sequence[Mapping[str, Any
     for lead in chosen:
         run.check_time()
         result = await triage_lead(run, slot, stack, lead)
+        # The row holds the full note (SPEC 4.7, #2): a written note whose row cannot be written
+        # is withheld and the lead reads "Not triaged: the investigation did not finish".
+        if not await _lead_row(run, lead, result) and result.note.get("status") == "written":
+            result = LeadTriage(not_triaged("failed", reads=int(result.note.get("reads") or 0), cost=result.cost),
+                                reads_by_source=result.reads_by_source, cost=result.cost)
         notes[str(lead.get("lead_key"))] = result.note
         run.core["_ai_notes"] = notes
         run.core["cost_usd"] = round(float(run.core.get("cost_usd") or 0.0) + result.cost, 6)
         results.append(result.note)
-        await _lead_row(run, lead, result)
     written = sum(1 for n in results if n.get("status") == "written")
     if written == len(results):
         slot.outcome = "validated"

@@ -399,6 +399,51 @@ def test_a_triage_read_whose_row_cannot_be_written_sends_nothing(monkeypatch) ->
     _run(go())
 
 
+def test_a_note_whose_audit_row_cannot_be_written_is_not_shown(monkeypatch) -> None:
+    """The ``hunt.lead_triaged`` row is the only home of the full note (SPEC 4.7, #2): when it
+    cannot be written the lead reads "Not triaged" with ``failed`` and carries no text."""
+    async def go() -> None:
+        state, _stack = await _state(TRIAGE_PLAN)
+        audit = state.control_audit
+        real_record = audit.record_strict
+        attempts: list[str] = []
+
+        async def record_strict(**kw: Any) -> None:
+            if kw.get("action") == "hunt.lead_triaged":
+                attempts.append(str(kw.get("event_id")))
+                raise RuntimeError("the audit store is down")
+            await real_record(**kw)
+
+        monkeypatch.setattr(audit, "record_strict", record_strict)
+        _job, rep = await _review(state)
+        notes = [lead["ai_note"] for lead in _triaged(rep)]
+        assert len(notes) == 2
+        for note in notes:
+            assert note["status"] == "not_triaged" and note["not_triaged_reason"] == "failed"
+            assert note["text"] == "" and note["event_refs"] == [] and note["reads"] >= 1
+        # Each lead's row was tried twice (one idempotent retry) before its note was withheld.
+        assert len(attempts) == 2 * tr.LEAD_ROW_ATTEMPTS and len(set(attempts)) == 2
+
+    _run(go())
+
+
+def test_a_lead_row_that_fails_once_is_retried_and_the_note_kept() -> None:
+    calls: list[str] = []
+
+    async def record_strict(**kw: Any) -> None:
+        calls.append(str(kw.get("event_id")))
+        if len(calls) == 1:
+            raise RuntimeError("a blip")
+
+    run = SimpleNamespace(state=SimpleNamespace(control_audit=SimpleNamespace(record_strict=record_strict)),
+                          run_id="run-1", principal="")
+    note = {"status": "written", "text": "Assessment: likely benign (confidence 0.8).", "event_refs": [],
+            "reads": 2, "not_triaged_reason": None}
+    result = tr.LeadTriage(note, cost=0.01, full_text=note["text"])
+    assert _run(tr._lead_row(run, {"lead_id": "L1", "lead_key": "k1"}, result)) is True  # noqa: SLF001
+    assert calls == ["hunt-triage:run-1:k1", "hunt-triage:run-1:k1"]
+
+
 def test_triage_never_makes_a_run_partial_and_off_leaves_no_note() -> None:
     async def go() -> None:
         state, _stack = await _state(None)
