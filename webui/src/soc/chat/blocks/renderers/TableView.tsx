@@ -47,6 +47,7 @@ import * as React from 'react';
 import { FileJson, ListFilter } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { RECORD_KINDS, type RecordKind } from '@/lib/record-kind';
 import { useAnnouncer } from '@/soc/components/announcer';
 import { scoreBand } from '@/soc/components/palette';
 import { Button } from '@/ui/button';
@@ -58,7 +59,7 @@ import { CaseStatus, SeverityBadge, VerdictBadge } from '@/soc/components/badges
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { navLabel } from '@/soc/nav';
 
-import { RECORD_KIND_COLUMN, RECORD_KINDS, recordKindOfCell, type RecordKind } from '../../record-kind-words';
+import { RECORD_KIND_COLUMN, recordKindOfCell } from '../../record-kind-words';
 import { softBreakLongTokens as keepShortTokens } from '../../starters/soft-breaks';
 import { TABLE_INLINE_ROWS } from '../placeholder-geometry';
 import { CaseHoverArm, CaseLink, RefIconLink, shortCaseId, type CaseLinkFacts } from '../context';

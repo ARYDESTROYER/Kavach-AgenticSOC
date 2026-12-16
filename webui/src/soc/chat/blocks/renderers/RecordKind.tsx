@@ -1,23 +1,17 @@
 /**
- * The Kind cell (Round 20 CHATUI D18, SPEC 6.9): a log record's kind as LOGS's word with a
- * 14px glyph whose SHAPE carries the meaning, no chip and no hue. Alert: `BellRing` (the
- * Logs explorer's alert glyph) and the word in the foreground at 500; Event: `Activity`,
- * muted; Undeclared: `CircleDashed`, muted. Shared by the table cell, the phone event list
- * and the Records by kind entries. The word is LOGS's code-built text, never a log value.
+ * The Kind cell (Round 20 CHATUI D18, SPEC 6.9): a log record's kind as LOGS's word with its
+ * 14px glyph, no chip and no hue. The glyph is the Console's one glyph set
+ * (`@/soc/components/logs/RecordKindGlyph`: Alert `BellRing`, Event `Activity`, Undeclared
+ * `CircleDashed`, the shape carrying the meaning), and the word LOGS's `recordKindWord`. Alert
+ * reads in the foreground at 500, Event and Undeclared muted. Shared by the table cell, the
+ * phone event list and the Records by kind entries: the one place the chat draws a kind. The
+ * word is code-built text, never a log value.
  */
-import { Activity, BellRing, CircleDashed, type LucideIcon } from 'lucide-react';
-
 import { cn } from '@/lib/cn';
-import { recordKindWord, type RecordKind } from '../../record-kind-words';
-
-export const RECORD_KIND_GLYPH: Record<RecordKind, LucideIcon> = {
-  alert: BellRing,
-  event: Activity,
-  undeclared: CircleDashed,
-};
+import { recordKindWord, type RecordKind } from '@/lib/record-kind';
+import { RecordKindGlyph } from '@/soc/components/logs/RecordKindGlyph';
 
 export function RecordKindCell({ kind, size = 'sm', className }: { kind: RecordKind; size?: 'sm' | 'xs'; className?: string }) {
-  const Icon = RECORD_KIND_GLYPH[kind];
   return (
     <span
       className={cn(
@@ -28,7 +22,7 @@ export function RecordKindCell({ kind, size = 'sm', className }: { kind: RecordK
       )}
       data-record-kind={kind}
     >
-      <Icon className="size-3.5 shrink-0 forced-colors:text-[CanvasText]" aria-hidden />
+      <RecordKindGlyph kind={kind} className="forced-colors:text-[CanvasText]" />
       {recordKindWord(kind)}
     </span>
   );

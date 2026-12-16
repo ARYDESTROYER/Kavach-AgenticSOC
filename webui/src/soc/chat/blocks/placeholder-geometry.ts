@@ -20,7 +20,7 @@
  * its parts with one line a fact; they are outside the equality claim, and for them the
  * restore reveal and the follow-the-bottom rule apply.
  */
-import { RECORD_KIND_COLUMN, isRecordKindDimension, recordKindOf, recordKindOfCell } from '../record-kind-words';
+import { RECORD_KIND_COLUMN, isRecordKindDimension, recordKindOfCell } from '../record-kind-words';
 import { captionStatesCount } from './format';
 import type { AnswerBlock, ChartBlock, TableBlock } from './schema';
 
@@ -293,7 +293,7 @@ function isKindShare(block: ChartBlock): boolean {
     isRecordKindDimension(block.x.label) &&
     block.series.length === 1 &&
     block.x.values.length > 0 &&
-    block.x.values.every((v) => recordKindOf(v) !== null)
+    block.x.values.every((v) => recordKindOfCell(v) !== null)
   );
 }
 
@@ -326,7 +326,7 @@ function bodyHeight(
   switch (block.type) {
     case 'chart': {
       if (isKindShare(block)) {
-        const n = new Set(block.x.values.map((v) => recordKindOf(v))).size;
+        const n = new Set(block.x.values.map((v) => recordKindOfCell(v))).size;
         return innerWidth(width) >= 480 ? KIND_SHARE_DESKTOP_H : 22 + n * KIND_SHARE_ROW_H + (n - 1) * KIND_SHARE_ROW_GAP;
       }
       if (block.kind === 'hbar') return hbarHeight(block, width, measure);

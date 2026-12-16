@@ -15,7 +15,9 @@ import golden from '../__fixtures__/record-kind.golden.json';
 import { TableView } from '../renderers/TableView';
 import { RecordKindCell } from '../renderers/RecordKind';
 import { parseBlocks, type TableBlock } from '../schema';
-import { RECORD_KINDS, recordKindFilterWord, recordKindOf, recordKindOfCell, recordKindWord } from '../../record-kind-words';
+import { RECORD_KINDS, recordKindFilterWord, recordKindOf, recordKindWord } from '@/lib/record-kind';
+import { RECORD_KIND_GLYPH } from '@/soc/components/logs/RecordKindGlyph';
+import { recordKindOfCell } from '../../record-kind-words';
 import { RunLogList, stepsFromResponse } from '../../message/RunLog';
 import type { ChatStep } from '@/lib/types';
 
@@ -28,6 +30,11 @@ describe('the adapter reads LOGS’s words (golden fixture)', () => {
       expect(recordKindOfCell(recordKindWord(kind))).toBe(kind);
       expect(recordKindOf(kind)).toBe(kind);
     }
+  });
+
+  it('matches the glyph and the dimension LOGS names', () => {
+    // One glyph set across the Console (request 7): the chat draws LOGS's, never its own.
+    expect(Object.keys(RECORD_KIND_GLYPH)).toEqual([...RECORD_KINDS]);
   });
 
   it('reads only LOGS’s exact word as a Kind cell', () => {

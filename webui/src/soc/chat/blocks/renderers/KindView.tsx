@@ -17,7 +17,7 @@ import {
   RECORD_KINDS,
   recordKindFilterWord,
   type RecordKind,
-} from "../../record-kind-words";
+} from "@/lib/record-kind";
 
 export type KindChoice = "all" | RecordKind;
 
