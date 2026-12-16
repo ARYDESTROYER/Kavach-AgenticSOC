@@ -57,7 +57,10 @@ test pins that no HUNT module calls `search_logs` or `aggregate_composite`).
   `run_python(events, ring_scope)` where `ring_ok`):
   `Distinct(by, target, *, min_distinct=2, min_count=1)`,
   `SequencePrimitive(by, first, then, *, within_ms, min_first=1, lookback_ms=0)`,
-  `FirstSeen(pair, *, pair_range="exact"|"network", history_days=14)`,
+  `FirstSeen(pair, *, pair_range="exact"|"network", history_days=14, field_types=None)` (`.folds(path)`:
+  with `network`, an address folds to its /24 or /64 only on a field whose mapping family in
+  `field_types` is `ip`; a field typed otherwise compares exact values with `NOT_IP_TYPED_NOTE`; an
+  unknown type falls back to the name, `ip` or `*.ip`; fix HUNT1-R8),
   `Rare(field_name, *, max_hosts=2, history_days=14, host_field="host.name")`,
   `Sample(n, seed, *, dataset_field="event.dataset", per_stratum=20)`,
   `Sweep(values: list[SweepValue(key, clause, matcher)])`,
@@ -118,7 +121,9 @@ test pins that no HUNT module calls `search_logs` or `aggregate_composite`).
   `LibraryHunt`, `validate_hunt(data, *, file_name) -> list[str]` (reuses `catalog.query_problems`
   and `grammar_problems`; refuses virtual fields), `validate_library`, `read_documents`,
   `load_library(directory=LIBRARY_DIR)` (cached), `hunt_by_id`, `library_ids`,
-  `QueryRun(query_id, role, candidates, cut, failed_sources)`,
+  `QueryRun(query_id, role, candidates, cut, failed_sources)`, `counted_candidates(candidates)` (the
+  count a query's outcome uses: a candidate noted `not_seen_in_history_read` is listed, never counted;
+  fix HUNT1-R2),
   `hunt_outcome(hunt, runs, *, readable_sources, missing_everywhere=()) -> str`,
   `OUTCOME_SENTENCES`, `esql_condition`, `esql_query(query, *, index_pattern, window_days=7,
   time_field)`, `esql_text(hunt, *, index_pattern, window_days=7, time_field) -> str` (at most
@@ -139,8 +144,17 @@ test pins that no HUNT module calls `search_logs` or `aggregate_composite`).
 - `run_hunt(id, window, record_kind=auto|any|event|alert|undeclared)`: the observation holds
   `hunt_id`, `name`, `outcome`, `outcome_sentence`, `hypothesis`, `mitre`, `window`, `record_kind`,
   `record_kinds`, `record_kinds_sentence`, `queries` (`id`, `role`, `primitive`,
-  `candidates_total`, `basis`, `top`), `data_gaps`, `sources`; artifacts "Finding: <id>" and
-  "Context: <id>" tables, the native query blocks and an ES|QL query artifact.
+  `candidates_total`, `basis`, `top`, and `not_seen_in_history_read` when some candidates are only
+  that), `data_gaps`, `sources`; artifacts "Finding: <id>" and "Context: <id>" tables, one native
+  query block per query and source titled "Query: <query id>" (finding queries first) and an ES|QL
+  query artifact. `record_kinds` is each source's widest population (the most of each kind any one
+  of its queries counted), summed over sources; never a sum over queries. A push ring is never read
+  for a `first_seen` or `rare` query (`RING_HISTORY_PRIMITIVES`); a ring that can answer none of the
+  hunt's queries is `not_searchable` with `RING_HISTORY_SENTENCE`, named in `data_gaps` without
+  fields, and is neither a source that looked nor a failed read (fixes HUNT1-R1, R5, R6).
+- `hunt_analyze`'s basis is `at_least` when a target was read and did not answer (busy, refused,
+  timed out, failed), as in `run_hunt` (fix HUNT1-R4); its observation gains
+  `not_seen_in_history_read` (a count) when candidates are only that.
 - `hunt_library(id?)`: the hunts with readiness per source; one id adds false positives,
   references and the ES|QL text.
 - **`run_hunt_outcome(observation) -> {"hunt_id", "state"} | None`**: the code outcome item 7

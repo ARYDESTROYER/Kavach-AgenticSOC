@@ -53,14 +53,19 @@ value is dropped, never a 503). `AuditTargetType "hunt"` is still to add (part 2
 - `code_outcome_of(observation)` and `add_code_outcome(outcomes, observation)` read a `run_hunt`
   observation through `chat_tools.hunt.run_hunt_outcome`.
 - `hunt_blocks(outcome, blocks, artifacts, shown_refs) -> (blocks, added_refs)`: prepends the
-  callout unless a callout already starts with `"Hunt outcome:"`, appends each finding not yet shown
+  callout unless a callout already starts with `"Hunt outcome:"`; such a model callout stands only
+  when it names the stated state and code does not disagree, retoned to `STATE_TONES`, and is
+  otherwise replaced by code's (fix HUNT1-R3: a mismatch always shows "The hunt's own outcome was
+  ...", and `success` never reaches the answer); appends each finding not yet shown
   as its artifact's default view (room permitting, 12 blocks at most), then a markdown block titled
   "Data gaps" when the outcome names gaps; new ids continue after the highest `bN`; the result goes
   through `validate_blocks`. Never raises (returns the blocks unchanged).
 - Text: `STATE_WORDS` (Validated, Invalidated, Inconclusive, Failed (no data)), `STATE_SENTENCES`
   (6.5's slot outcomes), `state_sentence(outcome)` (failed: "Could not look: {fields} are missing on
-  {source}." for the first gap with fields, "No source declares event logs." for a gap without,
-  else "Could not look: the data the hunt needs is missing."), `callout_text(outcome)`
+  {source}." for the first gap with fields, "No source declares event logs." for an "all sources"
+  gap, `FAILED_SOURCE_SENTENCE` "Could not look: {source} holds none of the records the hunt
+  reads." for a source named without fields, a push ring, else "Could not look: the data the hunt
+  needs is missing."), `callout_text(outcome)`
   ("Hunt outcome: {State}. {sentence}", then "The hunt's own outcome was {state}." per differing
   code outcome, at most three; with several run_hunt calls each is prefixed "{hunt_id}: "),
   `data_gaps_text(outcome)`, `STATE_TONES` (validated and failed_no_data `warning`, the others
@@ -133,7 +138,12 @@ observation). The prose no longer repeats a validated hunt's outcome sentence (t
   true for both. Virtual fields (`@...`) are never checked.
 - `run_hunt`: such a ring is a data gap (`data_gaps` entry; `fields: []` for an empty window), not
   a source that looked and not a failed read; the outcome's readable sources leave it out, so a hunt
-  whose only readable source is an empty ring ends `failed_no_data`.
+  whose only readable source is an empty ring ends `failed_no_data`. The same holds for a ring asked
+  a history query (`first_seen`, `rare`; `RING_HISTORY_PRIMITIVES`): it is not read for that query,
+  and one that can answer none of the hunt's queries is named in `data_gaps` (`fields: []`) and left
+  out of the readable sources (fix HUNT1-R1: `hunt-new-signin-source` with a push source among the
+  targets is invalidated, not inconclusive, when nothing new is found; on the ring alone it is
+  `failed_no_data`).
 - `hunt_analyze`: passes the fields it uses and its condition fields to the ring, and its
   observation gains `data_gaps` (an Elasticsearch source missing a needed field, or such a ring).
 
@@ -165,7 +175,8 @@ with the reason while the switch is off.
 ### 3.1 `ChatResponse.hunt` and its callout, a validated library hunt
 
 "Run the hunt hunt-auth-spray over the last 7 days." (one `run_hunt` step; blocks in order:
-callout, "Finding: spray", "Context: then_success", "Query", "ES|QL"):
+callout, "Finding: spray", "Context: then_success", "Query: spray", "ES|QL"; the query blocks are
+titled with their query id since fix HUNT1-R5):
 
 ```json
 {
@@ -193,7 +204,8 @@ callout, "Finding: spray", "Context: then_success", "Query", "ES|QL"):
 ### 3.2 An invalidated library hunt
 
 "Run the hunt hunt-web-tier-scan over the last 7 days." (blocks: callout, "Context: ports",
-"Query", "ES|QL"; no finding, so no finding ref):
+"Query: access", "ES|QL"; no finding, so no finding ref; the first query block is the finding
+`access`, the query the outcome rests on, since fix HUNT1-R5):
 
 ```json
 {
@@ -319,10 +331,18 @@ Timings are in `MEASURE.md` (tool gate 30 s, planner 44 s, the lane's four modul
 - Reads: build the review on `review_sources`, `read_native(..., ReadOptions(read_class=
   READ_CLASS_REVIEW, deadline, reserve_s, before_send, record))` and `read_ring`; pass `fields=` to
   `read_ring` and treat `ReadResult.data_gap` as a slot's data problem (`missing_fields`), not a
-  failed source and not a zero; set `SequencePrimitive.lookback_ms` and `HourOfWeek`'s window
-  (STEP-1B 3.7, 3.8).
-- Outcomes: `hunts.library.hunt_outcome` for library slots; `engine.hunt_eval.gate.query_outcome`
-  states the same rule for a catalogue query and may move next to it if the review needs it.
+  failed source and not a zero; a ring read refused for a history primitive (`not_searchable`
+  without `missing`) is not a failed source either; set `SequencePrimitive.lookback_ms` and
+  `HourOfWeek`'s window (STEP-1B 3.7, 3.8). The review path of `read_native` (one permit, one
+  `before_send` call per read before the first request, `audit_failed` and `busy` sending nothing)
+  is pinned in `tests/test_hunt_primitives.py`.
+- Build `FirstSeen` with `field_types` from the source's field capabilities (as
+  `agents/chat_tools/hunt.py::_field_families` does), so a /24 or /64 range is sent only on an `ip`
+  field; the strict fake refuses a CIDR `term` on a field pinned to another type.
+- Outcomes: `hunts.library.hunt_outcome` for library slots, with `QueryRun.candidates` counted by
+  `hunts.library.counted_candidates` (a candidate only "not seen in the part of the history read"
+  never validates); `engine.hunt_eval.gate.query_outcome` states the same rule for a catalogue query
+  (it subtracts `not_seen_in_history_read`) and may move next to it if the review needs it.
 - Readiness copy: use `readiness_sentence(reason, source)` and `PUSH_GUIDE_PATH` for every source row
   of the enable dialog, the schedule's readiness and the report's skipped sources; add no wording.
 - Canaries: the canary recall (9.1 item 72) joins `tests/test_hunt_canaries.py`, which the lane
@@ -352,3 +372,16 @@ Timings are in `MEASURE.md` (tool gate 30 s, planner 44 s, the lane's four modul
   quality lanes") are records for REL. CHANGELOG lines: the hunt outcome in chat answers (HUNT-07),
   the Hunt evaluation gate lane (HUNT-08), the guide "Send event logs to a searchable store"
   (PUSH-01). Known limitation: a push source is hunted only from its newest 500 events.
+
+## 8. Review fixes on items 4 to 9 (HUNT1-R1 to HUNT1-R8)
+
+| Id | What changed | Pinned by |
+|---|---|---|
+| R1 | A push ring is not read for a `first_seen` or `rare` query; one that can answer none of a hunt's queries is `not_searchable` (`RING_HISTORY_SENTENCE`), named in `data_gaps` with no fields and left out of the readable sources, never a failed read | `test_hunt_chat_tools.py` (`test_a_ring_that_cannot_answer_a_history_is_not_a_failed_read`, `test_a_hunt_whose_only_source_is_a_ring_without_history_failed_for_no_data`) |
+| R2 | `counted_candidates`: a candidate noted `not_seen_in_history_read` never counts toward `validated_when`; `run_hunt`'s queries and `hunt_analyze` report `not_seen_in_history_read`; the gate's `query_outcome` and the Demo's findings subtract it | `test_hunt_cut_reads.py` |
+| R3 | A model callout with the reserved prefix stands only when it names the stated state and code agrees (retoned); otherwise code's callout replaces it | `test_hunt_chat_outcome.py` |
+| R4 | `hunt_analyze` reads `at_least` (and `ToolOutcome.basis` `None`) when a target was read and did not answer | `test_hunt_chat_tools.py` |
+| R5 | `run_hunt` emits every query's native query per source, findings first, titled "Query: <query id>" | `test_hunt_chat_tools.py`, `test_hunt_demo_chat.py` |
+| R6 | `run_hunt`'s `record_kinds` and each source entry are the source's widest population, never a sum over queries | `test_hunt_chat_tools.py` |
+| R7 | No code change: the review path of `read_native` is pinned (one permit, one `before_send` call per read before the first request, `audit_failed` and `busy` send nothing) | `test_hunt_primitives.py` |
+| R8 | `FirstSeen(field_types=...)` folds an address to its range only on an `ip` field; both chat tools pass the source's field families; the strict fake refuses a CIDR `term` on a field pinned to another type | `test_hunt_primitives.py`, `test_hunt_chat_tools.py` |
