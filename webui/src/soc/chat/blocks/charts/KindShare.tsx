@@ -10,7 +10,9 @@
  * menu still offers the table.
  */
 import { cn } from '@/lib/cn';
-import { RECORD_KINDS, isRecordKindDimension, recordKindOf, type RecordKind } from '../../record-kind-words';
+import { ExplainTrigger } from '@/design-system/explain';
+import { RECORD_KINDS, isRecordKindDimension, recordKindOf, recordKindWord, type RecordKind } from '../../record-kind-words';
+import { kindShareExplanation } from '../explain-figures';
 import { RecordKindCell } from '../renderers/RecordKind';
 import type { ChartBlock } from '../schema';
 
@@ -52,6 +54,7 @@ export function kindShareOf(block: ChartBlock): Array<{ kind: RecordKind; count:
 
 export function KindShare({ entries }: { entries: Array<{ kind: RecordKind; count: number }> }) {
   const shares = largestRemainder(entries.map((e) => e.count));
+  const total = entries.reduce((sum, e) => sum + e.count, 0);
   const drawn = entries.filter((e) => e.count > 0);
   return (
     <div className="@container/kindshare min-w-0" data-testid="kind-share">
@@ -75,7 +78,10 @@ export function KindShare({ entries }: { entries: Array<{ kind: RecordKind; coun
           <li key={e.kind} className="contents @[30rem]/kindshare:flex @[30rem]/kindshare:items-baseline @[30rem]/kindshare:gap-2" data-kind-entry={e.kind}>
             <RecordKindCell kind={e.kind} />
             <span className="text-right text-sm font-semibold tabular-nums text-foreground">{e.count.toLocaleString('en-GB')}</span>
-            <span className="text-right text-sm tabular-nums text-muted-foreground">{shares[i]}%</span>
+            {/* The share is worked out here: its Explain says how (review C10). */}
+            <span className="text-right text-sm tabular-nums text-muted-foreground" data-kind-share="">
+              <ExplainTrigger explanation={kindShareExplanation(recordKindWord(e.kind), e.count, total, shares[i])}>{shares[i]}%</ExplainTrigger>
+            </span>
           </li>
         ))}
       </ul>

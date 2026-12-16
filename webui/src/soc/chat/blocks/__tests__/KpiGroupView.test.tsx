@@ -220,15 +220,18 @@ describe('KPI frame by host', () => {
   });
 
   it('an entity\'s counts sit in the card\'s or the entity\'s own frame, and frame themselves only with neither', () => {
+    // Round 20 (6.9, review X3): on screen the counts are strip tiles divided by hairlines
+    // on the profile row's right, beside the facts, never a grid of their own.
     const top = card(galleryBlock('ioc'));
-    expect(kpiFrame(top.container)).toBe('bare');
-    expect(kpiHung(top.container)).toBe(true);
+    const counts = within(screen.getByTestId('entity-counts')).getByRole('list', { name: 'Counts' });
+    expect(counts).toHaveClass('divide-x');
+    expect(within(counts).getAllByRole('listitem').length).toBeGreaterThan(0);
+    expect(kpiFrame(top.container)).toBeUndefined();
     top.unmount();
     // A report leaf: the entity draws its own 0.75rem-padded frame around the counts.
     const leaf = card(galleryBlock('ioc'), { nested: true, headingLevel: 6 });
     expect(screen.getByTestId('block-entity')).toHaveClass('border', 'p-3');
-    expect(kpiFrame(leaf.container)).toBe('bare');
-    expect(kpiHung(leaf.container)).toBe(true);
+    expect(within(screen.getByTestId('entity-counts')).getByRole('list', { name: 'Counts' })).toBeInTheDocument();
     leaf.unmount();
     const bare = card(galleryBlock('ioc'), { bare: true });
     expect(screen.getByTestId('block-entity')).not.toHaveClass('border');

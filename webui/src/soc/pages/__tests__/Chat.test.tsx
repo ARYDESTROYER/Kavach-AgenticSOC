@@ -111,7 +111,7 @@ vi.mock('@/soc/chat/shortcuts/ShortcutSheet', () => ({ ShortcutSheet: () => null
 
 const { exportConversationMock, toastMock } = vi.hoisted(() => ({
   exportConversationMock: vi.fn(),
-  toastMock: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn() }),
+  toastMock: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock('sonner', async (importOriginal) => ({ ...(await importOriginal<typeof import('sonner')>()), toast: toastMock }));
 vi.mock('@/soc/chat/report/export/conversation', () => ({ exportConversation: exportConversationMock }));
@@ -725,6 +725,8 @@ describe('Workspace Chat page', () => {
   it('never auto-opens the panel as an overlay: a toast offers it instead', async () => {
     // 900 px frame: strip rail, and the panel (360 + 9) would leave < 640 px.
     frameWidth(900);
+    toastMock.mockReturnValue('added-toast');
+    toastMock.dismiss.mockReset();
     renderChat();
     await screen.findByText('Newest sign-in review answer');
     expect(screen.getByTestId('workspace-chat-page')).toHaveAttribute('data-rail', 'strip');
@@ -737,6 +739,8 @@ describe('Workspace Chat page', () => {
     act(() => toastMock.mock.calls[0][1].action.onClick());
     expect(await screen.findByTestId('report-panel')).toHaveAttribute('data-mode', 'overlay');
     expect(screen.getByTestId('workspace-chat-page')).toHaveAttribute('data-panel', 'overlay');
+    // Review X14: once the panel is open, the toast (and its Open) goes.
+    expect(toastMock.dismiss).toHaveBeenCalledWith('added-toast');
   });
 
   it('toggles history with Ctrl/Cmd+Shift+S: docked ↔ strip, and the Sheet when the rail cannot dock', async () => {
@@ -801,6 +805,8 @@ describe('Workspace Chat page', () => {
     // The collapsed rail: Search chats focuses the sheet's search field as it opens, and
     // a pick closes the sheet without onOpenChange; both openers still get focus back.
     frameWidth(900);
+    toastMock.mockReturnValue('added-toast');
+    toastMock.dismiss.mockReset();
     renderChat();
     await screen.findByText('Newest sign-in review answer');
     expect(screen.getByTestId('workspace-chat-page')).toHaveAttribute('data-rail', 'strip');

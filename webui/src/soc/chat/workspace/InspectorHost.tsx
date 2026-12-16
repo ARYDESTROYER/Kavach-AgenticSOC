@@ -71,6 +71,19 @@ export function inspectorBeside(frameWidth: number, rail: RailMode | null): bool
   return frameWidth - INSPECTOR_WIDTH_PX - railZonePx(rail) >= C_MIN;
 }
 
+/**
+ * How far the conversation gives way at its end edge while a non-modal inspector is shown
+ * (Round 20 CHATUI review X1): the sheet lies over the frame's last 560px, so without this
+ * the centred column ran under it (the bubble, the prose and Send cut off). The section
+ * takes an end margin of the part of the sheet that overlaps it, so the lane and the column
+ * centre in the uncovered zone (at least 640px, `inspectorBeside`). An open report split
+ * already holds `splitPx` of that overlap; a modal sheet covers the page and moves nothing.
+ */
+export function inspectorInsetPx(shown: boolean, beside: boolean, splitPx: number): number {
+  if (!shown || !beside) return 0;
+  return Math.max(0, INSPECTOR_WIDTH_PX - Math.max(0, splitPx));
+}
+
 export interface InspectorHostProps {
   /** The sheet sits beside the conversation (non-modal) or over it (modal). */
   beside: boolean;
@@ -78,12 +91,19 @@ export interface InspectorHostProps {
   busy: boolean;
   /** Changes with every New chat and thread switch: the sheet closes. */
   conversationKey: string | number;
+  /** Told whether a record is shown, before paint, so the conversation can give way (X1). */
+  onShownChange?: (shown: boolean) => void;
   children: React.ReactNode;
 }
 
-export function InspectorHost({ beside, busy, conversationKey, children }: InspectorHostProps) {
+export function InspectorHost({ beside, busy, conversationKey, onShownChange, children }: InspectorHostProps) {
   const [record, setRecord] = React.useState<InspectorRecord | null>(null);
   const [open, setOpen] = React.useState(false);
+  const shown = open && record !== null;
+  // A layout effect: the conversation's end margin lands in the frame the sheet opens in.
+  React.useLayoutEffect(() => {
+    onShownChange?.(shown);
+  }, [shown, onShownChange]);
   /** The Inspect button used last: focus goes back to it on close. */
   const openerRef = React.useRef<HTMLElement | null>(null);
 

@@ -721,6 +721,7 @@ export function CartesianChart({
         // from the whole block (the zoom never changes a legend figure).
         severities={styles.some((st) => st.icon) ? legendSeverities(full.series) : undefined}
         totals={legendTotals(full.series, full.unit)}
+        totalValues={full.series.map((s) => s.values)}
         className="mt-1.5"
       />
     ) : null;

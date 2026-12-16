@@ -67,7 +67,7 @@ import { RestoringLoader, Transcript } from '../message/Transcript';
 import { OfflineLine } from '../composer/OfflineLine';
 import { useOnline } from '../composer/useOnline';
 import { useStartStack } from '../starters/useStartStack';
-import { InspectorHost, inspectorBeside } from './InspectorHost';
+import { InspectorHost, inspectorBeside, inspectorInsetPx } from './InspectorHost';
 import { ScopeLine } from './ScopeLine';
 import { StartBody, StartHead, TrustLine, heroRevealClass } from './StartLayout';
 import { useDockGlide } from './useDockGlide';
@@ -102,6 +102,27 @@ import {
 
 /** How long an arrival's lane waits empty for its question before the docked start shows. */
 export const INTENT_WAIT_MS = 4000;
+
+/**
+ * What sits under the composer (A41, review C6): the hero's region, the docked start's
+ * trust line, the trust line's box held empty while a send intent is pending, or nothing
+ * (a conversation). Holding the box during the wait gives the dock the docked start's foot,
+ * so if the intent fails and the docked start appears the dock does not move; a question
+ * that lands takes the conversation's foot in the same frame as its first turn.
+ */
+export function dockFoot({
+  hero,
+  startShown,
+  intentPending,
+}: {
+  hero: boolean;
+  startShown: boolean;
+  intentPending: boolean;
+}): 'hero' | 'start' | 'reserve' | 'conversation' {
+  if (hero) return 'hero';
+  if (startShown) return 'start';
+  return intentPending ? 'reserve' : 'conversation';
+}
 
 /** The reveal gate's ceiling (D8 (d)). */
 export const REVEAL_CEILING_MS = 1000;
@@ -246,6 +267,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const geometryRef = React.useRef(geometry);
   geometryRef.current = geometry;
   const { noteReport } = conv;
+  /** The "Added to report" toast on screen, if any (dismissed when the panel opens). */
+  const addedToastRef = React.useRef<string | number | null>(null);
   const onAdded = React.useCallback(
     (count: number, reportId: string) => {
       // The row learns its report now (the first add created it), so the rail's "Open
@@ -263,10 +286,16 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
         setPanelOpen(true);
         return;
       }
-      toast('Added to report', { action: { label: 'Open', onClick: () => setPanelOpen(true) } });
+      addedToastRef.current = toast('Added to report', { action: { label: 'Open', onClick: () => setPanelOpen(true) } });
     },
     [activeId, announce, noteReport],
   );
+  // Review X14: once the panel is open its toast's Open has nothing left to do; it goes.
+  React.useEffect(() => {
+    if (!panelOpen || addedToastRef.current == null) return;
+    toast.dismiss(addedToastRef.current);
+    addedToastRef.current = null;
+  }, [panelOpen]);
   const report = useConversationReport({
     conversationId: activeId,
     reportId: summary?.report_id ?? null,
@@ -553,6 +582,11 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const pending = layout === 'pending';
   const hero = layout === 'hero';
   const startShown = !caseScoped && (hero || layout === 'docked') && !hasTurns;
+  const foot = dockFoot({
+    hero,
+    startShown,
+    intentPending: !caseScoped && !hasTurns && (intentNow || (intentHere && !intent?.expired)),
+  });
 
   // The layout hint (4.2): written whenever the list resolves; read only at the ceiling.
   const historyKnown = !caseScoped && conv.activeId !== undefined && !conv.listLoading && !conv.listError;
@@ -756,6 +790,15 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const railZone = rail === 'docked' ? RAIL_WIDTH + 1 : rail === 'strip' ? STRIP_WIDTH + 1 : 0;
   const panelMax = Math.min(PANEL_MAX, (geometry.frameWidth || 1600) - railZone - C_MIN - SPLIT_HANDLE_PX);
   const showPanel = panelOpen && !caseScoped;
+  // A non-modal inspector lies over the frame's end: the conversation gives way to it (X1).
+  const [inspectorShown, setInspectorShown] = React.useState(false);
+  const besideInspector = inspectorBeside(geometry.frameWidth, rail);
+  const inspectorInset = inspectorInsetPx(
+    inspectorShown,
+    besideInspector,
+    showPanel && panelMode === 'split' ? geometry.panelWidth + SPLIT_HANDLE_PX : 0,
+  );
+  const conversationWidth = Math.max(0, geometry.conversationWidth - inspectorInset);
 
   return (
     <div
@@ -816,9 +859,10 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
       ) : null}
 
       <InspectorHost
-        beside={inspectorBeside(geometry.frameWidth, rail)}
+        beside={besideInspector}
         busy={busy}
         conversationKey={caseScoped ? `case:${caseId}` : conv.transcriptEpoch}
+        onShownChange={setInspectorShown}
       >
         <section
           ref={conversationRef}
@@ -826,9 +870,15 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
           // inline-size queries inside it (`@[40rem]:`, `@[30rem]/meta`) keep resolving.
           className="flex min-w-0 flex-1 flex-col [container-type:size]"
           aria-label="Conversation"
-          style={laneVars(laneWidth.width, geometry.conversationWidth) as React.CSSProperties}
+          style={
+            {
+              ...laneVars(laneWidth.width, conversationWidth),
+              ...(inspectorInset > 0 ? { marginInlineEnd: inspectorInset } : null),
+            } as React.CSSProperties
+          }
           data-chat-conversation=""
           data-layout={layout}
+          data-inspector-inset={inspectorInset > 0 ? inspectorInset : undefined}
         >
           <ThreadToolbar
             title={title}
@@ -837,8 +887,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
             railInSheet={rail === 'sheet'}
             onOpenHistory={() => setHistoryOpen(true)}
             onNewChat={newChat}
-            wide={geometry.conversationWidth >= TOOLBAR_TOTAL_MIN}
-            narrow={geometry.conversationWidth < TOOLBAR_COMPACT_MAX}
+            wide={conversationWidth >= TOOLBAR_TOTAL_MIN}
+            narrow={conversationWidth < TOOLBAR_COMPACT_MAX}
             report={caseScoped ? null : { count: report.count, open: panelOpen, onToggle: () => setPanelOpen((open) => !open) }}
             busy={busy}
             onRename={(next) => summary && void conv.rename(summary, next)}
@@ -847,10 +897,11 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
             onDelete={() => summary && void conv.remove(summary)}
             shortcuts={{ newChat: CHAT_KEYSHORTCUTS.newChat, history: CHAT_KEYSHORTCUTS.toggleHistory }}
             // The widths only where one would change the page (D3: a lane of 56rem).
-            laneWidth={laneWidthChoiceMatters(geometry.conversationWidth) ? { value: laneWidth.width, onChange: laneWidth.setWidth } : null}
+            laneWidth={laneWidthChoiceMatters(conversationWidth) ? { value: laneWidth.width, onChange: laneWidth.setWidth } : null}
             scrolled={laneScrolled}
             // On a phone, what a question searches, under the title (D35).
             scopeLine={caseScoped ? null : <ScopeLine />}
+            pendingThread={!caseScoped && hasTurns && !summary}
           />
 
           {/* The region above the dock. */}
@@ -908,7 +959,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
             ref={dockRef}
             className={cn(
               'shrink-0 overflow-hidden [scrollbar-gutter:stable_both-edges]',
-              hero ? 'pb-0 pt-6' : startShown ? 'pb-0 pt-1' : 'pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1',
+              foot === 'hero' ? 'pb-0 pt-6' : foot === 'conversation' ? 'pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1' : 'pb-0 pt-1',
               pending && 'invisible',
             )}
             data-chat-dock=""
@@ -959,11 +1010,16 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
                 </div>
               </div>
             </div>
-          ) : startShown ? (
-            <div className={cn('shrink-0 overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-gutter:stable_both-edges]', pending && 'invisible')} data-region="below">
+          ) : foot === 'start' || foot === 'reserve' ? (
+            <div
+              className={cn('shrink-0 overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-gutter:stable_both-edges]', pending && 'invisible')}
+              data-region="below"
+              data-foot={foot}
+            >
               <div className={LANE_GRID}>
                 <div className={CHAT_COL}>
-                  <TrustLine />
+                  {/* While an intent is pending the line's box is held, unseen (C6). */}
+                  <TrustLine className={foot === 'reserve' ? 'invisible' : undefined} />
                 </div>
               </div>
             </div>

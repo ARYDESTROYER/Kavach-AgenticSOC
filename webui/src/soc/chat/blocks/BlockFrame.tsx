@@ -17,7 +17,7 @@
  * The block column (`Message`) is the `blocks` size container the phone padding reads.
  */
 import { cn } from '@/lib/cn';
-import { formatUtc } from './format';
+import { compactTimeStyle, formatUtc, formatUtcCompact } from './format';
 import { CAPTION_SEPARATOR, ownCaptionParts, type SharedScope } from './layout';
 import type { AnswerBlock } from './schema';
 import { placeholderBodyHeight, type TextMeasure } from './placeholder-geometry';
@@ -68,6 +68,20 @@ export function frameTitle(block: AnswerBlock): string {
 }
 
 /**
+ * An entity's first and last seen line (6.9: the caption under its value), in the compact
+ * UTC form of a table's times: "First seen 15 Dec 02:23 UTC · last seen 15 Dec 05:25 UTC".
+ */
+export function entitySeenLine(block: Extract<AnswerBlock, { type: 'entity' }>): string | null {
+  const first = block.first_seen ?? null;
+  const last = block.last_seen ?? null;
+  if (!first && !last) return null;
+  const style = compactTimeStyle([first, last]);
+  const at = (value: string) => (style ? `${formatUtcCompact(value, style)} UTC` : formatUtc(value));
+  if (first && last) return `First seen ${at(first)} · last seen ${at(last)}`;
+  return first ? `First seen ${at(first)}` : `Last seen ${at(last as string)}`;
+}
+
+/**
  * The caption a card SHOWS (BlockCard's rule): its own caption parts once the answer's
  * scope line states the shared ones, then its "as of" unless the scope line says it.
  */
@@ -106,7 +120,11 @@ export function BlockPlaceholder({
 }) {
   const bare = isBareBlock(block);
   const height = placeholderBodyHeight(block, width, { compact, measure });
-  const caption = block.type === 'report' ? block.caption ?? null : shownCaption(block, scope);
+  const entity = block.type === 'entity' ? block : null;
+  const ownCaption = block.type === 'report' ? block.caption ?? null : shownCaption(block, scope);
+  // An entity card heads with its value and its seen line (6.9): the placeholder too.
+  const seen = entity ? entitySeenLine(entity) : null;
+  const caption = entity ? [seen, ownCaption].filter(Boolean).join(CAPTION_SEPARATOR) || null : ownCaption;
   if (bare) {
     return <div className="rounded-md bg-muted/40" style={{ height }} data-block-type={block.type} data-placeholder="" />;
   }
@@ -115,8 +133,14 @@ export function BlockPlaceholder({
     <div className={brief ? BRIEF_FRAME : BLOCK_FRAME} data-block-type={block.type} data-placeholder="">
       <div className={FRAME_HEADER}>
         <div className="min-w-0 flex-1">
-          <p className={cn(brief ? BRIEF_TITLE : FRAME_TITLE, 'w-fit max-w-full truncate')}>{frameTitle(block)}</p>
-          {caption ? <p className={FRAME_CAPTION}>{caption}</p> : null}
+          {entity ? (
+            <p className="inline-flex min-h-7 max-w-full items-center break-all rounded-md bg-background px-2.5 py-0.5 font-mono text-base text-foreground">
+              {entity.entity.value}
+            </p>
+          ) : (
+            <p className={cn(brief ? BRIEF_TITLE : FRAME_TITLE, 'w-fit max-w-full truncate')}>{frameTitle(block)}</p>
+          )}
+          {caption ? <p className={cn(FRAME_CAPTION, entity && 'mt-1 tabular-nums')}>{caption}</p> : null}
         </div>
         <span className="-me-2 -mt-1 size-7 shrink-0" />
       </div>

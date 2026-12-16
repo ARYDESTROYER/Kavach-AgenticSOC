@@ -32,7 +32,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { Message } from '../../message/Message';
 import { resetAnswerFeedbackForTests } from '../../message/feedback';
 import { assistantItem, response, step, stubEngine } from '../../message/__tests__/fixtures';
-import { INSPECTOR_WIDTH_PX, InspectorHost, inspectorBeside, railZonePx } from '../InspectorHost';
+import { INSPECTOR_WIDTH_PX, InspectorHost, inspectorBeside, inspectorInsetPx, railZonePx } from '../InspectorHost';
 import { C_MIN, RAIL_TOTAL, STRIP_TOTAL } from '../useChatGeometry';
 
 beforeEach(() => {
@@ -51,11 +51,19 @@ const SECOND = assistantItem({
   response: response({ steps: [step(1, { label: 'Read SOC metrics', tool: 'soc_metrics', observation_ref: 'o1:turn-2' })] }),
 });
 
-function Two({ beside = false, conversationKey = 'conv-1' }: { beside?: boolean; conversationKey?: string }) {
+function Two({
+  beside = false,
+  conversationKey = 'conv-1',
+  onShownChange,
+}: {
+  beside?: boolean;
+  conversationKey?: string;
+  onShownChange?: (shown: boolean) => void;
+}) {
   const engine = React.useMemo(() => stubEngine({ conversationId: 'conv-1' }), []);
   return (
     <TooltipProvider>
-      <InspectorHost beside={beside} busy={false} conversationKey={conversationKey}>
+      <InspectorHost beside={beside} busy={false} conversationKey={conversationKey} onShownChange={onShownChange}>
         <Message latest={false} headingId="h-1" engine={engine} item={FIRST} question="First question" />
         <Message latest headingId="h-2" engine={engine} item={SECOND} question="Second question" />
       </InspectorHost>
@@ -88,6 +96,33 @@ describe('inspectorBeside (5.7)', () => {
     expect(inspectorBeside(1920, 'strip')).toBe(true);
     expect(inspectorBeside(0, null)).toBe(false);
     expect(inspectorBeside(Number.NaN, null)).toBe(false);
+  });
+});
+
+describe('inspectorInsetPx (review X1)', () => {
+  it('gives the conversation an end margin of the overlap only while a non-modal sheet is shown', () => {
+    // Beside and shown: the whole 560px sheet overlaps the conversation.
+    expect(inspectorInsetPx(true, true, 0)).toBe(INSPECTOR_WIDTH_PX);
+    // An open report split already holds part of the overlap (a 360px panel and its 9px handle).
+    expect(inspectorInsetPx(true, true, 369)).toBe(INSPECTOR_WIDTH_PX - 369);
+    // A split as wide as the sheet leaves nothing to give way.
+    expect(inspectorInsetPx(true, true, 600)).toBe(0);
+    // Closed, or modal over the page: nothing moves.
+    expect(inspectorInsetPx(false, true, 0)).toBe(0);
+    expect(inspectorInsetPx(true, false, 0)).toBe(0);
+  });
+
+  it('the host says when a record is shown and when it closes', async () => {
+    const user = userEvent.setup();
+    const shown = vi.fn();
+    render(<Two beside onShownChange={shown} />);
+    expect(shown).toHaveBeenLastCalledWith(false);
+    await openRunLogs(user);
+    await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
+    await screen.findByTestId('step-inspector');
+    expect(shown).toHaveBeenLastCalledWith(true);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(false));
   });
 });
 

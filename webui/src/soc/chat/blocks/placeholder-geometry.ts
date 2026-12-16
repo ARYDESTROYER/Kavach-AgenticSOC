@@ -20,7 +20,7 @@
  * its parts with one line a fact; they are outside the equality claim, and for them the
  * restore reveal and the follow-the-bottom rule apply.
  */
-import { isRecordKindDimension, recordKindOf } from '../record-kind-words';
+import { RECORD_KIND_COLUMN, isRecordKindDimension, recordKindOf, recordKindOfCell } from '../record-kind-words';
 import { captionStatesCount } from './format';
 import type { AnswerBlock, ChartBlock, TableBlock } from './schema';
 
@@ -51,18 +51,22 @@ export const HBAR_AXIS_H = 18;
 export const HBAR_REF_LABEL_H = 14;
 /** The note under a cut block ("Showing top 10 of 40"): 6px above a 16px line. */
 export const TRUNC_NOTE_H = 22;
-/** The entity card (text-driven, outside the claim): its head (kind badge 20, 6, the value
- * 24, and 4 and 14 for the seen line), fact rows of 18px 4px apart, the risk gauge, the
- * 12px between its parts and the Investigate link. */
-export const ENTITY_HEAD_H = 50;
-export const ENTITY_SEEN_H = 18;
+/** The entity card (text-driven, outside the claim; 6.9, review X3). Its head (the value
+ * chip and the seen line) is the frame's header; the body is ONE profile row: fact rows of
+ * 18px 8px apart and the Investigate link 12px under them on the left, the risk gauge and
+ * the count tiles on the right; below a 34rem card the right side stacks under a top rule
+ * (16px gap, the rule and 8px). Reputation and related cases follow, 16px apart. */
 export const ENTITY_FACT_H = 18;
-export const ENTITY_FACT_GAP = 4;
+export const ENTITY_FACT_GAP = 8;
 export const ENTITY_GAUGE_H = 92;
 export const ENTITY_PART_GAP = 12;
 export const ENTITY_LINK_H = 28;
-/** The facts column's minimum width, the gap and the gauge's width (they wrap below it). */
-const ENTITY_SIDE_W = 256 + 24 + 96;
+/** A count tile (label, numeral, its two-line context slot). */
+export const ENTITY_COUNT_TILE_H = 94;
+/** The card's parts are 16px apart (`gap-4`). */
+const ENTITY_SECTION_GAP = 16;
+/** The profile row lays out side by side from a 34rem card. */
+const ENTITY_ROW_W = 544;
 /** A reputation or related-case section: its 20px heading, then rows. */
 const ENTITY_SECTION_HEAD_H = 20;
 const ENTITY_REPUTATION_ROW_H = 29;
@@ -79,7 +83,8 @@ export const TABLE_VIEW_ALL_H = 34;
 /** The kind view over a table of two kinds or more: one row (wide), two lines (narrow). */
 export const KIND_VIEW_H = 40;
 export const KIND_VIEW_NARROW_H = 64;
-/** A case list row (the list's hairlines included); the list adds 1px for its border. */
+/** A case list row and the hairline above it (review X4: rows on the panel, no box of
+ * their own, so the first row has no hairline). */
 export const CASE_ROW_H = 39;
 /** A KPI strip tile (label, numeral); tile rows are 1px apart. */
 export const KPI_TILE_H = 102;
@@ -255,23 +260,19 @@ function hbarHeight(block: ChartBlock, width: number | null, measure: TextMeasur
 /** A typical entity card from its parts (its fact values can wrap: outside the claim). */
 function entityHeight(block: Extract<AnswerBlock, { type: 'entity' }>, width: number | null): number {
   const facts = block.facts.filter((f) => f.label.trim().toLowerCase() !== 'kind').length;
-  const head = ENTITY_HEAD_H + (block.first_seen || block.last_seen ? ENTITY_SEEN_H : 0);
-  const column = head + (facts ? ENTITY_PART_GAP + facts * ENTITY_FACT_H + (facts - 1) * ENTITY_FACT_GAP : 0);
+  const factsH = facts ? facts * ENTITY_FACT_H + (facts - 1) * ENTITY_FACT_GAP : 0;
+  const left = factsH + (factsH ? ENTITY_PART_GAP : 0) + ENTITY_LINK_H;
   const risk = typeof block.risk === 'number';
-  const top = !risk ? column : innerWidth(width) >= ENTITY_SIDE_W ? Math.max(column, ENTITY_GAUGE_H) : column + ENTITY_PART_GAP + ENTITY_GAUGE_H;
-  const parts = [top];
+  const counts = block.counts?.length ?? 0;
+  const right = Math.max(risk ? ENTITY_GAUGE_H : 0, counts ? ENTITY_COUNT_TILE_H : 0);
+  const profile =
+    innerWidth(width) >= ENTITY_ROW_W ? Math.max(left, right) : left + (right ? ENTITY_SECTION_GAP + 1 + 8 + right : 0);
+  const parts = [profile];
   const reputation = block.reputation?.length ?? 0;
   if (reputation) parts.push(ENTITY_SECTION_HEAD_H + reputation * ENTITY_REPUTATION_ROW_H);
-  const counts = block.counts?.length ?? 0;
-  if (counts) {
-    const cols = kpiColumns(counts, width);
-    const rows = Math.ceil(counts / cols);
-    parts.push(rows * KPI_TILE_H + (rows - 1));
-  }
   const related = block.related_cases?.length ?? 0;
   if (related) parts.push(ENTITY_SECTION_HEAD_H + related * ENTITY_RELATED_ROW_H + (related - 1) * 4);
-  parts.push(ENTITY_LINK_H);
-  return parts.reduce((a, h) => a + h, 0) + (parts.length - 1) * ENTITY_PART_GAP;
+  return parts.reduce((a, h) => a + h, 0) + (parts.length - 1) * ENTITY_SECTION_GAP;
 }
 
 /** Records by kind (D33): LOGS's dimension, one series and only kind words. */
@@ -285,14 +286,14 @@ function isKindShare(block: ChartBlock): boolean {
   );
 }
 
-/** The kinds a table's `record_kind` column holds (by LOGS's exact cell words). */
+/** The kinds a table's Kind column holds, read through the one adapter (review C2). */
 function tableKinds(block: TableBlock): number {
-  const at = block.columns.findIndex((c) => c.key === 'record_kind');
+  const at = block.columns.findIndex((c) => c.key === RECORD_KIND_COLUMN);
   if (at < 0) return 0;
   const kinds = new Set<string>();
   for (const row of block.rows) {
-    const v = row[at];
-    if (v === 'Alert' || v === 'Event' || v === 'Undeclared') kinds.add(v);
+    const kind = recordKindOfCell(row[at]);
+    if (kind) kinds.add(kind);
   }
   return kinds.size;
 }
@@ -341,7 +342,7 @@ function bodyHeight(
       );
     }
     case 'case_list':
-      return Math.min(TABLE_INLINE_ROWS, Math.max(1, block.items.length)) * CASE_ROW_H + 1;
+      return Math.min(TABLE_INLINE_ROWS, Math.max(1, block.items.length)) * CASE_ROW_H - 1;
     case 'kpi_group': {
       const cols = kpiColumns(block.items.length, width);
       const rows = Math.ceil(Math.max(1, block.items.length) / cols);

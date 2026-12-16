@@ -401,6 +401,34 @@ async function ensureConversation(page, args) {
   return { id: made.id, messageId: assistant?.id ?? null, created: true };
 }
 
+/** A conversation holding the entity answer (the kind view and Kind cells); its id, or null. */
+let entityConversation = null;
+async function ensureEntityConversation(browser, args, theme) {
+  if (entityConversation) return entityConversation;
+  const { context, page } = await session(browser, args, theme, { width: 1440, height: 900 });
+  try {
+    const before = await listConversations(page);
+    await page.goto(fresh(args, '#/chat'), { waitUntil: 'domcontentloaded' });
+    await waitReady(page, 'any', 0);
+    const newChat = page.getByRole('button', { name: /^New chat/ }).first();
+    if (await newChat.isVisible().catch(() => false)) await newChat.click().catch(() => {});
+    await waitReady(page, 'start', 0);
+    const ta = page.locator('[data-chat-dock] textarea');
+    await ta.fill('Investigate all logs from 198.51.100.77');
+    await ta.press('Enter');
+    await waitSettled(page, 120_000);
+    await page.waitForTimeout(800);
+    const after = await listConversations(page);
+    const made = after.find((row) => !before.some((b) => b.id === row.id));
+    entityConversation = made ? made.id : null;
+    return entityConversation;
+  } catch {
+    return null;
+  } finally {
+    await context.close();
+  }
+}
+
 /* ------------------------------------------------------------------------------------ */
 /* M1: layout stability.                                                                 */
 /* ------------------------------------------------------------------------------------ */
@@ -534,7 +562,9 @@ async function runTiming(browser, args, theme) {
 const SIZES = [
   { id: '1280x560', width: 1280, height: 560 },
   { id: '1280x600', width: 1280, height: 600 },
-  { id: '1280x800 report split', width: 1280, height: 800, report: true },
+  // The navigation collapsed (64px): a frame of 1216, where the report opens as a split
+  // beside the conversation (the rail yields to its strip), SPEC 9.4 M6 (review C3).
+  { id: '1280x800 report split', width: 1280, height: 800, report: true, navCollapsed: true },
   { id: '1366x657', width: 1366, height: 657 },
   { id: '1440x900', width: 1440, height: 900, offline: true },
   { id: '1536x864', width: 1536, height: 864 },
@@ -571,6 +601,15 @@ async function m6Start(browser, args, theme, size) {
   const { context, page } = await session(browser, args, theme, { width: size.width, height: size.height });
   try {
     await routeEmptyList(page);
+    if (size.navCollapsed) {
+      await page.evaluate(() => {
+        try {
+          localStorage.setItem('soc.nav.collapsed', '1');
+        } catch {
+          /* layout only */
+        }
+      });
+    }
     if (size.strip) {
       await page.evaluate(() => {
         try {
@@ -616,9 +655,16 @@ async function m6Start(browser, args, theme, size) {
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
     }
     if (size.report) {
-      await page.getByTestId('chat-report-toggle').click().catch(() => {});
+      // A failed click fails the check (it was swallowed before, review C3).
+      let clicked = true;
+      await page.getByTestId('chat-report-toggle').click({ timeout: 5000 }).catch(() => {
+        clicked = false;
+      });
       await page.waitForTimeout(600);
+      const panel = await page.locator('[data-testid="workspace-chat-page"]').getAttribute('data-panel');
+      check('report split open', clicked && panel === 'split', `${clicked ? 'clicked' : 'click failed'}, data-panel ${panel}`);
       const split = await page.evaluate(START_GEOMETRY);
+      check('conversation narrowed by the split', split.section.width < g.section.width - 300, `${round(g.section.width)} to ${round(split.section.width)}`);
       check('document does not scroll with the report split', !split.docScrolls, null);
       const c = split.section.left + split.section.width / 2;
       check('column centred beside the report split', Math.abs(c - (split.composer.left + split.composer.right) / 2) <= 1.5, null);
@@ -725,6 +771,21 @@ async function m6Conversation(browser, args, theme, conv, size) {
         const beside = g.frameWidth - 560 - g.railZone >= 640;
         inspector = { modal, expectedModal: String(!beside), frameWidth: round(g.frameWidth), railZone: round(g.railZone) };
         check('inspector modality follows 5.7', modal === String(!beside), `${modal} (expected ${!beside})`);
+        if (modal === 'false') {
+          // Review X1: beside the conversation, the sheet covers none of the column.
+          await page.waitForTimeout(400);
+          const cover = await page.evaluate(() => {
+            const sheetLeft = document.querySelector('[data-testid="step-inspector"]').getBoundingClientRect().left;
+            const sec = document.querySelector('[data-chat-conversation]');
+            const right = (el) => (el ? el.getBoundingClientRect().right : null);
+            const bubble = right(sec.querySelector('[data-message-id]:not(article)'));
+            const prose = [...sec.querySelectorAll('article [data-chat-markdown]')].map((el) => el.getBoundingClientRect().right);
+            const send = right(document.querySelector('[data-testid="composer-frame"]'));
+            return { sheetLeft, bubble, prose: prose.length ? Math.max(...prose) : null, send };
+          });
+          const clear = [cover.bubble, cover.prose, cover.send].every((x) => x === null || x <= cover.sheetLeft + 0.5);
+          check('inspector beside covers no part of the column', clear, `sheet ${round(cover.sheetLeft)}, bubble ${round(cover.bubble ?? 0)}, prose ${round(cover.prose ?? 0)}, composer ${round(cover.send ?? 0)}`);
+        }
         await page.keyboard.press('Escape');
       }
     }
@@ -1330,6 +1391,81 @@ async function runM7(browser, args, theme, conv) {
       await inspect.click();
       await page.locator('[data-testid="step-inspector"]').waitFor({ timeout: 5000 });
       return true;
+    });
+    // Review C4: the rest of 6.14's states. An entity answer (the kind view, the Kind cells
+    // and, on a phone, the event list), the report split and overlay, the inspector beside
+    // the conversation, the prompt library and a running turn.
+    const entity = await ensureEntityConversation(browser, args, theme);
+    if (entity) {
+      await state('entity answer', { width: 1440, height: 900 }, async (page) => {
+        await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(entity)}`), { waitUntil: 'domcontentloaded' });
+        await waitReady(page, 'conversation', 0);
+        return (await page.locator('[data-record-kind]').count()) > 0;
+      });
+      await state('entity answer phone (event list)', { width: 390, height: 844 }, async (page) => {
+        await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(entity)}`), { waitUntil: 'domcontentloaded' });
+        await waitReady(page, 'conversation', 0);
+        return (await page.locator('[data-testid="event-list"]').count()) > 0;
+      });
+      await state('inspector beside', { width: 1920, height: 1080 }, async (page) => {
+        await page.evaluate(() => {
+          try {
+            localStorage.setItem('soc.nav.collapsed', '1');
+          } catch {
+            /* layout only */
+          }
+        });
+        await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(entity)}`), { waitUntil: 'domcontentloaded' });
+        await waitReady(page, 'conversation', 0);
+        await page.locator('button[data-testid="process-lead"]').last().click();
+        await page.locator('[data-testid="run-log-inspect"]:visible').first().click();
+        await page.locator('[data-testid="step-inspector"][data-sheet-modal="false"]').waitFor({ timeout: 5000 });
+        return true;
+      });
+    }
+    for (const [name, viewport, collapse] of [
+      ['report split', { width: 1440, height: 900 }, true],
+      ['report overlay', { width: 1280, height: 800 }, false],
+    ]) {
+      await state(name, viewport, async (page) => {
+        if (collapse) {
+          await page.evaluate(() => {
+            try {
+              localStorage.setItem('soc.nav.collapsed', '1');
+            } catch {
+              /* layout only */
+            }
+          });
+        }
+        await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
+        await waitReady(page, 'conversation', 0);
+        await page.getByTestId('chat-report-toggle').click();
+        await page.locator('[data-testid="report-panel"]').waitFor({ timeout: 5000 });
+        const panel = await page.locator('[data-testid="workspace-chat-page"]').getAttribute('data-panel');
+        return panel === (collapse ? 'split' : 'overlay');
+      });
+    }
+    await state('prompt library', { width: 1440, height: 900 }, async (page) => {
+      await routeEmptyList(page);
+      await page.goto(fresh(args, '#/chat'), { waitUntil: 'domcontentloaded' });
+      await waitReady(page, 'start', 0);
+      await page.getByRole('button', { name: 'All prompts' }).first().click();
+      await page.locator('[data-testid="prompt-library-list"]').waitFor({ timeout: 5000 });
+      return true;
+    });
+    await state('running turn', { width: 1440, height: 900 }, async (page) => {
+      await page.context().addInitScript(SLOW_STREAM(700));
+      await page.goto(fresh(args, '#/chat'), { waitUntil: 'domcontentloaded' });
+      await waitReady(page, 'any', 0);
+      const newChat = page.getByRole('button', { name: /^New chat/ }).first();
+      if (await newChat.isVisible().catch(() => false)) await newChat.click().catch(() => {});
+      await waitReady(page, 'start', 0);
+      const ta = page.locator('[data-chat-dock] textarea');
+      await ta.fill('Investigate all logs from 198.51.100.77');
+      await ta.press('Enter');
+      await page.locator('[data-turn-status="running"]').waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(2500);
+      return (await page.locator('[data-turn-status="running"]').count()) > 0;
     });
     await state('history sheet phone', { width: 390, height: 844 }, async (page) => {
       await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });

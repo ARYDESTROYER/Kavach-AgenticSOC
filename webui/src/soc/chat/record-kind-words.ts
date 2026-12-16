@@ -19,7 +19,10 @@
  * categories artifact LOGS part 1 still sends without a `_GROUP_DIMENSIONS` entry.
  */
 
-export type RecordKind = 'alert' | 'event' | 'undeclared';
+import type { RecordKind } from '@/lib/types';
+
+// The kind type is LOGS's (`@/lib/types`, synced from `models.py`), never a second copy.
+export type { RecordKind };
 
 /** The kinds in LOGS's order. */
 export const RECORD_KINDS: readonly RecordKind[] = ['alert', 'event', 'undeclared'];

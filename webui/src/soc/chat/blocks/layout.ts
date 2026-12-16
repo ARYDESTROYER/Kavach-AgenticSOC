@@ -14,7 +14,8 @@
  *    changed, so print, every export, Add to report and the expanded sheet keep each
  *    block's full caption (a block can travel alone).
  */
-import type { AnswerBlock, ChartKind } from './schema';
+import type { AnswerBlock, ChartBlock, ChartKind } from './schema';
+import { BAR_MAX, BAR_MIN_SLOT_FILL } from './charts/geometry';
 import { formatUtc } from './format';
 
 export type BlockWidth = 'compact' | 'wide';
@@ -36,6 +37,28 @@ const COMPACT_CHART_KINDS: ReadonlySet<ChartKind> = new Set<ChartKind>(['hbar', 
  * categories are compact; everything else is wide. The bare prose blocks (`markdown`,
  * `callout`) are capped to the reading column by the lane itself and read as compact.
  */
+/** The gap between grouped bars (CartesianChart's `GROUP_GAP`). */
+const COLUMN_GROUP_GAP = 2;
+
+/**
+ * The widest plot a column chart draws (CartesianChart's `barPlotFrame`): its buckets
+ * times a slot of at most six times their bars. `null` for any other chart.
+ */
+export function columnPlotCap(block: ChartBlock): number | null {
+  if (block.kind !== 'bar' && block.kind !== 'stacked_bar' && block.kind !== 'grouped_bar') return null;
+  const series = block.series.length;
+  const groupW = block.kind === 'stacked_bar' || series <= 1 ? BAR_MAX : series * BAR_MAX + (series - 1) * COLUMN_GROUP_GAP;
+  return Math.max(1, block.x.values.length) * Math.ceil(groupW / BAR_MIN_SLOT_FILL);
+}
+
+/**
+ * A column chart leaves the column only when its bars would use the room (review X12):
+ * a plot capped at no more than the Wide lane's plot (72rem less the panel's padding and
+ * the axis) stays in the column, where it fills the width, instead of breaking out to a
+ * narrower plot centred in a wide panel (a second edge and empty space).
+ */
+export const BREAKOUT_PLOT_MIN_PX = 1064;
+
 export function blockWidth(block: AnswerBlock): BlockWidth {
   switch (block.type) {
     case 'markdown':
@@ -51,12 +74,13 @@ export function blockWidth(block: AnswerBlock): BlockWidth {
       // its column count; its rules-by-level matrix takes the wide lane (BlockCard).
       if (block.severity) return 'compact';
       return block.columns.length <= COMPACT_TABLE_COLUMNS ? 'compact' : 'wide';
-    case 'chart':
-      return block.x.kind === 'category' &&
-        COMPACT_CHART_KINDS.has(block.kind) &&
-        block.x.values.length <= COMPACT_CHART_CATEGORIES
-        ? 'compact'
-        : 'wide';
+    case 'chart': {
+      if (block.x.kind === 'category' && COMPACT_CHART_KINDS.has(block.kind) && block.x.values.length <= COMPACT_CHART_CATEGORIES) {
+        return 'compact';
+      }
+      const cap = columnPlotCap(block);
+      return cap !== null && cap <= BREAKOUT_PLOT_MIN_PX ? 'compact' : 'wide';
+    }
     default:
       return 'wide';
   }

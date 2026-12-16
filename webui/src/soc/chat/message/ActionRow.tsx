@@ -19,9 +19,12 @@
  *    make Copy unreachable by keyboard, WCAG 2.1.1). The "In report" chip is a state: it
  *    never fades, and on a narrow row it is its glyph alone (named "In report").
  *
- * One DOM order (the wide order) serves both forms: below 30rem the row reverses its two
- * groups (`flex-row-reverse`), so a phone keeps "Sources n · $cost" in sight and nothing
- * moves into ⋯ (D40); no control is rendered twice. The first ghost button of the start
+ * Each control is rendered once and the DOM follows what the eye sees (WCAG 2.4.3, review
+ * C1): once the row's width is measured, a narrow row renders the actions, the chip and
+ * then the provenance group, a wide one the reverse, so the tab order runs left to right
+ * at every width. Before the first measurement the wide order is reversed by CSS below
+ * 30rem (`flex-row-reverse`), so the first frame already looks right. A phone keeps
+ * "Sources n · $cost" in sight and nothing moves into ⋯ (D40). The first ghost button of the start
  * edge hangs by its own 8px padding, so its glyph starts on the column edge. The test and
  * capture hooks of the Round 13 row stay: `meta-row`, `usage-trigger`, `answer-more-actions`.
  */
@@ -270,6 +273,8 @@ export function ActionRow({
   className,
 }: ActionRowProps) {
   const moreRef = React.useRef<HTMLButtonElement | null>(null);
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const rowWidth = useRowWidth(rowRef);
   const usage = response.usage ?? null;
   const sourceNames = Array.from(
     new Set(steps.flatMap((step) => step.result?.sources ?? [])),
@@ -359,62 +364,106 @@ export function ActionRow({
 
   const hasActions =
     !!copy || !!rating || !!report || !!onAddToCase || !!onAskAgain;
+  // The provenance group: the start edge of a wide row, the end edge of a narrow one.
+  const provenanceGroup = (
+    <div
+      key="provenance"
+      className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 @[30rem]/meta:me-auto @[30rem]/meta:justify-start"
+      data-testid="answer-provenance"
+    >
+      {items.map((item, index) => (
+        <React.Fragment key={index}>
+          {index ? <Dot /> : null}
+          {item}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+  const chip = report?.answerInReport ? (
+    <InReportChip
+      key="chip"
+      report={report}
+      onRemoved={() => window.setTimeout(() => moreRef.current?.focus(), 0)}
+    />
+  ) : null;
+  const actionsGroup = hasActions ? (
+    <div
+      key="actions"
+      className={cn(
+        "me-auto flex shrink-0 items-center gap-0.5 -ms-1 @[30rem]/meta:me-0 @[30rem]/meta:ms-0 [&_[role=radio]]:size-7 [&_[role=radio]_svg]:size-[15px]",
+        !actionsAlwaysVisible &&
+          "opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
+      )}
+      data-actions-visibility={actionsAlwaysVisible ? "always" : "hover"}
+      data-testid="answer-actions"
+    >
+      {copy ? <CopyAnswer text={copy} shortcut={copyShortcut} /> : null}
+      {rating}
+      <MoreActions
+        report={report}
+        onAddToCase={onAddToCase}
+        onAskAgain={onAskAgain}
+        busy={busy}
+        triggerRef={moreRef}
+      />
+    </div>
+  ) : null;
+  // A narrow row (measured) renders in the order it is seen; until the first measurement
+  // the wide order is reversed by CSS below 30rem, which looks the same.
+  const narrow = rowWidth !== null && rowWidth < NARROW_ROW_PX;
   // The row is its own size container's CHILD: a container query never styles the
   // container itself, so the 30rem swap lives on the inner flex row.
   return (
     <div
+      ref={rowRef}
       className={cn(
         "@container/meta min-w-0 text-xs text-muted-foreground",
         className,
       )}
       data-testid="meta-row"
+      data-row-order={
+        rowWidth === null ? undefined : narrow ? "narrow" : "wide"
+      }
     >
       <div
-        className="flex min-h-7 flex-row-reverse items-center gap-x-2 gap-y-1 @[30rem]/meta:flex-row"
+        className={cn(
+          "flex min-h-7 items-center gap-x-2 gap-y-1",
+          rowWidth === null
+            ? "flex-row-reverse @[30rem]/meta:flex-row"
+            : "flex-row",
+        )}
         data-meta-row=""
       >
-        {/* The provenance group: the start edge of a wide row, the end edge of a narrow one. */}
-        <div
-          className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 @[30rem]/meta:me-auto @[30rem]/meta:justify-start"
-          data-testid="answer-provenance"
-        >
-          {items.map((item, index) => (
-            <React.Fragment key={index}>
-              {index ? <Dot /> : null}
-              {item}
-            </React.Fragment>
-          ))}
-        </div>
-        {report?.answerInReport ? (
-          <InReportChip
-            report={report}
-            onRemoved={() =>
-              window.setTimeout(() => moreRef.current?.focus(), 0)
-            }
-          />
-        ) : null}
-        {hasActions ? (
-          <div
-            className={cn(
-              "me-auto flex shrink-0 items-center gap-0.5 -ms-1 @[30rem]/meta:me-0 @[30rem]/meta:ms-0 [&_[role=radio]]:size-7 [&_[role=radio]_svg]:size-[15px]",
-              !actionsAlwaysVisible &&
-                "opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
-            )}
-            data-actions-visibility={actionsAlwaysVisible ? "always" : "hover"}
-            data-testid="answer-actions"
-          >
-            {copy ? <CopyAnswer text={copy} shortcut={copyShortcut} /> : null}
-            {rating}
-            <MoreActions
-              report={report}
-              onAddToCase={onAddToCase}
-              onAskAgain={onAskAgain}
-              busy={busy}
-              triggerRef={moreRef}
-            />
-          </div>
-        ) : null}
+        {narrow
+          ? [actionsGroup, chip, provenanceGroup]
+          : [provenanceGroup, chip, actionsGroup]}
       </div>
     </div>
   );
 }
+
+/**
+ * The row's own width, read before paint (a layout effect), so the first frame already has
+ * the order it is seen in, and again whenever it resizes; `null` until it has a width (a
+ * test without layout keeps the CSS order).
+ */
+function useRowWidth(ref: React.RefObject<HTMLElement>): number | null {
+  const [width, setWidth] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const read = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setWidth((prev) => (prev === w ? prev : w));
+    };
+    read();
+    if (typeof ResizeObserver !== "function") return undefined;
+    const observer = new ResizeObserver(() => read());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
+/** The row's 30rem, in pixels: below it the actions lead and the provenance group ends it. */
+const NARROW_ROW_PX = 480;

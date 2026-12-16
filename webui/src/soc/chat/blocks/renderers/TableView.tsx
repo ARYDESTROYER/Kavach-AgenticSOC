@@ -62,7 +62,7 @@ import { RECORD_KIND_COLUMN, RECORD_KINDS, recordKindOfCell, type RecordKind } f
 import { softBreakLongTokens as keepShortTokens } from '../../starters/soft-breaks';
 import { TABLE_INLINE_ROWS } from '../placeholder-geometry';
 import { CaseHoverArm, CaseLink, RefIconLink, shortCaseId, type CaseLinkFacts } from '../context';
-import { formatUtc, formatValue } from '../format';
+import { compactTimeStyle, formatUtc, formatUtcCompact, formatValue, type CompactTimeStyle } from '../format';
 import { AnswerRuleLink, RuleDrillScope } from '../rule-drill';
 import type { Cell, EventRef, TableBlock, TableColumn } from '../schema';
 import { isRuleRef } from '../schema';
@@ -70,7 +70,7 @@ import { EventList } from './EventList';
 import { KindView, kindViewAnnouncement, type KindChoice } from './KindView';
 import { RecordKindCell } from './RecordKind';
 import { RowTrend } from './RowTrend';
-import { TABLE_SCROLL_FADE, useTableScrollEdges } from '../scroll-edges';
+import { TABLE_SCROLL_FADE, TABLE_SCROLL_FADE_STICKY_END, STICKY_END_EDGE, useTableScrollEdges } from '../scroll-edges';
 import { CASE_STATUS_KEYS, PATTERN_SOURCES, SEVERITY_KEYS, VERDICT_KEYS } from '../schema';
 
 export const INLINE_ROWS = TABLE_INLINE_ROWS;
@@ -79,7 +79,7 @@ export const INLINE_ROWS = TABLE_INLINE_ROWS;
 const RISK_FILL = { low: 'bg-low', medium: 'bg-medium', high: 'bg-high', critical: 'bg-critical' } as const;
 
 /** A risk cell (D38): the score (the data) and a 32 x 4px bar filled to it (decorative). */
-function RiskCell({ score }: { score: number }) {
+export function RiskCell({ score }: { score: number }) {
   const value = Math.max(0, Math.min(100, score));
   return (
     <span className="inline-flex items-center justify-end gap-2 tabular-nums" data-risk-cell="">
@@ -97,7 +97,7 @@ const EVENT_LIST_BELOW_PX = 480;
 /** The event sheet, on demand: the JSON tree and its reader never load before a click. */
 const EventSheet = React.lazy(() => import('@/soc/components/logs/EventSheet'));
 
-/** A row's "View event" control: a ghost icon named by its label, which is also its tooltip. */
+/** A row's open control: a ghost icon named by its label ("Open alert: 15 Dec 05:25:41 UTC"), which is also its tooltip. */
 function ViewEventButton({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
     <Tooltip>
@@ -126,6 +126,26 @@ const has = (list: readonly string[], v: string) => list.includes(v.trim().toLow
 
 function blank(cell: Cell): boolean {
   return cell === null || cell === '';
+}
+
+/**
+ * A break opportunity after each underscore of a mono value ("network_<wbr>traffic"), so a
+ * rule or action name can wrap in a narrow column instead of widening the table past its
+ * panel (review X2). The text is unchanged: copy and assistive tech read it whole.
+ */
+export function underscoreBreaks(node: React.ReactNode): React.ReactNode {
+  if (typeof node !== 'string' || !node.includes('_')) return node;
+  const parts = node.split('_');
+  return parts.map((part, i) => (
+    <React.Fragment key={i}>
+      {part}
+      {i < parts.length - 1 ? (
+        <>
+          _<wbr />
+        </>
+      ) : null}
+    </React.Fragment>
+  ));
 }
 
 /** What a blank cell says to assistive tech: nothing is drawn (no em dash on screen). */
@@ -223,6 +243,7 @@ export function TypedCell({
   staticMode = false,
   caseRef,
   slack = false,
+  timeStyle = null,
 }: {
   value: Cell;
   column: TableColumn;
@@ -233,6 +254,8 @@ export function TypedCell({
   caseRef?: CaseLinkFacts;
   /** The column that takes the slack: two lines at most, its whole text in its title (D38). */
   slack?: boolean;
+  /** A time column's compact form, the zone named in its header (review X2); else `formatUtc`. */
+  timeStyle?: CompactTimeStyle | null;
 }) {
   if (column.type === 'case' && caseRef) return <TableCaseRef facts={caseRef} staticMode={staticMode} />;
   if (blank(value)) return <span className="sr-only">{blankCellText(column.type)}</span>;
@@ -273,6 +296,13 @@ export function TypedCell({
       return <span className="break-all font-mono text-xs">{kept(true)}</span>;
     }
     case 'time':
+      if (timeStyle && !staticMode) {
+        return (
+          <span className="whitespace-nowrap tabular-nums" title={formatUtc(text)}>
+            {formatUtcCompact(text, timeStyle)}
+          </span>
+        );
+      }
       return <span className={cn('tabular-nums', !staticMode && 'whitespace-nowrap')}>{formatUtc(text)}</span>;
     default:
       break;
@@ -285,7 +315,7 @@ export function TypedCell({
       )}
       title={!staticMode && (slack || text.length > 80) ? text : undefined}
     >
-      {kept(false)}
+      {untrusted && !staticMode ? underscoreBreaks(kept(false)) : kept(false)}
     </span>
   );
 }
@@ -400,6 +430,22 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
     else rowTargets.current.delete(row);
   };
 
+  // Review X2: a time column prints "15 Dec 05:25:41" and names its zone once, in its header.
+  const timeStyles = React.useMemo(() => {
+    const styles = new Map<number, CompactTimeStyle>();
+    if (staticMode) return styles;
+    block.columns.forEach((column, i) => {
+      if (column.type !== 'time') return;
+      const style = compactTimeStyle(block.rows.map((row) => row[i]));
+      if (style) styles.set(i, style);
+    });
+    return styles;
+  }, [block, staticMode]);
+  const headerOf = (i: number): string => {
+    const label = block.columns[i].label;
+    return timeStyles.has(i) && !/\butc\b/i.test(label) ? `${label} (UTC)` : label;
+  };
+
   // D38: the last text column takes the slack before the table scrolls.
   const slackAt = staticMode
     ? -1
@@ -412,8 +458,8 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
     const numeric = col.type === 'number' || col.type === 'risk';
     return {
       id: `col-${i}`,
-      header: col.label,
-      menuLabel: col.label,
+      header: headerOf(i),
+      menuLabel: headerOf(i),
       // A printed table has no sort control: its headers are plain text.
       sortable: !staticMode,
       align: col.align ?? (numeric ? 'right' : 'left'),
@@ -421,7 +467,11 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       className: cn(
         'align-top text-sm',
         !staticMode && 'px-2 py-2.5',
-        i === slackAt && 'w-full min-w-[8.5rem] whitespace-normal',
+        // The slack column keeps at least 8.5rem and wraps to two lines before the table
+        // scrolls; it no longer claims the whole width (`w-full`), which squeezed every
+        // other column to its narrowest and wrapped rule and action names even with room
+        // to spare (review X2): the table's own layout shares the room by content.
+        i === slackAt && 'min-w-[8.5rem] whitespace-normal',
         i !== slackAt && !staticMode && col.type === 'time' && 'whitespace-nowrap',
       ),
       cell: (row: number) => {
@@ -445,6 +495,7 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
             staticMode={staticMode}
             caseRef={caseRefs?.[row]}
             slack={i === slackAt}
+            timeStyle={timeStyles.get(i) ?? null}
           />
         );
       },
@@ -496,14 +547,16 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       align: 'right',
       // Pinned to the right edge, so a wide log table never scrolls its one action away;
       // the cell repaints the row's hover wash itself (as the Logs table's Raw event does).
-      headerClassName: 'sticky right-0 z-[1] bg-card',
-      className:
+      // While columns pass under it, a hairline and a fade before it say so (review X2).
+      headerClassName: cn('sticky right-0 z-[1] bg-card', STICKY_END_EDGE),
+      className: cn(
         'sticky right-0 z-[1] w-14 bg-card px-1 py-1 align-top sm:w-12 [tr:hover>&]:shadow-[inset_0_0_0_100vmax_hsl(var(--muted)/0.4)]',
+        STICKY_END_EDGE,
+      ),
       cell: (row: number) => {
         const ref = events?.[row];
         if (!ref) return <span className="sr-only">No raw event</span>;
-        const first = block.rows[row][labelColumn];
-        const label = `View event${first !== null && first !== '' ? `: ${String(first)}` : ''}`;
+        const label = openRecordLabel(row);
         return (
           <span ref={drill?.[row] ? undefined : targetRef(row)} className="contents" data-row-target="">
             <ViewEventButton label={label} onOpen={() => setOpenEvent(ref)} />
@@ -512,6 +565,20 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       },
     });
   }
+  // Review X10: "Open alert: 15 Dec 05:25:41 UTC", by the row's kind and its shown time
+  // (an undeclared row, or a table without a Kind column, opens a "record").
+  const timeAt = cols.find((i) => block.columns[i].type === 'time');
+  const openRecordLabel = (row: number): string => {
+    const kind = kinds ? recordKindOfCell(block.rows[row][kinds.at]) : null;
+    const noun = kind === 'alert' ? 'alert' : kind === 'event' ? 'event' : 'record';
+    const at = timeAt ?? labelColumn;
+    const value = block.rows[row][at];
+    if (value === null || value === undefined || value === '') return `Open ${noun}`;
+    const style = timeAt !== undefined ? timeStyles.get(timeAt) : undefined;
+    const text =
+      timeAt === undefined ? String(value) : style ? `${formatUtcCompact(String(value), style)} UTC` : formatUtc(String(value));
+    return `Open ${noun}: ${text}`;
+  };
   const linked = Boolean(drill?.some((r) => r !== null)) || hasEvents;
   const onRowClick = linked
     ? (row: number) => {
@@ -574,7 +641,7 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
         // Bleed to the panel's edges so a sideways scroll reaches them (6.9); the first
         // and last cells sit on the panel's text edges.
         !staticMode && '-mx-[var(--frame-px,0px)] [&_td:first-child]:!ps-[var(--frame-px,0.5rem)] [&_td:last-child]:!pe-[var(--frame-px,0.5rem)] [&_th:first-child]:!ps-[var(--frame-px,0.5rem)] [&_th:last-child]:!pe-[var(--frame-px,0.5rem)]',
-        !staticMode && TABLE_SCROLL_FADE,
+        !staticMode && (hasEvents ? TABLE_SCROLL_FADE_STICKY_END : TABLE_SCROLL_FADE),
         // The row whose rule sheet is open stays marked (the RuleLink's own opened tint).
         '[&_tr:has([data-rule-link][aria-current=true])]:bg-primary/10',
         // Only a row with something to open looks clickable: a value the server could not

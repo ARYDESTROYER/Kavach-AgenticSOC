@@ -17,7 +17,7 @@
 import { cn } from '@/lib/cn';
 import { focusRing } from '@/lib/ui-recipes';
 import { recordKindOfCell } from '../../record-kind-words';
-import { formatUtc } from '../format';
+import { compactTimeStyle, formatUtc, formatUtcCompact } from '../format';
 import type { Cell, EventRef, TableBlock } from '../schema';
 import { RecordKindCell } from './RecordKind';
 
@@ -50,6 +50,9 @@ export function EventList({ block, rows, onOpenEvent }: EventListProps) {
     source: at(block, 'source'),
   };
   const read = (row: number, index: number) => (index >= 0 ? cellText(block.rows[row]?.[index]) : null);
+  // The table's compact time ("15 Dec 05:25:41"), the zone named on each line (no header here).
+  const timeStyle = col.ts >= 0 ? compactTimeStyle(block.rows.map((r) => r[col.ts])) : null;
+  const timeText = (ts: string) => (timeStyle ? `${formatUtcCompact(ts, timeStyle)} UTC` : formatUtc(ts));
   return (
     <ul className="divide-y divide-border" aria-label={block.title ?? 'Records'} data-testid="event-list">
       {rows.map((row) => {
@@ -66,7 +69,7 @@ export function EventList({ block, rows, onOpenEvent }: EventListProps) {
           <>
             <span className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground">
               {kind ? <RecordKindCell kind={kind} size="xs" /> : null}
-              {ts ? <span className="whitespace-nowrap tabular-nums">{formatUtc(ts)}</span> : null}
+              {ts ? <span className="whitespace-nowrap tabular-nums">{timeText(ts)}</span> : null}
               {matched ? <span className="ms-auto min-w-0 truncate">{matched}</span> : null}
             </span>
             {headline ? <span className="mt-1.5 block min-w-0 break-words text-base font-medium text-foreground">{headline}</span> : null}

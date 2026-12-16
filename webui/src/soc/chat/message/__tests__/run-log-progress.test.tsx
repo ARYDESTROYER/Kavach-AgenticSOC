@@ -36,10 +36,11 @@ describe('run log progress (A50)', () => {
     expect(Number.parseFloat(fill.style.width)).toBeCloseTo((42000 / 118402) * 100, 3);
   });
 
-  it('draws an empty track for a count without a total', () => {
+  it('keeps the words and draws no track for a count without a total (review C5)', () => {
     render(<RunLogList id="log" live steps={[running('usage_stats', { progress: { done: 12, unit: 'rows' } })]} />);
     expect(screen.getByTestId('run-log-progress')).toHaveTextContent('Counted 12 rows…');
-    expect(screen.getByTestId('run-log-progress-bar').firstElementChild).toBeNull();
+    // An empty track would read as 0% done: no bar the backend did not send.
+    expect(screen.queryByTestId('run-log-progress-bar')).toBeNull();
   });
 
   it.each(Object.keys(golden.step_params))('draws no progress for the log tool %s', (tool) => {

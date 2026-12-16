@@ -260,26 +260,34 @@ export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, 
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="block-report" data-layout={layout} data-template={block.template}>
-      {subtitleRest ? (
-        <p className={cn('text-sm text-muted-foreground proportional-nums', !staticMode && 'max-w-[40rem]')} data-testid="report-subtitle">
-          {subtitleRest}
+      {subtitleRest || named || aiNote ? (
+        // One muted line under the caption (review X8, mockup 21): the window's rest, the
+        // template's name and the AI note as " · " parts, no bordered chip on a document.
+        <p
+          className={cn('flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground proportional-nums', !staticMode && '-mt-2 max-w-[40rem]')}
+          data-testid="report-provenance"
+        >
+          {[
+            subtitleRest ? (
+              <span key="subtitle" data-testid="report-subtitle">
+                {subtitleRest}
+              </span>
+            ) : null,
+            named && block.template ? (
+              <span key="template" data-testid="report-template">
+                {TEMPLATE_NAME[block.template]}
+              </span>
+            ) : null,
+            aiNote ? (
+              <span key="ai" className="inline-flex items-center gap-1" data-testid="report-ai-note">
+                <Bot className="size-3.5 shrink-0" aria-hidden />
+                {aiNote}
+              </span>
+            ) : null,
+          ]
+            .filter(Boolean)
+            .flatMap((part, i) => (i ? [<span key={`dot-${i}`} aria-hidden>·</span>, part] : [part]))}
         </p>
-      ) : null}
-      {named || aiNote ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="report-provenance">
-          {named && block.template ? (
-            <span className="rounded-sm border border-border/70 px-1.5 py-0.5 font-medium text-foreground" data-testid="report-template">
-              {TEMPLATE_NAME[block.template]}
-            </span>
-          ) : null}
-          {named && aiNote ? <span aria-hidden>·</span> : null}
-          {aiNote ? (
-            <span className="inline-flex items-center gap-1" data-testid="report-ai-note">
-              <Bot className="size-3.5 shrink-0" aria-hidden />
-              {aiNote}
-            </span>
-          ) : null}
-        </div>
       ) : null}
       {block.template === 'investigation_brief' ? (
         // Round 12 P1-3 (#3): a brief recommends; the case decision is the policy's.

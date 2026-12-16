@@ -50,6 +50,7 @@ import { clearChatContextCache } from '@/soc/chat/useChatContext';
 import { clearChatStartersCache } from '@/soc/chat/starters/useChatStarters';
 import { makeInfo } from '@/soc/chat/starters/__tests__/fixtures';
 import Chat from '@/soc/pages/Chat';
+import { dockFoot } from '@/soc/chat/workspace/ChatWorkspace';
 import {
   HERO_FIT_NARROW_PX,
   HERO_FIT_PX,
@@ -214,6 +215,16 @@ describe('arrivals (A41)', () => {
     // The intent failed (nothing was sent): the docked start, never the hero.
     view.rerender({ ...BASE, heroAllowed: false });
     expect(view.result.current.layout).toBe('docked');
+  });
+
+  it('holds the trust line\'s box while an intent is pending, so a failed one never moves the dock (review C6)', () => {
+    // The wait: the conversation layout, but the docked start's foot, its line unseen.
+    expect(dockFoot({ hero: false, startShown: false, intentPending: true })).toBe('reserve');
+    // The intent failed: the docked start, with the same foot, so the dock stays put.
+    expect(dockFoot({ hero: false, startShown: true, intentPending: false })).toBe('start');
+    // A question landed: the conversation's own foot.
+    expect(dockFoot({ hero: false, startShown: false, intentPending: false })).toBe('conversation');
+    expect(dockFoot({ hero: true, startShown: true, intentPending: false })).toBe('hero');
   });
 });
 

@@ -5,6 +5,7 @@
  * label, with its total when the unit is a count.
  */
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/soc/components/announcer', () => ({ useAnnouncer: () => vi.fn() }));
@@ -12,6 +13,7 @@ vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn(async () => true), default: 
 
 import AnswerBlocks from '../AnswerBlocks';
 import { legendSeverities, legendTotals } from '../charts/Legend';
+import { kindShareExplanation, legendTotalExplanation } from '../explain-figures';
 import { parseBlocks, type AnswerBlock } from '../schema';
 
 const DAYS = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 9 + i)).toISOString());
@@ -81,5 +83,31 @@ describe('the legend on the chart (A47)', () => {
     render(<AnswerBlocks blocks={[chart(plain)]} messageId="m1" />);
     const items = legendItems();
     expect(items.map((item) => item.textContent)).toEqual(['Wazuh28', 'Elastic3']);
+  });
+});
+
+describe('the figures the chat adds up say how (review C10)', () => {
+  it('explains a legend total as the sum of its series', () => {
+    const e = legendTotalExplanation('Critical', [4, null, 12], '16');
+    expect(e.summary).toBe('Sum of this series over the chart: 2 points add up to 16.');
+    expect(e.steps[0]).toEqual({ label: 'Add the values', expression: '4 + 12', result: '16' });
+    expect(e.inputs.map((i) => i.label)).toEqual(['Points with a value', 'Points without a value']);
+    expect(e.provenanceNote).toMatch(/Console adds them up/);
+  });
+
+  it('explains a Records by kind share by largest remainder', () => {
+    const e = kindShareExplanation('Alert', 3, 12, 25);
+    expect(e.display).toBe('25%');
+    expect(e.summary).toBe("Share of the block's total: 3 of 12 records is 25.0%, shown as 25%.");
+    expect(e.formula).toMatch(/largest remainder/);
+  });
+
+  it('opens the hover line over a legend total', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<AnswerBlocks blocks={[chart(BY_SEVERITY)]} />);
+    const total = container.querySelector('[data-legend-total]') as HTMLElement;
+    expect(total).not.toBeNull();
+    await user.hover(total);
+    expect(await screen.findByTestId('explain-hover', {}, { timeout: 2000 })).toHaveTextContent(/^Sum of this series over the chart/);
   });
 });

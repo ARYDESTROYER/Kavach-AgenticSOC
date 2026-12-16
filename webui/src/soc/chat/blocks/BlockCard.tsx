@@ -96,7 +96,7 @@ import { isSafeCaseId } from '@/soc/case-result-route';
 import { navLabel } from '@/soc/nav';
 
 import { BlockBoundary } from './BlockBoundary';
-import { BLOCK_FRAME, BRIEF_FRAME, BRIEF_TITLE, FRAME_CAPTION, FRAME_HEADER, FRAME_TITLE, TYPE_TITLE } from './BlockFrame';
+import { BLOCK_FRAME, BRIEF_FRAME, BRIEF_TITLE, FRAME_CAPTION, FRAME_HEADER, FRAME_TITLE, TYPE_TITLE, entitySeenLine } from './BlockFrame';
 import { ChartBlockView } from './charts/ChartBlockView';
 import { ChartControlsContext, ChartViewContext, type ChartControls, type ChartSeriesMenu, type ChartView } from './charts/export-context';
 import { RebinControl } from './charts/RebinControl';
@@ -109,7 +109,7 @@ import { captionStatesCount, fileStamp, formatUtc, slug, truncationNote } from '
 import { CAPTION_SEPARATOR, ownCaptionParts, type BlockWidth, type SharedScope } from './layout';
 import { CaseListView } from './renderers/CaseListView';
 import { ComparisonTiles } from './renderers/ComparisonView';
-import { EntityView } from './renderers/EntityView';
+import { EntityHead, EntityView } from './renderers/EntityView';
 import { HeatmapView } from './renderers/HeatmapView';
 import { KpiGroupView } from './renderers/KpiGroupView';
 import { MitreView } from './renderers/MitreView';
@@ -237,6 +237,21 @@ const TOGGLE_BACK: Partial<Record<AnswerBlock['type'], string>> = {
   timeline: 'Show timeline',
 };
 
+/**
+ * An entity card's caption under its value: the first and last seen line, then the card's
+ * own caption parts; assistive tech reads the whole caption, as for any card.
+ */
+function EntityCaption({ seen, shown, whole }: { seen: string | null; shown: string[]; whole: string[] }) {
+  const visible = [...(seen ? [seen] : []), ...shown];
+  if (!visible.length && !whole.length) return null;
+  return (
+    <p className={cn(FRAME_CAPTION, 'mt-1 tabular-nums', !visible.length && 'sr-only')} data-testid="block-caption">
+      {visible.length ? <span aria-hidden={whole.length ? true : undefined}>{visible.join(CAPTION_SEPARATOR)}</span> : null}
+      {whole.length ? <span className="sr-only">{[...(seen ? [seen] : []), ...whole].join(CAPTION_SEPARATOR)}</span> : null}
+    </p>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Body dispatch.                                                              */
 /* -------------------------------------------------------------------------- */
@@ -263,6 +278,8 @@ export interface BlockBodyProps {
   severityView?: SeverityViewChoice;
   /** No "Show as" choice was made (a record-kind count reads as Records by kind, D33). */
   defaultView?: boolean;
+  /** An entity card whose frame header draws its head: the value's id there (6.9, X3). */
+  entityValueId?: string;
 }
 
 export function BlockBody({
@@ -278,6 +295,7 @@ export function BlockBody({
   severitySplit,
   severityView,
   defaultView = false,
+  entityValueId,
 }: BlockBodyProps) {
   const { compact, citationOwner } = useBlocks();
   // The body sits inside the card's own frame (border + 0.75rem padding) only in a
@@ -314,7 +332,16 @@ export function BlockBody({
       if (block.artifact_kind === 'comparison') {
         return <ComparisonTiles items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={tilesFramed} />;
       }
-      return <KpiGroupView items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={tilesFramed} />;
+      return (
+        <KpiGroupView
+          items={block.items}
+          idPrefix={`chat-${index}`}
+          staticMode={staticMode}
+          framed={tilesFramed}
+          // A Brief is a document: its figures' changes read as muted words (X7).
+          quietDeltas={inBriefPanel}
+        />
+      );
     case 'chart':
       return (
         <ChartBlockView block={block} title={title} compact={compact} expanded={expanded} staticMode={staticMode} defaultView={defaultView} />
@@ -348,6 +375,8 @@ export function BlockBody({
           // Its count tiles: framed by the entity's own frame (a leaf) or the card's.
           countsFramed={!nested && !inCardFrame}
           staticMode={staticMode}
+          headless={Boolean(entityValueId)}
+          valueId={entityValueId}
         />
       );
     case 'mitre':
@@ -626,6 +655,10 @@ function BlockCardBody({
   const displayed = viewed.type === 'table' ? withChartDrill(grouped, viewed) : viewed;
   const title = blockTitle(block);
   const isBrief = block.type === 'report';
+  // An entity card heads with its value (6.9, review X3): the frame header draws the
+  // value chip, its kind and the seen line, and the generic title is for assistive tech.
+  const entityHead = block.type === 'entity' && !staticMode && !nested && !bare ? block : null;
+  const entityValueId = entityHead ? `${titleId}-value` : undefined;
   // SPEC §10.6 vocabulary: an in-chat report is a "Brief", and its title says so (T29;
   // the "BRIEF" eyebrow above it is gone). The window it names is in the scope line.
   const shownTitle = block.type === 'report' ? briefHeading(block) : title;
@@ -968,13 +1001,22 @@ function BlockCardBody({
           <Heading
             ref={headingRef}
             id={titleId}
-            className={cn('max-w-full', isBrief && !nested ? BRIEF_TITLE : FRAME_TITLE, staticMode ? 'break-words' : 'w-fit truncate')}
+            className={cn(
+              'max-w-full',
+              isBrief && !nested ? BRIEF_TITLE : FRAME_TITLE,
+              staticMode ? 'break-words' : 'w-fit truncate',
+              entityHead && 'sr-only',
+            )}
             title={!staticMode && titleCut ? shownTitle : undefined}
             data-brief={isBrief || undefined}
           >
             {isBrief ? shownTitle : titleNode(block, title)}
           </Heading>
-          {viewCaption.length ? (
+          {entityHead && entityValueId ? <EntityHead block={entityHead} valueId={entityValueId} /> : null}
+          {entityHead ? (
+            // The seen line is the entity's caption, then the card's own caption parts.
+            <EntityCaption seen={entitySeenLine(entityHead)} shown={shownCaption} whole={viewCaption} />
+          ) : viewCaption.length ? (
             captionShortened ? (
               // The answer's scope line says the rest once: the card shows its own parts,
               // while assistive tech still reads the whole caption with the card.
@@ -1035,6 +1077,7 @@ function BlockCardBody({
             severitySplit={split}
             severityView={shownSeverityView}
             defaultView={view === null}
+            entityValueId={entityValueId}
           />
         </ChartControlsContext.Provider>
       </ChartViewContext.Provider>

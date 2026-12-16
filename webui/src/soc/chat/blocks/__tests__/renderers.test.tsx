@@ -48,7 +48,9 @@ describe('table', () => {
   it('types cells: badges, UTC time, mono untrusted text, case links, literal formulas', () => {
     const nav = vi.fn();
     const { container } = show(galleryBlock('signins'), { onNavigate: nav });
-    expect(screen.getAllByText(/^2026-10-0[78] \d\d:\d\d UTC$/).length).toBeGreaterThan(0);
+    // Round 20 review X2: compact times, the zone named once in the header.
+    expect(screen.getAllByText(/^[78] Oct (2026 )?\d\d:\d\d(:\d\d)?$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('columnheader', { name: /\(UTC\)/ }).length).toBeGreaterThan(0);
     // Round 20 D38: entity cells are mono at 12px without the inline-code chip.
     const entity = Array.from(container.querySelectorAll('td span.font-mono')).find((el) => /svc-backup|corp\.example/.test(el.textContent ?? ''));
     expect(entity).toBeTruthy();
@@ -74,6 +76,25 @@ describe('case list', () => {
     fireEvent.click(link);
     expect(nav).toHaveBeenCalledWith({ page: 'case_manager', opts: { caseId: 'case-1049' } });
     expect(screen.getByText('Escalated')).toBeInTheDocument();
+  });
+
+  it('draws its rows on the panel in the table cells\' grammar, no inner box and no chip (review X4)', () => {
+    show(galleryBlock('open-cases'));
+    const list = screen.getByTestId('block-case-list');
+    // Hairlines between rows, no outer border or corner of its own.
+    expect(list).toHaveClass('divide-y', 'divide-border');
+    expect(list.className).not.toMatch(/(^|\s)border(\s|$)|rounded/);
+    const rows = within(list).getAllByTestId('case-list-row');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      // No bordered verdict or risk chip: the status is its glyph and words, the risk a number and a bar.
+      expect(row.querySelector('.border')).toBeNull();
+    }
+    expect(list.querySelector('[data-case-status]')).not.toBeNull();
+    expect(list.querySelector('[data-risk-cell]')).not.toBeNull();
+    // The case number is the primary link text.
+    const link = within(rows[0]).getByRole('link');
+    expect(link.className).toContain('[&_[data-case-ref=number]]:text-primary');
   });
 
   it('loads the hover preview only once a pointer arrives', async () => {
@@ -295,8 +316,10 @@ describe('entity', () => {
       related_cases: [],
     }) as EntityBlock;
     show(block);
-    const card = screen.getByTestId('block-entity');
+    // The kind is the head's data token, in the card's frame header (6.9).
+    const card = screen.getByTestId('block-entity').closest('figure') as HTMLElement;
     expect(within(card).getAllByText('IP address')).toHaveLength(1);
+    expect(within(card).getByTestId('entity-kind')).toHaveTextContent('IP address');
     expect(within(card).queryByText('Kind')).toBeNull();
     expect(within(card).queryByText('ip')).toBeNull();
     expect(within(card).getByText('Providers')).toBeInTheDocument();
@@ -304,8 +327,12 @@ describe('entity', () => {
   });
 
   it('shows the indicator verbatim, the risk gauge, reputation and navigation', () => {
-    const { container } = show(galleryBlock('ioc'));
-    expect(container.querySelector('code')).toHaveTextContent('203.0.113.14');
+    show(galleryBlock('ioc'));
+    // The value heads the card in a mono chip (6.9), never a link.
+    const value = screen.getByTestId('entity-value');
+    expect(value).toHaveTextContent('203.0.113.14');
+    expect(value).toHaveClass('font-mono', 'bg-background');
+    expect(value.closest('a')).toBeNull();
     expect(screen.getByText('Malicious')).toBeInTheDocument();
     expect(screen.getByText('score 92')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Investigate/ })).toHaveAttribute('href', '#/investigate');
@@ -428,6 +455,8 @@ describe('report (Brief)', () => {
     // The window is stated once, in the scope line (Round 13 T29).
     expect(screen.getByText(/^Last 12h · Sources: Wazuh, Elastic · Generated 2026-10-08 09:15 UTC$/)).toBeInTheDocument();
     expect(within(report).getByTestId('report-template')).toHaveTextContent('Shift handoff');
+    // Review X8: a muted caption part, never a bordered chip on the document.
+    expect(within(report).getByTestId('report-template').className).not.toMatch(/border/);
     // No model-stated figure in it: no provenance counter at all.
     expect(within(report).queryByTestId('report-ai-note')).toBeNull();
     expect(report).not.toHaveTextContent(/measured|AI-stated/);

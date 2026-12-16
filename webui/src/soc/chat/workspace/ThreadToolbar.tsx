@@ -273,6 +273,11 @@ export interface ThreadToolbarProps {
   scrolled?: boolean;
   /** The phone's second line under the title (D35, `ScopeLine`); drawn only with `railInSheet`. */
   scopeLine?: React.ReactNode;
+  /**
+   * A thread is under way but not saved yet (its first answer is coming): the ⋯ menu's
+   * place is held, so Report does not move when the conversation saves (review X9).
+   */
+  pendingThread?: boolean;
   className?: string;
 }
 
@@ -294,6 +299,7 @@ export function ThreadToolbar({
   laneWidth = null,
   scrolled = false,
   scopeLine = null,
+  pendingThread = false,
   className,
 }: ThreadToolbarProps) {
   const phone = railInSheet && !caseScoped;
@@ -368,7 +374,9 @@ export function ThreadToolbar({
             onCancel={endEdit}
           />
         ) : (
-          <div className="flex min-w-0 items-baseline gap-2">
+          // Centred, with the saved title's button a block: the title keeps one box from
+          // unsaved to saved (review X9: it moved up 2.5px as an inline button).
+          <div className="flex min-w-0 items-center gap-2">
             <h2 className={cn('min-w-0 font-semibold text-foreground proportional-nums', phone ? 'text-md' : 'text-base')}>
               {saved ? (
                 <Tooltip>
@@ -376,7 +384,7 @@ export function ThreadToolbar({
                     <button
                       ref={titleButtonRef}
                       type="button"
-                      className="max-w-full rounded-sm text-left hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="block max-w-full rounded-sm text-left hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => setEditing(true)}
                       onFocus={quietFocusGuard}
                       aria-describedby={hintId}
@@ -451,6 +459,10 @@ export function ThreadToolbar({
         </HintedIconButton>
       ) : null}
 
+      {!showMenu && pendingThread && !caseScoped ? (
+        // The ⋯ menu's place, held until the conversation saves (X9).
+        <span aria-hidden className="size-8 shrink-0" data-testid="thread-menu-slot" />
+      ) : null}
       {showMenu ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -93,7 +93,8 @@ describe('the Records by kind panel (A44)', () => {
       'undeclared',
     ]);
     const entries = Array.from(panel.querySelectorAll('[data-kind-entry]')) as HTMLElement[];
-    expect(entries.map((e) => e.textContent)).toEqual(['Alert325%', 'Event867%', 'Undeclared18%']);
+    // Each share carries its Explain trigger, which names itself for assistive tech.
+    expect(entries.map((e) => e.textContent?.replace(/, explain$/, ''))).toEqual(['Alert325%', 'Event867%', 'Undeclared18%']);
   });
 
   it('renders in place of the chart in its default view, and the view menu still offers the table', async () => {
@@ -110,5 +111,13 @@ describe('the Records by kind panel (A44)', () => {
   it('leaves any other categories block as today', () => {
     render(<AnswerBlocks blocks={[categories('Severity', ['High', 'Low'], [4, 9])]} messageId="m1" />);
     expect(screen.queryByTestId('kind-share')).toBeNull();
+  });
+});
+
+describe('each share says how it was worked out (review C10)', () => {
+  it('puts an Explain on every share', () => {
+    render(<KindShare entries={[{ kind: 'alert', count: 3 }, { kind: 'event', count: 8 }, { kind: 'undeclared', count: 1 }]} />);
+    const triggers = screen.getAllByRole('button').filter((b) => b.dataset.explainMetric === 'chat_record_kind_share');
+    expect(triggers.map((t) => t.textContent?.replace(/, explain$/, ''))).toEqual(['25%', '67%', '8%']);
   });
 });

@@ -5,14 +5,17 @@
  * column is at least 8.5rem, wraps to two lines and keeps its whole text in `title` before
  * the table scrolls.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/soc/components/announcer', () => ({ useAnnouncer: () => vi.fn() }));
 vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn(async () => true), default: vi.fn(async () => true) }));
 
 import { TooltipProvider } from '@/ui/tooltip';
-import { TableView, TypedCell } from '../renderers/TableView';
+import golden from '../__fixtures__/record-kind.golden.json';
+import { compactTimeStyle, formatUtcCompact } from '../format';
+import { TableView, TypedCell, underscoreBreaks } from '../renderers/TableView';
+import { STICKY_END_EDGE, TABLE_SCROLL_FADE_STICKY_END } from '../scroll-edges';
 import { parseBlocks, type TableBlock, type TableColumn } from '../schema';
 
 const col = (type: string, key = 'v'): TableColumn => ({ key, label: key, type }) as TableColumn;
@@ -90,8 +93,88 @@ describe('the slack column (A48)', () => {
     expect(text).toHaveClass('line-clamp-2');
     expect(text).toHaveAttribute('title', 'A long note that explains what the host did and why it matters to the case');
     const td = text.closest('td') as HTMLElement;
-    expect(td).toHaveClass('w-full', 'min-w-[8.5rem]', 'whitespace-normal');
+    expect(td).toHaveClass('min-w-[8.5rem]', 'whitespace-normal');
+    // Review X2: it never claims the whole width, which squeezed the other columns.
+    expect(td).not.toHaveClass('w-full');
     // Only one column takes the slack.
-    expect(document.querySelectorAll('td.w-full')).toHaveLength(1);
+    expect(document.querySelectorAll('td.min-w-\\[8\\.5rem\\]')).toHaveLength(1);
+  });
+});
+
+describe('the fan-out table fits before it scrolls (review X2, X10)', () => {
+  // The golden entity table (LOGS's own code): Time, Kind, Source, Matched as, the
+  // addresses, Rule, Action and Message, with a raw event on each row.
+  const fanOut = (): TableBlock => {
+    const raw = golden.entity_table[0] as Record<string, unknown>;
+    const rows = raw.rows as unknown[][];
+    return parseBlocks(
+      [{ ...raw, title: 'Matching records', event_refs: rows.map((_, i) => ({ source_id: 'demo-elastic', id: `e${i}` })) }],
+      { limit: 10 },
+    ).blocks[0] as TableBlock;
+  };
+
+  it('prints a time column compactly and names its zone once, in the header', () => {
+    expect(compactTimeStyle(['2026-12-15T05:25:41+00:00', null], Date.UTC(2026, 11, 16))).toEqual({ seconds: true, year: false });
+    expect(compactTimeStyle(['2025-12-15T05:25:00+00:00'], Date.UTC(2026, 11, 16))).toEqual({ seconds: false, year: true });
+    // A date-only value or unparseable text keeps the long form.
+    expect(compactTimeStyle(['2026-12-15'])).toBeNull();
+    expect(compactTimeStyle(['soon'])).toBeNull();
+    expect(formatUtcCompact('2026-12-15T05:25:41+00:00', { seconds: true, year: false })).toBe('15 Dec 05:25:41');
+    expect(formatUtcCompact('2025-12-15T05:25:00+00:00', { seconds: false, year: true })).toBe('15 Dec 2025 05:25');
+
+    render(
+      <TooltipProvider>
+        <TableView block={fanOut()} title="Matching records" />
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole('columnheader', { name: /^Time \(UTC\)/ })).toBeInTheDocument();
+    const first = screen.getAllByRole('row')[1];
+    const time = within(first).getByText(/^15 Dec (2026 )?05:25:41$/);
+    // The cell itself never repeats the zone; its title holds the long form.
+    expect(time).toHaveAttribute('title', '2026-12-15 05:25 UTC');
+  });
+
+  it('lets a mono rule or action name wrap after its underscores, reading the same', () => {
+    const { container } = render(<>{underscoreBreaks('connection_attempted')}</>);
+    expect(container.textContent).toBe('connection_attempted');
+    expect(container.querySelectorAll('wbr')).toHaveLength(1);
+    // Anything else passes through untouched.
+    expect(underscoreBreaks('allowed')).toBe('allowed');
+    render(
+      <TooltipProvider>
+        <TableView block={fanOut()} title="Matching records" />
+      </TooltipProvider>,
+    );
+    // "network_flow", an untrusted mono message, may break after its underscore.
+    const flow = screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'network_flow' && el.classList.contains('font-mono'));
+    expect(flow.querySelector('wbr')).not.toBeNull();
+  });
+
+  it('names each open control by the row kind and its shown time (X10)', () => {
+    render(
+      <TooltipProvider>
+        <TableView block={fanOut()} title="Matching records" />
+      </TooltipProvider>,
+    );
+    const opens = screen.getAllByTestId('view-event');
+    expect(opens[0]).toHaveAccessibleName(/^Open alert: 15 Dec (2026 )?05:25:41 UTC$/);
+    expect(opens[1]).toHaveAccessibleName(/^Open event: 15 Dec (2026 )?05:15:41 UTC$/);
+    const undeclared = fanOut().rows.findIndex((row) => row[1] === 'Undeclared');
+    expect(opens[undeclared]).toHaveAccessibleName(/^Open record: /);
+    // Never the raw ISO value.
+    for (const open of opens) expect(open.getAttribute('aria-label')).not.toMatch(/T\d\d:|\+00:00/);
+  });
+
+  it('draws a hairline and a fade before the pinned column, and never masks its end', () => {
+    const { container } = render(
+      <TooltipProvider>
+        <TableView block={fanOut()} title="Matching records" />
+      </TooltipProvider>,
+    );
+    const root = screen.getByTestId('block-table');
+    expect(root.className).toContain(TABLE_SCROLL_FADE_STICKY_END);
+    expect(root.className).not.toContain('to_right,black_calc(100%-1.5rem),transparent');
+    const pinned = container.querySelector('td.sticky') as HTMLElement;
+    for (const part of STICKY_END_EDGE.split(' ')) expect(pinned.className).toContain(part);
   });
 });

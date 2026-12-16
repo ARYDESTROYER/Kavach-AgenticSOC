@@ -413,3 +413,23 @@ describe('ThreadToolbar', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('the toolbar does not jump when a conversation first saves (review X9)', () => {
+  it('holds the ⋯ place while the first answer is coming, then the menu takes it', () => {
+    const { unmount } = renderToolbar({ summary: null, title: 'New chat', pendingThread: true });
+    expect(screen.getByTestId('thread-menu-slot')).toHaveClass('size-8', 'shrink-0');
+    expect(screen.queryByRole('button', { name: 'Conversation actions' })).toBeNull();
+    unmount();
+    renderToolbar({ pendingThread: false });
+    expect(screen.queryByTestId('thread-menu-slot')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Conversation actions' })).toHaveClass('size-8');
+  });
+
+  it('keeps the title in one box: a block button in a centred row', () => {
+    renderToolbar();
+    const text = screen.getByTestId('thread-title-text');
+    const button = text.closest('button') as HTMLElement;
+    expect(button).toHaveClass('block', 'max-w-full');
+    expect(button.closest('h2')?.parentElement).toHaveClass('items-center');
+  });
+});

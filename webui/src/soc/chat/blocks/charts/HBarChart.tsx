@@ -299,6 +299,7 @@ function HBarSvg({ block, title, staticMode }: { block: ChartBlock; title: strin
         shape="rect"
         severities={styles.some((st) => st.icon) ? legendSeverities(block.series) : undefined}
         totals={legendTotals(block.series, block.unit)}
+        totalValues={block.series.map((s) => s.values)}
         className="mt-1.5"
       />
     ) : null;

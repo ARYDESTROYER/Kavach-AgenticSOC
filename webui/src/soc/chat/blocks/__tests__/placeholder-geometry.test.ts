@@ -18,10 +18,9 @@ import {
   ENTITY_FACT_GAP,
   ENTITY_FACT_H,
   ENTITY_GAUGE_H,
-  ENTITY_HEAD_H,
+  ENTITY_COUNT_TILE_H,
   ENTITY_LINK_H,
   ENTITY_PART_GAP,
-  ENTITY_SEEN_H,
   HBAR_AXIS_H,
   HBAR_ROW_H,
   HEATMAP_CELL_H,
@@ -120,16 +119,23 @@ describe('the entity card (text-driven, outside the claim)', () => {
       ...extra,
     }) as unknown as AnswerBlock;
 
-  it('reserves its head, its fact rows, the gauge beside them and the Investigate link', () => {
-    // The Demo's case entity at 1440 x 900: seven facts, first and last seen, a risk.
+  it('reserves one profile row: facts and Investigate beside the gauge and the counts (6.9, review X3)', () => {
+    // The head (value chip, seen line) is the frame's header, not the body.
+    const facts7 = 7 * ENTITY_FACT_H + 6 * ENTITY_FACT_GAP;
+    const left = facts7 + ENTITY_PART_GAP + ENTITY_LINK_H;
+    // The Demo's case entity at 1440 x 900: seven facts and a risk, side by side.
     const demo = entity(7, { first_seen: '2026-12-16T13:28:19Z', last_seen: '2026-12-16T13:28:19Z', risk: 28 });
-    expect(placeholderBodyHeight(demo, 776)).toBe(270);
-    // A narrow card puts the gauge below the facts.
-    const column = ENTITY_HEAD_H + ENTITY_SEEN_H + ENTITY_PART_GAP + 7 * ENTITY_FACT_H + 6 * ENTITY_FACT_GAP;
-    expect(placeholderBodyHeight(demo, 340)).toBe(column + ENTITY_PART_GAP + ENTITY_GAUGE_H + ENTITY_PART_GAP + ENTITY_LINK_H);
-    // A "Kind" fact repeats the badge and is not listed.
+    expect(placeholderBodyHeight(demo, 776)).toBe(Math.max(left, ENTITY_GAUGE_H));
+    // A narrow card stacks the right side under a top rule (16px, the rule, 8px).
+    expect(placeholderBodyHeight(demo, 340)).toBe(left + 16 + 1 + 8 + ENTITY_GAUGE_H);
+    // The entity answer: two facts beside two count tiles.
+    const counts = entity(2, { counts: [{ key: 'a', label: 'Records', value: 12 }, { key: 'b', label: 'Sources answered', value: 6 }] });
+    expect(placeholderBodyHeight(counts, 776)).toBe(
+      Math.max(2 * ENTITY_FACT_H + ENTITY_FACT_GAP + ENTITY_PART_GAP + ENTITY_LINK_H, ENTITY_COUNT_TILE_H),
+    );
+    // A "Kind" fact repeats the token and is not listed.
     expect(placeholderBodyHeight(entity(2, { facts: [{ label: 'Kind', value: 'host' }, { label: 'Case', value: 'x' }] }), 776)).toBe(
-      ENTITY_HEAD_H + ENTITY_PART_GAP + ENTITY_FACT_H + ENTITY_PART_GAP + ENTITY_LINK_H,
+      ENTITY_FACT_H + ENTITY_PART_GAP + ENTITY_LINK_H,
     );
   });
 });
@@ -141,9 +147,9 @@ describe('table, list, KPI, timeline and heatmap bodies', () => {
     expect(placeholderBodyHeight(table(42), 720)).toBe(TABLE_HEADER_H + TABLE_INLINE_ROWS * TABLE_ROW_H + TABLE_VIEW_ALL_H);
   });
 
-  it('a case list is its rows', () => {
+  it('a case list is its rows on the panel, hairlines between them (review X4)', () => {
     const list = { id: 'l', type: 'case_list', items: Array.from({ length: 4 }, () => ({})) } as unknown as AnswerBlock;
-    expect(placeholderBodyHeight(list, 720)).toBe(4 * CASE_ROW_H + 1);
+    expect(placeholderBodyHeight(list, 720)).toBe(4 * CASE_ROW_H - 1);
   });
 
   it('a KPI group is its tile rows by the strip’s column steps', () => {

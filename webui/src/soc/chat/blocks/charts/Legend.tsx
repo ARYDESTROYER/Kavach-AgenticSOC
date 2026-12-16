@@ -22,6 +22,9 @@ import { cn } from '@/lib/cn';
 import { focusRing } from '@/lib/ui-recipes';
 import { useAnnouncer } from '@/soc/components/announcer';
 import { SeverityWord } from '@/soc/components/SeverityWord';
+import { ExplainTrigger } from '@/design-system/explain';
+
+import { legendTotalExplanation } from '../explain-figures';
 
 import type { SeriesStyle } from './series';
 
@@ -40,6 +43,8 @@ export interface LegendProps {
   severities?: ReadonlyArray<string | null>;
   /** Per item, the series total from the block's own data (D36), else null. */
   totals?: ReadonlyArray<string | null>;
+  /** Per item, the values its total adds up (the total's Explain, review C10). */
+  totalValues?: ReadonlyArray<ReadonlyArray<number | null> | null>;
   className?: string;
   ariaLabel?: string;
 }
@@ -62,6 +67,7 @@ export function Legend({
   singleMarker = false,
   severities,
   totals,
+  totalValues,
   className,
   ariaLabel = 'Series',
 }: LegendProps) {
@@ -88,10 +94,21 @@ export function Legend({
         const shown = hidden ? !hidden[i] : true;
         const severity = severities?.[i] ?? null;
         const total = totals?.[i] ?? null;
+        const sumValues = totalValues?.[i] ?? null;
+        // The total's hover line says how it was added up (C10). Inside the toggle button
+        // the trigger is the figure itself, with no control of its own.
+        const totalNode = (className: string) =>
+          total === null ? null : (
+            <ExplainTrigger mode="row-hover" explanation={sumValues ? legendTotalExplanation(it.label, sumValues, total) : null}>
+              <span className={className} data-legend-total="">
+                {total}
+              </span>
+            </ExplainTrigger>
+          );
         const body = severity ? (
           <>
             <SeverityWord severity={severity} />
-            {total !== null ? <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{total}</span> : null}
+            {totalNode('shrink-0 font-normal tabular-nums text-muted-foreground')}
           </>
         ) : (
           <>
@@ -111,7 +128,7 @@ export function Legend({
             {values?.[i] ? (
               <span className={cn('shrink-0 tabular-nums text-muted-foreground', singleMarker && 'ml-auto pl-3')}>{values[i]}</span>
             ) : null}
-            {total !== null && !values?.[i] ? <span className="shrink-0 tabular-nums text-muted-foreground">{total}</span> : null}
+            {total !== null && !values?.[i] ? totalNode('shrink-0 tabular-nums text-muted-foreground') : null}
           </>
         );
         return (

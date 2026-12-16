@@ -271,6 +271,45 @@ export function formatUtc(value: string | null | undefined): string {
   return `${date} ${utcHm(ms)} UTC`;
 }
 
+/**
+ * How a table's time column prints its cells (Round 20 CHATUI review X2): the day and
+ * month, then the time, with the zone named once in the column header ("Time (UTC)").
+ * Seconds show when any cell carries them (log records ordered within a minute); the year
+ * shows when any cell falls outside the current UTC year. `null` when a cell is a
+ * date-only value or does not parse: the column then keeps `formatUtc`.
+ */
+export interface CompactTimeStyle {
+  seconds: boolean;
+  year: boolean;
+}
+
+export function compactTimeStyle(values: ReadonlyArray<unknown>, nowMs: number = Date.now()): CompactTimeStyle | null {
+  const year = new Date(nowMs).getUTCFullYear();
+  let seconds = false;
+  let otherYear = false;
+  let any = false;
+  for (const value of values) {
+    if (value === null || value === '' || value === undefined) continue;
+    if (typeof value !== 'string' || value.length <= 10) return null;
+    const ms = instantOf(value);
+    if (ms === null) return null;
+    any = true;
+    const d = new Date(ms);
+    if (d.getUTCSeconds() !== 0) seconds = true;
+    if (d.getUTCFullYear() !== year) otherYear = true;
+  }
+  return any ? { seconds, year: otherYear } : null;
+}
+
+/** "15 Dec 05:25:41" (or "15 Dec 2025 05:25"), in UTC, per {@link compactTimeStyle}. */
+export function formatUtcCompact(value: string, style: CompactTimeStyle): string {
+  const ms = instantOf(value);
+  if (ms === null) return value;
+  const d = new Date(ms);
+  const day = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${style.year ? ` ${d.getUTCFullYear()}` : ''}`;
+  return `${day} ${utcHm(ms)}${style.seconds ? `:${pad(d.getUTCSeconds())}` : ''}`;
+}
+
 /** The UTC calendar day of a timestamp ("2026-10-08"), for timeline day dividers. */
 export function utcDateKey(value: string): string {
   const ms = instantOf(value);

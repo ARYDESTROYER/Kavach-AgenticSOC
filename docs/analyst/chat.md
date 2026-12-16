@@ -11,7 +11,7 @@ the question needs, such as a log search, a case count, or a metrics query, and 
 writes an answer with charts, tables, and citations built from those results. Every
 lookup, token, and dollar is shown as it happens.
 
-Chat is **read-only**. It can search and summarize, but it cannot close a case, approve
+Chat is **read-only**. It can search and summarise, but it cannot close a case, approve
 a proposal, change a setting, or write to a connected source. When a question needs a
 change, the answer links the console page where you make it. Answers can be wrong, and
 log content is untrusted data, so open the evidence before you act.
@@ -265,7 +265,7 @@ its fixed periods. With **All time**, every other lookup without a window covers
 time, logs included. The popover names the exceptions that apply to the range you chose,
 and the run log shows the window of every lookup.
 
-Calendar periods use your organization's time zone (the time zone of the SLA targets
+Calendar periods use your organisation's time zone (the time zone of the SLA targets
 under **Settings → General → SLA, priority & suppression**, UTC by default), and labels
 name the zone. Case counts, metrics and AI cost count a rolling window in whole periods,
 broken down or not, so every figure in one answer covers the same span and says where it
@@ -965,7 +965,7 @@ fixed order (Critical, High, Medium, Low, Info), zeros included.
   **Settings → Security & access → Users**. When you lack the permission for a
   destination, it appears as plain text with the permission it needs.
 
-The assistant can cite and link only destinations the server recognizes; it never
+The assistant can cite and link only destinations the server recognises; it never
 writes its own links.
 
 ### Inspect a lookup
@@ -1126,9 +1126,9 @@ something said much earlier, repeat it in your question.
 Inside a single long investigation, older lookup results are shortened to their
 headline lines, and the assistant can read any of them back in full when it needs them.
 
-Type `/compact` to summarize the earlier messages now, for example before you start a
+Type `/compact` to summarise the earlier messages now, for example before you start a
 new line of questions in the same conversation. It answers with how many exchanges were
-summarised; there is nothing to summarize in a new conversation. `/compact` works only
+summarised; there is nothing to summarise in a new conversation. `/compact` works only
 in a saved Workspace conversation when chat runs without limits; elsewhere it says why
 nothing was summarised.
 
@@ -1142,7 +1142,7 @@ leave it out.
 ## Reports
 
 A report collects results from a conversation into one document you can annotate,
-summarize, and share: a shift handoff, a hunt write-up, an investigation record, a
+summarise, and share: a shift handoff, a hunt write-up, an investigation record, a
 monthly SOC report, or a posture review. Every figure in it comes from the read-only
 lookups of the answer it was added from, and the report keeps the window, sources, and
 query behind each one.
@@ -1236,7 +1236,7 @@ tokens before you generate, and the estimated cost when you hold `models:read`.
 
 - The summary reads a bounded digest of the report: key figures, top values, trends,
   table columns with a few identity values, case ids, and your notes as untrusted text.
-  It never reads raw logs, and queries are left out. A very large report is summarized
+  It never reads raw logs, and queries are left out. A very large report is summarised
   from a reduced digest that still keeps every item.
 - It is labelled **AI-written summary**, and exports mark it "AI-generated; verify
   before acting."

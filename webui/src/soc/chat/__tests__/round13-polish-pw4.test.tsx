@@ -216,7 +216,10 @@ describe('PW4-8: text values on blocks set proportional numerals', () => {
     expect(within(entity).getByText('demo-synthetic feed')).toHaveClass('proportional-nums');
     expect(within(entity).getByText('demo-synthetic')).toHaveClass('proportional-nums');
     expect(within(entity).getByText('score 12')).toHaveClass('tabular-nums');
-    expect(within(entity).getByText(/^First seen/)).toHaveClass('tabular-nums');
+    // The seen line is the card's caption under its value (Round 20, 6.9).
+    const figure = entity.closest('figure') as HTMLElement;
+    expect(within(figure).getByTestId('block-caption')).toHaveClass('tabular-nums');
+    expect(within(figure).getByTestId('block-caption')).toHaveTextContent(/^First seen 23 Oct (2026 )?10:00 UTC/);
   });
 });
 

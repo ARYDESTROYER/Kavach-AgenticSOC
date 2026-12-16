@@ -366,13 +366,18 @@ export function stepParamChips(step: Pick<RunLogStep, 'params' | 'result'>): Ste
   return chips;
 }
 
-/** A progress line's bar: 2px, primary, at most 240px wide (D39). */
+/**
+ * A progress line's bar: 2px, primary, at most 240px wide (D39). Drawn only when the step
+ * sends a total: a count whose total is unknown keeps its words and draws no track, which
+ * would read as 0% done (review C5).
+ */
 function ProgressBar({ progress }: { progress: ChatStepProgress }) {
   const total = typeof progress.total === 'number' && progress.total > 0 ? progress.total : null;
-  const share = total ? Math.max(0, Math.min(1, progress.done / total)) : null;
+  if (total === null) return null;
+  const share = Math.max(0, Math.min(1, progress.done / total));
   return (
     <span className="mt-1.5 block h-0.5 w-full max-w-60 overflow-hidden rounded-full bg-muted" aria-hidden data-testid="run-log-progress-bar">
-      {share !== null ? <span className="block h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} /> : null}
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
     </span>
   );
 }

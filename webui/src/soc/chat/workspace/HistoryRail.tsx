@@ -98,6 +98,7 @@ import { focusQuietly, quietFocusGuard } from '../quiet-focus';
 import { formatDay } from '@/lib/time';
 import { isApplePlatform, keyLabel } from '@/lib/platform-keys';
 import { CHAT_FIELD_TEXT } from '../field-text';
+import { useAnnouncer } from '@/soc/components/announcer';
 
 export type ConversationExportFormat = 'markdown' | 'html' | 'print';
 
@@ -118,6 +119,9 @@ export interface HistoryGroup {
 
 /** The pinned group's label (led by its glyph in the rail, D12). */
 export const PINNED_LABEL = 'Pinned';
+
+/** How long the rail waits for a pin or a delete to show before it stops following (X5). */
+export const FOLLOW_MS = 60_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Calendar-day ordinal in local time (immune to 23/25-hour DST days). */
@@ -348,7 +352,23 @@ const ROW_MENU_SHOWN =
 const ROW_TIME_HIDDEN =
   'group-hover/row:invisible group-has-[:focus-visible]/row:invisible group-has-[[data-state=open]]/row:invisible';
 
-function RowMenu({ conversation, actions, onRename, tabIndex }: { conversation: ChatConversationSummary; actions: RowActions; onRename: () => void; tabIndex: number }) {
+function RowMenu({
+  conversation,
+  actions,
+  onRename,
+  onPin,
+  onDeleteChosen,
+  tabIndex,
+}: {
+  conversation: ChatConversationSummary;
+  actions: RowActions;
+  onRename: () => void;
+  /** Pin or Unpin was chosen: the rail keeps focus on this row in its new group (X5). */
+  onPin: () => void;
+  /** Delete was chosen: the rail moves focus on once the row is gone (X5). */
+  onDeleteChosen: () => void;
+  tabIndex: number;
+}) {
   const title = conversation.title || UNTITLED_CONVERSATION;
   const deleteLocked = (actions.busy && actions.activeId === conversation.id) || conversation.status === 'running';
   // Rename replaces the row (and this trigger) with a field that takes focus. It starts
@@ -391,7 +411,12 @@ function RowMenu({ conversation, actions, onRename, tabIndex }: { conversation: 
           <Pencil aria-hidden />
           Rename
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.onTogglePin(conversation)}>
+        <DropdownMenuItem
+          onSelect={() => {
+            onPin();
+            actions.onTogglePin(conversation);
+          }}
+        >
           {conversation.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
           {conversation.pinned ? 'Unpin' : 'Pin'}
         </DropdownMenuItem>
@@ -421,7 +446,10 @@ function RowMenu({ conversation, actions, onRename, tabIndex }: { conversation: 
         <DropdownMenuItem
           className="text-critical-text focus:text-critical-text"
           disabled={deleteLocked}
-          onSelect={() => actions.onDelete(conversation)}
+          onSelect={() => {
+            onDeleteChosen();
+            actions.onDelete(conversation);
+          }}
         >
           <Trash2 aria-hidden />
           {deleteLocked ? 'Delete (answer in progress)' : 'Delete'}
@@ -492,6 +520,19 @@ export function HistoryRail({
   const [focusIndex, setFocusIndex] = React.useState<number | null>(null);
   /** A row to focus once it renders again (after an inline rename ends). */
   const [refocusId, setRefocusId] = React.useState<string | null>(null);
+  /**
+   * Review X5: a row whose Pin or Delete the keyboard chose. Pinning moves the row to
+   * another group (a new element), and deleting removes it, so the menu's trigger is gone
+   * and focus would fall to the page. The rail follows the change instead: the same row
+   * in its new group, or the row after a deleted one (else the one before it, else New
+   * chat). It waits for the list to change and lapses after `FOLLOW_MS` (a failed pin, a
+   * cancelled delete).
+   */
+  const [follow, setFollow] = React.useState<{ id: string; kind: 'pin' | 'delete'; pinned: boolean; index: number; at: number } | null>(
+    null,
+  );
+  const announce = useAnnouncer();
+  const newChatRef = React.useRef<HTMLButtonElement>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const headingPrefix = `chat-history-${React.useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
@@ -522,6 +563,37 @@ export function HistoryRail({
     focusQuietly(row);
     setRefocusId(null);
   }, [refocusId, renamingId]);
+
+  React.useEffect(() => {
+    if (!follow) return undefined;
+    const rows = () => Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-rail-row]') ?? []);
+    if (follow.kind === 'pin') {
+      const now = ordered.find((row) => row.id === follow.id);
+      if (now && now.pinned === follow.pinned) {
+        const row = rows().find((candidate) => candidate.dataset.conversationId === follow.id);
+        if (row) {
+          setFocusIndex(ordered.indexOf(now));
+          focusQuietly(row);
+        }
+        setFollow(null);
+        return undefined;
+      }
+    } else if (!ordered.some((row) => row.id === follow.id)) {
+      const list = rows();
+      const next = list[Math.min(follow.index, list.length - 1)];
+      if (next) {
+        setFocusIndex(Math.min(follow.index, list.length - 1));
+        focusQuietly(next);
+      } else {
+        focusQuietly(newChatRef.current);
+      }
+      announce('Conversation deleted');
+      setFollow(null);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setFollow(null), Math.max(0, follow.at + FOLLOW_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [follow, ordered, announce]);
 
   const endRename = (id: string) => {
     setRenamingId(null);
@@ -561,11 +633,17 @@ export function HistoryRail({
             )}
             onClick={onNewChat}
             aria-keyshortcuts={shortcuts?.newChat}
+            ref={newChatRef}
             data-testid="rail-new-chat"
           >
             <SquarePen className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate text-left">New chat</span>
-            <span aria-hidden className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
+            {/* A touch screen has no keyboard to press it with (review X13). */}
+            <span
+              aria-hidden
+              className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground [@media(pointer:coarse)]:hidden"
+              data-testid="rail-new-chat-shortcut"
+            >
               {newChatShortcutText()}
             </span>
           </button>
@@ -738,6 +816,8 @@ export function HistoryRail({
                                 actions={actions}
                                 tabIndex={tabIndex}
                                 onRename={() => setRenamingId(conversation.id)}
+                                onPin={() => setFollow({ id: conversation.id, kind: 'pin', pinned: !conversation.pinned, index, at: Date.now() })}
+                                onDeleteChosen={() => setFollow({ id: conversation.id, kind: 'delete', pinned: Boolean(conversation.pinned), index, at: Date.now() })}
                               />
                             )}
                           </li>
@@ -865,11 +945,18 @@ function SearchResults({ search, headingPrefix, inSheet }: { search: HistoryRail
                   <button
                     type="button"
                     onClick={() => search.openHit(hit)}
-                    aria-label={`${title}${spoken ? `: ${spoken}` : ''}`}
+                    // The exact time tells hits of one title apart, for assistive tech too (X11).
+                    aria-label={`${title}${spoken ? `: ${spoken}` : ''} (${formatUtc(hit.updated_at)})`}
                     className="block w-full min-w-0 rounded-md px-2 py-1.5 text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
                   >
-                    <span className={cn('text-sm text-foreground proportional-nums', inSheet ? railTitleClass(true) : `block ${railTitleClass(false)}`)} data-testid="hit-title">
-                      {title}
+                    {/* The title line carries the hit's time, as a history row does (review X11). */}
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className={cn('min-w-0 flex-1 text-sm text-foreground proportional-nums', railTitleClass(inSheet))} data-testid="hit-title">
+                        {title}
+                      </span>
+                      <span className="shrink-0 text-2xs tabular-nums text-muted-foreground" aria-hidden data-testid="hit-time">
+                        {shortAge(hit.updated_at)}
+                      </span>
                     </span>
                     {snippet ? (
                       // No `block`: it would override line-clamp's box and show a third line.

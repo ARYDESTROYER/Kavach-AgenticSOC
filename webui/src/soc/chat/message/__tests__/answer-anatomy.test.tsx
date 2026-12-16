@@ -6,7 +6,7 @@
  * lead and keeps every control in one DOM order at every width.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn(async () => true), default: vi.fn(async () => true) }));
@@ -250,6 +250,50 @@ describe('the action row (A15, D40)', () => {
     // Every control appears once.
     expect(within(row).getAllByRole('button', { name: 'Copy answer' })).toHaveLength(1);
     expect(screen.getAllByTestId('usage-trigger')).toHaveLength(1);
+  });
+
+  it('renders in the order it is seen once measured, so the tab order runs left to right (review C1)', () => {
+    const observed: Array<() => void> = [];
+    class FakeObserver {
+      constructor(callback: () => void) {
+        observed.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    let rowWidth = 358;
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const w = this.dataset.testid === 'meta-row' ? rowWidth : 0;
+      return { width: w, height: 28, top: 0, left: 0, right: w, bottom: 28, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    vi.stubGlobal('ResizeObserver', FakeObserver);
+    try {
+      // A phone's row (358px), read before paint: Copy, the rating and ⋯ first, then In
+      // report, then Sources and the cost.
+      renderMessage({ item: assistantItem(), report: report() as unknown as MessageProps['report'] });
+      const row = screen.getByTestId('meta-row');
+      const inner = row.firstElementChild as HTMLElement;
+      const ids = () => Array.from(inner.children).map((el) => (el as HTMLElement).dataset.testid);
+      expect(row).toHaveAttribute('data-row-order', 'narrow');
+      expect(inner).toHaveClass('flex-row');
+      expect(inner).not.toHaveClass('flex-row-reverse');
+      expect(ids()).toEqual(['answer-actions', 'answer-in-report', 'answer-provenance']);
+      // The focus order follows: Copy comes before the cost.
+      const focusables = Array.from(row.querySelectorAll<HTMLElement>('button, [href]'));
+      const copy = focusables.indexOf(within(row).getByRole('button', { name: 'Copy answer' }));
+      const cost = focusables.indexOf(within(row).getByTestId('usage-trigger'));
+      expect(copy).toBeLessThan(cost);
+      // A wide row (768px): Sources and the cost first.
+      rowWidth = 768;
+      act(() => observed.forEach((cb) => cb()));
+      expect(row).toHaveAttribute('data-row-order', 'wide');
+      expect(ids()).toEqual(['answer-provenance', 'answer-in-report', 'answer-actions']);
+      // Each control is still rendered once.
+      expect(within(row).getAllByRole('button', { name: 'Copy answer' })).toHaveLength(1);
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('reverses its two groups below 30rem and hangs the first button by its padding (class contract)', () => {
