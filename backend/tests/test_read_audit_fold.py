@@ -192,3 +192,92 @@ def test_the_trial_counts_the_v2_log_tools_as_es_query() -> None:
                  "surrounding_events"):
         assert tool_kind(name) == "es_query"
     assert tool_kind("es_query") == "es_query"
+
+
+# --------------------------------------------------------------------------- #
+# B7 with real runs (part 1 step B): the four readers over a v2 and a v1 run
+# --------------------------------------------------------------------------- #
+async def _readers_tool_steps(state, case_id: str) -> dict[str, int]:
+    """How many tool steps each reader shows for one case."""
+    from fastapi import FastAPI
+    from starlette.requests import Request
+
+    case = await state.cases.get(case_id)
+    rows = await state.audit.records_for_case(case_id)
+    rationale = build_rationale(case_id, case, rows)
+    stage = next(s for s in (await case_stages(case_id, state))["stages"] if s["kind"] == "investigate")
+    app = FastAPI()
+    app.state.tlsoc = state
+    request = Request({"type": "http", "method": "GET", "path": f"/api/cases/{case_id}/timeline", "headers": [],
+                       "query_string": b"", "app": app, "client": ("127.0.0.1", 9)})
+    spans = (await case_timeline(case_id, request, state))["spans"]
+    trace = (await case_trace(case_id, state))["steps"]
+    return {
+        "rationale": len(rationale["tools"]),
+        "stage": sum(1 for s in stage["steps"] if s["kind"] == "tool"),
+        "spans": sum(1 for s in spans if s.get("kind") == "execute_tool"),
+        "trace": sum(1 for s in trace if s["action_type"] in ("es_query", "tool_call")),
+    }
+
+
+async def test_a_v2_run_of_three_tool_calls_over_four_sources_shows_three_steps(app_state, mock_provider) -> None:
+    import json
+
+    from app.agents.investigator_logs import tenant_log_tool_context_factory
+    from app.es.fake import InMemoryESClient
+    from tests.investigator_logs_support import (
+        IP,
+        FakeState,
+        cluster,
+        doc,
+        final,
+        formatter_echo,
+        member,
+        prefs_for,
+        source,
+        tool,
+    )
+
+    clients = {}
+    for n in range(1, 5):
+        es = InMemoryESClient()
+        for i in range(2):
+            es.add_log(f"s{n}-logs", doc(2 + i + n), doc_id=f"s{n}e{i}")
+        clients[f"s{n}"] = es
+    sources = [source(f"s{n}", f"Source {n}") for n in range(1, 5)]
+    app_state.pipeline.log_tool_context = tenant_log_tool_context_factory(
+        FakeState(clients, cases=app_state.cases))
+    prefs = prefs_for(sources, opening_read=False)
+    prefs = app_state.prefs.model_copy(update={"sources": prefs.sources, "investigator_logs": prefs.investigator_logs,
+                                               "caps": prefs.caps})
+    mock_provider.push("router", json.dumps({"bucket": "needs_strong_model", "confidence": 0.9, "reason": "x"}))
+    mock_provider.push("investigator", tool("investigate_entity", value=IP, kind="ip"))
+    mock_provider.push("investigator", tool("log_stats", entity=IP, group_by=["host"], source_id="s1"))
+    mock_provider.push("investigator", tool("search_logs", entity=IP, source_id="s2", size=3))
+    mock_provider.push("investigator", final("NEEDS_HUMAN", 0.4, ["s1e0"]))
+    mock_provider.push("formatter", formatter_echo("NEEDS_HUMAN", 0.4, ["s1e0"]))
+    the = cluster([member("s1e0")])
+    case = await app_state.pipeline.investigate_cluster(the, SourceSurface.INVESTIGATE, prefs, force=True)
+    rows = await app_state.audit.records_for_case(case.case_id)
+    assert sum(1 for r in rows if is_pre_send_row(r)) == 6  # four for the fan-out, one each after
+    assert await _readers_tool_steps(app_state, case.case_id) == {"rationale": 3, "stage": 3, "spans": 3,
+                                                                  "trace": 3}
+
+
+async def test_a_v1_run_of_two_reads_shows_two_steps(app_state, mock_provider) -> None:
+    import json
+
+    from tests.investigator_logs_support import IP, cluster, doc, final, formatter_echo, member, tool
+
+    app_state.es.add_log("all-logs-2026.06.16", doc(3), doc_id="v1f")
+    mock_provider.push("router", json.dumps({"bucket": "needs_strong_model", "confidence": 0.9, "reason": "x"}))
+    mock_provider.push("investigator", tool("es_query", ip=IP))
+    mock_provider.push("investigator", tool("es_query", ip=IP, time_from="now-2h"))
+    mock_provider.push("investigator", final("NEEDS_HUMAN", 0.4, []))
+    mock_provider.push("formatter", formatter_echo("NEEDS_HUMAN", 0.4, []))
+    the = cluster([member("v1f", source_id=None, index="all-logs-2026.06.16")], source_id=None)
+    case = await app_state.pipeline.investigate_cluster(the, SourceSurface.INVESTIGATE, app_state.prefs, force=True)
+    rows = await app_state.audit.records_for_case(case.case_id)
+    assert sum(1 for r in rows if is_pre_send_row(r)) == 2
+    assert await _readers_tool_steps(app_state, case.case_id) == {"rationale": 2, "stage": 2, "spans": 2,
+                                                                  "trace": 2}

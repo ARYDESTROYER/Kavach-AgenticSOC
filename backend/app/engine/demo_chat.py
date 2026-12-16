@@ -82,6 +82,7 @@ from ..agents.chat_tools.cases import (
     RUN_STANDING_WAITING,
 )
 from ..agents.chat_tools.common import console_num, fmt_pct, round_half_up, visible_text
+from ..agents.chat_tools.logs import records_noun
 from ..agents.chat_tools.taint import REFUSED_TAINT
 from ..constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ..config import CHAT_AGENT_BOUNDS, ChatAgentConfig
@@ -4602,6 +4603,14 @@ def _kinds_said(o: Mapping[str, Any]) -> str:
     return ""
 
 
+def _undeclared_noun(o: Mapping[str, Any]) -> str:
+    """The noun of an unfiltered log answer: "record" when every record's feed declares no role
+    (never "event", R20-D4), else the long-standing "log event"."""
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
+    return "record" if held == ["undeclared"] else "log event"
+
+
 def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, default: int | None) -> list[Call]:
     """SPEC §5.5: ``lookup_indicator`` ∥ ``search_logs(value)`` ∥ ``search_cases(entity)``."""
     calls: list[Call] = []
@@ -7295,8 +7304,9 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
     if not total:
         return _no_log_events(o, what)
     matched = f" match {what}" if what else ""
-    noun = _KIND_NOUNS.get(str(o.get("record_kind") or ""), "log event")
-    text = _with_coverage(f"**{_plural(total, noun)}**{matched} {_in(_window(o))}", coverage) + "."
+    noun = _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+    text = _with_coverage(f"**{_plural(total, noun, _plural_noun(noun))}**{matched} {_in(_window(o))}",
+                          coverage) + "."
     text += _kinds_said(o)
     tops = o.get("top_values") if isinstance(o.get("top_values"), Mapping) else {}
     parts = []
@@ -14878,7 +14888,14 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
             body.append("Some sources have none of the fields this kind of value is searched in, so they could "
                         "not hold it.")
         return Final(body=body, blocks=_keep(*(_block(result, "query", nth=n) for n in range(1, 4))))
-    count = f"at least {_plural(total, 'event')}" if o.get("total_is_lower_bound") else _plural(total, "event")
+    # Round 20 (CHATUI D18/Q9, R20-D4): counted in the noun of what the profile holds: events,
+    # alerts, or records when the kinds mix or include records whose feed declares no role.
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    many = records_noun(o.get("record_kind") if isinstance(o.get("record_kind"), str) else None,
+                        [k for k, v in kinds.items() if _num(v)])
+    one = many[:-1]
+    count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
+             else _plural(total, one, many))
     lead = f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(window)}"
     if isinstance(widened, str) and widened:
         lead += ": nothing matched in the last 7 days, so the search widened once to the last 30 days"
@@ -14886,7 +14903,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
     roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
     if roles:
         said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
-        body.append(f"It appears as {_join(said)} (one event can hold it in more than one role, so these "
+        body.append(f"It appears as {_join(said)} (one {one} can hold it in more than one role, so these "
                     "counts overlap).")
     when = _entity_when(o)
     if when:
@@ -14903,8 +14920,8 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
         body.append(f"Cases with it as their entity: {_join([_code(n) for n in numbers[:5]])}.")
     shown = _num(o.get("returned")) or 0
     if shown and shown < total:
-        body.append(f"The table lists the newest {_count(shown)} events; the counts above cover every matching "
-                    "event, and Open in Logs shows the same population.")
+        body.append(f"The table lists the newest {_count(shown)} {many}; the counts above cover every matching "
+                    f"{one}, and Open in Logs shows the same population.")
     # One query block per source that held the value (the sources that answered with
     # nothing are said in words), in the order the sources answered.
     answered = [src for src in o.get("sources") or [] if isinstance(src, Mapping) and src.get("status") == "ok"]
@@ -14915,7 +14932,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
                     "below is the one that matched." if len(holding) == 1 else
                     f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, and their "
                     "queries are below.")
-    table = _block(result, "table", view="table", title="Matching events")
+    table = _block(result, "table", view="table", title=f"Matching {many}")
     roles_block = _block(result, "categories", nth=1, view="hbar") if roles else None
     start = 2 if roles else 1
     counterparts = [_block(result, "categories", nth=n, view="hbar") for n in range(start, start + 3)]

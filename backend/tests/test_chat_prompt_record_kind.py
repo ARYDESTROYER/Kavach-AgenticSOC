@@ -34,3 +34,67 @@ def test_the_kind_sentence_the_observations_carry() -> None:
     assert kinds_sentence({"alert": 3, "event": 41}) == "3 alerts and 41 events"
     assert kinds_sentence({"alert": 1, "event": 1, "undeclared": 2}) == (
         "1 alert, 1 event and 2 records whose feed declares no role")
+
+
+# --------------------------------------------------------------------------- #
+# A6, the Demo planner half (part 1 step B): the right record_kind and words
+# --------------------------------------------------------------------------- #
+def _plan(question: str, *rounds):
+    from app.engine.demo_chat import plan_turn
+
+    from tests.test_demo_chat_planner import prompt
+
+    return plan_turn(prompt(question, *rounds))
+
+
+def _log_calls(question: str) -> list[dict]:
+    from tests.test_demo_chat_planner import tools_of
+
+    return [inp for name, inp in tools_of(_plan(question)) if name in ("search_logs", "log_stats",
+                                                                        "investigate_entity")]
+
+
+def test_the_demo_planner_asks_for_alerts_when_the_question_does() -> None:
+    (logs,) = _log_calls("How many alerts did 10.0.0.5 trigger yesterday?")
+    assert logs["record_kind"] == "alert" and logs["entity"] == "10.0.0.5"
+
+
+def test_the_demo_planner_asks_for_event_logs_when_the_question_does() -> None:
+    assert _log_calls("Show me the event logs for host web-01") == [{"host": "web-01", "record_kind": "event"}]
+
+
+def test_the_demo_planner_leaves_the_kind_open_for_an_investigation() -> None:
+    calls = _log_calls("Investigate 10.0.0.5")
+    assert calls and all("record_kind" not in c for c in calls)
+
+
+def _answer(question: str, inp: dict, obs: dict) -> str:
+    from tests.test_demo_chat_planner import art, call, final_of
+
+    arts = [art("a1", "table", {"columns": [], "rows": []}, "Matching records")]
+    _header, body = final_of(_plan(question, [call("search_logs", obs, inp=inp, artifacts=arts, summary="3")]))
+    return body
+
+
+def _obs(**extra) -> dict:
+    return {"window": "last 24h", "filters": {"host": "web-01"}, "total": 3, "exact": True,
+            "sources": [{"name": "Demo", "status": "ok"}], **extra}
+
+
+def test_the_demo_answer_counts_in_the_kind_asked_for() -> None:
+    body = _answer("Show me the event logs for host web-01", {"host": "web-01", "record_kind": "event"},
+                   _obs(record_kind="event", record_kinds={"event": 3}, record_kinds_sentence="3 events"))
+    assert body.startswith("**3 event log entries** match host `web-01`")
+    alerts = _answer("Show me the alert logs for host web-01", {"host": "web-01", "record_kind": "alert"},
+                     _obs(record_kind="alert", record_kinds={"alert": 3}, record_kinds_sentence="3 alerts"))
+    assert alerts.startswith("**3 alerts** match host `web-01`")
+
+
+def test_the_demo_answer_names_the_kinds_of_a_mixed_answer_and_never_calls_undeclared_records_alerts() -> None:
+    mixed = _answer("Show me the logs for host web-01", {"host": "web-01"},
+                    _obs(record_kinds={"alert": 1, "event": 2}, record_kinds_sentence="1 alert and 2 events"))
+    assert "By kind: 1 alert and 2 events." in mixed
+    undeclared = _answer("Show me the logs for host web-01", {"host": "web-01"},
+                         _obs(record_kinds={"undeclared": 3}, record_kinds_sentence="3 undeclared records"))
+    assert "Their feed declares no role, so they are not called alerts or events." in undeclared
+    assert "**3 records**" in undeclared and "log event" not in undeclared
