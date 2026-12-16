@@ -56,16 +56,23 @@ address is "no cache server" (`Cache.status()["configured"]` is false), so Healt
 TLSOC_REDIS_URL to use a cache server)" or "the cache server you configured", never the address,
 which may carry a password. The backend default and the Compose files are unchanged, so a real
 deployment behaves as before. `DEMO.md` says how to use a cache server with the demo.
+An empty value the operator set (`REDIS_URL=` in the environment, or `REDIS_URL=`,
+`REDIS_URL=""` or a bare comment in `backend/.env`) names no cache server, so the banner says
+the cache is in memory (a follow-up commit; the first version named a configured cache server
+for it).
 
 **Test.** `backend/tests/test_round20_rel_demo_cache.py` runs the real script in a mirror
 checkout whose `python` and `npm` are stubs (the stub backend records what uvicorn would receive,
 then exits, which ends the script's supervision): nothing set gives an empty address and the
 memory banner; `TLSOC_REDIS_URL` reaches the backend and is never printed; an operator
 `REDIS_URL` (set or explicitly empty) is left as it is; a `REDIS_URL` line in `backend/.env`
-(either case, with or without `export`) leaves the environment unset. A seventh test pins the
-backend's reading: an empty address is no cache server, and the default is still the Compose
-address. Five of the seven fail without the fix. `bash -n` passes; ShellCheck is not installed
-here and CI runs only `bash -n` on scripts.
+(either case, with or without `export`) leaves the environment unset; a lowercase `redis_url`
+in the environment is left to the backend; an empty value in the environment or in
+`backend/.env` gives an empty address and the memory banner. One test pins the backend's
+reading: an empty address is no cache server, and the default is still the Compose address.
+Twelve tests: five fail without the fix, and the five empty-value tests fail against the fix's
+first version. `bash -n` passes; ShellCheck is not installed here and CI runs only `bash -n`
+on scripts.
 
 **Checked.** On the seeded Demo started by the fixed script: `GET /api/health/runtime` carries
 `cache_memory_only` ("No cache server is configured", a note) and no `cache_unreachable`, the
@@ -102,6 +109,9 @@ no font host. Heading tracking moves from -0.03em (set for the wide Unbounded) t
 the page footer title's to -0.01em. 166 KB of fonts in all (Inter 48 KB); a page fetches only the
 faces it draws, five files on the pages checked.
 
+The README's third-party notices now say the Help Center ships copies of the same font files
+in `docs/stylesheets/fonts/`, beside their licence texts (a follow-up commit).
+
 **Test.** `scripts/test_docs_theme.py` pins the two faces, the nine files and their licences,
 the tokens, and the absence of any font host or remote `url()` in the stylesheet, the override
 and the built page, and that the build carries the files. Three of its five tests fail without
@@ -126,6 +136,11 @@ no Help Center page does not change.
   (the home page, the release channels page and the ingestion architecture page), so an offline or air-gapped install shows the diagram's source,
   and an online one asks a third-party script host. It is not a font, so it is outside this fix;
   the font check lists it without failing.
+- **The Console build warns about an ambiguous class.** `npm run build` prints Tailwind's
+  "The class `motion-safe:delay-[350ms]` is ambiguous" for
+  `webui/src/soc/chat/workspace/ChatWorkspace.tsx` (CHATUI): the arbitrary delay matches both
+  the transition and the animation delay utilities. The build still passes; CHATUI or the
+  integration can name the one it means.
 - **The screenshot pipeline's fresh scene** starts its backend without `run-demo.sh`, so it still
   gets the Compose-only cache address. No fresh figure shows the Health page or the cache today;
   a future one would want `REDIS_URL` set empty in that scene's environment.
