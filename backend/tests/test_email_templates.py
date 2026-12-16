@@ -208,9 +208,10 @@ def test_each_default_template_renders(trigger):
     assert body["headers"].get("X-TLSOC-Verdict") == "TRUE_POSITIVE"
 
 
-def test_builtin_template_ids_are_the_five():
+def test_builtin_template_ids_are_the_six():
+    # Round 20 (HUNT-D16): the sixth is the daily event review's notice.
     ids = set(templates.builtin_template_ids())
-    assert ids == {"case.new", "case.escalation", "case.resolved", "digest.daily", "test"}
+    assert ids == {"case.new", "case.escalation", "case.resolved", "digest.daily", "test", "daily_review"}
 
 
 def test_default_html_uses_raw_only_for_trusted_shell():

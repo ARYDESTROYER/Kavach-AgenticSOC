@@ -35,16 +35,16 @@ bootstrap from it.
 
 ## GitHub merge gate
 
-Every pull request receives twenty-one visible statuses from
-`.github/workflows/ci.yml`: twenty independently diagnosable quality lanes plus the
+Every pull request receives twenty-two visible statuses from
+`.github/workflows/ci.yml`: twenty-one independently diagnosable quality lanes plus the
 aggregate **CI passed** result. In addition to repository, backend, Console, API,
-design, documentation, and package checks, the gate runs the verdict stability gate in
-its own lane, boots the supported PostgreSQL+pgvector/Redis state path and runs every
+design, documentation, and package checks, the gate runs the verdict stability gate and
+the hunt evaluation gate in their own lanes, boots the supported PostgreSQL+pgvector/Redis state path and runs every
 PostgreSQL-only test module against it, boots the previous release on this release's
 PostgreSQL data (the N to N-1 rollback lane), validates workflows and shell separately
 from deploy/updater contracts, rejects fatal Python correctness faults, and builds all
 three shipping images. The aggregate runs even when a dependency fails or is
-cancelled and succeeds only when all twenty
+cancelled and succeeds only when all twenty-one
 report success.
 
 Branch protection needs only the stable aggregate name **CI passed**. Requiring that

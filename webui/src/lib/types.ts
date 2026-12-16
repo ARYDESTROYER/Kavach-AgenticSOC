@@ -14,6 +14,7 @@
  * contract. Their names never repeat a name declared here (a test pins it).
  */
 import type { AuditExportJobParams } from './types-audit';
+import type { HuntOutcome, HuntingConfig } from './types-hunts';
 import type { MatchExplanation, RunbookGuidanceStatus } from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
@@ -1450,6 +1451,11 @@ export type BackgroundJobKind =
   | 'storage_lifecycle_apply'
   /** A replay experiment (submitted from the replay harness; never from a Console page). */
   | 'replay_experiment'
+  /**
+   * Round 20 (HUNT-D24): one run of the daily event review. Listed and shown only: it is
+   * started from the Hunts page, never submitted here (`POST /api/jobs` answers 422).
+   */
+  | 'hunt_run'
   /** Round 14 (SPEC §4.5.6): params `AuditExportJobParams` (`types-audit.ts`). */
   | 'audit_export';
 
@@ -2146,6 +2152,8 @@ export interface NotificationTriggers {
   on_true_positive?: boolean;
   on_needs_human?: boolean;
   on_closed?: boolean;
+  /** Round 20 (HUNT-D16): the daily event review's line to the channels (default off). */
+  on_daily_review?: boolean;
   /** 0..100 risk floor. */
   min_severity?: number;
   min_risk?: number;
@@ -3369,6 +3377,12 @@ export interface ChatResponse {
    * real usage (zero when no model call ran).
    */
   command?: ChatCommand | null;
+  /**
+   * Round 20 (HUNT-07): a hypothesis hunt's outcome as the answer states it, compared with
+   * the outcomes code computed for its `run_hunt` calls. The state is the assistant's
+   * reading; the answer's blocks already show it as a callout marked as the assistant's.
+   */
+  hunt?: HuntOutcome | null;
 }
 
 /** Round 12 (SPEC §3.1). Options are model-authored: render as untrusted text (#9). */
@@ -6549,6 +6563,8 @@ export interface Preferences {
   team_activity?: TeamActivityConfig;
   /** Round 15 (SPEC D6.2): the random auto-close review sample. */
   auto_close_review?: AutoCloseReviewConfig;
+  /** Round 20 (HUNT): the daily event review's plan, saved only through the Hunts page. */
+  hunting?: HuntingConfig;
 }
 
 /** `Preferences.team_activity` (Round 15 SPEC D3.4). Repaired on load, never rejected. */

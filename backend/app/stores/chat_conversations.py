@@ -769,7 +769,7 @@ def compact_presentation(
         data["console_links"] = (data.get("console_links") or [])[:6]
     if stored_presentation_size(data) > max_bytes:
         # Pathological (e.g. a maximal markdown block): keep only the small facts.
-        keep = ("usage", "notice", "answer_kind", "stream_mode", "follow_ups", "memory_proposal")
+        keep = ("usage", "notice", "answer_kind", "stream_mode", "follow_ups", "memory_proposal", "hunt")
         data = {k: data[k] for k in keep if k in data}
     return {k: v for k, v in data.items() if not _empty(v)}, reduced
 

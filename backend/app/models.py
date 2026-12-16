@@ -39,6 +39,7 @@ from .agents.blocks import (
     strip_lone_surrogates,
 )
 from .config import Preferences
+from .models_hunts import HuntOutcome
 
 if TYPE_CHECKING:  # avoid an import cycle (ocsf imports config/constants, not models)
     from .ocsf import OCSFEvent
@@ -2425,6 +2426,9 @@ AuditTargetType = Literal[
     "case", "user", "role", "source", "setting", "job", "rule", "runbook", "dashboard", "export",
     # Round 19 (EVT SPEC 4.9): the Logs explorer, the target of a ``logs.searched`` row.
     "logs",
+    # Round 20 (HUNT SPEC 4.2, 4.7): the daily event review; the target id is a run id, a
+    # lead id, a suppression id or ``schedule``.
+    "hunt",
 ]
 AUDIT_TARGET_TYPES: tuple[str, ...] = get_args(AuditTargetType)
 #: ``AuditDoc.action``: ``<resource>.<verb>`` (``auth.login``, ``runbook.publish_failed``).
@@ -4491,6 +4495,10 @@ class ChatResponse(BaseModel):
     # or None for an answer. A command reply makes no lookups, names no source, and
     # carries real usage (zero when no model call ran), never "not recorded".
     command: ChatCommand | None = None
+    # Round 20 (HUNT-07, HUNT SPEC 4.10.3; additive): a hypothesis hunt's outcome as the
+    # answer states it, compared with the outcomes code computed for its ``run_hunt``
+    # calls. ``None`` for every other answer and on legacy rows.
+    hunt: HuntOutcome | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -4545,6 +4553,11 @@ class ChatResponse(BaseModel):
     @classmethod
     def _command(cls, value: Any) -> Any:
         return _lenient_enum(value, CHAT_COMMANDS, None)
+
+    @field_validator("hunt", mode="before")
+    @classmethod
+    def _hunt(cls, value: Any) -> Any:
+        return _lenient_model(HuntOutcome, value)
 
     @field_validator("notice", mode="before")
     @classmethod

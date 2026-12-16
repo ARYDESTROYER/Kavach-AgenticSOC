@@ -1,0 +1,165 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/reports/hunt-5f6fae835d6f/rows?candidates=1&limit=5"
+  },
+  "status": 200,
+  "seconds": 0.02,
+  "body": {
+    "rows": [
+      {
+        "ref": {
+          "source_id": "demo-elastic",
+          "index": "logs-demo-ecs-2026.12.15",
+          "id": "demo-es-0039",
+          "at": "2026-12-15T21:18:46.539000Z"
+        },
+        "status": "ok",
+        "row": {
+          "id": "demo-es-0039",
+          "index": "logs-demo-ecs-2026.12.15",
+          "ts": "2026-12-15T21:18:46.539000+00:00",
+          "ts_ms": 1797369526539,
+          "source_id": "demo-elastic",
+          "source_name": "Elasticsearch (ECS logs)",
+          "role": "events",
+          "record_kind": "event",
+          "feed_id": "ecs-logs",
+          "level": "medium",
+          "severity": 40.0,
+          "rule": "vpn",
+          "source_ip": "203.0.113.190",
+          "dest_ip": "10.20.1.25",
+          "rule_kind": "module",
+          "dest_port": 443,
+          "user": "rmenon",
+          "host": "vpn01",
+          "action": "logged-in",
+          "outcome": "success",
+          "message": "VPN sign-in for rmenon from 203.0.113.190 (IN)"
+        }
+      },
+      {
+        "ref": {
+          "source_id": "demo-elastic",
+          "index": "logs-demo-ecs-2026.12.15",
+          "id": "demo-es-0079",
+          "at": "2026-12-15T03:22:40.121000Z"
+        },
+        "status": "ok",
+        "row": {
+          "id": "demo-es-0079",
+          "index": "logs-demo-ecs-2026.12.15",
+          "ts": "2026-12-15T03:22:40.121000+00:00",
+          "ts_ms": 1797304960121,
+          "source_id": "demo-elastic",
+          "source_name": "Elasticsearch (ECS logs)",
+          "role": "events",
+          "record_kind": "event",
+          "feed_id": "ecs-logs",
+          "level": "low",
+          "severity": 15.0,
+          "rule": "system",
+          "source_ip": "10.80.0.10",
+          "rule_kind": "module",
+          "user": "njoshi",
+          "host": "web-portal",
+          "action": "logged-in",
+          "outcome": "success",
+          "message": "njoshi signed in on web-portal"
+        }
+      },
+      {
+        "ref": {
+          "source_id": "demo-elastic",
+          "index": "logs-demo-ecs-2026.12.15",
+          "id": "demo-es-0123",
+          "at": "2026-12-15T21:53:21.765000Z"
+        },
+        "status": "ok",
+        "row": {
+          "id": "demo-es-0123",
+          "index": "logs-demo-ecs-2026.12.15",
+          "ts": "2026-12-15T21:53:21.765000+00:00",
+          "ts_ms": 1797371601765,
+          "source_id": "demo-elastic",
+          "source_name": "Elasticsearch (ECS logs)",
+          "role": "events",
+          "record_kind": "event",
+          "feed_id": "ecs-logs",
+          "level": "low",
+          "severity": 15.0,
+          "rule": "system",
+          "source_ip": "10.20.7.36",
+          "rule_kind": "module",
+          "user": "rmenon",
+          "host": "LP-WS-007",
+          "action": "logged-in",
+          "outcome": "success",
+          "message": "rmenon signed in on LP-WS-007"
+        }
+      },
+      {
+        "ref": {
+          "source_id": "demo-elastic",
+          "index": "logs-demo-ecs-2026.12.15",
+          "id": "demo-es-0171",
+          "at": "2026-12-15T11:40:54.926000Z"
+        },
+        "status": "ok",
+        "row": {
+          "id": "demo-es-0171",
+          "index": "logs-demo-ecs-2026.12.15",
+          "ts": "2026-12-15T11:40:54.926000+00:00",
+          "ts_ms": 1797334854926,
+          "source_id": "demo-elastic",
+          "source_name": "Elasticsearch (ECS logs)",
+          "role": "events",
+          "record_kind": "event",
+          "feed_id": "ecs-logs",
+          "level": "low",
+          "severity": 15.0,
+          "rule": "system",
+          "source_ip": "10.80.0.12",
+          "rule_kind": "module",
+          "user": "sgupta",
+          "host": "web-api",
+          "action": "logged-in",
+          "outcome": "success",
+          "message": "sgupta signed in on web-api"
+        }
+      },
+      {
+        "ref": {
+          "source_id": "demo-elastic",
+          "index": "logs-demo-ecs-2026.12.15",
+          "id": "demo-es-0183",
+          "at": "2026-12-15T06:54:39.124000Z"
+        },
+        "status": "ok",
+        "row": {
+          "id": "demo-es-0183",
+          "index": "logs-demo-ecs-2026.12.15",
+          "ts": "2026-12-15T06:54:39.124000+00:00",
+          "ts_ms": 1797317679124,
+          "source_id": "demo-elastic",
+          "source_name": "Elasticsearch (ECS logs)",
+          "role": "events",
+          "record_kind": "event",
+          "feed_id": "ecs-logs",
+          "level": "low",
+          "severity": 15.0,
+          "rule": "system",
+          "source_ip": "10.20.1.26",
+          "rule_kind": "module",
+          "user": "sgupta",
+          "host": "jumpbox01",
+          "action": "logged-in",
+          "outcome": "success",
+          "message": "sgupta signed in on jumpbox01"
+        }
+      }
+    ],
+    "total": 25
+  }
+}

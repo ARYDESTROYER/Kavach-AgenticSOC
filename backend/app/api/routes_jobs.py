@@ -696,6 +696,13 @@ async def submit_job(
     state: AppState = Depends(get_state),
     _=Depends(require_permission("inapp", "read")),
 ) -> JobPublic:
+    if body.kind == JobKind.HUNT_RUN:
+        # Round 20 (HUNT-D24): only the schedule loop and POST /api/hunts/runs create it.
+        raise HTTPException(
+            422,
+            detail={"code": "hunt_run_not_submittable",
+                    "message": "Start the daily event review from the Hunts page."},
+        )
     if state.demo_active:
         if body.kind == JobKind.AUDIT_EXPORT:
             # Durable jobs never run in Demo Mode (the runner fails closed), and a

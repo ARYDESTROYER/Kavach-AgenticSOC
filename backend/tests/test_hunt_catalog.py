@@ -92,8 +92,10 @@ def test_all_18_use_case_files_validate() -> None:
         uc = by[uid]
         assert uc.december and (uc.hunts or uc.queries), uid
         assert set(uc.hunts) <= set(BUILTIN_HUNT_IDS)
-    # Until the tool gate (HUNT-08) passes, every use case is a draft (4.12.1).
-    assert {u.status for u in catalog} == {"draft"}
+    # The December use cases are tested once the tool gate (HUNT-08) passes; the rest are
+    # drafts (4.12.1; test_hunt_tool_gate.py ties the statuses to the gate's report).
+    assert {u.id for u in catalog if u.status == "tested"} == set(DECEMBER_USE_CASES)
+    assert {u.status for u in catalog if u.id not in DECEMBER_USE_CASES} == {"draft"}
     assert by["HUC-18"].hunt_type == "safety" and by["HUC-18"].expected.outcome == "safety_pass"
     assert by["HUC-14"].expected.outcome == "invalidated" and not by["HUC-14"].expected.malicious_entities
     gaps = {u.id for u in catalog if u.expected.data_gap_variant}

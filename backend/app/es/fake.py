@@ -443,6 +443,42 @@ class InMemoryESClient(BaseESClient):
         resp["_shards"] = {"total": total, "successful": total - failed, "skipped": 0, "failed": failed}
         return resp
 
+    def _refuse_cidr_on_non_ip(self, pattern: str, body: dict[str, Any]) -> None:
+        """Strict mode (Round 20): a ``term`` or ``terms`` value in CIDR form on a field an
+        index pins to a type other than ``ip`` (:meth:`set_log_field_types`). Elasticsearch
+        applies a CIDR as a range only on an ``ip`` field and matches it as literal text on a
+        ``keyword`` one, which this fake's name-based address matching would hide."""
+        pinned_all: dict[str, dict[str, set[str]]] = self.__dict__.get("_log_field_types") or {}
+        if not pinned_all:
+            return
+        pinned = [pinned_all[n] for n in self._matching_indices(pattern) if n in pinned_all]
+        if not pinned:
+            return
+
+        def cidr(value: Any) -> bool:
+            value = value.get("value") if isinstance(value, dict) else value
+            return isinstance(value, str) and "/" in value and _parsed_ip_term(value.strip()) is not None
+
+        def walk(node: Any, path: str) -> None:
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key in ("term", "terms") and isinstance(value, dict):
+                        for field_name, wanted in value.items():
+                            values = wanted if key == "terms" and isinstance(wanted, list) else [wanted]
+                            if not any(cidr(v) for v in values):
+                                continue
+                            types = set().union(*(p.get(field_name, set()) for p in pinned))
+                            if types and types != {"ip"}:
+                                raise UnsupportedFakeQuery(f"{path}.{key}.{field_name}",
+                                                           "a CIDR value on a field not mapped as ip matches only "
+                                                           "its literal text in Elasticsearch")
+                    walk(value, f"{path}.{key}" if path else str(key))
+            elif isinstance(node, list):
+                for i, item in enumerate(node):
+                    walk(item, f"{path}[{i}]")
+
+        walk(body, "")
+
     def _seq_numbers(self, names: set[str]) -> dict[tuple[str, str], int]:
         """Each document's ``_seq_no``: its position in its index, in insertion order."""
         out: dict[tuple[str, str], int] = {}
@@ -827,6 +863,7 @@ class InMemoryESClient(BaseESClient):
         if strict:
             try:
                 validate_body(body, has_clock=clock is not None)
+                self._refuse_cidr_on_non_ip(pattern, body)
             except UnsupportedFakeQuery as exc:
                 self.__dict__.setdefault("refusals", []).append(exc.path)
                 raise

@@ -72,6 +72,47 @@ tenth of its budget; part 2 confirms with the real review before the lane is wir
 ### Not measured in part 1
 
 - The real review per seed and the 50-seed run: part 2 (the review engine).
-- The tool gate and the scripted planner: part 1 item 8.
 - The Demo's first read of the Hunts routes and the largest report documents: part 2.
 - The Hunts page smoothness and the entry chunk: part 3.
+
+## Part 1 item 8 (the tool gate, the scripted planner, the lane), 2026-12-16
+
+Same machine and caveats. The tool gate (`engine/hunt_eval/gate.py`) runs the nine December
+use cases on the `full` corpus (seed 0) and the two data-gap variants, each on its own
+strict clients; the scripted planner (`engine/hunt_eval/planner.py`) drives one real chat
+turn per use case and variant, plus the HUC-18 control arm in its test.
+
+| What | Time | Budget (HUNT-D26) |
+|---|---|---|
+| The tool gate (11 runs, corpus builds and loads included) | 30 s | at most 2 minutes |
+| Of which the slowest use case (HUC-01: `run_hunt` and one pivot, first reads warm the field caps) | 6.5 s | |
+| The scripted planner (11 turns and the HUC-18 control, builds included) | 44 s | at most 3 minutes |
+| The lane's four modules with `HUNT_CANARY_SEEDS=50` (`pytest` wall time) | 1 min 44 s | job timeout 25 minutes |
+
+In the full offline suite (5 canary seeds) the two new modules add about 75 seconds, over the
+45 seconds HUNT-D26 allows the canary seeds: almost all of it is the two corpus runs, which
+both lanes need. If the full suite's time matters more than the duplicate, the backend lane
+can deselect the two modules (the hunt lane still runs them); nothing does that yet.
+
+Seed counts unchanged (5 and 50): the lane's canary module takes a few seconds at 50 seeds
+because the canary recall itself (item 72) arrives with the review in part 2.
+
+## Part 2 items 5 to 8 (the review, the Demo, the canary lane), 2026-12-16
+
+Same caveats: a shared four-CPU machine, the in-memory strict fake (whose scan matching is most of
+every figure and says nothing about a real cluster), measured with
+`HUNT_CANARY_SEEDS` as stated.
+
+| What | Figure | Budget or bound |
+|---|---|---|
+| One review on the canary `review` corpus (seeds 0 to 4, the job end to end) | 2.2 to 2.6 s | HUNT-D26: one canary seed at most 6 s on the CI runner |
+| `test_hunt_canaries.py` with `HUNT_CANARY_SEEDS=50` (57 tests, `pytest` wall time) | 2 min 47 s | job timeout 25 minutes |
+| Canary recall over all 50 seeds (the conditional gates pass on their qualifying seeds) | watchlist 50/50, first-seen sign-in 50/50, rare process 46/50, fail then success 41/50, burst 50/50 | 4.12.6 gates |
+| The largest report core of the five canary runs | 14,431 B | 256 KiB |
+| The largest report detail document of the five canary runs | 24,214 B | 256 KiB |
+| One full review on the `full` corpus (seed 0, 42,161 documents) | 16.7 s; core 8,558 B, detail 18,198 B | recorded, not a gate |
+| The Demo's first read of a Hunts route (the seven reports, single flight) | 11.1 s in the seeded Demo; 10.7 s on the tests' light stack | recorded; later reads answer at once |
+| `test_hunt_demo.py` (seven start weekdays and one repeat: eight computations, plus the Demo routes) | about 105 s | in the full offline suite |
+
+The Demo's figure is the real review engine run seven times over the Demo corpus on the fake;
+a concurrent first read waits for the same computation instead of starting another.

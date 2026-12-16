@@ -48,6 +48,9 @@
       "team": [
         "*"
       ],
+      "hunts": [
+        "*"
+      ],
       "data_export": [
         "*"
       ],
@@ -126,6 +129,11 @@
       "team": [
         "view"
       ],
+      "hunts": [
+        "read",
+        "run",
+        "manage"
+      ],
       "data_export": [
         "export"
       ],
@@ -185,6 +193,10 @@
         "read"
       ],
       "runbooks": [
+        "read",
+        "run"
+      ],
+      "hunts": [
         "read",
         "run"
       ],
@@ -251,6 +263,10 @@
         "read"
       ],
       "runbooks": [
+        "read",
+        "run"
+      ],
+      "hunts": [
         "read",
         "run"
       ],
@@ -321,6 +337,10 @@
         "read",
         "run"
       ],
+      "hunts": [
+        "read",
+        "run"
+      ],
       "rag": [
         "read"
       ],
@@ -381,6 +401,9 @@
         "read"
       ],
       "runbooks": [
+        "read"
+      ],
+      "hunts": [
         "read"
       ],
       "rag": [

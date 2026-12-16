@@ -1,6 +1,6 @@
 name: CI
 
-# Twenty-one independently visible status checks: twenty repository-native quality
+# Twenty-two independently visible status checks: twenty-one repository-native quality
 # gates plus one fail-closed branch-protection target. Keep "CI passed" required on
 # main and Testing; the individual jobs make a failure immediately diagnosable.
 
@@ -88,6 +88,52 @@ jobs:
           python -m pip check
       - name: Run the deterministic two-arm verdict stability gate
         run: python -m pytest -q -rs tests/test_verdict_stability_gate.py
+
+  # Round 20 (HUNT-D26): the hunt tool gate and the scripted planner over the real chat
+  # engine on the evaluation corpus, the canary recall over 50 seeds, HUNT's scenario
+  # contract and LOGS' corpus lane module, which is named here. HUNT_REQUIRE_LOGS_LANE
+  # turns on with the LOGS part 2 merge: from then a missing module fails this lane.
+  hunt-evaluation:
+    name: Hunt evaluation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      HUNT_CANARY_SEEDS: "50"
+      HUNT_REQUIRE_LOGS_LANE: "0"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - name: Install test dependencies
+        run: |
+          python -m pip install --requirement requirements-dev.txt
+          python -m pip check
+      - name: Run the hunt evaluation gate
+        run: |
+          modules=(
+            tests/test_hunt_tool_gate.py
+            tests/test_hunt_planner_gate.py
+            tests/test_hunt_canaries.py
+            tests/test_hunt_scenarios_contract.py
+          )
+          logs_lane="tests/test_investigator_logs_corpus.py"
+          if [[ -f "${logs_lane}" ]]; then
+            modules+=("${logs_lane}")
+          elif [[ "${HUNT_REQUIRE_LOGS_LANE}" == "1" ]]; then
+            echo "::error::${logs_lane} is required (HUNT_REQUIRE_LOGS_LANE=1) but missing"
+            exit 1
+          else
+            echo "::notice::${logs_lane} is not on this tree yet (HUNT_REQUIRE_LOGS_LANE=0)"
+          fi
+          python -m pytest -q -rs "${modules[@]}"
 
   backend-package:
     name: Backend package integrity
@@ -1023,6 +1069,7 @@ jobs:
       - repository-contracts
       - backend-tests
       - verdict-stability
+      - hunt-evaluation
       - backend-package
       - backend-smoke
       - postgres-redis
@@ -1045,6 +1092,7 @@ jobs:
             "${{ needs.repository-contracts.result }}"
             "${{ needs.backend-tests.result }}"
             "${{ needs.verdict-stability.result }}"
+            "${{ needs.hunt-evaluation.result }}"
             "${{ needs.backend-package.result }}"
             "${{ needs.backend-smoke.result }}"
             "${{ needs.postgres-redis.result }}"

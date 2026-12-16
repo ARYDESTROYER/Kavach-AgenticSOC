@@ -51,6 +51,7 @@ import math
 import re
 import time
 from collections import Counter
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncIterator, ClassVar, Iterator, Literal
@@ -211,7 +212,7 @@ _INTERVAL_ALIASES = {
     "annual": "1y", "1mo": "1M",
 }
 _FILTER_KEYS = ("entity", "entity_kind", "entity_role", "ip", "user", "host", "rule", "severity_gte", "contains",
-                "record_kind")
+                "record_kind", "where")
 # Round 20 (LOGS-D11, chat-revamp SPEC amendment A75): every sample row names its
 # ``record_kind`` (alert, event, undeclared), so a sample row has ten keys.
 _SAMPLE_KEYS = ("ts", "source", "ip", "user", "host", "rule", "rule_name", "severity", "action", "record_kind")
@@ -267,9 +268,12 @@ class _LogFilters(ToolInput):
     # Round 20 (LOGS SPEC 4.8, R20-D4): read only alerts, only event logs, or only records whose
     # feed declares no role. ``any`` is no filter.
     record_kind: Literal["alert", "event", "undeclared"] | None = None
+    # Round 20 (HUNT-D27): conditions in the filter grammar over the model field list (``@role``,
+    # ``@source`` and ``@feed`` refused), compiled for one Elasticsearch source with bound values.
+    where: str | None = Field(default=None, max_length=2048)
 
     @field_validator("ip", "user", "host", "rule", "contains", "time_from", "time_to", "source_id",
-                     "entity", "entity_kind", "entity_role", mode="before")
+                     "entity", "entity_kind", "entity_role", "where", mode="before")
     @classmethod
     def _blank(cls, value: Any) -> Any:
         if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -917,6 +921,65 @@ def compiles_rule_identity(conn: Any) -> bool:
     return callable(getattr(conn, "carve_outs_native", None))
 
 
+#: Round 20 (HUNT-D27): the ``where`` condition of the running call, compiled for its one source
+#: (``(clause, kql)``; the clause ``None`` matches everything). Set by :func:`where_scope`.
+_WHERE: ContextVar[tuple[dict[str, Any] | None, str | None] | None] = ContextVar("chat_log_where", default=None)
+WHERE_ONE_SOURCE = ("Invalid input: where reads one Elasticsearch source; name it with source_id "
+                    "(hunt_analyze applies conditions across sources)")
+
+
+async def compile_where(ctx: ChatToolContext, args: _LogFilters, plan: "_Plan",
+                        window: Window) -> tuple[dict[str, Any] | None, str | None] | str | None:
+    """A call's ``where`` checked under ``FieldPolicy.MODEL`` against its one source's field
+    capabilities and compiled with bound values (``engine.hunt_grammar``): ``(clause, kql)``, an
+    engine sentence when it cannot be used, or ``None`` without a ``where``."""
+    if args.where is None:
+        return None
+    from ...connectors import filter_grammar as fg
+    from ...engine import hunt_grammar
+    from ...engine.log_rows import window_end_ms
+
+    conn = plan.connector
+    if plan.mode != "single" or conn is None or not compiles_rule_identity(conn) \
+            or not callable(getattr(conn, "field_capabilities", None)):
+        return WHERE_ONE_SOURCE
+    try:
+        caps = await conn.field_capabilities(ctx.prefs, None)
+    except Exception:  # noqa: BLE001 - unknown types: values compare exactly as text
+        caps = None
+    sid = str(plan.source_id or getattr(conn, "connector_id", "") or "")
+    now_ms = window_end_ms(StructuredQuery(time_from=window.time_from, time_to=window.time_to))
+    info = fg.SourceInfo(sid, plan.name, caps, "native", False, {})
+    checked = hunt_grammar.model_where(args.where, [info], now_ms)
+    if isinstance(checked, list):
+        return hunt_grammar.issues_sentence(checked, "where")
+    if checked is None:
+        return None
+    entities: dict[Any, Any] = {}
+    for m in checked.entity_matches():
+        try:
+            entities[m] = await conn.compile_entity(ctx.prefs, m)
+        except Exception:  # noqa: BLE001 - an entity that cannot be compiled matches nothing
+            continue
+    prefs = _effective(conn, ctx.prefs)
+    free = list(prefs.free_text_search_fields()) if hasattr(prefs, "free_text_search_fields") else []
+    compiled = checked.compile(fg.CompileContext(source_id=sid, source_name=plan.name, caps=caps, prefs=prefs,
+                                                 entities=entities, free_text_fields=free, now_ms=now_ms))
+    if compiled.matches_nothing:
+        return (compiled.clause or {"bool": {"must_not": [{"match_all": {}}]}}, compiled.kql)
+    return compiled.clause, compiled.kql
+
+
+@contextlib.contextmanager
+def where_scope(compiled: tuple[dict[str, Any] | None, str | None] | None) -> Iterator[None]:
+    """The call's compiled ``where`` for :func:`_structured_query` (HUNT-D27)."""
+    token = _WHERE.set(compiled)
+    try:
+        yield
+    finally:
+        _WHERE.reset(token)
+
+
 def _structured_query(
     args: _LogFilters, window: Window, *, size: int, ids: list[str] | None = None, conn: Any = None,
     rule: bool = True, match: EntityMatch | None = None, timeout_ms: int | None = None,
@@ -937,10 +1000,14 @@ def _structured_query(
     native = conn is not None and compiles_rule_identity(conn)
     rule_native = rule and args.rule is not None and native
     kind_native = index_any is not None and native
-    if rule_native or (match is not None and native) or kind_native:
+    where = _WHERE.get() if getattr(args, "where", None) and native else None
+    if rule_native or (match is not None and native) or kind_native or where is not None:
         from ...connectors.elastic import LogFilterQuery
 
         extra: dict[str, Any] = {"rule_any": args.rule if rule_native else None}
+        if where is not None and where[0] is not None:
+            # Round 20 (HUNT-D27): the call's compiled ``where`` (bound values, typed by caps).
+            extra["where_clause"], extra["where_kql"] = where[0], where[1]
         if match is not None:
             extra["entity_any"] = match
             if track_total_hits is not None:
@@ -1800,8 +1867,8 @@ class SearchLogsTool(ChatTool):
     data_source: ClassVar[str] = "Connected log sources"
     signature: ClassVar[str] = (
         "search_logs(entity?, entity_kind?, entity_role?=any|source|destination, ip?, user?, host?, rule?, "
-        "severity_gte?, contains?, record_kind?=alert|event|undeclared, ids?, window? or time_from?/time_to? "
-        "(default 24 hours; 7 days with entity), "
+        "severity_gte?, contains?, record_kind?=alert|event|undeclared, where? (filter grammar, one source), ids?, "
+        "window? or time_from?/time_to? (default 24 hours; 7 days with entity), "
         "source_id?, all_sources?, size?=50 (<=200)) -- matching log events: the count, top values and up to 5 "
         "sample rows (the analyst sees the full table)"
     )
@@ -1833,11 +1900,15 @@ class SearchLogsTool(ChatTool):
             answered = await plan_record_kinds(ctx, plan, args.record_kind, window)
             if answered is not None:
                 return answered
+            where = await compile_where(ctx, args, plan, window)
+            if isinstance(where, str):
+                return ToolOutcome.failure(where)
             reads = 1 if plan.mode == "single" else len(plan.targets)
             refused = claim_log_reads(reads)
             if refused is not None:
                 return refused
-            outcome = await self._read(ctx, args, window, plan, match)
+            with where_scope(where):
+                outcome = await self._read(ctx, args, window, plan, match)
             if (outcome.ok and may_widen(window, match) and not args.ids
                     and outcome.observation.get("total") == 0
                     and not outcome.observation.get("total_is_lower_bound")):
@@ -1863,7 +1934,11 @@ class SearchLogsTool(ChatTool):
         wide = resolve_window(ctx, window=ENTITY_WIDE_WINDOW)
         if isinstance(wide, str):
             return outcome
-        widened = await self._read(ctx, args, wide, plan, match)
+        where = await compile_where(ctx, args, plan, wide)
+        if isinstance(where, str):
+            return outcome
+        with where_scope(where):
+            widened = await self._read(ctx, args, wide, plan, match)
         if not widened.ok:
             # The wider read failed: the narrow answer stands, and both reads are audited.
             outcome.reads = list(outcome.reads) + mark_widened(list(widened.reads))
@@ -2565,7 +2640,7 @@ class LogStatsTool(ChatTool):
         "matched_as|record_kind), top_n?=10 (<=50), interval?=auto|5m|15m|1h|6h|1d|1w|1M|1q|1y, window? or "
         "time_from?/time_to? (default 24 hours; 7 days with entity), compare?, entity?, entity_kind?, "
         "entity_role?, ip?, user?, host?, rule?, severity_gte?, contains?, record_kind?=alert|event|undeclared, "
-        "source_id?, all_sources?, "
+        "where? (filter grammar, one source), source_id?, all_sources?, "
         "include_heatmap?) -- event counts, top values and events over time; exact where the source can "
         "count, else the newest 200 per source"
     )
@@ -2611,7 +2686,11 @@ class LogStatsTool(ChatTool):
             answered = await plan_record_kinds(ctx, plan, args.record_kind, window)
             if answered is not None:
                 return answered
-            outcome = await self._count(ctx, args, window, interval, periods, plan, group_by, match)
+            where = await compile_where(ctx, args, plan, window)
+            if isinstance(where, str):
+                return ToolOutcome.failure(where)
+            with where_scope(where):
+                outcome = await self._count(ctx, args, window, interval, periods, plan, group_by, match)
             if (outcome.ok and may_widen(window, match) and len(periods) <= 1
                     and outcome.observation.get("total") == 0
                     and not outcome.observation.get("total_is_lower_bound")):
@@ -2625,8 +2704,9 @@ class LogStatsTool(ChatTool):
                     wide, wide_interval = aligned_log_window(wide, args.interval)
                     wide_periods = resolve_periods(ctx, wide, None)
                     if not isinstance(wide_periods, str):
-                        widened = await self._count(ctx, args, wide, wide_interval, wide_periods, plan, group_by,
-                                                    match, claimed=True)
+                        with where_scope(where):
+                            widened = await self._count(ctx, args, wide, wide_interval, wide_periods, plan,
+                                                        group_by, match, claimed=True)
                         if widened.ok:
                             widened.observation["widened"] = widened_note(window, wide)
                             widened.summary += "; widened from the last 7 days"

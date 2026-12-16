@@ -613,9 +613,9 @@ python3 scripts/check_docs.py
 python3 scripts/check_version.py
 ```
 
-Every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): twenty
+Every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): twenty-one
 independent quality checks plus the fail-closed `CI passed` aggregate, covering backend
-tests, PostgreSQL and Redis acceptance, rollback, the Console suite, API drift, design
+tests, the hunt evaluation gate, PostgreSQL and Redis acceptance, rollback, the Console suite, API drift, design
 gates, the Help Center build, workflow contracts, the updater and all three release images.
 See [Continuous integration](CONTRIBUTING.md#continuous-integration-merge-gate) for every
 check and how to run it locally.

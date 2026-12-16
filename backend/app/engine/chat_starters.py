@@ -127,7 +127,7 @@ DEMO_BASELINE_AGE = timedelta(hours=8)
 #: Signal families in the §3.5 table order (the ``FAMILY_ORDER`` tie-break).
 FAMILY_ORDER: tuple[str, ...] = (
     "needs_human", "sla", "my_cases", "new_cases", "shift", "silent_source", "volume_change",
-    "campaign", "noisy_rule", "approvals", "budget", "continue", "platform", "hunt", "weekly",
+    "campaign", "noisy_rule", "approvals", "budget", "continue", "platform", "daily_review", "hunt", "weekly",
     "saved_prompt", "demo",
 )
 #: Evergreen families (always eligible when their tools are allowed) and onboarding.
@@ -143,7 +143,7 @@ ONBOARDING_ORDER: tuple[str, ...] = ("connect_source", "learn_app", "explain_met
 BASE: Mapping[str, int] = {
     "needs_human": 100, "sla": 95, "my_cases": 90, "new_cases": 85, "shift": 80,
     "silent_source": 75, "volume_change": 70, "campaign": 65, "noisy_rule": 60,
-    "approvals": 55, "budget": 50, "continue": 45, "platform": 40, "hunt": 35,
+    "approvals": 55, "budget": 50, "continue": 45, "platform": 40, "daily_review": 38, "hunt": 35,
     "weekly": 30, "saved_prompt": 25, "demo": 20,
 }
 
@@ -189,6 +189,8 @@ FAMILY_NEEDS: Mapping[str, FamilyNeeds] = {
     "continue": FamilyNeeds("personal"),
     "saved_prompt": FamilyNeeds("personal"),
     "hunt": FamilyNeeds("case", ("mitre_lookup", "log_stats", "search_cases"), (("sources", "read"),)),
+    # Round 20 (HUNT-D14): its own family, so ``hunts:read`` never hides the ATT&CK hunt card.
+    "daily_review": FamilyNeeds("platform", ("hunt_reports",), (("hunts", "read"),)),
     "approvals": FamilyNeeds("platform", ("automation_status",), kinds={"automation_status": "approvals"}),
     "platform": FamilyNeeds("platform", ("soc_metrics",), (("metrics", "view"),),
                             kinds={"soc_metrics": "auto_close_health"}),
@@ -2277,6 +2279,54 @@ async def _family_hunt(b: _Build) -> _Built:
     return _Built(StarterCandidate("hunt", starter, urgency=multiplier, urgency_level=level))
 
 
+#: A scheduled daily event review finished within this long is "this morning's" (HUNT SPEC 4.10.4).
+DAILY_REVIEW_MAX_AGE = timedelta(hours=36)
+#: The longest the card waits for the review's store (the Demo computes its reports on first read).
+DAILY_REVIEW_WAIT_S = 0.5
+
+
+async def _daily_review_summary(b: _Build) -> Mapping[str, Any] | None:
+    """The newest scheduled review that finished within 36 hours with at least one lead (the
+    Demo's seeded reports while Demo Mode is on), read from the ``index`` document only."""
+    provider = getattr(b.ctx, "hunts", None)
+    if provider is None:
+        return None
+    try:
+        try:
+            # Never starts the Demo's computation of its reports (``wait=False``).
+            pending = provider(wait=False)
+        except TypeError:
+            pending = provider()
+        store = await asyncio.wait_for(pending, DAILY_REVIEW_WAIT_S)
+        if store is None:
+            return None
+        index = await store.read("index")
+    except Exception:  # noqa: BLE001 - no reading, no card
+        return None
+    for row in index.get("rows") or []:
+        if not isinstance(row, Mapping) or row.get("kind") not in ("scheduled", "demo"):
+            continue
+        if row.get("state") not in ("succeeded", "partial"):
+            continue
+        finished = _ts(row.get("finished_at"))
+        if row.get("kind") == "scheduled" and (finished is None or b.now - finished > DAILY_REVIEW_MAX_AGE):
+            return None
+        return row if int(row.get("leads") or 0) >= 1 else None
+    return None
+
+
+async def _family_daily_review(b: _Build) -> _Built:
+    row = await _daily_review_summary(b)
+    if row is None:
+        return _Built()
+    reviewed = str(row.get("reviewed_date") or "")
+    starter = b.card("daily_review", {"n": int(row.get("leads") or 0), "k": int(row.get("new_leads") or 0)},
+                     reason_slots={"date": reviewed})
+    if starter is None:
+        return _Built()
+    return _Built(StarterCandidate("daily_review", starter))
+
+
 async def _family_approvals(b: _Build) -> _Built:
     from .views import proposal_public
 
@@ -2371,6 +2421,7 @@ FAMILIES: Mapping[str, Callable[[_Build], Awaitable[_Built]]] = {
     "budget": _family_budget,
     "continue": _family_continue,
     "platform": _family_platform,
+    "daily_review": _family_daily_review,
     "hunt": _family_hunt,
     "weekly": _family_weekly,
     "saved_prompt": _family_saved_prompt,

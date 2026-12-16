@@ -463,6 +463,9 @@ _REALTIME_TOPIC_GRANTS: dict[str, tuple[tuple[str, str], ...]] = {
     "cases": (("cases", "read"),),
     "runbooks": (("runbooks", "read"), ("cases", "read")),
     "investigations": (("cases", "read"),),
+    # Round 20 (HUNT SPEC 4.9.1): ``hunt.run``, ``hunt.schedule`` and ``hunt.lead`` frames
+    # (ids, enums and counts only, never a cost figure).
+    "hunts": (("hunts", "read"),),
 }
 
 
@@ -2427,6 +2430,22 @@ def _guard_rbac_settings_change(current: Preferences, validated: Preferences, *,
         raise _RbacEditAuthorityNeeded()
 
 
+def _guard_hunting_settings_change(current: Preferences, validated: Preferences) -> None:
+    """Round 20 (HUNT-D22): ``hunting`` is edited only on the Hunts page (``PUT
+    /api/hunts/schedule``). A request whose validated ``hunting`` differs from the stored
+    one answers ``409 hunting_moved``. The stored block is first repaired against the
+    validated source list, so a request that removes a source (which the load repair then
+    drops from ``hunting.sources``) is not a change to ``hunting``."""
+    known = {s.id for s in validated.sources}
+    stored = current.hunting.model_copy(update={"sources": [sid for sid in current.hunting.sources if sid in known]})
+    if validated.hunting.model_dump(mode="json") != stored.model_dump(mode="json"):
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "hunting_moved",
+                    "message": "Change the daily event review on the Hunts page, Schedule tab."},
+        )
+
+
 class _SsoEditAuthorityNeeded(Exception):
     """Raised by the settings transform when the body changes the single sign-on block
     and the caller's Super admin authority has not been checked yet (Round 16, B15)."""
@@ -2657,6 +2676,8 @@ async def put_settings(
         # Round 15 (SPEC D1.3): the role-based access switch moved to PUT /api/rbac, and
         # the role matrix needs the role-management grant and a fresh sign-in.
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
+        # Round 20 (HUNT-D22): the daily event review's plan has its own editor.
+        _guard_hunting_settings_change(current, validated)
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.

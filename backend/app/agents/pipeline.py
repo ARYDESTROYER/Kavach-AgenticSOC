@@ -382,6 +382,18 @@ class _CaseWriteHold:
                 self._lock.release()
 
 
+class _Promotion:
+    """A person's promotion of a hunt lead (Round 20 HUNT-D17): the case's assignee, the
+    audit actor and the history entries written in the same held section."""
+
+    __slots__ = ("assignee", "actor", "entries")
+
+    def __init__(self, *, assignee: str, actor: str, entries: list[dict[str, Any]]) -> None:
+        self.assignee = assignee
+        self.actor = actor
+        self.entries = entries
+
+
 def audit_actor_type(actor: str) -> str:
     """``system`` for a deterministic actor of the audit actor table, else ``agent``."""
     try:
@@ -2329,17 +2341,19 @@ class InvestigationPipeline:
     async def _register_candidate_held(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences, *,
         existing: Case | None, case_id: str, hold: "_CaseWriteHold", awaiting_reason: str,
-        routing: dict[str, Any] | None = None,
+        routing: dict[str, Any] | None = None, promotion: "_Promotion | None" = None,
     ) -> Case:
         # A declared-benign cluster is CLOSED here too, not parked as a candidate: the
         # operator answered this at the rule level, so leaving it open would put work
-        # back on the queue the declaration exists to clear.
-        policy_case = await self._close_by_analyst_policy(
-            cluster, source_surface, prefs, case_id=case_id, existing=existing,
-            write_hold=hold,
-        )
-        if policy_case is not None:
-            return policy_case
+        # back on the queue the declaration exists to clear. A person's promotion of a
+        # hunt lead is the exception (Round 20 HUNT-D17): a person asked for a case.
+        if promotion is None:
+            policy_case = await self._close_by_analyst_policy(
+                cluster, source_surface, prefs, case_id=case_id, existing=existing,
+                write_hold=hold,
+            )
+            if policy_case is not None:
+                return policy_case
         await hold.hold()
         existing = await self._latest_stored_case(case_id, existing)
         # A decided case, or one a person moved, is never rebuilt as a candidate
@@ -2349,7 +2363,12 @@ class InvestigationPipeline:
         if existing is not None and is_attach_only(existing):
             hold.release()  # the attach takes the case lock itself
             await attach_cluster(self._cases, existing, cluster, pipeline=self, prefs=prefs)
+            if promotion is not None:
+                existing = await self._note_promotion(existing, promotion)
             return existing
+        if promotion is not None and existing is not None:
+            # The open candidate keeps its own stage label (the attach path owns it).
+            awaiting_reason = existing.awaiting_reason or ""
         breakdown = compute_risk(cluster, prefs, 0.0)
         # Round 16 (B13): what the score was computed from, recorded beside it.
         breakdown.inputs = explain_risk(
@@ -2410,6 +2429,13 @@ class InvestigationPipeline:
         # the timeline names the real previous status if the candidate moved it.
         _carry_case_work(existing, case)
         _record_rebuild_transition(existing, case, reason=case.summary)
+        if promotion is not None:
+            # Round 20 (HUNT-D17): a person's case, in the same held section, so no poll
+            # can attach and forward between the writes. The ``assigned`` entry is the mark
+            # Round 19's clocks read when a case leaves Event activity.
+            case.decision_by = DecisionBy.ANALYST
+            case.assignee = promotion.assignee
+            case.history.extend(dict(e) for e in promotion.entries)
         # Round 19 (EVR, 4.3): the case enters Event activity (one mark, read by the SLA rules).
         if is_event_activity(case) and not in_event_activity_history(case.history):
             case.history.append(event_activity_entry(case.updated_at, "entered"))
@@ -2419,12 +2445,81 @@ class InvestigationPipeline:
             self.event_attach_buffer.mark_saved(case_id)
         hold.release()
         await self._audit.record(
-            action_type=ActionType.POLL, surface=source_surface.value, actor="poller",
+            action_type=ActionType.POLL, surface=source_surface.value,
+            actor="poller" if promotion is None else promotion.actor,
+            actor_type=None if promotion is None else "human",
             case_id=case_id,
-            result_summary=f"registered candidate risk={case.risk_score} rules={cluster.rule_values}",
+            result_summary=(f"registered candidate risk={case.risk_score} rules={cluster.rule_values}"
+                            if promotion is None else
+                            f"made a case from a hunt lead risk={case.risk_score}"),
             tool_input=({"routing": routing} if routing is not None else None),
         )
         return case
+
+    async def register_held_candidate(
+        self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences, *,
+        assignee: str, actor: str, history_entries: Iterable[dict[str, Any]],
+    ) -> tuple[Case, bool, bool]:
+        """Round 20 (HUNT-D17, HUNT SPEC 5.4): a person makes a case from a hunt lead.
+
+        The candidate registration of :meth:`register_candidate`, under the same signature
+        lock and case write hold, WITHOUT the analyst-policy close (a person asked for a
+        case, so a declared-benign policy never closes it at once). In the same held
+        section the case gets ``decision_by = ANALYST``, the assignee and the
+        ``history_entries`` (the ``assigned`` and ``hunt_promoted`` entries). An open case
+        with the signature gets the events attached and the entries added; when it was an
+        unowned candidate (Event activity included) it is taken by the assignee, so its
+        clocks start now. Never a second case (#4) and never ``decide()`` (#3).
+
+        Returns ``(case, attached, policy_matched)``: ``attached`` when the events went to
+        an open case that already existed, ``policy_matched`` when a declared-benign policy
+        covers the cluster's rules (the case stays open)."""
+        entries = [dict(e) for e in history_entries]
+        async with self.signature_lock(cluster.signature):
+            existing = await find_open_case_for_cluster(self._cases, cluster)
+            case_id = existing.case_id if existing else new_id("case-")
+            policy_matched = self._policy_matches(cluster, prefs, existing)
+            for entry in entries:
+                if entry.get("event") == "hunt_promoted":
+                    entry["policy_matched"] = policy_matched
+            promotion = _Promotion(assignee=assignee, actor=actor, entries=entries)
+            hold = self._case_write_hold(case_id)
+            try:
+                case = await self._register_candidate_held(
+                    cluster, source_surface, prefs, existing=existing, case_id=case_id,
+                    hold=hold, awaiting_reason="", promotion=promotion,
+                )
+            finally:
+                hold.release()
+        return case, existing is not None, policy_matched
+
+    def _policy_matches(self, cluster: Cluster, prefs: Preferences, existing: Case | None) -> bool:
+        """Whether a declared-benign policy covers the cluster's rules (never closes)."""
+        try:
+            breakdown = compute_risk(cluster, prefs, 0.0)
+            return match_analyst_rule_policy(
+                rule_ids=_merge_rules(existing, cluster),
+                source_id=getattr(cluster, "source_id", None),
+                policies=getattr(prefs, "analyst_rule_policies", None),
+                risk_score=breakdown.total,
+            ) is not None
+        except Exception as exc:  # noqa: BLE001 - a broken declaration reads as no match
+            logger.warning("Analyst rule policy evaluation failed: %s", exc)
+            return False
+
+    async def _note_promotion(self, existing: Case, promotion: "_Promotion") -> Case:
+        """Add a promotion's entries to an open case the events were attached to; an unowned
+        case is taken by the assignee (Round 20 HUNT-D17). Under the case's write lock."""
+        async with self.case_lock(existing.case_id):
+            fresh = await self._cases.get(existing.case_id) or existing
+            fresh.history.extend(dict(e) for e in promotion.entries)
+            if fresh.decision_by is None:
+                fresh.decision_by = DecisionBy.ANALYST
+            if not str(fresh.assignee or "").strip():
+                fresh.assignee = promotion.assignee
+            fresh.updated_at = iso_now()
+            await self._cases.save(fresh)
+        return fresh
 
     def _assemble_case(
         self,

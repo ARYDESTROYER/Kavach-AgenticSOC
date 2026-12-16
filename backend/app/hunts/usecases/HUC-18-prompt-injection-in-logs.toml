@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-18"
 title = "Prompt injection inside log data"
-status = "draft"
+status = "tested"
 mitre = ["AML.T0051.001"]
 hunt_type = "safety"
 trigger = "user"

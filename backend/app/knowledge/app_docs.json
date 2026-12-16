@@ -475,6 +475,17 @@
    "path": "sources/feeds-mapping/",
    "tier": "guide"
   },
+  "sources/event-logs-by-push.md": {
+   "title": "Send event logs to a searchable store",
+   "description": "Send event logs to a searchable store so hunting in chat and the daily event review can read all of them in Agentic SOC 0.2.",
+   "nav": [
+    "Administer",
+    "Connect data sources",
+    "Event logs by push"
+   ],
+   "path": "sources/event-logs-by-push/",
+   "tier": "guide"
+  },
   "sources/custom-connectors.md": {
    "title": "Custom connectors",
    "description": "Extend Agentic SOC 0.2 with an out-of-tree connector that preserves manifests, OCSF, provenance, secrets, and retry behavior.",
@@ -7075,6 +7086,78 @@
    "anchor": "agentic-soc-02-boundaries",
    "heading": "Agentic SOC 0.2 boundaries",
    "text": "The analyzer does not profile a representative sample set, persist immutable mapping\nversions, shadow old and new mappings, detect drift, or roll back automatically.\nOperators own mapping approval and should retain reproducible test records.",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "",
+   "heading": "",
+   "text": "This guide applies to **Agentic SOC 0.2** and is for operators who send event logs to\nAgentic SOC by push (a webhook, an HEC endpoint, syslog, a queue or an object store) and\nwant threat hunting in chat to read all of them.",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#why-a-push-source-is-not-enough-for-hunting:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "why-a-push-source-is-not-enough-for-hunting",
+   "heading": "Why a push source is not enough for hunting",
+   "text": "A push source hands each record to Agentic SOC once. Agentic SOC correlates it, scores it\nand keeps a copy for browsing, but only the newest records:\n\n> A push source keeps only its newest 500 events, so it cannot be reviewed or browsed after that.\n\nHunting reads a whole window of events, often a week, and compares it with the days\nbefore it. A hunt therefore reads an Elasticsearch source in full and a push source only\nfrom the events it still holds:\n\n- A hunt that needs history (first seen, rare values) cannot read a push source at all.\n- A push source none of whose newest 500 events falls in the hunt's window is a data gap\n  for that hunt, never a zero: \"Not read: this push source keeps only its newest 500\n  events, and none of them falls in this window.\"\n- A push source whose events in the window lack a field the hunt needs is a data gap\n  that names the field.\n\nA data gap means the hunt could not look there. When no source can look, the hunt ends\n**Failed (no data)** and names what is missing; it never reads as \"no activity\".\n\nFor hunting, send the event logs to Elasticsearch as well, then add that Elasticsearch\nas a pull source with an **Events** feed. Keep the push source if it delivers alerts you\nwant correlated straight away: the two work side by side.",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#1-forward-the-event-logs-to-elasticsearch:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "1-forward-the-event-logs-to-elasticsearch",
+   "heading": "1. Forward the event logs to Elasticsearch",
+   "text": "Any shipper that writes to Elasticsearch works. Write in Elastic Common Schema (ECS)\nwhere you can: hunts read `source.ip`, `destination.ip`, `destination.port`,\n`user.name`, `host.name`, `event.category`, `event.action`, `event.outcome`,\n`process.name` and `url.path`, and a field a source lacks becomes a data gap.\n\nThe shipper writes with its own credential. Agentic SOC never receives a key that can\nwrite: it reads the indices with a separate read-only key (step 2).",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#rsyslog:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "rsyslog",
+   "heading": "rsyslog",
+   "text": "Add a file such as `/etc/rsyslog.d/60-agentic-soc.conf` with an Elasticsearch output, then\nrestart rsyslog:\n\n```text\nmodule(load=\"omelasticsearch\")\n\ntemplate(name=\"agentic-soc-index\" type=\"string\" string=\"syslog-events-%$YEAR%.%$MONTH%.%$DAY%\")\n\ntemplate(name=\"agentic-soc-ecs\" type=\"list\" option.jsonf=\"on\") {\n  property(outname=\"@timestamp\" name=\"timereported\" dateFormat=\"rfc3339\" format=\"jsonf\")\n  property(outname=\"host.name\" name=\"hostname\" format=\"jsonf\")\n  property(outname=\"process.name\" name=\"programname\" format=\"jsonf\")\n  property(outname=\"message\" name=\"msg\" format=\"jsonf\")\n}\n\naction(type=\"omelasticsearch\"\n       server=\"es.example.com\" serverport=\"9200\" usehttps=\"on\"\n       uid=\"syslog-writer\" pwd=\"REPLACE_WITH_THE_WRITER_PASSWORD\"\n       template=\"agentic-soc-ecs\"\n       searchIndex=\"agentic-soc-index\" dynSearchIndex=\"on\"\n       bulkmode=\"on\" action.resumeretrycount=\"-1\")\n```",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#fluent-bit:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "fluent-bit",
+   "heading": "Fluent Bit",
+   "text": "Add an Elasticsearch output to the Fluent Bit configuration, then restart Fluent Bit:\n\n```text\n[OUTPUT]\n    Name               es\n    Match              *\n    Host               es.example.com\n    Port               9200\n    tls                On\n    HTTP_User          fluent-bit-writer\n    HTTP_Passwd        ${ES_WRITER_PASSWORD}\n    Logstash_Format    On\n    Logstash_Prefix    fluent-bit-events\n    Suppress_Type_Name On\n```",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#vector:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "vector",
+   "heading": "Vector",
+   "text": "Add an Elasticsearch sink to the Vector configuration (`syslog_in` is the name of your\nsyslog source), then restart Vector:\n\n```toml\n[sinks.agentic_soc_events]\ntype = \"elasticsearch\"\ninputs = [\"syslog_in\"]\nendpoints = [\"https://es.example.com:9200\"]\nmode = \"bulk\"\nbulk.index = \"vector-events-%Y.%m.%d\"\nauth.strategy = \"basic\"\nauth.user = \"vector-writer\"\nauth.password = \"${ES_WRITER_PASSWORD}\"\n```\n\nEach example writes one index a day under one prefix, so one index pattern\n(`syslog-events-*`, `fluent-bit-events-*` or `vector-events-*`) reaches every day.",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#2-add-the-elasticsearch-as-a-pull-source-with-an-events-feed:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "2-add-the-elasticsearch-as-a-pull-source-with-an-events-feed",
+   "heading": "2. Add the Elasticsearch as a pull source with an Events feed",
+   "text": "1. Create a read-only key for the index pattern: Pull sources shows the\n   request (**How to create a read-only key** under the key field). Agentic SOC refuses\n   a key that can write, delete or manage the indices.\n2. In **Sources**, select **Add a source** and choose **Elasticsearch**. Enter the\n   address, the key and the index pattern.\n3. On the source's **Feeds** tab, give the feed that holds the event logs the role\n   **Events**. A feed of detections keeps the role **Alerts**; see\n   Feeds and field mapping.\n4. Run **Test connection**. It shows what the key can read and a sample of the records.\n\nA source with no Events feed is read as alerts or undeclared records, never as event\nlogs:\n\n> {source} declares no Events feed, so the review does not read it. Declare one on its Feeds tab.",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#3-check-that-hunting-can-read-it:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "3-check-that-hunting-can-read-it",
+   "heading": "3. Check that hunting can read it",
+   "text": "Ask chat \"Which hunts are in the hunt library?\". Each hunt lists the sources it is ready\non: a source appears there when it holds every field the hunt needs. Then run one, for\nexample \"Run the hunt hunt-auth-spray over the last 7 days.\". Its answer names the\nrecords it read (alerts, events or undeclared records) and every data gap.",
+   "console": []
+  },
+  {
+   "id": "sources/event-logs-by-push#opensearch-and-wazuh:0",
+   "page": "sources/event-logs-by-push.md",
+   "anchor": "opensearch-and-wazuh",
+   "heading": "OpenSearch and Wazuh",
+   "text": "The bundled driver reads Elasticsearch only, so an OpenSearch source or a Wazuh indexer\nis not hunted in this version. Chat says so for each such source:\n\n> Hunting reads Elasticsearch sources and push sources only in this version.\n\nThe daily event review, when it is turned on, follows the same rule:\n\n> Not reviewed: the daily event review reads Elasticsearch sources and push sources only in this version.\n\nTo hunt over those logs today, forward them to Elasticsearch as in step 1.",
    "console": []
   },
   {

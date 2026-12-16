@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-16"
 title = "An indicator sweep from a threat report"
-status = "draft"
+status = "tested"
 mitre = ["T1071", "T1486"]
 hunt_type = "intel"
 trigger = "intel"

@@ -1,0 +1,242 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/schedule"
+  },
+  "status": 200,
+  "seconds": 11.11,
+  "body": {
+    "state_revision": 64,
+    "plan_revision": 0,
+    "state": "on",
+    "paused_reason": null,
+    "paused_sentence": null,
+    "owner": "Demo",
+    "owner_display": "Demo",
+    "owner_generation": "",
+    "generation": 1,
+    "enabled_at": "2026-12-08T05:00:00Z",
+    "changed_at": "2026-12-08T05:00:00Z",
+    "next_fire": {
+      "at": "2026-12-17T06:00:00.000Z",
+      "fire_date": "2026-12-17",
+      "reviewed_date": "2026-12-16",
+      "local": "2026-12-17 06:00",
+      "zone": "UTC"
+    },
+    "last_attempt": {
+      "fire_date": "2026-12-16",
+      "reviewed_date": "2026-12-15",
+      "state": "succeeded",
+      "reason": null,
+      "job_id": "demo-hunt-5f6fae835d6f",
+      "run_id": "hunt-5f6fae835d6f",
+      "claimed_at": "2026-12-16T06:00:00Z",
+      "finished_at": "2026-12-16T17:19:05.399Z",
+      "leads": 10,
+      "new_leads": 6,
+      "data_problems": 0,
+      "audit_pending": false
+    },
+    "last_success": {
+      "fire_date": "2026-12-16",
+      "reviewed_date": "2026-12-15",
+      "state": "succeeded",
+      "reason": null,
+      "job_id": "demo-hunt-5f6fae835d6f",
+      "run_id": "hunt-5f6fae835d6f",
+      "claimed_at": "2026-12-16T06:00:00Z",
+      "finished_at": "2026-12-16T17:19:05.399Z",
+      "leads": 10,
+      "new_leads": 6,
+      "data_problems": 0,
+      "audit_pending": false
+    },
+    "days": [
+      {
+        "fire_date": "2026-12-10",
+        "reviewed_date": "2026-12-09",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-48040b3747e1",
+        "run_id": "hunt-48040b3747e1",
+        "claimed_at": "2026-12-10T06:00:00Z",
+        "finished_at": "2026-12-16T17:18:57.365Z",
+        "leads": 11,
+        "new_leads": 11,
+        "data_problems": 0,
+        "audit_pending": false
+      },
+      {
+        "fire_date": "2026-12-11",
+        "reviewed_date": "2026-12-10",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-7824c2681cec",
+        "run_id": "hunt-7824c2681cec",
+        "claimed_at": "2026-12-11T06:00:00Z",
+        "finished_at": "2026-12-16T17:18:58.609Z",
+        "leads": 8,
+        "new_leads": 8,
+        "data_problems": 0,
+        "audit_pending": false
+      },
+      {
+        "fire_date": "2026-12-12",
+        "reviewed_date": "2026-12-11",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-bbbfaa018e96",
+        "run_id": "hunt-bbbfaa018e96",
+        "claimed_at": "2026-12-12T06:00:00Z",
+        "finished_at": "2026-12-16T17:18:59.800Z",
+        "leads": 8,
+        "new_leads": 7,
+        "data_problems": 0,
+        "audit_pending": false
+      },
+      {
+        "fire_date": "2026-12-13",
+        "reviewed_date": "2026-12-12",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-07b1f7bdf48d",
+        "run_id": "hunt-07b1f7bdf48d",
+        "claimed_at": "2026-12-13T06:00:00Z",
+        "finished_at": "2026-12-16T17:19:00.743Z",
+        "leads": 5,
+        "new_leads": 4,
+        "data_problems": 0,
+        "audit_pending": false
+      },
+      {
+        "fire_date": "2026-12-14",
+        "reviewed_date": "2026-12-13",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-b1dafa4885fc",
+        "run_id": "hunt-b1dafa4885fc",
+        "claimed_at": "2026-12-14T06:00:00Z",
+        "finished_at": "2026-12-16T17:19:01.795Z",
+        "leads": 10,
+        "new_leads": 10,
+        "data_problems": 0,
+        "audit_pending": false
+      },
+      {
+        "fire_date": "2026-12-15",
+        "reviewed_date": "2026-12-14",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-2549c7f0892f",
+        "run_id": "hunt-2549c7f0892f",
+        "claimed_at": "2026-12-15T06:00:00Z",
+        "finished_at": "2026-12-16T17:19:03.588Z",
+        "leads": 13,
+        "new_leads": 10,
+        "data_problems": 0,
+        "audit_pending": false
+      },
+      {
+        "fire_date": "2026-12-16",
+        "reviewed_date": "2026-12-15",
+        "state": "succeeded",
+        "reason": null,
+        "job_id": "demo-hunt-5f6fae835d6f",
+        "run_id": "hunt-5f6fae835d6f",
+        "claimed_at": "2026-12-16T06:00:00Z",
+        "finished_at": "2026-12-16T17:19:05.399Z",
+        "leads": 10,
+        "new_leads": 6,
+        "data_problems": 0,
+        "audit_pending": false
+      }
+    ],
+    "active_run": null,
+    "manual_runs_today": 0,
+    "plan": {
+      "plan_revision": 0,
+      "schedule": {
+        "local_time": "06:00",
+        "timezone": "UTC",
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "catch_up_hours": 12,
+        "ingestion_delay_minutes": 15
+      },
+      "sources": [
+        "demo-elastic"
+      ],
+      "max_reads_per_run": 60,
+      "max_minutes_per_run": 30,
+      "read_deadline_seconds": 20,
+      "max_manual_runs_per_day": 2,
+      "sample_size": 200,
+      "history_days": 14,
+      "lead_caps": {
+        "indicators": 4,
+        "first_seen": 4,
+        "rare": 3,
+        "random": 5,
+        "library": 2
+      },
+      "lead_floor_points": 25,
+      "slots": {
+        "indicators": true,
+        "first_seen": true,
+        "rare": true,
+        "random_review": true,
+        "library": 2,
+        "lead_triage": false
+      },
+      "lead_triage_top_k": 3,
+      "watchlist": [
+        {
+          "kind": "ip",
+          "value": "192.0.2.150",
+          "note": "Demo watchlist"
+        }
+      ],
+      "spend": {
+        "per_run_usd": 0.5,
+        "daily_usd": 1.0,
+        "budget_headroom": 0.8
+      },
+      "suppression_default_days": 30
+    },
+    "plan_reads": {
+      "fits": true,
+      "cap": 60,
+      "reserved": {
+        "indicators": 3,
+        "first_seen": 2,
+        "rare": 1,
+        "random": 4
+      },
+      "per_source": {
+        "each": 10
+      },
+      "library_remaining": 50,
+      "over_cap_slot": null,
+      "needed": 10,
+      "worst_case_minutes": 20.0,
+      "may_hit_time_limit": false
+    },
+    "readiness": [
+      {
+        "source_id": "demo-elastic",
+        "name": "Elasticsearch (ECS logs)",
+        "ready": true,
+        "reasons": []
+      }
+    ],
+    "cost_withheld": false
+  }
+}

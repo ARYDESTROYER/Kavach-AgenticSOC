@@ -178,6 +178,7 @@ nav:
           - HTTP and syslog: sources/http-syslog.md
           - Queues and object stores: sources/queues-object-stores.md
           - Feeds and field mapping: sources/feeds-mapping.md
+          - Event logs by push: sources/event-logs-by-push.md
           - Custom connectors: sources/custom-connectors.md
   - Deploy and operate:
       - Install: getting-started/install.md

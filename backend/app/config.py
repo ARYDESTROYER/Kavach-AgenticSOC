@@ -4213,6 +4213,9 @@ class NotificationTriggers(BaseModel):
     on_true_positive: bool = True
     on_needs_human: bool = False
     on_closed: bool = False
+    # Round 20 (HUNT-D16): send the daily event review's one-line notice (counts, the
+    # reviewed date and a link, never a log value) to every enabled channel. Off by default.
+    on_daily_review: bool = False
     min_severity: float = Field(default=0.0, ge=0.0, le=100.0)
     min_risk: float = Field(default=0.0, ge=0.0, le=100.0)
 
@@ -4423,6 +4426,432 @@ class AutoCloseReviewConfig(BaseModel):
 #: The inclusive range of every numeric ``auto_close_review`` field, and whether it is a
 #: whole number: ``{name: (low, high, is_integer)}`` (SPEC D6.2).
 AUTO_CLOSE_REVIEW_BOUNDS: dict[str, tuple[float, float, bool]] = dict(AutoCloseReviewConfig._BOUNDS)
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (HUNT SPEC 4.1, HUNT-D4, HUNT-D39): the daily event review's plan.
+# --------------------------------------------------------------------------- #
+#: The local weekdays a review may fire on, in calendar order (``schedule.days``).
+HUNT_WEEKDAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+#: The kinds a watchlist entry may hold (``connectors/entity_fields.py`` kinds).
+HUNT_WATCH_KINDS: tuple[str, ...] = ("ip", "user", "host", "domain", "hash", "url")
+HUNT_MAX_SOURCES = 8
+HUNT_MAX_WATCHLIST = 200
+HUNT_WATCH_NOTE_CHARS = 200
+#: The most leads one run may keep, the library cap counted once per library slot.
+HUNT_LEAD_CAP_SUM_MAX = 40
+_HUNT_LOCAL_TIME_RE = re.compile(r"^([01][0-9]|2[0-3]):([0-5][0-9])$")
+
+
+def _hunt_minutes(local_time: str) -> int | None:
+    """Minutes after midnight of an ``HH:MM`` text, or ``None`` when it is not one."""
+    match = _HUNT_LOCAL_TIME_RE.match(local_time) if isinstance(local_time, str) else None
+    return int(match.group(1)) * 60 + int(match.group(2)) if match else None
+
+
+def _hunt_zone_known(name: str) -> bool:
+    """Whether ``name`` is an IANA zone the standard library knows (an empty name is the
+    SLA policy's zone and always valid)."""
+    if name == "":
+        return True
+    if not isinstance(name, str) or len(name) > 64:
+        return False
+    try:
+        from zoneinfo import ZoneInfo
+
+        ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - an unknown or malformed name
+        return False
+    return True
+
+
+def hunt_watch_problem(entry: Any) -> str | None:
+    """Why a watchlist entry is not valid (``None`` when it is): ``kind`` one of
+    :data:`HUNT_WATCH_KINDS`, ``value`` valid for its kind (a CIDR allowed for ``ip``),
+    ``note`` at most 200 characters without ``<``."""
+    if not isinstance(entry, Mapping):
+        return "an entry is {kind, value, note}"
+    extra = sorted(set(entry) - {"kind", "value", "note"})
+    if extra:
+        return f"{extra[0]} is not a watchlist key"
+    kind = entry.get("kind")
+    if kind not in HUNT_WATCH_KINDS:
+        return f"{kind!r} is not one of {', '.join(HUNT_WATCH_KINDS)}"
+    note = entry.get("note", "")
+    if not isinstance(note, str) or len(note) > HUNT_WATCH_NOTE_CHARS or "<" in note:
+        return f"a note is at most {HUNT_WATCH_NOTE_CHARS} characters of plain text"
+    from .connectors.entity_fields import validate_entity
+
+    checked = validate_entity(kind, entry.get("value"))
+    if isinstance(checked, str):
+        return checked.removeprefix("Invalid input: ")
+    return None
+
+
+def _hunt_watch_value(entry: Mapping[str, Any]) -> str:
+    """The value of a valid watchlist entry as the entity rule normalises it."""
+    from .connectors.entity_fields import validate_entity
+
+    checked = validate_entity(entry.get("kind"), entry.get("value"))
+    return str(getattr(checked, "value", entry.get("value")))
+
+
+class HuntingSchedule(BaseModel):
+    """When the scheduled review fires, in its zone (HUNT SPEC 4.1)."""
+
+    local_time: str = Field(default="06:00", description="When the review fires, HH:MM in its zone.")
+    timezone: str = Field(default="", description="An IANA zone; empty uses the SLA policy's zone.")
+    days: list[str] = Field(default_factory=lambda: list(HUNT_WEEKDAYS),
+                            description="The local weekdays of the fire date on which it fires.")
+    catch_up_hours: int = Field(default=12, ge=0, le=23,
+                                description="How late a fire may still run after a pause in service.")
+    ingestion_delay_minutes: int = Field(default=15, ge=0, le=120,
+                                         description="The window ends no later than now minus this.")
+
+
+class HuntingLeadCaps(BaseModel):
+    """The most leads each method may keep in one run."""
+
+    indicators: int = Field(default=4, ge=0, le=10)
+    first_seen: int = Field(default=4, ge=0, le=10)
+    rare: int = Field(default=3, ge=0, le=10)
+    random: int = Field(default=5, ge=0, le=10)
+    library: int = Field(default=2, ge=0, le=5, description="Per library hunt.")
+
+
+class HuntingSlots(BaseModel):
+    """Which of the review's methods run (slots 1 to 7)."""
+
+    indicators: bool = True
+    first_seen: bool = True
+    rare: bool = True
+    random_review: bool = True
+    library: int = Field(default=2, ge=0, le=2, description="How many library hunts run (slots 5 and 6).")
+    lead_triage: bool = Field(default=False, description="Lead triage by the investigator (REV-08), off by default.")
+
+
+class HuntingWatchEntry(BaseModel):
+    """A value a person typed for the indicator sweep (slot 1)."""
+
+    kind: Literal["ip", "user", "host", "domain", "hash", "url"]
+    value: str = Field(max_length=2048)
+    note: str = Field(default="", max_length=HUNT_WATCH_NOTE_CHARS)
+
+
+class HuntingSpend(BaseModel):
+    """The lead triage spend (slot 7), inside the AI budget."""
+
+    per_run_usd: float = Field(default=0.50, ge=0.0, le=5.0)
+    daily_usd: float = Field(default=1.00, ge=0.0, le=20.0)
+    budget_headroom: float = Field(default=0.8, ge=0.1, le=0.9)
+
+
+class HuntingConfig(BaseModel):
+    """The daily event review's plan (Round 20, HUNT SPEC 4.1).
+
+    The plan only: whether the review is on, its owner, the seed salt and the day records
+    live in the ``hunts`` schedule document (HUNT-D4), so nothing here names a person. The
+    review ships off (Round 19 D22, R20-D3): a person turns it on from the Hunts page.
+
+    Every stored value is REPAIRED on load (HUNT-D39), cross-field rules included: a
+    malformed value reads its default, a number out of range is clamped, a bad zone reads
+    ``""``, a bad ``local_time`` reads ``"06:00"`` and one earlier than the ingestion delay
+    after midnight moves to it, an empty ``days`` reads all seven, an invalid watchlist entry
+    is dropped, more than 8 sources or 200 entries keep the first, and lead caps whose sum
+    passes 40 are scaled down. Nothing here can fail a stored ``Preferences`` (which would
+    reset ``auto_close`` and every other setting). Only ``PUT /api/hunts/schedule`` writes
+    it, strictly (:func:`hunting_write_problems`). It never feeds ``decide()`` (#3)."""
+
+    plan_revision: int = Field(default=0, ge=0, description="Bumped by every save of the plan.")
+    schedule: HuntingSchedule = Field(default_factory=HuntingSchedule)
+    sources: list[str] = Field(default_factory=list, description="The sources the review reads (at most 8).")
+    max_reads_per_run: int = Field(default=60, ge=10, le=400)
+    max_minutes_per_run: int = Field(default=30, ge=5, le=120)
+    read_deadline_seconds: int = Field(default=20, ge=2, le=60)
+    max_manual_runs_per_day: int = Field(default=2, ge=0, le=10)
+    sample_size: int = Field(default=200, ge=50, le=500)
+    history_days: int = Field(default=14, ge=3, le=30)
+    lead_caps: HuntingLeadCaps = Field(default_factory=HuntingLeadCaps)
+    lead_floor_points: int = Field(default=25, ge=10, le=100)
+    slots: HuntingSlots = Field(default_factory=HuntingSlots)
+    lead_triage_top_k: int = Field(default=3, ge=1, le=5)
+    watchlist: list[HuntingWatchEntry] = Field(default_factory=list)
+    spend: HuntingSpend = Field(default_factory=HuntingSpend)
+    suppression_default_days: int = Field(default=30, ge=1, le=180)
+
+    #: ``(low, high, is_integer)`` per numeric path, the one table the load repair and the
+    #: write check both read (kept equal to the field constraints by a test).
+    _BOUNDS: ClassVar[dict[str, tuple[float, float, bool]]] = {
+        "max_reads_per_run": (10, 400, True),
+        "max_minutes_per_run": (5, 120, True),
+        "read_deadline_seconds": (2, 60, True),
+        "max_manual_runs_per_day": (0, 10, True),
+        "sample_size": (50, 500, True),
+        "history_days": (3, 30, True),
+        "lead_floor_points": (10, 100, True),
+        "lead_triage_top_k": (1, 5, True),
+        "suppression_default_days": (1, 180, True),
+        "schedule.catch_up_hours": (0, 23, True),
+        "schedule.ingestion_delay_minutes": (0, 120, True),
+        "lead_caps.indicators": (0, 10, True),
+        "lead_caps.first_seen": (0, 10, True),
+        "lead_caps.rare": (0, 10, True),
+        "lead_caps.random": (0, 10, True),
+        "lead_caps.library": (0, 5, True),
+        "slots.library": (0, 2, True),
+        "spend.per_run_usd": (0.0, 5.0, False),
+        "spend.daily_usd": (0.0, 20.0, False),
+        "spend.budget_headroom": (0.1, 0.9, False),
+    }
+    #: The boolean paths (a malformed one reads its default).
+    _BOOLS: ClassVar[tuple[str, ...]] = ("slots.indicators", "slots.first_seen", "slots.rare",
+                                          "slots.random_review", "slots.lead_triage")
+
+    def lead_cap_sum(self) -> int:
+        """The sum of the lead caps, the library cap counted once per library slot."""
+        caps, slots = self.lead_caps, self.slots
+        return caps.indicators + caps.first_seen + caps.rare + caps.random + caps.library * slots.library
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, HuntingConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.hunting was %s; using defaults", type(data).__name__)
+            return {}
+        return repair_hunting(data)
+
+
+#: The inclusive range of every numeric ``hunting`` path, and whether it is a whole number.
+HUNTING_BOUNDS: dict[str, tuple[float, float, bool]] = dict(HuntingConfig._BOUNDS)
+_HUNTING_SECTIONS: dict[str, tuple[str, ...]] = {
+    "schedule": ("local_time", "timezone", "days", "catch_up_hours", "ingestion_delay_minutes"),
+    "lead_caps": ("indicators", "first_seen", "rare", "random", "library"),
+    "slots": ("indicators", "first_seen", "rare", "random_review", "library", "lead_triage"),
+    "spend": ("per_run_usd", "daily_usd", "budget_headroom"),
+}
+_HUNTING_TOP: tuple[str, ...] = (
+    "plan_revision", "schedule", "sources", "max_reads_per_run", "max_minutes_per_run", "read_deadline_seconds",
+    "max_manual_runs_per_day", "sample_size", "history_days", "lead_caps", "lead_floor_points", "slots",
+    "lead_triage_top_k", "watchlist", "spend", "suppression_default_days",
+)
+
+
+def _hunt_default(path: str) -> Any:
+    head, _, tail = path.partition(".")
+    if not tail:
+        return HuntingConfig.model_fields[head].default
+    section = {"schedule": HuntingSchedule, "lead_caps": HuntingLeadCaps, "slots": HuntingSlots,
+               "spend": HuntingSpend}[head]
+    return section.model_fields[tail].default
+
+
+def repair_hunting(data: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored ``hunting`` block repaired so it always validates (HUNT-D39). Never raises."""
+    out: dict[str, Any] = {k: v for k, v in data.items() if k in _HUNTING_TOP}
+    for key in sorted(set(data) - set(_HUNTING_TOP)):
+        logger.warning("Preferences.hunting.%s is not a known key; dropped", key)
+    for section, keys in _HUNTING_SECTIONS.items():
+        raw = out.get(section)
+        if section in out and not isinstance(raw, Mapping):
+            logger.warning("Preferences.hunting.%s was %s; using defaults", section, type(raw).__name__)
+            out.pop(section)
+        elif isinstance(raw, Mapping):
+            out[section] = {k: v for k, v in raw.items() if k in keys}
+    revision = out.get("plan_revision")
+    if "plan_revision" in out:
+        fixed = _repair_int(revision, 0, 2**31 - 1, 0)
+        out["plan_revision"] = fixed
+    for path, (lo, hi, integer) in HUNTING_BOUNDS.items():
+        head, _, tail = path.partition(".")
+        holder = out.get(head) if tail else out
+        name = tail or head
+        if not isinstance(holder, dict) or name not in holder:
+            continue
+        raw = holder[name]
+        value = _repair_float(raw)
+        if value is None:
+            repaired: float | int = _hunt_default(path)
+        else:
+            clamped = min(max(value, float(lo)), float(hi))
+            repaired = int(clamped) if integer else clamped
+        if repaired != raw or isinstance(raw, (bool, str)):
+            logger.warning("Preferences.hunting.%s=%r is invalid or outside %s..%s; repaired to %r",
+                           path, raw, lo, hi, repaired)
+        holder[name] = repaired
+    for path in HuntingConfig._BOOLS:
+        head, _, tail = path.partition(".")
+        holder = out.get(head)
+        if isinstance(holder, dict) and tail in holder:
+            holder[tail] = _remember_repair_bool(holder[tail], bool(_hunt_default(path)))
+    schedule = out.get("schedule")
+    if isinstance(schedule, dict):
+        _repair_hunt_schedule(schedule)
+    if "sources" in out:
+        raw_sources = out["sources"]
+        ids = [s for s in raw_sources if isinstance(s, str) and s.strip()] if isinstance(raw_sources, list) else []
+        ids = list(dict.fromkeys(s.strip() for s in ids))
+        if len(ids) > HUNT_MAX_SOURCES or not isinstance(raw_sources, list):
+            logger.warning("Preferences.hunting.sources repaired to its first %d ids", HUNT_MAX_SOURCES)
+        out["sources"] = ids[:HUNT_MAX_SOURCES]
+    if "watchlist" in out:
+        raw_list = out["watchlist"] if isinstance(out["watchlist"], list) else []
+        kept: list[dict[str, Any]] = []
+        for entry in raw_list:
+            problem = hunt_watch_problem(entry)
+            if problem is not None:
+                logger.warning("Preferences.hunting.watchlist entry dropped: %s", problem)
+                continue
+            kept.append({"kind": entry["kind"], "value": _hunt_watch_value(entry), "note": entry.get("note", "")})
+        if len(kept) > HUNT_MAX_WATCHLIST:
+            logger.warning("Preferences.hunting.watchlist repaired to its first %d entries", HUNT_MAX_WATCHLIST)
+        out["watchlist"] = kept[:HUNT_MAX_WATCHLIST]
+    _repair_hunt_cap_sum(out)
+    return out
+
+
+def _repair_hunt_schedule(schedule: dict[str, Any]) -> None:
+    if "local_time" in schedule and _hunt_minutes(schedule["local_time"]) is None:
+        logger.warning("Preferences.hunting.schedule.local_time=%r is not HH:MM; repaired to 06:00",
+                       schedule["local_time"])
+        schedule["local_time"] = "06:00"
+    if "timezone" in schedule and not (isinstance(schedule["timezone"], str)
+                                       and _hunt_zone_known(schedule["timezone"].strip())):
+        logger.warning("Preferences.hunting.schedule.timezone=%r is not a known zone; repaired to ''",
+                       schedule["timezone"])
+        schedule["timezone"] = ""
+    elif isinstance(schedule.get("timezone"), str):
+        schedule["timezone"] = schedule["timezone"].strip()
+    if "days" in schedule:
+        raw = schedule["days"] if isinstance(schedule["days"], list) else []
+        wanted = {d.strip().lower() for d in raw if isinstance(d, str)}
+        days = [d for d in HUNT_WEEKDAYS if d in wanted]
+        if not days:
+            logger.warning("Preferences.hunting.schedule.days=%r is empty or invalid; repaired to every day",
+                           schedule["days"])
+        schedule["days"] = days or list(HUNT_WEEKDAYS)
+    delay = schedule.get("ingestion_delay_minutes", _hunt_default("schedule.ingestion_delay_minutes"))
+    minutes = _hunt_minutes(schedule.get("local_time", "06:00"))
+    if minutes is not None and isinstance(delay, int) and minutes < delay:
+        moved = f"{delay // 60:02d}:{delay % 60:02d}"
+        logger.warning("Preferences.hunting.schedule.local_time=%s is earlier than the %d minute ingestion delay "
+                       "after midnight; moved to %s", schedule.get("local_time"), delay, moved)
+        schedule["local_time"] = moved
+
+
+def _repair_hunt_cap_sum(out: dict[str, Any]) -> None:
+    """Lead caps whose sum passes 40 are each multiplied by ``40 / sum`` and rounded down."""
+    caps = dict(out.get("lead_caps") or {})
+    slots = out.get("slots") or {}
+    names = ("indicators", "first_seen", "rare", "random", "library")
+    values = {n: int(caps.get(n, _hunt_default(f"lead_caps.{n}"))) for n in names}
+    library_slots = int(slots.get("library", _hunt_default("slots.library")))
+    total = sum(values[n] for n in names[:4]) + values["library"] * library_slots
+    if total <= HUNT_LEAD_CAP_SUM_MAX:
+        return
+    factor = HUNT_LEAD_CAP_SUM_MAX / total
+    scaled = {n: int(math.floor(values[n] * factor)) for n in names}
+    logger.warning("Preferences.hunting.lead_caps add up to %d, over %d; scaled to %r", total,
+                   HUNT_LEAD_CAP_SUM_MAX, scaled)
+    out["lead_caps"] = {**caps, **scaled}
+
+
+def _hunt_number_problem(path: str, raw: Any) -> str | None:
+    lo, hi, integer = HUNTING_BOUNDS[path]
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or (integer and not float(raw).is_integer()):
+        return f"{raw!r} is not a {'whole ' if integer else ''}number"
+    if not math.isfinite(float(raw)) or not (lo <= raw <= hi):
+        low = int(lo) if integer else lo
+        high = int(hi) if integer else hi
+        return f"{raw!r} is outside {low} to {high}"
+    return None
+
+
+def hunting_write_problems(plan: Mapping[str, Any], *, source_ids: Sequence[str],
+                           merged: "HuntingConfig | None" = None) -> list[tuple[str, str]]:
+    """``[(field, reason)]`` of a ``PUT /api/hunts/schedule`` plan (HUNT SPEC 4.1, 4.6), empty
+    when it may be saved. ``plan`` is the request's (partial) plan, checked strictly key by
+    key; ``merged`` is the stored plan with it applied, checked for the cross-field rules (the
+    cap sum, ``local_time`` against the ingestion delay, every source a source)."""
+    problems: list[tuple[str, str]] = []
+    if not isinstance(plan, Mapping):
+        return [("plan", "the plan is an object")]
+    for key in plan:
+        if key not in _HUNTING_TOP:
+            problems.append((str(key), f"{key} is not a setting of the daily event review"))
+    if "plan_revision" in plan:
+        problems.append(("plan_revision", "plan_revision is set by the server"))
+    for section, keys in _HUNTING_SECTIONS.items():
+        raw = plan.get(section)
+        if section not in plan:
+            continue
+        if not isinstance(raw, Mapping):
+            problems.append((section, f"{section} is an object"))
+            continue
+        for key in raw:
+            if key not in keys:
+                problems.append((f"{section}.{key}", f"{key} is not a setting of {section}"))
+    for path in HUNTING_BOUNDS:
+        head, _, tail = path.partition(".")
+        holder = plan.get(head) if tail else plan
+        name = tail or head
+        if isinstance(holder, Mapping) and name in holder:
+            problem = _hunt_number_problem(path, holder[name])
+            if problem:
+                problems.append((path, problem))
+    for path in HuntingConfig._BOOLS:
+        head, _, tail = path.partition(".")
+        holder = plan.get(head)
+        if isinstance(holder, Mapping) and tail in holder and not isinstance(holder[tail], bool):
+            problems.append((path, f"{holder[tail]!r} is not true or false"))
+    schedule = plan.get("schedule")
+    if isinstance(schedule, Mapping):
+        if "local_time" in schedule and _hunt_minutes(schedule["local_time"]) is None:
+            problems.append(("schedule.local_time", f"{schedule['local_time']} is not a time of day"))
+        if "timezone" in schedule and not (isinstance(schedule["timezone"], str)
+                                           and _hunt_zone_known(schedule["timezone"].strip())):
+            problems.append(("schedule.timezone", f"{schedule['timezone']} is not a time zone"))
+        if "days" in schedule:
+            days = schedule["days"]
+            if not isinstance(days, list) or not days or any(d not in HUNT_WEEKDAYS for d in days):
+                problems.append(("schedule.days", "days is a non-empty list of " + ", ".join(HUNT_WEEKDAYS)))
+    if "sources" in plan:
+        raw = plan["sources"]
+        if not isinstance(raw, list) or any(not isinstance(s, str) or not s.strip() for s in raw):
+            problems.append(("sources", "sources is a list of source ids"))
+        elif len(raw) > HUNT_MAX_SOURCES:
+            problems.append(("sources", f"choose at most {HUNT_MAX_SOURCES} sources"))
+        else:
+            known = set(source_ids)
+            for sid in raw:
+                if sid not in known:
+                    problems.append(("sources", f"{sid} is not a source"))
+                    break
+    if "watchlist" in plan:
+        raw = plan["watchlist"]
+        if not isinstance(raw, list):
+            problems.append(("watchlist", "watchlist is a list"))
+        elif len(raw) > HUNT_MAX_WATCHLIST:
+            problems.append(("watchlist", f"the watchlist holds at most {HUNT_MAX_WATCHLIST} entries"))
+        else:
+            for i, entry in enumerate(raw):
+                problem = hunt_watch_problem(entry)
+                if problem:
+                    problems.append((f"watchlist[{i}]", problem))
+                    break
+    if problems or merged is None:
+        return problems
+    total = merged.lead_cap_sum()
+    if total > HUNT_LEAD_CAP_SUM_MAX:
+        problems.append(("lead_caps", f"The lead limits add up to {total}; the most is {HUNT_LEAD_CAP_SUM_MAX}."))
+    delay = merged.schedule.ingestion_delay_minutes
+    minutes = _hunt_minutes(merged.schedule.local_time)
+    if minutes is not None and minutes < delay:
+        problems.append(("schedule.local_time", f"{merged.schedule.local_time} is earlier than the {delay} minute "
+                         "ingestion delay after midnight"))
+    return problems
 
 
 # --------------------------------------------------------------------------- #
@@ -4786,6 +5215,21 @@ class Preferences(BaseModel):
         if not isinstance(data, dict) or not data:
             return data
         return _map_retired_runbook_keys(data)
+
+    @model_validator(mode="after")
+    def _repair_hunting_sources(self) -> "Preferences":
+        """Drop from ``hunting.sources`` every id that is not a configured source (HUNT-D39):
+        only this level sees both lists. A warning, never a rejection, so a deleted source can
+        never fail the stored document; a schedule left with no source pauses at the next
+        tick. A copy is assigned, so a model the caller passed in is never changed in place."""
+        known = {s.id for s in self.sources}
+        wanted = list(self.hunting.sources)
+        kept = [sid for sid in wanted if sid in known]
+        if kept != wanted:
+            logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
+                           len(wanted) - len(kept))
+            self.hunting = self.hunting.model_copy(update={"sources": kept})
+        return self
 
     @model_validator(mode="after")
     def _mirror_retired_runbook_keys(self) -> "Preferences":
@@ -5162,6 +5606,11 @@ class Preferences(BaseModel):
     team_activity: TeamActivityConfig = Field(default_factory=TeamActivityConfig)
     # The random, capped sample of automatic closes sent to a person for review.
     auto_close_review: AutoCloseReviewConfig = Field(default_factory=AutoCloseReviewConfig)
+    # --- Round 20 (HUNT SPEC 4.1): the daily event review's plan. The review itself ships
+    # OFF (HUNT-D4): whether it is on and who owns it live in the ``hunts`` schedule
+    # document. Repaired on load, written only by ``PUT /api/hunts/schedule`` (``PUT
+    # /api/settings`` answers ``409 hunting_moved``); never feeds ``decide()`` (#3). ---
+    hunting: HuntingConfig = Field(default_factory=HuntingConfig)
 
     # --- Autopilot posture (overhaul) ---
     # One sensitivity dial that scales the three cost/aggression knobs

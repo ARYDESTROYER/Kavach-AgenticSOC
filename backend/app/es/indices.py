@@ -430,18 +430,31 @@ async def extend_audit_mapping(es: Any, base: str = AUDIT_INDEX,
 #: before (every KV namespace maps its own fixed fields), plus the screenshot content
 #: field as ``binary`` so its base64 is stored and never indexed.
 CASE_FILE_DATA_FIELD = "case_file_data"
+#: Round 20 (HUNT SPEC 4.8, HUNT-D1): the opaque JSON fields of the ``hunts`` namespace
+#: (``stores/hunts.py``), stored and never indexed, so a daily report of up to 256 KiB is
+#: not indexed as text 90 times over. The config contract's one additive exception.
+HUNT_JSON_FIELDS: tuple[str, ...] = (
+    "hunt_schedule_json", "hunt_report_json", "hunt_report_detail_json", "hunt_index_json",
+    "hunt_lead_index_json", "hunt_leads_json", "hunt_metrics_json", "hunt_suppressions_json",
+)
 CONFIG_MAPPING: dict[str, Any] = {
     "dynamic": True,
-    "properties": {CASE_FILE_DATA_FIELD: {"type": "binary"}},
+    "properties": {
+        CASE_FILE_DATA_FIELD: {"type": "binary"},
+        **{name: {"type": "text", "index": False} for name in HUNT_JSON_FIELDS},
+    },
 }
 
 
 async def extend_config_mapping(es: Any, index: str = CONFIG_INDEX) -> str:
-    """Give an existing config index the binary ``case_file_data`` mapping before the
-    first screenshot is written (Round 15 SPEC D5.7). Purely additive and never fails
-    the boot. Returns what happened: ``added``, ``present`` (already binary),
-    ``kept_text`` (mapped dynamically by an earlier write: left as it is, writes still
-    work), ``unsupported`` (the client cannot read or extend mappings) or ``failed``."""
+    """Give an existing config index every property of :data:`CONFIG_MAPPING` it lacks
+    (the binary ``case_file_data`` of Round 15 SPEC D5.7 and, since Round 20, the
+    ``hunts`` JSON fields), before the first write that uses them. Purely additive: a
+    property that exists is never changed, and the boot never fails. Returns what
+    happened: ``added`` (at least one property added), ``present`` (every property
+    already mapped as wanted), ``kept_text`` (one was mapped dynamically by an earlier
+    write: left as it is, writes still work; any other missing one is still added),
+    ``unsupported`` (the client cannot read or extend mappings) or ``failed``."""
     get_mapping = getattr(es, "get_index_mapping", None)
     put_mapping = getattr(es, "put_index_mapping", None)
     if get_mapping is None or put_mapping is None:
@@ -458,26 +471,32 @@ async def extend_config_mapping(es: Any, index: str = CONFIG_INDEX) -> str:
     entry = next(iter((live or {}).values()), None) if isinstance(live, dict) else None
     mappings = entry.get("mappings") if isinstance(entry, dict) else None
     properties = mappings.get("properties") if isinstance(mappings, dict) else None
-    current = properties.get(CASE_FILE_DATA_FIELD) if isinstance(properties, dict) else None
-    if isinstance(current, dict):
-        if current.get("type") == "binary":
-            return "present"
-        logger.warning(
-            "Config index %s already maps %s as %s; screenshots still work, and their "
-            "content stays indexed until the index is recreated", index,
-            CASE_FILE_DATA_FIELD, current.get("type", "object"),
-        )
-        return "kept_text"
+    properties = properties if isinstance(properties, dict) else {}
+    missing: dict[str, Any] = {}
+    kept_text = False
+    for name, wanted in CONFIG_MAPPING["properties"].items():
+        current = properties.get(name)
+        if not isinstance(current, dict):
+            missing[name] = copy.deepcopy(wanted)
+            continue
+        if current.get("type") != wanted.get("type") or current.get("index", True) != wanted.get("index", True):
+            kept_text = True
+            logger.warning(
+                "Config index %s already maps %s as %s; writes still work, and its content stays "
+                "indexed until the index is recreated", index, name, current.get("type", "object"),
+            )
+    if not missing:
+        return "kept_text" if kept_text else "present"
     try:
-        await put_mapping(index, {"properties": copy.deepcopy(CONFIG_MAPPING["properties"])})
+        await put_mapping(index, {"properties": missing})
     except NotImplementedError:
         logger.info("Config index mapping not extended: this client cannot extend index mappings")
         return "unsupported"
     except Exception as exc:  # noqa: BLE001 (never fail the boot)
         logger.warning("Config index %s mapping could not be extended: %s", index, exc)
         return "failed"
-    logger.info("Extended config index %s mapping: added %s (binary)", index, CASE_FILE_DATA_FIELD)
-    return "added"
+    logger.info("Extended config index %s mapping: added %s", index, ", ".join(sorted(missing)))
+    return "kept_text" if kept_text else "added"
 
 
 #: Per management client: whether this process proved the cases mapping holds

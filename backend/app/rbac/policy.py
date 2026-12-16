@@ -74,6 +74,11 @@ RESOURCES: dict[str, list[str]] = {
     # read it; analysts do not. While role-based access is off the team routes also
     # require a stored role of super_admin, soc_manager or auditor (SPEC D3.3).
     "team": ["view"],
+    # Round 20 (HUNT SPEC 4.3): the daily event review. ``read`` sees its schedule,
+    # reports, leads and metrics; ``run`` starts a run now and grades and promotes leads;
+    # ``manage`` turns it on or off, changes its plan, suppresses and purges. While
+    # role-based access is off ``routes_hunts`` applies role floors (HUNT-D23).
+    "hunts": ["read", "run", "manage"],
     # Portable application-state export. Deliberately NOT settings-like: only the
     # two platform-owner roles receive it by default; read-only analysts/auditors do
     # not inherit bulk data extraction merely because they can view settings.
@@ -452,6 +457,8 @@ _SOC_MANAGER: dict[str, list[str]] = {
     "metrics": ["view"],
     # Round 15 (SPEC D3.2): the SOC manager tracks the team's work.
     "team": ["view"],
+    # Round 20 (HUNT SPEC 4.3): the SOC manager owns the daily event review.
+    "hunts": ["read", "run", "manage"],
     "data_export": ["export"],
     "system_updates": ["read"],
     **_settings_like([ALL]),
@@ -463,6 +470,7 @@ _ANALYST_TIER2: dict[str, list[str]] = {
     "settings": ["read"],
     "proposals": ["read"],
     "runbooks": ["read", "run"],
+    "hunts": ["read", "run"],
     "rag": ["read"],
     "memory": ["read"],
     "cost": ["view"],
@@ -478,6 +486,7 @@ _ANALYST_TIER1: dict[str, list[str]] = {
     # Round 14 (SPEC E8): working a case's runbook checklist is the analyst's core
     # task, so every role except the auditor may run it.
     "runbooks": ["read", "run"],
+    "hunts": ["read", "run"],
     "rag": ["read"],
     "memory": ["read"],
     "cost": ["view"],
@@ -492,6 +501,7 @@ _RESPONDER: dict[str, list[str]] = {
     "settings": ["read"],
     "proposals": ["read", "approve"],
     "runbooks": ["read", "run"],
+    "hunts": ["read", "run"],
     "rag": ["read"],
     "memory": ["read"],
     "cost": ["view"],
@@ -508,6 +518,7 @@ _AUDITOR: dict[str, list[str]] = {
     "settings": ["read"],
     "proposals": ["read"],
     "runbooks": ["read"],
+    "hunts": ["read"],
     "rag": ["read"],
     "memory": ["read"],
     "cost": ["view"],

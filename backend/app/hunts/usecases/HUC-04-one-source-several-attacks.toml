@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-04"
 title = "One source behind several kinds of attack"
-status = "draft"
+status = "tested"
 mitre = ["T1190", "T1110"]
 hunt_type = "hypothesis"
 trigger = "technique"

@@ -138,6 +138,8 @@ ADAPTER_PASSTHROUGH_KEYS: tuple[str, ...] = (
     "entity", "entity_kind", "entity_role", "ip", "user", "host", "rule", "severity_gte", "contains",
     "record_kind", "group_by", "top_n", "interval", "size", "source_id", "value", "kind", "role", "exists",
     "limit",
+    # Round 20 (HUNT-D27): the filter grammar condition of search_logs and log_stats.
+    "where",
 )
 #: The adapter's own ladder keys (never forwarded).
 WIDEN_KEYS: tuple[str, ...] = ("widen", "widen_reason", "widen_note")

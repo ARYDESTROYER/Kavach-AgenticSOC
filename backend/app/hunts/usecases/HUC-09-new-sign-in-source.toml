@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-09"
 title = "A sign-in from a source never seen for the account"
-status = "draft"
+status = "tested"
 mitre = ["T1078", "T1550.001"]
 hunt_type = "baseline"
 trigger = "baseline"

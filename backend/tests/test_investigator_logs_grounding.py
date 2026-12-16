@@ -267,11 +267,21 @@ async def test_a_cited_reads_where_fills_the_grammar_when_hunt_grammar_is_presen
     where = 'event.outcome : "failure"'
     read = (await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s1", "where": where})).data["read"]
     plain = (await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s2"})).data["read"]
-    monkeypatch.delitem(sys.modules, "app.engine.hunt_grammar", raising=False)
+    # Round 20 HUNT part 1 ships the module: the grammar is its canonical text of the where.
+    import app.engine as engine_pkg
+    from app.engine import hunt_grammar
+
+    queries = run.ground(_v([f"{read}.1", f"{plain}.1"]), the).evidence[0].queries
+    assert [(q.source_id, q.grammar) for q in queries] == [("s1", hunt_grammar.grammar_text(where)), ("s2", None)]
+    assert queries[0].grammar == 'event.outcome:"failure"'
+    # Without the module (an import that fails), the grammar is null.
+    monkeypatch.delattr(engine_pkg, "hunt_grammar", raising=False)
+    monkeypatch.setitem(sys.modules, "app.engine.hunt_grammar", None)
     assert all(q.grammar is None for q in run.ground(_v([f"{read}.1"]), the).evidence[0].queries)
     fake = types.ModuleType("app.engine.hunt_grammar")
     fake.grammar_text = lambda text: f"canonical({text})"  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "app.engine.hunt_grammar", fake)
+    monkeypatch.setattr(engine_pkg, "hunt_grammar", fake, raising=False)
     queries = run.ground(_v([f"{read}.1", f"{plain}.1"]), the).evidence[0].queries
     assert [(q.source_id, q.grammar) for q in queries] == [("s1", f"canonical({where})"), ("s2", None)]
     fake.grammar_text = lambda text: "x" * 2_001  # type: ignore[attr-defined]

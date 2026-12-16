@@ -91,3 +91,63 @@ def test_each_seed_s_corpus_records_every_canary_and_its_expected_slot(seed: int
         assert all(lo <= index[ref].timestamp_ms < hi for ref in canary.event_ids)
     entities = [k.entity for k in c.canaries]
     assert len(set(entities)) == len(entities)
+
+
+# --------------------------------------------------------------------------- #
+# Part 2 (9.1 item 72): the recall gate over the seeds, through the real review
+# --------------------------------------------------------------------------- #
+def _found_by(rep: dict, canary) -> set[str]:
+    """The methods of every lead naming the canary's entity or one of its values."""
+    values = {canary.entity[1], *canary.detail.values()}
+    return {m for lead in rep["leads"] for m in lead["methods"]
+            if lead["entity"]["value"] in values or (lead.get("pair") or {}).get("value") in values}
+
+
+def _review(seed: int, *, variant: str | None = None, watch: bool = True) -> tuple[dict, object]:
+    import asyncio
+
+    from app.engine.hunt_run import rotation_override
+    from hunt_run_support import make_state, report, scheduled_run
+
+    async def go() -> tuple[dict, object]:
+        rotation = rotation_for_seed(seed)
+        state, stack = await make_state(seed, rotation=rotation, variant=variant, watch=watch)
+        with rotation_override(rotation):
+            _job, run_id = await scheduled_run(state)
+        return await report(state, run_id), stack.corpus
+
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(go())
+    finally:
+        loop.close()
+
+
+def test_canary_recall_meets_each_gate() -> None:
+    hits: dict[str, list[bool]] = {k: [] for k in CANARY_KIND_NAMES}
+    everywhere: dict[str, list[bool]] = {k: [] for k in CANARY_KIND_NAMES}
+    misses: list[str] = []
+    for seed in range(canary_seeds()):
+        rep, corpus = _review(seed)
+        for canary in corpus.canaries:
+            methods = _found_by(rep, canary)
+            everywhere[canary.kind].append(bool(methods))
+            if not canary.gate_applies:
+                continue
+            hits[canary.kind].append(bool(methods))
+            if not methods:
+                misses.append(f"seed {seed}: {canary.kind} expected in slot {canary.expected_slot}")
+    for kind in CANARY_KINDS:
+        seen = hits[kind.kind]
+        if seen:
+            recall = sum(seen) / len(seen)
+            assert recall >= kind.min_recall, (kind.kind, recall, misses)
+    # The conditional kinds' recall over every seed is reported, not gated.
+    print({k: f"{sum(v)}/{len(v)}" for k, v in everywhere.items()})
+
+
+def test_false_leads_on_the_canary_free_corpus_are_at_most_ten() -> None:
+    from app.engine.hunt_eval.canaries import MAX_FALSE_LEADS_PER_RUN
+
+    rep, _corpus = _review(0, variant="no_canaries", watch=False)
+    assert len(rep["leads"]) <= MAX_FALSE_LEADS_PER_RUN

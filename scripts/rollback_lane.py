@@ -78,6 +78,15 @@ data was tolerated and preserved; 0.2.0's save dropped the Round 19 case fields
 choices survived its preferences rewrite, and the source test report read back
 unchanged.
 
+Round 20 (HUNT SPEC 9.1 item 64) adds, unconditionally: in step 1, N saves a daily event
+review plan through its own schedule route (``hunting`` with a 21-day history), and writes
+a finished ``hunt_run`` job row and the ``hunts`` documents of one report (the schedule,
+the report core and detail, and the index) through its own stores. In step 2, N-1 boots
+healthy on them (a release that does not know the ``hunt_run`` kind skips the row). In
+step 3, N serves the report again, and the plan as N-1 left it: the 21-day history when N-1
+defines ``hunting`` or keeps unknown preference keys, the default 14 otherwise (the DEPLOY
+rollback line).
+
 With ``"forward_contract": true`` in the pin file (set it once N-1 is a release that
 carries the forward-compatibility contract: tolerated unknown job kinds, preserved
 unknown preference keys, corpus-migration markers), the lane also plants synthetic
@@ -221,6 +230,12 @@ GUIDANCE_SETTING_KEY = "investigator_guidance_max_chars"
 #: module of a release that keeps unknown preference keys when it saves them.
 DEFINES_GUIDANCE_SETTING = "investigator_guidance_max_chars"
 KEEPS_UNKNOWN_PREFERENCES = Path("app") / "preferences_roundtrip.py"
+#: Round 20 (HUNT): the planted daily event review run and the plan's history length.
+HUNT_RUN_ID = "hunt-0123456789ab"
+HUNT_JOB_ID = "job-rollback-lane-hunt"
+HUNT_HISTORY_DAYS = 21
+HUNT_HISTORY_DEFAULT = 14
+DEFINES_HUNTING = "class HuntingConfig"
 #: The update id grammar (``models.DISMISSED_INTRO_ID_PATTERN``).
 UPDATE_ID_PATTERN = r"[a-z0-9][a-z0-9_.:-]{0,63}"
 #: The Round 19 plants (REL-D16): an Event activity case whose ``member_count`` is above
@@ -722,6 +737,8 @@ class Lane:
         self.round17: dict[str, Any] = {}
         #: The Round 19 plants as N wrote them (REL-D16).
         self.round19: dict[str, Any] = {}
+        #: The Round 20 (HUNT) plants as N wrote them.
+        self.round20: dict[str, Any] = {}
 
     # ----- set-up ------------------------------------------------------ #
     def materialise_previous(self) -> None:
@@ -1415,6 +1432,108 @@ class Lane:
             "release-n again: the source test report reads back unchanged",
         ]
 
+    # ----- Round 20 (HUNT): the daily event review ----------------------- #
+    def plant_round20(self, boot: Boot) -> None:
+        """On release N: the plan through N's own schedule route, then a finished
+        ``hunt_run`` job row and one report's ``hunts`` documents through N's stores. N
+        serves the report and the plan back."""
+        status, schedule = boot.get("/api/hunts/schedule")
+        check(status == 200 and isinstance(schedule, dict), f"release-n: /api/hunts/schedule answered {status}")
+        status, body = boot.put("/api/hunts/schedule", {
+            "plan": {"history_days": HUNT_HISTORY_DAYS},
+            "expected_plan_revision": int((schedule.get("plan") or {}).get("plan_revision") or 0),
+        })
+        check(status == 200, f"release-n: the daily event review plan write answered {status} {body}")
+        self.round20 = asyncio.run(self._plant_round20())
+        self.assert_hunt_report(boot)
+        self.assert_hunt_plan(boot, history_days=HUNT_HISTORY_DAYS)
+
+    async def _plant_round20(self) -> dict[str, Any]:
+        _backend_on_path()
+        from datetime import datetime, timedelta, timezone  # noqa: PLC0415
+
+        from app.stores.hunts import HuntStore  # noqa: PLC0415
+        from app.stores.sql import SqlKVStore, build_async_engine  # noqa: PLC0415
+
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        reviewed = (now - timedelta(days=1)).date().isoformat()
+        started = (now - timedelta(minutes=10)).isoformat()
+        finished = (now - timedelta(minutes=5)).isoformat()
+        engine = build_async_engine(self.url)
+        try:
+            kv = SqlKVStore(engine)
+            registry = await kv.get("jobs", "jobs") or {"jobs": {}, "idempotency": {}, "factory_fence": ""}
+            registry["jobs"][HUNT_JOB_ID] = {
+                "job_id": HUNT_JOB_ID, "kind": "hunt_run", "actor": "", "actor_generation": "",
+                "created_at": started, "started_at": started, "finished_at": finished, "status": "succeeded",
+                "request_fingerprint": "a" * 64, "idempotency_key_hash": "b" * 64,
+                "params": {"run_id": HUNT_RUN_ID, "kind": "manual", "fire_date": None, "reviewed_date": reviewed,
+                           "window_from": started, "window_to": finished, "zone": "UTC", "plan_hash": "c" * 64,
+                           "generation": 0},
+                "item_states": {"finalize": "succeeded"},
+            }
+            registry["idempotency"]["b" * 64] = HUNT_JOB_ID
+            await kv.put("jobs", "jobs", registry)
+            store = HuntStore(kv)
+            summary = {"run_id": HUNT_RUN_ID, "kind": "manual", "reviewed_date": reviewed, "fire_date": None,
+                       "zone": "UTC", "state": "succeeded", "leads": 0, "new_leads": 0, "data_problems": 0,
+                       "started_at": started, "finished_at": finished, "failure_code": None}
+            core = {"schema": 1, **{k: v for k, v in summary.items() if k not in ("leads", "new_leads",
+                                                                                  "data_problems")},
+                    "window": {"from": started, "to": finished, "label": f"{reviewed} (UTC)"}, "owner": "",
+                    "sources": [], "slots": [], "leads": [], "partial_flags": [], "trimmed": []}
+            await store.write_report(HUNT_RUN_ID, core, {"run_id": HUNT_RUN_ID, "queries": [],
+                                                          "random_review": None, "telemetry": []})
+            await store.mutate("index", lambda _p, _r: {"rows": [summary]})
+
+            def schedule(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+                payload.setdefault("state", "off")
+                payload["manual_runs"] = {"day": now.date().isoformat(), "count": 1}
+                return payload
+
+            await store.mutate("schedule", schedule)
+        finally:
+            await engine.dispose()
+        return {"reviewed_date": reviewed}
+
+    def assert_hunt_report(self, boot: Boot) -> None:
+        """This build lists the planted report and serves it."""
+        status, page = boot.get("/api/hunts/reports")
+        items = (page or {}).get("items") if isinstance(page, dict) else None
+        check(status == 200 and isinstance(items, list), f"{boot.label}: /api/hunts/reports answered {status}")
+        check(any(i.get("run_id") == HUNT_RUN_ID for i in items), f"{boot.label}: the planted report is not listed")
+        status, report = boot.get(f"/api/hunts/reports/{HUNT_RUN_ID}")
+        check(status == 200 and isinstance(report, dict) and report.get("state") == "succeeded",
+              f"{boot.label}: the planted report answered {status}")
+
+    def assert_hunt_plan(self, boot: Boot, *, history_days: int) -> None:
+        status, schedule = boot.get("/api/hunts/schedule")
+        check(status == 200 and isinstance(schedule, dict), f"{boot.label}: /api/hunts/schedule answered {status}")
+        got = int((schedule.get("plan") or {}).get("history_days") or 0)
+        check(got == history_days, f"{boot.label}: the plan's history is {got} days, expected {history_days}")
+        check(schedule.get("state") in ("off", "paused"), f"{boot.label}: the review is {schedule.get('state')!r}")
+
+    def assert_round20_return(self, boot: Boot) -> list[str]:
+        """On release N again: the report as N wrote it, and the plan as N-1 left it."""
+        kept = previous_defines(self.previous_backend, DEFINES_HUNTING, module="config.py") or (
+            previous_keeps_unknown_preferences(self.previous_backend)
+        )
+        self.assert_hunt_report(boot)
+        self.assert_hunt_plan(boot, history_days=HUNT_HISTORY_DAYS if kept else HUNT_HISTORY_DEFAULT)
+        job = asyncio.run(self._stored("jobs", "jobs")) or {}
+        row = ((job.get("jobs") or {}) if isinstance(job, dict) else {}).get(HUNT_JOB_ID)
+        out = ["release-n again: the daily event review's report reads back"]
+        if row is not None:
+            check(row.get("kind") == "hunt_run", "release-n again: the hunt_run job row changed kind")
+            out.append("release-n again: the hunt_run job row is kept")
+        else:
+            out.append("release-n again: N-1 rewrote the jobs registry without the hunt_run row it does not know")
+        out.append(
+            f"release-n again: the plan keeps its {HUNT_HISTORY_DAYS}-day history" if kept else
+            "release-n again: N-1's preferences rewrite dropped the plan; it reads the default"
+        )
+        return out
+
     # ----- the phases -------------------------------------------------- #
     def phase_n(self) -> None:
         boot = self.boot("release-n", BACKEND, sys.executable)
@@ -1443,6 +1562,7 @@ class Lane:
         self.plant_round16(boot)
         self.plant_round17(boot)
         self.plant_round19(boot)
+        self.plant_round20(boot)
         self.stop(boot)
         self.results.append("release-n: wrote an audit export, the migrated corpus and runbook settings")
         self.results.append("release-n: recorded an auto-close review and a screenshot on an agent-closed case")
@@ -1457,6 +1577,7 @@ class Lane:
             "release-n: wrote an event activity case counting more members than it keeps, changed "
             "events_routing and stored a source test report"
         )
+        self.results.append("release-n: saved a daily event review plan and wrote a report and its hunt_run job row")
 
     def phase_previous(self) -> None:
         boot = self.boot("release-n-1", self.previous_backend, self.previous_python)
@@ -1506,6 +1627,7 @@ class Lane:
         round16 = self.assert_round16_return(boot)
         round17 = self.assert_round17_return(boot)
         round19 = self.assert_round19_return(boot)
+        round20 = self.assert_round20_return(boot)
         self.stop(boot)
         self.results.append("release-n again: the runbook settings survived the round trip")
         self.results.append(review_marker_note(case))
@@ -1513,6 +1635,7 @@ class Lane:
         self.results.extend(round16)
         self.results.extend(round17)
         self.results.extend(round19)
+        self.results.extend(round20)
 
     # ----- synthetic future data (forward_contract) -------------------- #
     async def _plant_future(self) -> dict[str, Any]:
