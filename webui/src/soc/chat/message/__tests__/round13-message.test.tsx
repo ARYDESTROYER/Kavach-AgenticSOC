@@ -192,7 +192,8 @@ describe('the action row at every width (Round 20 D40)', () => {
     renderMessage({ item: assistantItem() });
     const meta = screen.getByTestId('meta-row');
     // One DOM order (the wide one); below 30rem the row reverses its two groups.
-    expect(meta).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
+    expect(meta).toHaveClass('@container/meta');
+    expect(meta.firstElementChild).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
     expect(within(meta).getByRole('button', { name: 'Copy answer' })).toBeInTheDocument();
     expect(within(meta).getByRole('button', { name: 'Sources 1' })).toBeInTheDocument();
     expect(screen.queryByTestId('answer-more-actions-narrow')).toBeNull();

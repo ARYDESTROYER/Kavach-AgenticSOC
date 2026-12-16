@@ -447,6 +447,9 @@ describe('report (Brief)', () => {
     const four = { ...raw, sections: [...raw.sections, { ...raw.sections[0], id: 'extra', heading: 'Extra notes' }] } as ReportBlock;
     show(four, { domId: 'm9' });
     const toc = screen.getByRole('button', { name: /Contents \(4 sections\)/ });
+    // Round 20 (6.9): a quiet disclosure, closed until asked for.
+    expect(toc).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toc);
     expect(toc).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Watch next shift' }));
     expect(document.activeElement).toHaveTextContent('Watch next shift');

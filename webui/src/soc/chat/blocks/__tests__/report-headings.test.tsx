@@ -10,7 +10,7 @@
  * its visible title and the heading stays for assistive tech and the contents jump; in an
  * export the section heading stays and the card's repeated title is left out.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/soc/components/announcer', () => ({ useAnnouncer: () => vi.fn() }));
@@ -85,6 +85,8 @@ describe('the document layout', () => {
     render(<AnswerBlocks blocks={[PERFORMANCE]} messageId="m1" />);
     const contents = screen.getByRole('button', { name: /Contents \(5 sections\)/ });
     expect(contents).toBeInTheDocument();
+    // Round 20 (6.9): closed until asked for; opened, it names every section.
+    fireEvent.click(contents);
     expect(screen.getByRole('button', { name: 'AI cost' })).toBeInTheDocument();
   });
 });

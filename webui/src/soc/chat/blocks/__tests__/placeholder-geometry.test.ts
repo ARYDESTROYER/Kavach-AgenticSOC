@@ -9,25 +9,40 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  BAR_LIST_GAP,
+  BAR_LIST_ROW_H,
   CASE_ROW_H,
   CHART_CONTROLS_H,
   CHART_PLOT_H,
   CHART_PLOT_H_COMPACT,
+  ENTITY_FACT_GAP,
+  ENTITY_FACT_H,
+  ENTITY_GAUGE_H,
+  ENTITY_HEAD_H,
+  ENTITY_LINK_H,
+  ENTITY_PART_GAP,
+  ENTITY_SEEN_H,
+  HBAR_AXIS_H,
   HBAR_ROW_H,
   HEATMAP_CELL_H,
   HEATMAP_HEADER_H,
   KPI_TILE_H,
   LEGEND_GAP_H,
   LEGEND_ITEM_W,
+  LEGEND_ROW_GAP,
   LEGEND_ROW_H,
   TABLE_HEADER_H,
   TABLE_INLINE_ROWS,
   TABLE_ROW_H,
   TABLE_VIEW_ALL_H,
   TIMELINE_ROW_H,
+  TRUNC_NOTE_H,
+  fitsBarList,
   kpiColumns,
+  legendHeight,
   legendRows,
   placeholderBodyHeight,
+  truncationNoteHeight,
 } from '../placeholder-geometry';
 import { INLINE_ROWS } from '../renderers/TableView';
 import { chartHeight } from '../charts/ChartBlockView';
@@ -39,23 +54,83 @@ const chart = (kind: string, n: number, xs = 3) =>
 const table = (rows: number) => ({ id: 't', type: 'table', columns: [{ key: 'a', label: 'A' }], rows: Array.from({ length: rows }, (_, i) => [String(i)]) }) as unknown as AnswerBlock;
 
 describe('chart bodies', () => {
-  it('a single-series chart is its control row and its plot', () => {
-    expect(placeholderBodyHeight(chart('line', 1), 720)).toBe(CHART_CONTROLS_H + CHART_PLOT_H);
-    expect(placeholderBodyHeight(chart('line', 1), 720, { compact: true })).toBe(CHART_CONTROLS_H + CHART_PLOT_H_COMPACT);
+  it('a zoomable line chart is its control row and its plot; a bar chart its plot', () => {
+    expect(placeholderBodyHeight(chart('line', 1, 6), 720)).toBe(CHART_CONTROLS_H + CHART_PLOT_H);
+    expect(placeholderBodyHeight(chart('line', 1, 6), 720, { compact: true })).toBe(CHART_CONTROLS_H + CHART_PLOT_H_COMPACT);
+    // Fewer than four points: no zoom, so no control row.
+    expect(placeholderBodyHeight(chart('line', 1, 3), 720)).toBe(CHART_PLOT_H);
+    expect(placeholderBodyHeight(chart('bar', 1), 720)).toBe(CHART_PLOT_H);
   });
 
-  it('adds legend rows by the series count and the width', () => {
+  it('adds legend rows as the legend wraps its items at the width', () => {
     expect(legendRows(1, 720)).toBe(0);
-    const perRow = Math.floor(720 / LEGEND_ITEM_W);
-    expect(legendRows(perRow, 720)).toBe(1);
-    expect(legendRows(perRow + 1, 720)).toBe(2);
-    expect(placeholderBodyHeight(chart('bar', 5), 720)).toBe(CHART_CONTROLS_H + CHART_PLOT_H + LEGEND_GAP_H + legendRows(5, 720) * LEGEND_ROW_H);
+    // A 720px block leaves 686px: five 112px items and their 8px gaps fit on one row.
+    expect(legendRows(5, 720)).toBe(1);
+    expect(legendRows(6, 720)).toBe(2);
+    expect(LEGEND_ITEM_W).toBe(112);
+    const five = chart('bar', 5);
+    const rows = legendRows((five as { series: never }).series, 720, 'count');
+    expect(placeholderBodyHeight(five, 720)).toBe(CHART_PLOT_H + legendHeight(rows));
+    expect(legendHeight(1)).toBe(LEGEND_GAP_H + LEGEND_ROW_H);
+    expect(legendHeight(2)).toBe(LEGEND_GAP_H + 2 * LEGEND_ROW_H + LEGEND_ROW_GAP);
     // A narrower column wraps the legend onto more rows.
     expect(legendRows(5, 320)).toBeGreaterThan(legendRows(5, 720));
   });
 
-  it('a horizontal bar chart is its rows', () => {
-    expect(placeholderBodyHeight(chart('hbar', 1, 6), 720)).toBe(6 * HBAR_ROW_H);
+  it('uses the caller’s text measure for the wrap', () => {
+    const series = (chart('bar', 3) as { series: never }).series;
+    expect(legendRows(series, 720, 'count', () => 10)).toBe(1);
+    expect(legendRows(series, 720, 'count', () => 400)).toBe(3);
+  });
+
+  it('a horizontal bar chart is its bar list, or its drawn rows, axis and legend', () => {
+    // One series of ten rows or fewer: the bar list (the renderer's own rule).
+    const list = chart('hbar', 1, 6);
+    expect(fitsBarList(list as never)).toBe(true);
+    expect(placeholderBodyHeight(list, 720)).toBe(6 * BAR_LIST_ROW_H + 5 * BAR_LIST_GAP);
+    // Twelve rows: the drawn chart, its rows and its value axis.
+    expect(placeholderBodyHeight(chart('hbar', 1, 12), 720)).toBe(12 * HBAR_ROW_H + HBAR_AXIS_H);
+    // Two series: taller rows (8px a bar and 10px) and the legend under it.
+    const two = chart('hbar', 2, 4);
+    const rows = legendRows((two as { series: never }).series, 720, 'count');
+    expect(placeholderBodyHeight(two, 720)).toBe(4 * Math.max(HBAR_ROW_H, 2 * 8 + 10) + HBAR_AXIS_H + legendHeight(rows));
+  });
+
+  it('adds the cut note unless the caption already states the count', () => {
+    const cut = { ...(chart('hbar', 1, 6) as object), truncated: true, total: 40 } as unknown as AnswerBlock;
+    expect(truncationNoteHeight(cut)).toBe(TRUNC_NOTE_H);
+    expect(placeholderBodyHeight(cut, 720)).toBe(6 * BAR_LIST_ROW_H + 5 * BAR_LIST_GAP + TRUNC_NOTE_H);
+    const stated = { ...(cut as object), caption: 'Top 6 of 40 · last 24 hours' } as unknown as AnswerBlock;
+    expect(truncationNoteHeight(stated)).toBe(0);
+    const stored = { ...(chart('bar', 1) as object), downsampled_for_storage: true } as unknown as AnswerBlock;
+    expect(truncationNoteHeight(stored)).toBe(TRUNC_NOTE_H);
+  });
+});
+
+describe('the entity card (text-driven, outside the claim)', () => {
+  const entity = (facts: number, extra: object = {}) =>
+    ({
+      id: 'e',
+      type: 'entity',
+      entity: { kind: 'host', value: 'srv-web03' },
+      facts: Array.from({ length: facts }, (_, i) => ({ label: `Fact ${i}`, value: 'v' })),
+      reputation: [],
+      counts: [],
+      related_cases: [],
+      ...extra,
+    }) as unknown as AnswerBlock;
+
+  it('reserves its head, its fact rows, the gauge beside them and the Investigate link', () => {
+    // The Demo's case entity at 1440 x 900: seven facts, first and last seen, a risk.
+    const demo = entity(7, { first_seen: '2026-12-16T13:28:19Z', last_seen: '2026-12-16T13:28:19Z', risk: 28 });
+    expect(placeholderBodyHeight(demo, 776)).toBe(270);
+    // A narrow card puts the gauge below the facts.
+    const column = ENTITY_HEAD_H + ENTITY_SEEN_H + ENTITY_PART_GAP + 7 * ENTITY_FACT_H + 6 * ENTITY_FACT_GAP;
+    expect(placeholderBodyHeight(demo, 340)).toBe(column + ENTITY_PART_GAP + ENTITY_GAUGE_H + ENTITY_PART_GAP + ENTITY_LINK_H);
+    // A "Kind" fact repeats the badge and is not listed.
+    expect(placeholderBodyHeight(entity(2, { facts: [{ label: 'Kind', value: 'host' }, { label: 'Case', value: 'x' }] }), 776)).toBe(
+      ENTITY_HEAD_H + ENTITY_PART_GAP + ENTITY_FACT_H + ENTITY_PART_GAP + ENTITY_LINK_H,
+    );
   });
 });
 
@@ -68,17 +143,19 @@ describe('table, list, KPI, timeline and heatmap bodies', () => {
 
   it('a case list is its rows', () => {
     const list = { id: 'l', type: 'case_list', items: Array.from({ length: 4 }, () => ({})) } as unknown as AnswerBlock;
-    expect(placeholderBodyHeight(list, 720)).toBe(4 * CASE_ROW_H);
+    expect(placeholderBodyHeight(list, 720)).toBe(4 * CASE_ROW_H + 1);
   });
 
   it('a KPI group is its tile rows by the strip’s column steps', () => {
     const kpis = (n: number) => ({ id: 'k', type: 'kpi_group', items: Array.from({ length: n }, () => ({})) }) as unknown as AnswerBlock;
+    // The strip's steps over the body's width plus its 24px overhang (`kpiGridColumns`).
     expect(kpiColumns(4, 720)).toBe(4);
     expect(kpiColumns(4, 500)).toBe(2);
     expect(kpiColumns(3, 360)).toBe(1);
+    expect(kpiColumns(5, 720)).toBe(3);
     expect(placeholderBodyHeight(kpis(4), 720)).toBe(KPI_TILE_H);
-    expect(placeholderBodyHeight(kpis(4), 500)).toBe(2 * KPI_TILE_H);
-    expect(placeholderBodyHeight(kpis(5), 720)).toBe(2 * KPI_TILE_H);
+    expect(placeholderBodyHeight(kpis(4), 500)).toBe(2 * KPI_TILE_H + 1);
+    expect(placeholderBodyHeight(kpis(5), 720)).toBe(2 * KPI_TILE_H + 1);
   });
 
   it('a timeline and a heatmap are their rows', () => {

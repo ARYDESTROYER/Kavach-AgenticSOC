@@ -142,7 +142,8 @@ describe('Message — completed', () => {
     expect(disclosure).toHaveTextContent(/^Searched logs, counted cases, 2 lookups, 2\.4 s$/);
     // D40: the action row keeps Sources and the cost at every width (it reverses its groups
     // below 30rem, nothing moves into ⋯).
-    expect(meta).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
+    // The swap sits on the size container's child row.
+    expect(meta.firstElementChild).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
     expect(within(meta).getByTestId('answer-provenance')).toContainElement(cost);
   });
 

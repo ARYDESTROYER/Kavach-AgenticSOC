@@ -47,7 +47,8 @@ import { useOptionalPrefs } from '@/soc/prefs';
 import { ChatMarkdown } from '../ChatMarkdown';
 import { isSafeChatId } from '../chat-api';
 import { BlockPlaceholder } from '../blocks/BlockFrame';
-import { blockWidth } from '../blocks/layout';
+import { blockWidth, sharedScope } from '../blocks/layout';
+import type { TextMeasure } from '../blocks/placeholder-geometry';
 import { legacyTableBlock, parseBlocks, type AnswerBlock } from '../blocks/schema';
 import { isUnsavedTurn, type ChatAssistantItem, type ChatEngine } from '../useChatEngine';
 import { ActionRow } from './ActionRow';
@@ -167,6 +168,29 @@ const REPORT_REFUSED = 'The report cannot take more items';
  * take (`placeholder-geometry.ts`), in the column it will take. Motionless; the measured
  * column width decides legend rows and KPI columns before the first paint.
  */
+/**
+ * Text measurement for the placeholders' legend wrap: a canvas at the legend's own type
+ * (12px medium in the page's font), or nothing where there is no canvas (tests).
+ */
+function useLegendMeasure(ref: React.RefObject<HTMLElement>): TextMeasure | undefined {
+  const [measure, setMeasure] = React.useState<TextMeasure | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof document === 'undefined') return;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = document.createElement('canvas').getContext('2d');
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return;
+    ctx.font = `500 12px ${getComputedStyle(el).fontFamily || 'sans-serif'}`;
+    const context = ctx;
+    setMeasure(() => (text: string) => context.measureText(text).width);
+  }, [ref]);
+  return measure;
+}
+
 function BlocksPlaceholder({ blocks, compact }: { blocks: readonly AnswerBlock[]; compact: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState<number | null>(null);
@@ -174,12 +198,29 @@ function BlocksPlaceholder({ blocks, compact }: { blocks: readonly AnswerBlock[]
     const el = ref.current;
     if (el && el.clientWidth > 0) setWidth(Math.min(el.clientWidth, 768));
   }, []);
+  const measure = useLegendMeasure(ref);
+  // The answer's one scope line, as AnswerBlocks draws it, so each card's caption (and the
+  // first card's place) is the one the resolved blocks will show.
+  const scope = React.useMemo(() => (compact ? null : sharedScope(blocks)), [blocks, compact]);
   return (
     <div ref={ref} className="flex min-w-0 flex-col gap-4" aria-hidden data-testid="blocks-loading">
       {blocks.map((block, index) => (
-        <div key={`${index}-${block.id}`} className="min-w-0" data-block-type={block.type} data-block-width={blockWidth(block)}>
-          <BlockPlaceholder block={block} width={width} compact={compact} />
-        </div>
+        <React.Fragment key={`${index}-${block.id}`}>
+          {scope && index === scope.members[0] ? (
+            <p className="-mb-2 text-xs text-muted-foreground proportional-nums" data-scope-line="">
+              {scope.line}
+            </p>
+          ) : null}
+          <div className="min-w-0" data-block-type={block.type} data-block-width={blockWidth(block)}>
+            <BlockPlaceholder
+              block={block}
+              width={width}
+              compact={compact}
+              scope={scope && scope.members.includes(index) ? scope : null}
+              measure={measure}
+            />
+          </div>
+        </React.Fragment>
       ))}
     </div>
   );
@@ -218,22 +259,23 @@ function MessageView({
   // turn settles, and is reopened in place from the process line. Restored turns: closed.
   // Once the analyst toggles it, their choice wins for the rest of the turn (A14); a new
   // run of the turn (Retry) starts over.
-  const [logOpen, setLogOpen] = React.useState(running && !item.restored);
-  const logTouched = React.useRef(false);
-  const toggleLog = React.useCallback(() => {
-    logTouched.current = true;
-    setLogOpen((open) => !open);
-  }, []);
+  //
+  // Derived while rendering, never set from an effect: the frame that first draws the
+  // answer text (or the settled answer) is the frame the log closes in, so the text never
+  // paints below an open log and then jumps up (M1 (d), a layout shift of about 0.09).
   const hasLiveText = !!live?.text;
-  React.useEffect(() => {
-    if (running && hasLiveText && !logTouched.current) setLogOpen(false);
-  }, [running, hasLiveText]);
-  const wasRunning = React.useRef(running);
-  React.useEffect(() => {
-    if (wasRunning.current && !running && !logTouched.current) setLogOpen(false);
-    if (!wasRunning.current && running) logTouched.current = false;
-    wasRunning.current = running;
-  }, [running]);
+  const autoOpen = running && !item.restored && !hasLiveText;
+  const [userLog, setUserLog] = React.useState<boolean | null>(null);
+  const [runSeen, setRunSeen] = React.useState(running);
+  if (runSeen !== running) {
+    setRunSeen(running);
+    // A new run of the turn (Retry) starts over; the analyst's choice holds until then.
+    if (running) setUserLog(null);
+  }
+  const logOpen = userLog ?? autoOpen;
+  const toggleLog = React.useCallback(() => {
+    setUserLog((choice) => !(choice ?? autoOpen));
+  }, [autoOpen]);
 
   const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [focusSource, setFocusSource] = React.useState<number | null>(null);

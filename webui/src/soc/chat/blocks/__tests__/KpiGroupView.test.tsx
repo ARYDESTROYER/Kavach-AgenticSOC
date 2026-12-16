@@ -194,11 +194,15 @@ describe('KPI frame by host', () => {
     expect(kpiHung(container)).toBe(true);
   });
 
-  it('a report leaf has no card frame, so its KPI group keeps its own closed frame (like a case list or table leaf)', () => {
-    const { container } = card(galleryBlock('kpis'), { nested: true, headingLevel: 6 });
+  it('a report leaf sits inside the Brief\'s panel, so its KPI group hangs like a top-level card\'s (Round 20 D6); print keeps the closed frame', () => {
+    const { container, unmount } = card(galleryBlock('kpis'), { nested: true, headingLevel: 6 });
     expect(container.querySelector('figure')).not.toHaveClass('border');
-    expect(kpiFrame(container)).toBe('framed');
-    expect(kpiHung(container)).toBe(false);
+    expect(kpiFrame(container)).toBe('bare');
+    expect(kpiHung(container)).toBe(true);
+    unmount();
+    const printed = card(galleryBlock('kpis'), { nested: true, headingLevel: 6, staticMode: true });
+    expect(kpiFrame(printed.container)).toBe('framed');
+    expect(kpiHung(printed.container)).toBe(false);
   });
 
   it('a bare card (a report panel item) and the expanded sheet keep the closed frame too', () => {
@@ -249,14 +253,18 @@ describe('KPI frame by host', () => {
     expect(note.className).not.toMatch(/(^|\s)-?m[xl]-/);
   });
 
-  it('a period comparison draws its own closed frame in a report leaf, a bare card and the expanded sheet', () => {
+  it('a period comparison draws its own closed frame in a printed report leaf, a bare card and the expanded sheet (Round 20 D6)', () => {
     const block = round12Block('compare-tiles');
-    const leaf = card(block, { nested: true, headingLevel: 6 });
+    const leaf = card(block, { nested: true, headingLevel: 6, staticMode: true });
     expect(leaf.container.querySelector('figure')).not.toHaveClass('border');
     expect(kpiFrame(screen.getByTestId('block-comparison'))).toBe('framed');
     expect(kpiHung(screen.getByTestId('block-comparison'))).toBe(false);
     expect(screen.getByTestId('block-comparison').querySelector('[data-kpi-grid-frame]')).toHaveClass('border', 'rounded-md');
     leaf.unmount();
+    // On screen the leaf sits in the Brief's panel and hangs instead.
+    const onScreen = card(block, { nested: true, headingLevel: 6 });
+    expect(kpiFrame(screen.getByTestId('block-comparison'))).toBe('bare');
+    onScreen.unmount();
     const bare = card(block, { bare: true });
     expect(kpiFrame(bare.container)).toBe('framed');
     expect(kpiHung(bare.container)).toBe(false);
@@ -270,7 +278,7 @@ describe('KPI frame by host', () => {
     expect(kpiHung(sheet.container)).toBe(false);
   });
 
-  it('a comparison inside a report: the comparison leaf is framed like the KPI leaf beside it', () => {
+  it('a comparison inside a report: the comparison leaf hangs like the KPI leaf beside it, in the Brief\'s panel (Round 20 D6)', () => {
     const brief = GALLERY_RAW.find((b) => (b as { id?: string }).id === 'shift-brief') as { sections: unknown[] };
     const tiles = ROUND12_RAW.find((b) => (b as { id?: string }).id === 'compare-tiles');
     const report = parseBlock({ ...brief, sections: [{ id: 'volume', heading: 'Volume', blocks: [tiles] }, ...brief.sections] });
@@ -280,9 +288,9 @@ describe('KPI frame by host', () => {
     const comparison = screen.getByTestId('block-comparison');
     const kpis = screen.getByTestId('block-kpis');
     expect(comparison.closest('figure')?.parentElement?.closest('figure')).not.toBeNull();
-    expect(kpiFrame(comparison)).toBe('framed');
-    expect(kpiFrame(kpis)).toBe('framed');
-    expect(kpiHung(comparison)).toBe(false);
+    expect(kpiFrame(comparison)).toBe('bare');
+    expect(kpiFrame(kpis)).toBe('bare');
+    expect(kpiHung(comparison)).toBe(true);
   });
 
   it('an entity\'s linked counts follow the static contract: no button on paper, the change on its own line', () => {

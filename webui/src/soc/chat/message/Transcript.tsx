@@ -809,6 +809,30 @@ export function Transcript({
   // starters, squeezed by a card above the composer on a phone) has none to jump to.
   const jumpShown = showJump && hasTurns && !replace;
   const lastIndex = exchanges.length - 1;
+  // A requested message (a deep link): its exchange, the one before it (the peek) and every
+  // later one lay out at once, so the first scroll to it lands where it stays; deferred
+  // turns rendering at their real height as they came into view re-aligned it several
+  // times (M1 (c), a layout shift of up to 0.48 on a slow load). The range is kept by
+  // exchange key for the rest of the thread: deferring those turns again when the request
+  // ends would drop them to the 320 px estimate (a turn laid out without the deferral has
+  // no remembered size) and move everything the reader sees.
+  const targetIndex = highlight
+    ? exchanges.findIndex(
+        (exchange) => exchange.user?.messageId === highlight.messageId || exchange.assistant?.messageId === highlight.messageId,
+      )
+    : -1;
+  const eagerKeyRef = React.useRef<{ thread: string | null; key: string } | null>(null);
+  const threadKey = exchanges[0]?.key ?? null;
+  if (eagerKeyRef.current && eagerKeyRef.current.thread !== threadKey && !exchanges.some((e) => e.key === eagerKeyRef.current?.key)) {
+    eagerKeyRef.current = null;
+  }
+  if (targetIndex >= 0) {
+    const key = exchanges[Math.max(0, targetIndex - 1)].key;
+    const held = eagerKeyRef.current ? exchanges.findIndex((e) => e.key === eagerKeyRef.current?.key) : -1;
+    if (held < 0 || Math.max(0, targetIndex - 1) < held) eagerKeyRef.current = { thread: threadKey, key };
+  }
+  const heldFrom = eagerKeyRef.current ? exchanges.findIndex((e) => e.key === eagerKeyRef.current?.key) : -1;
+  const eagerFrom = heldFrom >= 0 ? Math.min(lastIndex - 1, heldFrom) : lastIndex - 1;
   // The pill zone is the bottom padding of any transcript with turns (T18), so the
   // padding never changes as the pill shows and hides.
   const zonePadded = hasTurns && !replace;
@@ -870,12 +894,15 @@ export function Transcript({
               className={cn(LANE_SUBGRID, compact ? 'gap-y-4' : 'gap-y-8')}
             >
               {exchanges.map((exchange, index) => {
-                const recent = index >= lastIndex - 1;
+                const recent = index >= eagerFrom;
                 const anchored = exchange.key === anchoredKey && index === lastIndex;
                 return (
                   <div
                     key={exchange.key}
                     data-exchange={exchange.key}
+                    // The latest two exchanges lay their cards out at once (BlockCard): a
+                    // card's first frame at its intrinsic size would move what follows it.
+                    data-exchange-recent={recent || undefined}
                     className={cn(
                       LANE_EXCHANGE,
                       'content-start gap-y-3',

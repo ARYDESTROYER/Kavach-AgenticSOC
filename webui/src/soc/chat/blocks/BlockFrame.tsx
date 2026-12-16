@@ -17,8 +17,10 @@
  * The block column (`Message`) is the `blocks` size container the phone padding reads.
  */
 import { cn } from '@/lib/cn';
+import { formatUtc } from './format';
+import { CAPTION_SEPARATOR, ownCaptionParts, type SharedScope } from './layout';
 import type { AnswerBlock } from './schema';
-import { placeholderBodyHeight } from './placeholder-geometry';
+import { placeholderBodyHeight, type TextMeasure } from './placeholder-geometry';
 
 /** The title each block type falls back to (the card's accessible name too). */
 export const TYPE_TITLE: Record<AnswerBlock['type'], string> = {
@@ -65,6 +67,18 @@ export function frameTitle(block: AnswerBlock): string {
   return TYPE_TITLE[block.type];
 }
 
+/**
+ * The caption a card SHOWS (BlockCard's rule): its own caption parts once the answer's
+ * scope line states the shared ones, then its "as of" unless the scope line says it.
+ */
+export function shownCaption(block: AnswerBlock, scope: SharedScope | null): string | null {
+  const asOf = block.as_of ? `as of ${formatUtc(block.as_of)}` : null;
+  const parts = scope
+    ? [...ownCaptionParts(block.caption, scope), ...(asOf && asOf !== scope.asOf ? [asOf] : [])]
+    : [...(block.caption ? [block.caption] : []), ...(asOf ? [asOf] : [])];
+  return parts.length ? parts.join(CAPTION_SEPARATOR) : null;
+}
+
 /** Bare blocks carry no frame (prose and notes). */
 export function isBareBlock(block: AnswerBlock): boolean {
   return block.type === 'markdown' || block.type === 'callout';
@@ -75,9 +89,24 @@ export function isBareBlock(block: AnswerBlock): boolean {
  * title and caption (so their wrapping is real), and a body box of the height the block
  * will take (`placeholderBodyHeight`). Motionless and hidden from assistive technology.
  */
-export function BlockPlaceholder({ block, width, compact = false }: { block: AnswerBlock; width: number | null; compact?: boolean }) {
+export function BlockPlaceholder({
+  block,
+  width,
+  compact = false,
+  scope = null,
+  measure,
+}: {
+  block: AnswerBlock;
+  width: number | null;
+  compact?: boolean;
+  /** The answer's scope line when this block is one of its members (the caption shortens). */
+  scope?: SharedScope | null;
+  /** Text measurement for the legend's wrap (a canvas in the browser). */
+  measure?: TextMeasure;
+}) {
   const bare = isBareBlock(block);
-  const height = placeholderBodyHeight(block, width, { compact });
+  const height = placeholderBodyHeight(block, width, { compact, measure });
+  const caption = block.type === 'report' ? block.caption ?? null : shownCaption(block, scope);
   if (bare) {
     return <div className="rounded-md bg-muted/40" style={{ height }} data-block-type={block.type} data-placeholder="" />;
   }
@@ -87,7 +116,7 @@ export function BlockPlaceholder({ block, width, compact = false }: { block: Ans
       <div className={FRAME_HEADER}>
         <div className="min-w-0 flex-1">
           <p className={cn(brief ? BRIEF_TITLE : FRAME_TITLE, 'w-fit max-w-full truncate')}>{frameTitle(block)}</p>
-          {block.caption ? <p className={FRAME_CAPTION}>{block.caption}</p> : null}
+          {caption ? <p className={FRAME_CAPTION}>{caption}</p> : null}
         </div>
         <span className="-me-2 -mt-1 size-7 shrink-0" />
       </div>

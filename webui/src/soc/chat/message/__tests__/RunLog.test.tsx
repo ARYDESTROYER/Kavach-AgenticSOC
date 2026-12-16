@@ -287,7 +287,7 @@ describe('RunLogList', () => {
   });
 });
 
-describe('RunLogHeader (the process line running, Round 20 D5) — narrow rows (T20, review F4/F14)', () => {
+describe('RunLogHeader (the process line running, Round 20 D5): narrow rows (T20, review F4/F14)', () => {
   const live = (over: Partial<ChatLiveTurn> = {}): ChatLiveTurn =>
     ({
       transport: 'stream',

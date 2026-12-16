@@ -181,6 +181,21 @@ describe('Transcript', () => {
     expect(exchanges).toHaveLength(4);
     expect(exchanges[0].className).toContain('[content-visibility:auto]');
     expect(exchanges[3].className).not.toContain('[content-visibility:auto]');
+    // The latest two mark themselves, so their block cards lay out at once (Round 20 M1):
+    // a card's first frame at its intrinsic size would move what follows it.
+    expect(exchanges.map((el) => el.hasAttribute('data-exchange-recent'))).toEqual([false, false, true, true]);
+  });
+
+  it('lays out a requested older message, the turn before it and every later turn at once', () => {
+    const items: ChatTranscriptItem[] = [];
+    for (let i = 0; i < 6; i += 1) items.push(userItem(`q${i}`), assistantItem({ restored: true, messageId: `m${i}` }));
+    const { container } = renderTranscript({ engine: engineWith(items), highlight: { messageId: 'm2', nonce: 1 } });
+    const exchanges = Array.from(container.querySelectorAll('[data-exchange]'));
+    // Deferred turns would render at their real height only as the scroll passed them,
+    // moving the requested message under the reader (Round 20 M1 (c)).
+    expect(exchanges.map((el) => el.hasAttribute('data-exchange-recent'))).toEqual([false, true, true, true, true, true]);
+    expect(exchanges[0].className).toContain('[content-visibility:auto]');
+    expect(exchanges[1].className).not.toContain('[content-visibility:auto]');
     // Layout containment turns a subgrid into a plain grid (CSS Grid 2), so every
     // exchange repeats the lane tracks instead of subgridding them.
     const tracks = 'grid-cols-[minmax(var(--chat-gutter,0px),1fr)_minmax(0,var(--chat-lane-max,100%))_minmax(var(--chat-gutter,0px),1fr)]';

@@ -28,6 +28,7 @@ import type { ChartBlock, SemanticKey } from '../schema';
 import { isRuleRef } from '../schema';
 import { HatchPattern, MARK_FORCED, ChartShell, useSvgId } from './ChartShell';
 import { usePublishChartView } from './export-context';
+import { HBAR_AXIS_H, HBAR_REF_LABEL_H, HBAR_ROW_H, fitsBarList } from '../placeholder-geometry';
 import type { AnchorRect } from './ChartTooltipPortal';
 import { TooltipBody, type TooltipRow } from './ChartTooltipPortal';
 import { DataTableFallback, srValue } from './DataTableFallback';
@@ -37,13 +38,14 @@ import { asSemantic, categoryStyles, seriesStyles } from './series';
 import { useChartNavigator, type ChartCursor } from './useChartNavigator';
 import { useChartSize } from './useChartSize';
 
-const ROW_H = 26;
+// The row, axis and reference-label heights are the placeholder's (one source, D8 (e)).
+const ROW_H = HBAR_ROW_H;
 const BAR_H = 14;
-const AXIS_H = 18;
+const AXIS_H = HBAR_AXIS_H;
 const LABEL_MAX = 160;
 const GAP = 8;
 /** Room above the rows for a reference line's label. */
-const REF_LABEL_H = 14;
+const REF_LABEL_H = HBAR_REF_LABEL_H;
 
 /** Literal Tailwind classes (JIT-visible) for BarList fills, keyed by axis token. */
 const BAR_CLASS: Record<string, string> = {
@@ -79,16 +81,9 @@ function isNum(v: number | null | undefined): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
-/** The simple-list shortcut applies (BLOCKS.md: single series, ≤ 10 rows, no axis needed). */
-export function fitsBarList(block: ChartBlock): boolean {
-  return (
-    block.series.length === 1 &&
-    block.x.values.length <= 10 &&
-    !block.drill &&
-    !block.reference &&
-    block.series[0].values.every((v) => isNum(v) && v >= 0)
-  );
-}
+/** The simple-list shortcut (BLOCKS.md: single series, ten rows or fewer, no axis needed);
+ * the placeholder reads the same rule. */
+export { fitsBarList };
 
 export interface HBarChartProps {
   block: ChartBlock;

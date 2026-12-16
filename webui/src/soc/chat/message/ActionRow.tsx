@@ -25,34 +25,60 @@
  * edge hangs by its own 8px padding, so its glyph starts on the column edge. The test and
  * capture hooks of the Round 13 row stay: `meta-row`, `usage-trigger`, `answer-more-actions`.
  */
-import * as React from 'react';
-import { BriefcaseBusiness, Check, Copy, FileCheck2, FilePlus2, Layers, MoreHorizontal, RefreshCw } from 'lucide-react';
+import * as React from "react";
+import {
+  BriefcaseBusiness,
+  Check,
+  Copy,
+  FileCheck2,
+  FilePlus2,
+  Layers,
+  MoreHorizontal,
+  RefreshCw,
+} from "lucide-react";
 
-import { cn } from '@/lib/cn';
-import { copyText } from '@/lib/clipboard';
-import { focusRing } from '@/lib/ui-recipes';
-import type { ChatResponse } from '@/lib/types';
-import { IconButton } from '@/soc/components/IconButton';
-import { useAnnouncer } from '@/soc/components/announcer';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
-import { displayText } from '../stream-events';
-import type { MessageReportBinding } from './Message';
-import type { RunLogStep } from './RunLog';
-import { UsageCard } from './UsageCard';
-import { COPY_LAST_ANSWER_KEYS } from './useCopyLastAnswer';
+import { cn } from "@/lib/cn";
+import { copyText } from "@/lib/clipboard";
+import { focusRing } from "@/lib/ui-recipes";
+import type { ChatResponse } from "@/lib/types";
+import { IconButton } from "@/soc/components/IconButton";
+import { useAnnouncer } from "@/soc/components/announcer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
+import { displayText } from "../stream-events";
+import type { MessageReportBinding } from "./Message";
+import type { RunLogStep } from "./RunLog";
+import { UsageCard } from "./UsageCard";
+import { COPY_LAST_ANSWER_KEYS } from "./useCopyLastAnswer";
 
 /** The row's ghost buttons: 28px, their glyph 15px, muted (6.8). */
-export const ROW_BUTTON = 'size-7 text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-[15px]';
+export const ROW_BUTTON =
+  "size-7 text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-[15px]";
 
 /** The fallback reason when a binding refuses adds without saying why. */
-const REPORT_REFUSED = 'The report cannot take more items';
+const REPORT_REFUSED = "The report cannot take more items";
 
 function Dot() {
-  return <span className="size-[3px] shrink-0 rounded-full bg-muted-foreground/70 forced-colors:bg-[CanvasText]" aria-hidden />;
+  return (
+    <span
+      className="size-[3px] shrink-0 rounded-full bg-muted-foreground/70 forced-colors:bg-[CanvasText]"
+      aria-hidden
+    />
+  );
 }
 
-function CopyAnswer({ text, shortcut = false }: { text: string; shortcut?: boolean }) {
+function CopyAnswer({
+  text,
+  shortcut = false,
+}: {
+  text: string;
+  shortcut?: boolean;
+}) {
   const announce = useAnnouncer();
   const [copied, setCopied] = React.useState(false);
   React.useEffect(() => {
@@ -62,7 +88,7 @@ function CopyAnswer({ text, shortcut = false }: { text: string; shortcut?: boole
   }, [copied]);
   return (
     <IconButton
-      label={copied ? 'Copied' : 'Copy answer'}
+      label={copied ? "Copied" : "Copy answer"}
       size="sm"
       className={ROW_BUTTON}
       // The newest answer is also copied by Ctrl/⌘+Shift+C (useCopyLastAnswer).
@@ -72,7 +98,7 @@ function CopyAnswer({ text, shortcut = false }: { text: string; shortcut?: boole
         void copyText(text).then((ok) => {
           if (!ok) return;
           setCopied(true);
-          announce('Copied');
+          announce("Copied");
         });
       }}
     >
@@ -87,7 +113,13 @@ function CopyAnswer({ text, shortcut = false }: { text: string; shortcut?: boole
  * pressed state (ONE stable name, `aria-pressed`); pressing it takes the answer out, and
  * focus then moves to ⋯ (the chip is gone). On a narrow row it is its glyph alone.
  */
-function InReportChip({ report, onRemoved }: { report: MessageReportBinding; onRemoved: () => void }) {
+function InReportChip({
+  report,
+  onRemoved,
+}: {
+  report: MessageReportBinding;
+  onRemoved: () => void;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -99,7 +131,7 @@ function InReportChip({ report, onRemoved }: { report: MessageReportBinding; onR
             onRemoved();
           }}
           className={cn(
-            'inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md text-xs font-medium text-primary hover:bg-hover @[30rem]/meta:px-1.5',
+            "inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md text-xs font-medium text-primary hover:bg-hover @[30rem]/meta:px-1.5",
             focusRing,
           )}
           data-testid="answer-in-report"
@@ -108,7 +140,9 @@ function InReportChip({ report, onRemoved }: { report: MessageReportBinding; onR
           <span className="sr-only @[30rem]/meta:not-sr-only">In report</span>
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top">Remove the answer from the report</TooltipContent>
+      <TooltipContent side="top">
+        Remove the answer from the report
+      </TooltipContent>
     </Tooltip>
   );
 }
@@ -122,15 +156,29 @@ interface MoreActionsProps {
 }
 
 /** The answer's ⋯ menu (Round 13, SPEC-chat T10): Add to report, Add to case and Ask again. */
-function MoreActions({ report, onAddToCase, onAskAgain, busy, triggerRef }: MoreActionsProps) {
+function MoreActions({
+  report,
+  onAddToCase,
+  onAskAgain,
+  busy,
+  triggerRef,
+}: MoreActionsProps) {
   const ownRef = React.useRef<HTMLButtonElement | null>(null);
   const ref = triggerRef ?? ownRef;
   if (!report && !onAddToCase && !onAskAgain) return null;
-  const reportUnavailable = !!report && !report.answerInReport && !report.canAdd;
+  const reportUnavailable =
+    !!report && !report.answerInReport && !report.canAdd;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton ref={ref} label="More actions" size="sm" className={ROW_BUTTON} tooltip={false} data-testid="answer-more-actions">
+        <IconButton
+          ref={ref}
+          label="More actions"
+          size="sm"
+          className={ROW_BUTTON}
+          tooltip={false}
+          data-testid="answer-more-actions"
+        >
           <MoreHorizontal aria-hidden />
         </IconButton>
       </DropdownMenuTrigger>
@@ -142,20 +190,31 @@ function MoreActions({ report, onAddToCase, onAskAgain, busy, triggerRef }: More
           <DropdownMenuItem
             aria-disabled={reportUnavailable || undefined}
             onSelect={report.onToggleAnswer}
-            className={cn(reportUnavailable && 'text-muted-foreground')}
+            className={cn(reportUnavailable && "text-muted-foreground")}
             data-testid="more-actions-report"
           >
-            {report.answerInReport ? <FileCheck2 className="size-3.5" aria-hidden /> : <FilePlus2 className="size-3.5" aria-hidden />}
+            {report.answerInReport ? (
+              <FileCheck2 className="size-3.5" aria-hidden />
+            ) : (
+              <FilePlus2 className="size-3.5" aria-hidden />
+            )}
             <span className="min-w-0">
-              {report.answerInReport ? 'Remove answer from report' : 'Add answer to report'}
+              {report.answerInReport
+                ? "Remove answer from report"
+                : "Add answer to report"}
               {reportUnavailable ? (
-                <span className="block text-2xs text-muted-foreground">{report.disabledReason ?? REPORT_REFUSED}</span>
+                <span className="block text-2xs text-muted-foreground">
+                  {report.disabledReason ?? REPORT_REFUSED}
+                </span>
               ) : null}
             </span>
           </DropdownMenuItem>
         ) : null}
         {onAddToCase ? (
-          <DropdownMenuItem onSelect={() => onAddToCase(ref.current)} data-testid="more-actions-case">
+          <DropdownMenuItem
+            onSelect={() => onAddToCase(ref.current)}
+            data-testid="more-actions-case"
+          >
             <BriefcaseBusiness className="size-3.5" aria-hidden />
             Add to case…
           </DropdownMenuItem>
@@ -175,7 +234,12 @@ export interface ActionRowProps {
   response: ChatResponse;
   steps: readonly RunLogStep[];
   /** The Sources disclosure (absent when nothing was cited). */
-  sources?: { open: boolean; onToggle: () => void; controls: string; count: number } | null;
+  sources?: {
+    open: boolean;
+    onToggle: () => void;
+    controls: string;
+    count: number;
+  } | null;
   /** The answer's text for Copy (null: nothing to copy). */
   copy?: string | null;
   /** Copy is also Ctrl/⌘+Shift+C (the latest answer). */
@@ -207,14 +271,22 @@ export function ActionRow({
 }: ActionRowProps) {
   const moreRef = React.useRef<HTMLButtonElement | null>(null);
   const usage = response.usage ?? null;
-  const sourceNames = Array.from(new Set(steps.flatMap((step) => step.result?.sources ?? [])));
+  const sourceNames = Array.from(
+    new Set(steps.flatMap((step) => step.result?.sources ?? [])),
+  );
   // Per-turn provenance for a turn without a usage card (display text only).
   const provenance = usage
     ? []
-    : [displayText(response.effective_model, 60), displayText(response.effective_source_name || response.effective_source_id, 60)].filter(
-        Boolean,
-      );
-  const simulated = usage?.simulated === true && !(usage.calls === 0 && usage.total_tokens === 0);
+    : [
+        displayText(response.effective_model, 60),
+        displayText(
+          response.effective_source_name || response.effective_source_id,
+          60,
+        ),
+      ].filter(Boolean);
+  const simulated =
+    usage?.simulated === true &&
+    !(usage.calls === 0 && usage.total_tokens === 0);
   const noModel = !!usage && usage.calls === 0 && usage.total_tokens === 0;
 
   // The provenance group, in reading order: Sources, the cost, "simulated".
@@ -225,7 +297,7 @@ export function ActionRow({
         key="sources"
         type="button"
         className={cn(
-          'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 hover:bg-hover hover:text-foreground @[30rem]/meta:-ms-2',
+          "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 hover:bg-hover hover:text-foreground @[30rem]/meta:-ms-2",
           focusRing,
         )}
         aria-expanded={sources.open}
@@ -234,7 +306,8 @@ export function ActionRow({
         data-testid="answer-sources"
       >
         <Layers className="size-3.5 shrink-0" aria-hidden />
-        Sources <span className="font-medium text-foreground">{sources.count}</span>
+        Sources{" "}
+        <span className="font-medium text-foreground">{sources.count}</span>
       </button>,
     );
   }
@@ -245,7 +318,12 @@ export function ActionRow({
           No model call · $0
         </span>
       ) : (
-        <UsageCard key="usage" usage={usage} sources={sourceNames} simulatedOutside />
+        <UsageCard
+          key="usage"
+          usage={usage}
+          sources={sourceNames}
+          simulatedOutside
+        />
       ),
     );
     if (simulated) {
@@ -267,7 +345,10 @@ export function ActionRow({
     items.push(
       <span
         key={`p${index}`}
-        className={cn('min-w-0 truncate', index === 0 && response.effective_model ? 'font-mono' : undefined)}
+        className={cn(
+          "min-w-0 truncate",
+          index === 0 && response.effective_model ? "font-mono" : undefined,
+        )}
         title={value}
         data-testid="turn-provenance"
       >
@@ -276,42 +357,64 @@ export function ActionRow({
     ),
   );
 
-  const hasActions = !!copy || !!rating || !!report || !!onAddToCase || !!onAskAgain;
+  const hasActions =
+    !!copy || !!rating || !!report || !!onAddToCase || !!onAskAgain;
+  // The row is its own size container's CHILD: a container query never styles the
+  // container itself, so the 30rem swap lives on the inner flex row.
   return (
     <div
       className={cn(
-        '@container/meta flex min-h-7 flex-row-reverse items-center gap-x-2 gap-y-1 text-xs text-muted-foreground @[30rem]/meta:flex-row',
+        "@container/meta min-w-0 text-xs text-muted-foreground",
         className,
       )}
       data-testid="meta-row"
     >
-      {/* The provenance group: the start edge of a wide row, the end edge of a narrow one. */}
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 @[30rem]/meta:me-auto @[30rem]/meta:justify-start" data-testid="answer-provenance">
-        {items.map((item, index) => (
-          <React.Fragment key={index}>
-            {index ? <Dot /> : null}
-            {item}
-          </React.Fragment>
-        ))}
-      </div>
-      {report?.answerInReport ? (
-        <InReportChip report={report} onRemoved={() => window.setTimeout(() => moreRef.current?.focus(), 0)} />
-      ) : null}
-      {hasActions ? (
+      <div
+        className="flex min-h-7 flex-row-reverse items-center gap-x-2 gap-y-1 @[30rem]/meta:flex-row"
+        data-meta-row=""
+      >
+        {/* The provenance group: the start edge of a wide row, the end edge of a narrow one. */}
         <div
-          className={cn(
-            'me-auto flex shrink-0 items-center gap-0.5 -ms-1 @[30rem]/meta:me-0 @[30rem]/meta:ms-0 [&_[role=radio]]:size-7 [&_[role=radio]_svg]:size-[15px]',
-            !actionsAlwaysVisible &&
-              'opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 focus-within:opacity-100 motion-reduce:transition-none',
-          )}
-          data-actions-visibility={actionsAlwaysVisible ? 'always' : 'hover'}
-          data-testid="answer-actions"
+          className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 @[30rem]/meta:me-auto @[30rem]/meta:justify-start"
+          data-testid="answer-provenance"
         >
-          {copy ? <CopyAnswer text={copy} shortcut={copyShortcut} /> : null}
-          {rating}
-          <MoreActions report={report} onAddToCase={onAddToCase} onAskAgain={onAskAgain} busy={busy} triggerRef={moreRef} />
+          {items.map((item, index) => (
+            <React.Fragment key={index}>
+              {index ? <Dot /> : null}
+              {item}
+            </React.Fragment>
+          ))}
         </div>
-      ) : null}
+        {report?.answerInReport ? (
+          <InReportChip
+            report={report}
+            onRemoved={() =>
+              window.setTimeout(() => moreRef.current?.focus(), 0)
+            }
+          />
+        ) : null}
+        {hasActions ? (
+          <div
+            className={cn(
+              "me-auto flex shrink-0 items-center gap-0.5 -ms-1 @[30rem]/meta:me-0 @[30rem]/meta:ms-0 [&_[role=radio]]:size-7 [&_[role=radio]_svg]:size-[15px]",
+              !actionsAlwaysVisible &&
+                "opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
+            )}
+            data-actions-visibility={actionsAlwaysVisible ? "always" : "hover"}
+            data-testid="answer-actions"
+          >
+            {copy ? <CopyAnswer text={copy} shortcut={copyShortcut} /> : null}
+            {rating}
+            <MoreActions
+              report={report}
+              onAddToCase={onAddToCase}
+              onAskAgain={onAskAgain}
+              busy={busy}
+              triggerRef={moreRef}
+            />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

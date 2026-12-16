@@ -38,7 +38,8 @@
  *     image subtitle and the CSV / image file names say "grouped by month" (the server's
  *     title still names its own bucket);
  *   - Download PNG / SVG draws the chart AS SHOWN (grouping, zoom, hidden series) in the
- *     card's theme (`charts/export-image.ts`);
+ *     card's theme (`charts/export-image.ts`, loaded on the first download so the image
+ *     drawing stays out of the blocks chunk);
  *   - Full width takes a card out of the conversation lane to the conversation's gutters
  *     (`renderers/full-bleed.ts`), offered only inside a chat lane with room to gain;
  *   - a comparison's tile view reads absolute and relative change per metric
@@ -98,7 +99,6 @@ import { BlockBoundary } from './BlockBoundary';
 import { BLOCK_FRAME, BRIEF_FRAME, BRIEF_TITLE, FRAME_CAPTION, FRAME_HEADER, FRAME_TITLE, TYPE_TITLE } from './BlockFrame';
 import { ChartBlockView } from './charts/ChartBlockView';
 import { ChartControlsContext, ChartViewContext, type ChartControls, type ChartSeriesMenu, type ChartView } from './charts/export-context';
-import { downloadChartPng, downloadChartSvg } from './charts/export-image';
 import { RebinControl } from './charts/RebinControl';
 import { rebinChart, rebinChoices } from './charts/rebin';
 import { CARTESIAN_KINDS } from './charts/kinds';
@@ -284,6 +284,11 @@ export function BlockBody({
   // top-level card. A report leaf, a bare card and the expanded sheet have no frame
   // around the body, so KPI tiles draw their own closed frame there (KpiGroupView).
   const inCardFrame = !nested && !bare && !expanded;
+  // Since Round 20 (D6) a Brief on screen is itself a panel padded 24px: its leaves' KPI
+  // tiles sit inside that frame and hang by their padding like a top-level card's. Print,
+  // the static exports and the expanded sheet keep the closed frame.
+  const inBriefPanel = nested && !staticMode && !expanded;
+  const tilesFramed = !(inCardFrame || inBriefPanel);
   if (showTable) {
     const derived = tableBlockOf(block);
     const t = derived ? withChartDrill(block, derived) : null;
@@ -307,9 +312,9 @@ export function BlockBody({
       // A period comparison's tiles read absolute AND relative change (Round 12 P0-6),
       // and follow the same host-frame rule as any other KPI group.
       if (block.artifact_kind === 'comparison') {
-        return <ComparisonTiles items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={!inCardFrame} />;
+        return <ComparisonTiles items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={tilesFramed} />;
       }
-      return <KpiGroupView items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={!inCardFrame} />;
+      return <KpiGroupView items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={tilesFramed} />;
     case 'chart':
       return (
         <ChartBlockView block={block} title={title} compact={compact} expanded={expanded} staticMode={staticMode} defaultView={defaultView} />
@@ -605,7 +610,7 @@ function BlockCardBody({
       <div
         className={cn(
           'min-w-0',
-          !staticMode && '[contain-intrinsic-size:auto_80px] [content-visibility:auto]',
+          !staticMode && '[contain-intrinsic-size:auto_80px] [content-visibility:auto] [[data-exchange-recent]_&]:[content-visibility:visible]',
           nested && !staticMode && (block.type === 'markdown' ? 'max-w-[40rem]' : 'max-w-[42rem]'),
         )}
         data-block-type={block.type}
@@ -735,7 +740,13 @@ function BlockCardBody({
       zoom: shownView?.zoom ?? null,
       host: figureRef.current,
     };
-    const ok = format === 'svg' ? downloadChartSvg(req) : await downloadChartPng(req);
+    let ok = false;
+    try {
+      const { downloadChartPng, downloadChartSvg } = await import('./charts/export-image');
+      ok = format === 'svg' ? downloadChartSvg(req) : await downloadChartPng(req);
+    } catch {
+      ok = false;
+    }
     announce(ok ? `${format.toUpperCase()} downloaded` : 'Could not create the image');
   };
   const onCopyQuery = () => {
@@ -941,7 +952,9 @@ function BlockCardBody({
       style={bleed.style}
       className={cn(
         'group/block min-w-0',
-        !staticMode && '[contain-intrinsic-size:auto_320px] [content-visibility:auto]',
+        // Off screen in an older exchange a card skips layout at its intrinsic size; in the
+        // latest two it is laid out at once, so its first frame is its real box (M1, M10).
+        !staticMode && '[contain-intrinsic-size:auto_320px] [content-visibility:auto] [[data-exchange-recent]_&]:[content-visibility:visible]',
         // The Console's Panel surface (D6): tinted, borderless, 20px sides; a Brief 24px.
         nested || bare ? 'pt-1' : isBrief ? BRIEF_FRAME : BLOCK_FRAME,
       )}

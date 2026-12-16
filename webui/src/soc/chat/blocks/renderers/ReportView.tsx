@@ -241,7 +241,8 @@ export interface ReportViewProps {
 export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, inFrame = false }: ReportViewProps) {
   const { domId } = useBlocks();
   const layout = reportLayout(block);
-  const [tocOpen, setTocOpen] = React.useState(block.sections.length > 3);
+  // A quiet disclosure, closed until asked for (Round 20 CHATUI 6.9, the Brief as a document).
+  const [tocOpen, setTocOpen] = React.useState(false);
   const lead = block.template !== undefined && LEAD_TEMPLATES.includes(block.template);
   const rawId = React.useId();
   const tocId = `toc-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;

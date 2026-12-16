@@ -478,6 +478,8 @@ describe('Download PNG and SVG', () => {
     for (let i = 0; i < 3; i += 1) fireEvent.keyDown(plot, { key: 'ArrowLeft', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'Enter' });
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download SVG' }));
+    // The image drawing loads on the first download (it is not in the blocks chunk).
+    await waitFor(() => expect(names).toHaveLength(1));
     expect(names[0]).toMatch(/^agentic-soc-chart-alerts-by-month-\d{8}-\d{4}Z\.svg$/);
     expect(blobs[0].type).toBe('image/svg+xml;charset=utf-8');
     const svg = await readBlob(blobs[0]);
@@ -505,6 +507,7 @@ describe('Download PNG and SVG', () => {
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download CSV' }));
     expect(names[0]).toMatch(/^agentic-soc-cases-opened-per-day-by-month-\d{8}-\d{4}Z\.csv$/);
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download SVG' }));
+    await waitFor(() => expect(names).toHaveLength(2));
     expect(names[1]).toMatch(/^agentic-soc-chart-cases-opened-per-day-by-month-\d{8}-\d{4}Z\.svg$/);
     const svg = await readBlob(blobs[1]);
     expect(svg).toContain('1 Aug – 9 Oct 2026 · Asia/Kolkata · grouped by month');

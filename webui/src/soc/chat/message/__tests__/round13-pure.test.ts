@@ -258,14 +258,20 @@ describe('the live run log before any lookup (T20)', () => {
 });
 
 describe('block placeholders keep their height (T20; Round 20 D8 (e), placeholder-geometry)', () => {
-  it('derives the body height from the block: KPI tile rows, a chart’s controls and plot, a table’s rows up to 10', () => {
+  it('derives the body height from the block: KPI tile rows, a chart’s plot, a table’s rows up to 10', () => {
     const kpis = parseBlock({ id: 'k', type: 'kpi_group', provenance: 'code', artifact_kind: 'kpis', items: [{ key: 'a', label: 'A', value: 1, unit: 'count' }] });
     expect(placeholderBodyHeight(kpis, 768)).toBe(KPI_TILE_H);
     const chart = parseBlock({
       id: 'c', type: 'chart', kind: 'bar', provenance: 'code', artifact_kind: 'categories', unit: 'count',
       x: { kind: 'category', values: ['a', 'b'] }, series: [{ key: 's', label: 'S', values: [1, 2] }],
     });
-    expect(placeholderBodyHeight(chart, 768)).toBe(CHART_CONTROLS_H + CHART_PLOT_H);
+    // A bar chart that cannot zoom or be grouped draws no control row (measured, M10).
+    expect(placeholderBodyHeight(chart, 768)).toBe(CHART_PLOT_H);
+    const line = parseBlock({
+      id: 'l', type: 'chart', kind: 'line', provenance: 'code', artifact_kind: 'series', unit: 'count',
+      x: { kind: 'category', values: ['a', 'b', 'c', 'd'] }, series: [{ key: 's', label: 'S', values: [1, 2, 3, 4] }],
+    });
+    expect(placeholderBodyHeight(line, 768)).toBe(CHART_CONTROLS_H + CHART_PLOT_H);
     const table = (rows: number) =>
       parseBlock({
         id: `t${rows}`, type: 'table', provenance: 'source', artifact_kind: 'table', allowed_views: ['table'],

@@ -244,8 +244,9 @@ describe('the action row (A15, D40)', () => {
     expect(within(actions).getByRole('button', { name: 'Copy answer' })).toBeInTheDocument();
     expect(within(actions).getByTestId('answer-more-actions')).toBeInTheDocument();
     const chip = within(row).getByTestId('answer-in-report');
-    // One DOM order (the wide one): provenance, In report, actions.
-    expect(Array.from(row.children)).toEqual([provenance, chip, actions]);
+    // One DOM order (the wide one): provenance, In report, actions, in the row that is the
+    // size container's child.
+    expect(Array.from((row.firstElementChild as HTMLElement).children)).toEqual([provenance, chip, actions]);
     // Every control appears once.
     expect(within(row).getAllByRole('button', { name: 'Copy answer' })).toHaveLength(1);
     expect(screen.getAllByTestId('usage-trigger')).toHaveLength(1);
@@ -254,7 +255,11 @@ describe('the action row (A15, D40)', () => {
   it('reverses its two groups below 30rem and hangs the first button by its padding (class contract)', () => {
     renderMessage({ item: assistantItem(), report: report() as unknown as MessageProps['report'] });
     const row = screen.getByTestId('meta-row');
-    expect(row).toHaveClass('@container/meta', 'flex-row-reverse', '@[30rem]/meta:flex-row');
+    // The 30rem swap sits on the container's child: a container query never styles its own
+    // container.
+    expect(row).toHaveClass('@container/meta');
+    expect(row).not.toHaveClass('flex-row-reverse');
+    expect(row.firstElementChild).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
     // Narrow: the actions on the start edge, the provenance group on the end edge.
     expect(within(row).getByTestId('answer-actions')).toHaveClass('me-auto', '@[30rem]/meta:me-0');
     expect(within(row).getByTestId('answer-provenance')).toHaveClass('justify-end', '@[30rem]/meta:me-auto', '@[30rem]/meta:justify-start');
