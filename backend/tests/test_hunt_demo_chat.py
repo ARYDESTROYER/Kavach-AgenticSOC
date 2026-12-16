@@ -125,7 +125,7 @@ async def test_password_spraying_is_validated_with_its_source_and_query_blocks(d
     assert "It read 1 of 6 sources." in answer and NOT_HUNTED in answer
     # HUNT-07: the outcome first, as the assistant's reading, then the tables and queries.
     assert _blocks(first) == [("callout", None), ("table", "Finding: spray"), ("table", "Context: then_success"),
-                              ("query", "Query"), ("query", "ES|QL")]
+                              ("query", "Query: spray"), ("query", "ES|QL")]
     callout = first.blocks[0]
     assert (callout["provenance"], callout["tone"]) == ("ai", "warning")
     assert callout["text"] == "Hunt outcome: Validated. Found what the hypothesis describes."
@@ -177,6 +177,8 @@ async def test_the_web_tier_scan_shows_the_scan_and_no_access_after_it(demo_stat
     assert "- Context `ports`: **1 candidate**, the top one `192.0.2.200` (80 events, 80 distinct values)." in answer
     assert "- Finding `access`: **0 candidates**." in answer
     assert _blocks(response)[:2] == [("callout", None), ("table", "Context: ports")]
+    # The query the outcome rests on (the finding, access) has its block (review HUNT1-R5).
+    assert ("query", "Query: access") in _blocks(response) and ("query", "ES|QL") in _blocks(response)
     assert response.hunt is not None and response.hunt.state == "invalidated" and response.hunt.matches_code is True
 
 

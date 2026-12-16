@@ -13776,8 +13776,9 @@ def _hunt_sources_said(o: Mapping[str, Any]) -> list[str]:
 
 def _hunt_query_blocks(result: Result, kind: str) -> list[dict[str, Any] | None]:
     """The first query block of the read (its native query) and, for a library hunt, the
-    ES|QL text to run elsewhere: ``run_hunt`` offers it as its last query artifact (the
-    manifest titles every query artifact "Query")."""
+    ES|QL text to run elsewhere: ``run_hunt`` offers it as its last query artifact. A
+    library hunt's query artifacts come findings first ("Query: <query id>"), so the first
+    is the native query its outcome rests on."""
     queries = [n for n, e in enumerate(result.artifacts) if e.kind == "query"]
     blocks: list[dict[str, Any] | None] = [_block(result, "query", nth=1)] if queries else []
     if kind == "run_hunt" and len(queries) > 1:
@@ -13850,8 +13851,10 @@ def _hunt_header(result: Result, outcome: str) -> dict[str, Any] | None:
     for gap in [g for g in o.get("data_gaps") or [] if isinstance(g, Mapping)][:8]:
         fields = [f for f in gap.get("fields") or [] if isinstance(f, str)][:8]
         gaps.append({"source": display_text(gap.get("source"), 120) or "all sources", "fields": fields})
+    # A candidate only "not seen in the part of the history read" is never a finding (HUNT-D8).
     found = {f"Finding: {q.get('id')}" for q in o.get("queries") or []
-             if isinstance(q, Mapping) and q.get("role") == "finding" and (_num(q.get("candidates_total")) or 0) > 0}
+             if isinstance(q, Mapping) and q.get("role") == "finding"
+             and (_num(q.get("candidates_total")) or 0) - (_num(q.get("not_seen_in_history_read")) or 0) > 0}
     findings = [e.ref for e in result.artifacts if e.kind == "table" and e.title in found]
     return {
         "state": outcome,

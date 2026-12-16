@@ -154,13 +154,15 @@ def entity_in(value: str, keys: Sequence[str]) -> bool:
 
 def query_outcome(observation: Mapping[str, Any]) -> str:
     """The outcome of a catalogue query by the library's rule (``hunts.library.hunt_outcome``):
-    no source that looked is ``failed_no_data``; a candidate is ``validated``; a cut or
-    failed read ``inconclusive``; else ``invalidated``."""
+    no source that looked is ``failed_no_data``; a candidate is ``validated`` (one only "not
+    seen in the part of the history read" is never counted, ``counted_candidates``); a cut
+    or failed read ``inconclusive``; else ``invalidated``."""
     sources = [s for s in observation.get("sources") or [] if isinstance(s, Mapping)]
     looked = [s for s in sources if s.get("status") == "ok"]
     if not looked:
         return "failed_no_data"
-    if int(observation.get("candidates_total") or 0) > 0:
+    counted = int(observation.get("candidates_total") or 0) - int(observation.get("not_seen_in_history_read") or 0)
+    if counted > 0:
         return "validated"
     failed = [s for s in sources if s.get("status") in ("busy", "timeout", "error", "audit_failed")]
     if observation.get("basis") == "at_least" or failed:

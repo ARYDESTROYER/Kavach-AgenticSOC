@@ -28,7 +28,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any, ClassVar, Literal
@@ -81,6 +81,8 @@ SAMPLE_ROWS = 5
 TABLE_ROWS = 200
 DEFAULT_LIMIT = 20
 PRIMITIVE_NAMES: tuple[str, ...] = ("distinct", "sequence", "first_seen", "rare", "sample")
+#: The primitives with a history read, which a push ring cannot answer (HUNT SPEC 4.12.4).
+RING_HISTORY_PRIMITIVES: frozenset[str] = frozenset({"first_seen", "rare"})
 WINDOW_TOO_LONG = f"Invalid input: a hunt reads at most {MAX_WINDOW_DAYS} days; choose a shorter window"
 FIELD_LIST_HINT = "a field from the hunt field list (log_fields shows a source's fields)"
 
@@ -345,6 +347,44 @@ def _merge_kinds(reads: Sequence[tuple[_Prepared, ReadResult]]) -> dict[str, int
     return merged
 
 
+def _widest_kinds(reads: Sequence[tuple[_Prepared, ReadResult]]) -> dict[str, dict[str, Any]]:
+    """Per source read more than once (``run_hunt``'s queries), its widest population: the
+    most of each record kind, and the most events in the window, that any one of its reads
+    counted. The queries of one hunt read overlapping populations of the same window, so
+    their counts are never added; each figure is a lower bound of what the hunt read."""
+    out: dict[str, dict[str, Any]] = {}
+    for p, r in reads:
+        if r.result is None:
+            continue
+        held = out.setdefault(p.source.source_id, {"kinds": {}, "events": None})
+        for k, v in (_kinds_of(p.source, r) or {}).items():
+            held["kinds"][k] = max(int(held["kinds"].get(k, 0)), int(v))
+        total = r.result.window_total
+        if total is not None:
+            held["events"] = total if held["events"] is None else max(int(held["events"]), int(total))
+    return out
+
+
+def _sum_kinds(per_source: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    merged: dict[str, int] = {}
+    for held in per_source:
+        for k, v in (held.get("kinds") or {}).items():
+            merged[k] = merged.get(k, 0) + int(v)
+    return merged
+
+
+def _widest_entry(entry: dict[str, Any], held: Mapping[str, Any] | None) -> dict[str, Any]:
+    """A source entry whose figures are its widest population (:func:`_widest_kinds`), so
+    the entries add up to the observation's ``record_kinds``."""
+    if held is None or "basis" not in entry:
+        return entry
+    if held.get("kinds"):
+        entry["record_kinds"] = dict(held["kinds"])
+    if held.get("events") is not None:
+        entry["events_in_window"] = held["events"]
+    return entry
+
+
 def _sample_rows(reads: Sequence[tuple[_Prepared, ReadResult]], limit: int = SAMPLE_ROWS) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for p, r in reads:
@@ -585,6 +625,18 @@ def _check_args(args: HuntAnalyzeInput) -> str | None:
     return None
 
 
+def _field_families(src: HuntSource, fields: Sequence[str]) -> dict[str, str | None]:
+    """Each field's mapping family on a native source (``ip``, ``keyword``, ``mixed``...,
+    from its field capabilities), ``None`` when not known (a ring, or no capabilities):
+    ``first_seen`` folds an address to its range only on an ``ip`` field."""
+    caps = src.caps if src.mode == "native" else None
+    out: dict[str, str | None] = {}
+    for name in fields:
+        cap = caps.get(name) if isinstance(caps, Mapping) else None
+        out[str(name)] = getattr(cap, "family", None) if cap is not None else None
+    return out
+
+
 def _make_primitive(args: HuntAnalyzeInput, p: _Prepared) -> hp.Primitive:
     kind = args.primitive
     if kind == "distinct":
@@ -594,7 +646,9 @@ def _make_primitive(args: HuntAnalyzeInput, p: _Prepared) -> hp.Primitive:
                                     within_ms=_duration_ms(args.within if args.within is not None else "30m") or 0,
                                     min_first=args.min_first)
     if kind == "first_seen":
-        return hp.FirstSeen(args.pair or args.by, pair_range=args.pair_range, history_days=args.history_days)
+        pair = args.pair or args.by
+        return hp.FirstSeen(pair, pair_range=args.pair_range, history_days=args.history_days,
+                            field_types=_field_families(p.source, pair))
     if kind == "rare":
         return hp.Rare(str(args.field), max_hosts=args.max_hosts, history_days=args.history_days)
     dataset = "event.dataset"
@@ -647,7 +701,7 @@ class HuntAnalyzeTool(ChatTool):
                 missing = src.missing(args.fields_used())
                 if src.ready and missing:
                     src.mark("not_searchable", "this source has no field " + ", ".join(missing))
-                if src.ready and src.mode == "ring" and args.primitive in ("first_seen", "rare"):
+                if src.ready and src.mode == "ring" and args.primitive in RING_HISTORY_PRIMITIVES:
                     src.mark("not_searchable", hp.RING_HISTORY_SENTENCE)
             await _compile_sources(plan)
             if not plan.readable:
@@ -676,7 +730,11 @@ class HuntAnalyzeTool(ChatTool):
             rows.sort(key=lambda sc: (sc[1].note is not None, sc[1].detail.get("share", 0), sc[1].count))
         else:
             rows.sort(key=lambda sc: -sc[1].count)
-        basis = "at_least" if any(r.result.cut for _p, r in answered) else "exact"
+        # A source that was read but did not answer (busy, refused, timed out, failed) makes
+        # every figure a lower bound, as in run_hunt; a data gap or a source that cannot
+        # answer this primitive did not look, so it does not (HUNT-D8).
+        unanswered = [r for _p, r in reads if r.status not in ("ok", "not_searchable")]
+        basis = "at_least" if any(r.result.cut for _p, r in answered) or unanswered else "exact"
         counts = _merge_kinds(answered)
         observation: dict[str, Any] = {
             "primitive": primitive, "window": window.label,
@@ -687,6 +745,10 @@ class HuntAnalyzeTool(ChatTool):
             "candidates": [_candidate_view(s, c) for s, c in rows[: min(OBSERVATION_CANDIDATES, args.limit)]],
             "sources": [_source_entry(s, by_source.get(s.source_id)) for s in plan.sources],
         }
+        noted = sum(1 for _s, c in rows if c.note is not None)
+        if noted:
+            # Candidates whose history request was cut: listed, never a finding (HUNT-D8).
+            observation["not_seen_in_history_read"] = noted
         gaps: list[dict[str, Any]] = []
         for src in plan.sources:
             _add_gap(gaps, _gap_entry(src, by_source.get(src.source_id), needed))
@@ -806,8 +868,10 @@ def _query_primitive(query: Any, p: _Prepared) -> hp.Primitive:
         return hp.SequencePrimitive(query.get("by") or [], p.clauses.get("first"), p.clauses.get("then"),
                                     within_ms=query.within_ms(), min_first=int(query.get("min_first") or 1))
     if prim == "first_seen":
-        return hp.FirstSeen(query.get("pair") or [], pair_range=str(query.get("pair_range") or "exact"),
-                            history_days=int(query.get("history_days") or 14))
+        pair = query.get("pair") or []
+        return hp.FirstSeen(pair, pair_range=str(query.get("pair_range") or "exact"),
+                            history_days=int(query.get("history_days") or 14),
+                            field_types=_field_families(p.source, pair))
     return hp.Rare(str(query.get("field")), max_hosts=int(query.get("max_hosts") or 2))
 
 
@@ -866,7 +930,13 @@ class RunHuntTool(ChatTool):
         return kind, False, _gap_sentence(kind)
 
     async def _run(self, ctx: ChatToolContext, args: RunHuntInput, hunt: Any, plan: _Plan) -> ToolOutcome:
-        from ...hunts.library import OUTCOME_SENTENCES, QueryRun, esql_text, hunt_outcome
+        from ...hunts.library import (
+            OUTCOME_SENTENCES,
+            QueryRun,
+            counted_candidates,
+            esql_text,
+            hunt_outcome,
+        )
 
         kind, fallback, gap = self._choose_kind(args, hunt, plan)
         plan.kind, plan.fallback = kind, fallback
@@ -887,12 +957,17 @@ class RunHuntTool(ChatTool):
         if not readable:
             outcome = "failed_no_data"
             return self._result(hunt, plan, [], [], outcome, OUTCOME_SENTENCES, data_gaps, kind, esql_text)
-        reads_needed = len(hunt.queries) * len(readable)
+        # A push ring is never read for a history query (it could not answer one).
+        reads_needed = sum(1 for q in hunt.queries for s in readable
+                           if not (s.mode == "ring" and q.primitive in RING_HISTORY_PRIMITIVES))
         refused = claim_log_reads(reads_needed)
         if refused is not None:
             return refused
         all_reads: list[tuple[_Prepared, ReadResult]] = []
         ring_gaps: set[str] = set()
+        #: Per source, the queries it could not answer at all (a push ring asked for a
+        #: history read, HUNT SPEC 4.12.4): never a failed read, never a source that looked.
+        unable: dict[str, int] = {}
         runs: list[QueryRun] = []
         per_query: list[tuple[Any, list[tuple[_Prepared, ReadResult]]]] = []
         for query in hunt.queries:
@@ -908,6 +983,10 @@ class RunHuntTool(ChatTool):
                 missing = s.missing(query.fields())
                 if s.ready and missing:
                     s.mark("not_searchable", "this source has no field " + ", ".join(missing))
+                if s.ready and s.mode == "ring" and query.primitive in RING_HISTORY_PRIMITIVES:
+                    # A ring keeps only its newest 500 events: it is not read for a history.
+                    s.mark("not_searchable", hp.RING_HISTORY_SENTENCE)
+                    unable[s.source_id] = unable.get(s.source_id, 0) + 1
             await _compile_sources(qplan)
             needed = [*query.fields(), *_condition_fields(checked)]
             reads = await _read_all(qplan, lambda p, q=query: _query_primitive(q, p), ring_fields=needed) \
@@ -920,43 +999,66 @@ class RunHuntTool(ChatTool):
                     # failed read, and not a source that looked (PUSH-01).
                     ring_gaps.add(p.source.source_id)
                     _add_gap(data_gaps, _gap_entry(p.source, r, needed))
-            looked = [(p, r) for p, r in reads if not r.data_gap]
+                elif r.status == "not_searchable":
+                    unable[p.source.source_id] = unable.get(p.source.source_id, 0) + 1
+            # A read that could not look (a data gap, or a source that cannot answer this
+            # primitive) is neither a source that looked nor a failed read.
+            looked = [(p, r) for p, r in reads if r.status != "not_searchable"]
             answered = [r for _p, r in looked if r.result is not None and r.status == "ok"]
             runs.append(QueryRun(
-                query.id, query.role, candidates=sum(len(r.result.candidates) for r in answered),
+                query.id, query.role, candidates=sum(counted_candidates(r.result.candidates) for r in answered),
                 cut=any(r.result.cut for r in answered) or len(answered) < len(looked),
                 failed_sources=[r.source_id for _p, r in looked if r.status != "ok"]))
+        # A source that could answer none of the hunt's queries is not one the hunt could read.
+        cannot = {sid for sid, n in unable.items() if n >= len(hunt.queries)}
+        for src in plan.sources:
+            if src.source_id in cannot and src.ready:
+                src.mark("not_searchable", hp.RING_HISTORY_SENTENCE)
+                _add_gap(data_gaps, {"source": text(src.name, 120), "fields": []})
         outcome = hunt_outcome(hunt, runs, readable_sources=len([s for s in readable
-                                                                 if s.source_id not in ring_gaps]))
+                                                                 if s.source_id not in ring_gaps | cannot]))
         return self._result(hunt, plan, per_query, all_reads, outcome, OUTCOME_SENTENCES, data_gaps, kind, esql_text)
 
     def _result(self, hunt: Any, plan: _Plan, per_query: list[tuple[Any, list[tuple[_Prepared, ReadResult]]]],
                 all_reads: list[tuple[_Prepared, ReadResult]], outcome: str, sentences: Mapping[str, str],
                 data_gaps: list[dict[str, Any]], kind: str | None, esql_text: Any) -> ToolOutcome:
         window = plan.window
-        counts = _merge_kinds([(p, r) for p, r in all_reads if r.result is not None])
+        widest = _widest_kinds(all_reads)
+        counts = _sum_kinds(widest.values())
         queries: list[dict[str, Any]] = []
         artifacts: list[Artifact] = []
         for query, reads in per_query:
             answered = [(p, r) for p, r in reads if r.result is not None and r.status == "ok"]
+            looked = [r for _p, r in reads if r.status != "not_searchable"]
             rows = [(p.source, c) for p, r in answered for c in r.result.candidates]
             rows.sort(key=lambda sc: (sc[1].note is not None, -(sc[1].distinct or 0), -sc[1].count))
-            queries.append({
+            entry: dict[str, Any] = {
                 "id": query.id, "role": query.role, "primitive": query.primitive,
                 "candidates_total": len(rows),
-                "basis": "at_least" if any(r.result.cut for _p, r in answered) or len(answered) < len(reads)
+                "basis": "at_least" if any(r.result.cut for _p, r in answered) or len(answered) < len(looked)
                 else "exact",
                 "top": [_candidate_view(s, c) for s, c in rows[:SAMPLE_ROWS]],
-            })
+            }
+            noted = sum(1 for _s, c in rows if c.note is not None)
+            if noted:
+                # Listed, never counted toward the outcome (HUNT-D8).
+                entry["not_seen_in_history_read"] = noted
+            queries.append(entry)
             if rows or query.role == "finding":
                 artifacts.append(_candidates_table(
                     rows, list(rows[0][1].key) if rows else query.fields()[:2],
                     distinct=query.primitive == "distinct",
                     title=f"{'Finding' if query.role == 'finding' else 'Context'}: {query.id}", window=window,
                     basis=None, aid=f"a{len(artifacts) + 1}"))
-        first_reads = per_query[0][1] if per_query else []
-        artifacts += _query_artifacts(first_reads, window, len(artifacts) + 1, kind)
-        esql_source = next((p for p, r in first_reads if r.mode == "native"), None)
+        # Every query's native query per source, the findings first: the query an outcome
+        # rests on always has its block (HUNT SPEC 4.10.1 "the native queries").
+        ordered = sorted(per_query, key=lambda qr: qr[0].role != "finding")
+        for query, reads in ordered:
+            made = _query_artifacts(reads, window, len(artifacts) + 1, kind)
+            for artifact in made:
+                artifact.title = f"Query: {query.id}"
+            artifacts += made
+        esql_source = next((p for _q, reads in ordered for p, r in reads if r.mode == "native"), None)
         if esql_source is not None:
             pattern = _kind_pattern(esql_source.source, kind) or esql_source.source.prefs.data_view_pattern
             days = max(1, round(window.span_days))
@@ -972,7 +1074,9 @@ class RunHuntTool(ChatTool):
             "mitre": list(hunt.mitre), "window": window.label, "record_kind": kind or "any",
             "record_kinds": counts, "record_kinds_sentence": kinds_line(counts, fallback=plan.fallback),
             "queries": queries, "data_gaps": data_gaps,
-            "sources": [_source_entry(s, next((r for p, r in all_reads if p.source.source_id == s.source_id), None))
+            "sources": [_widest_entry(_source_entry(s, next((r for p, r in all_reads
+                                                              if p.source.source_id == s.source_id), None)),
+                                      widest.get(s.source_id))
                         for s in plan.sources],
         }
         if outcome == "invalidated":

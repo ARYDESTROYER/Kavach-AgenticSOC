@@ -163,6 +163,113 @@ async def test_a_source_without_a_needed_field_is_a_gap_naming_it(stack, sent) -
     assert sent == []
 
 
+def _hour(hours_back: int) -> dict[str, str]:
+    start = NOW - hours_back * 3_600_000
+    return {"from": datetime.fromtimestamp(start / 1000, tz=timezone.utc).isoformat(),
+            "to": datetime.fromtimestamp((start + 3_600_000) / 1000, tz=timezone.utc).isoformat()}
+
+
+@pytest.mark.parametrize("hours_back", [30, 60, 100])
+async def test_a_ring_that_cannot_answer_a_history_is_not_a_failed_read(stack, sent, hours_back: int) -> None:
+    """Review HUNT1-R1: a push ring cannot answer ``first_seen``'s history. With the
+    Elasticsearch source looking and finding no new pair, the hunt is invalidated (it was
+    inconclusive); the ring is named as a gap and is not read."""
+    from app.engine.hunt_primitives import RING_HISTORY_SENTENCE
+
+    ask = {"id": "hunt-new-signin-source", "window": _hour(hours_back)}
+    siem, _ = await _call(stack, "run_hunt", {**ask, "source_id": SOURCE_SIEM})
+    assert siem.observation["outcome"] == "invalidated"
+    every, _ = await _call(stack, "run_hunt", {**ask, "all_sources": True})
+    obs = every.observation
+    assert obs["outcome"] == "invalidated"
+    assert [(q["candidates_total"], q["basis"]) for q in obs["queries"]] == [(0, "exact")]
+    ring = next(s for s in obs["sources"] if s["mode"] == "ring")
+    assert (ring["status"], ring["reason"]) == ("not_searchable", RING_HISTORY_SENTENCE)
+    assert {"source": "Corpus cloud proxy", "fields": []} in obs["data_gaps"]
+    assert all(sid != SOURCE_RING for sid, _i, _b in sent)
+
+
+async def test_a_hunt_whose_only_source_is_a_ring_without_history_failed_for_no_data(stack, sent) -> None:
+    """Review HUNT1-R1: on the ring alone the history hunt could not look at all."""
+    from app.agents import chat_hunt as ch
+    from app.models_hunts import HuntOutcome
+
+    out, _ = await _call(stack, "run_hunt", {"id": "hunt-new-signin-source", "window": WINDOW,
+                                             "source_id": SOURCE_RING})
+    obs = out.observation
+    assert obs["outcome"] == "failed_no_data"
+    assert obs["data_gaps"] == [{"source": "Corpus cloud proxy", "fields": []}]
+    assert run_hunt_outcome(obs) == {"hunt_id": "hunt-new-signin-source", "state": "failed_no_data"}
+    # The callout names the ring, never "No source declares event logs."
+    stated = HuntOutcome(state="failed_no_data", data_gaps=obs["data_gaps"])
+    assert ch.state_sentence(stated) == "Could not look: Corpus cloud proxy holds none of the records the hunt reads."
+    assert sent == []
+
+
+async def test_a_source_that_did_not_answer_makes_hunt_analyze_at_least(stack, sent, monkeypatch) -> None:
+    """Review HUNT1-R4: a target that failed is never an exact reading (as in run_hunt)."""
+    async def reset(_index: str, _body: dict[str, Any]) -> Any:
+        raise RuntimeError("connection reset")
+
+    monkeypatch.setattr(stack.clients["corpus-undeclared"], "search_logs", reset)
+    out, _ = await _call(stack, "hunt_analyze", {**SPRAY, "all_sources": True})
+    obs = out.observation
+    assert ("Corpus legacy store", "error") in [(s["name"], s["status"]) for s in obs["sources"]]
+    assert obs["basis"] == "at_least" and out.basis is None
+    assert out.summary.endswith("; at least (part of the data did not answer)")
+    # A source that cannot answer a primitive did not look, so it leaves the basis exact.
+    rare, _ = await _call(stack, "hunt_analyze", {"primitive": "rare", "field": "process.name", "window": WINDOW,
+                                                  "source_id": SOURCE_RING})
+    assert rare.ok is False or rare.observation.get("basis") != "at_least"
+
+
+async def test_run_hunt_shows_the_native_query_of_every_query_findings_first(stack, sent) -> None:
+    """Review HUNT1-R5: the query an outcome rests on always has its block. In
+    hunt-web-tier-scan the finding is ``access``, its second query."""
+    out, _ = await _call(stack, "run_hunt", {"id": "hunt-web-tier-scan", "window": WINDOW,
+                                             "source_id": SOURCE_SIEM})
+    queries = [a for a in out.artifacts if a.kind == "query"]
+    assert [a.title for a in queries] == ["Query: access", "Query: ports", "ES|QL"]
+    assert all(a.data.get("source_id") == SOURCE_SIEM for a in queries)
+    access, ports = queries[0].data, queries[1].data
+    assert 'event.outcome : "success"' in access["query"] and '"success"' not in ports["query"]
+    # Ids stay unique and in order after the tables.
+    ids = [a.id for a in out.artifacts]
+    assert ids == [f"a{n}" for n in range(1, len(ids) + 1)]
+
+
+def test_first_seen_is_built_with_the_sources_mapping_types() -> None:
+    """Review HUNT1-R8: both tools build ``first_seen`` with the source's field types, so an
+    address folds to its range only on a field mapped as ``ip``."""
+    from app.agents.chat_tools import hunt as tool
+    from app.connectors.entity_fields import FieldCap
+    from app.hunts.library import hunt_by_id
+
+    query = next(q for q in hunt_by_id("hunt-new-signin-source").queries if q.primitive == "first_seen")
+    keyword = ht.HuntSource("s1", "S1", "native", caps={"source.ip": FieldCap(frozenset({"keyword"})),
+                                                         "user.name": FieldCap(frozenset({"keyword"}))})
+    typed = ht.HuntSource("s2", "S2", "native", caps={"source.ip": FieldCap(frozenset({"ip"}))})
+    assert not tool._query_primitive(query, tool._Prepared(keyword)).folds("source.ip")
+    assert tool._query_primitive(query, tool._Prepared(typed)).folds("source.ip")
+    args = tool.HuntAnalyzeInput(primitive="first_seen", pair=["user.name", "source.ip"], pair_range="network")
+    assert not tool._make_primitive(args, tool._Prepared(keyword)).folds("source.ip")
+    assert tool._field_families(ht.HuntSource("r", "R", "ring"), ["source.ip"]) == {"source.ip": None}
+
+
+async def test_run_hunt_counts_each_record_once_across_its_queries(stack, sent) -> None:
+    """Review HUNT1-R6: the queries of one hunt read overlapping populations of one window,
+    so the kinds are each source's widest population, never a sum over queries."""
+    out, _ = await _call(stack, "run_hunt", {"id": "hunt-auth-spray", "window": WINDOW, "source_id": SOURCE_SIEM})
+    obs = out.observation
+    siem = next(s for s in obs["sources"] if s["name"] == "Corpus SIEM")
+    assert obs["record_kinds"] == siem["record_kinds"]
+    assert siem["events_in_window"] == sum(siem["record_kinds"].values())
+    where = "event.category:authentication AND (event.outcome:failure OR event.outcome:success)"
+    union, _ = await _call(stack, "hunt_analyze", {**SPRAY, "source_id": SOURCE_SIEM, "record_kind": "event",
+                                                   "where": where})
+    assert obs["record_kinds"] == union.observation["record_kinds"]
+
+
 def test_opensearch_and_wazuh_are_not_hunted_with_the_d37_sentence(stack) -> None:
     from app.connectors.opensearch import OpenSearchConnector
     from app.connectors.wazuh import WazuhConnector

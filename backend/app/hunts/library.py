@@ -9,7 +9,8 @@ the outcome rule shared by the review's library slots and the chat tool ``run_hu
   "no source declares event logs") or a field in ``hunt.data.fields`` is absent on every
   target source;
 * otherwise ``validated`` when every ``validated_when`` query has at least one candidate
-  (a candidate from a cut window read still counts, HUNT-D8);
+  (a candidate from a cut window read still counts, HUNT-D8; one only "not seen in the part
+  of the history read" is listed and never counted, :func:`counted_candidates`);
 * ``inconclusive`` when none has and any read of the hunt was cut, timed out, failed a shard
   or failed on a source;
 * else ``invalidated``.
@@ -332,6 +333,15 @@ class QueryRun:
     failed_sources: list[str] = field(default_factory=list)
 
 
+def counted_candidates(candidates: Iterable[Any]) -> int:
+    """The candidates a query's outcome counts toward ``validated_when`` (HUNT-D8): a
+    candidate whose history request was cut (its ``note``, "not seen in the part of the
+    history read") is listed but never counted, so a ``first_seen`` or ``rare`` finding
+    whose history did not answer cannot validate a hunt. ``QueryRun.candidates`` is this
+    count for ``run_hunt`` and the review's library slots alike."""
+    return sum(1 for c in candidates if getattr(c, "note", None) is None)
+
+
 def hunt_outcome(hunt: LibraryHunt, runs: Sequence[QueryRun], *, readable_sources: int,
                  missing_everywhere: Sequence[str] = ()) -> str:
     """The code-computed outcome of one hunt (the module docstring's rule)."""
@@ -497,7 +507,8 @@ def checked_queries(hunt: LibraryHunt) -> list[str]:
 
 __all__ = [
     "ESQL_MAX_CHARS", "HuntQuery", "LIBRARY_DIR", "LIBRARY_PRIMITIVES", "LibraryError", "LibraryHunt",
-    "OUTCOMES", "OUTCOME_SENTENCES", "QueryRun", "REFERENCE_ALLOWLIST", "checked_queries", "esql_condition",
+    "OUTCOMES", "OUTCOME_SENTENCES", "QueryRun", "REFERENCE_ALLOWLIST", "checked_queries", "counted_candidates",
+    "esql_condition",
     "esql_query", "esql_text", "grammar_texts", "hunt_by_id", "hunt_outcome", "library_ids", "load_library",
     "read_documents", "reference_allowed", "validate_hunt", "validate_library",
 ]

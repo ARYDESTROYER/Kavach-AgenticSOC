@@ -114,3 +114,61 @@ def test_rarity_history_and_hour_of_week_say_their_history_was_cut() -> None:
 def test_the_table_sentence_for_a_cut_history() -> None:
     assert hp.NOT_SEEN_SENTENCE == "not seen in the part of the history read"
     assert NOW > W0
+
+
+# --------------------------------------------------------------------------- #
+# A candidate from a cut history read never validates a hunt (HUNT-D8, review HUNT1-R2)
+# --------------------------------------------------------------------------- #
+def test_a_candidate_not_seen_in_the_history_read_is_never_counted() -> None:
+    from app.hunts.library import counted_candidates
+
+    seen = hp.Candidate(key={"user.name": "alice", "source.ip": "10.9.9.9"})
+    cut = hp.Candidate(key={"user.name": "bob", "source.ip": "10.9.9.8"}, note=hp.NOT_SEEN_IN_HISTORY_READ)
+    assert counted_candidates([seen, cut]) == 1 and counted_candidates([cut]) == 0
+    new_pairs = hunt_by_id("hunt-new-signin-source")
+    runs = [QueryRun("new_pairs", "finding", candidates=counted_candidates([cut]), cut=True)]
+    assert hunt_outcome(new_pairs, runs, readable_sources=1) == "inconclusive"
+
+
+def _is_history_body(_index: str, body: dict[str, Any]) -> bool:
+    aggs = body.get("aggs") or {}
+    return "pairs" in aggs or "seconds" in aggs
+
+
+@pytest.fixture()
+def full_corpus() -> Any:
+    from app.engine.hunt_eval.corpus import build_corpus, load_corpus
+    from tests.test_hunt_chat_tools import NOW as CORPUS_NOW
+
+    return load_corpus(build_corpus(0, CORPUS_NOW, profile="full"))
+
+
+async def test_run_hunt_with_a_cut_history_is_inconclusive_never_validated(full_corpus) -> None:
+    from app.engine.hunt_eval.corpus import SOURCE_SIEM
+    from app.engine.hunt_eval.gate import query_outcome
+    from tests.test_hunt_chat_tools import WINDOW, _call
+
+    ask = {"id": "hunt-new-signin-source", "window": WINDOW, "source_id": SOURCE_SIEM}
+    whole, _ = await _call(full_corpus, "run_hunt", ask)
+    assert whole.observation["outcome"] == "validated"
+    assert "not_seen_in_history_read" not in whole.observation["queries"][0]
+
+    full_corpus.clients[SOURCE_SIEM].inject_partial(timed_out=True, when=_is_history_body)
+    out, _ = await _call(full_corpus, "run_hunt", ask)
+    obs = out.observation
+    (query,) = obs["queries"]
+    # The pairs are listed, marked, and none of them counts: the hunt cannot say.
+    assert query["candidates_total"] > 0 and query["not_seen_in_history_read"] == query["candidates_total"]
+    assert {row.get("note") for row in query["top"]} == {hp.NOT_SEEN_IN_HISTORY_READ}
+    assert query["basis"] == "at_least" and obs["outcome"] == "inconclusive"
+    assert out.basis is None
+
+    # hunt_analyze says the same, and the gate's catalogue rule reads it so.
+    analysed, _ = await _call(full_corpus, "hunt_analyze", {
+        "primitive": "first_seen", "pair": ["user.name", "source.ip"], "pair_range": "network",
+        "where": "event.category:authentication AND event.outcome:success", "window": WINDOW,
+        "source_id": SOURCE_SIEM})
+    seen = analysed.observation
+    assert seen["candidates_total"] > 0 and seen["not_seen_in_history_read"] == seen["candidates_total"]
+    assert query_outcome(seen) == "inconclusive"
+    full_corpus.clients[SOURCE_SIEM].clear_partial()
