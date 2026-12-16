@@ -819,25 +819,48 @@ def _is_ip_path(path: str) -> bool:
     return path == "ip" or path.endswith(".ip")
 
 
+#: Said when ``pair_range`` ``network`` meets an address field the source does not map as ``ip``.
+NOT_IP_TYPED_NOTE = ("{fields} is not mapped as an address on this source, so its pairs compare exact values, "
+                     "not ranges")
+
+
 class FirstSeen(Primitive):
     """Pairs (two fields) in the window that the history ``[start - history_days, start)``
     does not hold. With ``pair_range`` ``network`` an address in the pair compares as its /24
     or /64 range (HUNT-D10). The history check is a ``filters`` aggregation of exact pairs,
     at most 500 a request, which a bucket cap cannot cut (HUNT-D46); the prevalence request
-    counts, for each second value, the distinct first values its history holds."""
+    counts, for each second value, the distinct first values its history holds.
+
+    ``field_types`` (field to its mapping family, ``FieldCap.family``, from the source's field
+    capabilities): a range is a CIDR ``term``, which Elasticsearch applies as a range only on
+    an ``ip`` field (on a ``keyword`` field it matches the literal text, so every pair would
+    read as new). A pair field is folded only when it is typed ``ip``; one typed otherwise
+    compares exact values, said in a note. A field whose type is not known (no capabilities)
+    is folded when its name is an address field (``ip`` or ``*.ip``), as in ECS."""
 
     name = "first_seen"
     phases = ("window", "history", "prevalence")
 
-    def __init__(self, pair: Sequence[str], *, pair_range: str = "exact", history_days: int = 14) -> None:
+    def __init__(self, pair: Sequence[str], *, pair_range: str = "exact", history_days: int = 14,
+                 field_types: Mapping[str, str | None] | None = None) -> None:
         super().__init__()
         self.pair = list(pair)[:2]
         self.pair_range = pair_range if pair_range in ("exact", "network") else "exact"
         self.history_days = max(1, int(history_days))
+        self.field_types = dict(field_types or {})
+
+    def folds(self, path: str) -> bool:
+        """Whether one pair member compares as its range (``pair_range`` ``network``)."""
+        if self.pair_range != "network":
+            return False
+        family = self.field_types.get(path)
+        if family is not None:
+            return family == "ip"
+        return _is_ip_path(path)
 
     def _fold(self, path: str, value: Any) -> tuple[str, Any]:
         """``(key text, term value)`` of one pair member: an address as its range when asked."""
-        if self.pair_range == "network" and _is_ip_path(path):
+        if self.folds(path):
             net = network_of(value)
             if net is not None:
                 return net, net
@@ -882,6 +905,9 @@ class FirstSeen(Primitive):
 
     def plan(self, scope: Scope) -> Generator[HuntRequest, Reply, None]:
         names = _key_names(self.pair)
+        unfolded = [f for f in self.pair if self.pair_range == "network" and _is_ip_path(f) and not self.folds(f)]
+        if unfolded:
+            self.result.note(NOT_IP_TYPED_NOTE.format(fields=", ".join(unfolded)))
         buckets = yield from _pages(lambda after: self.window_body(scope, after), FIRST_SEEN_PAGES, "keys", self,
                                     scope)
         pairs: dict[tuple[str, str], dict[str, Any]] = {}
@@ -1461,7 +1487,8 @@ def run_plan(primitive: Primitive, scope: Scope, answer: Callable[[HuntRequest],
 
 
 __all__ = [
-    "BUDGETS", "MAX_REQUESTS_PER_READ", "NOT_SEEN_IN_HISTORY_READ", "NOT_SEEN_SENTENCE", "RARITY_FIELDS",
+    "BUDGETS", "MAX_REQUESTS_PER_READ", "NOT_IP_TYPED_NOTE", "NOT_SEEN_IN_HISTORY_READ", "NOT_SEEN_SENTENCE",
+    "RARITY_FIELDS",
     "RING_HISTORY_SENTENCE", "SAMPLE_SOURCE_FIELDS", "Candidate", "Distinct", "FirstSeen", "HeldEvent",
     "HourOfWeek", "HuntRequest", "NotSearchable", "Primitive", "PrimitiveResult", "Rare", "RarityHistory",
     "Reply", "RingScope", "Sample", "Scope", "SequencePrimitive", "Stratum", "Sweep", "SweepValue", "allocate",

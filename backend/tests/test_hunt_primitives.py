@@ -210,6 +210,58 @@ def test_first_seen_folds_networks_reads_exact_pairs_and_states_a_short_history(
     assert alice.detail["prevalence"] == 1
 
 
+def _keyword_ip_client(ip_type: str) -> InMemoryESClient:
+    docs = [(W0 - d * DAY, _auth("10.9.9.7", "alice", "success")) for d in range(1, 10)]
+    docs.append((W0 + MIN, _auth("10.9.9.5", "alice", "success")))
+    client = _client(docs)
+    client.set_log_field_types("logs-a", {"source.ip": ip_type, "user.name": "keyword"})
+    return client
+
+
+def test_first_seen_folds_an_address_only_on_a_field_mapped_as_ip() -> None:
+    """Review HUNT1-R8: a CIDR ``term`` is a range only on an ``ip`` field; on a ``keyword``
+    field Elasticsearch matches its literal text, so every window pair would read new. A
+    pair field typed otherwise compares exact values, said in a note."""
+    on_ip = _run(_keyword_ip_client("ip"), hp.FirstSeen(
+        ["user.name", "source.ip"], pair_range="network", field_types={"source.ip": "ip", "user.name": "keyword"}),
+        SCOPE)
+    assert on_ip.candidates == []   # 10.9.9.5 is in the /24 alice used before
+    sent: list[tuple[str, dict[str, Any]]] = []
+    on_keyword = _run(_keyword_ip_client("keyword"), hp.FirstSeen(
+        ["user.name", "source.ip"], pair_range="network",
+        field_types={"source.ip": "keyword", "user.name": "keyword"}), SCOPE, sent)
+    assert [(c.key, c.note) for c in on_keyword.candidates] == [({"user.name": "alice", "source.ip": "10.9.9.5"}, None)]
+    assert hp.NOT_IP_TYPED_NOTE.format(fields="source.ip") in on_keyword.notes
+    history = sent[1][1]["aggs"]["pairs"]["filters"]["filters"]
+    assert all("/" not in json.dumps(f) for f in history.values())
+    # Unknown types (no capabilities): the address field's name decides, as in ECS.
+    assert hp.FirstSeen(["user.name", "source.ip"], pair_range="network").folds("source.ip")
+    assert not hp.FirstSeen(["user.name", "source.ip"], pair_range="exact", field_types={"source.ip": "ip"}).folds(
+        "source.ip")
+    assert hp.FirstSeen(["user.name", "client.address"], pair_range="network",
+                        field_types={"client.address": "ip"}).folds("client.address")
+
+
+def test_the_strict_fake_refuses_a_cidr_term_on_a_field_not_mapped_as_ip() -> None:
+    from app.es.fake import UnsupportedFakeQuery
+
+    body = {"size": 0, "query": {"bool": {"filter": [{"term": {"source.ip": "10.9.9.0/24"}}]}}}
+    keyword = _keyword_ip_client("keyword")
+    with pytest.raises(UnsupportedFakeQuery):
+        asyncio.run(keyword.search_logs("logs-*", body))
+    assert keyword.refusals == ["query.bool.filter[0].term.source.ip"]
+    nested = {"size": 0, "query": {"match_all": {}},
+              "aggs": {"p": {"filters": {"filters": {"a": {"terms": {"source.ip": ["10.9.9.0/24"]}}}}}}}
+    with pytest.raises(UnsupportedFakeQuery):
+        asyncio.run(_keyword_ip_client("keyword").search_logs("logs-*", nested))
+    on_ip = _keyword_ip_client("ip")
+    assert asyncio.run(on_ip.search_logs("logs-*", body))["hits"]["total"]["value"] == 10
+    assert on_ip.refusals == []
+    # An address (not a range) on a keyword field is ordinary text equality, never refused.
+    exact = {"size": 0, "query": {"bool": {"filter": [{"term": {"source.ip": "10.9.9.5"}}]}}}
+    assert asyncio.run(_keyword_ip_client("keyword").search_logs("logs-*", exact))["hits"]["total"]["value"] == 1
+
+
 def test_network_of_folds_v4_and_v6() -> None:
     assert hp.network_of("10.1.2.3") == "10.1.2.0/24"
     assert hp.network_of("2001:db8:1:2:3::9") == "2001:db8:1:2::/64"
@@ -347,3 +399,99 @@ def test_no_read_sends_more_than_its_budget_or_twelve_requests(seed: int) -> Non
         result = hp.run_plan(primitive, SCOPE, _full_page)
         assert result.requests <= min(hp.MAX_REQUESTS_PER_READ, hp.BUDGETS[primitive.name]), primitive.name
         assert hp.BUDGETS[primitive.name] <= hp.MAX_REQUESTS_PER_READ
+
+
+# --------------------------------------------------------------------------- #
+# The read driver on the review path (9.1 item 16; review HUNT1-R7): one permit
+# and one pre-send row per read, before its first request
+# --------------------------------------------------------------------------- #
+@pytest.fixture()
+def review_conn(monkeypatch):
+    from app.connectors.elastic import ElasticConnector
+    from app.engine import source_read_limiter as srl
+
+    srl.LIMITER.reset()
+    docs = [(W0 + i * MIN, _auth("192.0.2.9", f"u{i}", "failure")) for i in range(5)]
+    docs.append((W0 + 6 * MIN, _auth("192.0.2.9", "u1", "success")))
+    client = _client(docs)
+    sent: list[dict[str, Any]] = []
+    original = client.search_logs
+
+    async def spy(index: str, body: dict[str, Any]) -> Any:
+        sent.append(body)
+        return await original(index, body)
+
+    monkeypatch.setattr(client, "search_logs", spy)
+    yield ElasticConnector(client, config={"data_view_pattern": "logs-*"}, connector_id="s1"), client, sent
+    srl.LIMITER.reset()
+
+
+def _review_opts(before_send: Any, **record: Any) -> Any:
+    import time
+
+    from app.constants import READ_CLASS_REVIEW
+    from app.engine.hunt_reader import ReadOptions
+
+    return ReadOptions(read_class=READ_CLASS_REVIEW, deadline=time.monotonic() + 20, reserve_s=1.0,
+                       before_send=before_send, record=record or {"slot": "slot2"})
+
+
+async def test_a_review_read_takes_one_permit_and_writes_one_row_before_its_first_request(review_conn) -> None:
+    from app.constants import READ_CLASS_REVIEW
+    from app.engine import source_read_limiter as srl
+    from app.engine.hunt_reader import read_native
+
+    conn, client, sent = review_conn
+    calls: list[dict[str, Any]] = []
+
+    async def before_send(source_id: str, record: dict[str, Any], query: Any, language: Any) -> None:
+        # The callback sees the read's record complete, before anything was sent.
+        calls.append({"source_id": source_id, "sent_before": len(sent), **{k: record.get(k) for k in (
+            "slot", "primitive", "phases", "request_budget", "first_body")}})
+
+    seq = hp.SequencePrimitive(["source.ip"], FAIL, OK, within_ms=30 * MIN)
+    out = await read_native(conn, "logs-*", seq, SCOPE, source_id="s1", opts=_review_opts(before_send))
+    assert out.status == "ok" and out.requests == 2 and len(sent) == 2 and len(out.result.candidates) == 1
+    (call,) = calls
+    assert call["sent_before"] == 0 and call["source_id"] == "s1"
+    assert (call["slot"], call["primitive"], call["phases"], call["request_budget"]) == (
+        "slot2", "sequence", list(seq.phases), hp.BUDGETS["sequence"])
+    assert call["first_body"] and '"timeout"' in call["first_body"]
+    assert out.record.get("slot") == "slot2" and out.first_body is not None
+    granted = srl.LIMITER.counters("s1")["granted"]
+    assert granted[READ_CLASS_REVIEW] == 1 and client.refusals == []
+
+
+async def test_a_review_read_whose_row_cannot_be_written_sends_nothing(review_conn) -> None:
+    from app.connectors.base import AuditWriteFailed
+    from app.engine.hunt_reader import AUDIT_SENTENCE, read_native
+
+    conn, _client, sent = review_conn
+
+    async def fails(*_args: Any) -> None:
+        raise AuditWriteFailed(AuditWriteFailed.sentence)
+
+    out = await read_native(conn, "logs-*", hp.Distinct(["source.ip"], "user.name"), SCOPE, source_id="s1",
+                            opts=_review_opts(fails))
+    assert (out.status, out.reason, out.requests) == ("audit_failed", AUDIT_SENTENCE, 0)
+    assert sent == [] and out.request_hashes == []
+
+
+async def test_a_review_read_refused_a_permit_sends_nothing(review_conn, monkeypatch) -> None:
+    from app.engine import source_read_limiter as srl
+    from app.engine.hunt_reader import BUSY_SENTENCE, read_native
+
+    conn, _client, sent = review_conn
+    calls: list[Any] = []
+
+    async def refuse(*_args: Any, **_kw: Any) -> float:
+        raise srl.SourceBusy(srl.SourceBusy.sentence)
+
+    async def before_send(*args: Any) -> None:
+        calls.append(args)
+
+    monkeypatch.setattr(srl.LIMITER, "acquire", refuse)
+    out = await read_native(conn, "logs-*", hp.Distinct(["source.ip"], "user.name"), SCOPE, source_id="s1",
+                            opts=_review_opts(before_send))
+    assert (out.status, out.reason, out.requests) == ("busy", BUSY_SENTENCE, 0)
+    assert sent == [] and calls == []
