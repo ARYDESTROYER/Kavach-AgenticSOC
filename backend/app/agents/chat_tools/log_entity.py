@@ -68,6 +68,7 @@ from .logs import (
     _rule_search,
     _stats_from_rows,
     count_phrase,
+    group_title,
     observation_noun,
     record_kind_categories,
     _strip_private,
@@ -653,6 +654,12 @@ class InvestigateEntityTool(ChatTool):
                       "unit": "count", "dimension": "Matched as", "other": 0, "overlapping": True},
                 provenance="source", basis=basis, window=window.label,
             ))
+        # Round 20 (CHATUI review X6, R20-D4): what the profile counted, in one plural noun, for the
+        # titles that name it ("Records by outcome", the role timeline) and the step summary: a kind
+        # filter's own noun, else the one kind every matching record is of when the counts by kind
+        # cover the whole total, else "records" (alerts and event logs alike, or a feed that
+        # declares no role).
+        noun = observation_noun(observation)
         for g in COUNTERPARTS:
             if g in unavailable or not groups[g]:
                 continue
@@ -660,7 +667,7 @@ class InvestigateEntityTool(ChatTool):
             kept = pairs[: args.top_n]
             rest = sum(v for _k, v in pairs[args.top_n:])
             artifacts.append(Artifact(
-                id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[g], title_trusted=True,
+                id=f"a{len(artifacts) + 1}", kind="categories", title=group_title(g, noun), title_trusted=True,
                 data={"labels": [visible_text(k, 200) or "(empty)" for k, _v in kept], "values": [v for _k, v in kept],
                       "unit": "count", "dimension": _DIMENSIONS.get(g, g), "other": rest},
                 provenance="source", untrusted_labels=True,
@@ -685,11 +692,6 @@ class InvestigateEntityTool(ChatTool):
                 window=window.label, basis_caption=caption)
             if by_kind is not None:
                 artifacts.append(by_kind)
-        # Round 20 (CHATUI review X6, R20-D4): what the profile counted, in one plural noun, for the
-        # role timeline's title and the step summary: a kind filter's own noun, else the one kind
-        # every matching record is of when the counts by kind cover the whole total, else
-        # "records" (alerts and event logs alike, or a feed that declares no role).
-        noun = observation_noun(observation)
         if len(axis) >= 2 and by_role:
             ranked = [label for label, _n in roles.most_common(_TIMELINE_ROLES) if label in by_role]
             series = [{"key": label, "label": LABEL_WORDS.get(label, label),

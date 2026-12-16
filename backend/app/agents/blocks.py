@@ -1314,6 +1314,9 @@ class SeveritySplitLevel(_Strict):
 
 SeveritySplitKey = Literal["rule", "source"]
 SEVERITY_SPLIT_KEYS: tuple[str, ...] = get_args(SeveritySplitKey)
+#: What a severity breakdown counts (Round 20, CHATUI review X6, adds alerts and records).
+SeveritySubject = Literal["events", "alerts", "records", "cases"]
+SEVERITY_SUBJECTS: tuple[str, ...] = get_args(SeveritySubject)
 _SEVERITY_SPLIT_LEVEL = TypeAdapter(SeveritySplitLevel)
 
 
@@ -1334,10 +1337,12 @@ class SeverityBreakdown(_Strict):
     """A severity breakdown (Round 14 SPEC §4.7.2, ask 7): the five named levels in
     fixed order with their share, trend and rules, the splits the server computed
     (by ``rule``, by ``source``), and what was sampled. ``subject`` names what is
-    counted (log events, or cases). ``multi_level_rules`` is how many rules were seen
-    in two or more levels (the matrix view is offered only then)."""
+    counted: cases, or log records (``alerts`` or ``events`` when every one is of that
+    kind, ``records`` when they mix kinds or the kinds are not known; Round 20, CHATUI
+    review X6). ``multi_level_rules`` is how many rules were seen in two or more levels
+    (the matrix view is offered only then)."""
 
-    subject: Literal["events", "cases"] = "events"
+    subject: SeveritySubject = "events"
     levels: list[SeverityLevel] = Field(min_length=len(SEVERITY_KEYS), max_length=len(SEVERITY_KEYS))
     splits: dict[SeveritySplitKey, dict[SeverityKey, SeveritySplitLevel]] = Field(default_factory=dict)
     sample: Annotated[Union[SeveritySample, None], BeforeValidator(_lenient(TypeAdapter(SeveritySample)))] = None
@@ -2994,6 +2999,10 @@ def severity_top_text(level: dict[str, Any]) -> str:
     return "; ".join(parts) if parts else "None"
 
 
+#: A severity table's count column by subject.
+_SEVERITY_SUBJECT_HEADS = {"events": "Events", "alerts": "Alerts", "records": "Records", "cases": "Cases"}
+
+
 def _severity_table(block: dict[str, Any], data: dict[str, Any], unit: str) -> dict[str, Any]:
     """The severity breakdown as a table block (SPEC §4.7.3): one row per level in the
     fixed order, its plain cells (name with raw values, count, share, top rules) for
@@ -3002,7 +3011,8 @@ def _severity_table(block: dict[str, Any], data: dict[str, Any], unit: str) -> d
                if data.get(k) is not None}
     by_level = {str(lv.get("level")): lv for lv in payload.get("levels") or [] if isinstance(lv, dict)}
     levels = [by_level.get(key) or {"level": key} for key in SEVERITY_KEYS]
-    noun = "Cases" if data.get("subject") == "cases" else "Events"
+    # The count column names what the levels count (Round 20, CHATUI review X6).
+    noun = _SEVERITY_SUBJECT_HEADS.get(str(data.get("subject")), "Events")
     block.update({
         "type": "table",
         "columns": [

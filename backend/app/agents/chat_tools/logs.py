@@ -146,17 +146,32 @@ GROUP_FIELDS: tuple[str, ...] = (
     "ip", "user", "host", "rule", "rule_name", "severity", "action", *EXTENDED_GROUP_FIELDS, MATCHED_AS_FIELD,
     RECORD_KIND_FIELD,
 )
-# Engine labels for the categories artifacts (fixed per field, so header-safe).
+# Engine labels for the categories artifacts (fixed per field, so header-safe). A title that
+# names what it counts ("Records by severity") is the default for a count that may span kinds;
+# :func:`group_title` names alerts or events instead when every counted record is of that kind
+# (Round 20, CHATUI review X6, R20-D4).
 GROUP_TITLES: dict[str, str] = {
     "ip": "Top source IPs", "user": "Top users", "host": "Top hosts",
-    "rule": "Top rules", "rule_name": "Top rule names", "severity": "Events by severity",
+    "rule": "Top rules", "rule_name": "Top rule names", "severity": "Records by severity",
     "action": "Top actions",
     "dest_ip": "Top destination IPs", "src_ip_any": "Top source IPs (ECS)", "dest_port": "Top destination ports",
     "domain": "Top domains", "dns": "Top DNS queries", "url_path": "Top URL paths", "process": "Top processes",
-    "parent_process": "Top parent processes", "hash": "Top file hashes", "outcome": "Events by outcome",
-    "category": "Events by category", "country": "Top source countries", "user_agent": "Top user agents",
+    "parent_process": "Top parent processes", "hash": "Top file hashes", "outcome": "Records by outcome",
+    "category": "Records by category", "country": "Top source countries", "user_agent": "Top user agents",
     "matched_as": "Matched as", "record_kind": "Records by kind",
 }
+#: The group fields whose title names the counted records ("Alerts by severity").
+_COUNTED_TITLE_FIELDS: dict[str, str] = {"severity": "severity", "outcome": "outcome", "category": "category"}
+
+
+def group_title(field: str, noun: str = "records") -> str:
+    """Round 20 (CHATUI review X6): the categories title of ``field`` in the noun of what was
+    counted (``noun`` from :func:`observation_noun`): "Alerts by severity", "Records by outcome";
+    every other field keeps its fixed title ("Top hosts")."""
+    by = _COUNTED_TITLE_FIELDS.get(field)
+    if by is None:
+        return GROUP_TITLES.get(field, field)
+    return f"{noun[:1].upper()}{noun[1:]} by {by}"
 DISTINCT_LABELS: dict[str, str] = {
     "ip": "Distinct source IPs", "user": "Distinct users", "host": "Distinct hosts",
     "rule": "Distinct rules", "rule_name": "Distinct rule names",
@@ -2689,8 +2704,9 @@ def _named_source(plan: _Plan, ctx: ChatToolContext) -> str | None:
 
 class LogStatsTool(ChatTool):
     name: ClassVar[str] = "log_stats"
-    label: ClassVar[str] = "Counted log events"
-    running_label: ClassVar[str] = "Counting log events"
+    # Round 20 (CHATUI review X6): a count may span alerts and event logs, so it counts records.
+    label: ClassVar[str] = "Counted log records"
+    running_label: ClassVar[str] = "Counting log records"
     scope: ClassVar[str] = "logs"
     requires: ClassVar[tuple[tuple[str, str], ...]] = (("sources", "read"),)
     data_source: ClassVar[str] = "Connected log sources"
@@ -2808,7 +2824,11 @@ class LogStatsTool(ChatTool):
             compared = [per_source if p.window is window else by_window[id(p.window)] for p in periods]
         outcome = self._outcome(ctx, args, window, plan, per_source, group_by, interval, match=match)
         if outcome.ok and compared:
-            _add_log_comparison(outcome, window, periods, compared, group_by)
+            # Round 20 (CHATUI review X6): every period counts the same filter, so a kind filter
+            # names the noun of each; without one the periods' kinds are not known (an earlier
+            # period may hold another kind), so they compare records.
+            _add_log_comparison(outcome, window, periods, compared, group_by,
+                                noun=records_noun(args.record_kind))
         if others:
             for other_window, per in zip(others, reads[1:]):
                 outcome.reads.extend(_stats_reads(per, other_window))
@@ -3109,7 +3129,13 @@ class LogStatsTool(ChatTool):
         series_values = [int(over_time.get(t, 0)) for t in axis]
         labels = bucket_labels(axis, interval, window.tz)
         named = _named_source(plan, ctx)
-        breakdown = (_severity_breakdown(answered, window, named, args, all_sources=plan.mode == "fanout" and not named)
+        # Round 20 (CHATUI review X6): the noun of what was counted ("records" when the kinds mix
+        # or are not known), for every title, label, series, KPI and step summary of this count.
+        counted: dict[str, Any] = {"total": total, "total_is_lower_bound": not total_known}
+        stats_kind_totals(counted, answered, args)
+        noun = observation_noun(counted, args.record_kind)
+        breakdown = (_severity_breakdown(answered, window, named, args, all_sources=plan.mode == "fanout" and not named,
+                                         noun=noun)
                      if "severity" in group_by else None)
         observation: dict[str, Any] = {
             "window": window.label,
@@ -3182,7 +3208,7 @@ class LogStatsTool(ChatTool):
             if f == "severity" and breakdown is not None:
                 # Named levels in fixed order with their rules (Round 14 SPEC §4.7.2).
                 artifacts.append(Artifact(
-                    id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[f], title_trusted=True,
+                    id=f"a{len(artifacts) + 1}", kind="categories", title=group_title(f, noun), title_trusted=True,
                     data=breakdown["data"], provenance="source", untrusted_labels=True,
                     basis=breakdown["basis"], window=window.label,
                 ))
@@ -3219,15 +3245,12 @@ class LogStatsTool(ChatTool):
                 data["ordered"] = True
                 data["other"] = 0
             artifacts.append(Artifact(
-                id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[f], title_trusted=True,
+                id=f"a{len(artifacts) + 1}", kind="categories", title=group_title(f, noun), title_trusted=True,
                 data=data, provenance="source", untrusted_labels=f not in (MATCHED_AS_FIELD, RECORD_KIND_FIELD),
                 basis="sample" if (all_exact and merged_remainder) else basis,
                 total=population.get(f), truncated=other[f] > 0 or merged_remainder,
                 window=window.label,
             ))
-        # Round 20 (CHATUI review X6): the noun of what was counted ("records" when the kinds mix),
-        # for the series, the KPI and the step summary alike.
-        noun = observation_noun(observation, args.record_kind)
         if len(axis) >= 2:
             series_data: dict[str, Any] = {
                 "x": axis, "unit": "count", "bucket": interval,
@@ -3377,12 +3400,14 @@ def seen_bounds(spans: list[tuple[str | None, str | None, bool]], window: Window
 
 def _severity_breakdown(
     answered: list[_SourceStats], window: Window, named: str | None, args: Any, *, all_sources: bool,
+    noun: str = "records",
 ) -> dict[str, Any] | None:
     """The severity breakdown of the answering sources (Round 14 SPEC §4.7.2): each
     source's fold merged level by level (raw values were already projected through that
     source's own ceiling), the five levels with shares, trends, rules and drills, the
     rule and source splits, and the honest sample statement. ``None`` when no source
-    could fold its events."""
+    could fold its events. ``noun`` (Round 20, CHATUI review X6) is what the levels count:
+    ``alerts`` or ``events`` when every record is of that kind, else ``records``."""
     folds = [(s, s.severity) for s in answered if s.severity is not None]
     if not folds:
         return None
@@ -3440,7 +3465,7 @@ def _severity_breakdown(
             bound = bound or not stats.total_exact
     caption = severity_sample_caption(
         counted, stated, cap=_STATS_SAMPLE, sampled_sources=len(sampled_folds) + len(missing),
-        exact_sources=len(exact_folds), total_bound=bound,
+        exact_sources=len(exact_folds), total_bound=bound, noun=noun,
     )
     exact = caption is None
     sample = {"counted": counted, "total": stated, "per_source_cap": _STATS_SAMPLE if not exact else None,
@@ -3463,7 +3488,7 @@ def _severity_breakdown(
         return level_drill(level, sid) if sid else None
 
     data = severity_categories(
-        levels, subject="events",
+        levels, subject=noun if noun in ("events", "alerts") else "records",
         level_drill=level_drill if (named or all_sources) else None,
         rule_drill_of=lambda rule: rule_drill(rule, window, named),
         source_drill_of=source_drill, source_label_of=lambda key: source_labels.get(key, key),
@@ -3561,10 +3586,12 @@ _GROUP_DIMENSIONS = {"ip": "Source IP", "user": "User", "host": "Host", "rule": 
 
 def _add_log_comparison(
     outcome: ToolOutcome, window: Window, periods: list[Period], compared: list[list[_SourceStats]],
-    group_by: list[str],
+    group_by: list[str], *, noun: str = "records",
 ) -> None:
-    """``comparison`` artifacts: the matching events per period (tiles with deltas),
-    and the first grouping's top values per period (grouped bars).
+    """``comparison`` artifacts: the matching records per period (tiles with deltas),
+    and the first grouping's top values per period (grouped bars). ``noun`` names what every
+    period counted ("Matching alerts" under an alert filter, else "Matching records", Round 20
+    CHATUI review X6).
 
     A period's total is measured only when EVERY planned source answered with an
     exact total; otherwise it is not measured (``None``, never the smaller sum of the
@@ -3614,9 +3641,10 @@ def _add_log_comparison(
         s.exact for per_source in compared for s in per_source if s.status == "ok")
     basis = outcome.basis if exact else "sample"
     caption = comparison_caption(periods)
-    total_rows = [comparison_row("events", "Matching events", totals, unit="count")]
+    total_rows = [comparison_row("events", f"Matching {noun}", totals, unit="count")]
     outcome.artifacts.append(Artifact(
-        id=f"a{len(outcome.artifacts) + 1}", kind="comparison", title="Events compared", title_trusted=True,
+        id=f"a{len(outcome.artifacts) + 1}", kind="comparison", title=f"{noun[:1].upper()}{noun[1:]} compared",
+        title_trusted=True,
         data=comparison_data(periods, total_rows), provenance="source", basis=basis, window=caption,
     ))
     observation: dict[str, Any] = {"events": comparison_observation(periods, total_rows)}

@@ -4966,8 +4966,15 @@ def _is_step_label(label: str) -> bool:
     return _model_step_purpose(label) is not None or bool(_tools_for_label(label))
 
 
+#: Run-log labels a tool wrote before it was renamed, so a step of an older stored answer
+#: is still recognised ("Counted log events" until Round 20, when a count that may span
+#: alerts and event logs became "Counted log records", CHATUI review X6).
+_FORMER_TOOL_LABELS: dict[str, str] = {"counted log events": "log_stats"}
+
+
 def _tools_for_label(label: str) -> tuple[str, ...]:
-    """The chat tools whose run-log label is ``label`` (the registry's own labels)."""
+    """The chat tools whose run-log label is ``label`` (the registry's own labels, and a
+    label a tool wrote before it was renamed)."""
     try:
         from ..agents.chat_tools import recall as recall_tool
         from ..agents.chat_tools.registry import catalogue
@@ -4975,6 +4982,9 @@ def _tools_for_label(label: str) -> tuple[str, ...]:
         return ()
     low = label.strip().lower()
     names = [t.name for t in catalogue() if str(getattr(t, "label", "")).strip().lower() == low]
+    former = _FORMER_TOOL_LABELS.get(low)
+    if former and former not in names:
+        names.append(former)
     if recall_tool.LABEL.lower() == low:
         names.append(recall_tool.NAME)
     return tuple(names)
@@ -9753,7 +9763,10 @@ def _final_top(view: PromptView, ask: Ask, intent: str = "top") -> Final | None:
         body.insert(0, f"Re-ran the earlier lookup grouped by {label} (same filters).")
     # One block per figure set: the chart's view switcher already offers the table. A
     # severity breakdown is a table of named levels first (Round 14 SPEC §4.7.3).
-    title = (f"Events by severity ({window.split(' (')[0]})" if fld == "severity"
+    # Round 20 (CHATUI review X6): a severity table names what it counts ("Records by severity"
+    # when the counted kinds mix or are not known), as the tool's own title does.
+    counted = _counted_nouns(stats.obs)[1].capitalize()
+    title = (f"{counted} by severity ({window.split(' (')[0]})" if fld == "severity"
              else f"Top {_plural_noun(label)} ({window.split(' (')[0]})")
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="table" if fld == "severity" else "hbar", title=title),
@@ -9769,7 +9782,7 @@ _SUSPICIOUS_NOTE = ("Each row counts a detection rule's hits, not confirmed thre
 def _final_suspicious(view: PromptView, ask: Ask) -> Final | None:
     """"Any suspicious activity in the last 3 days?" (Round 14): the detection rules
     that fired, as a table whose rows open each rule's sheet over the answer's window,
-    and the events over time. The same shape a live model gives this question; the
+    and the records over time. The same shape a live model gives this question; the
     builders are the rule answer's (``_final_top``)."""
     stats = view.ok("log_stats")
     if stats is None:
@@ -9781,7 +9794,7 @@ def _final_suspicious(view: PromptView, ask: Ask) -> Final | None:
     window = _window(stats.obs).split(" (")[0]
     return Final(body=[_say_log_stats(stats), _SUSPICIOUS_NOTE], blocks=_keep(
         _block(stats, "categories", view="table", title=f"Top detection rules ({window})"),
-        _block(stats, "series", title="Events over time"),
+        _block(stats, "series", title=f"{_counted_nouns(stats.obs)[1].capitalize()} over time"),
     ), follow_ups=_follow_ups(view, "suspicious", charts=True, field="rule"))
 
 

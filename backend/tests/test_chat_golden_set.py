@@ -1843,7 +1843,8 @@ def test_the_operator_rule_and_severity_answers_open_their_detail(client: TestCl
     kinds = [(b.get("artifact_kind"), b["type"]) for b in suspicious["blocks"]]
     assert kinds == [("categories", "table"), ("series", "chart")], kinds
     rules_table, series = suspicious["blocks"]
-    assert rules_table["title"] == "Top detection rules (last 3 days)" and series["title"] == "Events over time"
+    # Round 20 (review of the integration, F1): the alerts and event logs it counts are records.
+    assert rules_table["title"] == "Top detection rules (last 3 days)" and series["title"] == "Records over time"
     rows = [row[0] for row in rules_table["rows"]]
     assert rows and len(rules_table["drill"]) == len(rows)
     for label, ref in zip(rows, rules_table["drill"]):

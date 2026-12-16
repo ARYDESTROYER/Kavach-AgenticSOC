@@ -176,8 +176,9 @@ async def test_mixed_exact_and_sampled_sources_say_both() -> None:
     out = await LogStatsTool().run(make_ctx(browse_sources=lambda: targets), group_by=["severity"],
                                    window="now-24h")
     data = _severity(out).data
-    caption = "5 of 502 events counted: 1 source exactly, 1 sampled at the newest 200 each"
-    assert data["basis_caption"] == caption
+    # Round 20 (CHATUI review X6): these records declare no role, so the levels count records.
+    caption = "5 of 502 records counted: 1 source exactly, 1 sampled at the newest 200 each"
+    assert data["basis_caption"] == caption and data["subject"] == "records"
     assert data["sample"] == {"counted": 5, "total": 502, "per_source_cap": 200, "exact": False,
                               "sources_exact": 1, "sources_sampled": 1}
     assert caption in (out.coverage or "")
@@ -229,7 +230,7 @@ async def test_an_incomplete_composite_falls_back_to_a_stated_sample() -> None:
     data = _severity(out).data
     # The newest 200 of the 205 matching events, said so.
     assert data["values"][0] == 200
-    assert data["basis_caption"] == "200 of 205 events sampled, newest 200 from the source"
+    assert data["basis_caption"] == "200 of 205 records sampled, newest 200 from the source"
     assert data["sample"]["exact"] is False and data["sample"]["per_source_cap"] == 200
     # The match total itself stays exact (the count did not sample).
     kpis = next(a for a in out.artifacts if a.kind == "kpis")

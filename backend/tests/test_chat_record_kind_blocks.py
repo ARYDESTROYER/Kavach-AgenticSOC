@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pytest
@@ -248,3 +249,112 @@ async def test_the_demo_entity_answer_counts_records_not_events(demo_state) -> N
     assert step.summary.startswith("12 records matched the IP")
     titles = [b.get("title") for b in response.blocks]
     assert "Records over time by role" in titles and "Events over time by role" not in titles
+
+
+# --------------------------------------------------------------------------- #
+# Review of the integration, F1: the comparison, the severity breakdown and the other titles
+# that name what a count holds follow the same rule as the step summary.
+# --------------------------------------------------------------------------- #
+def test_a_counted_title_names_the_counted_noun() -> None:
+    from app.agents.chat_tools.logs import group_title
+
+    assert group_title("severity", "records") == "Records by severity"
+    assert group_title("severity", "alerts") == "Alerts by severity"
+    assert group_title("outcome", "events") == "Events by outcome"
+    assert group_title("category", "records") == "Records by category"
+    # A title that does not name the count keeps its fixed words.
+    assert group_title("host", "alerts") == "Top hosts" and group_title("record_kind", "events") == "Records by kind"
+    # The fixed default never calls a count that may span kinds events.
+    assert not any(t.startswith("Events") for t in GROUP_TITLES.values())
+
+
+def _severity_block(out: Any) -> Any:
+    return next(a for a in out.artifacts if a.kind == "categories" and a.data.get("kind") == "severity")
+
+
+@pytest.mark.parametrize("inp,title,subject,column", [
+    ({}, "Records by severity", "records", "Records"),
+    ({"record_kind": "alert"}, "Alerts by severity", "alerts", "Alerts"),
+    ({"record_kind": "event"}, "Events by severity", "events", "Events"),
+    ({"record_kind": "undeclared"}, "Records by severity", "records", "Records"),
+])
+async def test_a_severity_breakdown_names_what_its_levels_count(
+        inp: dict[str, Any], title: str, subject: str, column: str) -> None:
+    from app.agents import blocks as B
+
+    out, _sent, _ = await _run("log_stats", {"group_by": ["severity"], **inp})
+    assert out.status == "ok"
+    sev = _severity_block(out)
+    assert sev.title == title and sev.data["subject"] == subject
+    table = B.to_blocks(sev, B.MaterialiseOptions(block_id="b1"))[0]
+    assert table["columns"][1]["label"] == column and table["severity"]["subject"] == subject
+    assert out.summary.split(" ", 2)[1] in (subject, subject[:-1])
+
+
+@pytest.mark.parametrize("inp,title,row", [
+    ({}, "Records compared", "Matching records"),
+    ({"record_kind": "alert"}, "Alerts compared", "Matching alerts"),
+    ({"record_kind": "event"}, "Events compared", "Matching events"),
+])
+async def test_a_comparison_names_what_every_period_counts(inp: dict[str, Any], title: str, row: str) -> None:
+    out, _sent, _ = await _run("log_stats", {"group_by": ["host"], "window": "now-7d",
+                                              "compare": "previous_period", **inp})
+    assert out.status == "ok"
+    total = next(a for a in out.artifacts if a.kind == "comparison" and a.title != "Top values compared")
+    assert total.title == title and total.data["rows"][0]["label"] == row
+    assert out.observation["comparison"]["events"]["rows"][0]["label"] == row
+
+
+async def test_an_outcome_count_names_its_noun() -> None:
+    out, _sent, _ = await _run("log_stats", {"group_by": ["outcome"]})
+    assert [a.title for a in out.artifacts if a.kind == "categories"] == ["Records by outcome"]
+    out, _sent, _ = await _run("log_stats", {"group_by": ["outcome"], "record_kind": "event"})
+    assert [a.title for a in out.artifacts if a.kind == "categories"] == ["Events by outcome"]
+
+
+def test_the_log_count_step_counts_records() -> None:
+    from app.agents.chat_tools.logs import LogStatsTool
+
+    assert LogStatsTool.label == "Counted log records" and LogStatsTool.running_label == "Counting log records"
+
+
+def _says_events(response: Any) -> list[str]:
+    """Every block title, series, column and comparison row label that says events."""
+    found: list[str] = []
+    for block in response.blocks:
+        words = [block.get("title") or ""]
+        words += [c.get("label") or "" for c in block.get("columns") or [] if isinstance(c, dict)]
+        words += [s.get("label") or "" for s in block.get("series") or [] if isinstance(s, dict)]
+        words += [str(r.get("label") or "") for r in block.get("rows") or [] if isinstance(r, dict)]
+        words += [str(i.get("label") or "") for i in block.get("items") or [] if isinstance(i, dict)]
+        found += [w for w in words if re.search(r"\bevents?\b", w, re.IGNORECASE)]
+    return found
+
+
+async def test_the_demo_compare_answer_counts_records_in_prose_and_blocks(demo_state) -> None:
+    response = await _turn(demo_state, "Compare log volume this week with last week", origin="user", prior=[])
+    assert re.match(r"\*\*[\d,]+ records\*\* this week", response.answer), response.answer[:120]
+    assert "- Matching records: **" in response.answer and "Matching events" not in response.answer
+    titles = [b.get("title") for b in response.blocks]
+    assert "Records compared" in titles and "Events compared" not in titles
+    assert not _says_events(response)
+    step = next(s for s in response.steps if s.tool == "log_stats")
+    assert step.label == "Counted log records" and re.match(r"[\d,]+ records across", step.summary)
+
+
+async def test_the_demo_severity_answer_counts_records_in_prose_and_blocks(demo_state) -> None:
+    response = await _turn(demo_state, "Show log events by severity this week", origin="user", prior=[])
+    assert re.match(r"\*\*[\d,]+ records\*\* this week", response.answer), response.answer[:120]
+    assert re.search(r"leads with [\d,]+ records", response.answer)
+    table = next(b for b in response.blocks if b.get("type") == "table")
+    assert table["title"].startswith("Records by severity (")
+    assert table["columns"][1]["label"] == "Records" and table["severity"]["subject"] == "records"
+    assert not _says_events(response)
+
+
+async def test_the_demo_suspicious_answer_charts_records(demo_state) -> None:
+    response = await _turn(demo_state, "Any suspicious activity in the last 3 days?", origin="user", prior=[])
+    assert re.match(r"\*\*[\d,]+ records\*\* in the last 3 days", response.answer), response.answer[:120]
+    titles = [b.get("title") for b in response.blocks]
+    assert "Records over time" in titles and "Events over time" not in titles
+    assert not _says_events(response)

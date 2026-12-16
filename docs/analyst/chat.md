@@ -944,8 +944,11 @@ Ask for one kind by naming it: "how many alerts did that address trigger" counts
 "show the event logs for that user" reads event logs only, and a question that names neither reads
 every kind and gives each kind's count when more than one appears. A count over more than one
 kind says **records** (in the answer, the run log and the block titles, such as "Matching
-records" and "Records over time"); it says **alerts** or **events** only when every record it
-counts is of that kind. The log tools take a
+records", "Records over time", "Records by severity" and "Records compared"); it says
+**alerts** or **events** only when every record it counts is of that kind. A count that names
+no kind and is not grouped by kind does not learn the kinds it counted, so it says records
+even on a source whose feeds hold one kind; ask for alerts or event logs by name, or for a
+count by kind, to have them named. The log tools take a
 `record_kind` filter (`alert`, `event`, `undeclared` or `any`), and a count by kind
 (**Records by kind**, dimension "Record kind") is exact on a source that can count it in one
 request. A table lists the kind in its **Kind** column, with the same glyph as the Logs page:

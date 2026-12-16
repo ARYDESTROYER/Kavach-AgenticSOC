@@ -398,6 +398,10 @@ describe('the severity breakdown helpers', () => {
     const exact = { ...block.severity, sample: { ...block.severity.sample!, exact: true, sources_sampled: 0, total: 13 } };
     expect(severityFootnote(exact, undefined)).toBe("Levels use each source's own scale; the raw value is in brackets.");
     expect(severityFootnote({ ...exact, subject: 'cases', levels: exact.levels.map((l) => ({ ...l, raw_values: [] })) }, undefined)).toBe('');
+    // Round 20: a breakdown of records or alerts is a log breakdown too, on each source's own scale.
+    expect(severityFootnote({ ...block.severity, subject: 'records' }, block.caption)).toBe(
+      "Levels use each source's own scale; the raw value is in brackets. Share is of the 13 records counted.",
+    );
   });
 
   it('agrees with the rule table of the same sample, rule by rule', () => {
@@ -440,6 +444,11 @@ describe('labels: levels and case status words', () => {
     expect(sampleSentence(s(200, null, 1, 0), 'events')).toBe('200 of an unknown number of events sampled, newest 200 from the source');
     expect(sampleSentence({ ...s(1000, 1000, 0, 3), exact: true }, 'events')).toBeNull();
     expect(sampleSentence(undefined, 'cases')).toBeNull();
+    // Round 20 (review of the integration, F1): a count across kinds says records, one kind its own.
+    expect(sampleSentence(s(200, 900, 1, 0), 'records')).toBe('200 of 900 records sampled, newest 200 from the source');
+    expect(sampleSentence(s(200, 900, 1, 0), 'alerts')).toBe('200 of 900 alerts sampled, newest 200 from the source');
+    expect([subjectNoun('records', 1), subjectNoun('alerts', 2), subjectNoun('events', 1), subjectNoun('cases', 3)])
+      .toEqual(['record', 'alerts', 'event', 'cases']);
   });
 
   it('says a case card status in the one table of Console words (the StatusBadge words)', () => {

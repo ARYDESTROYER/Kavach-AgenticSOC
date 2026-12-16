@@ -195,10 +195,14 @@ export function shareText(share: number | null): string {
   return share === null ? 'Not stated' : `${share.toFixed(1)}%`;
 }
 
-/** "event" / "events", "case" / "cases" for a breakdown's subject. */
+/** "alert" / "alerts", "record" / "records", "case" / "cases" for a breakdown's subject. */
 export function subjectNoun(subject: SeveritySubject, count: number): string {
-  const singular = subject === 'cases' ? 'case' : 'event';
-  return count === 1 ? singular : `${singular}s`;
+  return count === 1 ? subject.slice(0, -1) : subject;
+}
+
+/** A severity breakdown's subject as a column heading: "Alerts", "Records", "Cases". */
+export function subjectHeading(subject: SeveritySubject): string {
+  return `${subject.charAt(0).toUpperCase()}${subject.slice(1)}`;
 }
 
 const fmtInt = (n: number) => n.toLocaleString('en-US');
