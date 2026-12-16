@@ -24,14 +24,25 @@ The Chat page has three zones:
   window is narrow it shrinks to an icon strip, and on a small screen it opens as a
   side sheet from the **History** button.
 - **Conversation** in the middle: the thread toolbar, the transcript, and the composer.
+  Every part of a conversation lines up on one centred column, about 768 px wide: your
+  question, the answer's first line, its text, its charts and tables, the row of actions
+  under it, the follow-ups, and the message box all start (and, for the boxes, end) on
+  the same two edges, so the eye never has to jump between a question and its answer.
 - **Report** on the right, on demand: the report you are building from this
   conversation. It opens beside the conversation when there is room and over it
   otherwise. When the history rail has to shrink to make room, the page says "History
   collapsed to make room for the report", and closing the report brings the docked rail
   back. See [Reports](#reports).
 
-The thread toolbar shows the conversation title (select it to rename), a **Report**
-toggle (with its item count once the report has items), and a `⋯` menu. The menu's
+The thread toolbar is a quiet bar along the top of the conversation. It shows the
+conversation title (select it to rename; "Chat" while the list of conversations is still
+loading), a **Report** toggle (with its item count once the report has items), and a `⋯`
+menu. On a phone the toolbar has two lines: the title, and under it the **scope line**,
+what a question searches in the message box's own words (for example "Read-only · All
+sources · Auto", with "+ 2" for scopes added with `@`). The scope line is one button: it
+opens the message box's scope editor, and closing that editor brings you back to it. The
+history rail beside the conversation is tinted like the Console's side panels, with
+quieter rows. The menu's
 first line is the conversation's usage, for example "This chat: 12.4k tokens · $0.03"
 ("Usage not recorded" for a conversation saved before usage was recorded). Then come
 **Rename**, **Pin** (or **Unpin**), **Export**, **Save conversation as report**, and
@@ -39,35 +50,43 @@ first line is the conversation's usage, for example "This chat: 12.4k tokens · 
 
 ### Conversation width
 
-The conversation uses the width the page gives it: when you collapse the navigation
-or the history rail, the answers grow into the space, up to the full width of the
-screen. Answers keep one **reading column** on the left edge: answer text wraps before
-about 90 characters a line, and small results stay in that column beside the text that
-explains them. Larger results, the start screen's suggestions, and the message box use
-the whole width. Choose how wide the conversation may grow under `⋯` → **View**:
+Text never grows wider than is comfortable to read: the conversation keeps its centred
+column, and answer text wraps before about 90 characters a line. What the width setting
+changes is how far **charts and tables** may grow when there is room: a wide result (a
+chart over time, a wide table, a timeline, a heatmap, a Brief) leaves the column only
+when the conversation is at least 8rem (128 px) wider than it, so it either shares the
+column's edges or stands out clearly as a figure. Choose under `⋯` → **View**:
 
-| Width | Use it for |
+| Width | What it does |
 |---|---|
-| **Comfortable** | Narrower, easier to read: up to about 1,000 px |
-| **Wide** | Wider: up to about 1,400 px, centred on very wide screens |
-| **Full width** (default) | Fills the space beside the menus, for wide tables and charts |
+| **Comfortable** | Charts and tables stay in the column (about 768 px) |
+| **Wide** | Charts and tables wider, centred: up to about 1,150 px |
+| **Full width** (default) | Charts and tables fill the space: with the menus collapsed they use the whole screen |
 
 The choice is saved to your account and follows you to other devices; if you chose
-Comfortable or Wide before, your choice is kept. With Comfortable or Wide, a single chart
+Comfortable or Wide before, your choice is kept. A Comfortable choice made before 0.2.1
+now keeps charts and tables at the column's width (it allowed about 1,000 px). With Comfortable or Wide, a single chart
 or table can also take the full width from its own `⋯` menu (**Full width**). **View**
 appears only where the conversation is wider than Comfortable allows: on a phone, or
 beside the history rail on a laptop screen, all three widths would look the same, so the
 menu leaves them out until there is room.
 
-A result stays in the reading column when it is small: up to four key figures, an
+A result always stays in the column when it is small: up to four key figures, an
 indicator card, a case list, ATT&CK techniques, a table of up to three columns, or a
 bar, donut, or funnel chart of up to 12 categories. Time charts, wider tables, heatmaps,
-timelines, queries, and Briefs use the whole width.
+timelines, queries, and Briefs may grow as the setting allows.
 
 ## Start a chat
 
-A new chat opens on a short start screen, directly above the message box, so the
-suggestions sit next to where you type and nothing moves when you send:
+A new chat opens on a start screen. Where the screen has room (a conversation at least
+560 px wide and about 650 px tall), it is centred in the page: the assistant's mark, the
+greeting, the message box in the middle of the page with the line "Answers can be wrong.
+Check the evidence." under it, then the suggestions and the category pills. When you send
+the first question, the suggestions go and the message box glides to the foot of the
+page, keeping its size (with reduced motion it moves at once). On a phone, a short
+screen, or when you arrive with a question already on its way (an Ask AI chip), the
+start sits at the foot instead, directly above the message box, with the same parts. The
+start screen holds:
 
 - **A greeting**, such as "Good afternoon, Priya", from your display name (set it on
   **Account**), else your username.
@@ -75,9 +94,11 @@ suggestions sit next to where you type and nothing moves when you send:
   did (a new visit starts after 30 minutes away): "Since 09:12: 5 new cases (2 critical),
   1 of your cases changed and Wazuh quiet for 3 hours." Each part is a link that asks
   about it. Otherwise the line reads "Ask about cases, logs, metrics or this console."
-- **Suggested questions**: three or four cards (four in a row on a wide screen, two by
-  two on a medium one, three in a column on a phone), each a question about your own
-  data right now, with a short reason under it, such as "Escalated 2 hours ago, risk 86".
+- **Suggested questions**: four tiles, two by two (three in a column on a phone), each a
+  question about your own data right now. A tile leads with its family, such as "New
+  cases" or "Needs a person", then the question, then a short reason, such as "Escalated
+  2 hours ago, risk 86". Tiles in a grid share one height: a long question is cut at
+  two lines, and pointing at it (or focusing it) shows the whole question.
 - **Category pills**: **Investigate**, **Hunt**, **Posture**, **Report**, **Learn the
   app**, and **All prompts**. Each opens the [prompt library](#the-prompt-library)
   filtered to that kind of question. A pill appears only when the library holds a prompt
@@ -169,7 +190,7 @@ and it shows at most once per conversation per visit.
 
 - **For yourself:** in the message box's Options `⋯`, clear **Suggestions when a chat
   starts** (the start screen's cards and the catch-up lines) or **Suggested follow-ups**
-  (the chips under an answer, see [Follow-ups](#follow-ups)). Each choice is saved to your
+  (the list at the end of an answer, see [Follow-ups](#follow-ups)). Each choice is saved to your
   account. With the start screen's suggestions off, a new chat shows only the greeting,
   the line "Ask about cases, logs, metrics or this console.", and the category pills.
 - **For everyone:** an administrator can turn off **Suggest questions from live data**
@@ -352,7 +373,8 @@ Chat has two live modes, switched with **Type out answers** in the composer's Op
 menu:
 
 - **Live steps** (the default): every lookup appears as it runs, and the token and cost
-  counter updates after every model call. The written answer arrives whole.
+  counter on the answer's first line (its process line) updates after every model call.
+  The written answer arrives whole.
 - **Type out answers**: the same, plus the final answer appears word by word.
 
 Your choice is remembered for your account and takes effect from the next question.
@@ -362,20 +384,26 @@ off, or the selected model cannot stream, the switch is disabled and says why.
 
 ## Follow an answer as it runs
 
-While the assistant works, a run log sits under your question. Before the first lookup
-it reads "Reading your question…", then "Choosing lookups…". Its header then shows the
-progress on the left, for example "Working · 3 lookups", and the running totals on the
-right, for example "1.2k tokens · $0.002"; on a narrow screen the totals move under the
-progress. It has one row per lookup, or per group of lookups that ran side by side. A
-row shows:
+Every answer opens with one line, its **process line**, led by the assistant's mark.
+While the assistant works, the line reads "Working", then the lookups so far, for
+example "Working · 3 lookups", with the running totals at its end, for example "1.2k
+tokens · $0.002" (and "≈ 310 output tokens" while the text is being written); on a
+narrow screen the totals move under it. The same line names the other states, each with
+its own form of the mark: "Waiting for another answer to finish", "Connection lost.
+Checking whether the answer was saved", and "Stopping after the current step".
+
+Under the process line, the run log is open while the assistant works: a timeline under
+the mark, one row per lookup, or per group of lookups that ran side by side. Before the
+first lookup it reads "Reading your question…", then "Choosing lookups…". A row shows:
 
 - its status as an icon: a check when it is done, or the word Failed, Timed out,
   Denied, Skipped, or Stopped;
 - what it is doing while it runs, such as "Searching logs", then what it did, such as
   "Searched logs" or "Counted cases", and how long it took;
-- chips for the effective parameters in words, including the time window and source,
-  in the same order while the lookup runs and once it has finished; a lookup over
-  several sources reads "3 sources", and selecting it lists them;
+- tokens for the effective parameters in words, each a name and a value, such as
+  "Window last 7 days" or "Records Alerts", in the same order while the lookup runs and
+  once it has finished; a lookup over several sources reads "3 sources", and selecting
+  it lists them;
 - a short result with row counts, the basis (exact, newest N, sample, or cached), and
   coverage such as "newest 200 of 1,284,113" or "3 of 4 sources answered";
 - the exact query behind a disclosure, shown as untrusted code; and
@@ -385,7 +413,9 @@ While a result is still on its way, the space it will take is kept for it, so th
 answer does not jump when it arrives.
 
 A count over a very large case store reports its progress while it runs, for example
-"Counted 42,000 of 118,402 cases…". Model calls add no rows of their own; their tokens
+"Counted 42,000 of 118,402 cases…", with a thin bar under it. Only a lookup that reports
+its progress draws one: a log search shows no bar, because it does not know how far it
+has gone. Model calls add no rows of their own; their tokens
 tick on the header. While the assistant waits on the model, one row shows **Thinking**,
 or **Writing the answer** when it has been asked to finish. A few quiet rows explain
 what the assistant did to keep going:
@@ -399,14 +429,18 @@ what the assistant did to keep going:
 | Waiting for another answer to finish | You, or the backend, already have the maximum number of answers running; this question starts as soon as one finishes (after five minutes it stops and offers Retry) |
 
 When the answer is done, the last model call stays as one **Wrote the answer** row, and
-a model call that failed or timed out keeps its row. When the answer starts, the run log
-folds into the answer's meta row, where you can reopen it.
+a model call that failed or timed out keeps its row. When the answer's text starts, the
+run log collapses in place under the process line, which then says what the assistant
+did, for example "Counted cases, searched logs and more · 6 lookups · 4.1 s" (or
+"Answered in 1.1 s" without lookups). Select the process line to open the run log again;
+once you have opened or closed it yourself, it stays that way for the rest of the
+answer.
 
 ### Leave and come back
 
 You do not need to stay on the Chat page while an answer is being written. Leave for
-another page and the answer keeps going; come back and the run log and **Stop** pick up
-where they are, live. After a page reload, a running answer is rejoined the same way.
+another page and the answer keeps going; come back and the process line, the run log
+and **Stop** pick up where they are, live, looking exactly as they did. After a page reload, a running answer is rejoined the same way.
 Other open tabs of the console show the same working indicator. When you are signed in,
 so does the console in your other browsers and on your other devices, and an answer you
 read in one of them is no longer marked as new in the others.
@@ -437,28 +471,33 @@ the case.
 
 A finished answer reads from top to bottom:
 
-1. **The answer**: the direct answer first, then the evidence. When a block shows the
-   figures, the text gives the takeaway and names at most two of them. A long answer
-   with four or more headings starts with a **Contents** list, and a long answer offers
-   **Jump to end**. An answer never ends with a question or an offer; suggestions go
-   in the follow-ups.
-2. **Blocks**: charts, tables, and other results (see below).
-3. **The meta row**: one line such as "4 lookups · 6.2 s · $0.004 · Sources 3". Select
-   the lookups to reopen the run log, or the cost for the usage card, which holds the
-   tokens (an answer without a cost shows its token figure there instead). **Sources**
-   lists the answer's citations and console links. At the right: **Copy**, thumbs up
-   and thumbs down (see [Rate an answer](#rate-an-answer)), and the **More actions**
-   menu (**Add answer to report**, **Add to case…**, and **Ask again**). On older
-   answers they appear when you point at or tab into the answer. While the whole answer
-   is in the report, an **In report** chip shows before them; selecting it takes the
-   answer out. On a narrow screen the row keeps "4 lookups · 6.2 s", the thumbs, and
-   **More actions**, which then also holds **Copy answer**, **Usage details**, and
-   **Sources**, so no figure is ever cut.
-4. **Follow-ups**: up to three suggested next questions, on the latest answer only (see
+1. **The process line**: what the assistant did and how long it took, for example
+   "Counted cases, searched logs and more · 6 lookups · 4.1 s". A stopped, failed or
+   partial answer leads with that word. Select it to open the run log.
+2. **A notice**, when anything was unusual (see the table below).
+3. **The answer**: the direct answer first, then the evidence. A short first paragraph
+   (up to 280 characters) is set a size larger as the answer's **lead**, so the answer
+   itself is what you read first; an answer that starts with a heading, a list or a
+   table has no lead. When a block shows the figures, the text gives the takeaway and
+   names at most two of them. A long answer with four or more headings starts with a
+   **Contents** list, and a long answer offers **Jump to end**. An answer never ends
+   with a question or an offer; suggestions go in the follow-ups.
+4. **Blocks**: charts, tables, and other results (see below).
+5. **The action row**: **Sources 3** (the answer's citations and console links), then
+   the cost, which opens the usage card holding the tokens (an answer without a cost
+   shows its token figure there instead), and "simulated" in Demo Mode. At the other
+   end: **Copy**, thumbs up and thumbs down (see [Rate an answer](#rate-an-answer)), and
+   the **More actions** menu (**Add answer to report**, **Add to case…**, and **Ask
+   again**). On older answers the buttons appear when you point at or tab into the
+   answer. While the whole answer is in the report, an **In report** chip shows before
+   them; selecting it takes the answer out. On a phone the two ends swap: Copy, the
+   thumbs and **More actions** come first, and Sources and the cost stay in sight at the
+   end, with **In report** as its check mark alone; nothing moves into **More actions**.
+6. **Follow-ups**: up to three suggested next questions, on the latest answer only (see
    [Follow-ups](#follow-ups)).
 
-An answer about the product carries a **Product help** label, shown only when no data
-lookup ran. An answer saved before usage was recorded shows "Usage not recorded" instead
+An answer about the product reads **Product help** on its process line, shown only when
+no data lookup ran. An answer saved before usage was recorded shows "Usage not recorded" instead
 of a zero. A figure that a lookup could not provide reads "not available". In Demo
 Mode, money figures are marked "simulated".
 
@@ -488,8 +527,9 @@ rather than on a question you have already seen.
 
 ### Follow-ups
 
-Under the latest answer, up to three suggested next questions sit in one quiet row, each
-with a small arrow. They are about something the answer shows, such as an entity, a
+Under the latest answer, up to three suggested next questions sit in one short list
+under the label **Follow-ups**, one question a row with a hairline between rows; an
+arrow shows on the row you point at or move to. They are about something the answer shows, such as an entity, a
 window, a breakdown, or a case: usually one or two that go deeper and one that widens,
 for example "Investigate the top source IP in this answer", "Break this down by rule
 instead", "Which of these cases are still open, and who has them?", "Explain T1190 and
@@ -521,13 +561,20 @@ the search: a longer time window, every source, or the same lookup without one f
 for example "Without the source IP filter", "Open and closed cases", "Any severity", or
 "All sources". A longer window is offered only when it covers more than the search did:
 a search of the last 30 days, counted in whole days, is never offered "Last 30 days"
-again. They join the follow-ups' row after a muted "Widen the search:" label (on
-a narrow screen the label sits on its own line with the suggestions under it) and stay
-even when you turned follow-ups off, because they only repeat the lookup more
-widely. Selecting one sends it as your next question, for example "Show the same without
+again. They join the end of the follow-ups' list, one row each, starting with a muted
+"Widen the search:", and stay even when you turned follow-ups off, because they only
+repeat the lookup more widely. They are added after the answer, so nothing above them
+moves when they appear. Selecting one sends it as your next question, for example "Show the same without
 the source IP filter".
 
 ### Charts, tables, and other blocks
+
+Each block sits on a soft tinted panel, like a dashboard panel, with its title, a
+caption under it and its `⋯` menu at the top; prose and notes sit on the page itself. A
+**Brief** is a document on a panel of its own, with a larger title and its section
+headings. Key figures are the dashboards' strip tiles, divided by thin lines. While
+blocks are still loading, each one's panel is already drawn at the height the block
+will take, with its own title, so nothing below it moves when it arrives.
 
 Numbers in blocks come only from lookups. The model chooses which result to show and
 how, but it never writes the numbers, so every chart is backed by a lookup in the run
@@ -599,6 +646,10 @@ lighter with "(in progress)". A time chart has one row of controls above it:
   another; with the keyboard, Shift+←/→ then Enter. **Reset zoom** shows the whole
   series again.
 - **Hide or show a series** by selecting it in the legend; at least one stays visible.
+  The legend counts each series: a chart of severities names each with its severity's
+  symbol and word, followed by its total over the chart, such as "Critical 16"; any
+  other series keeps its colour swatch, followed by its total when the chart counts
+  things. Totals come only from the numbers the chart holds.
   When every line is labelled at its end, the chart draws no legend, and **Series** in
   the block's `⋯` menu shows or hides lines instead.
 
@@ -630,7 +681,28 @@ without a number shows its case ID. The CSV writes the number under **Case** and
 **Case ID** column with the internal ID, so other tools can match it; JSON keeps the
 stored values.
 
-A table shows ten rows inline, and **View all** opens the rest. A cell with no value is
+A table shows ten rows inline, and **View all** opens the rest. Cells read as they do
+elsewhere in the console: a case status with its symbol and words, a case as a link to
+it, a risk score with a short bar in its band's colour, and indicators, hosts and codes
+in a fixed-width font. The last text column takes the spare width and wraps to two lines
+(the whole text is in its tooltip) before a wide table scrolls sideways inside its
+panel; the page itself never scrolls sideways.
+
+**Log records by kind.** A table of log records from your sources has a **Kind** column
+that names each record in the same words as [Logs](logs-search.md): **Alert**
+(a bell symbol), **Event** (an activity symbol) or **Undeclared** (a dashed circle), by
+how the source's feed was declared. "Event" means an event log record, not an alert. A
+run log row that searched only one kind reads it as a token, such as "Records Alerts".
+When the rows of a table hold two kinds or more, **Rows shown** above it narrows the
+table to one kind (**All kinds**, **Alerts**, **Events**, **Undeclared**, each with its
+count). It counts only the rows the table holds, its newest records, not everything the
+search found: the caption gives the total. The choice is not saved, and Copy data and
+every download keep every row. When the assistant counts records by kind, the answer
+shows **Records by kind**: one bar split by kind and, for each kind, its count and its
+share of the total (shares add up to 100%); its `⋯` menu still offers the table. On a
+phone, a table of log records reads as a list instead, one record a few lines high: the
+kind and the time, then the rule (or the message), then the addresses, the port and the
+source. Selecting a record opens it, as **View event** does in the table. A cell with no value is
 left blank (a screen reader reads "None", or "Not measured" for a number), and a list of
 ATT&CK techniques in a cell shows one chip per technique. A lookup that returns
 no rows adds no empty chart or table; the answer says so in words. A count of zero is
@@ -881,7 +953,7 @@ fixed order (Critical, High, Medium, Low, Info), zeros included.
 
 ### Sources, citations, and console links
 
-**Sources** under an answer lists what it relied on:
+**Sources** on an answer's action row lists what it relied on:
 
 - **Help Center citations** (`D1`, `D2`, …) open the matching section of the Help
   Center for your installed version.
@@ -899,7 +971,10 @@ writes its own links.
 ### Inspect a lookup
 
 Select **Inspect** on a finished lookup in the run log to see exactly what it did, in a
-side panel. Its header names the step and what the lookup did, such as "Step 2: Searched
+side panel. There is one panel for the whole conversation: inspecting another lookup
+replaces what it shows. On a wide screen it opens beside the conversation, which stays
+usable, whenever at least 640 px of the conversation stay uncovered; otherwise it opens
+over it, and closing it returns you to the lookup you inspected. Its header names the step and what the lookup did, such as "Step 2: Searched
 logs", and states its status and time once:
 
 - **What was sent**: which lookup ran, its parameters, and the exact query as it ran;
@@ -971,9 +1046,10 @@ Chat shows token use and cost before, during, and after each question.
 - **Daily AI budget:** the same card shows today's AI spend against the daily budget,
   when one is set and you may see it. Automatic investigations count against that
   budget; chat is recorded in the cost ledger but is not paused by it.
-- **While it runs:** the run-log header updates after every model call.
-- **After it finishes:** the meta row shows the exact cost; select it for the usage
-  card, which holds the tokens. The usage details list input, cached input, output, and
+- **While it runs:** the answer's process line updates after every model call.
+- **After it finishes:** the action row shows the exact cost; select it for the usage
+  card, which holds the tokens. On a phone the cost stays in sight at the end of the
+  row. The usage details list input, cached input, output, and
   total tokens, search-embedding calls, model calls, cost, model time, the model, the
   sources queried, and whether any figure was estimated (`≈`).
 - **For the conversation:** the first line of the thread `⋯` menu, for example "This
@@ -1012,6 +1088,12 @@ per-question limits, a model call in progress finishes instead.
 
 Answers are never cut short: when the model reaches its output length, the answer
 continues in another model call and keeps streaming. There is no **Continue** button.
+
+When the browser reports that you are offline, a quiet line above the message box says
+"You seem to be offline. Sending may fail until the connection is back." Send still
+tries, because the browser's signal can be wrong (a local Demo still answers with the
+network off): a question that fails offers **Retry same request**. Nothing is sent by
+itself when the connection returns.
 
 If the connection drops, chat rejoins the answer and shows it when it is done. Closing
 the tab does not stop a question: the answer is saved and appears when you return. If
@@ -1109,7 +1191,8 @@ Select **Add to report** on a block (beside its `⋯` menu, or in it) to add tha
 **Add answer to report** in an answer's **More actions** menu to add the whole answer as
 a section titled with your question. The first add creates this conversation's draft
 report. A block's control then shows as added, and an answer shows an **In report** chip
-on its meta row; selecting either again removes the item. When there is room, the report
+on its action row (its check mark alone on a phone); selecting either again removes the
+item. When there is room, the report
 panel opens beside the
 conversation without taking focus; on a narrower screen it stays closed and a notice
 offers **Open**.
@@ -1229,7 +1312,8 @@ model call.
 
 ## Conversation history
 
-**New chat** starts an unsaved draft; it appears at the top of Today as soon as its first
+The history rail sits on a quiet tinted surface beside the conversation, with **New
+chat** at its top showing its keyboard shortcut. **New chat** starts an unsaved draft; it appears at the top of Today as soon as its first
 question starts, marked as answering, and is saved with the first answer. History groups
 conversations into Pinned, Today, Yesterday, Previous 7 days, Previous 30 days, and then
 by month.
@@ -1387,7 +1471,9 @@ why the AI was not used.
 The **Chat** tab in Case Manager uses the same assistant with the selected case as its
 context; its status line names the case by the number the case header shows (for
 example "Scoped to CASE-000086"). It is compact: no history, no report panel, no **Add
-to report**, and no `/` or `@` menus. On a phone, its token estimate shows as the
+to report**, and no `/` or `@` menus. Its answers have the same parts as in the
+Workspace (the process line, the lead, blocks on panels, the action row) at the case's
+own reading width. On a phone, its token estimate shows as the
 context ring alone once you type, so the question keeps most of the field's width. Its transcript stays when you switch to another tab of the case and back,
 and an answer keeps running if you leave the case. Case chat keeps no running summary:
 once its conversation is long, only the newest exchanges that fit are sent with each
@@ -1514,7 +1600,8 @@ retried once, and an exceptionally long investigation wraps up with what it foun
 Some bounds always apply:
 
 - **Answers at once:** each user can run 12 questions at once, and the backend 48 in
-  total. Over that, a new question waits ("Waiting for another answer to finish") and
+  total. Over that, a new question waits, its process line reading "Waiting for another
+  answer to finish", and
   starts by itself as soon as it can; after five minutes of waiting it stops and offers
   **Retry**.
 - **Indicator lookups:** a question can send up to 3 indicators to enrichment providers,
