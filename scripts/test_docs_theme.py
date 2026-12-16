@@ -20,7 +20,6 @@ DOCS_LINE = ".".join(
 class DocsThemeContractTests(unittest.TestCase):
     def test_help_center_preserves_the_established_shoo_visual_language(self) -> None:
         css = (ROOT / "docs/stylesheets/extra.css").read_text(encoding="utf-8")
-        override = (ROOT / "overrides/main.html").read_text(encoding="utf-8")
         config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
 
         self.assertIn("Shoo-inspired documentation shell", css)
