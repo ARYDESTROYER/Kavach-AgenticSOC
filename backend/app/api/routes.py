@@ -450,7 +450,7 @@ async def health_build_info(state: AppState = Depends(get_state)) -> BuildInfoRe
 # 'cases:{case_id}' (exact-match topic) — allowed via the prefix below. ``chat``
 # (Round 12) carries only owner-targeted ``chat.turn`` frames (``realtime.publish_chat_turn``).
 _REALTIME_TOPICS = frozenset({
-    "notifications", "inbox", "jobs", "cases", "agent", "chat", "runbooks", "investigations",
+    "notifications", "inbox", "jobs", "cases", "agent", "chat", "runbooks", "investigations", "hunts",
 })
 
 # The grants a principal must hold for a topic to be served (Round 12 WP-CM: case

@@ -239,6 +239,31 @@ def test_the_health_row_has_the_agreed_shape(box) -> None:
         assert key in row
 
 
+def test_the_hunts_topic_is_served_with_hunts_read_and_its_frames_are_typed() -> None:
+    """HUNT part 3 (the Console, SPEC 4.9.1): the stream serves the ``hunts`` topic, only
+    with ``hunts:read``, and each frame names its channel so the browser can listen for it."""
+    from app.api.routes import _REALTIME_TOPICS, gate_realtime_topics
+    from app.realtime import (
+        HUNT_LEAD_EVENT, HUNT_RUN_EVENT, HUNT_SCHEDULE_EVENT, HUNTS_TOPIC, SSE_EVENT_TYPES, EventBus,
+    )
+
+    assert HUNTS_TOPIC in _REALTIME_TOPICS
+    assert gate_realtime_topics([HUNTS_TOPIC, "jobs"], lambda r, a: (r, a) != ("hunts", "read")) == ["jobs"]
+    assert {HUNT_RUN_EVENT, HUNT_SCHEDULE_EVENT, HUNT_LEAD_EVENT} <= SSE_EVENT_TYPES
+
+    import app.realtime as realtime
+    from app.engine.hunt_leads import publish_lead
+
+    realtime.reset_event_bus()
+    try:
+        publish_lead({"lead_id": "hunt-a.0123456789abcdef", "state": "graded", "grade": "useful", "case_id": None})
+        replayed = realtime.get_event_bus().replay(frozenset({HUNTS_TOPIC}), None, "0")
+        assert [e.event_type for e in replayed] == [HUNT_LEAD_EVENT]
+        assert isinstance(realtime.get_event_bus(), EventBus)
+    finally:
+        realtime.reset_event_bus()
+
+
 # --------------------------------------------------------------------------- #
 # The role floor while role-based access is off (HUNT-D23)
 # --------------------------------------------------------------------------- #

@@ -106,6 +106,12 @@ CASE_REVIEW_EVENT = "case.review"  # an auto-close review was picked or recorded
 # An AI investigation run was queued, started, attached its case or finished (Round 16
 # SPEC §4.5 WP08), topics cases, cases:{id} and investigations.
 CASE_INVESTIGATION_EVENT = "case.investigation"
+# Round 20 (HUNT SPEC 4.9.1): the daily event review, topic hunts (ids, enums and counts
+# only, never a cost figure): a run started, ended a slot or finished; the schedule changed
+# state; a lead was graded, promoted or suppressed.
+HUNT_RUN_EVENT = "hunt.run"
+HUNT_SCHEDULE_EVENT = "hunt.schedule"
+HUNT_LEAD_EVENT = "hunt.lead"
 OVERFLOW_EVENT = "overflow"          # bus control frame: this subscriber dropped events
 
 SSE_EVENT_TYPES: frozenset[str] = frozenset({
@@ -119,6 +125,9 @@ SSE_EVENT_TYPES: frozenset[str] = frozenset({
     CASE_RUNBOOK_EVENT,
     CASE_REVIEW_EVENT,
     CASE_INVESTIGATION_EVENT,
+    HUNT_RUN_EVENT,
+    HUNT_SCHEDULE_EVENT,
+    HUNT_LEAD_EVENT,
     OVERFLOW_EVENT,
 })
 
@@ -137,6 +146,10 @@ RUNBOOKS_TOPIC = "runbooks"
 # S8): the shell's Case Manager count subscribes to it alone, without the ``cases``
 # stream. ``GET /api/events`` serves it only with ``cases:read`` (WP08).
 INVESTIGATIONS_TOPIC = "investigations"
+
+# The topic the daily event review's frames are published on (Round 20, HUNT SPEC 4.9.1).
+# ``GET /api/events`` serves it only with ``hunts:read``.
+HUNTS_TOPIC = "hunts"
 
 
 # --------------------------------------------------------------------------- #

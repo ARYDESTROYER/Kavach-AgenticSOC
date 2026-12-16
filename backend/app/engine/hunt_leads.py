@@ -216,9 +216,9 @@ async def update_row(store: Any, ref: LeadRef, change: Callable[[dict[str, Any]]
 def publish_lead(row: Mapping[str, Any]) -> None:
     """A ``hunt.lead`` frame on the ``hunts`` topic (ids and enums only, 4.9.1)."""
     try:
-        from ..realtime import get_event_bus
+        from ..realtime import HUNT_LEAD_EVENT, HUNTS_TOPIC, get_event_bus
 
-        get_event_bus().publish("hunts", "hunt.lead", {
+        get_event_bus().publish(HUNTS_TOPIC, HUNT_LEAD_EVENT, {
             "lead_id": row.get("lead_id"), "state": row.get("state"), "grade": row.get("grade"),
             "case_id": row.get("case_id")})
     except Exception:  # noqa: BLE001 - a frame is never required

@@ -292,9 +292,9 @@ def _publish_run(state: Any, payload: Mapping[str, Any]) -> None:
     if QUIET.get():
         return
     try:
-        from ..realtime import get_event_bus
+        from ..realtime import HUNT_RUN_EVENT, HUNTS_TOPIC, get_event_bus
 
-        get_event_bus().publish("hunts", "hunt.run", dict(payload))
+        get_event_bus().publish(HUNTS_TOPIC, HUNT_RUN_EVENT, dict(payload))
     except Exception:  # noqa: BLE001 - a frame is never required
         pass
 
