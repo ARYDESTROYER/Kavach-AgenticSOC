@@ -14,7 +14,9 @@ with exactly these additions taken out, must equal it:
 * one durable pre-send ``ES_QUERY`` row per read, and ``log_reads`` on the ``TOOL_CALL`` row;
 * the two log read caps (``max_log_reads_per_investigation``, ``max_log_reads_per_minute_per_source``).
 
-Anything else that changes in v1 fails here.
+Anything else that changes in v1 fails here. A later change made to v1 on purpose (a prompt, a
+runbook's text, a cap) takes its own addition out in ``_without_additions`` with its decision
+named, so the golden stays the Round 19 merge's.
 """
 
 from __future__ import annotations
