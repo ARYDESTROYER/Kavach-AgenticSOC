@@ -26,6 +26,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -48,6 +49,10 @@ from .hunt_targets import RING_EMPTY_WINDOW_SENTENCE, RING_FIELD_SENTENCE
 from .source_read_limiter import SourceBusy, read_scope
 
 logger = logging.getLogger("tlsoc.engine.hunt_reader")
+
+#: The limiter the Demo's seven reports read through (``engine/demo_hunts.py``: the Demo's own
+#: in-memory source, so its reads never take a real source's permits). ``None``: LOGS' limiter.
+LIMITER_OVERRIDE: ContextVar[Any] = ContextVar("hunt_reader_limiter", default=None)
 
 #: A read's deadline when neither the caller nor the read class names one.
 DEFAULT_READ_SECONDS = 20.0
@@ -157,7 +162,8 @@ async def read_native(conn: Any, pattern: str, primitive: Primitive, scope: Scop
             stack.enter_context(before_send_scope(opts.before_send))
         try:
             granted = await stack.enter_async_context(read_scope(
-                out.source_id, read_class=opts.read_class, deadline=deadline, reserve_s=opts.reserve_s))
+                out.source_id, read_class=opts.read_class, deadline=deadline, reserve_s=opts.reserve_s,
+                limiter=LIMITER_OVERRIDE.get()))
         except SourceBusy as exc:
             out.seconds = time.monotonic() - started
             return _refused(out, exc)

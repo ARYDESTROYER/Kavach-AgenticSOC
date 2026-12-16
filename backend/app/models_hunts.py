@@ -13,7 +13,7 @@ plan itself is ``config.HuntingConfig`` (a stored setting), imported here for th
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -114,6 +114,10 @@ HUNT_COMPONENTS: tuple[str, ...] = ("indicator", "first_seen", "first_seen_succe
 #: An entity or pair kind: the entity kinds, ``network`` (an address range of a first-seen
 #: pair) or ``value`` (a value of the field named beside it, a rare value).
 HuntEntityKind = Literal["ip", "user", "host", "domain", "hash", "url", "network", "value"]
+#: A lead's state in its reviewed date's lead document, and a person's grade (HUNT SPEC 5.4).
+HuntLeadState = Literal["open", "graded", "promoted", "suppressed"]
+HuntGrade = Literal["useful", "benign", "not_enough_information"]
+HUNT_GRADES: tuple[str, ...] = ("useful", "benign", "not_enough_information")
 HUNT_RUN_ID_PATTERN = r"^hunt-[0-9a-f]{12}$"
 HUNT_LEAD_ID_PATTERN = r"^hunt-[0-9a-f]{12}\.[0-9a-f]{16}$"
 HUNT_LEAD_KEY_PATTERN = r"^[0-9a-f]{16}$"
@@ -237,6 +241,13 @@ class HuntLead(_Hunt):
     record_kind: Literal["event"] = "event"
     review_sample: bool = False
     ai_note: HuntAiNote | None = None
+    # Served only (``GET /api/hunts/reports/{run_id}``), never stored in the report core: the
+    # lead's state from its reviewed date's lead document (``engine/hunt_leads.py``), so the
+    # report and the Leads tab read the same grade, case and suppression.
+    state: HuntLeadState = "open"
+    grade: HuntGrade | None = None
+    case_id: str | None = Field(default=None, max_length=128)
+    case_number: str | None = Field(default=None, max_length=64)
 
 
 class HuntMissingFields(_Hunt):
@@ -499,7 +510,8 @@ class HuntScheduleState(_Hunt):
 
 
 class HuntLeadRow(_Hunt):
-    """A lead's compact row in its reviewed date's document (HUNT SPEC 4.8)."""
+    """A lead's compact row in its reviewed date's document (HUNT SPEC 4.8). ``case_number``
+    is the case's display number (the operator's case number template, so text)."""
 
     lead_id: str = Field(pattern=HUNT_LEAD_ID_PATTERN)
     run_id: str = Field(pattern=HUNT_RUN_ID_PATTERN)
@@ -511,14 +523,55 @@ class HuntLeadRow(_Hunt):
     new: bool = True
     review_sample: bool = False
     event_total: int = 0
-    state: Literal["open", "graded", "promoted", "suppressed"] = "open"
-    grade: Literal["useful", "benign", "not_enough_information"] | None = None
+    state: HuntLeadState = "open"
+    grade: HuntGrade | None = None
     graded_by: str | None = Field(default=None, max_length=128)
     graded_at: str | None = None
     case_id: str | None = Field(default=None, max_length=128)
-    case_number: int | None = None
+    case_number: str | None = Field(default=None, max_length=64)
     promoted_by: str | None = Field(default=None, max_length=128)
     promoted_at: str | None = None
+
+
+class HuntLeadsPage(_Hunt):
+    """``GET /api/hunts/leads``: rows from the lead day documents only (HUNT SPEC 4.5, 4.8);
+    ``more_in_reports`` counts the leads of those dates kept in their reports only."""
+
+    items: list[HuntLeadRow] = Field(default_factory=list)
+    next: str | None = None
+    more_in_reports: int = 0
+
+
+class HuntPromoted(_Hunt):
+    """``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:
+    the events went to an open case that already held the signature; ``policy_matched``: a
+    declared-benign policy covers the events and the case stays open (a person opened it)."""
+
+    case_id: str = Field(max_length=128)
+    case_number: str | None = Field(default=None, max_length=64)
+    attached: bool = False
+    policy_matched: bool = False
+
+
+class HuntInvestigateStarted(_Hunt):
+    """``POST /api/hunts/leads/{lead_id}/investigate`` (202): the case and its AI run."""
+
+    case_id: str = Field(max_length=128)
+    run_id: str = Field(max_length=128)
+
+
+class HuntReportRow(_Hunt):
+    """One event a report refers to, re-read (``GET /api/hunts/reports/{run_id}/rows``).
+    ``row`` is the Logs explorer's compact row (untrusted data, plain text) when ``ok``."""
+
+    ref: HuntEventRef
+    status: Literal["ok", "aged_out", "source_unavailable", "not_in_ring"]
+    row: dict[str, Any] | None = None
+
+
+class HuntReportRows(_Hunt):
+    rows: list[HuntReportRow] = Field(default_factory=list)
+    total: int = 0
 
 
 #: A suppression's method family (HUNT SPEC 4.8.3): every library hunt is ``library``.
@@ -535,6 +588,17 @@ class HuntSuppression(_Hunt):
     created_by: str = Field(default="", max_length=128)
     created_at: str
     expires_at: str
+    #: The lead it was added from (its row reads open again when this is removed).
+    lead_id: str | None = Field(default=None, pattern=HUNT_LEAD_ID_PATTERN)
+
+
+class HuntSuppressionsPage(_Hunt):
+    """``GET /api/hunts/suppressions``: every stored suppression, the active count and the
+    bound (500)."""
+
+    items: list[HuntSuppression] = Field(default_factory=list)
+    active: int = 0
+    limit: int = 500
 
 
 class HuntMethodMetrics(_Hunt):
@@ -632,7 +696,8 @@ class HuntPlanPreview(_Hunt):
 
 
 __all__ = [
-    "FINDING_REF_PATTERN", "HUNT_COMPONENTS", "HUNT_LEAD_ID_PATTERN", "HUNT_METHOD_FAMILIES", "HuntMethodFamily", "HUNT_LEAD_KEY_PATTERN", "HUNT_RUN_ID_PATTERN",
+    "FINDING_REF_PATTERN", "HUNT_COMPONENTS", "HUNT_GRADES", "HuntGrade", "HuntInvestigateStarted",
+    "HuntLeadState", "HuntLeadsPage", "HuntPromoted", "HuntReportRow", "HuntReportRows", "HuntSuppressionsPage", "HUNT_LEAD_ID_PATTERN", "HUNT_METHOD_FAMILIES", "HuntMethodFamily", "HUNT_LEAD_KEY_PATTERN", "HUNT_RUN_ID_PATTERN",
     "HUNT_SLOT_KEYS", "HUNT_STATES", "HuntActiveRun", "HuntActiveRunView", "HuntAiNote", "HuntCandidate",
     "HuntCandidateComponent", "HuntCodeOutcome", "HuntDataGap", "HuntDayRecord", "HuntEntity", "HuntEventRef",
     "HuntFeedRef", "HuntHypothesis", "HuntLastTest", "HuntLead", "HuntLeadRow", "HuntLeadScore", "HuntLibraryEntry",

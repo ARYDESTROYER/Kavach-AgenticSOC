@@ -27,16 +27,28 @@ from ..constants import ActionType
 from ..engine import hunt_plan
 from ..engine import hunt_schedule as sched
 from ..models_hunts import (
+    HUNT_GRADES,
+    HUNT_LEAD_ID_PATTERN,
+    HUNT_LEAD_KEY_PATTERN,
     HUNT_RUN_ID_PATTERN,
     HuntActiveRun,
     HuntActiveRunView,
+    HuntInvestigateStarted,
+    HuntLeadRow,
+    HuntLeadsPage,
     HuntLibraryEntry,
+    HuntMetrics,
     HuntPlanPreview,
+    HuntPromoted,
     HuntReport,
+    HuntReportRow,
+    HuntReportRows,
     HuntReportsPage,
     HuntReportSummary,
     HuntRunStarted,
     HuntScheduleState,
+    HuntSuppression,
+    HuntSuppressionsPage,
 )
 from ..state import AppState
 from ..stores.hunts import SCHEDULE_KEY, HuntStoreUnavailable, RevisionConflict
@@ -126,9 +138,24 @@ def _now() -> Any:
     return sched.now_utc()
 
 
+async def _store(state: AppState) -> Any:
+    """The store the reads use: the real ``hunts`` store, or the Demo's seven computed
+    reports while Demo Mode is on (``engine/demo_hunts.py``, computed once on first read)."""
+    if state.demo_active:
+        from ..engine import demo_hunts
+
+        try:
+            return await demo_hunts.demo_store(state)
+        except Exception as exc:  # noqa: BLE001 - a Demo that cannot compute reads as down
+            logger.warning("Demo daily event review reports not computed: %s", type(exc).__name__)
+            raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    return state.hunt_store
+
+
 async def _read_schedule(state: AppState) -> tuple[dict[str, Any], int]:
+    store = await _store(state)
     try:
-        payload, rev = await state.hunt_store.read_doc(SCHEDULE_KEY)
+        payload, rev = await store.read_doc(SCHEDULE_KEY)
     except HuntStoreUnavailable as exc:
         raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
     return sched.with_defaults(payload), rev
@@ -144,12 +171,16 @@ async def _plan_reads(state: AppState, plan: HuntingConfig) -> Any:
 
 
 async def _schedule_view(request: Request, state: AppState, doc: dict[str, Any], rev: int) -> HuntScheduleState:
+    cost = await has_permission(request, "cost", "view")
+    if state.demo_active:
+        from ..engine import demo_hunts
+
+        return demo_hunts.schedule_view(state, doc, rev, now=_now(), cost_view=cost)
     plan = state.prefs.hunting
     reads, _ready = await _plan_reads(state, plan)
     sources_read = await has_permission(request, "sources", "read")
     rows = await hunt_plan.readiness(state, state.prefs, plan.sources, now=_now())
     readiness = [r.view(with_names=sources_read) for r in rows]
-    cost = await has_permission(request, "cost", "view")
     return sched.view(doc, rev, state.prefs, now=_now(), auth_enabled=_auth_on(state), plan_reads=reads,
                       readiness=readiness, cost_view=cost)
 
@@ -420,8 +451,9 @@ async def list_reports(request: Request, kind: str | None = Query(default=None),
         raise _http(422, "hunt_query_invalid", "kind: choose scheduled or manual")
     if before is not None and not _is_date(before):
         raise _http(422, "hunt_query_invalid", f"before: {before} is not a date")
+    store = await _store(state)
     try:
-        index = await state.hunt_store.read("index")
+        index = await store.read("index")
     except HuntStoreUnavailable as exc:
         raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
     rows = [r for r in index.get("rows") or [] if isinstance(r, dict)]
@@ -448,15 +480,17 @@ def _is_date(text: str) -> bool:
 async def get_report(request: Request, run_id: str = Path(pattern=HUNT_RUN_ID_PATTERN),
                      state: AppState = Depends(get_state), _=Depends(_READ)) -> Any:
     await _floor(request, state, "read", [("hunts", "read")])
+    from ..engine.hunt_leads import overlay_states
     from ..stores.hunts import report_payload
 
+    store = await _store(state)
     try:
-        found = await state.hunt_store.read_report(run_id)
+        found = await store.read_report(run_id)
     except HuntStoreUnavailable as exc:
         raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
     if found is None:
         raise _http(404, "hunt_report_not_found", REPORT_GONE)
-    payload = report_payload(*found)
+    payload = await overlay_states(store, report_payload(*found))
     if not await has_permission(request, "sources", "read"):
         payload["queries"] = []
         for lead in payload.get("leads") or []:
@@ -484,15 +518,233 @@ def withhold_cost(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _note_view(state: AppState, request: Request, run_id: str) -> None:
-    """One coalesced ``hunt.report_viewed`` row per viewer and report each 10 minutes."""
+    """One coalesced ``hunt.report_viewed`` row per viewer and report each 10 minutes (the
+    Demo audit while Demo Mode is on: a Demo read writes no row to the real audit log)."""
     if not _auth_on(state):
         return
+    audit = state.execution_audit if state.demo_active else state.control_audit
     try:
-        await REPORT_VIEWS.note(state.control_audit, actor=current_username(request) or "default",
+        await REPORT_VIEWS.note(audit, actor=current_username(request) or "default",
                             view={"run_id": run_id}, summary=f"viewed the daily event review report {run_id}",
                             context=audit_context(request))
     except Exception as exc:  # noqa: BLE001 - a view row never fails the read
         logger.debug("hunt report view row not written: %s", exc)
+
+
+# --------------------------------------------------------------------------- #
+# A report's events, re-read, and its download
+# --------------------------------------------------------------------------- #
+ROW_LIMIT = 50
+DOWNLOAD_ROWS = 1_000
+
+
+async def _report_or_404(state: AppState, run_id: str) -> tuple[Any, dict[str, Any]]:
+    from ..stores.hunts import report_payload
+
+    store = await _store(state)
+    try:
+        found = await store.read_report(run_id)
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    if found is None:
+        raise _http(404, "hunt_report_not_found", REPORT_GONE)
+    return store, report_payload(*found)
+
+
+def _lead_refs(report: dict[str, Any], lead_key: str) -> list[dict[str, Any]]:
+    lead = next((x for x in report.get("leads") or [] if isinstance(x, dict) and x.get("lead_key") == lead_key), None)
+    if lead is None:
+        from ..engine.hunt_leads import LEAD_GONE
+
+        raise _http(404, "hunt_lead_not_found", LEAD_GONE)
+    return [dict(r) for r in lead.get("event_refs") or [] if isinstance(r, dict)]
+
+
+def _candidate_refs(report: dict[str, Any]) -> list[dict[str, Any]]:
+    review = report.get("random_review") if isinstance(report.get("random_review"), dict) else {}
+    return [dict(c["ref"]) for c in review.get("candidates") or [] if isinstance(c, dict) and isinstance(c.get("ref"), dict)]
+
+
+async def reread_rows(state: AppState, refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each reference re-read as the Logs explorer's compact row: a native source in one
+    ``fetch_by_keys`` read on its read-only client (#1), a push source's ring by id. A row the
+    source no longer holds reads ``aged_out`` (``not_in_ring`` for a ring), a source that is gone
+    or does not answer ``source_unavailable``. Nothing here reaches a model (#7)."""
+    import contextlib
+
+    from ..engine.hunt_leads import open_source, read_refs
+    from ..engine.log_explore import compact_row
+
+    out: list[dict[str, Any]] = []
+    prefs = state.execution_prefs if state.demo_active else state.prefs
+    async with contextlib.AsyncExitStack() as stack:
+        found: dict[tuple[str, str, str], tuple[Any, Any]] = {}
+        failed: set[str] = set()
+        modes: dict[str, str] = {}
+        for sid in dict.fromkeys(str(r.get("source_id")) for r in refs):
+            mine = [r for r in refs if str(r.get("source_id")) == sid]
+            try:
+                opened = await open_source(state, stack, sid)
+            except Exception:  # noqa: BLE001
+                opened = None
+            if opened is None:
+                failed.add(sid)
+                continue
+            modes[sid] = opened.mode
+            try:
+                events = await read_refs(opened, mine, prefs)
+            except Exception as exc:  # noqa: BLE001 - one source degrades alone
+                logger.info("hunt report rows of %s not read: %s", sid, type(exc).__name__)
+                failed.add(sid)
+                continue
+            for (index, event_id), ev in events.items():
+                found[(sid, index, event_id)] = (ev, opened)
+        for ref in refs:
+            sid, index, event_id = str(ref.get("source_id")), str(ref.get("index") or ""), str(ref.get("id"))
+            entry: dict[str, Any] = {"ref": ref, "status": "ok", "row": None}
+            hit = found.get((sid, index, event_id))
+            if sid in failed:
+                entry["status"] = "source_unavailable"
+            elif hit is None:
+                entry["status"] = "not_in_ring" if modes.get(sid) == "ring" else "aged_out"
+            else:
+                ev, opened = hit
+                entry["row"] = compact_row(ev, source_id=sid, source_name=opened.name, scale_max=opened.scale_max,
+                                           native=opened.mode == "native", rule_field=opened.rule_field,
+                                           simulated=state.demo_active)
+            out.append(entry)
+    return out
+
+
+@router.get("/reports/{run_id}/rows", response_model=HuntReportRows)
+async def report_rows(request: Request, run_id: str = Path(pattern=HUNT_RUN_ID_PATTERN),
+                      lead: str | None = Query(default=None, pattern=HUNT_LEAD_KEY_PATTERN),
+                      candidates: int | None = Query(default=None, ge=1, le=1),
+                      limit: int = Query(default=20, ge=1, le=ROW_LIMIT), offset: int = Query(default=0, ge=0),
+                      state: AppState = Depends(get_state), _r=Depends(_READ), _s=Depends(_SOURCES)) -> Any:
+    """The events a lead (``?lead=<lead key>``) or the random review's candidates
+    (``?candidates=1``) rest on, re-read (HUNT SPEC 4.5)."""
+    await _floor(request, state, "read", [("hunts", "read")])
+    if (lead is None) == (candidates is None):
+        raise _http(422, "hunt_query_invalid", "lead: choose a lead or candidates=1")
+    _store_, report = await _report_or_404(state, run_id)
+    refs = _lead_refs(report, lead) if lead is not None else _candidate_refs(report)
+    page = refs[offset:offset + limit]
+    rows = await reread_rows(state, page)
+    await _note_view(state, request, run_id)
+    return HuntReportRows(rows=[HuntReportRow.model_validate(r) for r in rows], total=len(refs))
+
+
+#: The download's CSV columns, in order (``cost_usd`` only for a caller with ``cost:view``).
+DOWNLOAD_COLUMNS: tuple[str, ...] = (
+    "kind", "run_id", "reviewed_date", "zone", "state", "slot", "method", "outcome", "not_run_reason", "reads",
+    "leads", "lead_id", "entity_kind", "entity", "pair_kind", "pair", "score", "methods", "new", "review_sample",
+    "event_total", "event_total_basis", "source_id", "index", "event_id", "at", "status", "rule", "user", "host",
+    "source_ip", "action", "outcome_field", "message",
+)
+
+
+def _download_lines(report: dict[str, Any], rows: list[dict[str, Any]], *, cost: bool) -> list[dict[str, Any]]:
+    head = {"kind": "report", "run_id": report.get("run_id"), "reviewed_date": report.get("reviewed_date"),
+            "zone": report.get("zone"), "state": report.get("state"), "leads": len(report.get("leads") or []),
+            "reads": (report.get("reads") or {}).get("used")}
+    if cost:
+        head["cost_usd"] = report.get("cost_usd")
+    lines = [head]
+    for slot in report.get("slots") or []:
+        lines.append({"kind": "slot", "run_id": report.get("run_id"), "slot": slot.get("slot"),
+                      "method": slot.get("hunt_id") or slot.get("method"), "outcome": slot.get("outcome"),
+                      "not_run_reason": slot.get("not_run_reason"), "reads": slot.get("reads"),
+                      "leads": slot.get("leads")})
+    for lead in report.get("leads") or []:
+        entity, pair = lead.get("entity") or {}, lead.get("pair") or {}
+        lines.append({"kind": "lead", "run_id": report.get("run_id"), "lead_id": lead.get("lead_id"),
+                      "entity_kind": entity.get("kind"), "entity": entity.get("value"),
+                      "pair_kind": pair.get("kind"), "pair": pair.get("value"),
+                      "score": (lead.get("score") or {}).get("total"), "methods": " ".join(lead.get("methods") or []),
+                      "new": lead.get("new"), "review_sample": lead.get("review_sample"),
+                      "event_total": lead.get("event_total"), "event_total_basis": lead.get("event_total_basis"),
+                      "state": lead.get("state")})
+    for entry in rows:
+        ref, row = entry.get("ref") or {}, entry.get("row") or {}
+        lines.append({"kind": "event", "run_id": report.get("run_id"), "lead_id": entry.get("lead_id"),
+                      "source_id": ref.get("source_id"), "index": ref.get("index"), "event_id": ref.get("id"),
+                      "at": ref.get("at"), "status": entry.get("status"), "rule": row.get("rule"),
+                      "user": row.get("user"), "host": row.get("host"), "source_ip": row.get("source_ip"),
+                      "action": row.get("action"), "outcome_field": row.get("outcome"), "message": row.get("message")})
+    return lines
+
+
+def _csv(lines: list[dict[str, Any]], *, cost: bool) -> str:
+    from ..engine.audit_export import defuse_formula
+
+    columns = [*DOWNLOAD_COLUMNS, *(("cost_usd",) if cost else ())]
+
+    def cell(value: Any) -> str:
+        if value is None:
+            return ""
+        text = defuse_formula("true" if value is True else "false" if value is False else str(value))
+        return '"' + text.replace('"', '""') + '"' if any(c in text for c in ',"\n\r') else text
+
+    out = [",".join(columns)]
+    for line in lines:
+        out.append(",".join(cell(line.get(c)) for c in columns))
+    return "\r\n".join(out) + "\r\n"
+
+
+@router.get("/reports/{run_id}/download")
+async def download_report(request: Request, run_id: str = Path(pattern=HUNT_RUN_ID_PATTERN),
+                          format: str = Query(default="ndjson"),  # noqa: A002 - the wire name
+                          state: AppState = Depends(get_state), _=Depends(_READ)) -> Any:
+    """The report as a file built on request: its slots and leads, plus up to 1,000 re-read
+    rows for a caller with ``sources:read``; every CSV cell through ``defuse_formula``; no cost
+    column without ``cost:view``. One ``hunt.report_downloaded`` row per download."""
+    import json
+
+    from fastapi.responses import Response
+
+    await _floor(request, state, "read", [("hunts", "read")])
+    if format not in ("ndjson", "csv"):
+        raise _http(422, "hunt_query_invalid", "format: choose ndjson or csv")
+    store, report = await _report_or_404(state, run_id)
+    from ..engine.hunt_leads import overlay_states
+
+    report = await overlay_states(store, report)
+    cost = await has_permission(request, "cost", "view")
+    sources = await has_permission(request, "sources", "read")
+
+    async def build() -> str:
+        rows: list[dict[str, Any]] = []
+        if sources:
+            refs: list[dict[str, Any]] = []
+            for lead in report.get("leads") or []:
+                for ref in lead.get("event_refs") or []:
+                    refs.append({**ref, "_lead": lead.get("lead_id")})
+            refs += [{**r, "_lead": None} for r in _candidate_refs(report)]
+            refs = refs[:DOWNLOAD_ROWS]
+            plain = [{k: v for k, v in r.items() if k != "_lead"} for r in refs]
+            read = await reread_rows(state, plain)
+            for ref, entry in zip(refs, read):
+                entry["lead_id"] = ref.get("_lead")
+                rows.append(entry)
+        lines = _download_lines(report, rows, cost=cost)
+        if format == "csv":
+            return _csv(lines, cost=cost)
+        return "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+
+    sink = "execution" if state.demo_active else "control"
+    body = await audited_write(
+        state, sink=sink, action="hunt.report_downloaded", target={"type": "hunt", "id": run_id},
+        expected_revision=None, changes=None, write=build, action_type=ActionType.AUDIT_VIEW,
+        actor=current_username(request) or "", surface="hunts", context=audit_context(request),
+        result_summary=f"downloaded the daily event review report {run_id} as {format}",
+        tool_input={"format": format, "rows": bool(sources)},
+    )
+    media = "text/csv; charset=utf-8" if format == "csv" else "application/x-ndjson"
+    filename = f"daily-event-review-{report.get('reviewed_date')}-{run_id}.{'csv' if format == 'csv' else 'ndjson'}"
+    return Response(content=body, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                             "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
 
 
 class PurgeBody(BaseModel):
@@ -526,6 +778,364 @@ async def purge_reports(request: Request, body: PurgeBody, state: AppState = Dep
         result_summary="deleted the daily event review's reports",
     )
     return {"deleted": int(removed)}
+
+
+# --------------------------------------------------------------------------- #
+# Leads (REV-05, HUNT SPEC 5.4)
+# --------------------------------------------------------------------------- #
+def _lead_error(exc: Any) -> HTTPException:
+    return _http(exc.status, exc.code, exc.message)
+
+
+async def _find(store: Any, lead_id: str) -> Any:
+    from ..engine import hunt_leads
+
+    try:
+        return await hunt_leads.find_lead(store, lead_id)
+    except hunt_leads.LeadError as exc:
+        raise _lead_error(exc) from exc
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+
+
+@router.get("/leads", response_model=HuntLeadsPage)
+async def list_leads(request: Request, method: str | None = Query(default=None, max_length=80),
+                     lead_state: str | None = Query(default=None, alias="state"),
+                     grade: str | None = Query(default=None), new: bool | None = Query(default=None),
+                     date_from: str | None = Query(default=None, alias="from"),
+                     date_to: str | None = Query(default=None, alias="to"),
+                     limit: int = Query(default=50, ge=1, le=200), cursor: str | None = Query(default=None, max_length=40),
+                     state: AppState = Depends(get_state), _=Depends(_READ)) -> HuntLeadsPage:
+    """Lead rows from the lead day documents only: the last 14 reviewed dates by default and
+    at most 31 a request; ``more_in_reports`` counts the leads kept in their reports only."""
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "read", [("hunts", "read")])
+    if lead_state not in (None, "open", "graded", "promoted", "suppressed"):
+        raise _http(422, "hunt_query_invalid", "state: choose open, graded, promoted or suppressed")
+    if grade not in (None, *HUNT_GRADES):
+        raise _http(422, "hunt_query_invalid", "grade: choose useful, benign or not_enough_information")
+    store = await _store(state)
+    today = await _today(state)
+    try:
+        page = await hunt_leads.list_leads(store, date_from=date_from, date_to=date_to, method=method,
+                                           state=lead_state, grade=grade, new=new, limit=limit, cursor=cursor,
+                                           today=today)
+    except hunt_leads.LeadError as exc:
+        raise _lead_error(exc) from exc
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    return HuntLeadsPage.model_validate(page)
+
+
+async def _today(state: AppState) -> Any:
+    """Today in the schedule's zone (the Demo's start date while Demo Mode is on)."""
+    if state.demo_active:
+        from ..engine import demo_hunts
+
+        return demo_hunts.demo_today(state)
+    tz, _name = sched.schedule_zone(state.prefs)
+    return _now().astimezone(tz).date()
+
+
+class GradeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    grade: str
+
+
+@router.post("/leads/{lead_id}/grade", response_model=HuntLeadRow)
+async def grade_lead(request: Request, body: GradeBody, lead_id: str = Path(pattern=HUNT_LEAD_ID_PATTERN),
+                     state: AppState = Depends(get_state), _=Depends(_RUN)) -> HuntLeadRow:
+    """One grade (a later grade replaces the earlier one; both rows stay in the audit log)."""
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "run", [("hunts", "run")])
+    _no_demo(state)
+    if body.grade not in HUNT_GRADES:
+        raise _http(422, "hunt_query_invalid", "grade: choose useful, benign or not_enough_information")
+    store = state.hunt_store
+    ref = await _find(store, lead_id)
+    actor = current_username(request) or ""
+    before = ref.current.get("grade")
+
+    async def write() -> dict[str, Any]:
+        return await hunt_leads.grade_lead(store, ref, body.grade, actor=actor, now=_now())
+
+    try:
+        row = await audited_write(
+            state, sink="control", action="hunt.lead_graded", target={"type": "hunt", "id": lead_id},
+            expected_revision=None, changes=[{"field": "grade", "before": before, "after": body.grade}], write=write,
+            action_type=ActionType.COLLAB, actor=actor, surface="hunts", context=audit_context(request),
+            result_summary=f"graded a daily event review lead {body.grade.replace('_', ' ')}",
+            tool_input={"lead_id": lead_id, "review_sample": bool(ref.lead.get("review_sample"))},
+        )
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    return HuntLeadRow.model_validate(row)
+
+
+class PromoteBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assignee: str | None = Field(default=None, max_length=128)
+
+
+async def _promote_checks(request: Request, state: AppState, ref: Any, body: PromoteBody) -> tuple[str, str]:
+    """The pre-checks of Promote and Investigate (no row): not already an open case, the
+    assignee can hold it, ``cases:assign`` for another assignee. Returns ``(actor, assignee)``."""
+    from ..engine import hunt_leads
+
+    actor = current_username(request) or ""
+    assignee = (body.assignee or "").strip() or actor or "analyst"
+    case = await hunt_leads.promoted_case(state, ref)
+    if case is not None:
+        number = str(case.case_number or case.case_id)
+        raise _http(409, "hunt_lead_already_promoted", hunt_leads.ALREADY_PROMOTED.format(number=number))
+    if _auth_on(state) and assignee.lower() != actor.lower():
+        if not await has_permission(request, "cases", "assign"):
+            await record_access_denied(request, [("cases", "assign")])
+            raise HTTPException(status_code=403, detail="permission denied: cases:assign")
+    ok = await hunt_leads.assignee_can_hold(state, assignee)
+    if ok is None:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN)
+    if not ok:
+        raise _http(422, "hunt_assignee_invalid", hunt_leads.ASSIGNEE_INVALID.format(name=assignee[:80]))
+    return actor, assignee
+
+
+@router.post("/leads/{lead_id}/promote", response_model=HuntPromoted)
+async def promote_lead(request: Request, body: PromoteBody | None = None,
+                       lead_id: str = Path(pattern=HUNT_LEAD_ID_PATTERN), state: AppState = Depends(get_state),
+                       _r=Depends(_RUN), _c=Depends(require_permission("cases", "write"))) -> HuntPromoted:
+    """Make the lead a case (HUNT SPEC 5.4, HUNT-D17): audited before the case write; the
+    lead's events re-read on the read-only client; a held candidate taken by the assignee."""
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "run", [("hunts", "run")])
+    _no_demo(state)
+    body = body or PromoteBody()
+    store = state.hunt_store
+    ref = await _find(store, lead_id)
+    actor, assignee = await _promote_checks(request, state, ref, body)
+    done = await _promote(request, state, ref, actor=actor, assignee=assignee)
+    return HuntPromoted(case_id=done.case.case_id, case_number=str(done.case.case_number or "") or None,
+                        attached=done.attached, policy_matched=done.policy_matched)
+
+
+async def _promote(request: Request, state: AppState, ref: Any, *, actor: str, assignee: str) -> Any:
+    from ..engine import hunt_leads
+
+    async def write() -> Any:
+        return await hunt_leads.promote(state, ref, actor=actor, assignee=assignee, now=_now())
+
+    try:
+        return await audited_write(
+            state, sink="control", action="hunt.lead_promoted", target={"type": "hunt", "id": ref.lead_id},
+            expected_revision=None, changes=[{"field": "state", "before": ref.current.get("state"), "after": "promoted"}],
+            write=write, action_type=ActionType.COLLAB, actor=actor, surface="hunts", context=audit_context(request),
+            result_summary=f"made a case from a daily event review lead, assigned to {assignee}"[:300],
+            tool_input={"lead_id": ref.lead_id, "assignee": assignee, "methods": ref.methods[:6]},
+        )
+    except hunt_leads.LeadError as exc:
+        raise _lead_error(exc) from exc
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+
+
+@router.post("/leads/{lead_id}/investigate", status_code=202, response_model=HuntInvestigateStarted)
+async def investigate_lead(request: Request, body: PromoteBody | None = None,
+                           lead_id: str = Path(pattern=HUNT_LEAD_ID_PATTERN), state: AppState = Depends(get_state),
+                           _r=Depends(_RUN), _c=Depends(require_permission("cases", "write")),
+                           _i=Depends(require_permission("cases", "reinvestigate"))) -> HuntInvestigateStarted:
+    """Promote (or use the open case the lead already is), then start a forced manual AI
+    investigation and answer at once (HUNT SPEC 5.4). The auto-close policy applies, as for any
+    investigation a person starts."""
+    from ..agents.pipeline import INVESTIGATION_RUN_PREFIX
+    from ..constants import SourceSurface
+    from ..engine import hunt_leads
+    from ..utils import new_id
+    from .routes import _run_manual_investigation
+    from .routes_investigations import reserve_manual_run
+
+    await _floor(request, state, "investigate", [("hunts", "run"), ("cases", "reinvestigate")])
+    _no_demo(state)
+    body = body or PromoteBody()
+    store = state.hunt_store
+    ref = await _find(store, lead_id)
+    actor = current_username(request) or ""
+    case = await hunt_leads.promoted_case(state, ref)
+    if case is None:
+        actor, assignee = await _promote_checks(request, state, ref, body)
+        done = await _promote(request, state, ref, actor=actor, assignee=assignee)
+        case, cluster = done.case, done.cluster
+    else:
+        try:
+            events, gone = await hunt_leads.reread_members(state, ref, actor=actor, purpose="investigate")
+        except HuntStoreUnavailable as exc:
+            raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+        if not events:
+            raise _http(409, "hunt_lead_events_gone", hunt_leads.EVENTS_GONE.format(source=gone))
+        cluster = hunt_leads.cluster_for_lead(ref.lead, events, state.prefs)
+        cluster = cluster.model_copy(update={"signature": case.cluster_signature})
+    run_id = new_id(INVESTIGATION_RUN_PREFIX)
+    reservation = await reserve_manual_run(request, state.investigations, case, run_id=run_id,
+                                           requested_by=actor or None)
+    spawned = False
+    try:
+        async def write() -> None:
+            await hunt_leads.apply_counters(store, ref.reviewed_date, ref.methods, {hunt_leads.C_INVESTIGATED: 1})
+
+        await audited_write(
+            state, sink="control", action="hunt.lead_investigated", target={"type": "hunt", "id": lead_id},
+            expected_revision=None, changes=None, write=write, action_type=ActionType.DECISION, actor=actor,
+            surface="hunts", context=audit_context(request), case_id=case.case_id,
+            result_summary="started an AI investigation from a daily event review lead",
+            tool_input={"lead_id": lead_id, "run_id": run_id},
+        )
+        task = state.spawn_mutation_task(
+            _run_manual_investigation(
+                state.pipeline, cluster, SourceSurface.INVESTIGATE, state.execution_prefs,
+                query_source=state.active_source_for_id(case.source_id), reservation=reservation,
+                trigger="manual", requested_by=actor or None, known_case_id=case.case_id,
+                target_case_id=case.case_id, run_id=run_id,
+            ),
+            name=f"hunt-lead-investigate:{case.case_id}",
+        )
+        spawned = True
+        task.add_done_callback(lambda _task: reservation.release())
+    finally:
+        if not spawned:
+            reservation.release()
+    return HuntInvestigateStarted(case_id=case.case_id, run_id=run_id)
+
+
+# --------------------------------------------------------------------------- #
+# Suppressions
+# --------------------------------------------------------------------------- #
+@router.get("/suppressions", response_model=HuntSuppressionsPage)
+async def list_suppressions(request: Request, state: AppState = Depends(get_state), _=Depends(_READ)
+                            ) -> HuntSuppressionsPage:
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "read", [("hunts", "read")])
+    store = await _store(state)
+    try:
+        page = await hunt_leads.list_suppressions(store, now=_now())
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    return HuntSuppressionsPage.model_validate(page)
+
+
+class SuppressionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lead_id: str = Field(pattern=HUNT_LEAD_ID_PATTERN)
+    method: str = Field(max_length=80)
+    days: int | None = Field(default=None, ge=1, le=180)
+    reason: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/suppressions", response_model=HuntSuppression)
+async def add_suppression(request: Request, body: SuppressionBody, state: AppState = Depends(get_state),
+                          _=Depends(_MANAGE)) -> HuntSuppression:
+    """Mark benign: suppress the lead's method family for its lead key (HUNT-D44); later
+    reports drop that method's finding of the key and count it."""
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "manage", [("hunts", "manage")])
+    _no_demo(state)
+    if body.reason and "<" in body.reason:
+        raise _http(422, "hunt_query_invalid", "reason: plain text only")
+    store = state.hunt_store
+    ref = await _find(store, body.lead_id)
+    days = int(body.days or state.prefs.hunting.suppression_default_days)
+    actor = current_username(request) or ""
+
+    async def precheck() -> None:
+        fam = hunt_leads.method_family(ref, body.method)
+        if fam is None:
+            raise _http(422, "hunt_query_invalid", hunt_leads.METHOD_NOT_OF_LEAD.format(method=body.method[:80]))
+        try:
+            held = await hunt_leads.list_suppressions(store, now=_now())
+        except HuntStoreUnavailable as exc:
+            raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+        exists = any(r.get("method") == fam and r.get("lead_key") == ref.lead_key for r in held["items"])
+        if held["active"] >= hunt_leads.MAX_SUPPRESSIONS and not exists:
+            raise _http(409, "hunt_suppressions_full", hunt_leads.SUPPRESSIONS_FULL)
+
+    async def write() -> dict[str, Any]:
+        return await hunt_leads.add_suppression(store, ref, method=body.method, days=days, reason=body.reason or "",
+                                                actor=actor, now=_now())
+
+    try:
+        row = await audited_write(
+            state, sink="control", action="hunt.suppression_added", target={"type": "hunt", "id": body.lead_id},
+            expected_revision=None, changes=None, write=write, precheck=precheck, action_type=ActionType.STATUS,
+            actor=actor, surface="hunts", context=audit_context(request),
+            result_summary=f"suppressed a daily event review lead's {body.method} finding for {days} days"[:300],
+            tool_input={"lead_id": body.lead_id, "method": body.method, "days": days},
+        )
+    except hunt_leads.LeadError as exc:
+        raise _lead_error(exc) from exc
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    return HuntSuppression.model_validate(row)
+
+
+@router.delete("/suppressions/{sup_id}", response_model=dict)
+async def remove_suppression(request: Request, sup_id: str = Path(pattern=r"^sup-[0-9a-f]{12}$"),
+                             state: AppState = Depends(get_state), _=Depends(_MANAGE)) -> dict[str, Any]:
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "manage", [("hunts", "manage")])
+    _no_demo(state)
+    store = state.hunt_store
+    actor = current_username(request) or ""
+
+    async def precheck() -> None:
+        try:
+            held = await hunt_leads.list_suppressions(store, now=_now())
+        except HuntStoreUnavailable as exc:
+            raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+        if not any(r.get("id") == sup_id for r in held["items"]):
+            raise _http(404, "hunt_suppression_not_found", hunt_leads.SUPPRESSION_GONE)
+
+    async def write() -> dict[str, Any]:
+        return await hunt_leads.remove_suppression(store, sup_id, now=_now())
+
+    try:
+        await audited_write(
+            state, sink="control", action="hunt.suppression_removed", target={"type": "hunt", "id": sup_id},
+            expected_revision=None, changes=None, write=write, precheck=precheck, action_type=ActionType.STATUS,
+            actor=actor, surface="hunts", context=audit_context(request),
+            result_summary="removed a daily event review suppression",
+        )
+    except hunt_leads.LeadError as exc:
+        raise _lead_error(exc) from exc
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    return {"removed": True}
+
+
+# --------------------------------------------------------------------------- #
+# Metrics
+# --------------------------------------------------------------------------- #
+@router.get("/metrics", response_model=HuntMetrics)
+async def metrics(request: Request, state: AppState = Depends(get_state), _=Depends(_READ)) -> HuntMetrics:
+    """90 days from at most four month documents; precision only from 30 graded sample leads."""
+    from ..engine import hunt_leads
+
+    await _floor(request, state, "read", [("hunts", "read")])
+    store = await _store(state)
+    try:
+        out = await hunt_leads.read_metrics(store, today=await _today(state))
+    except HuntStoreUnavailable as exc:
+        raise _http(503, "hunt_store_unavailable", STORE_DOWN) from exc
+    out["demo"] = bool(state.demo_active)
+    if not await has_permission(request, "cost", "view"):
+        out = hunt_leads.withhold_metrics_cost(out)
+    return HuntMetrics.model_validate(out)
 
 
 # --------------------------------------------------------------------------- #

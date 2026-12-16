@@ -101,6 +101,10 @@ NO_SOURCES = "Choose at least one source that holds event logs."
 STORE_DOWN = "The daily event review's store cannot be read right now. Try again in a minute."
 
 
+#: Set while the Demo computes its reports (``engine/demo_hunts.py``): no ``hunt.run`` frame,
+#: no notice and no Standup cache drop reaches the real Console, Inbox or channels.
+QUIET: ContextVar[bool] = ContextVar("hunt_run_quiet", default=False)
+
 #: The canary harness's fixed rotation (``engine/hunt_eval/canaries.RotationOverride``: slot
 #: 3's field and slots 5 and 6's hunts). Production never sets it (HUNT SPEC 4.12.2).
 ROTATION_OVERRIDE: ContextVar[Any] = ContextVar("hunt_rotation_override", default=None)
@@ -275,6 +279,8 @@ async def _refund(store: Any, run_id: str, now: datetime) -> None:
 
 def _publish_run(state: Any, payload: Mapping[str, Any]) -> None:
     """A ``hunt.run`` frame on the ``hunts`` topic (ids, enums and counts only, 4.9.1)."""
+    if QUIET.get():
+        return
     try:
         from ..realtime import get_event_bus
 
@@ -1765,9 +1771,17 @@ async def _update_index(run: Run, summary: Mapping[str, Any]) -> None:
         await run.store.mutate(INDEX_KEY, change)
 
 
+#: The runs of one reviewed date whose reads, cost and seconds a month entry keeps (the
+#: per-run median and 95th percentile of the Metrics tab).
+METRICS_PER_RUN = 12
+
+
 async def _update_metrics(run: Run, leads: Sequence[dict[str, Any]], problems: int) -> None:
-    """The month document's day entry (HUNT SPEC 4.8): per method leads and new leads; the
-    grades are added by the grade routes (part 3)."""
+    """The month document's day entry (HUNT SPEC 4.8): per method ``[leads, new, useful,
+    benign, nei, sample_graded, choice_graded, promoted, investigated]`` (the grade, promote
+    and investigate routes move 2 to 8, ``engine/hunt_leads.py``), the same overall in ``all``
+    (each lead once), the runs per method (``mr``), the slot outcomes per slot, and each run's
+    reads, cost and seconds (``per_run``, at most 12)."""
     day = run.params.reviewed_date
     slots = run.core.get("slots") or []
 
@@ -1776,12 +1790,19 @@ async def _update_metrics(run: Run, leads: Sequence[dict[str, Any]], problems: i
         days = dict(payload.get("days") or {}) if isinstance(payload.get("days"), dict) else {}
         entry = dict(days.get(day) or {})
         per = dict(entry.get("m") or {})
+        runs_by = dict(entry.get("mr") or {})
         ran = [s.get("hunt_id") or _family_of_slot(int(s.get("slot") or 0)) for s in slots
                if s.get("outcome") != "not_run"]
         for method in ran:
             if method and method not in per:
                 per[method] = [0] * 9
+            if method:
+                runs_by[method] = int(runs_by.get(method) or 0) + 1
+        overall = list(entry.get("all") or [0] * 9)[:9]
+        overall += [0] * (9 - len(overall))
         for lead in leads:
+            overall[0] += 1
+            overall[1] += 1 if lead.get("new") else 0
             for method in lead.get("methods") or []:
                 row = list(per.get(method) or [0] * 9)
                 row[0] += 1
@@ -1790,17 +1811,21 @@ async def _update_metrics(run: Run, leads: Sequence[dict[str, Any]], problems: i
         for method in per:
             if method not in methods and len(methods) < 16:
                 methods.append(method)
-        outcomes = dict(entry.get("outcomes") or {})
+        outcomes = {k: dict(v) for k, v in (entry.get("outcomes") or {}).items() if isinstance(v, dict)}
         for s in slots:
-            outcomes[str(s.get("outcome"))] = int(outcomes.get(str(s.get("outcome")), 0)) + 1
-        entry.update({"m": per, "runs": int(entry.get("runs") or 0) + 1,
+            slot = outcomes.setdefault(str(s.get("slot")), {})
+            slot[str(s.get("outcome"))] = int(slot.get(str(s.get("outcome")), 0)) + 1
+        cost = float(run.core.get("cost_usd") or 0.0)
+        per_run = [list(r) for r in entry.get("per_run") or [] if isinstance(r, list)][-(METRICS_PER_RUN - 1):]
+        per_run.append([run.reads_used, round(cost, 6), round(float(run.core.get("seconds") or 0.0), 2)])
+        entry.update({"m": per, "mr": runs_by, "all": overall, "runs": int(entry.get("runs") or 0) + 1,
                       "reads": int(entry.get("reads") or 0) + run.reads_used,
-                      "cost": float(entry.get("cost") or 0.0),
+                      "cost": round(float(entry.get("cost") or 0.0) + cost, 6),
                       "seconds": round(float(entry.get("seconds") or 0.0) + float(run.core.get("seconds") or 0.0), 2),
                       "data_problems": int(entry.get("data_problems") or 0) + problems, "outcomes": outcomes,
-                      "missed": dict(entry.get("missed") or {})})
+                      "per_run": per_run, "missed": dict(entry.get("missed") or {})})
         days[day] = entry
-        return {"methods": methods, "days": days}
+        return {**payload, "methods": methods, "days": days}
 
     with contextlib.suppress(HuntStoreUnavailable):
         await run.store.mutate(metrics_key(day[:7]), change)
@@ -1814,6 +1839,9 @@ async def _notices(run: Run, summary: Mapping[str, Any]) -> None:
     from . import hunt_schedule as sched
     from .hunt_notify import notify_run
 
+    if QUIET.get():
+        return
+
     code = summary.get("failure_code")
     sentence = sched.failure_sentence(str(code), minutes=int(run.plan.max_minutes_per_run)) if code else ""
     gap = ""
@@ -1825,6 +1853,8 @@ async def _notices(run: Run, summary: Mapping[str, Any]) -> None:
 
 
 def _drop_standup_cache() -> None:
+    if QUIET.get():
+        return
     with contextlib.suppress(Exception):
         from .hunt_standup import drop_cache
 
@@ -1875,6 +1905,8 @@ async def _end_day(state: Any, store: Any, params: HuntRunParams, run_id: str, j
     if pending["fire"]:
         with contextlib.suppress(Exception):
             await sched._flush_day_row(state, store, int(pending["generation"]), str(pending["fire"]))
+    if QUIET.get():
+        return
     with contextlib.suppress(Exception):
         sched.publish_schedule(state, sched.with_defaults(await store.read(SCHEDULE_KEY)), now=now)
 
