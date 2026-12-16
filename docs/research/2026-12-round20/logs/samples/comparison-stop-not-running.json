@@ -1,0 +1,10 @@
+{
+  "request": "POST /api/investigator-logs/comparison/stop when none runs",
+  "status": 409,
+  "body": {
+    "detail": {
+      "code": "investigator_logs_comparison_not_running",
+      "message": "No comparison is running."
+    }
+  }
+}

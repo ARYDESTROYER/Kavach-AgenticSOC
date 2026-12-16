@@ -1,0 +1,10 @@
+{
+  "request": "GET /api/cases/{case_id}/investigation-reads?run_id=no-such-run",
+  "status": 404,
+  "body": {
+    "detail": {
+      "code": "investigation_run_not_found",
+      "message": "That investigation run is not among the case's recent audit rows."
+    }
+  }
+}
