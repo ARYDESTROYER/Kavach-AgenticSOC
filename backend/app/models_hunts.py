@@ -499,6 +499,10 @@ class HuntScheduleState(_Hunt):
     generation: int = 0
     enabled_at: str | None = None
     changed_at: str | None = None
+    #: The zone the review runs in (HUNT part 3, the Console): the plan's
+    #: ``schedule.timezone``, else the SLA policy's, as ``schedule_zone`` resolves it (UTC
+    #: when neither is a known zone). The plan keeps an empty zone empty; this names it.
+    zone: str = Field(default="UTC", max_length=64)
     next_fire: HuntNextFire | None = None
     last_attempt: HuntDayRecord | None = None
     last_success: HuntDayRecord | None = None

@@ -336,6 +336,7 @@ def view(doc: Mapping[str, Any], rev: int, prefs: Any, *, now: datetime, auth_en
         paused_sentence=pause_sentence(doc), owner=owner, owner_display=display,
         owner_generation=doc.get("owner_generation"), generation=int(doc.get("generation") or 0),
         enabled_at=doc.get("enabled_at"), changed_at=doc.get("changed_at"),
+        zone=schedule_zone(prefs)[1],
         next_fire=next_fire(prefs, now=now, enabled_at=enabled_at, recorded=recorded_dates(doc))
         if doc["state"] == "on" else None,
         last_attempt=attempts[-1] if attempts else None, last_success=successes[-1] if successes else None,

@@ -28,6 +28,7 @@ import {
   missedLine,
   plural,
   reviewDay,
+  scheduleZone,
   shortWeekday,
   type ReportMark,
 } from './text';
@@ -75,7 +76,7 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
   const navigate = useNavigateOptional();
   const t = useTimeFormat();
   const rows = React.useMemo(() => dayRows(reports, schedule?.days ?? []), [reports, schedule?.days]);
-  const zone = reports[0]?.zone ?? schedule?.plan?.schedule?.timezone ?? 'UTC';
+  const zone = reports[0]?.zone ?? scheduleZone(schedule);
   const selectedRun = runId && reports.some((r) => r.run_id === runId) ? runId : reports[0]?.run_id;
   const [missedKey, setMissedKey] = React.useState<string | null>(null);
   const missed = missedKey ? rows.find((r) => r.key === missedKey && r.kind === 'missed') : undefined;
@@ -90,7 +91,8 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
         action={
           neverOn ? (
             canManage && !demo ? (
-              <Button type="button" onClick={() => navigate('hunts', { tab: 'schedule' })}>
+              // The title row holds the page's one primary action; this one repeats it quietly.
+              <Button type="button" variant="outline" onClick={() => navigate('hunts', { tab: 'schedule' })}>
                 {NEVER_RUN.action}
               </Button>
             ) : (

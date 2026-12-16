@@ -17,6 +17,7 @@ import type {
   HuntMethodFamily,
   HuntReport,
   HuntReportSummary,
+  HuntScheduleState,
   HuntScoreComponent,
   HuntSlotResult,
   HuntSourceScope,
@@ -88,6 +89,14 @@ export function splitLocal(local: string | null | undefined): { date: string; ti
 }
 
 /* ------------------------------------------------------------- the schedule -- */
+
+/**
+ * The zone the review runs in: the plan's own, else the one the schedule names (the SLA
+ * policy's when the plan leaves it empty), else UTC.
+ */
+export function scheduleZone(schedule: Pick<HuntScheduleState, 'plan' | 'zone'> | null | undefined): string {
+  return schedule?.plan?.schedule?.timezone || schedule?.zone || 'UTC';
+}
 
 /** The state chip's words ("On · next run Thu 06:00 (UTC)"). */
 export function nextRunShort(local: string | null | undefined, zone: string | null | undefined): string {

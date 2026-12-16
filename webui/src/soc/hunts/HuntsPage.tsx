@@ -57,6 +57,7 @@ import {
   firstRunSentence,
   nextRunShort,
   reviewDay,
+  scheduleZone,
   tabFromWord,
   type HuntTab,
 } from './text';
@@ -229,7 +230,7 @@ function HuntsView() {
         {active ? (
           <div className="space-y-1.5 rounded-md border border-border bg-card px-4 py-3" data-testid="hunt-running">
             <p className="text-sm text-foreground">
-              {`Reviewing ${reviewDay(active.reviewed_date)} (${schedule.plan?.schedule?.timezone ?? 'UTC'}): ${active.slot && active.slot > 0 ? SLOT_NAMES[String(active.slot)] ?? `method ${active.slot}` : 'starting'}, step ${active.slot ?? 0} of ${active.of ?? 7}.`}
+              {`Reviewing ${reviewDay(active.reviewed_date)} (${scheduleZone(schedule)}): ${active.slot && active.slot > 0 ? SLOT_NAMES[String(active.slot)] ?? `method ${active.slot}` : 'starting'}, step ${active.slot ?? 0} of ${active.of ?? 7}.`}
             </p>
             <Progress value={active.of ? Math.round(((active.slot ?? 0) / active.of) * 100) : 0} aria-label="Progress of the daily event review" />
           </div>

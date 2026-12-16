@@ -26,7 +26,7 @@ import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
 
 import { Mark, writeErrorText } from './parts';
-import { joinWords, plural, weekdayDay } from './text';
+import { joinWords, plural, scheduleZone, weekdayDay } from './text';
 
 /** The fields each method reads (HUNT SPEC 4.12.5b). */
 export const METHOD_FIELDS: readonly { method: string; fields: string }[] = [
@@ -50,15 +50,18 @@ export interface EnableDialogProps {
 export function enableSentence(schedule: HuntScheduleState, now: number = Date.now()): string {
   const plan = schedule.plan ?? {};
   const time = plan.schedule?.local_time ?? '06:00';
-  const zone = plan.schedule?.timezone ?? 'UTC';
+  const zone = scheduleZone(schedule);
   const names = (schedule.readiness ?? []).map((r) => r.name || r.source_id);
   const reads = schedule.plan_reads?.needed ?? 0;
   const cap = schedule.plan_reads?.cap ?? plan.max_reads_per_run ?? 60;
   const first = firstFire(time, zone, plan.schedule?.days ?? ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], now);
   const firstText = first ? ` The first review runs ${weekdayDay(first.fireDate)} at ${time} (${zone}).` : '';
+  const what = names.length
+    ? `on ${joinWords(names)}: about ${plural(reads, 'read')}, at most ${cap}.`
+    : `on the sources you choose, at most ${cap} reads a run.`;
   return (
-    `Every day at ${time} (${zone}) this reads the previous day's event logs on ${joinWords(names) || 'the sources you choose'}: ` +
-    `about ${plural(reads, 'read')}, at most ${cap}. It never closes a case or sends a log value outside. ` +
+    `Every day at ${time} (${zone}) this reads the previous day's event logs ${what} ` +
+    `It never closes a case or sends a log value outside. ` +
     `You become its owner, and reads are audited as made for you.${firstText}`
   );
 }

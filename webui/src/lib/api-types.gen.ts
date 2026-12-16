@@ -14025,6 +14025,11 @@ export interface components {
              * @default true
              */
             triage_available: boolean;
+            /**
+             * Zone
+             * @default UTC
+             */
+            zone: string;
         };
         /** HuntScoreComponent */
         HuntScoreComponent: {

@@ -77,6 +77,19 @@ def test_the_schedule_reads_off_and_never_serves_the_salt(box) -> None:
     assert [r["source_id"] for r in body["readiness"]] == ["siem"] and body["readiness"][0]["ready"] is False
 
 
+def test_the_schedule_names_the_zone_it_runs_in(box) -> None:
+    """HUNT part 3 (the Console): an empty plan zone means the SLA policy's zone, and the
+    schedule names it, so the enable dialog and the Schedule tab never print "()"."""
+    from app.engine.hunt_schedule import schedule_zone
+
+    body = box.client.get("/api/hunts/schedule").json()
+    assert body["plan"]["schedule"]["timezone"] == ""
+    assert body["zone"] == schedule_zone(box.state.prefs)[1]
+    saved = box.client.put("/api/hunts/schedule", json={"plan": {"schedule": {"timezone": "Europe/London"}},
+                                                        "expected_plan_revision": 0})
+    assert saved.status_code == 200 and saved.json()["zone"] == "Europe/London"
+
+
 def test_the_plan_saves_once_per_revision(box) -> None:
     first = box.client.put("/api/hunts/schedule", json={"plan": {"history_days": 21}, "expected_plan_revision": 0})
     assert first.status_code == 200 and first.json()["plan"]["plan_revision"] == 1

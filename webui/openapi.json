@@ -11357,6 +11357,12 @@
             "default": true,
             "title": "Triage Available",
             "type": "boolean"
+          },
+          "zone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "title": "Zone",
+            "type": "string"
           }
         },
         "title": "HuntScheduleState",

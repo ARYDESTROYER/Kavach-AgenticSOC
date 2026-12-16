@@ -422,6 +422,8 @@ export interface HuntScheduleState {
   generation?: number;
   enabled_at?: string | null;
   changed_at?: string | null;
+  /** The zone the review runs in: the plan's `schedule.timezone`, else the SLA policy's. */
+  zone?: string;
   next_fire?: HuntNextFire | null;
   last_attempt?: HuntDayRecord | null;
   last_success?: HuntDayRecord | null;

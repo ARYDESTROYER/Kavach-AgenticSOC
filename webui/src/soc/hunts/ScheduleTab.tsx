@@ -93,6 +93,7 @@ import {
   nextRunLong,
   plural,
   reviewDay,
+  scheduleZone,
   weekdayDay,
 } from "./text";
 
@@ -390,7 +391,9 @@ function When({
 }) {
   const s = draft.schedule ?? {};
   const zones = React.useMemo(() => knownZones(), []);
-  const zone = s.timezone ?? "UTC";
+  // An empty plan zone follows the SLA policy's zone, which the schedule names.
+  const zone = s.timezone || schedule.zone || "UTC";
+  const followsSla = !s.timezone;
   const browser = localZoneName();
   const days = s.days ?? DAYS.map((d) => d.key);
   const setSchedule = (next: Partial<NonNullable<HuntingConfig["schedule"]>>) =>
@@ -442,6 +445,11 @@ function When({
               ))}
             </SelectContent>
           </Select>
+          {followsSla ? (
+            <p className="text-xs text-muted-foreground" data-testid="hunt-zone-sla">
+              {`The SLA policy's zone, ${zone}, until you choose one here.`}
+            </p>
+          ) : null}
           {zone === "UTC" &&
           browser !== "UTC" &&
           isKnownZone(browser) &&
@@ -1180,7 +1188,7 @@ function OwnerHistory({ schedule }: { schedule: HuntScheduleState }) {
         ) : null}
       </dl>
       <div className="mt-4 space-y-1">
-        <p className="text-xs text-muted-foreground">{`The last ${plural(days.length, "fire date")} (reviewed dates in ${schedule.plan?.schedule?.timezone ?? "UTC"})`}</p>
+        <p className="text-xs text-muted-foreground">{`The last ${plural(days.length, "fire date")} (reviewed dates in ${scheduleZone(schedule)})`}</p>
         {days.length ? (
           <TooltipProvider delayDuration={150}>
             <div
