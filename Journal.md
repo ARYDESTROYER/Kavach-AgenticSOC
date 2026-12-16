@@ -14793,3 +14793,10 @@
 - Tests: none yet (specs only).
 - Status: in progress.
 - Next: build LOGS part 1 and HUNT part 1's first three items in worktrees, then the Console packages once their specs are revised.
+
+### 2026-12-16 11:55Z — orchestrator — Round 20 CHATUI: a ground-up chat direction chosen and folded into the spec
+- Context: Round 20 CHATUI. The operator asked for the chat page to be reworked from the ground up ("sleek, professional, clean and appealing to the eye"), so before any chat code three bolder directions were drawn beside the first draft and judged.
+- Did: Three designers drew B "Analyst workbench" (a context rail), C "Premium assistant" (one column edge, borderless tinted panels, a floating composer) and D "Focused command" (dense, keyboard first) as rendered mockups in both themes on desktop and phone (`docs/research/2026-12-round20/chatui/directions/`, with the first draft kept as A). Three judges scored all four for appeal, analyst use and buildability (totals C 23.5, D 19.5, A 19, B 18). C won with 15 grafts (among them D's Records by kind panel, B's lead paragraph and start tile eyebrows, the Logs explorer's alert glyph, no drawn progress for log reads because the log tools report none). The design lead folded C into `chatui/SPEC.md` (new section 6.0, decisions D30 to D40, acceptance A42 to A51) and rebuilt the mockup (21 views); a verifier checked it against the code and made 18 fixes. The orchestrator resolved open question Q9: the entity profile's count and table title say "Records" and "Matching records", because they count alerts too, and relayed LOGS requests 4 to 7 (the record-kind artifact, one alert glyph across the Console).
+- Tests: none (design and spec only); every new text colour pair computed at AA in both themes.
+- Status: done; CHATUI part 1 build next.
+- Next: build CHATUI part 1 (frame, start, composer, inspector) and part 2 (process line, blocks, record kind), each reviewed; LOGS part 2 takes requests 4 to 7.

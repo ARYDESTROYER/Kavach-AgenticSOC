@@ -5,11 +5,18 @@
   0.2.1 Testing candidate, released to `main` after this round (R20-D1). Everything here must be
   release-ready.
 - Folder: `docs/research/2026-12-round20/chatui/`: this SPEC, `CRITIQUE.md` (the independent
-  critique), `before/` (11 screenshots of today's page and the script that took them), `mockup/`
-  (the static mockup `chat-mockup.html`, its 16 screenshots and the script that renders them).
+  critique of the first draft), `before/` (11 screenshots of today's page and the script that took
+  them), `directions/` (the four design directions reviewed in 6.0: `A/`, the first draft's mockup
+  kept for the record, and `B/`, `C/` and `D/`, each with its notes, mockup and screenshots),
+  `mockup/` (the final mockup `chat-mockup.html`, its 21 screenshots and the script that renders
+  them).
 - Revised after the critique: every blocker and major is resolved in this text and, where the
   critique asked for design changes, in the mockup and its screenshots; section 12 lists every
   point with its resolution.
+- Revised again after the design direction review (6.0): the design is direction C with the fifteen
+  grafts the three judges agreed on (D30); sections 2, 3, 4.3, 5.2, 5.3, 6 to 11 and Appendix B are
+  updated to it, and 12.1 says which engineering resolution of section 12 the new design keeps and
+  which it changes.
 - Binding orchestrator decisions: R20-D1 (folds into 0.2.1, KV-only storage, additive mappings, no new
   runtime dependency without a justified decision) and R20-D5 (the 12 non-negotiables hold). The
   entry chunk budget (318,986 B, `webui/src/soc/__tests__/bundle-first-paint.test.ts`) holds
@@ -24,11 +31,11 @@
 
 | The operator said | What CHATUI does | Decisions |
 |---|---|---|
-| "rework the chat page ground up" | Rebuilds the EXPERIENCE of `#/chat`: the page frame and the conversation geometry, the history rail, the toolbar, the start screen, the message anatomy (question, process line and run log, answer, blocks, actions, follow-ups), the blocks' frame, the composer, the report panel's look, the step inspector, and every state (list loading, empty, restoring, streaming, error, stopped, rejoined, offline) at desktop and phone sizes. | D1 to D29 |
-| "make it sleek, professional, clean and appealing to the eye" | One centred conversation axis instead of a left reading column and a bubble 1,000 px away; a hero start screen instead of a two-thirds empty canvas; answers that begin with one quiet line saying what the agent did; data on the Console's own Panel surface; a lighter composer; a quieter rail; one text edge for every line; three token styles instead of six; fewer competing edges and colours. | D2, D5, D6, D7, D9 to D13, D29 |
-| "Thats important." | The mockup (section 6.15, `mockup/`) is the bar the build is reviewed against, screenshot by screenshot, in both themes at desktop and phone sizes. | D26 |
+| "rework the chat page ground up" | Rebuilds the EXPERIENCE of `#/chat`: the page frame and the conversation geometry, the history rail, the toolbar, the start screen, the message anatomy (question, process line and run log, answer, blocks, actions, follow-ups), the blocks' frame, the composer, the report panel's look, the step inspector, and every state (list loading, empty, restoring, streaming, error, stopped, rejoined, offline) at desktop and phone sizes. | D1 to D40 |
+| "make it sleek, professional, clean and appealing to the eye" | One centred 48rem column whose edge every element shares (the question bubble, the process line, the prose, every block, the action row, the follow-ups, the composer) instead of a left reading column and a bubble 1,000 px away; a hero start screen instead of a two-thirds empty canvas; answers that begin with one quiet line saying what the agent did, then a larger lead sentence; data on soft borderless panels; one floating composer as the only elevated object; brand colour only for what is interactive or live; a real type scale; three token styles instead of six. Chosen from four directions by three judges (6.0). | D2 to D7, D9 to D13, D29 to D31, D36 to D38 |
+| "Thats important." | Four complete directions were drawn and judged before one was chosen (6.0); the final mockup (section 6.15, `mockup/`) is the bar the build is reviewed against, screenshot by screenshot, in both themes at desktop and phone sizes. | D26, D30 |
 | "the new UI UX looks excellent" | Chat adopts the Round 14 to 19 grammar the operator liked (Panel modules, hairlines, the type scale, the side sheet kinds) rather than inventing a chat-only look. | D6, D14 |
-| "hopefully the chat agent can distinguish between alerts and event logs" | LOGS makes the agent and its data tell them apart; CHATUI gives that distinction a visible place: the Kind column of log tables drawn as a data token with its glyph, and the kind filter of a lookup named in the run log, in one vocabulary shared with LOGS (4.3). | D18 |
+| "hopefully the chat agent can distinguish between alerts and event logs" | LOGS makes the agent and its data tell them apart; CHATUI gives that distinction a visible place: every log record row names its kind in LOGS's word with a glyph whose shape carries the meaning (Alert with a bell, Event with a pulse line, Undeclared with a dashed ring); a "Rows shown" control narrows a table to one kind; a Records by kind panel shows the exact split when LOGS counts by kind; a phone shows event tables as a list that leads with the kind; and the run log names a lookup's kind filter; one vocabulary shared with LOGS (4.3). | D18, D32 to D34 |
 | "The 6am one and stuff" (HUNT) | CHATUI keeps the slots HUNT's promptbooks and the `daily_review` starter arrive in (the Hunt pill, the library, the starter card), with nothing new to build on HUNT's side. | D19 |
 | "share screenshots occasionally" | `before/` and `mockup/` now; the after screenshots at the end of each part (section 9.5). | D26 |
 | "ensure all updated docs and things are in place" | Section 10: the Help Center chat page and the UI standard's Conversation workspaces section updated in part 2, the chat-revamp SPEC and BLOCKS amendments, and the inputs REL needs for the CHANGELOG, known limitations, the What's new entry and its capture steps. | D27 |
@@ -37,7 +44,9 @@
 
 - `webui/src/soc/pages/Chat.tsx` (read; expected unchanged) and everything under
   `webui/src/soc/chat/**` that draws something: `workspace/`, `message/`, `starters/`, `composer/`
-  (look and layout only), `blocks/` (the frame, the header, the record-kind rendering), `report/`
+  (look and layout only), `blocks/` (the frame, the header, the cells, the legend, the record-kind
+  rendering: the Kind cell, the kind view control, the Records by kind panel and the phone event
+  list), `report/`
   (the panel's look only; exports already write the Kind cell's word, 4.3), `empty/`, `shortcuts/`
   (unchanged list).
 - The Case Manager chat embed inherits the new message anatomy through the shared components, at its
@@ -74,7 +83,8 @@
 ## 2. Decisions
 
 Each decision states what and why. "Supersedes" names an earlier contract this one replaces; the
-UI standard is amended in part 2 (D27).
+UI standard is amended in part 2 (D27). Decisions marked "Revised in the design review" were changed
+when direction C was chosen (6.0); D30 to D40 were added then.
 
 **CHATUI-D1. Rebuild the experience, keep the machine.** Every hook, the turn runner, the NDJSON
 reader, the stream events and every API stay as they are; the components that draw them are
@@ -82,61 +92,68 @@ rebuilt. Reason: the operator asked for a page that looks and feels new; the mac
 eleven rounds of hardening (rejoin, idempotency, untrusted-data fencing #9, one engine #5) that a
 rewrite would put at risk for no visible gain.
 
-**CHATUI-D2. One centred conversation column, one box edge and one text edge.** Every element of a
-conversation sits in one column, `--chat-col` = 48rem (768 px), centred in the lane. Boxes (the
-composer, start cards, notices, compact framed blocks, the clarify card, follow-up rows, the
-question bubble's right edge) sit on the column's edges. Text that is not inside a box (the process
-line, the run log, answer prose, the quiet lines, the action row, the follow-ups label, the start
-head) is inset by `--chat-inset` = 1rem from a 40rem conversation (0 below it, on a phone), so it
-starts where the text inside a box starts: every box pads its text by 16 px. The result is one text
-edge for prose, panel titles, table cells, card questions and the composer's text, with no negative
-margins and nothing hanging into the gutter. Answer prose keeps its own measure from the text edge,
-`--chat-prose` = 40rem (640 px, about 86 to 89 characters a line at 16 px Inter). Wide blocks
-(charts over time, wide tables, timelines, heatmaps, Briefs) break out to the data lane, centred on
-the same axis and never narrower than the column (D3), so a wide block as wide as the column has its
-text on the text edge too. Supersedes the Round 13 left-anchored 42rem reading column with the user
-bubble on the lane's right edge (`webui/src/soc/chat/message/lane.ts:1-32`, `:78`) and its 13 px
-block hang (`lane.ts:98`). Reason: at 1440 x 900 today the prose starts at x = 538 and the question
-ends at x = 1406 (before/03), so the eye zigzags across 870 px between a question and its answer, and
-two thirds of the lane beside the prose is empty while a chart below it fills the lane. Every
-assistant studied centres one column (Appendix A); a centred axis with wide figures breaking out
-reads as a document, which is what an analyst's answer is. Putting the inset on text rather than a
-hang on boxes keeps compact and wide blocks on the same text edge at every width (critique point 9).
+**CHATUI-D2. One centred column, and one edge that every element shares.** (Revised in the design
+review, 6.0, G8 and G9.) Every element of a conversation sits in one column, `--chat-col` = 48rem
+(768 px), centred in the lane, and starts on its start edge: the process line (its mark first), the
+prose, every block, notices, the clarify card, the action row, the follow-ups label and list, and the
+composer; the question bubble, the composer and every block that does not break out end on its end
+edge. Text outside a box starts on the edge; a box spans the column and pads its own text (the
+composer, start tiles and notices 16 px, blocks 20 px, a Brief 24 px; blocks and Briefs 16 px below a
+30rem conversation, a phone). A follow-up row is not a box: its glyph and text stay on the edge and
+only its hover wash reaches 8 px past it (D9). Answer prose
+keeps its own measure from the edge, `--chat-prose` = 40rem (640 px, about 86 to 89 characters a line
+at 16 px Inter). Wide blocks (charts over time, wide tables, timelines, heatmaps, Briefs) break out to
+the data lane only where the lane is at least the column plus 8rem (D3), so two adjacent blocks never
+sit on edges a few pixels apart. Supersedes the Round 13 left-anchored 42rem reading column with the
+user bubble on the lane's right edge (`webui/src/soc/chat/message/lane.ts:1-32`, `:78`) and its
+13 px block hang (`lane.ts:98`), and this SPEC's first draft's 16 px text inset (`--chat-inset`),
+which is not built. Reason: at 1440 x 900 today the prose starts at x = 538 and the question ends at
+x = 1406 (before/03), so the eye zigzags across 870 px between a question and its answer; every
+assistant studied centres one column (Appendix A). In the design review the appeal judge found
+direction C the only one with "one disciplined column edge" for bubble, prose, blocks, actions,
+follow-ups and composer, and found the first draft's adjacent blocks on two edges (entity 588 to
+1356, table 528 to 1416 at 1440) its most visible flaw; one edge for boxes and outside text also
+removes a variable, so the Workspace and the Case Manager embed share one model.
 
-**CHATUI-D3. The Width preference now governs only how far data may break out.** The stored values
-and their names stay (`comfortable`, `wide`, `full`, `UserPrefs.misc.chat_lane_width`,
-`soc.chat.lane`); their caps become 48rem (the column), 72rem and the whole lane (`lane.ts:171-175`
-today 64rem, 88rem, 100%). Full width stays the default (Round 12 D18, the operator's ask "Chat does
-not use the full width when the side menus are collapsed"): with the menus collapsed, charts and
-tables still fill the screen. The hints change to words about data: Comfortable "Charts and tables
-stay in the column", Wide "Charts and tables wider, centred", Full width "Charts and tables fill the
-space (default)". `laneWidthChoiceMatters` (`lane.ts:195-205`) answers true when the lane is wider
-than 48rem (768 px), where Comfortable starts to differ. Between 48rem and 72rem of lane, Wide and
-Full width give the same result and both stay offered: the preference is stored per viewer and
-follows them to every screen they use (`UserPrefs.misc`), so a choice made on a laptop takes effect
-on their wide monitor, and hiding Wide on the laptop would hide a setting that matters elsewhere;
-the hints say what each does. A stored Comfortable now caps data at 48rem instead of 64rem; What's
-new and the known limitations say so (10.5, 10.6). A block's own Full width toggle stays
-(`blocks/renderers/full-bleed.ts`), offered under Comfortable and Wide. Reason: text never followed
-the lane (prose kept 38rem since Round 13); the preference only ever changed how wide data could be,
-so it now says so.
+**CHATUI-D3. The Width preference governs only how far data may break out, and data breaks out
+only where it can do so clearly.** The stored values and their names stay (`comfortable`, `wide`,
+`full`, `UserPrefs.misc.chat_lane_width`, `soc.chat.lane`); their caps become 48rem (the column),
+72rem and the whole lane (`lane.ts:171-175` today 64rem, 88rem, 100%). A wide block leaves the column
+only when the lane is at least the column plus 8rem (896 px; G9, revised in the design review), then
+up to the preference's cap; below that it is the column's width. `lane.ts` decides it from the lane
+width `useChatGeometry` already reads before the first paint (`wideBreaksOut(lanePx, colPx)`), so no
+block changes width after it paints. Full width stays the default (Round 12 D18, the operator's ask
+"Chat does not use the full width when the side menus are collapsed"): with the menus collapsed,
+charts and tables still fill the screen. The hints change to words about data: Comfortable "Charts
+and tables stay in the column", Wide "Charts and tables wider, centred", Full width "Charts and tables
+fill the space (default)". `laneWidthChoiceMatters` (`lane.ts:195-205`) answers true when the lane is
+at least 56rem (896 px), where the choice can change anything. Where Wide and Full width give the
+same result both stay offered: the preference is stored per viewer and follows them to every screen
+they use (`UserPrefs.misc`), so a choice made on a laptop takes effect on their wide monitor. A stored
+Comfortable now caps data at 48rem instead of 64rem; What's new and the known limitations say so
+(10.5, 10.6). A block's own Full width toggle stays (`blocks/renderers/full-bleed.ts`), offered under
+Comfortable and Wide where the lane allows a break-out. Reason: text never followed the lane (prose
+kept 38rem since Round 13); the preference only ever changed how wide data could be, so it now says
+so. The 8rem threshold (direction B's rule) means a block either shares the column's edges or stands
+out by at least 4rem a side as a deliberate figure, never by a few pixels that read as a mistake.
 
-**CHATUI-D4. A larger reading size, and no field that makes a phone zoom.** Answer prose 16/26
-(`text-lg leading-relaxed`), up from 15/24 (`ChatMarkdown.tsx:923`); prose headings above the body
-size (level 1 18/24, level 2 16/24 semibold, level 3 16/24 medium, 6.2) and inline code at 14 px;
-the question bubble 15/22 (`text-md`); the composer's text 16/24. Every other text field in chat
-(the history search, the inline rename in the rail and the toolbar, Clarify's "Something else…",
-the feedback comment, the prompt library search, the promptbook value fields, the report title and
-notes) takes the shared class `CHAT_FIELD_TEXT` (`text-lg sm:text-sm
-[@media(pointer:coarse)]:text-lg`): 16 px on a touch screen or below the `sm` breakpoint, its
-desktop size otherwise. The Case Manager embed keeps `text-sm` prose (its host's size). Reason:
-16 px is the body size of every assistant studied, it is the size below which iOS Safari zooms a
-focused field (the history search takes focus as the phone's History sheet opens,
-`HistoryRail.tsx:474`), and at the 40rem prose measure it keeps the line length inside the UI
-standard's bound.
+**CHATUI-D4. A larger reading size, a lead, and no field that makes a phone zoom.** (Revised in the
+design review, 6.0.) Answer prose 16/28 (`text-lg leading-7 text-pretty`), up from 15/24
+(`ChatMarkdown.tsx:923`); a short first paragraph is a lead at 18/28 (D31); prose headings above the
+body size (level 1 18/24 with 32 px above, level 2 16/24 semibold with 24 px above, level 3 16/24
+medium, 6.2) and inline code at 14 px (15 px in a lead); the question bubble 15/22 (`text-md`); the
+composer's text 16/24. Every other text field in chat (the history search, the inline rename in the
+rail and the toolbar, Clarify's "Something else…", the feedback comment, the prompt library search,
+the promptbook value fields, the report title and notes) takes the shared class `CHAT_FIELD_TEXT`
+(`text-lg sm:text-sm [@media(pointer:coarse)]:text-lg`): 16 px on a touch screen or below the `sm`
+breakpoint, its desktop size otherwise. The Case Manager embed keeps `text-sm` prose (its host's
+size). Reason: 16 px is the body size of every assistant studied, it is the size below which iOS
+Safari zooms a focused field (the history search takes focus as the phone's History sheet opens,
+`HistoryRail.tsx:474`), and at the 40rem measure a 28 px line gives a long brief the air the appeal
+judge credited to direction C ("the shift brief reads like a document rather than a chat dump").
 
-**CHATUI-D5. An answer begins with its process line.** Each assistant turn opens with one 24 px line:
-a 24 px assistant mark, what the agent did in the run log's own words ("Counted cases",
+**CHATUI-D5. An answer begins with its process line.** Each assistant turn opens with one 24 px line
+on the column's start edge: the 24 px assistant mark (D13), what the agent did in the run log's own words ("Counted cases",
 "Investigated an entity, searched logs"), and the figures ("1 lookup · 143 ms"). While the turn runs
 the same line carries today's live header unchanged (`RunLogHeader`, `message/RunLog.tsx:516-578`):
 its state ("Working", "Connection lost. Checking whether the answer was saved", "Stopping after the
@@ -150,37 +167,43 @@ process log under the prompt, CrowdStrike Charlotte AI its "Show Response Detail
 sits above the answer while it runs and jumps below it when the answer lands, a move the reader
 sees, and the provenance of every figure is easier to trust when it is read before the figures.
 
-**CHATUI-D6. Blocks sit on the Console's Panel surface.** A framed answer block is a
-`.surface-panel` (14 px corners, tinted, no border, `theme.css:1722-1747`, the same recipe as
-`Panel`), padded 16 px at the sides, its title row a 14 px semibold title, a 12 px caption and the ⋯
-menu. A `report` block (a Brief) is a document: its title is 18/24 (`text-xl`) and its sections
-carry 16/24 semibold headings with no inner frames (6.9). A `kpi_group` draws the Overview's strip
-tiles divided by hairlines (`KpiTile chrome="strip"`), not the framed tile with an icon chip.
-Supersedes `rounded-lg border border-border/70 px-3 pb-3 pt-2` (`blocks/BlockCard.tsx:956`), the
-13 px hang (`lane.ts:98`) and `chrome="framed"` in chat (`KpiGroupView.tsx:247`). No block hangs:
-a compact block is the column's width and a wide block the data lane's, and the 16 px padding puts
-their text on the text edge whenever the block is no wider than the column (D2). Reason: the
-operator praised the Round 14 to 19 grammar, whose every module is a Panel; an answer's chart now
-looks like the same chart on a dashboard, and the panel's remapped tokens (`--muted`, `--hover`, the
-semantic text steps) are already contrast-measured on it.
+**CHATUI-D6. Blocks sit on the Console's Panel surface.** (Revised in the design review, 6.0.) A
+framed answer block is a `.surface-panel` (14 px corners, tinted, no border, no shadow,
+`theme.css:1722-1747`, the same recipe as `Panel`), padded 20 px at the sides (`px-5 pt-4 pb-5`; 16 px,
+`px-4 pb-4`, below a 30rem conversation, a phone, as the mockup's phone views draw it), its
+title row a 14 px semibold title, a 12 px caption and the one control at rest, ⋯ (Round 13 T9). A
+`report` block (a Brief) is a document padded 24 px: its title is 20/26 (`text-2xl`) and its sections
+carry 16/24 semibold headings with 16/28 text and no inner frames (6.9). A `kpi_group` draws the
+Overview's strip tiles divided by hairlines (`KpiTile chrome="strip"`), not the framed tile with an
+icon chip. Tables inside a panel have hairline rows and no outer border. Supersedes `rounded-lg
+border border-border/70 px-3 pb-3 pt-2` (`blocks/BlockCard.tsx:956`), the 13 px hang (`lane.ts:98`)
+and `chrome="framed"` in chat (`KpiGroupView.tsx:247`). No block hangs: a block spans the column (or
+the data lane, D3) and pads its text. Reason: the operator praised the Round 14 to 19 grammar, whose
+every module is a Panel; an answer's chart now looks like the same chart on a dashboard, and the
+panel's remapped tokens (`--muted`, `--hover`, the semantic text steps) are already contrast-measured
+on it. The 20 px padding (direction C) gives tables and charts room inside a borderless tile, which
+the judges found the calmest surface of the four directions in both themes.
 
-**CHATUI-D7. A hero start screen where it fits.** A new chat whose conversation is at least 560 px
-wide and tall enough to hold the whole hero (the measured fit of 5.2, 608 px of conversation section
-at the hero's minimum) shows, centred on the axis: the assistant mark (44 px), the greeting (24/30),
-the catch-up or capability line, the composer, the trust line 8 px under it, the suggestion cards
-(2 x 2, each the same fixed height) and the category pills. When the first question is sent, the
-head and the suggestions unmount and the dock (the composer's outer box, the same DOM node in the
-same DOM place, 5.1) glides to the foot: a CSS FLIP of 350 ms on the spring curve, nothing under
-reduced motion. Where the hero does not fit, or the transcript has a header to show (a deep link to
-a missing conversation), the start keeps today's bottom-anchored form above the docked composer
-(D22); when a send is already on its way (an Ask AI chip, "Ask about this", Ask again) the page opens
-straight in the conversation layout with the composer at the foot. The layout is decided once per
-start screen and never re-decided while the composer has focus or holds a draft (5.1).
-Supersedes Round 13 D6 "nothing moves when the first question is sent" for the hero. Reason: today
-two thirds of a 1440 x 900 conversation are empty above the stack (before/01, before/02); the hero
-puts the composer, the one control that matters on an empty chat, where the eye lands. The move
-happens only in answer to the analyst's own Send, so it is expected, it is excluded from layout
-shift (it follows input) and it never moves under a reader.
+**CHATUI-D7. A hero start screen where it fits.** (Revised in the design review, 6.0: the sizes.)
+A new chat whose conversation is at least 560 px wide and tall enough to hold the whole hero (the
+measured fit of 5.2, 652 px of conversation section at the hero's minimum) shows, centred on the axis:
+the assistant mark (40 px), the greeting (30/36), the catch-up or capability line, the composer (the
+same 88 px composer as in a conversation), the trust line 8 px under it, the suggestion tiles (2 x 2,
+each the same fixed height of 104 px, with the family eyebrow of D37) and the category pills. When the
+first question is sent, the head and the suggestions unmount and the dock (the composer's outer box,
+the same DOM node in the same DOM place, 5.1) glides to the foot: a CSS FLIP of 350 ms on the spring
+curve, nothing under reduced motion; the composer's size does not change, only its position. Where
+the hero does not fit, or the transcript has a header to show (a deep link to a missing
+conversation), the start keeps today's bottom-anchored form above the docked composer (D22); when a
+send is already on its way (an Ask AI chip, "Ask about this", Ask again) the page opens straight in
+the conversation layout with the composer at the foot. The layout is decided once per start screen
+and never re-decided while the composer has focus or holds a draft (5.1). Supersedes Round 13 D6
+"nothing moves when the first question is sent" for the hero. Reason: today two thirds of a 1440 x 900
+conversation are empty above the stack (before/01, before/02); the hero puts the composer, the one
+control that matters on an empty chat, where the eye lands. The move happens only in answer to the
+analyst's own Send, so it is expected, it is excluded from layout shift (it follows input) and it never
+moves under a reader. Direction C's taller hero composer (112 px) was declined: one composer height
+keeps the glide a pure move and keeps the hero on a 1536 x 864 laptop (5.2).
 
 **CHATUI-D8. No first-load layout shift, by design.** The frame width is already read before the
 first paint (`useChatGeometry.ts:158-176`); the shifts measured in 3.4 come from three other places,
@@ -195,7 +218,7 @@ layout shown if the ceiling passes first. (b) **The hero's composer** depends on
 conversation's height: the head above it has a fixed height with its content top-aligned and its
 line slot reserved (two lines, three below a 45rem conversation), and everything below the composer
 grows downward. (c) **The suggestions** have a fixed height: in two columns every card is the same
-height (a two-line question and a one-line reason), so the grid reserves its exact box from the
+height (104 px: the family eyebrow, a two-line question and a one-line reason), so the grid reserves its exact box from the
 first frame (skeletons shown after the existing 600 ms, `StartScreen.tsx:172`). (d) **A restored
 conversation** keeps the "Restoring conversation" loader over its transcript until the transcript is
 scrolled to its end and the blocks chunk has settled, at most 1,000 ms. (e) **Block placeholders**
@@ -211,32 +234,37 @@ read 0.102 in Round 19 (`docs/research/2026-12-round19/ui/MEASURE.md:150-151`, `
 stack is drawn top-anchored, then moves to the bottom, then grows upward), and a restored thread
 measured 0.26 in this package's own run (3.4).
 
-**CHATUI-D9. An answer ends in one list.** Up to three follow-up rows under a "Follow-ups" label in
-the column, each a full-width 36 px button with the ↳ glyph and the question, an arrow shown on
-hover and focus, and no hairlines (the label and the glyphs make the list; a hover wash shows the
-target). The zero-result suggestions join the same list as rows after the follow-ups, each with the
-`ZoomOut` glyph and the muted prefix "Widen the search:" before its text; they still render when the
-viewer turned follow-ups off, and they still only append (they arrive after the answer,
-`ZeroResultChips.tsx:12-16`). Supersedes the wrapping chip row (`message/FollowUps.tsx:19-23`, `:58`)
-and the zero-result chips. Reason: three chips of uneven length wrap into ragged lines (before/03,
-before/08); a list reads as choices, is a larger target and matches Perplexity's "Related" pattern
-the operator's peers know; one list instead of two grammars is calmer (critique point 15).
+**CHATUI-D9. An answer ends in one list.** (Revised in the design review, 6.0.) Up to three
+follow-up rows under a "Follow-ups" label, each a button spanning the column, at least 44 px tall
+(`min-h-11 py-3`), with the ↳ glyph on its first line, the question, and an arrow shown on hover and
+focus; a 1 px hairline divides the rows, inset to the column; the hover wash reaches 8 px past the
+column on each side (`-mx-2 px-2`) so the glyph and the text stay on the column edge. The zero-result
+suggestions join the same list as rows after the follow-ups, each with the `ZoomOut` glyph and the
+muted prefix "Widen the search:" before its text; they still render when the viewer turned follow-ups
+off, and they still only append (they arrive after the answer, `ZeroResultChips.tsx:12-16`).
+Supersedes the wrapping chip row (`message/FollowUps.tsx:19-23`, `:58`), the zero-result chips and
+this SPEC's first draft's 36 px rows without hairlines. Reason: three chips of uneven length wrap into
+ragged lines (before/03, before/08); a list reads as choices, matches Perplexity's "Related" pattern
+and ends the answer cleanly; the judges found the hairline list the cleanest ending of the four
+directions and its 44 px rows good touch targets for a phone in an incident.
 
-**CHATUI-D10. A lighter composer, with today's measured focus frame.** One card: `bg-card`, a 1 px
-`border-input` edge at full strength (3.27:1, the measured control edge), 14 px corners
-(`rounded-xl`, the radius of a contained editor), `shadow-elev1` as the one resting shadow in the
-chat (it floats over the transcript's fade), a 16 px textarea, one control row with the circular
-32 px Send. Focus keeps `COMPOSER_FOCUS_FRAME` byte for byte (`Composer.tsx:169-170`): the 1 px
-border turns ring colour and a solid 1 px ring draws outside it, which reads as one 2 px edge and
-whose changed pixels clear 3:1 in both themes; the measured test (`Composer.test.tsx:112-135`) stays
+**CHATUI-D10. A lighter composer, with today's measured focus frame.** (Revised in the design
+review, 6.0, G10.) One card: `bg-card`, a 1 px `border-input` edge at full strength (3.27:1, the
+measured control edge), 14 px corners (`rounded-xl`), `shadow-elev1` (the Console's resting
+elevation; direction C's `shadow-elev2` is the portal elevation and was declined), over a 40 px fade
+of the transcript into the background, so it reads as the one floating object on the page; a 16 px
+textarea; one inset control row with the filled control chips (D29), the hint, ⋯ and the circular
+32 px Send. Focus keeps `COMPOSER_FOCUS_FRAME` byte for byte (`Composer.tsx:169-170`): the 1 px border
+turns ring colour and a solid 1 px ring draws outside it, which reads as one 2 px edge and whose
+changed pixels clear 3:1 in both themes; the measured test (`Composer.test.tsx:112-135`) stays
 unchanged. The translucent halo this SPEC first proposed is withdrawn: Round 13 measured
 `ring-ring/15` at 1.23:1 (`Composer.tsx:42-46`). New chat keeps moving focus to the composer by
-pointer, keyboard and shortcut (`ChatWorkspace.tsx:270-275`), because the next thing the analyst
-does is type; the hero therefore shows the focus frame after New chat, which is correct, and a cold
-load (which moves no focus) shows the quiet 1 px edge. Height at rest stays at most 88 px. Reason:
-the composer's weight came from its pale square Send and a frame drawn on every visit; the circular
-Send, the card's one shadow and the unchanged, measured focus frame keep it light without weakening
-a contrast gate.
+pointer, keyboard and shortcut (`ChatWorkspace.tsx:270-275`), because the next thing the analyst does
+is type; a cold load (which moves no focus) shows the quiet 1 px edge. Height at rest stays at most
+88 px in every layout, the hero included. Reason: the composer's weight came from its pale square
+Send and a frame drawn on every visit; the circular Send, the filled chips that read as part of the
+composer, the one resting shadow and the unchanged, measured focus frame keep it light without
+weakening a contrast gate.
 
 **CHATUI-D11. A quiet toolbar.** 48 px (from 44, `ThreadToolbar.tsx:312`), the title 14 px semibold
 on the conversation's start edge (`pl-5`), like every Console page header, with its actions at the
@@ -247,25 +275,37 @@ the scroll-edge rule is the Console's own (UI standard, Materials). The title st
 conversation's edge rather than the column's because the toolbar is chrome, not content: on the
 column it would move sideways whenever the rail docks, collapses or yields to the report panel.
 
-**CHATUI-D12. A calmer history rail.** Same widths and thresholds (264 px, the 48 px strip, the
-Sheet; `useChatGeometry.ts:32-49`); `bg-surface`, a 36 px New chat button on `bg-card` with its
-shortcut shown as text in the platform's words (`keyLabel` from `@/lib/platform-keys`: Ctrl+Shift+O
-off Apple systems, ⇧⌘O on them), a 32 px search field with its full-strength `border-input` edge
-(the 3:1 control edge, unchanged) and `CHAT_FIELD_TEXT` (D4), 32 px rows of 13 px titles with 11 px
-tabular times, the active row on `bg-accent` at 500 weight, groups as 11 px labels. Reason: today
-the rail's empty state and rows sit on a 40% wash that reads as unfinished (before/01), and the rail
-competes with the conversation in weight.
+**CHATUI-D12. A calmer history rail.** (Revised in the design review, 6.0.) Same widths and
+thresholds (264 px, the 48 px strip, the Sheet; `useChatGeometry.ts:32-49`); `bg-surface`; a 36 px
+New chat button lifted on `bg-card` with a 1 px `border` ring and `shadow-elev1`, its shortcut shown
+as text in the platform's words (`keyLabel` from `@/lib/platform-keys`: Ctrl+Shift+O off Apple
+systems, ⇧⌘O on them); a 32 px search field with its full-strength `border-input` edge (the 3:1
+control edge, unchanged) and `CHAT_FIELD_TEXT` (D4); 32 px rows of 13 px titles with 11 px tabular
+times, the active row on `bg-accent` at 500 weight; groups as 11 px labels, Pinned led by its glyph.
+Reason: today the rail's empty state and rows sit on a 40% wash that reads as unfinished (before/01),
+and the rail competes with the conversation in weight; the lifted button (direction C) makes the
+rail's one primary action easy to find without colour.
 
-**CHATUI-D13. An assistant mark.** A 24 px tile (`rounded-md`, `bg-primary/10`, `text-primary`)
-holding lucide `Sparkles` (14 px) starts every answer's process line, and a 44 px version heads the
-hero. While a turn runs, the tile takes the form of its state (5.3): the `LoadingGlyph` while it
-works (a static arc under reduced motion), an hourglass while it waits for another answer, the glyph
-on a neutral tile while it recovers or stops. Supersedes "an assistant turn is unboxed with no
-avatar" (ui-standard, Turns). Reason: in a long transcript the eye needs to find where each answer
-begins; the tile doubles as the turn's status, so it adds no new element. It is decorative
-(`aria-hidden`); the hidden `h3` "Assistant" still names the turn. Sparkles is the industry's stock
-"AI" glyph; the Console's own brand mark is the target for a later round and is recorded as a known
-limitation (10.5).
+**CHATUI-D13. An assistant mark that leads the answer.** (Revised in the design review, 6.0, G7 and
+G8.) A 24 px tile (`rounded-md`, `bg-primary/10 dark:bg-accent`, `text-primary`, the recipe of the
+shell's brand tile, `NavSidebar.tsx:231`, its dark step included) holding lucide `Sparkles` (14 px) is
+the first item of every answer's process line, on the column's start edge; a 40 px version
+(`rounded-xl`, `Sparkles` 20 px) heads the hero and a 32 px one (`rounded-lg`, `Sparkles` 16 px) the
+docked start. There is no gutter and no hairline spine at rest: only an open run log (a running turn,
+or a settled one the analyst expands) draws a line, its timeline under the mark (6.7). While a turn runs, the tile takes the
+form of its state (5.3): the `LoadingGlyph` while it works (a static arc under reduced motion), an
+hourglass on a neutral tile while it waits for another answer, the glyph on a neutral tile while it
+recovers or stops. Supersedes "an assistant turn is unboxed with no avatar" (ui-standard, Turns), and
+direction C's inverted tile (`bg-foreground text-background`) and hanging spine. Reason: in a long
+transcript the eye needs to find where each answer begins, and the tile doubles as the turn's status,
+so it adds no new element. All three judges found C's near-black (light) or near-white (dark) tile
+the heaviest element on the page and decorative; the brand tile's tint is quieter and is the shell's
+own grammar. C's spine in a 40 px gutter was almost invisible at rest (appeal, analyst), cost 57 px of
+column at 1280 and needed a second geometry below a 46rem conversation (build); without it the
+Workspace, the phone, a narrow split beside the report and the Case Manager embed share one geometry.
+The tile is decorative (`aria-hidden`); the hidden `h3` "Assistant" still names the turn. Sparkles is
+the industry's stock "AI" glyph; the Console's own brand mark is the target for a later round and is
+recorded as a known limitation (10.5).
 
 **CHATUI-D14. The step inspector is one inspector beside the conversation.** `StepInspector` moves
 from a modal `Sheet` rendered inside each `Message` (`message/StepInspector.tsx:449-451`,
@@ -309,24 +349,30 @@ cross-fade and hovers use the CSS halves of the spring vocabulary (`--motion-ui`
 chunks. Reason: `motion`'s `domAnimation` has no layout animation, the effects are simple, and the
 chat route chunk keeps its size (9.4).
 
-**CHATUI-D18. The record-kind slot (with LOGS), on the contract LOGS ships.** CHATUI renders what
-LOGS's code produces, and nothing LOGS does not send (the contract and its vocabulary are 4.3):
-(a) in a chat table, a column whose key is `record_kind` (LOGS adds `column("record_kind", "Kind")`
-after Time, `logs/SPEC.md:1044-1048`) and whose cell is one of LOGS's three words, "Alert", "Event"
-or "Undeclared", renders that word as the data token of D29 with a 12 px glyph (`Siren`, `Activity`,
-none), neutral, never a severity colour; any other cell renders as text; (b) the run log names a
-lookup's kind filter as the data token "Records: Alerts", "Records: Events" or "Records:
-Undeclared", in LOGS's own filter words (`logs/SPEC.md:1740`), when the step's display parameters
-carry `record_kind` (this needs `record_kind` in the three log tools' `display_keys`, which LOGS's
-SPEC does not yet list: a request recorded in 4.3; without it no token shows); (c) exports already
-write the cell's text, so every export, JSON included, writes LOGS's word and needs no change;
-(d) nothing else: LOGS adds no block-level kind field and no record-kind entity facts or counts to
-the chat artifacts (`agents/chat_tools/log_entity.py:538-549`), so the kind tag on a block's title
-row and the "Record kinds", "Alerts" and "Event logs" panels this SPEC first drew are withdrawn; the
-answer's prose carries the counts by kind, which LOGS gives the model in every observation
-(`logs/SPEC.md:1068-1072`). Reason: the operator asked that chat tell alerts from event logs; LOGS
-owns the data and the words, CHATUI owns where they show, and drawing panels no backend fills would
-pass a hand-written test while real answers showed nothing (critique point 3).
+**CHATUI-D18. The record kind (with LOGS), on the contract LOGS ships.** (Revised in the design
+review, 6.0, G2.) CHATUI renders what LOGS's code produces, and nothing LOGS does not send (the
+contract and its vocabulary are 4.3): (a) in a chat table, a column whose key is `record_kind` (LOGS
+adds `column("record_kind", "Kind")` after Time, `logs/SPEC.md:1044-1048`) and whose cell is one of
+LOGS's three words, "Alert", "Event" or "Undeclared", renders that word with a 14 px glyph whose shape
+carries the meaning, no chip and no hue: Alert with `BellRing` in the foreground colour at 500 weight,
+Event with `Activity` in the muted colour, Undeclared with `CircleDashed` in the muted colour; any
+other cell renders as text. `BellRing` is the glyph the Logs explorer already draws for an alert, in
+the foreground colour (`webui/src/soc/components/logs/event-columns.tsx:211`, `:264`), so an alert
+carries the same glyph in chat and the explorer; the explorer draws Event as muted text with no glyph,
+and giving the explorer, the event sheet and the AI investigation tab's read list the same three
+glyphs is LOGS's (4.3, request 7); (b) the run log names a lookup's kind filter as the data token
+named "Records" with LOGS's filter word as its value ("Alerts", "Events" or "Undeclared",
+`logs/SPEC.md:1740`), when the step's display parameters carry `record_kind` (request 1 in 4.3;
+without it no token shows); (c) exports already write the cell's text, so every export, JSON
+included, writes LOGS's word and needs no change; (d) a table holding two kinds or more gets the kind
+view control (D32), a "Records by kind" block from LOGS's counts renders as its panel (D33), and an
+event table on a phone becomes a list that leads with the kind (D34); (e) nothing else: no kind tag on
+a block's title row and no record-kind panel the backend does not fill. Reason: the operator asked
+that chat tell alerts from event logs; LOGS owns the data and the words, CHATUI owns where they show.
+The judges found the first draft's 11 px grey chips made Alert and Event "read alike at a glance";
+a glyph and word at the table's own size, with the alert at full strength, lets alerts stand out in a
+scan while shape, not colour, carries the meaning (WCAG 1.4.1). Direction D's `--chart-4` hue for
+alerts was declined: a new semantic colour that disagrees with the explorer (critique point 3 kept).
 
 **CHATUI-D19. The hunt slots (with HUNT).** CHATUI keeps the Hunt category pill
 (`starters/CategoryPills.tsx`), the prompt library's promptbook rows ("3 steps", the step list, the
@@ -346,30 +392,33 @@ dependency in either direction.
 process line at the top, Panel-framed blocks, the one-list follow-ups (where it shows follow-ups)
 and the new notice look; it keeps `text-sm`, no hero, no trust line, its case chips, quick actions,
 compact composer and its modal step inspector. Its geometry is today's: the column is 42rem on the
-lane's start edge with no text inset, set by the shared column class's fallbacks
-(`max-w-[var(--chat-col,42rem)] [justify-self:var(--chat-align,start)]`, `px-[var(--chat-inset,0px)]`
-for text rows), because the embed sets none of the three variables; `CONTENT_COL`, which
+lane's start edge, set by the shared column class's fallbacks
+(`max-w-[var(--chat-col,42rem)] [justify-self:var(--chat-align,start)]`), because the embed sets
+neither variable; `CONTENT_COL`, which
 `CaseChat.tsx:39` imports for its chip row and composer, keeps its string byte for byte
 (`max-w-[42rem] justify-self-start`), so `CaseChat.width.test.tsx:118-121` stays unchanged and
-passing. Prose in the embed fills its 42rem column, as today. Reason: one engine, one anatomy (#5);
+passing. Prose in the embed fills its 42rem column, as today, with its lead at 15/24 (D31); its
+tables take the Kind cell, the kind view control, Records by kind and, below 30rem, the event list
+(D18, D32 to D34), and its action row the narrow rule of D40. Reason: one engine, one anatomy (#5);
 a second look for the same answer would be a regression, and a wide case tab must not stretch the
 embed's prose past the line-length bound (critique point 7).
 
 **CHATUI-D21. The working indicator is untouched.** Nav glyph, logo ring, tab title prefix and the
 "Answer ready" toast (`webui/src/soc/chat-activity/**`). Reason: out of scope and stable.
 
-**CHATUI-D22. The docked start (phones, short screens, arrivals).** Wherever the hero is not chosen
-(5.1): the docked start, the stack bottom-anchored above the composer as today (`Transcript.tsx:785`,
-`:826`, `:894`), with the mark at 36 px (visually hidden below a 600 px lane height, as the greeting
-already is below 480 px) and the greeting at 20/26; today's columns by the stack's measured width
-(one column of three cards below 560 px, two columns of four cards from 560 px,
-`StartScreen.tsx:12-14`; the four-column row is removed, 3.3); on a phone the pills scroll sideways
-under the existing right-edge fade (`CategoryPills.tsx:80`); the trust line 8 px under the composer;
-the composer's bottom padding includes `env(safe-area-inset-bottom)`. The phone toolbar is 48 px:
-History, title, Report, New chat, ⋯. The empty band above a phone's stack is the docked start's
-place for the answers to come, not a defect: the stack sits at the thumb, next to the composer.
-Reason: on a phone the keyboard rises from the bottom, so the composer belongs at the thumb; a
-short desktop keeps today's two columns instead of a taller single column (critique point 4).
+**CHATUI-D22. The docked start (phones, short screens, arrivals).** (Revised in the design review,
+6.0: the look.) Wherever the hero is not chosen (5.1): the docked start, the stack bottom-anchored
+above the composer as today (`Transcript.tsx:785`, `:826`, `:894`), start-aligned, with the mark at
+32 px (visually hidden below a 600 px lane height, as the greeting already is below 480 px) and the
+greeting at 24/30; today's columns by the stack's measured width (one column of three tiles below
+560 px, two columns of four tiles from 560 px, `StartScreen.tsx:12-14`; the four-column row is
+removed, 3.3), each tile with its eyebrow (D37); on a phone the outlined pills scroll sideways under
+the existing right-edge fade (`CategoryPills.tsx:80`); the trust line 8 px under the composer; the
+composer's bottom padding includes `env(safe-area-inset-bottom)`. The phone toolbar is 52 px: History,
+the title over the scope line (D35), Report, New chat, ⋯. The empty band above a phone's stack is the
+docked start's place for the answers to come, not a defect: the stack sits at the thumb, next to the
+composer. Reason: on a phone the keyboard rises from the bottom, so the composer belongs at the thumb;
+a short desktop keeps today's two columns instead of a taller single column (critique point 4).
 
 **CHATUI-D23. The offline line informs; it never blocks.** While `navigator.onLine` is false (the
 `offline` event), one quiet line with a 14 px `WifiOff` glyph sits above the composer: "You seem to
@@ -394,10 +443,11 @@ lists the change (6.12 "Changed or new copy"). Reason: the Help Center, the know
 tests quote them.
 
 **CHATUI-D26. The mockup is the visual contract.** `mockup/chat-mockup.html` uses the real tokens
-(copied from `theme.css`) and the lucide icons the webui ships; its screenshots 01 to 15 are the
-reference for the after screenshots (16 records the rejected alternative of 6.4). Where the mockup
-and this text differ, the text wins (the mockup approximates the Console shell, which CHATUI does
-not own, and draws LOGS's artifacts as LOGS's SPEC defines them).
+(copied from `theme.css`) and the lucide icons the webui ships; its screenshots 01 to 21 are the
+reference for the after screenshots (6.15). It draws direction C with the agreed grafts (6.0); the
+first draft's mockup, with its declined start-rows view, is kept in `directions/A/`. Where the mockup
+and this text differ, the text wins (the mockup approximates the Console shell, which CHATUI does not
+own, and draws seven of LOGS's event table columns for width, 6.15).
 
 **CHATUI-D27. CHATUI edits the documents that describe its UI.** Part 2 edits `docs/analyst/chat.md`
 (the sections in 10.1), `docs/development/ui-standard.md` "Conversation workspaces" and its KPI
@@ -418,17 +468,138 @@ allowance. One chat entry remains elsewhere and is not CHATUI's to clear:
 1), because chart re-binning computes in an IANA zone that `@/lib/time` does not offer
 (`UIX.json:3`). Reason: a rebuilt page should meet the grammar the rest of the Console already meets.
 
-**CHATUI-D29. Three token styles.** The page uses three small-token styles and no others: (1) the
-CONTROL chip, for something the analyst presses that sets or opens a choice (the composer's
-Read-only and Scope chips, the `@` scope chips): `h-7 rounded-md border border-border px-2 text-xs
-font-medium`; (2) the DATA token, for every read-only value (run log parameters, the Kind cell, the
-entity kind word): `inline-flex h-5 items-center gap-1 rounded-sm bg-muted px-1.5 text-2xs`, the
-name muted and the value foreground, an optional 12 px glyph, no border; (3) the GHOST pill, for the
-start screen's categories: `rounded-full h-7 px-2.5 text-xs font-medium text-muted-foreground`.
-Suggested questions take two forms only: the start cards and the one list at the end of an answer
-(D9); catch-up clauses stay inline text buttons in a sentence. The Case Manager embed keeps its case
-chips (Q6). Reason: the first draft carried six chip styles and five suggestion forms on one answer
-screen, the main thing standing between "rearranged" and "calm" (critique point 15).
+**CHATUI-D29. Three token styles.** (Revised in the design review, 6.0.) The page uses three
+small-token styles and no others: (1) the CONTROL chip, for something the analyst presses that sets or
+opens a choice (the composer's Read-only and Scope chips, the `@` scope chips), filled and borderless
+so it reads as part of the composer's control row: `h-7 rounded-md bg-muted px-2.5 text-xs
+font-medium text-secondary-foreground`, icon 13 px muted; (2) the DATA token, for a read-only value in
+the run log and the entity kind word: `inline-flex h-5 items-center gap-1 rounded-sm bg-muted px-1.5
+text-2xs`, the name muted and the value foreground, no border; (3) the CATEGORY pill, for the start
+screen's categories, outlined: `h-7 rounded-full px-3 text-xs font-medium text-muted-foreground
+ring-1 ring-inset ring-border`, icon 14 px. The Kind cell is not a token (D18): it is a glyph and a
+word at the table's size. Suggested questions take two forms only: the start tiles and the one list at
+the end of an answer (D9); catch-up clauses stay inline text buttons in a sentence. The Case Manager
+embed keeps its case chips (Q6). Reason: the first draft carried six chip styles and five suggestion
+forms on one answer screen, the main thing standing between "rearranged" and "calm" (critique point
+15). The design review kept the count at three while taking direction C's filled control chip (it
+belongs to the composer's inset row) and its outlined pill (the appeal judge: the pills "read as
+choices at a glance" under the tiles), in place of the first draft's bordered chip and ghost pill.
+
+**CHATUI-D30. Direction C with the grafts the judges agreed on.** The page is drawn in direction C
+("Premium assistant") of the four directions reviewed (6.0), with fifteen grafts (G1 to G15) from
+directions A, B and D, and the declined ideas listed with their reasons. Reason: C has the highest
+total (23.5 of 30) and two of the three lenses (appeal and build) chose it; its weaknesses were local
+and each is fixed by a graft; the analyst lens's preference for D is answered by grafting D's and B's
+analyst features (G1, G2, G3, G5, G6, G12, G13) without D's keycaps, numbering and mono voice or B's
+third zone.
+
+**CHATUI-D31. A lead.** When an assistant answer's prose begins with a paragraph of at most 280
+characters (counted on its rendered text, inline code and emphasis included, citation markers
+excluded), that paragraph renders at 18/28 (`text-xl leading-7 font-normal`, bold runs 600, inline
+code 15 px) on desktop and phone alike; every other paragraph at 16/28. No lead when the prose begins
+with a heading, a list, a table, a code block or a quote, for a command note, a notice or a clarify
+card, or inside a Brief's sections. The Case Manager embed's lead is `text-md leading-6` (15/24) over
+its `text-sm` body. While the first paragraph streams it renders as the lead; if it grows past 280
+characters before it ends, it switches to the body size once for the rest of the turn (a single
+reflow while text is being written, never back); a restored or settled answer is decided once from
+its saved text. It stays a `<p>`, with no heading semantics. The rule is pure (`chat/lead.ts`, over the
+fixed Markdown AST `ChatMarkdown` already builds) and needs no prompt change: the chat prompt already
+asks the model to lead with the direct answer. Reason: all three judges asked for it (direction B's
+lead): it gives every answer an instant headline, so the first thing read is the answer, at no cost
+in data.
+
+**CHATUI-D32. The kind view control.** A table block with a `record_kind` column whose rows hold at
+least two different kinds shows, 12 px under its caption, the visible label "Rows shown" and the
+Console's `SegmentedControl` (`webui/src/soc/components/SegmentedControl.tsx`, a Radix radio group:
+one tab stop, arrow keys inside; size `sm`, drawn in its own look, 6.9, `fitted` on a phone), named
+"Rows shown by kind" so the name begins with the visible label (WCAG 2.5.3), with the options "All kinds" and one per
+kind present ("Alerts", "Events", "Undeclared", LOGS's filter words, request 2 in 4.3), each with its
+count of the rows the block holds. Choosing one filters the rows in place; the shell announcer says
+"Showing {n} of {m} rows ({word})"; the caption is unchanged; exports and Copy data always write every
+row; the choice belongs to that block on that screen (not stored) and resets when the block's data
+changes. On a phone the label sits above the control, which takes the full width. Reason: the analyst
+and build judges both kept direction C's control ("see only the alerts in one tap without a new
+question"); the visible label "Rows shown" answers the analyst judge's warning that counts of the rows
+shown beside the answer's exact counts by kind could read as a contradiction.
+
+**CHATUI-D33. Records by kind.** A categories chart block whose dimension is LOGS's record-kind
+dimension (`RECORD_KIND_DIMENSION`, request 6 in 4.3) and whose every label is one of LOGS's kind
+words (what `log_stats` returns for `group_by: record_kind`, and, with request 5, what
+`investigate_entity` returns from the counts by kind it already computes) renders as the Records by
+kind panel: its title and caption as LOGS sends them ("Records by kind", "12 records · exact · last 7
+days"), one 8 px proportional bar of the kinds present in three neutral tones (6.3), then one entry
+per kind: the Kind cell's glyph and word, the count and its share of the block's total (whole per
+cent, by largest remainder so the shares add to 100). Desktop: the entries in one row; a phone: one a
+row. The block's view menu still offers the table; this panel is the default view for that dimension
+only, and nothing is drawn when LOGS sends no such block (the prose still carries the counts by kind,
+which LOGS gives the model in every observation). Code: `blocks/charts/KindShare.tsx`, chosen in
+`ChartBlockView.tsx`. Reason: the appeal and analyst judges both named direction D's split "the
+clearest, most visual alert-versus-event separation of all four"; drawn from a block LOGS produces, it
+invents nothing, and its exact figures match the prose.
+
+**CHATUI-D34. The phone event list.** Below a 30rem block (a phone, a narrow split), a table block
+with a `record_kind` column renders its rows as a list instead of a sideways-scrolling table: line 1
+the Kind cell, the time and, at the end, "Matched as" when the table has it; line 2 the rule, else the
+message; line 3 "{source IP} to {dest IP} · port {port}" with the addresses in mono, then "·
+{source}" in a fan-out table. Items are 12 px top and bottom, divided by hairlines; an item with an
+event reference is a button that opens the event sheet, as the table row's View event does. Columns
+the list does not place stay in the expanded view, View event and every export, which write the
+table as today. Code: `blocks/renderers/EventList.tsx`, chosen in `TableView.tsx`. Reason: the
+analyst judge found direction C's list "the best incident view on a phone"; direction D's sideways
+table showed only Time, Kind and Matched as.
+
+**CHATUI-D35. The phone scope line.** On a phone the toolbar is two lines: the conversation title,
+then the scope line ("Read-only · All sources · Auto", the composer's scope chips' own words, with any
+`@` scopes as "+ n"), one button that opens the composer's scope editor. Shown on every phone
+conversation and on the phone's start, that is whenever the history is in its Sheet (a frame below
+640 px, the toolbar's Sheet mode). Code: `workspace/ScopeLine.tsx`, in `ThreadToolbar.tsx`; the words
+come from the engine's existing scope state (`ScopeTarget`, read, never changed by the line) and the
+editor is `ScopeControls`' own popover, which exports its words and a way to open it with no
+behaviour change (7.2). The editor opens anchored to the composer's Scope chip, as today; closed from
+the scope line, it returns focus to the scope line, never to the chip. Reason: on a
+phone the composer merges its chips into a lock and "Scope", so what a question searches was out of
+sight; the appeal and analyst judges both took direction D's line ("during an incident you always know
+what was searched").
+
+**CHATUI-D36. Chart legends name and count.** A chart whose series are severities draws its legend as
+each series' SeverityWord (the Round 19 glyph and word in the severity's text colour) followed by the
+series total, summed from the block's own data (muted, tabular); any other series keeps today's swatch
+and label, with its total when the unit is a count. Code: `blocks/charts/Legend.tsx`. Reason: the
+build and analyst judges asked for direction D's legend: it matches the grammar of the Breakdown table
+beside it and puts the week's figures where the eye already is, computed only from what the block
+holds.
+
+**CHATUI-D37. The start tile's eyebrow.** Each start tile leads with its family: the family icon
+(`STARTER_ICONS`, 14 px) and the family name the server sends as `ChatStarter.label` ("New cases",
+"Needs a person", "Response targets", "Shift brief"; `agents/chat_starter_text.py:342-480`), muted,
+then the question, then the reason with its urgency dot at the foot. The eyebrow is `aria-hidden`
+(the question names the tile). Reason: the appeal judge found C's family icon "buried in a 12 px meta
+line" where it "nearly vanishes in dark"; direction B's eyebrow gives the icon a word, and the build
+judge confirmed the data is sent today.
+
+**CHATUI-D38. Table cells in the Console's grammar.** In chat tables: a `status` column draws
+`CaseStatus` (as today); a `case` column its id as a primary link in mono (as today); a `risk` column
+the score and a 32 x 4 px bar filled in the band colour of `scoreBand` (replacing the `RiskBadge` chip
+in chat tables; the bar is `aria-hidden`, the score is the data); `entity` and `code` columns mono at
+12 px without the inline-code background (the chip stays in prose); cells padded 8 px a side. Before a
+table scrolls sideways, its last text column takes the remaining width and wraps to at most two lines
+(at least 8.5rem wide, its whole text in the cell's title); a table that still does not fit scrolls
+inside its panel under the right-edge fade. Reason: the build and analyst judges asked for the Round 19
+status grammar and primary case links in a brief's Open work table; the appeal judge found C's rule
+column "truncates with a fade even though there is slack in other columns".
+
+**CHATUI-D39. No progress that the backend does not send.** A run log step draws a progress line only
+when it carries `step.progress` (today only the exact case and usage aggregates call
+`report_progress`, `agents/chat_tools/stats.py:345`, `metrics.py:1771`): its words unchanged and a
+2 px primary bar at most 240 px wide. A log search draws none. Reason: directions A, B and D each drew
+a "Read 3 of 6 sources" meter for a log read that the log tools never report; the analyst and build
+judges verified it in code and kept direction C's honest running state.
+
+**CHATUI-D40. The phone action row keeps the evidence and the cost.** Below a 30rem row, Copy, the
+rating pair and ⋯ sit on the start edge and the provenance group (Sources n, the cost, "simulated" in
+the Demo) on the end edge; the "In report" chip shows its glyph alone. Supersedes today's narrow rule
+that moves Sources, the cost and Copy into ⋯ (`MetaRow.tsx`). Reason: the appeal and analyst judges
+both asked that a phone keep "Sources n · $cost" in sight; it fits a 358 px row (about 330 px used).
 
 ---
 
@@ -450,23 +621,25 @@ screen, the main thing standing between "rearranged" and "calm" (critique point 
 | Lane tracks, reading and prose columns, block hang, meta column, widths | `chat/message/lane.ts:35`, `:55`, `:69`, `:78`, `:98`, `:113-119`, `:131`, `:134`, `:159-205` | The column model (D2, D3, D6) |
 | The transcript: empty start anchoring, `role=log`, exchanges, anchor height | `message/Transcript.tsx:785`, `:796`, `:803-827`, `:838-846`, `:855-858`, `:894` | The hero lives in the host; the docked start and the transcript header stay here; the restore reveal (D7, D8, 5.1) |
 | Jump to latest pill and mask | `Transcript.tsx:71-110`, `:134`, `:902-925` | Restyled, centred on the axis |
-| The user bubble | `message/UserTurn.tsx:52`, `:58`, `:69-72` | Its right edge on the column's edge, 15/22, 14 px corners with a 6 px corner (6.5) |
+| The user bubble | `message/UserTurn.tsx:52`, `:58`, `:69-72` | Its right edge on the column's edge, 15/22, 14 px corners all round (6.5) |
 | The assistant turn, in order | `message/Message.tsx:666-671` (Product help), `:673-686` (failure), `:688-700` (notice), `:702-711` (compacted), `:713-718` (live run log), `:720-728` (contents), `:730` (command note), `:732-748` (prose), `:750-758` (clarify), `:760-783` (blocks), `:787-835` (meta row and lines), `:838-856` (suggestions), `:858-871` (inspector), `:873-883` (add to case) | Reordered (D5); see 6.6 |
 | Block placeholders | `Message.tsx:341-390` (content heights only: KPI 112, chart 280, 32 px a row) | The real panel frame with the block's title and caption and a body height derived from the block (5.2, D8) |
 | The run log, its copy and header | `message/RunLog.tsx:346-420` (row), `:204-215` (parameter chip), `:436-458` ("Reading your question…", "Choosing lookups…" in the list), `:461` (list), `:516-578` (header: four states, the count, the usage and "≈ N output tokens") | The process line carries the header unchanged; the list becomes a timeline; chips become data tokens (5.3, 6.7, D29) |
-| The meta row and its lead | `message/MetaRow.tsx:5-25`, `:57-70` (lead), `:102`, `:156` | The lead moves to the process line; the rest is the action row (6.8) |
+| The meta row and its lead | `message/MetaRow.tsx:5-25`, `:57-70` (lead), `:102`, `:156` | The lead moves to the process line; the rest is the action row (6.8), which keeps Sources and the cost on a phone (D40) |
 | Follow-ups and zero-result chips | `message/FollowUps.tsx:19-23`, `:54-64`; `message/ZeroResultChips.tsx:12-16` | One list (D9) |
 | Notices | `message/NoticeCallout.tsx:74` (`role="note"`), `:76-82` | Callout's classes, its own role (D15) |
-| Prose, headings, inline code | `chat/ChatMarkdown.tsx:23`, `:671`, `:708` (inline code `text-xs`), `:767-771` (headings 14 and 13 px), `:923` | 16/26; headings 18, 16 and 16; code 14 px (D4, 6.2) |
+| Prose, headings, inline code | `chat/ChatMarkdown.tsx:23`, `:671`, `:708` (inline code `text-xs`), `:767-771` (headings 14 and 13 px), `:923` | 16/28 with a lead paragraph at 18/28 (D31); headings 18, 16 and 16; code 14 px (D4, 6.2) |
 | Block frame and header | `blocks/BlockCard.tsx:443` (provenance line), `:600-640` (bare blocks), `:956` (frame) | Panel surface (D6) |
 | Block width classes | `blocks/layout.ts` | Same classification, new meaning (D2) |
-| Table cells | `blocks/renderers/TableView.tsx` | The Kind cell as a data token (D18, D29) |
+| Table cells | `blocks/renderers/TableView.tsx` (`:141-142` hides all-blank columns; `:195-240` the typed cells) | The Kind cell as glyph and word, the kind view control, the phone event list, the risk bar, mono cells without the chip, the last text column taking the slack (D18, D32, D34, D38) |
+| Chart legends and the categories chart | `blocks/charts/Legend.tsx`, `blocks/charts/ChartBlockView.tsx`, `blocks/charts/HBarChart.tsx` | Severity glyphs and series totals (D36); a record-kind categories block drawn as Records by kind (D33) |
 | The start stack | `starters/StartScreen.tsx:1-60`, `:93` (capability line), `:172` (skeleton delay), `:348` (visible catch-up), `:367-384` (geometry), `:429-437` (skeleton timer), `:452-457` (roving focus), `:506` (hides), `:578-587` (Ctrl+Z on the stack node), `:626-627` (hold), `:682-731` (floor), `:751-753` (Retry), `:802` (section labelled by the greeting), `:817` (greeting h3), `:871` ("Suggested questions") | State lifted into `useStartStack`; views `StartHead` and `StartBody`; hero (D7, 5.1) |
-| Start cards | `starters/StarterCard.tsx:51` (frame), `:77-140` | Hairline card on `bg-card`, one fixed height from two columns (6.4) |
-| Category pills | `starters/CategoryPills.tsx:67-117` | Centred in the hero |
+| Start cards | `starters/StarterCard.tsx:51` (frame), `:77-140` | A soft panel tile with the family eyebrow, one fixed height (104 px) from two columns (6.4, D37) |
+| Category pills | `starters/CategoryPills.tsx:67-117` | The outlined category pill (D29), centred in the hero |
 | Starter icons | `starters/starter-icons.ts:56-85` | `daily_review` added (D19) |
 | The composer | `composer/Composer.tsx:4-60` (contract), `:142-146` (the short placeholder), `:143-160` (copy), `:169-170` (focus frame, kept byte for byte), `:176` (max 240 px), `:692` (a block reason becomes the placeholder), `:797-850` (frames) | D10, D23 |
-| Composer chips | `composer/chip.ts` | The control chip (D29) |
+| Composer chips | `composer/chip.ts` | The filled control chip (D29) |
+| The phone toolbar | `workspace/ThreadToolbar.tsx:312-334` (the Sheet-mode buttons) | Two lines: the title over the scope line (D35) |
 | The prompt library data | `composer/prompt-library.ts:180-238` | A marked insertion point before the closing bracket at `:238` (D19) |
 | The history rail | `workspace/HistoryRail.tsx:35` (search `text-sm`), `:474` (search focused on mount in the Sheet), `:526-574` (header), `:574-606` (list, empty, groups), `:645-659` (row) | D4, D12 |
 | The step inspector | `message/StepInspector.tsx:40`, `:449-451` (a modal `Sheet` at `lg`); rendered per turn in `Message.tsx:865-877` | One `InspectorHost` in `ChatWorkspace`, a SideSheet inspector at `record` (D14) |
@@ -520,10 +693,10 @@ Sources: the code above and the Help Center's `docs/analyst/chat.md` (1,542 line
 
 | # | Feature | Today | New design |
 |---|---|---|---|
-| D1 | Greeting by local time and name; hidden (still naming the section) below a 480 px lane height | `greeting.ts`, `StartScreen.tsx:817` | Kept; 24/30 in the hero, 20/26 docked |
+| D1 | Greeting by local time and name; hidden (still naming the section) below a 480 px lane height | `greeting.ts`, `StartScreen.tsx:817` | Kept; 30/36 in the hero, 24/30 docked |
 | D2 | Catch-up line with clause buttons (the server keeps it within 160 characters, `CatchUpLine.tsx:4-6`), else "Ask about cases, logs, metrics or this console." | `CatchUpLine.tsx`, `StartScreen.tsx:93` | Kept; centred in the hero in a slot reserved for two lines (three below a 45rem conversation), so it never moves the mark or the greeting (5.2) |
 | D3 | 3 or 4 cards; 1, 2 or 4 columns by measured width | `StartScreen.tsx:1-30` | Hero: 2 x 2 (4 cards); docked: today's columns by width, 1 x 3 below 560 px and 2 x 2 from 560 px (D7, D22). The 4-column row is removed (3.3). From two columns every card has one fixed height (6.4) |
-| D4 | Card: family icon, question, reason with an urgency dot; Hide for a day (24 px X, Delete/Backspace), Undo toast 10 s, Ctrl+Z | `StarterCard.tsx`, `StartScreen.tsx:30-60` | Kept; restyled (6.4); Ctrl+Z bound to the head and body nodes only, never the dock (5.1) |
+| D4 | Card: family icon, question, reason with an urgency dot; Hide for a day (24 px X, Delete/Backspace), Undo toast 10 s, Ctrl+Z | `StarterCard.tsx`, `StartScreen.tsx:30-60` | Kept; restyled as a soft panel tile with the family eyebrow from `ChatStarter.label` (6.4, D37); Ctrl+Z bound to the head and body nodes only, never the dock (5.1) |
 | D5 | Slot replacement, a fresh result held under pointer or focus, never shorter within one result | `StartScreen.tsx:40-60` | Kept |
 | D6 | Skeletons after 600 ms at the measured height; "Couldn't load suggestions." with Retry | `StartScreen.tsx:172`, `:428-435` | Kept; from two columns the skeletons and the cards share one fixed height, so the grid's box is reserved exactly from the first frame (D8 (c)) |
 | D7 | Suggestions off: greeting, capability line, pills, no request | `ChatWorkspace.tsx:140-160` | Kept |
@@ -585,10 +758,10 @@ Sources: the code above and the Help Center's `docs/analyst/chat.md` (1,542 line
 | H7 | Block placeholders (KPI 112 px, chart 280 px, 32 px per table row) | `Message.tsx:341-390` | The real frame with a derived body height (5.2) |
 | H8 | Contents row and Jump to end for long answers | `AnswerContents.tsx` | Kept |
 | H9 | `/compact` command note ("No model call · $0") | `CommandNote.tsx` | Kept; no process line, no actions |
-| H10 | Prose: fixed AST, defanged URLs, citation markers, untrusted text as text | `ChatMarkdown.tsx` | Kept; 16/26 |
+| H10 | Prose: fixed AST, defanged URLs, citation markers, untrusted text as text | `ChatMarkdown.tsx` | Kept; 16/28, a short first paragraph a lead at 18/28 (D31) |
 | H11 | Clarify card: up to four options, Something else…, "Needs input", then "Asked: …" | `ClarifyCard.tsx` | Kept; on the panel surface; "Something else…" takes `CHAT_FIELD_TEXT` (D4) |
 | H12 | Answer blocks | `Message.tsx:760-783` | Kept; panel frame (D6) |
-| H13 | Meta row: lead "4 lookups · 6.2 s" / "Answered in 1.1 s"; cost opening the usage card; Sources n; In report chip; Copy; rating; ⋯ (Add answer to report, Add to case…, Ask again); latest always visible, older on hover or focus by opacity; under 30rem the ⋯ also holds Copy, Usage, Sources | `MetaRow.tsx`, `Message.tsx:787-806` | The lead moves to the process line; the rest is the action row, unchanged (6.8) |
+| H13 | Meta row: lead "4 lookups · 6.2 s" / "Answered in 1.1 s"; cost opening the usage card; Sources n; In report chip; Copy; rating; ⋯ (Add answer to report, Add to case…, Ask again); latest always visible, older on hover or focus by opacity; under 30rem the ⋯ also holds Copy, Usage, Sources | `MetaRow.tsx`, `Message.tsx:787-806` | The lead moves to the process line; the rest is the action row (6.8); under 30rem Copy, the rating pair and ⋯ sit on the start edge and Sources and the cost on the end edge, nothing moving into ⋯ (D40) |
 | H14 | Feedback panel: Wrong, Incomplete, Slow, Other, comment, "never used to train a model"; Add details | `AnswerFeedback.tsx` | Kept; the comment takes `CHAT_FIELD_TEXT` (D4) |
 | H15 | Sources disclosure: Help Center citations, case citations, ATT&CK, knowledge excerpts, console links | `SourcesDisclosure.tsx` | Kept |
 | H16 | "Saved to Reports: {title} · Open · Export"; Save as report on a failed save | `SavedReportLine.tsx` | Kept |
@@ -608,13 +781,14 @@ Sources: the code above and the Help Center's `docs/analyst/chat.md` (1,542 line
 | I1 | Every block type and renderer (kpi_group with the Active Risk Index tile, bar, grouped, horizontal, stacked, line, area, donut, sparkline, funnel, heatmap, table, case_list, timeline, entity, mitre, query, guide, markdown, callout, citations, comparison, Brief, infographic Brief, severity breakdown) | `blocks/renderers/**`, `blocks/charts/**` | Kept; inside the panel frame |
 | I2 | Block ⋯ menu: provenance line, Add to report, Expand, Full width, Show as, Series, Show table or chart, Copy data (defang toggle), downloads, Copy query, Open in | `BlockCard.tsx` | Kept |
 | I3 | "Values stated by the model, not measured" caption | `BlockCard.tsx` | Kept |
-| I4 | One shared scope line for repeated caption parts | `blocks/layout.ts` | Kept; aligned to the first covered block's text edge |
+| I4 | One shared scope line for repeated caption parts | `blocks/layout.ts` | Kept; on the column edge |
 | I5 | Compact or wide by type and size | `blocks/layout.ts` | Kept; compact = column, wide = data lane (D2) |
 | I6 | Tables: 10 rows inline, View all, horizontal scroll with fading edges | `TableView.tsx`, `scroll-edges.ts` | Kept |
 | I7 | Chart Group by, zoom row, legend toggles, end labels, PNG and SVG | `blocks/charts/**` | Kept |
 | I8 | Rule names open the rule sheet; event rows open `EventSheet`; Open in Logs or Cases | `rule-drill.tsx`, `TableView.tsx` | Kept |
 | I9 | Brief Contents, advisory label | `ReportView.tsx` | Kept |
-| I10 | (new) Record-kind rendering: the Kind cell as a data token, the kind filter in the run log | none | D18 |
+| I10 | (new) Record-kind rendering: the Kind cell as glyph and word, the kind view control, the Records by kind panel, the phone event list, the kind filter in the run log | none | D18, D32 to D34 |
+| I11 | (new) Chart legends with severity glyphs and series totals; table cells in the Round 19 grammar (status, case links, risk bars) | none | D36, D38 |
 
 **J. Reports**
 
@@ -643,7 +817,9 @@ Sources: the code above and the Help Center's `docs/analyst/chat.md` (1,542 line
 | The meta row's lead "N lookups · time" (`MetaRow.tsx:57-70`) | Moved to the process line (D5); the words are unchanged |
 | "The meta row follows the widest block of its answer" (`lane.ts:124-131`, `Message.tsx:404`) | The action row belongs to the answer and sits in the column; a block has its own ⋯ (D2) |
 | The run log folding into the meta row when the answer starts | It collapses in place at the top (D5) |
-| BlockCard's border frame and the 13 px hang | The panel frame; no hang at all: boxes on the column edge, text on the text edge (D2, D6) |
+| BlockCard's border frame and the 13 px hang | The panel frame; no hang at all: boxes and the text outside them share the column edge (D2, D6) |
+| The narrow action row rule that moves Sources, the cost and Copy into ⋯ (`MetaRow.tsx`) | A phone keeps the evidence count and the cost in sight (D40) |
+| The `RiskBadge` chip in chat table cells | A score with a 32 px bar, in the table's own grammar (D38) |
 | The chat KPI tiles' `chrome="framed"` (`KpiGroupView.tsx:247`) | The Overview's strip tiles on the panel (D6) |
 | Zero-result chips as a second row of chips | Rows at the end of the one list (D9) |
 | Round 13 D6 "nothing moves when the first question is sent" (desktop) | The hero and its glide (D7) |
@@ -714,9 +890,9 @@ HUNT's additions once merged, and renders nothing for any of them that is absent
 
 | LOGS ships | Where | CHATUI |
 |---|---|---|
-| A Kind column in chat event tables: key `record_kind`, label "Kind", after Time; the cell text is the word "Alert", "Event" or "Undeclared", code-built and trusted | `logs/SPEC.md:1044-1048` (`event_columns`, `agents/chat_tools/logs.py:1344-1367`) | The cell as the data token with its glyph (D18 (a), D29) |
+| A Kind column in chat event tables: key `record_kind`, label "Kind", after Time; the cell text is the word "Alert", "Event" or "Undeclared", code-built and trusted | `logs/SPEC.md:1044-1048` (`event_columns`, `agents/chat_tools/logs.py:1344-1367`) | The cell as LOGS's word with its glyph, no chip (D18 (a)); the kind view control over the rows (D32); the phone event list leading with it (D34) |
 | A `record_kind` input on `search_logs`, `log_stats` and `investigate_entity` (`alert`, `event`, `undeclared`; `any` normalised away) | `logs/SPEC.md:1049-1055` | The run log token "Records: …" when the step's display parameters carry it (D18 (b); request 1 below) |
-| `group_by` value `record_kind` (alias `kind`) | `logs/SPEC.md:1052-1053` | The run log's "Group by" token reads "record kind" (`message/format.ts` maps the value; the generic reading would show `record_kind`) |
+| `group_by` value `record_kind` (alias `kind`) | `logs/SPEC.md:1052-1053` | The run log's "Group by" token reads "record kind" (`message/format.ts` maps the value; the generic reading would show `record_kind`); the `categories` block `log_stats` returns for it is drawn as Records by kind (D33; requests 4 and 6 below) |
 | Counts by kind in every observation (`record_kinds`, `record_kinds_sentence`) | `logs/SPEC.md:1068-1072` | Nothing to draw: the model sees them and its prose states them ("3 alerts … and 9 event logs") |
 | `record_kind` on a query artifact filtered by kind, and the `_index` clause in its query text | `logs/SPEC.md:1076-1077` | The query text already shows the clause. The field itself does not reach the Console today (the query block passthrough keeps six fields, `backend/app/agents/blocks.py:3582`); CHATUI draws no query-block kind unless LOGS carries it through the passthrough and the contract file, which LOGS owns |
 | `webui/src/lib/record-kind.ts`: `recordKindWord(kind)`, `recordKindLine(row)` | `logs/SPEC.md:1799-1800` | Every word CHATUI shows comes from this module, never from chat code |
@@ -724,16 +900,18 @@ HUNT's additions once merged, and renders nothing for any of them that is absent
 LOGS adds no block-level kind field and no record-kind facts or counts to the chat entity artifact
 (`agents/chat_tools/log_entity.py:538-549`: the facts are Window, First seen and Matched as; the
 counts Events and Sources answered). CHATUI therefore draws no kind tag on a block's title row and no
-"Record kinds", "Alerts" or "Event logs" panel (the first draft's mockup did; it is redrawn).
+"Record kinds", "Alerts" or "Event logs" panel of its own. The one kind panel it draws, Records by
+kind (D33), renders a block LOGS produces (`log_stats` with `group_by: record_kind`, and, with
+request 5, the entity profile's counts by kind), and nothing when no such block arrives.
 
 **One vocabulary** (shared with LOGS 6.2 and 6.3; CHATUI writes no word of its own):
 
-| Stored value | Table cell and every export (CSV, Markdown, HTML, Word, Excel, print, JSON) | Data token in a chat table | Run log filter token | LOGS's read list filter (6.2) | EventSheet line (LOGS 6.3) |
+| Stored value | Table cell and every export (CSV, Markdown, HTML, Word, Excel, print, JSON) | Kind cell, Records by kind entry and phone list in chat | Run log filter token (name, value) | Kind view option and LOGS's read list filter (6.2) | EventSheet line (LOGS 6.3) |
 |---|---|---|---|---|---|
-| `alert` | Alert | Alert, `Siren` glyph | Records: Alerts | Alerts | "Alert, {feed} feed" |
-| `event` | Event | Event, `Activity` glyph | Records: Events | Events | "Event, {feed} feed" |
-| `undeclared` | Undeclared | Undeclared, no glyph | Records: Undeclared | Undeclared | "Record, {feed} feed (the feed declares no role)" |
-| `any` or absent | none | none | none | All kinds | today's words |
+| `alert` | Alert | Alert, `BellRing` glyph, foreground, 500 | Records, Alerts | Alerts | "Alert, {feed} feed" |
+| `event` | Event | Event, `Activity` glyph, muted | Records, Events | Events | "Event, {feed} feed" |
+| `undeclared` | Undeclared | Undeclared, `CircleDashed` glyph, muted | Records, Undeclared | Undeclared | "Record, {feed} feed (the feed declares no role)" |
+| `any` or absent | none | none | none | All kinds (the control's first option) | today's words |
 
 Prose words are the model's: it says "alerts" and "event logs" (LOGS's prompt section "Alerts and
 event logs", `logs/SPEC.md:1144-1153`). A cell's "Event" is one event log record; the Help Center
@@ -747,12 +925,31 @@ write any cell, JSON included; no export code changes.
    it the run log cannot name the filter: D18 (b) shows nothing and A20 is recorded as not
    applicable in AS-BUILT.
 2. Export the read list's plural filter words from `record-kind.ts` (for example
-   `recordKindFilterWord(kind)`: "Alerts", "Events", "Undeclared"), so chat and the AI investigation
-   tab share one place for them. Until then CHATUI defines no word and asks the orchestrator.
-3. Open question Q9: the entity block's count "Events" and the table title "Matching events"
-   (`log_entity.py:545-547`, `:592`) also count alerts once a source declares an alert feed;
-   "Records" and "Matching records" would follow LOGS's own rule never to call alerts events. LOGS's
-   call; CHATUI renders whatever title LOGS sends, and its mockup draws today's titles.
+   `recordKindFilterWord(kind)`: "Alerts", "Events", "Undeclared", and "All kinds"), so chat's run
+   log token and kind view control (D32) and the AI investigation tab share one place for them.
+   Until then CHATUI defines no word and asks the orchestrator.
+3. Q9, resolved by the orchestrator: the entity block's count "Events" and the table title
+   "Matching events" (`log_entity.py:545-547`, `:592`) also count alerts once a source declares an
+   alert feed, so LOGS renames them "Records" and "Matching records" in every case, following its
+   own rule never to call alerts events. CHATUI renders whatever title LOGS sends; the mockup draws
+   the new titles.
+4. (Design review, D33.) Give the `log_stats` categories artifact for `group_by: record_kind` a fixed
+   title in `GROUP_TITLES` (`agents/chat_tools/logs.py:135-144`; the mockup uses "Records by kind"),
+   a fixed dimension in `_GROUP_DIMENSIONS` (for example "Record kind"), labels that are LOGS's words
+   from `kind_word` ("Alert", "Event", "Undeclared"), and `ordered: true` in that order. `GROUP_TITLES`
+   needs an entry for the new `GroupField` value in any case, since the artifact builder indexes it.
+5. (Design review, D33.) Have `investigate_entity` emit the same categories artifact from the counts
+   by kind its profile already computes (`record_kinds`, one aggregate, LOGS 4.8), when the matched
+   records hold more than one kind, with the basis LOGS computes (`exact` or `rows`). Without it the
+   panel appears only when the agent also counts by kind, as the mockup's entity answer does
+   (3 lookups).
+6. (Design review, D33.) Export that dimension's text from `record-kind.ts` (for example
+   `RECORD_KIND_DIMENSION`), so CHATUI recognises the block without writing the word itself.
+7. (Design review, D18.) Draw the kind with the same three glyphs wherever LOGS shows it: `BellRing`
+   for Alert (the explorer's Role column already does, `event-columns.tsx:264`), `Activity` for Event
+   and `CircleDashed` for Undeclared, in the explorer, the EventSheet line and the AI investigation
+   tab's read list. Not required for CHATUI to build; without it chat and the explorer agree on the
+   alert and differ on the other two.
 
 **The golden fixture.** CHATUI part 2 adds one backend test, `backend/tests/test_chat_record_kind_golden.py`
 (a test only, no product code). It builds a fan-out entity table and a single-source `search_logs`
@@ -871,25 +1068,33 @@ Demo user like any other.
 ### 5.2 Layout stability (D8)
 
 - **Hero arithmetic** (CSS px; the conversation section is a size container, and `cqh` is its height
-  H, which includes the 48 px toolbar):
-  - the spacer T = `clamp(1.5rem, calc(40cqh - 16.25rem), 12rem)`, so the composer's centre
-    (48 + T + 144 + 24 + 44) sits at 40% of H whenever T is inside its range;
-  - the head, 9rem (144 px), content top-aligned: the mark 44, 16, the greeting 30, 6, the line slot
-    reserved for two lines of 22 px (three lines below a 45rem conversation, where the server's
-    160-character catch-up, `CatchUpLine.tsx:4-6`, can wrap to three); one line leaves the slot's
-    second line empty, so nothing above the composer ever moves;
-  - 24 px, then the composer at rest (at most 88 px);
-  - the region below: the trust line (8 + 16), 16 px, the card grid (two rows of 84 px cards with an
-    8 px gap, 176 px), 12 px, the pills (28 px), 24 px.
-- **Fit.** The hero needs 48 + 24 + 144 + 24 + 88 + 24 + 16 + 176 + 12 + 28 + 24 = 608 px of
-  section height; from `docked` it needs 656 px (hysteresis). Worked cases: a 1440 x 900 viewport
-  gives H = 844, hero, T = 78, the composer's centre at 338 px (40%); 1366 x 768 with browser chrome
-  (a 657 px viewport) gives H = 601, docked; a 1280 x 600 viewport gives 544, docked; 1920 x 1080
-  gives 1,024, hero, T = 150; a 768 x 1024 portrait tablet is a hero, and with the keyboard open
-  (about 600 px of viewport) it is not re-decided while the composer has focus: the region below
-  scrolls and the composer stays fully in view.
+  H, which includes the 48 px toolbar; revised in the design review for the final sizes, D7):
+  - the spacer T = `clamp(1rem, calc(40cqh - 16.75rem), 12rem)`, so the composer's centre
+    (48 + T + 152 + 24 + 44 = T + 268) sits at 40% of H whenever T is inside its range (with the
+    three-line head below, `calc(40cqh - 18.25rem)`, T + 292);
+  - the head, 9.5rem (152 px), content top-aligned: the mark 40, 20, the greeting 36, 8, the line slot
+    reserved for two lines of 24 px (three lines below a 45rem conversation, where the server's
+    160-character catch-up, `CatchUpLine.tsx:4-6`, can wrap to three: the head is then 11rem, 176 px);
+    one line leaves the slot's second line empty, so nothing above the composer ever moves;
+  - 24 px, then the composer at rest (at most 88 px, the same composer as in a conversation);
+  - the region below: the trust line (8 + 16), 20 px, the tile grid (two rows of 104 px tiles with a
+    12 px gap, 220 px), 12 px, the pills (28 px), 20 px.
+- **Fit.** The hero needs 48 + 16 + 152 + 24 + 88 + 24 + 20 + 220 + 12 + 28 + 20 = 652 px of section
+  height; from `docked` it needs 700 px (hysteresis, 48 px). Below a 45rem conversation (560 to 719 px
+  wide) the three-line head adds 24 px: 676 px, and 724 px from `docked`. Worked cases: a 1440 x 900 viewport gives
+  H = 844, hero, T = 69.6, the composer's centre at 337.6 px (40%); a 1536 x 864 laptop with browser
+  chrome (about a 730 px viewport) gives H = 674, hero; 1366 x 768 with browser chrome (a 657 px
+  viewport) gives H = 601, docked; a 1280 x 800 screen with browser chrome (about a 700 px viewport)
+  gives H = 644, docked; a 1280 x 600 viewport gives 544, docked; 1920 x 1080 gives 1,024, hero,
+  T = 141.6; a 768 x 1024 portrait tablet (a conversation under 45rem beside the strip, so the
+  676 px fit) is a hero, and with the keyboard open (about 600 px of
+  viewport) it is not re-decided while the composer has focus: the region below scrolls and the
+  composer stays fully in view. The first draft's fit was 608 px; direction C's taller head, tiles and
+  composer would have needed about 700, so the final design keeps C's head and tiles and the 88 px
+  composer (D7).
 - **Nothing that loads later moves the composer**: the head is fixed with its line slot reserved, the
-  cards have one fixed height, and the trust line is static text.
+  tiles have one fixed height (with or without an urgency dot or an eyebrow), and the trust line is
+  static text.
 - **The suggestions** reserve the grid's exact box from the first frame; the skeletons show after
   600 ms if the read has not landed; a card swap is the existing opacity cross-fade.
 - **The pre-selection frame** (D8 (a)): the toolbar reads "Chat"; both regions and the dock are
@@ -924,7 +1129,7 @@ words are today's live header, unchanged (`RunLog.tsx:520-535`); only where they
 
 | State | Process line (words unchanged) | Mark (24 px tile) | Right side |
 |---|---|---|---|
-| Before the first lookup | "Working" (the expanded log beneath reads "Reading your question…", then "Choosing lookups…", `RunLog.tsx:436-458`) | `LoadingGlyph` on the primary tile | the running tokens and cost once known |
+| Before the first lookup | "Working" (the expanded log beneath reads "Reading your question…", then "Choosing lookups…", `RunLog.tsx:436-458`) | `LoadingGlyph` on the primary-tinted tile (D13) | the running tokens and cost once known |
 | Lookups running | "Working · N lookups" | the same | "1.2k tokens · $0.002" (with "simulated" in the Demo) |
 | Answer text streaming | "Working · N lookups" | the same | adds "≈ N output tokens" |
 | Waiting for a turn slot (`live.waiting`) | "Waiting for another answer to finish" | `Hourglass` 14 px on a neutral tile (`bg-muted text-muted-foreground`), static | as above |
@@ -932,8 +1137,10 @@ words are today's live header, unchanged (`RunLog.tsx:520-535`); only where they
 | Stopping (`live.stopping`) | "Stopping after the current step" | `LoadingGlyph` on a neutral tile | as above |
 
 - Each figure group stays whole and the line wraps only between groups; on a narrow column the right
-  side drops under the label (today's rule, `RunLog.tsx:536-545`). The state sentence wraps between
-  its words like prose.
+  side drops under the label (today's rule, `RunLog.tsx:536-545`), 32 px in so it starts where the
+  label does, at 12/16 (mockup 16). The state sentence wraps between its words like prose.
+- The run log is the timeline under the mark (6.7); a step draws progress only when it carries
+  `step.progress` (D39), so a log search never shows a progress line or meter.
 - The run log is expanded under the process line while the turn runs, as today; the turn's prose,
   when it starts, appears under the log, and the log collapses (the `grid-rows` transition; none
   under reduced motion). The analyst's own toggle wins for the rest of the turn.
@@ -995,8 +1202,10 @@ words are today's live header, unchanged (`RunLog.tsx:520-535`); only where they
 - Modality: non-modal when `frameWidth - 560 - railZone >= 640` (`railZone` 265 with the rail docked,
   49 with the strip, 0 with the Sheet), from `useChatGeometry`; modal otherwise. Reference widths:
   1920 with the navigation at 64 and the strip, 1,247 px uncovered, non-modal; 1920 with the
-  navigation at 240 and the rail docked, 855 px, non-modal; 1440 and 1280 in every arrangement,
-  modal.
+  navigation at 240 and the rail docked, 855 px, non-modal; 1440 with the navigation at 64 and the
+  strip, 767 px, non-modal; 1440 with the rail docked (551 px with the navigation at 64), modal; 1280
+  in every arrangement (at most 607 px), modal. With the rail docked, the inspector sits beside the
+  conversation from a window of about 1,530 px with the navigation at 64, or 1,710 px at 240.
 - `SideSheet` gains `beside?: boolean` (`webui/src/ui/side-sheet.tsx:84-94`): given, it replaces the
   viewport rule for an inspector; omitted, today's rule holds; a `task` sheet ignores it. Every other
   caller is unchanged.
@@ -1016,9 +1225,86 @@ words are today's live header, unchanged (`RunLog.tsx:520-535`); only where they
 
 ## 6. Console design
 
-The mockup (`mockup/chat-mockup.html`, screenshots `mockup/01` to `mockup/15`) shows every element
+The mockup (`mockup/chat-mockup.html`, screenshots `mockup/01` to `mockup/21`) shows every element
 below in both themes. Sizes are CSS pixels at 100% zoom; classes are the Tailwind classes the
-Console's config defines (`webui/tailwind.config.js:127-139` for the type scale).
+Console's config defines (`webui/tailwind.config.js:127-139` for the type scale). Where the mockup
+and this text differ, the text wins (D26).
+
+### 6.0 Design direction
+
+The operator asked for the chat page to be reworked "ground up" and to be "sleek, professional,
+clean and appealing to the eye". This SPEC's first draft (direction A, a careful evolution of
+today's page) was set beside three other directions drawn for the same states, the same Demo
+data and the same constraints, and three judges scored all four: one for appeal (sleek, clean,
+appealing), one for an analyst's daily use (reading and trusting an answer, evidence, record
+kinds, cost, the running state, the keyboard, the phone during an incident), and one for
+buildability (fit with the Console the operator praised, the round's constraints, the release
+risk).
+
+| Direction | Folder | In one line |
+|---|---|---|
+| A, Careful evolution | `directions/A/` | The first draft: a centred column with text rows inset 16 px from the boxes, a tinted mark, bordered start cards, ghost pills |
+| B, Analyst workbench | `directions/B/` | A left-aligned start, a lead paragraph, provenance marks on every block, and a right context rail (window, sources read, cost, cited cases) |
+| C, Premium assistant | `directions/C/` | One column edge for every element, soft borderless panels, one floating composer, a display greeting, 16/28 prose, a hairline follow-up list, the mark on a hairline spine in a left gutter |
+| D, Focused command | `directions/D/` | A prompt-then-output grammar with no bubble, a one-line command composer, numbered follow-ups and keycaps, a mono data voice, a "Records by kind" split |
+
+| Lens | A | B | C | D |
+|---|---|---|---|---|
+| Appeal | 6 | 5.5 | **8.5** | 6.5 |
+| Analyst | 6 | 7.5 | 7 | **8.5** |
+| Build | 7 | 5 | **8** | 4.5 |
+| Total | 19 | 18 | **23.5** | 19.5 |
+
+**Direction C was chosen.** It has the highest total, and two of the three lenses (appeal and
+build) named it the winner. It is the only direction with one disciplined column edge for the
+question bubble, the prose, every block, the action row, the follow-ups and the composer, in
+every desktop state and in both themes; it reaches its polish by subtraction (borderless tinted
+panels, one floating composer, brand colour kept for what is interactive or live, a real type
+scale that makes a long brief read like a document); its phone layouts are the most coherent; and
+it is still a presentation layer over A's critiqued machine (D1, D11, D14 to D17, D19, D21, D23 to
+D25, D27 and D28 stand unchanged; D5, D8 and D20 keep their rules with the final sizes and elements;
+the others keep their rules and change their look). The analyst lens preferred D for density and trust on one screen; the grafts below bring
+D's and B's best analyst ideas onto C without D's clutter or B's third zone. C's weaknesses were
+all local: a heavy inverted mark, a faint spine that cost a gutter, tiny grey Kind chips, a thin
+phone action row and family icons that vanished on the tiles.
+
+**Grafts taken** (each agreed by at least two judges, or proposed by one with no judge against):
+
+| # | Graft | From | Agreed by | Where |
+|---|---|---|---|---|
+| G1 | A "Records by kind" panel: one proportional bar, then each kind with its count and share, from the counts by kind LOGS computes | D | Appeal, analyst | D33, 6.9 |
+| G2 | The Kind cell as a glyph whose shape carries the meaning and LOGS's word, no chip and no hue: Alert with `BellRing` (the Logs explorer's alert glyph), Event with `Activity`, Undeclared with `CircleDashed` | D and the Logs explorer | Appeal, build | D18, 6.9 |
+| G3 | A lead: the answer's first paragraph a step larger when it is short | B | All three | D31, 6.6 |
+| G4 | A family eyebrow on each start tile (`ChatStarter.label`, "New cases", "Needs a person") | B | Appeal (build: the data is sent today) | D37, 6.4 |
+| G5 | A phone toolbar of two lines: the title over the scope line "Read-only · All sources · Auto" | D | Appeal, analyst (build: a strength) | D35, 6.11 |
+| G6 | A phone action row that keeps Sources and the cost in sight | B, C | Appeal, analyst | D40, 6.8 |
+| G7 | The mark at rest as the shell's brand tile (`bg-primary/10 dark:bg-accent text-primary`), not an inverted tile | A | All three | D13 |
+| G8 | No gutter and no spine at rest: the mark leads the process line on the column edge; only an open run log (a running turn, or a settled one expanded) draws its timeline under the mark | own, on all three notes | Appeal (either way), analyst (the spine is too faint), build (it costs 57 px of column at 1280 and adds a second geometry) | D2, D13, 6.7 |
+| G9 | A wide block leaves the column only when the lane is at least the column plus 8rem | B | Build (appeal: the one edge) | D3, 6.1 |
+| G10 | `shadow-elev1` on the composer (the resting elevation), not `shadow-elev2` (the portal elevation) | A | Build | D10 |
+| G11 | The kind view control above an event table, labelled as counts of the rows shown | C, labelled for the analyst | Analyst, build | D32 |
+| G12 | Table cells in the Round 19 grammar: `CaseStatus` for status, primary case links, a risk score with a small bar | D | Build, analyst | D38 |
+| G13 | A chart legend of SeverityWord glyphs with each series' total, summed from the block's own data | D | Build, analyst | D36 |
+| G14 | The last text column of a table takes the slack and wraps to two lines before the table scrolls | own | Appeal | D38 |
+| G15 | An honest running state: no progress drawn for a lookup that reports none (log reads) | C | Analyst, build | D39 |
+
+**Declined, with the reason:** D's "Read 3 of 6 sources" meter (the log tools report no progress:
+only `agents/chat_tools/stats.py:345` and `metrics.py:1771` call `report_progress`, so the meter
+would draw invented data); B's provenance mark on every block title (the appeal judge read it as
+a second layer of chrome on every block; the caption, Inspect and the process line already carry
+provenance; recorded for a later round in 11.2 Q14); B's context rail (it folds history at
+1440 px, sits mostly empty on short answers, repeats the blocks and put two different kind counts
+on one screen); D's keycaps, numbered rows and Alt+digit shortcuts (clutter at rest, and Option+digit
+types characters on macOS while Firefox on Linux switches tabs on Alt+digit); D's `--chart-4` hue
+for alerts (a new semantic colour that disagrees with the Logs explorer, which draws an alert in
+the foreground colour); D's command echo and mono data voice (furthest from the family the
+operator praised); A's ghost pills (C's outlined pill replaces the ghost pill as the third token
+style, so the page still has three, D29); C's taller hero composer (one composer height in every
+layout, so only its position changes in the glide, and the hero fits a 1536 x 864 laptop, 5.2);
+C's `shadow-elev2` on the composer (G10).
+
+The rejected directions stay in `directions/` with their notes and screenshots, for the record
+and for later rounds.
 
 ### 6.1 Geometry
 
@@ -1027,170 +1313,206 @@ Console's config defines (`webui/tailwind.config.js:127-139` for the type scale)
 | Frame | Unchanged: bleeds the shell inset, `h-[calc(100dvh-3.5rem)]`, `overflow-clip` |
 | History rail | 264 px + 1 px hairline; strip 48 px + 1 px; Sheet `max-w-[20rem]` (unchanged thresholds) |
 | Conversation section | `@container [container-type:size]` (unnamed, so today's `@[40rem]:` and `@[30rem]/meta` queries keep resolving; `cqh` units become available), flex column; children always toolbar, region above, dock, region below (5.1) |
-| Toolbar | `h-12` (48 px), `pl-5 pr-3`, the title on the conversation's start edge (D11) |
+| Toolbar | `h-12` (48 px), `pl-5 pr-3`, the title on the conversation's start edge (D11); on a phone `h-[52px]` with the scope line (D35) |
 | Lane | Three tracks (unchanged list, `lane.ts:35`): gutter `clamp(1rem, 2.5cqi, 2.5rem)`, the data lane `minmax(0, var(--chat-lane-max))`, gutter |
 | `--chat-lane-max` | Comfortable 48rem, Wide 72rem, Full width 100% (D3) |
-| `--chat-col` | 48rem (768 px), the edge of every box. The column class: `col-start-2 col-end-3 w-full min-w-0 max-w-[var(--chat-col,42rem)] [justify-self:var(--chat-align,start)]`; the Workspace sets `--chat-col: 48rem` and `--chat-align: center`, the Case Manager embed sets nothing and keeps 42rem on the start edge (D20) |
-| `--chat-inset` | 1rem from a 40rem conversation (`@[40rem]:[--chat-inset:1rem]` on the lane), 0 below it and in the embed. Text rows outside boxes use `px-[var(--chat-inset,0px)]` |
-| `--chat-prose` | 40rem (640 px), from the text edge: the prose element inside its inset row has `max-w-[var(--chat-prose,100%)]` |
-| Boxes | The composer, start cards, notices, the clarify card, compact framed blocks and follow-up rows span the column; each pads its text by 16 px (`px-4`), so their text and the inset rows' text share one edge |
-| Wide block | `col-start-2 col-end-3 w-full min-w-0` (the whole data lane, never narrower than the column because the lane's floor is the column's width under every preference) |
-| Exchange rhythm | 40 px between exchanges; question to answer 24 px; process line to prose 12 px; prose to first block 16 px; block to block 12 px; last block to action row 12 px; action row to follow-ups 20 px |
-| Dock | `pt-1 pb-4` (phone `pb-[max(0.75rem,env(safe-area-inset-bottom))]`), the composer in the column; in the hero `pt-6 pb-0` (5.2) |
-| Hero | the spacer `clamp(1.5rem, calc(40cqh - 16.25rem), 12rem)` above a 9rem head (5.2) |
+| `--chat-col` | 48rem (768 px), the one edge of the conversation. The column class: `col-start-2 col-end-3 w-full min-w-0 max-w-[var(--chat-col,42rem)] [justify-self:var(--chat-align,start)]`; the Workspace sets `--chat-col: 48rem` and `--chat-align: center`; the Case Manager embed sets nothing and keeps 42rem on the start edge (D20) |
+| Text and boxes | One edge (D2): text outside a box (the process line, the prose, the action row, the follow-ups label, quiet lines) starts on the column edge; a box spans the column and pads its own text: the composer `px-4`, start tiles `px-4`, notices and the clarify card `px-4`, follow-up rows `px-2` inside `-mx-2`, blocks `px-5`, a Brief `px-6` (blocks and Briefs `px-4` below a 30rem conversation, 6.9). There is no `--chat-inset`; the first draft's 16 px text inset is not built |
+| `--chat-prose` | 40rem (640 px) from the column edge: `max-w-[var(--chat-prose,100%)]` on the prose element |
+| Wide block | The column's width, unless the lane is at least the column plus 8rem (896 px): then `col-start-2 col-end-3 w-full min-w-0`, the whole data lane up to the preference's cap (D3). `lane.ts` decides it from the lane width `useChatGeometry` already reads before the first paint (`wideBreaksOut(lanePx, colPx)`) |
+| Exchange rhythm (an 8 px ladder) | 48 px between exchanges; question to answer 32; process line to prose 16; paragraph to paragraph 16; prose to the first block 24; block to block 16; last block to the action row 16; action row to follow-ups 24 |
+| Dock | `pb-5` (20 px), the composer in the column; phone `pb-[max(0.75rem,env(safe-area-inset-bottom))]`; the scroll lane's bottom mask grows from 28 to 40 px (`Transcript.tsx:102-110`), so content fades under the composer; in the hero `pt-6 pb-0` (5.2) |
+| Hero | The spacer `clamp(1rem, calc(40cqh - 16.75rem), 12rem)` above a 9.5rem head; below a 45rem conversation `calc(40cqh - 18.25rem)` above an 11rem head (5.2) |
 
 Reference widths (the conversation zone, rail docked, report closed; `laneWidthChoiceMatters` is
-true when the lane exceeds 48rem):
+true when the lane is at least the column plus 8rem):
 
-| Window, navigation | Conversation | Lane | Column (boxes) | Text edge to column edge | Prose | Data lane: Full, Wide, Comfortable | View group |
-|---|---|---|---|---|---|---|---|
-| 1280, nav 240 | 775 | 736 | 736 | 16 | 640 | 736, 736, 736 | hidden |
-| 1440, nav 240 | 935 | 888 | 768 | 16 | 640 | 888, 888, 768 | shown |
-| 1440, nav 64 | 1,111 | 1,055 | 768 | 16 | 640 | 1,055, 1,055, 768 | shown |
-| 1920, nav 64, rail as strip | 1,807 | 1,727 | 768 | 16 | 640 | 1,727, 1,152, 768 | shown |
-| 390 x 844 phone | 390 | 358 | 358 | 0 | 358 | 358 | hidden |
+| Window, navigation | Conversation | Lane | Column | Prose | Wide block: Full, Wide, Comfortable | View group |
+|---|---|---|---|---|---|---|
+| 1280, nav 240 | 775 | 736 | 736 | 640 | 736, 736, 736 | hidden |
+| 1440, nav 240 | 935 | 888 | 768 | 640 | 768, 768, 768 | hidden |
+| 1440, nav 64 | 1,111 | 1,055 | 768 | 640 | 1,055, 1,055, 768 | shown |
+| 1920, nav 64, rail as strip | 1,807 | 1,727 | 768 | 640 | 1,727, 1,152, 768 | shown |
+| 390 x 844 phone | 390 | 358 | 358 | 358 | 358 | hidden |
 
-In every row but the phone, a framed block no wider than the column has its title on the text edge
-(M6 asserts it within 1 px).
+In every row, every box and every line of text outside a box starts on the column's start edge,
+and the bubble, the composer and every block that does not break out end on its end edge (M6
+asserts it within 1 px).
 
 ### 6.2 Type
 
 | Use | Class | Size / line, weight |
 |---|---|---|
-| Hero greeting | `text-3xl` | 24/30, 650 |
-| Docked greeting | `text-2xl` | 20/26, 600 |
-| Catch-up and capability line | `text-md` (hero), `text-base` (docked) | 15/22, 14/20, 400, muted; clauses `text-foreground font-medium` with a 1 px underline at 60% of `--border-strong`, offset 3 px |
-| Toolbar title | `text-base font-semibold` | 14/20 |
+| Hero greeting | `text-4xl text-balance` | 30/36, 650 |
+| Docked greeting | `text-3xl` | 24/30, 650 |
+| Catch-up and capability line | `text-md leading-6 text-pretty` (hero), `text-base` (docked) | 15/24, 14/20, 400, muted; clauses `text-foreground font-medium`, underlined 1 px at 55% of `--border-strong`, offset 4 px |
+| Toolbar title | `text-base font-semibold` (phone `text-md font-semibold`) | 14/20 (15/20) |
+| Phone scope line | `text-xs` | 12/16, muted |
 | Rail New chat | `text-base font-medium` | 14/20 |
 | Rail rows | `text-sm` | 13/18; active 500 |
 | Rail group labels, times | `text-2xs` | 11/14, 500 for labels, tabular for times |
 | Question bubble | `text-md` | 15/22 |
-| Process line | `text-sm` | 13/18; "what" 500 foreground; figures muted, tabular |
-| Answer prose | `text-lg leading-relaxed` | 16/26 |
-| Prose headings | level 1 `text-xl`; level 2 `text-lg font-semibold`; level 3 `text-lg font-medium` | 18/24 600; 16/24 600; 16/24 500 (`ChatMarkdown.tsx:767-771` today 14 and 13 px) |
-| Inline code in prose | `font-mono text-base` on `bg-muted` | 14 px (today `text-xs`, `ChatMarkdown.tsx:671`, `:708`) |
+| Process line | `text-sm` | 13/18; the "what" 500 foreground; figures muted, tabular |
+| Lead paragraph (D31) | `text-xl leading-7 font-normal` | 18/28, 400; bold runs 600; inline code `text-md` (15 px) |
+| Answer prose | `text-lg leading-7 text-pretty` | 16/28; bold 600 |
+| Prose headings | level 1 `text-xl`; level 2 `text-lg font-semibold`; level 3 `text-lg font-medium` | 18/24 600, 32 px above and 8 below; 16/24 600, 24 above; 16/24 500, 24 above (`ChatMarkdown.tsx:767-771` today 14 and 13 px) |
+| Inline code in prose | `font-mono text-base` on `bg-muted`, `rounded-sm px-1.5` | 14 px (today `text-xs`, `ChatMarkdown.tsx:671`, `:708`) |
 | Block title | `text-base font-semibold` | 14/20 |
-| Brief (`report` block) title; its section headings | `text-xl`; `text-lg font-semibold` | 18/24 600; 16/24 600; section text at the prose size |
+| Brief (`report` block) title; its section headings; section text | `text-2xl`; `text-lg font-semibold`; `text-lg leading-7` | 20/26 600; 16/24 600; 16/28 |
 | Block caption, scope line | `text-xs` | 12/16, muted |
-| Table header / cells | `text-xs font-medium` / `text-sm` | 12/16 muted / 13/18; numbers tabular |
-| Action row | `text-xs` | 12/16, muted |
+| Table header / cells | `text-xs font-medium` / `text-sm` | 12/16 muted / 13/18; numbers right-aligned and tabular; addresses, hashes, entity values and case ids `font-mono text-xs` (12 px) |
+| Kind cell (D18) | `text-sm` with a 14 px glyph | 13/18; Alert 500 foreground; Event and Undeclared 400 muted |
+| KPI numerals (entity counts, strip tiles) | `text-3xl tabular-nums` | 24/30, 650 |
+| Records by kind entries (D33) | `text-sm` | 13/20; count 600 tabular; share muted tabular |
+| Chart legend (D36) | `text-xs font-medium`, the series total `font-normal` | 12/16; glyph and word in the severity's text colour, total muted tabular |
+| Kind view control (D32) | label `text-xs` muted; options `text-xs font-medium` | 12/16; counts tabular |
+| Action row | `text-xs` | 12/16, muted; "Sources" count 500 foreground |
 | Follow-ups label / rows | `text-xs font-medium` / `text-base` | 12/16 muted / 14/20; the "Widen the search:" prefix muted |
+| Start tile eyebrow / question / reason | `text-xs font-medium` / `text-base font-medium text-pretty` / `text-xs` | 12/16 muted / 14/20, two lines at most from two columns / 12/16 muted, one line |
 | Composer text | `text-lg` | 16/24 |
 | Every other chat text field | `CHAT_FIELD_TEXT` (`text-lg sm:text-sm [@media(pointer:coarse)]:text-lg`) | 16/24 on touch screens and phones, 13/18 otherwise (D4) |
-| Control chips, composer hint | `text-xs font-medium` / `text-xs` | 12/16 |
-| Start card question / reason | `text-base font-medium` / `text-xs` | 14/20, two lines at most from two columns / 12/16 muted, one line |
-| Data tokens (run log parameters, the Kind cell, the entity kind word) | `text-2xs` | 11/14, like the rail's group labels and times and the axis ticks |
+| Control chips, category pills, composer hint | `text-xs font-medium` / `text-xs font-medium` / `text-xs` | 12/16 |
+| Data tokens (run log parameters, the entity kind word) | `text-2xs` | 11/14; the name 400 muted, the value 500 foreground, mono for an address or a hash |
 | Trust line, offline line | `text-xs` | 12/16, muted |
 
-No arbitrary text size (the console grammar guard counts them, ui-standard:113-117). Prose keeps
+No arbitrary text size (the console grammar guard counts them, ui-standard:113-117); `text-4xl`,
+`leading-7`, `text-pretty` and `text-balance` are configured today. Prose keeps
 `proportional-nums`; numbers in tables, meters, times and run log figures are `tabular-nums`.
+Three text weights (400, 500, 600); 650 only for the greetings and the KPI numerals.
 
 ### 6.3 Colour, surfaces, borders, icons
 
-- Surfaces: conversation `bg-background`; rail and strip `bg-surface`; answer blocks, the clarify card
-  and report items `.surface-panel` (which remaps `--card`, `--muted`, `--hover`, `--accent`,
-  `--border-strong`, `--input` and the semantic text steps, `theme.css:1722-1747`); the question
-  bubble `bg-secondary`; the composer and start cards `bg-card`; menus, popovers and sheets as their
-  primitives.
-- Colour is for meaning only: `primary` for the assistant mark, Send, links, focus, the unread dot
-  and the "In report" chip; semantic colours only inside data (severity, verdict, status), urgency
-  dots, failure icons and notices. Data tokens, the Kind cell included, are neutral (D18).
-- Borders: `border-border` hairlines for the rail divider, start cards, table rows and control chips;
-  `border-input` at full strength (3.27:1 light, 4.22:1 dark) for the composer and the rail's search
-  field, where the edge identifies the control. Data tokens and follow-up rows have no border.
-- Shadows: `shadow-elev1` on the composer only (D10); the Jump to latest pill `shadow-menu`
-  (detached); overlays as their primitives. No other resting shadow.
-- Radii: start cards and control chips `rounded-md` (8 px); data tokens `rounded-sm` (6 px); the
-  composer, blocks and report items `rounded-xl` (14 px); the bubble `rounded-xl` with its
-  bottom-right corner `rounded-br-sm`; the mark tile `rounded-md` (24 px tile) and `rounded-xl`
-  (44 px hero tile).
+- Surfaces: conversation `bg-background`; rail and strip `bg-surface`; answer blocks, the clarify
+  card, the start tiles and report items `.surface-panel` (which remaps `--card`, `--muted`,
+  `--hover`, `--accent`, `--border-strong`, `--input` and the semantic text steps,
+  `theme.css:1722-1747`); the question bubble `bg-secondary`; the composer and the New chat button
+  `bg-card`. Blocks and tiles have no border and no shadow: the tint separates them, in light (the
+  panel darker than the canvas) and in dark (lighter).
+- Colour is for meaning only: `primary` for the assistant mark, Send, links (case ids included),
+  focus, the unread dot, "In report", the running node and the top of a running timeline; semantic
+  colours only inside data (severity words and glyphs, the risk bar's fill by its band, urgency
+  dots, failure icons, notices). A record's kind carries no hue (D18).
+- Borders: `border-border` hairlines for the rail divider, table rows, strip dividers, the follow-up
+  dividers, the running timeline, the category pills' inset ring and the kind view control's rail
+  (`SegmentedControl`'s own `border-border/80`); `border-input` at full strength (3.27:1 light,
+  4.22:1 dark) for the composer and the rail's search field, where the edge identifies the control.
+- Resting shadows: `shadow-elev1` on the composer (D10) and on the New chat button (D12); the Jump to
+  latest pill `shadow-menu` (detached); overlays as their primitives. No other resting shadow (the
+  kind view control is `SegmentedControl` as it is, with no resting elevation, 6.9).
+- Radii: `rounded-xl` (14 px) for the composer, blocks, start tiles, the bubble and the 40 px hero
+  mark; `rounded-lg` (10 px) for the 32 px docked mark; `rounded-md` (8 px) for the 24 px answer
+  mark, control chips, buttons, follow-up rows and the kind view control; `rounded-sm` (6 px) for
+  data tokens and inline code; `rounded-full` for pills, Send and the timeline's step nodes.
 - Icons: lucide only, `strokeWidth` default; 16 px in controls (`size-4`), 14 px in the process line,
-  the action row and the follow-up rows (`size-3.5`), 12 px in data tokens (`size-3`), 20 px in the
-  hero mark (`size-5`). Decorative icons are `aria-hidden`. New uses: `Sparkles` (mark), `Hourglass`
-  (waiting), `SquarePen` (New chat), `Binoculars` (`daily_review`), `Siren` and `Activity` (Kind
-  cells), `ArrowUp` (Send), `CornerDownRight`, `ZoomOut` and `ArrowRight` (the one list), `Layers`
-  (Sources), `WifiOff` (offline line).
-- Contrast gate (`webui/scripts/gate-contrast.mjs`, both themes): CHATUI adds whichever of these pairs
-  the gate does not already measure: data-token text (`--foreground` and `--muted-foreground`) on
-  `--muted` over `--background` (on `--panel-muted` it is measured today, 4.94:1 for muted text,
-  `theme.css:92-95`); the process line's muted figures on `--background`; the neutral notice's text
-  on `--muted` at 60% over `--background`; the offline line's muted text on `--background`. A
-  disabled Send is exempt (WCAG 1.4.11) and is not added.
+  the action row, the follow-up rows, the Kind cell and the start tile eyebrow (`size-3.5`), 12 px
+  in data tokens, the chart legend and `CaseStatus` (`size-3`), 11 px in the rail's Pinned label and
+  the phone scope line, 16 px in the docked mark and 20 px in the hero mark (`size-5`).
+  Decorative icons are `aria-hidden`. New uses: `Sparkles` (the mark), `Hourglass` (waiting),
+  `SquarePen` (New chat), `Binoculars` (`daily_review`), `BellRing`, `Activity` and `CircleDashed`
+  (record kinds), `ArrowUp` (Send), `CornerDownRight`, `ZoomOut` and `ArrowRight` (the one list),
+  `Layers` (Sources), `WifiOff` (offline line), `Lock` (the phone scope line); `CaseStatus` and
+  `SeverityWord` bring their own glyphs (`SEMANTIC_ICON`, `palette.ts:183-205`).
+- The Records by kind bar (D33) uses three neutral tones in both themes: Alert `bg-foreground`,
+  Event `bg-muted-foreground/55`, Undeclared `bg-muted-foreground/25`, 2 px apart. It is
+  `aria-hidden`; the entries under it print every figure, so it carries no meaning of its own.
+  The risk bar (D38) is the same: the score is printed beside it.
+- Contrast gate (`webui/scripts/gate-contrast.mjs`, both themes): CHATUI adds whichever of these
+  pairs the gate does not already measure: data-token text (`--foreground` and
+  `--muted-foreground`) on `--muted` over `--background` (on `--panel-muted` it is measured today,
+  4.94:1 for muted text, `theme.css:92-95`); the process line's muted figures on `--background`;
+  muted text on `--accent` (the active rail row's time, the lowest of the final design's pairs,
+  4.70:1 light by direction C's computation); muted and foreground text on `--panel` (the Kind
+  cell's Event and Undeclared, the Records by kind entries); `--primary` on `--panel` (case links,
+  5.24:1 light and 6.28:1 dark by direction D's computation); `--secondary-foreground` on `--muted`
+  (the filled control chip); the neutral notice's text on `--muted` at 60% over `--background`; the
+  offline line's muted text on `--background`. A disabled Send is exempt (WCAG 1.4.11) and is not
+  added.
 
 ### 6.4 The start screen
 
 **Hero** (mockup 01, 02):
 
 ```
-                 [mark 44]
-            Good morning, Priya                                   text-3xl
-  Since 09:12: 40 new cases (6 critical) and 1 new campaign.       text-md, clauses as buttons; two lines reserved
-  +-- composer (48rem) ----------------------------------------------+
-  | Ask about cases, logs, metrics or this console                   |
-  | [lock Read-only] [db All sources . Auto v]  / commands . @ scope  ... (Send) |
-  +-------------------------------------------------------------------+
-          Answers can be wrong. Check the evidence.                 trust line, 8 px under
-  +-- card (84 px) ------------------+ +-- card (84 px) ------------------+
-  | [icon] Which of the 40 cases ... | | [icon] Why does CASE-000043 ...  |
-  |        * 6 critical              | |        * Waiting for review ...  |
-  +----------------------------------+ +----------------------------------+
-  +-- card --+ +-- card --+            (2 x 2, gap 8 px)
-    Investigate  Hunt  Posture  Report  Learn the app  All prompts   (centred)
+                        [mark 40]
+                   Good morning, Priya                                  text-4xl
+     Since 09:12: 40 new cases (6 critical) and 1 new campaign.          text-md, two lines reserved
+  +-- composer (48rem, 88 px, shadow-elev1) ---------------------------------+
+  | Ask about cases, logs, metrics or this console                           |
+  | [lock Read-only] [db All sources . Auto v]                    ...  (Send) |
+  +--------------------------------------------------------------------------+
+               Answers can be wrong. Check the evidence.                 trust line, 8 px under
+  +-- tile (104 px) -------------------------+ +-- tile ----------------------------+
+  | [inbox] New cases                        | | [siren] Needs a person             |
+  | Which of the 40 cases opened since       | | Why does case CASE-000043 need a   |
+  | yesterday 23:24 need attention first?    | | person, and what would settle it?  |
+  | * 6 critical                             | | * Waiting for review for 7 min ... |
+  +------------------------------------------+ +------------------------------------+
+  +-- tile --+ +-- tile --+                                (2 x 2, gap 12 px)
+    (Investigate) (Hunt) (Posture) (Report) (Learn the app) (All prompts)   outlined pills, centred
 ```
 
-- Mark: 44 px `rounded-xl bg-primary/10 text-primary`, `Sparkles` 20 px; greeting `mt-4`; line
-  `mt-1.5` in its reserved slot; composer 24 px under the head; trust line `mt-2`; cards `mt-4`;
-  pills `mt-3`.
-- Card: a `button`, `rounded-md border border-border bg-card px-4 py-3`, from two columns a fixed
-  `h-[5.25rem]` (84 px): family icon 16 px muted at the top left, the question `text-base
-  font-medium` clamped to two lines (`line-clamp-2`), the reason `text-xs` muted on one line
-  (`truncate`) after a 6 px urgency dot (`bg-critical` or `bg-warning`, `aria-hidden`). The button's
-  text content is the whole question (the clamp is visual only), so its accessible name is complete,
-  and its tooltip shows the whole question and reason. One column (a phone) keeps each card's own
-  height with no clamp, as today. Hover `bg-hover`, pressed `bg-accent`, the shared `focusRing`;
-  under `prefers-contrast: more` `border-border-strong`; forced colours `CanvasText`. Hide for a day:
-  unchanged (24 px X, opacity on hover and focus, always on touch screens).
-- Suggestions as rows were rendered for comparison (`mockup/16`, the same four questions as a list
-  under the composer) and declined: the rows read as a table of results under the composer, they
-  take 48 px more height than the 2 x 2 grid, and long questions run the full width of the column;
-  the fixed-height cards are no longer ragged, which was the fault the critique found.
-- Pills: unchanged component, `rounded-full` 28 px ghost pills (`h-7 px-2.5 text-xs font-medium
-  text-muted-foreground hover:bg-hover hover:text-foreground`), centred as one wrapping row.
-- The head, the composer and the grid share the column (48rem).
+- Mark: 40 px `rounded-xl bg-primary/10 dark:bg-accent text-primary` (D13), `Sparkles` 20 px;
+  greeting `mt-5` (20 px);
+  line `mt-2` in its reserved slot; composer 24 px under the head; trust line `mt-2`; tiles `mt-5`
+  (20 px); pills `mt-3`.
+- Tile: a `button`, `.surface-panel rounded-xl px-4 py-3`, from two columns a fixed `h-[6.5rem]`
+  (104 px), a column of three lines with 4 px between: the eyebrow (the family icon 14 px and
+  `ChatStarter.label`, `text-xs font-medium text-muted-foreground`, D37), the question
+  (`text-base font-medium`, `line-clamp-2`), and at the foot (`mt-auto`) the reason (`text-xs`
+  muted, `truncate`) after a 6 px urgency dot (`bg-critical` or `bg-warning`, `aria-hidden`) when
+  the card has one. The button's text content is the whole question (the clamp is visual only), so
+  its accessible name is complete; the eyebrow is `aria-hidden` (the question names the card) and
+  the tooltip shows the whole question and reason. One column (a phone) keeps each tile's own
+  height with no clamp, as today. Hover `bg-hover` (the panel's own), pressed `bg-accent`, the
+  shared `focusRing`; under `prefers-contrast: more` `border border-border-strong`; forced colours
+  `CanvasText`. Hide for a day: unchanged (24 px X at the top right, opacity on hover and focus,
+  always on touch screens).
+- Pills: the category pill of D29 (`h-7 rounded-full px-3 text-xs font-medium text-muted-foreground
+  ring-1 ring-inset ring-border`, icon 14 px muted, `hover:bg-hover hover:text-foreground`), centred
+  as one wrapping row.
+- The head, the composer and the tile grid share the column (48rem).
+- The hint "/ commands · @ scope" follows today's rule (E8: while the composer is focused and
+  empty), so a cold load (mockup 01, 02) shows none and the hero after New chat shows it with the
+  focus frame.
+- Suggestions as rows (the first draft's `mockup/16`, kept as `directions/A/16-start-rows-desktop-light.webp`)
+  are not built: rows read as a table of results under the composer and run long questions the full
+  width of the column, while the fixed-height tiles already remove the raggedness the critique found
+  (section 12, point 15).
 
-**Docked** (phones, short screens, arrivals; mockup 05, 06): today's bottom-anchored stack with the
-mark 36 px (visually hidden below a 600 px lane height), the greeting `text-2xl`, the line
-`text-base`, today's columns by width (one column of three cards below 560 px, two by two from
-560 px), the pill row scrolling sideways under its existing right-edge fade below 560 px, the
-composer docked, the trust line 8 px under it.
+**Docked** (phones, short screens, arrivals; mockup 05, 06): today's bottom-anchored stack, start
+aligned: the mark 32 px (`rounded-lg`, visually hidden below a 600 px lane height), the greeting
+`text-3xl` (16 px under the mark), the line `text-base` (6 px under), today's columns by width (one
+column of three tiles below 560 px, two by two from 560 px) 20 px under, the pill row 16 px under
+and scrolling sideways under its existing right-edge fade below 560 px, then the docked composer and
+the trust line 8 px under it.
 
 ### 6.5 The question and the transcript chrome
 
 - Bubble: its right edge on the column's edge (`justify-self-end` inside the column), at most 80% of
-  the column, `rounded-xl rounded-br-sm bg-secondary px-4 py-2.5 text-md`; hover actions unchanged,
-  left of the bubble.
+  the column (88% on a phone), `rounded-xl bg-secondary px-4 py-2.5 text-md`; no tail corner (the
+  answer has no avatar to point at); hover actions unchanged, left of the bubble.
 - Jump to latest: a 32 px pill, `rounded-full bg-card border border-border shadow-menu px-3 text-xs
   font-medium`, `ArrowDown` 14 px, centred on the column, 12 px above the dock; the mask band and the
   guard band as today.
 - Show earlier messages / Start of the conversation: unchanged copy, `text-xs` muted, centred on the
   column.
-- The scroll lane's bottom fades over 28 px into `--background` above the dock whenever content is
-  hidden below (the existing mask, `Transcript.tsx:102-110`).
 
 ### 6.6 The answer anatomy
 
 ```
-[mark] Investigated an entity, searched logs   2 lookups . 1.4 s  (chevron)   process line (24 px), text edge
-  | run log (collapsed; expanded while running)
-[notice: a box on the column edge, its text on the text edge]
+[mark] Investigated an entity, counted log events and more . 3 lookups . 1.9 s (v)   process line, column edge
+  | run log (collapsed; a timeline under the mark while running, 6.7)
+[notice: a box on the column, its text padded 16 px]
 [quiet lines: summarised note]
-Prose, 16/26, at most 40rem from the text edge ...
-[compact block: the column's width]   or   [wide block: the data lane]
-[Sources 3 . $0.004 . simulated]          [In report] [Copy] [up] [down] [...]   action row (28 px)
+12 records hold 198.51.100.77 in the last 7 days: 3 alerts ...             lead, 18/28 (D31)
+It appears mostly as a destination ...                                     prose, 16/28, at most 40rem
+[block on its panel, the column's width]   or   [a wide block, the data lane, D3]
+[Sources 6 . $0.01 . simulated]               [In report] [Copy] [up] [down] [...]   action row (28 px)
 [feedback panel / sources list / saved report line / memory line, when open or present]
 Follow-ups
-  (corner) Which of today's 40 cases are still open, and who has them?      (arrow on hover)
-  (corner) Compare this with the previous 7 days
+  (corner) Show only the 3 alerts and the rules behind them                    (arrow on hover)
+  ---------------------------------------------------------------------------
+  (corner) What did 10.20.1.23 do in the hour before the beacon?
   (zoom out) Widen the search: Without the source IP filter
 ```
 
@@ -1199,60 +1521,138 @@ contents row, command note, prose, clarify card, blocks, end marker, action row 
 one list (follow-ups, then the widening rows), then the dialog portals (the inspector is the page's
 host, 5.7). The hidden h3 "Assistant" stays first.
 
-- The mark tile: 24 px, `rounded-md bg-primary/10 text-primary`, `Sparkles` 14 px; its running,
-  waiting, recovering and stopping forms are in 5.3; stopped: `Square` muted on `bg-muted`; failed:
-  `TriangleAlert` in `text-critical-text` on `bg-critical/10`.
-- Process line: `flex min-h-6 items-center gap-2.5 px-[var(--chat-inset,0px)] text-sm
-  text-muted-foreground`; the "what" in `text-foreground font-medium truncate`; the figures
-  `tabular-nums whitespace-nowrap`; the chevron `ChevronDown` 14 px rotating 180 degrees when open
-  (`motion-safe` transition); the running totals `ms-auto`.
+- The mark: 24 px `rounded-md bg-primary/10 dark:bg-accent text-primary`, `Sparkles` 14 px, on the column's start
+  edge as the process line's first item. Its running, waiting, recovering and stopping forms are in
+  5.3; stopped: `Square` muted on `bg-muted`; failed: `TriangleAlert` in `text-critical-text` on
+  `bg-critical/10`. It is decorative (`aria-hidden`).
+- Process line: `flex min-h-6 items-center gap-2 text-sm text-muted-foreground`; the "what" in
+  `text-foreground font-medium truncate`; each figure group after a drawn separator (a 3 px dot,
+  `size-[3px] rounded-full bg-muted-foreground/70`, `aria-hidden`; the accessible name reads the
+  groups with commas); the figures `tabular-nums whitespace-nowrap`; the chevron `ChevronDown`
+  14 px rotating 180 degrees when open (`motion-safe` transition); the running totals `ms-auto`.
+  The text after the mark starts 32 px in (24 + 8), the edge the run log's step labels share.
+- Lead (D31): the first paragraph at `text-xl leading-7 font-normal` when it qualifies; 16 px to the
+  next paragraph.
 - The one list (D9): a `role="group"` named "Suggested follow-ups" with the visible label
-  "Follow-ups" (`text-xs font-medium` muted, on the text edge); rows `min-h-9 rounded-md px-4 py-2
-  text-base` spanning the column (glyph on the text edge), `hover:bg-hover`, the shared `focusRing`
-  with 4 px of room so it is never clipped; no hairlines; a widening row is the same button with the
-  `ZoomOut` glyph and its muted "Widen the search:" prefix. On a phone the rows pad 8 px.
+  "Follow-ups" (`text-xs font-medium` muted, 4 px above the first row); rows are buttons
+  `relative -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-3 text-base` (44 px), the glyph
+  14 px muted on the first line, the arrow at the end shown on hover and focus; a 1 px
+  `bg-border` divider between rows, inset to the column (`before:` at `left-2 right-2`), hidden on
+  either side of a hovered row; `hover:bg-hover`; the shared `focusRing`; a widening row is the same
+  button with the `ZoomOut` glyph and its muted "Widen the search:" prefix.
 
 ### 6.7 The run log
 
-A timeline under the process line: a 1 px `border-border` line at the mark's centre (the text edge
-plus 12 px), each step a row indented 32 px with its 22 px status circle on the line
-(`bg-background`, the icon 14 px): done a muted `Check` with sr-only "Done"; running the small
-`LoadingGlyph`; Failed, Timed out, Denied, Skipped, Stopped their icon in the status colour and the
-word written. Row content as today (`RunLog.tsx:346-420`): the label `text-sm font-medium`, the
-duration `text-xs` muted tabular, Inspect at the row's end (`text-xs`, `ScanSearch` 13 px, ghost),
-the parameters below as data tokens (D29; today a bordered chip on `bg-surface`,
-`RunLog.tsx:204-215`), the summary `text-xs` muted, the progress line, the query disclosure
-(`text-2xs`, untrusted code block on `bg-surface-sunken`). Model waits ("Thinking", "Writing the
-answer") are rows in muted text. Notes (continued, summarised, wrapped up, stopped repeating) keep
-their quiet rows. Vertical rhythm 14 px between rows.
+While a turn runs, the run log is a timeline that hangs from the mark: `relative mt-4 grid gap-4
+pl-8`, a 1 px line at the mark's centre (`before:absolute before:left-[11.5px] before:-top-3
+before:bottom-1.5 before:w-px before:bg-border`, starting 4 px under the mark), tinted at its top
+while the turn runs (`bg-gradient-to-b from-primary/50 to-border to-75%`, the "live" tint; none
+under forced colours, where it draws in `GrayText`). Each step is a row whose 18 px status node sits
+on the line (`absolute -left-[29px] top-px size-[18px] rounded-full bg-background ring-1
+ring-border`, with a 4 px `--background` halo so the line breaks around it): done a muted `Check`
+11 px with sr-only "Done"; running the small `LoadingGlyph` in primary on a `ring-primary/45` node;
+Failed, Timed out, Denied, Skipped and Stopped their icon in the status colour and the word
+written. Row content as today (`RunLog.tsx:346-420`): the label `text-sm font-medium`, the duration
+`text-xs` muted tabular, Inspect at the row's end (`text-xs`, `ScanSearch` 13 px, ghost), the
+parameters 8 px below as data tokens (D29; today a bordered chip on `bg-surface`,
+`RunLog.tsx:204-215`), the summary 8 px below in `text-xs` muted, the query disclosure (`text-2xs`,
+untrusted code block on `bg-surface-sunken`). Progress (D39): only when the step carries
+`step.progress` (today only the exact case and usage aggregates, `stats.py:345`,
+`metrics.py:1771`): its words unchanged ("Counted 42,000 of 118,402 cases…") and a 2 px primary bar
+at most 240 px wide under them; a log search draws no progress. Model waits ("Thinking", "Writing
+the answer") are rows in muted text with a 6 px muted dot as their node. Notes (continued,
+summarised, wrapped up, stopped repeating) keep their quiet rows. Steps are 16 px apart. When the
+answer starts, the timeline collapses into the process line (the `grid-rows` transition) and the
+settled process line shows no line at all; expanding it shows the same timeline.
 
 ### 6.8 The action row
 
-Unchanged content and rules (`MetaRow.tsx`) without the lead: left, `Layers` 14 px "Sources n" (a
-disclosure), a 3 px dot, the cost (the usage card trigger, "$0.004 · simulated" in Demo); right, the
-"In report" chip (`text-primary font-medium`, `Check` 14 px), Copy, the rating pair, ⋯. Buttons 28 px
-ghost, icons 15 px muted, `hover:bg-hover`. The row sits on the text edge and its first ghost button
-hangs by its own 8 px padding (`-ms-2`), so the `Layers` icon starts on the text edge. Latest turn:
-always visible; older: revealed on hover or focus-within by opacity. Below a 30rem row: the existing
-narrow rule (Sources, the cost and Copy move into ⋯; mockup 07, 08).
+Content and rules from today (`MetaRow.tsx`) without the lead. Desktop and every row of at least
+30rem: on the start edge the provenance group: `Layers` 14 px "Sources n" (a disclosure, the count
+500 foreground), a 3 px dot, the cost (the usage card trigger), and in the Demo a 3 px dot and
+"simulated"; on the end edge the "In report" chip (`text-primary font-medium`, `Check` 14 px), Copy,
+the rating pair, ⋯. Buttons 28 px ghost, icons 15 px muted, `hover:bg-hover`. The row sits on the
+column edge and its first ghost button hangs by its own 8 px padding (`-ms-2`), so the `Layers`
+icon starts on the column edge. Latest turn: always visible; older: revealed on hover or
+focus-within by opacity.
+
+Below a 30rem row (a phone, a narrow split; mockup 08, D40): Copy, the rating pair and ⋯ on the
+start edge, the provenance group (Sources, the cost, "simulated") on the end edge; the "In report"
+chip shows its `Check` glyph alone (28 px, primary, named "In report") before the provenance group.
+Nothing moves into ⋯.
+
+`ActionRow` keeps today's test and capture hooks byte for byte: the row's `data-testid="meta-row"`,
+the cost's `usage-trigger`, and the ⋯ triggers' `answer-more-actions` (wide row) and
+`answer-more-actions-narrow` (narrow row). The Case Manager embed's tests read the first three
+(`CaseChatPanel.test.tsx:211`, `:216`), so they stay unchanged (D20, A30).
 
 ### 6.9 Blocks
 
-- Frame: `.surface-panel` (`rounded-xl`, tinted), `px-4 pt-3.5 pb-4`; header row: the title, the hover
-  Add to report (28 px) and ⋯ (28 px) at the end; the caption under the title. Bare blocks
-  (`markdown`, `callout`) and the shared scope line have no frame (unchanged); the scope line sits on
-  the text edge. No kind tag (D18).
-- Inside: tables use hairline rows and no outer border, the first column on the panel's text edge;
-  charts use dashed `--border` grid lines and 11 px axis text; a `kpi_group` draws the Overview's
-  strip tiles (`KpiTile chrome="strip"`) divided by hairlines and hanging by the tiles' padding
-  (`KPI_HANG`, unchanged) so their labels sit on the panel's text edge; an entity shows its value in
-  a `font-mono` chip on `bg-background/70` with its kind word as a data token, its facts as a
-  two-column list and its counts as strip tiles; a query shows its code on `bg-surface-sunken`.
-- A `report` block (a Brief) is a document: its title `text-xl` (18/24), its caption, the Contents
-  disclosure, then sections with `text-lg font-semibold` headings (16/24), section text at the prose
-  size and nested blocks with no inner frames (mockup 14, 15).
-- The Kind cell (D18): the data token (D29) with its 12 px glyph, `Siren` for Alert, `Activity` for
-  Event, none for Undeclared.
+- Frame: `.surface-panel rounded-xl px-5 pt-4 pb-5`, and `px-4 pb-4` below a 30rem conversation (a
+  phone, from the conversation section's container query; the table bleed below follows it as
+  `-mx-4 px-4`); header row: the title and, at its end, the one
+  control at rest, ⋯ (28 px, its first line the provenance sentence and Expand among its items, as
+  today, `BlockCard.tsx:1-11`), with the Add to report icon (28 px) beside it on hover or focus
+  within the block and always while the block is in the report; both hang 8 px into the padding
+  (`-me-2 -mt-1`); the caption 2 px under the title. Bare blocks (`markdown`, `callout`) and the
+  shared scope line have no frame (unchanged); the scope line sits on the column edge. No kind tag
+  on a title row (D18).
+- Tables: hairline rows (`border-b border-border`), no outer border, the first and last columns on
+  the panel's text edges (the table bleeds `-mx-5 px-5` inside the frame so a sideways scroll can
+  reach the edge), cells `px-2 py-2.5`, headers `px-2 py-2`. A table wider than its panel scrolls
+  inside it under a 48 px right-edge fade. Before it scrolls, the last text column takes the slack
+  (`w-full min-w-[8.5rem] whitespace-normal`, at most two lines, `line-clamp-2` with its whole text
+  in the cell's `title`) (D38).
+- Table cells (D38): a `status` column draws `CaseStatus` (the glyph and the words, no chip,
+  `badges.tsx:267`, as `TableView.tsx` does today); a `case` column the case id as a primary link in
+  `font-mono text-xs` (`CaseLink`, today); a `risk` column the score (`tabular-nums`) and a 32 x 4 px
+  bar (`rounded-full bg-muted`, filled to the score in the band colour of `scoreBand`,
+  `palette.ts:224-229`, `aria-hidden`), right-aligned, replacing the `RiskBadge` chip in chat
+  tables; `entity` and `code` columns `font-mono text-xs` without the inline-code background (the
+  chip stays in prose); a `severity` column `SeverityWord` (unchanged).
+- The Kind cell (D18): a column keyed `record_kind` whose cell is one of LOGS's three words renders
+  `inline-flex items-center gap-1.5 whitespace-nowrap`: Alert `BellRing` 14 px and the word in
+  `text-foreground font-medium`; Event `Activity` 14 px and the word in `text-muted-foreground`;
+  Undeclared `CircleDashed` 14 px and the word in `text-muted-foreground`. Any other text renders as
+  text.
+- The kind view control (D32), 12 px under the caption: the label "Rows shown" (`text-xs` muted,
+  the element the group's name begins with), 10 px, then `SegmentedControl` at `size="sm"` drawn
+  exactly as the component draws it today (`SegmentedControl.tsx:79-99`: an `h-8 rounded-md` rail
+  with a `border-border/80` hairline and no fill, options `h-6 px-2.5 text-xs font-medium` in
+  `text-muted-foreground`, the checked one `bg-accent/70 text-foreground`, a `Highlight` outline
+  under forced colours; on the panel `--accent` is remapped, `theme.css:1722-1747`), options "All
+  kinds n", then "Alerts n", "Events n", "Undeclared n" for the kinds present. CHATUI passes options
+  and a `className` only and does not edit the component. On a phone the label sits above and the
+  control takes the full width with equal options (`fitted`). The mockup draws a filled track with a
+  raised white segment; the component's look wins (D26).
+- Records by kind (D33, mockup 11, 12, 13, 19, 20): the title and caption as sent, the bar 14 px
+  under the caption (`flex h-2 gap-0.5`, each segment `flex-grow` by its count, the outer ends
+  `rounded` 4 px), the entries 12 px under the bar: each the Kind cell's glyph and word, the count
+  (`font-semibold tabular-nums`) and the share (muted, `tabular-nums`, whole per cent by largest
+  remainder so the shares add to 100). Desktop: the entries in one row, 28 px apart; a phone: one
+  entry a row, the count and share right-aligned (`grid-cols-[1fr_auto_2.75rem]`).
+- The phone event list (D34, mockup 13): below a 30rem block, an event table renders as items 12 px
+  top and bottom, divided by hairlines: line 1 the Kind cell, the time (`tabular-nums`) 10 px after
+  it, and "Matched as" at the end (all `text-xs` muted except the Kind's own colours); line 2 the
+  rule, else the message (`text-base font-medium`, 6 px under); line 3 `{source IP} to {dest IP} ·
+  port {port}` with the addresses in `font-mono`, then `· {source name}` in a fan-out table
+  (`text-xs` muted, 2 px under). An item with an event reference is a button that opens the event
+  sheet, as the table row's View event does.
+- Entity: the value in a `font-mono` chip on `bg-background` (`h-7 rounded-md px-2.5 text-base`) with
+  its kind word as a data token beside it; the first and last seen line as the caption under it; then
+  a profile row: the facts as a two-column list (`grid-cols-[6rem_1fr]`, 8 px by 16 px) on the
+  left, the counts on the right as strip tiles divided by hairlines (`min-w-32`, `text-3xl`
+  numerals); stacked on a phone (the counts under a top rule).
+- A `kpi_group` draws the Overview's strip tiles (`KpiTile chrome="strip"`) divided by hairlines,
+  their top rule inset to the panel's text edges, their labels on the text edge (`KPI_HANG`).
+- Charts: dashed `--border` grid lines, 11 px axis text, a 4 px top radius on a bar's last segment;
+  the legend (D36) is each series' SeverityWord (its glyph 12 px and word in its text colour) then
+  the series total summed from the block's own data, muted and tabular, items 20 px apart; for a
+  series that is not a severity, today's swatch and label, with the total.
+- A `report` block (a Brief) is a document: `px-6 pt-5 pb-6` (`px-4 pb-4` below a 30rem conversation, as every frame); its title `text-2xl` (20/26), its
+  caption, the Contents disclosure, then sections with `text-lg font-semibold` headings (16/24,
+  28 px above), section text at 16/28 and at most 40rem, and nested blocks with no inner frames
+  (mockup 14, 15, 21).
 - Expand opens the block in a `SideSheet` `task` at `wide` (unchanged behaviour).
 
 ### 6.10 The composer
@@ -1260,36 +1660,48 @@ narrow rule (Sources, the cost and Copy move into ⋯; mockup 07, 08).
 ```
 +----------------------------------------------------------------+  rounded-xl, border-input, bg-card, shadow-elev1
 | Ask about cases, logs, metrics or this console                 |  textarea text-lg, pt-3 px-4 pb-1, min-h 40
-| [lock Read-only] [db All sources . Auto v]  / commands . @ scope  ...  (Send) |  control row pt-1 pb-2 px-2, h 44
+| [lock Read-only] [db All sources . Auto v]     / commands . @ scope   ...  (Send) |  control row pt-1 pb-2 px-2, h 44
 +----------------------------------------------------------------+
 ```
 
+- One height in every layout: at most 88 px at rest (86 px drawn), the hero included, so the glide
+  moves the composer and never resizes it (D7, D10).
 - Focus: `COMPOSER_FOCUS_FRAME` unchanged (`has-[textarea:focus-visible]:border-ring
   has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring`, `Composer.tsx:169-170`),
   a single 2 px ring-coloured edge with no alpha; `Composer.test.tsx:112-135` unchanged (D10).
-- Chips: the control chip (D29), `h-7 rounded-md border border-border px-2 text-xs font-medium
-  text-secondary-foreground`, icon 13 px muted (`composer/chip.ts`).
+- Chips: the control chip of D29, filled: `h-7 rounded-md bg-muted px-2.5 text-xs font-medium
+  text-secondary-foreground`, icon 13 px muted (`composer/chip.ts`); on a narrow composer the chips
+  merge as today (the lock alone, "Scope").
 - Send: `size-8 rounded-full bg-primary text-primary-foreground`, `ArrowUp` 16 px; disabled (empty
-  draft or a block reason) `bg-muted text-muted-foreground` (the neutral disabled primary); Stop
-  `bg-foreground text-background` with a 10 px square.
+  draft or a block reason) `bg-muted text-muted-foreground`; Stop `bg-foreground text-background`
+  with a 10 px square.
 - The offline line (D23) sits above the composer inside the dock: `flex items-center gap-1.5
-  text-xs text-muted-foreground`, `WifiOff` 14 px, on the text edge.
-- At rest at most 88 px tall (Workspace), offline or not, measured (9.4).
+  text-xs text-muted-foreground`, `WifiOff` 14 px, on the column edge.
+- The transcript fades over 40 px into `--background` above the dock whenever content is hidden
+  below (6.1), so the composer reads as floating without a second shadow.
 
 ### 6.11 The history rail, the toolbar and the report panel
 
-- Rail header `px-3 pt-3 pb-2 space-y-2`: New chat `h-9` (36 px) `rounded-md border border-border
-  bg-card px-2.5 text-base font-medium`, `SquarePen` 16 px, the shortcut text at the end in the
-  platform's words (`text-2xs text-muted-foreground`, `aria-hidden`; the name stays "New chat" and
-  `aria-keyshortcuts` stays); the collapse button `size-9` ghost. Search: `h-8 rounded-md border
-  border-input bg-background pl-8` with `CHAT_FIELD_TEXT` (the edge at full strength, as today).
-- Rows `min-h-8 rounded-sm px-2 text-sm`, the active row `bg-accent font-medium`, hover `bg-hover`;
-  times `text-2xs tabular-nums text-muted-foreground`; groups `px-2 pt-3 pb-1.5 text-2xs font-medium
-  text-muted-foreground`.
-- Toolbar: `h-12 pl-5 pr-3`, the title `text-base font-semibold truncate` on the conversation's start
-  edge; Report `h-8 px-2.5 text-sm font-medium text-muted-foreground` ghost with `FileText` 16 px and
-  the count pill (`h-5 min-w-5 rounded-full bg-muted px-1.5 text-2xs tabular-nums`); ⋯ `size-8`. The
-  bottom hairline only while the transcript is scrolled (`useScrollEdge`).
+- Rail header `px-3 pt-3 pb-1 space-y-2`: New chat `h-9` (36 px) `rounded-md bg-card px-2.5
+  text-base font-medium shadow-elev1 ring-1 ring-border`, `SquarePen` 16 px, the shortcut text at
+  the end in the platform's words (`text-2xs text-muted-foreground`, `aria-hidden`; the name stays
+  "New chat" and `aria-keyshortcuts` stays); the collapse button `size-8` ghost. Search: `h-8
+  rounded-md border border-input bg-background pl-8` with `CHAT_FIELD_TEXT` (the edge at full
+  strength, as today).
+- Rows `h-8 rounded-md px-2.5 text-sm`, the active row `bg-accent font-medium`, hover `bg-hover`;
+  times `text-2xs tabular-nums text-muted-foreground`; a running conversation shows the 12 px
+  `LoadingGlyph` in place of its time, an unread one the 6 px primary dot before it; groups `px-2.5
+  pt-4 pb-1.5 text-2xs font-medium text-muted-foreground`, Pinned led by `Pin` 11 px.
+- Toolbar: `h-12 pl-5 pr-3`, the title `text-base font-semibold truncate` on the conversation's
+  start edge; Report `h-8 px-2.5 text-sm font-medium text-muted-foreground` ghost with `FileText`
+  16 px and the count pill (`h-5 min-w-5 rounded-full bg-muted px-1.5 text-2xs tabular-nums`); ⋯
+  `size-8`. The bottom hairline only while the transcript is scrolled (`useScrollEdge`).
+- Phone toolbar (D35, mockup 05 to 08, 13, 16): `h-[52px] px-1.5`: History, then two lines (the
+  title `text-md font-semibold truncate`, then the scope line `text-xs text-muted-foreground`:
+  `Lock` 11 px, "Read-only", a 3 px dot, the source scope, a 3 px dot, the time range,
+  `ChevronDown` 12 px), then Report, New chat, ⋯. The scope line is one button that opens the
+  composer's scope editor; its words are the composer's scope chips' words ("All sources" or the
+  source's name, "Auto" or the time range, and any `@` scopes as "+ n").
 - Report panel: `bg-surface`, a 48 px header aligned with the toolbar (the title `text-base
   font-semibold`, the template select, "1 of 60 items" `text-xs` muted, Download PDF and Export as
   ghost icon buttons with tooltips, Close), sections with `text-xs font-medium` muted labels, items as
@@ -1302,8 +1714,8 @@ narrow rule (Sources, the cost and Copy move into ⋯; mockup 07, 08).
 |---|---|---|
 | Conversation list loading | Toolbar; the rest hidden for at most 1,000 ms | NEW toolbar title "Chat" |
 | New chat, suggestions loading | Hero or docked | Greeting; capability line "Ask about cases, logs, metrics or this console."; skeletons after 600 ms |
-| New chat, loaded | Hero or docked | Greeting; catch-up line or capability line; cards; pills |
-| Suggestions failed | Card area | "Couldn't load suggestions." **Retry** |
+| New chat, loaded | Hero or docked | Greeting; catch-up line or capability line; tiles (each with its family name, the server's `ChatStarter.label`); pills |
+| Suggestions failed | Tile area | "Couldn't load suggestions." **Retry** |
 | Suggestions off | Hero or docked | Greeting, capability line, pills |
 | Trust line | Start only, under the composer | NEW "Answers can be wrong. Check the evidence." |
 | Restoring | Transcript | LoadingState "Restoring conversation", "Loading the saved answers and their evidence." (kept until the reveal, D8 (d)) |
@@ -1324,6 +1736,9 @@ narrow rule (Sources, the cost and Copy move into ⋯; mockup 07, 08).
 | Rejoined | Process line and run log | Same as Running (D24) |
 | Follow-ups | End of the answer | NEW visible label "Follow-ups" (the group's accessible name "Suggested follow-ups" is kept) |
 | Nothing matched | End of the answer, the same list | "Widen the search:" before each suggestion (kept words, now a row prefix) |
+| An event table with two kinds or more | Above its rows | NEW visible label "Rows shown"; NEW group name "Rows shown by kind"; options "All kinds" and LOGS's filter words with their counts; on a change the announcer says NEW "Showing {n} of {m} rows ({word})" |
+| Records by kind | Its block | The title and caption LOGS sends; the entries in LOGS's words |
+| Phone toolbar | Under the title | The scope line: "Read-only" and the composer's scope words (6.11) |
 | Offline | Above the composer; the field's description | NEW "You seem to be offline. Sending may fail until the connection is back." |
 | Budget | Above the composer | `BudgetAlert` copy, unchanged |
 | Chat history empty | Rail | "No previous conversations", "A conversation appears here after its first answer." |
@@ -1333,70 +1748,94 @@ narrow rule (Sources, the cost and Copy move into ⋯; mockup 07, 08).
 **Changed or new copy (D25):** the toolbar title "Chat" while the list loads (new); the trust line
 (new); the offline line (new); the View hints (D3: "Charts and tables stay in the column", "Charts and
 tables wider, centred", "Charts and tables fill the space (default)"); the follow-ups' visible label
-"Follow-ups" (new); the run log's "Group by" value "record kind"; the kind words come from LOGS
-(4.3). Every string of this table is checked exactly by `chat-copy.contract.test.ts` (A28). Nothing
-else changes.
+"Follow-ups" (new); the run log's "Group by" value "record kind"; "Rows shown", "Rows shown by kind"
+and "Showing {n} of {m} rows ({word})" (new, D32); the kind words come from LOGS (4.3). Every string
+of this table is checked exactly by `chat-copy.contract.test.ts` (A28). Nothing else changes.
 
 ### 6.13 Keyboard and focus
 
 - Shortcuts unchanged (`shortcuts/shortcut-list.ts`): Enter, Shift+Enter, ↑, Esc, `/`, `@`, Shift+Esc,
   Ctrl/⌘+Shift+O, Ctrl/⌘+Shift+S, Ctrl/⌘+Shift+C, Ctrl/⌘+/, Delete or Backspace on a card, Ctrl/⌘+Z
-  (bound to the start head and body only, 5.1).
+  (bound to the start head and body only, 5.1). No new shortcut: D's digit and Alt+digit keys are
+  not built (6.0).
 - New chat, by pointer, keyboard or shortcut, moves focus to the composer as today (D10). A cold load
   moves no focus.
 - Focus order (hero): skip link, shell, rail (New chat, collapse, search, the rows' one stop),
-  toolbar, catch-up clauses, composer textarea, composer controls, the card grid (one stop), pills.
-  Conversation: rail, toolbar, Show earlier messages, then per turn the bubble's actions, the process
-  line, Inspect buttons when expanded, prose links and citations, block controls, the action row,
-  the one list; then Jump to latest; then the dock.
+  toolbar, catch-up clauses, composer textarea, composer controls, the tile grid (one stop), pills.
+  Conversation: rail, toolbar (on a phone: History, the scope line, Report, New chat, ⋯), Show
+  earlier messages, then per turn the bubble's actions, the process line, Inspect buttons when
+  expanded, prose links and citations, block controls (per block: Add to report, Expand, ⋯, the kind
+  view control as one stop with arrow keys inside, table or list rows), the action row, the one
+  list; then Jump to latest; then the dock.
 - The glide never moves focus; a follow-up, starter, Retry or Ask again hands focus to the composer
-  as today. The inspector returns focus to its Inspect button (SideSheet's rule, 5.7).
+  as today. The inspector returns focus to its Inspect button (SideSheet's rule, 5.7). Changing the
+  kind view keeps focus on the control.
 - Focus rings: the shared `focusRing` (2 px `ring-ring`, offset 2 px), following each element's
-  radius; rings are never clipped (the list rows and cards keep 4 px of room).
+  radius; rings are never clipped (the follow-up rows, tiles and the kind control keep 4 px of room).
 
 ### 6.14 Phone, themes, motion, accessibility
 
-- Phone (390 x 844, mockup 05 to 08, 13): toolbar `h-12` with History, title (wrapping to three lines
-  on touch screens as today), Report, New chat, ⋯; the column is the lane (16 px gutters, no text
-  inset); blocks span it with their 16 px padding; tables scroll inside with their fade; the action
-  row keeps the narrow rule (the rating pair and ⋯); every text field is 16 px (D4), so focusing the
-  composer, the history search or any other field never zooms the page; the Scope chip merged, Send
-  32 px; the start docked (D22).
+- Phone (390 x 844, mockup 05 to 08, 13, 16): the two-line toolbar with the scope line (D35); the
+  column is the lane (16 px gutters); blocks span it with 16 px padding; an event table becomes the
+  list (D34); other tables scroll inside with their fade; the action row keeps Sources and the cost
+  (D40); a running process line drops its totals under the label, 32 px in (5.3); every text field
+  is 16 px (D4), so focusing the composer, the history search or any other field never zooms the
+  page; the composer's chips merged, Send 32 px; the start docked (D22).
 - Both themes: every colour is a token; the dark panel is lighter than the canvas and the light
-  panel darker (the grouped style), so blocks read as modules in both. Screenshots in both themes at
-  every review.
+  panel darker, so blocks and tiles read as modules in both. Screenshots in both themes at every
+  review.
 - Motion (D17): hover and press colours `duration-ui`; the run log disclosure `grid-rows-[0fr]` to
-  `grid-rows-[1fr]` over `--motion-ui`; the placeholder to block swap an opacity cross-fade of 150 ms;
-  the glide over `--motion-pane` and the first exchange's 150 ms fade; the mark's loading arc. Under
-  reduced motion: no glide, no fade, no disclosure transition, no cross-fade, a static arc, no
-  typewriter (existing).
-- Increased contrast: start cards and the composer get `border-border-strong`; `.surface-panel` gets
-  its own rule (`theme.css:1747-1760`). Forced colours: the mark tile, cards, chips, data tokens, the
-  composer and blocks draw `CanvasText` borders.
-- axe 0 in both themes (M7, the real build) for: hero start, docked start, the pre-selection frame, a
-  settled answer with a chart and a table, an entity answer with Kind cells, a running turn, the
-  report panel (split and overlay), the history Sheet, the step inspector (modal and beside), the
-  prompt library and the offline line.
+  `grid-rows-[1fr]` over `--motion-ui`; a new step fades in and rises 4 px over 150 ms; the
+  placeholder to block swap an opacity cross-fade of 150 ms; the glide over `--motion-pane` and the
+  first exchange's 150 ms fade; the mark's loading arc. The lead's switch to body size (D31) and the
+  kind view's filtering are instant. Under reduced motion: no glide, no fade, no rise, no disclosure
+  transition, no cross-fade, a static arc, no typewriter (existing).
+- Increased contrast: start tiles, pills and the composer get `border-border-strong`;
+  `.surface-panel` gets its own rule (`theme.css:1747-1760`). Forced colours: the mark tile, tiles,
+  pills, chips, data tokens, the kind control, the composer, blocks and the bars draw `CanvasText`
+  edges; the timeline line draws in `GrayText`; the Kind and status glyphs keep their shapes, which
+  carry the meaning without colour.
+- axe 0 in both themes (M7, the real build) for: hero start, docked start, the pre-selection frame,
+  a settled answer with a chart and a table, an entity answer with Records by kind, the kind view
+  control and Kind cells, the phone event list, the phone toolbar with its scope line, a running
+  turn, the report panel (split and overlay), the history Sheet, the step inspector (modal and
+  beside), the prompt library and the offline line.
 
 ### 6.15 The mockup
 
 `mockup/chat-mockup.html` is standalone (fonts and icons embedded, no request); its index links every
-view (`?view=start|answer|running|logs|brief&theme=light|dark&device=desktop|phone`, and
-`&starts=rows` for the declined alternative). Rendered with `mockup/render-mockup.mjs`:
+view (`?view=start|answer|running|logs|brief&theme=light|dark&device=desktop|phone`; the render aids
+`&tall=1`, the whole answer in one picture, and `&at=end`, the end of an answer). The first draft's
+`&starts=rows` view is gone with the rows alternative; it is kept in `directions/A/`. Rendered with
+`mockup/render-mockup.mjs` (21 PNGs, converted to WebP at quality 82):
 
 | File | View |
 |---|---|
-| `01-start-desktop-light.webp`, `02-start-desktop-dark.webp` | Hero start, 1440 x 900, after New chat (the composer shows its measured focus frame): the fixed head, the trust line under the composer, the 2 x 2 cards of one fixed height |
-| `03-answer-desktop-light.webp`, `04-answer-desktop-dark.webp` | The same question as before/03: process line, prose, a wide chart on the panel, the action row, the one list of follow-ups |
-| `05-start-phone-light.webp`, `06-start-phone-dark.webp` | Docked start, 390 x 844: the pills under their right-edge fade, the trust line under the composer |
-| `07-answer-phone-light.webp`, `08-answer-phone-dark.webp` | The answer on a phone: the action row's narrow rule (Sources, the cost and Copy in ⋯) |
-| `09-running-desktop-light.webp`, `10-running-desktop-dark.webp` | A running turn: the process line, the timeline with data tokens (a "Records: Alerts" filter token on the second step), Thinking, Stop; nothing drawn below the log before prose starts |
-| `11-logs-desktop-light.webp`, `12-logs-desktop-dark.webp`, `13-logs-phone-light.webp` | The LOGS slot as LOGS ships it: the prose with the counts by kind, the entity block (Window, Matched as; Events and Sources answered), the "Matching events" table with Kind cells as data tokens |
-| `14-brief-desktop-light.webp`, `15-brief-desktop-dark.webp` | A long Brief answer: prose headings above the body size, the Brief's document title, section headings and strip tiles |
-| `16-start-rows-desktop-light.webp` | The declined alternative: start suggestions as rows (6.4) |
+| `01-start-desktop-light.webp`, `02-start-desktop-dark.webp` | The hero start at 1440 x 900 on a cold load (no focus, so no frame and no hint): the 40 px mark, the 30/36 greeting, the catch-up line in its reserved slot, the 88 px composer with filled chips, the trust line, the 2 x 2 tiles with their family eyebrows, the outlined pills |
+| `03-answer-desktop-light.webp`, `04-answer-desktop-dark.webp` | The history rail with its Pinned group above the day groups, and the same question as before/03 as it lands: the question, the process line led by the mark, the lead and a body paragraph, the chart with its severity legend and totals; the next block under the composer's fade |
+| `05-start-phone-light.webp`, `06-start-phone-dark.webp` | The docked start at 390 x 844: the two-line toolbar with the scope line, the stack at the thumb, three tiles with eyebrows, the pills under their right-edge fade, the composer and the trust line |
+| `07-answer-phone-light.webp` | The answer on a phone, from its top: the process line, the lead, the body, the chart |
+| `08-answer-phone-dark.webp` | The end of the same answer: the Breakdown table with SeverityWord, the phone action row (Copy, rating, ⋯ on the start edge; Sources, the cost and "simulated" on the end edge), the follow-ups |
+| `09-running-desktop-light.webp`, `10-running-desktop-dark.webp` | A running turn: the live mark, "Working · 3 lookups" with the tokens and cost on the right, the timeline under the mark with two done steps (the second's "Group by record kind" token) and a running "Searching logs" step with its "Records Alerts" filter token; no progress drawn for log reads; Stop |
+| `11-logs-desktop-light.webp`, `12-logs-desktop-dark.webp` | The entity answer scrolled to its evidence: Records by kind (12 records, Alert 3, Event 8, Undeclared 1), Matching records with "Rows shown" and the Kind column, the action row |
+| `13-logs-phone-light.webp` | Records by kind stacked, "Rows shown" above its control, and the phone event list leading with the kind |
+| `14-brief-desktop-light.webp`, `15-brief-desktop-dark.webp` | A long shift brief: the lead, prose headings above the body size, bullets, the Brief's document title |
+| `16-running-phone-light.webp` | A running turn on a phone: the totals under the label, the timeline under the mark (this number held the first draft's declined start-rows view, now dropped) |
+| `17-answer-tall-desktop-light.webp`, `18-answer-tall-desktop-dark.webp` | The whole chart answer: the chart, the Breakdown table, the action row, the follow-up list with its first row hovered |
+| `19-logs-tall-desktop-light.webp`, `20-logs-tall-desktop-dark.webp` | The whole entity answer: the lead with the counts by kind, the entity profile, Records by kind, Matching records with every row's Kind, the action row and follow-ups |
+| `21-brief-tall-desktop-light.webp` | The whole brief: the Summary strip, Open work with `CaseStatus`, primary case links and risk bars, Next steps, "In report" on the action row, Report 2 in the toolbar |
 
-The mockup draws an approximation of the Console shell (nav, top bar) for context; CHATUI does not
-change the shell. Its New chat shortcut reads "Ctrl+Shift+O" because it is rendered on Linux.
+The mockup draws an approximation of the Console shell (nav, top bar), which CHATUI does not change.
+Two details differ from the text, and the text wins (D26): the mark tile is drawn `bg-primary/10`
+in the dark theme too, where the build adds the shell tile's `dark:bg-accent` (a near-identical
+navy, D13); and the kind view control is drawn as a filled track with a raised segment, where the
+build uses `SegmentedControl` as it is (6.9).
+Its New chat shortcut reads "Ctrl+Shift+O" because it is rendered on Linux. Its Matching records
+table draws seven of LOGS's columns for width (Time, Kind, Matched as, Source IP, Dest IP, Port,
+Message); the real table carries LOGS's columns (`event_columns`, `agents/chat_tools/logs.py:1344-1367`
+plus Kind), with all-blank columns hidden as today (`TableView.tsx:141-142`), so a fan-out table also
+shows Source and, where filled, User, Host, Rule and Action, and scrolls inside its panel at 48rem
+(6.9).
 
 ---
 
@@ -1413,14 +1852,19 @@ change the shell. Its New chat shortcut reads "Ctrl+Shift+O" because it is rende
 | `webui/src/soc/chat/workspace/InspectorHost.tsx` | 1 | The one step inspector host and `InspectorContext` (D14, 5.7) |
 | `webui/src/soc/chat/composer/OfflineLine.tsx`, `composer/useOnline.ts` | 1 | The offline line and the browser's online signal (D23, 5.8) |
 | `webui/src/soc/chat/field-text.ts` | 1 | `CHAT_FIELD_TEXT`, the one class every chat text field takes (D4) |
-| `webui/src/soc/chat/message/AssistantMark.tsx` | 1 | The 24 px and 44 px mark tile and its state forms (D13, 5.3) |
+| `webui/src/soc/chat/message/AssistantMark.tsx` | 1 | The 24 px, 32 px and 40 px mark tile and its state forms (D13, 5.3) |
+| `webui/src/soc/chat/workspace/ScopeLine.tsx` | 1 | The phone toolbar's scope line: the scope words and the button that opens the composer's scope editor (D35) |
 | `webui/src/soc/chat/message/ProcessLine.tsx` | 2 | The process line: the mark, the "what", the figures, the running states, the disclosure (D5) |
 | `webui/src/soc/chat/message/process-text.ts` | 2 | Pure: the "what" from step labels (5.4) and `metaLead()`, moved from `MetaRow.tsx:58` with its words unchanged |
-| `webui/src/soc/chat/message/ActionRow.tsx` | 2 | The meta row without its lead (6.8). `MetaRow.tsx` (imported only by `Message.tsx:70`) is deleted |
+| `webui/src/soc/chat/message/ActionRow.tsx` | 2 | The meta row without its lead (6.8), with the phone rule of D40, keeping the hooks `meta-row`, `usage-trigger`, `answer-more-actions` and `answer-more-actions-narrow` (6.8). `MetaRow.tsx` (imported only by `Message.tsx:70`) is deleted |
+| `webui/src/soc/chat/lead.ts` | 2 | Pure: which paragraph of an answer's Markdown AST is the lead, and the 280-character rule while streaming (D31) |
 | `webui/src/soc/chat/message/AnswerList.tsx` | 2 | The one list: follow-up rows and widening rows (D9) |
 | `webui/src/soc/chat/blocks/BlockFrame.tsx` | 2 | The panel frame and header shared by `BlockCard` and the placeholders, in the chat route chunk (D6, 5.2) |
 | `webui/src/soc/chat/blocks/placeholder-geometry.ts` | 2 | Pure: `placeholderBodyHeight(block, width)` and the constants the renderers share (5.2) |
-| `webui/src/soc/chat/blocks/renderers/RecordKind.tsx` | 2 | The Kind cell as a data token, with LOGS's words (D18) |
+| `webui/src/soc/chat/blocks/renderers/RecordKind.tsx` | 2 | The Kind cell: LOGS's word with its glyph, no chip (D18); shared by the table, the event list and Records by kind |
+| `webui/src/soc/chat/blocks/renderers/KindView.tsx` | 2 | The kind view control over a table's rows: "Rows shown", the counts, the filter and its announcement (D32) |
+| `webui/src/soc/chat/blocks/renderers/EventList.tsx` | 2 | The phone event list (D34) |
+| `webui/src/soc/chat/blocks/charts/KindShare.tsx` | 2 | The Records by kind panel: the bar, the entries, the largest-remainder shares (D33) |
 | `webui/src/soc/chat/blocks/__fixtures__/record-kind.golden.json` | 2 | Written by the backend test below, never by hand (4.3) |
 | `backend/tests/test_chat_record_kind_golden.py` | 2 | Test only: pins the golden fixture to LOGS's merged code (4.3) |
 | Tests listed in 9.2 | 1, 2 | |
@@ -1433,12 +1877,13 @@ change the shell. Its New chat shortcut reads "Ctrl+Shift+O" because it is rende
 - `webui/src/soc/chat/workspace/`: `ChatWorkspace.tsx` (the size container, the four layouts and the
   stable dock, the pre-selection frame, the layout hint, the blocks preload, the trust and offline
   lines, the inspector host, the column variables), `HistoryRail.tsx` (D12, `CHAT_FIELD_TEXT`),
-  `ThreadToolbar.tsx` (D11, "Chat" while loading, View hints, the rename field), `ReportPanelHost.tsx`
+  `ThreadToolbar.tsx` (D11, "Chat" while loading, View hints, the rename field, the phone scope line
+  of D35), `ReportPanelHost.tsx`
   (6.11), `useChatGeometry.ts` (the height added to the existing before-paint read; constants
   unchanged), `useChatLaneWidth.ts` (none beyond the constants it imports).
 - `webui/src/soc/chat/message/`: `lane.ts` (the column model, the variables and their fallbacks, the
-  new caps and hints, `laneWidthChoiceMatters`; the hang constants removed; `CONTENT_COL` kept byte
-  for byte), `Transcript.tsx` (the docked start and header, the reveal gate, the pill), `Message.tsx`
+  new caps and hints, `laneWidthChoiceMatters` and `wideBreaksOut` at the column plus 8rem; the hang
+  constants removed; `CONTENT_COL` kept byte for byte), `Transcript.tsx` (the docked start and header, the reveal gate, the pill), `Message.tsx`
   (the order, the process line, the action row, the one list, `InspectorContext`, the placeholders),
   `UserTurn.tsx`, `RunLog.tsx` (the timeline and data tokens; the header logic moves into
   `ProcessLine.tsx`), `FollowUps.tsx` and `ZeroResultChips.tsx` (their data feeds the one list; the
@@ -1450,15 +1895,21 @@ change the shell. Its New chat shortcut reads "Ctrl+Shift+O" because it is rende
 - `webui/src/soc/chat/starters/`: `StartScreen.tsx` (becomes the docked composition of `StartHead` and
   `StartBody` over `useStartStack`), `StarterCard.tsx` (fixed height from two columns, the clamp, the
   tooltip), `CategoryPills.tsx` (centred variant), `CatchUpLine.tsx` (centred variant, the reserved
-  slot), `ThreadCatchUp.tsx` (column), `starter-icons.ts` (`daily_review`).
+  slot), `ThreadCatchUp.tsx` (column), `starter-icons.ts` (`daily_review`). `StarterCard.tsx` also
+  draws the family eyebrow (D37) and the tile surface; `CategoryPills.tsx` the outlined pill (D29).
 - `webui/src/soc/chat/composer/`: `Composer.tsx` (frame, Send, the offline description; the focus
-  frame constant unchanged), `chip.ts` (the control chip), `AccessPopover.tsx` (sentence case, D28),
+  frame constant unchanged), `chip.ts` (the filled control chip), `AccessPopover.tsx` (sentence case,
+  D28),
   `prompt-library.ts` (the marked insertion point only, D19), `PromptLibrary.tsx`, `PromptRunner.tsx`
-  and `SavedPrompts.tsx` (`CHAT_FIELD_TEXT` only). No behaviour change in `commands.ts`,
-  `ScopeControls.tsx`, `TokenMeter.tsx`, `ComposerOptions.tsx`.
+  and `SavedPrompts.tsx` (`CHAT_FIELD_TEXT` only). `ScopeControls.tsx` exports its scope words and a
+  way to open its editor for the phone scope line (D35), with no behaviour change. No behaviour change
+  in `commands.ts`, `TokenMeter.tsx`, `ComposerOptions.tsx`.
 - `webui/src/soc/chat/blocks/`: `BlockCard.tsx` (the panel frame through `BlockFrame`), `layout.ts`
-  (classes only; the classification unchanged), `renderers/TableView.tsx` (the Kind cell),
-  `renderers/ReportView.tsx` (the Brief's title and section headings), `renderers/KpiGroupView.tsx`
+  (classes only; the classification unchanged; `wideBreaksOut` lives in `lane.ts`),
+  `renderers/TableView.tsx` (the Kind cell, the kind view control, the phone event list, the typed
+  cells and the slack column of D38), `charts/ChartBlockView.tsx` (chooses Records by kind, D33),
+  `charts/Legend.tsx` (severity glyphs and series totals, D36),
+  `renderers/ReportView.tsx` (the Brief's 20/26 title, 24 px padding and section headings), `renderers/KpiGroupView.tsx`
   (`chrome="strip"`, sentence case), `renderers/EntityView.tsx`, `MitreView.tsx`,
   `SeverityBreakdownView.tsx`, `SimpleViews.tsx`, `TimelineView.tsx` (sentence case, D28), the chart
   and table renderers (the shared geometry constants only). `schema.ts` and
@@ -1467,7 +1918,8 @@ change the shell. Its New chat shortcut reads "Ctrl+Shift+O" because it is rende
   export code changes (4.3).
 - `webui/src/soc/chat/empty/EmptyState.tsx` (the Workspace variant hands off to the host's start
   layout).
-- `webui/src/soc/chat/ChatMarkdown.tsx` (16/26, the heading steps and inline code size, D4).
+- `webui/src/soc/chat/ChatMarkdown.tsx` (16/28, the lead of D31 through `lead.ts`, the heading steps
+  and inline code size, D4).
 - `webui/src/ui/side-sheet.tsx`: the additive `beside` prop (D14, 5.7) and its tests.
 - `webui/scripts/gate-contrast.mjs`: the missing pairs of 6.3, both themes.
 - `webui/src/soc/__tests__/guard-allow/backlog.json`: deletes the seven `soc/chat/**` entries only
@@ -1524,30 +1976,34 @@ part 2 is mostly drawing, ordered by value with a cut line.
 
 ### 8.1 Part 1: the frame, the start, the composer and the inspector host (about 50%)
 
-1. The column model in `lane.ts` (D2, D3): `--chat-col`, `--chat-inset`, `--chat-prose` and their
-   fallbacks, the new caps and hints, `laneWidthChoiceMatters`; the hang removed; `CONTENT_COL`
-   unchanged; `ChatWorkspace` sets the variables.
+1. The column model in `lane.ts` (D2, D3): `--chat-col` and `--chat-prose` and their fallbacks (no
+   `--chat-inset`: boxes and outside text share the column edge), the new caps and hints,
+   `laneWidthChoiceMatters` and `wideBreaksOut` at the column plus 8rem; the hang removed;
+   `CONTENT_COL` unchanged; `ChatWorkspace` sets the variables.
 2. The conversation section as a size container with its four children (5.1); the height added to
    `useChatGeometry`'s existing before-paint read.
 3. `useStartLayout` (the four layouts, the decision order, the re-decision rules, the hysteresis),
    the pre-selection frame and the layout hint (D8 (a)), the send-intent and header rules.
 4. `useStartStack`, `StartLayout.tsx` (head, body, trust line), `StartScreen` as the docked
-   composition, the fixed-height cards, the reserved head, Ctrl+Z on the head and body only, the
-   toast anchor (D7, D8 (b), D8 (c), D16).
+   composition, the 104 px tiles on the panel surface with their family eyebrow (D37), the outlined
+   category pills (D29), the reserved 152 px head (176 px below a 45rem conversation), Ctrl+Z on the head and body only, the toast anchor
+   (D7, D8 (b), D8 (c), D16).
 5. `useDockGlide` on the dock's outer box (D7).
 6. The restore reveal with its 1,000 ms ceiling and the conditional blocks preload (D8 (d), D8 (f)).
-7. The composer restyle, the control chips, Send; the focus frame unchanged (D10); the offline line
-   (D23); `CHAT_FIELD_TEXT` on every chat text field (D4).
-8. The toolbar (D11) and the history rail (D12); the assistant mark component (D13).
+7. The composer restyle (one 88 px height in every layout, `shadow-elev1`, the 40 px fade), the filled
+   control chips, Send; the focus frame unchanged (D10); the offline line (D23); `CHAT_FIELD_TEXT` on
+   every chat text field (D4).
+8. The toolbar (D11) with the phone scope line (D35, `ScopeLine.tsx`) and the history rail with the
+   lifted New chat (D12); the assistant mark component in its three sizes (D13).
 9. `InspectorHost` and `InspectorContext`, the side sheet's `beside` prop, `StepInspector` rendered by
    the host at `record` width (D14).
 10. The user bubble and the Jump to latest pill on the axis (6.5).
 11. `starter-icons.ts` (`daily_review`), the prompt library marker (D19).
 12. Tests for all of the above (9.2, part 1); `measure-chat.mjs` with M1, M2, M3, M6, M7 and M9 as a
     passing gate; the after screenshots of the start screen in both themes at desktop and phone
-    sizes.
+    sizes, beside `mockup/01`, `02`, `05` and `06`.
 
-Size: about 30 source files edited or created, +2,400 / -1,400 lines; about 24 test files, +2,000
+Size: about 31 source files edited or created, +2,500 / -1,400 lines; about 25 test files, +2,100
 lines.
 
 ### 8.2 Part 2: the answer, the blocks, the panels and the docs (about 50%)
@@ -1555,16 +2011,22 @@ lines.
 In this order. Items 1 to 5 are never cut; if part 2 overruns, items 6 to 8 go to one follow-up
 commit on the package branch before integration, and AS-BUILT says so.
 
-1. `ProcessLine`, `process-text.ts`, the new order in `Message.tsx` (D5), the running states (5.3),
-   the run log timeline with data tokens (6.7, D29), `ActionRow` (6.8), `MetaRow` removed.
-2. The one list: follow-ups and widening rows (D9).
-3. The block frame on `.surface-panel` through `BlockFrame`, its header, the scope line, the Brief's
-   title and section headings, the KPI strip tiles (D6); the placeholders with derived body heights
-   (5.2); the prose headings and inline code (D4).
+1. `ProcessLine` (the mark first, the drawn separators), `process-text.ts`, the new order in
+   `Message.tsx` (D5), the running states (5.3), the run log timeline under the mark with data tokens
+   and no progress where none is sent (6.7, D29, D39), `ActionRow` with the phone rule (6.8, D40),
+   `MetaRow` removed.
+2. The one list: 44 px follow-up rows with hairlines and the widening rows (D9).
+3. The block frame on `.surface-panel` through `BlockFrame` (20 px padding, one control at rest), the
+   scope line, the Brief's 20/26 title, 24 px padding and section headings, the KPI strip tiles (D6);
+   the placeholders with derived body heights (5.2); the prose at 16/28, the lead (D31, `lead.ts`),
+   the prose headings and inline code (D4); the chart legend's glyphs and totals (D36); the table cells
+   and the slack column (D38).
 4. The notices' look and roles (D15); the clarify card, memory, saved report and command lines on the
    column.
-5. The record-kind rendering on LOGS's contract (D18): the Kind cell, the run log token, the golden
-   test and fixture (4.3).
+5. The record-kind rendering on LOGS's contract (D18): the Kind cell (glyph and word), the run log
+   token, the kind view control (D32), the phone event list (D34), Records by kind (D33; drawn from
+   the categories block once LOGS's requests 4 and 6 land, and on the entity answer once request 5
+   lands), the golden test and fixture (4.3).
 6. (cuttable) The report panel restyle (6.11).
 7. (cuttable) The D28 sentence-case sweep and the backlog entries deleted.
 8. (cuttable) The contrast gate's new pairs (6.3), if the gate already passes on the existing pairs.
@@ -1574,8 +2036,8 @@ commit on the package branch before integration, and AS-BUILT says so.
 11. Docs (section 10), the amendments, the knowledge corpus and the console map, `AS-BUILT.md` with
     the measurement JSON.
 
-Size: about 38 source files, +2,200 / -1,700 lines; about 28 test files, +2,000 lines; docs about
-300 lines changed.
+Size: about 44 source files, +2,700 / -1,700 lines; about 34 test files, +2,400 lines; docs about
+340 lines changed.
 
 ### 8.3 Gates for each part
 
@@ -1599,10 +2061,10 @@ real browser by `measure-chat.mjs` (9.4), which is a gate of both parts.
 
 | # | Acceptance |
 |---|---|
-| A1 | At a 935 px conversation the column is 768 px and centred (equal space either side within 1 px); text rows start 16 px inside it; prose is at most 640 px from the text edge; a wide block spans the data lane; at a 775 px conversation a compact and a wide framed block both put their titles on the text edge (class and variable contract in Vitest; measured in M6) |
-| A2 | Comfortable, Wide and Full width cap the data lane at 48rem, 72rem and 100%; a stored value is kept; an unknown value reads as Full width; the View group shows only when the lane is wider than 48rem |
-| A3 | The user bubble's right edge is on the column's edge; it is at most 80% of the column |
-| A4 | Layout decision: `hero` from a 560 px conversation when the hero fits (608 px of section height), `docked` otherwise; from `docked`, `hero` needs 656 px (hysteresis); never `hero` in case-scoped chat, with turns, a `replace`, a restore, a pending send intent or a transcript header |
+| A1 | At a 935 px conversation the column is 768 px and centred (equal space either side within 1 px); the process line's mark, the prose, every block, the action row, the follow-ups label and the composer start on the column's start edge, and the bubble, the composer and every block that does not break out end on its end edge; prose is at most 640 px; at an 888 px lane no wide block breaks out and at a 1,055 px lane a wide block spans the data lane (class and variable contract in Vitest; measured in M6) |
+| A2 | Comfortable, Wide and Full width cap the data lane at 48rem, 72rem and 100%; a stored value is kept; an unknown value reads as Full width; `wideBreaksOut` is true only from the column plus 8rem; the View group shows only when the lane is at least 56rem |
+| A3 | The user bubble's right edge is on the column's edge; it is at most 80% of the column (88% on a phone); its corners are 14 px all round |
+| A4 | Layout decision: `hero` from a 560 px conversation when the hero fits (652 px of section height; 676 px below a 45rem conversation, where the head holds three lines), `docked` otherwise; from `docked`, `hero` needs 48 px more (700 px, or 724 px) (hysteresis); never `hero` in case-scoped chat, with turns, a `replace`, a restore, a pending send intent or a transcript header |
 | A5 | In every layout the conversation section's children are toolbar, region above, dock, region below; hero: above holds the spacer and the head, below holds the trust line and the body; docked: above holds the lane (the header, then the stack), below holds the trust line; conversation: below is empty |
 | A6 | The dock is the same DOM node, with the same parent and the same index among its siblings, before and after the first send and across every layout change (identity check); focus stays in the textarea; the glide sets and clears a transform on the dock's outer box, never on the composer; under reduced motion no transform is ever set |
 | A7 | The hero composer's top does not move when the starters land, when the catch-up line (one or two lines) replaces the capability line, when a card is hidden, or when cards land after skeletons (reserved-height and class contract in Vitest; measured in M1 and M6) |
@@ -1614,22 +2076,22 @@ real browser by `measure-chat.mjs` (9.4), which is a gate of both parts.
 | A12 | The process line is the first visible element of an assistant turn in every state, and the same DOM node from running to settled (identity check) |
 | A13 | `process-text.ts`: tool steps only; only steps that ended `ok`; two distinct labels in run order; the second lowercased unless it starts with an acronym; " and more" for further labels; no labels gives no "what" (pure tests) |
 | A14 | The run log is expanded while running and collapses when prose starts; the analyst's toggle wins for the rest of the turn; collapsed it stays mounted (`hidden`) |
-| A15 | Action row: no lead; Sources, cost, In report, Copy, rating and ⋯ as today; older turns reveal on hover or focus by opacity; below 30rem the narrow rule; the first button hangs by its padding (class contract) |
-| A16 | The one list: a group named "Suggested follow-ups" with the visible label "Follow-ups"; at most 3 follow-up rows, latest turn only; the back-off and the viewer's switch unchanged; widening rows after them, each with "Widen the search:", even with follow-ups off; widening rows only append (nothing before them moves) |
+| A15 | Action row: no lead; Sources, cost, In report, Copy, rating and ⋯ as today; older turns reveal on hover or focus by opacity; below 30rem Copy, the rating pair and ⋯ on the start edge and Sources and the cost (and "simulated" in the Demo) on the end edge, "In report" as its glyph, nothing moved into ⋯ (D40); the first button hangs by its padding (class contract) |
+| A16 | The one list: a group named "Suggested follow-ups" with the visible label "Follow-ups"; at most 3 follow-up rows, latest turn only, each at least 44 px with a hairline between rows; the back-off and the viewer's switch unchanged; widening rows after them, each with "Widen the search:", even with follow-ups off; widening rows only append (nothing before them moves) |
 | A17 | Notices: each kind keeps its title, body and actions; failure kinds take the error look, partial and similar the warning look, stopped and unsupported the neutral look; every notice is `role="note"` with no `aria-live`, and no `role="alert"` or `role="status"` exists in a restored thread with a failed turn |
-| A18 | Framed blocks carry `surface-panel`; `markdown`, `callout` and the scope line do not; a placeholder is `BlockFrame` with the block's own title and caption; `placeholderBodyHeight` uses the renderers' own constants (pure tests); measured equality in M10 |
-| A19 | Kind cell: the golden fixture's three words render as data tokens with `Siren`, `Activity` and no glyph; any other cell text renders as text; a table without the column renders nothing new |
-| A20 | Run log: the golden fixture's step with `record_kind` renders the token "Records: Alerts" (and the other words through `record-kind.ts`); absent renders no token. Recorded as not applicable in AS-BUILT if LOGS's display keys omit `record_kind` (4.3, request 1) |
+| A18 | Framed blocks carry `surface-panel` with 20 px side padding (a Brief 24 px; both 16 px below a 30rem conversation) and one control at rest, ⋯; `markdown`, `callout` and the scope line do not; a placeholder is `BlockFrame` with the block's own title and caption; `placeholderBodyHeight` uses the renderers' own constants (pure tests); measured equality in M10 |
+| A19 | Kind cell: the golden fixture's three words render as the word with `BellRing` (foreground, 500), `Activity` and `CircleDashed` (muted), no chip and no background; any other cell text renders as text; a table without the column renders nothing new |
+| A20 | Run log: the golden fixture's step with `record_kind` renders the data token named "Records" with the value "Alerts" (and the other words through `record-kind.ts`); absent renders no token. Recorded as not applicable in AS-BUILT if LOGS's display keys omit `record_kind` (4.3, request 1) |
 | A21 | Exports of the golden table write the cell's word in every format, JSON included (the existing export path, pinned) |
 | A22 | Inspector: one host; Inspect on a step of one answer, then on a step of another answer, swaps the record in one sheet (never two); `record` width; non-modal when frame width minus 560 minus the rail zone is at least 640, modal otherwise; over an open report split it leaves the report open; focus returns to the Inspect button; the Case Manager embed keeps its per-turn modal sheet |
-| A23 | Composer: Send is a 32 px circle named "Send"; Stop named "Stop"; disabled Send is neutral; `COMPOSER_FOCUS_FRAME` is unchanged and `Composer.test.tsx:112-135` passes unchanged; at rest the Workspace composer is at most 88 px (measured in M6) |
+| A23 | Composer: Send is a 32 px circle named "Send"; Stop named "Stop"; disabled Send is neutral; the control chips are filled (`bg-muted`, no border); one composer height in the hero and docked; `shadow-elev1`; `COMPOSER_FOCUS_FRAME` is unchanged and `Composer.test.tsx:112-135` passes unchanged; at rest the Workspace composer is at most 88 px (measured in M6) |
 | A24 | Offline: the `offline` event shows the line and adds its sentence to the field's description; the placeholder stays the normal one; Send still sends (a request is made); `online` removes the line; nothing is sent automatically; at rest the composer stays at most 88 px while offline (M6) |
 | A25 | Trust line: 8 px under the composer in the hero and the docked start, absent once a turn exists and in case-scoped chat |
 | A26 | Toolbar 48 px; the title on the conversation's start edge; its hairline only while the transcript is scrolled under it; "Chat" while the list loads |
-| A27 | History rail: New chat's accessible name is "New chat" with its `aria-keyshortcuts`; the shortcut text is `aria-hidden` and in the platform's words; the search field keeps `border-input` at full strength; rows, groups, states, menus and the roving stop unchanged |
+| A27 | History rail: New chat's accessible name is "New chat" with its `aria-keyshortcuts`, lifted with `shadow-elev1` and a `border` ring; the shortcut text is `aria-hidden` and in the platform's words; the search field keeps `border-input` at full strength; rows, groups, states, menus and the roving stop unchanged |
 | A28 | Every string in 6.12 is rendered exactly (`chat-copy.contract.test.ts`, the running states included); the copy-spelling guard passes |
 | A29 | `starter-icons.ts` maps `daily_review` to `Binoculars`; an unknown id gets the neutral glyph |
-| A30 | The Case Manager embed: the process line first, panel-framed blocks, `text-sm` prose, no hero, no trust line, its chips and quick actions unchanged; its message column 42rem on the start edge with no text inset; `CONTENT_COL` byte-identical; `CaseChat.width.test.tsx` unchanged and passing |
+| A30 | The Case Manager embed: the process line first, panel-framed blocks, `text-sm` prose, no hero, no trust line, its chips and quick actions unchanged; its message column 42rem on the start edge with no text inset; `CONTENT_COL` byte-identical; the embed's three test files (`CaseChat.width`, `CaseChat.starters`, `CaseChatPanel`) unchanged and passing, the last through the action row's kept hooks (6.8) |
 | A31 | Structure check (renamed from the axe claim): jsdom axe finds no structural violation (names, roles, landmarks, duplicate ids) on the start (hero and docked), a settled answer with a chart and a table, a running turn, the report panel, the history Sheet, the step inspector and the offline line. jsdom cannot compute colour, so contrast and both themes are M7's |
 | A32 | The console grammar guard passes with the seven chat backlog entries deleted and no new allowance |
 | A33 | Reduced motion: no transform animation on the dock, the run log disclosure or the block swap (measured in M8) |
@@ -1641,6 +2103,16 @@ real browser by `measure-chat.mjs` (9.4), which is a gate of both parts.
 | A39 | Every text field in `soc/chat/**` (a static scan for `<input`, `<textarea` and the `Input` primitive) takes `CHAT_FIELD_TEXT` or, for the composer, `text-lg`; the history search keeps `border-input` |
 | A40 | A height-only change never changes the layout; a width change re-decides only while the composer has neither focus nor a draft; New chat and a thread change re-decide |
 | A41 | An Ask AI entity question, "Ask about this" and Ask again open with an empty lane and the dock at the foot, never the hero; if the intent fails, the docked start appears and the dock does not move |
+| A42 | Lead (`lead.ts`, pure, and `ChatMarkdown`): a first paragraph of at most 280 characters renders at `text-xl leading-7 font-normal`; none when the prose begins with a heading, a list, a table, a code block or a quote, for a command note, a notice or a clarify card, or inside a Brief; while streaming, a first paragraph that passes 280 characters switches to the body size once and never back; a restored answer is decided once; the embed's lead is `text-md leading-6` |
+| A43 | Kind view control: shown only when a `record_kind` table's rows hold two kinds or more; the visible label "Rows shown"; a radio group named "Rows shown by kind" (the name begins with the visible label) with "All kinds" and one option per kind present, each with its count of the rows held; a choice filters the rows in place and the announcer says "Showing {n} of {m} rows ({word})"; the caption is unchanged; Copy data and every export write every row; the choice is not stored and resets when the block's data changes |
+| A44 | Records by kind: a categories block with LOGS's record-kind dimension and only LOGS's kind words renders the panel (bar `aria-hidden`, one entry per kind with its count and its share); shares by largest remainder add to 100 (3, 8 and 1 of 12 read 25%, 67% and 8%); the view menu still offers the table; any other categories block renders as today; nothing renders when no such block arrives |
+| A45 | Phone event list: below a 30rem block a `record_kind` table renders as items of three lines (the Kind cell, the time and "Matched as"; the rule, else the message; the addresses and port, then the source name in a fan-out table); an item with an event reference is a button that opens the event sheet; from 30rem the table renders; exports unchanged |
+| A46 | Phone scope line: on a phone the toolbar is 52 px with the title over the scope line; its words equal the composer's scope chips' words ("All sources", "Auto", "+ n" for `@` scopes); it is one button that opens the scope editor, and closing an editor it opened returns focus to it; it shows whenever the history is in its Sheet; desktop toolbars draw no scope line |
+| A47 | Chart legend: a severity series renders its SeverityWord and the total summed from the block's own data (16, 4, 4, 30 and 3 for the mockup's chart); a non-severity series keeps its swatch and label, with its total when the unit is a count |
+| A48 | Table cells: `status` renders `CaseStatus`; `case` a primary `CaseLink`; `risk` the score and an `aria-hidden` 32 x 4 px bar in the `scoreBand` colour; `entity` and `code` mono without the inline-code background; the last text column is at least 8.5rem, wraps to two lines and keeps its whole text in `title` before the table scrolls |
+| A49 | Start tiles: the eyebrow is the `STARTER_ICONS` glyph and `ChatStarter.label`, `aria-hidden`; the tile's accessible name is the whole question; from two columns every tile is 104 px whatever its eyebrow, reason or dot |
+| A50 | Progress: a step carrying `step.progress` draws its words and a bar at most 240 px wide; a step without it (every log tool step in the golden fixture) draws neither |
+| A51 | One geometry: `--chat-inset` appears nowhere in `soc/chat/**` (a static scan); the mark is the process line's first child in the Workspace, on a phone and in the embed; no element draws a gutter rail at rest |
 
 ### 9.2 Test files
 
@@ -1655,14 +2127,16 @@ real browser by `measure-chat.mjs` (9.4), which is a gate of both parts.
 `PromptLibrary*`, `PromptRunner`, `TokenMeter`, `BudgetAlert`, `access-copy.round14`,
 `layer-edges`, and in `Composer.test.tsx` the focus frame tests at `:112-135`; `blocks/__tests__/`
 `schema`, `format-export`, `geometry`, `labels`, `views`, `rebin-parity`, `series-styles`,
-`round12-pure`, `round14-drill`, `round14-axis`, `adversarial`, `answer-blocks.contract`, `charts`,
+`round12-pure`, `round14-drill`, `round14-axis`, `adversarial`, `answer-blocks.contract`,
 `case-hover`, `case-list-table`, `open-in-logs`, `report-headings`, `round18-logq`;
 `message/__tests__/` `format`, `round12-pure`, `round13-pure`, `no-continue-chip`,
 `round14-answer-location`; `starters/__tests__/` `greeting`, `soft-breaks`, `useChatStarters*`,
 `chat-api-starters`; `report/__tests__/` every export, model, sync and windows test;
 `shortcuts/__tests__/*`; `workspace/__tests__/` `useChatGeometry.announce`, `useConversationExport`,
 `useConversationReport`, `useOpenerFocus`; `chat-activity/__tests__/*`;
-`pages/__tests__/Chat.entity.test.tsx`; `pages/casedetail/__tests__/CaseChat.width.test.tsx`;
+`pages/__tests__/Chat.entity.test.tsx`; `pages/casedetail/__tests__/CaseChat.width.test.tsx`,
+`CaseChat.starters.test.tsx` and `CaseChatPanel.test.tsx` (the Case Manager embed's tests, A30; the
+last reads the hooks `meta-row`, `usage-trigger` and `answer-more-actions` that `ActionRow` keeps, 6.8);
 `ui/__tests__/side-sheet.round19.test.tsx` (the viewport rule without `beside`);
 `soc/__tests__/chat-blocks-bundle.test.ts`, `bundle-first-paint.test.ts`,
 `command-palette-chat.test.tsx`.
@@ -1683,11 +2157,11 @@ the code is fixed):
 | `starters/__tests__/StartScreen.test.tsx`, `StartScreen.toast-place.test.tsx`, `ThreadCatchUp.test.tsx` | Head and body over `useStartStack`, the 2 x 2 grid, the fixed card height, the toast anchor |
 | `composer/__tests__/Composer.test.tsx` (outside `:112-135`), `ComposerOptions.test.tsx`, `AccessPopover.test.tsx` | Frame, Send, control chips, sentence case |
 | `workspace/__tests__/ThreadToolbar.test.tsx`, `HistoryRail.test.tsx`, `HistoryRail.titles.test.tsx`, `ReportPanelHost.test.tsx`, `useChatGeometry.test.ts`, `useChatLaneWidth.test.tsx`, `useChatLaneWidth.provider.test.tsx` | Toolbar, rail, panel look; geometry heights; the new caps and hints |
-| `blocks/__tests__/card.test.tsx`, `KpiGroupView.test.tsx`, `renderers.test.tsx`, `round12.test.tsx`, `round13.test.tsx`, `round14-drill.render.test.tsx`, `round14-entity-rules.test.tsx`, `gallery.a11y.test.tsx` | The panel frame, the strip tiles, sentence case, the Kind cell |
+| `blocks/__tests__/card.test.tsx`, `KpiGroupView.test.tsx`, `renderers.test.tsx`, `round12.test.tsx`, `round13.test.tsx`, `round14-drill.render.test.tsx`, `round14-entity-rules.test.tsx`, `gallery.a11y.test.tsx` | The panel frame, the strip tiles, sentence case, the Kind cell, the typed table cells (D38) |
+| `blocks/__tests__/charts.test.tsx` | Moved from the kept list: the legend draws severity glyphs and series totals (D36); every other chart assertion keeps its meaning |
 | `report/__tests__/ReportPanel.test.tsx`, `report.a11y.test.tsx`, `static-blocks.test.tsx`, `print.test.tsx`, `infographic-library.test.tsx` | The panel look and the Brief's headings |
 | `chat/__tests__/ChatMarkdown.test.tsx`, `reading-numerals.test.tsx`, `round13-close-tables.test.tsx`, `round13-polish-pw4.test.tsx`, `round13-polish-review.test.tsx`, `round16-wp15g.test.tsx`, `entry-boundary.test.ts` | Prose size, headings, geometry and polish assertions that encode the Round 13 look |
 | `pages/__tests__/Chat.test.tsx`, `Chat.starters.test.tsx`, `Chat.earlier.test.tsx`, `ChatComposerDefaults.test.tsx` | The layouts and the column |
-| `pages/casedetail/__tests__/CaseChat.starters.test.tsx`, `CaseChatPanel.test.tsx` | The embed's anatomy (D20); behaviour unchanged |
 | `soc/__tests__/console-grammar.guard.test.ts` (via `guard-allow/backlog.json`) | D28 |
 
 **New:**
@@ -1714,8 +2188,18 @@ the code is fixed):
 | `chat/__tests__/chat-page.structure.test.tsx` | A31 (jsdom axe, structure only) |
 | `chat/__tests__/chat-copy.contract.test.ts` | A28: every 6.12 string, exact |
 | `backend/tests/test_chat_record_kind_golden.py` | The golden fixture against LOGS's merged code (4.3) |
+| `chat/__tests__/lead.test.ts` | A42 |
+| `blocks/__tests__/kind-view.test.tsx` | A43, reading the golden fixture |
+| `blocks/__tests__/kind-share.test.tsx` | A44 (the shares, the dimension match, the fallback) |
+| `blocks/__tests__/event-list.test.tsx` | A45, reading the golden fixture |
+| `workspace/__tests__/scope-line.test.tsx` | A46 |
+| `blocks/__tests__/legend-totals.test.tsx` | A47 |
+| `blocks/__tests__/table-cells.test.tsx` | A48 |
+| `starters/__tests__/StarterCard.eyebrow.test.tsx` | A49 |
+| `message/__tests__/run-log-progress.test.tsx` | A50 |
+| `chat/__tests__/one-geometry.scan.test.ts` | A51 |
 
-Expected count: about 48 files touched, about 1,913 chat test cases today, a net gain of about 160
+Expected count: about 59 files touched, about 1,913 chat test cases today, a net gain of about 230
 cases.
 
 ### 9.3 Behaviour contracts that must hold (regression list)
@@ -1744,11 +2228,11 @@ reports them and the orchestrator re-measures.
 | M3 | Cold ready | at most 450 ms (no worse than Round 19's measured worst, 437 ms, with noise); 400 ms is the target recorded in AS-BUILT | 193 to 437 ms |
 | M4 | INP: Send (Enter), open the run log, toggle Report, open a history row, open a follow-up, open the inspector | at most 120 ms each | not measured |
 | M5 | During a Demo answer slowed to one event per 700 ms: the longest task and total blocking time | at most 150 ms and 100 ms | not measured |
-| M6 | Geometry at 1280 x 560, 1280 x 600, 1366 x 657, 1440 x 900, 1920 x 1080, 390 x 844, and a 768 x 1024 portrait tablet then resized to 768 x 600 with the composer focused (the keyboard open): the document never scrolls; the layout chosen matches 5.2; the column, text edge, prose and data lane widths of A1 and 6.1; a framed block no wider than the column has its title on the text edge within 1 px; the Workspace composer at most 88 px at rest, offline too; the hero composer's top identical before and after the starters land; the composer fully in view on the tablet | exact | n/a |
+| M6 | Geometry at 1280 x 560, 1280 x 600, 1280 x 800 with the report split open, 1366 x 657, 1440 x 900, 1536 x 864, 1920 x 1080 at Full width with the history rail as its strip, 390 x 844, and a 768 x 1024 portrait tablet then resized to 768 x 600 with the composer focused (the keyboard open): the document never scrolls; the layout chosen matches 5.2 (the hero from 652 px of section height, 676 px below a 45rem conversation); the column, prose and data lane widths of A1 and 6.1; one edge: the mark, the prose, every block, the action row, the follow-ups label and the composer start within 1 px of the column's start edge, and the bubble, the composer and every block that does not break out end within 1 px of its end edge; a wide block breaks out only where the lane is at least the column plus 8rem; the Workspace composer at most 88 px at rest, offline too, and the same height in the hero and docked; the hero composer's top identical before and after the starters land; the composer fully in view on the tablet; at 1440 x 900 a 12-column fan-out event table wraps its last text column, then scrolls inside its panel while the document does not (R15); the step inspector's modality matches 5.7's reference widths | exact | n/a |
 | M7 | axe-core with colour contrast on the states of 6.14, both themes, on the real build | 0 violations | 0 (Round 19, today's page) |
 | M8 | Reduced motion: transforms sampled each frame for 400 ms after Send, after opening the run log and after a block resolves | never non-identity | n/a |
-| M9 | Chunk sizes from the Vite manifest (`build.manifest`): the closure of `src/soc/pages/Chat.tsx` minus the entry's own chunks; the blocks chunks (`AnswerBlocks` plus `BlockCard`); the entry | Chat route at most 330,000 B raw, HUNT's promptbooks included (plain data, about 3,000 B, reported on its own line); blocks at most 128,000 B (`RecordKind` about 1,000 B; `BlockFrame` lives in the route chunk); entry at most 318,986 B (CHATUI's allocation 400 B, expected 0) | 316,606 B (Chat 71,662 plus the shared chat chunk 244,944); 125,262 B (3,631 plus 121,631); 316,576 B unstamped |
-| M10 | Placeholder equality: in a restored conversation with a chart, a table of 4 and of 14 rows, a KPI group and a case list, each fixed-geometry block's box when resolved equals its placeholder's box | within 1 px | n/a |
+| M9 | Chunk sizes from the Vite manifest (`build.manifest`): the closure of `src/soc/pages/Chat.tsx` minus the entry's own chunks; the blocks chunks (`AnswerBlocks` plus `BlockCard`); the entry | Chat route at most 330,000 B raw, HUNT's promptbooks included (plain data, about 3,000 B, reported on its own line); blocks at most 131,000 B (revised in the design review for the new block modules, each reported on its own line: `RecordKind` with its three glyphs about 1,000 B, `KindView` about 800 B, `EventList` about 1,200 B, `KindShare` about 1,200 B, the legend totals and the typed table cells about 800 B; `BlockFrame` moves to the route chunk, and `SegmentedControl` is already in the blocks chunk through `SimpleViews` and `RebinControl`, so it adds nothing); entry at most 318,986 B (CHATUI's allocation 400 B, expected 0) | 316,606 B (Chat 71,662 plus the shared chat chunk 244,944); 125,262 B (3,631 plus 121,631); 316,576 B unstamped |
+| M10 | Placeholder equality: in a restored conversation with a chart, a table of 4 and of 14 rows, a KPI group, a case list and a Records by kind panel, each fixed-geometry block's box when resolved equals its placeholder's box | within 1 px | n/a |
 
 The Chat page joins the UIX budgets in the Round 19 script's page table (route header 100, route
 ready 200, CLS 0.02, longest task 150, TBT 100, INP 120) once part 2 lands; REL reruns the Round 19
@@ -1759,11 +2243,14 @@ script for the release figures.
 After each part, from the seeded Demo on a production build, saved as WebP (quality 80, at most
 1,440 px wide, each under 400 KB) in `docs/research/2026-12-round20/chatui/after/`, named like the
 mockup's: start (hero) desktop light and dark; start (docked) phone light and dark; a settled chart
-answer desktop light and dark and phone light; a running turn desktop light and dark; an entity
-answer with Kind cells desktop light (part 2); a Brief desktop light (part 2); the report panel open
-(split) light; the step inspector beside the transcript at 1920 x 1080 dark and modal at 1440 light
-(part 2); the offline line light. The pairs before/NN, mockup/NN and after/NN are reviewed side by
-side.
+answer desktop light and dark, phone light (its top) and phone dark (its end, with the phone action
+row); a running turn desktop light and dark and phone light; an entity answer with Records by kind,
+"Rows shown" and the Kind column desktop light and dark, and on a phone light with the event list
+(part 2); a Brief desktop light and dark (part 2); the whole chart, entity and Brief answers at a
+tall desktop size, as `mockup/17` to `21`; the report panel open (split) light; the step inspector
+beside the transcript at 1920 x 1080 dark and modal at 1440 light with the history rail docked (part 2); a wide block breaking out
+at 1920 x 1080 at Full width with the history strip (part 2); the offline line light. The pairs
+before/NN, mockup/NN and after/NN are reviewed side by side.
 
 ---
 
@@ -1773,12 +2260,14 @@ side.
 
 Every section that describes the changed UI (line numbers on `92ace0fe`):
 
-- "The page" (19): the centred column, the quiet toolbar, the rail's look.
+- "The page" (19): the centred column that every part of an answer lines up with, the quiet toolbar,
+  the rail's look, and on a phone the scope line under the conversation's title (D35).
 - "Conversation width" (40; the reading column at 44, the small-result rule at 62): the three widths
   now say how wide charts and tables may grow, Comfortable at the column's width (D3); the reading
   column becomes the centred column.
 - "Start a chat" (67): the hero on screens with room, the composer in the middle and the suggestions
-  under it, the docked form on phones and short screens, the trust line, the 2 x 2 grid.
+  under it, the docked form on phones and short screens, the trust line, the 2 x 2 grid of tiles,
+  each led by its family name (D37).
 - "Suggested questions" (86): the cards' fixed height and the full question in the tooltip; the one
   list at the end of an answer instead of chips (172 says "the chips under an answer").
 - "Catching up in an open conversation" (160): unchanged behaviour; the line sits in the column.
@@ -1790,17 +2279,21 @@ Every section that describes the changed UI (line numbers on `92ace0fe`):
   row": it now collapses in place at the top); the waiting, recovering and stopping states.
 - "Leave and come back" (405): the rejoined turn shows its steps under the same process line.
 - "Read an answer" (436): the new order (process line, notice, answer, blocks, the action row, the
-  one list); "the meta row" (446) becomes "the action row", with the lookups and time now on the
-  process line.
+  one list); a short first paragraph set larger as the answer's lead (D31); "the meta row" (446)
+  becomes "the action row", with the lookups and time now on the process line.
 - "Follow-ups" (489) and "When nothing matched" (517): one list under "Follow-ups", the widening
   rows with "Widen the search:" at its end.
-- "Charts, tables, and other blocks" (530): blocks on panels; a Brief's headings; the Kind column of
-  log tables in LOGS's words, with one sentence that "Event" means an event log record.
+- "Charts, tables, and other blocks" (530): blocks on panels; a Brief's headings; chart legends with
+  each series' total (D36); the status, case and risk cells (D38); the Kind column of log tables in
+  LOGS's words with its symbol, with one sentence that "Event" means an event log record; "Rows
+  shown", which narrows a table to one kind and counts only the rows the table holds (D32); Records
+  by kind, the exact split when the assistant counts by kind (D33); and on a phone, event tables as
+  a list that leads with the kind (D34).
 - "Sources, citations, and console links" (882): Sources on the action row.
 - "Inspect a lookup" (899): one inspector; beside the conversation on wide screens, over it
   otherwise.
-- "Tokens and cost" (946; "the meta row" at 975): the action row; the running figures on the process
-  line.
+- "Tokens and cost" (946; "the meta row" at 975): the action row, which keeps the cost in sight on a
+  phone (D40); the running figures on the process line.
 - "Stop, retry, and ask again" (1002): the offline line, and that Send still tries.
 - "Add to a report" (1106; "meta row" at 1112) and "The report panel" (1125): the action row's In
   report chip; the panel's look.
@@ -1830,12 +2323,17 @@ Checked and unchanged (REL's list, `rel/SPEC.md:1179-1184`): `docs/getting-start
   decide an inspector's modality from its own geometry, as the chat's step inspector does). No new
   shared primitive; the data token is chat-local.
 - Chat-revamp SPEC amendment **A75** (`docs/research/2026-10-chat-revamp/SPEC.md`, after A74): the
-  centred column with its box and text edges, the process line in place of the meta row's lead and
-  the run log's fold, the action row, the one list, the hero and docked starts, the trust line, the
-  single inspector host, the offline line, `CHAT_FIELD_TEXT`.
+  centred column with one edge for boxes and text, wide blocks breaking out only from the column plus
+  8rem, the process line led by the mark in place of the meta row's lead and the run log's fold, the
+  run log as a timeline under the mark, the lead paragraph, the action row with its phone rule, the
+  one list with 44 px rows, the hero and docked starts with their tiles and eyebrows, the trust line,
+  the phone scope line, the single inspector host, the offline line, `CHAT_FIELD_TEXT`, and a
+  pointer to the design review (CHATUI 6.0).
 - BLOCKS amendment **41** (`docs/research/2026-10-chat-revamp/BLOCKS.md`, after 40): blocks on the
-  panel surface without a hang (amends 32 and 33), the Brief's title and section headings, strip KPI
-  tiles (amends 28), the Kind cell as a data token, placeholders from `BlockFrame` with derived body
+  panel surface without a hang and with one control at rest (amends 32 and 33), the Brief's title and
+  section headings, strip KPI tiles (amends 28), the Kind cell as LOGS's word with its glyph, the kind
+  view control, Records by kind as a categories view, the phone event list, legends with series
+  totals, the typed table cells and the slack column, placeholders from `BlockFrame` with derived body
   heights.
 
 ### 10.3 API reference
@@ -1844,13 +2342,17 @@ Checked and unchanged (REL's list, `rel/SPEC.md:1179-1184`): `docs/getting-start
 
 ### 10.4 CHANGELOG lines (for REL, under 0.2.1, Changed)
 
-- "Workspace chat is rebuilt: one centred column, a start screen with the message box in the middle
-  of the page where there is room, answers that open with one line saying what the assistant did,
-  charts and tables on the same panels as the dashboards, follow-ups as a short list, and a lighter
-  message box. The conversation width setting now controls how wide charts and tables may grow;
-  Full width stays the default."
-- "Chat tables of log records show a Kind column that tells alerts, event logs and records from
-  feeds that declare no role apart, in the same words as the Logs page and every export." (with LOGS)
+- "Workspace chat is rebuilt: one centred column that every part of an answer lines up with, a start
+  screen with the message box in the middle of the page where there is room, answers that open with
+  one line saying what the assistant did and a larger first sentence, charts and tables on soft
+  panels like the dashboards, follow-ups as a short list, and a lighter message box. The conversation
+  width setting now controls how wide charts and tables may grow; Full width stays the default."
+- "Chat tables of log records name each record's kind (Alert, Event or Undeclared) with its own
+  symbol, can show one kind of row at a time, and show a Records by kind panel with the exact split
+  when the assistant counts by kind; on a phone they read as a list. The words match the Logs page and
+  every export." (with LOGS)
+- "On a phone, chat shows what a question searches under the conversation's title, and each answer
+  keeps its sources and cost in sight."
 - "Chat says when the browser reports you are offline; a question sent then may fail and offers
   Retry."
 - "The lookup inspector is one panel for the whole conversation, beside it on wide screens."
@@ -1864,23 +2366,34 @@ Checked and unchanged (REL's list, `rel/SPEC.md:1179-1184`): `docs/getting-start
 - The assistant mark is a generic sparkle; the Console's own brand mark is the target for a later
   round, and an organisation's logo is not used in answers.
 - The step inspector sits beside the conversation only when 640 px of conversation stay uncovered
-  (in practice from about 1,850 px of window with the history rail docked); otherwise it is modal.
+  (with the history rail docked, from a window of about 1,530 px with the navigation collapsed or
+  1,710 px with it open); otherwise it is modal.
 - The structured hunt outcome (`ChatResponse.hunt`) has no dedicated look yet; hunts answer through
   notes, text and tables (HUNT-D12).
 - The Kind column shows only in tables LOGS's tools build; answers saved before 0.2.1 show none.
+- Records by kind appears when the assistant counts records by kind; until LOGS's entity profile
+  carries that split (4.3, request 5), an entity question shows it only when the assistant also ran
+  the count.
+- "Rows shown" counts the rows a table holds (its newest records), not every record the search
+  found; the caption and Records by kind give the totals.
+- An event table with many columns is wider than the 48rem column: its last text column wraps first,
+  then the table scrolls inside its panel; at Full width on a wide screen it uses the whole lane.
+- A first paragraph that passes 280 characters while it is being written switches once from the
+  lead size to the body size.
 
 ### 10.6 What's new highlight (for REL)
 
 REL's plan names the highlight and its title (`rel/SPEC.md:548`, `:1239-1242`): id `chat-page`,
 "The chat page, rebuilt", with REL's summary. CHATUI supplies:
 
-- Details (at most 280 characters): "Answers open with one line saying what the assistant did, and
-  charts and tables sit on the same panels as your dashboards. A new chat puts the message box in
-  the middle of the page. The width setting now sets how wide charts may grow; Comfortable is
-  narrower than before." (271)
-- Alt texts. Light: "Workspace Chat with a finished answer: the question on the right, a line
-  reading what the assistant did, a short answer and a table of rules on a tinted panel, then a short
-  list of follow-up questions above the message box." Dark: the same in the dark theme.
+- Details (at most 280 characters): "Answers open with one line saying what the assistant did and a
+  larger first sentence; charts and tables sit on soft panels like your dashboards, and log tables
+  tell alerts from event logs. A new chat puts the message box mid-page. Comfortable width is
+  narrower than before." (273)
+- Alt texts. Light: "Workspace Chat with a finished answer in one centred column: the question on the
+  right, a line reading what the assistant did, a larger first sentence, a table of rules on a tinted
+  panel, then a short list of follow-up questions above the message box." Dark: the same in the dark
+  theme.
 
 ### 10.7 Screenshots for the release, and how to reach each state
 
@@ -1898,8 +2411,10 @@ dialog dismissed, at 1440 x 900:
 | `investigate-logs-{light,dark}` | New chat, ask "Investigate all logs from 198.51.100.77", wait for the end of the answer, scroll the lane to its end |
 | The start screen (hero) | `#/chat`, New chat (the composer then shows its focus frame, which is correct); wait 2 s for the suggestions |
 | A running answer | Add the before script's stream-slowing init script (`before/capture-before.mjs`, `SLOW`: one NDJSON line per 700 ms), New chat, ask "Investigate all logs from 198.51.100.77", capture 3 to 4 s after Enter, while `[data-turn-status="running"]` exists |
-| The step inspector | A finished entity answer; select its process line to expand the run log; select **Inspect** on the first step; at 1920 x 1080 with the navigation collapsed it is beside the conversation, at 1440 it is modal |
+| The step inspector | A finished entity answer; select its process line to expand the run log; select **Inspect** on the first step; at 1920 x 1080 with the navigation collapsed it is beside the conversation, at 1440 with the history rail docked it is modal |
 | The phone start | 390 x 844 at 2x, `#/chat`, New chat |
+| Records by kind and the Kind column | New chat, ask "Investigate all logs from 198.51.100.77", wait for the end of the answer, scroll the lane to the Records by kind panel. It appears once LOGS's Demo planner counts by kind or the entity profile carries the split (4.3, requests 4 and 5); until then the capture shows "Rows shown" and the Kind column, and AS-BUILT says so |
+| The phone event list | 390 x 844 at 2x, the same question, scroll the lane to "Matching records" |
 
 For the release REL takes, from the merged tree into `docs/assets/releases/0.2.1/`: `chat-page`
 light and dark, `investigate-logs` light and dark, and `workspace-chat`; a phone capture is not
@@ -1919,18 +2434,23 @@ needed for the highlight, because 6.14 keeps the phone's structure.
 | R4 | Charts on the tinted panel lose contrast (light series on the light panel) | The dashboards already draw the same chart kit on panels; the contrast gate (`npm run gates`) measures the panel pairs; any series below 3:1 on the panel is a fix in the chart kit's token use, not a new token |
 | R5 | The non-modal inspector changes focus behaviour tests rely on | The Audit inspector is the reference (UI standard, Side sheets); `beside` only replaces the width rule; A22 and the side sheet's own tests |
 | R6 | LOGS or HUNT land late, or LOGS keeps `record_kind` out of the display keys | Their slots render nothing; D18 lands as a follow-up commit before integration (7.4, 8.2); A20 is recorded as not applicable rather than faked (4.3) |
-| R7 | The size container on the conversation section changes how its children size | Its size comes from the frame (definite); M6 checks seven sizes; the inline-size queries it already serves keep working (a size container is also an inline-size container) |
+| R7 | The size container on the conversation section changes how its children size | Its size comes from the frame (definite); M6 checks nine sizes; the inline-size queries it already serves keep working (a size container is also an inline-size container) |
 | R8 | The reveal gate delays a large restored thread's first paint by up to 1,000 ms | The loader shows instead of a blank lane; the rail, toolbar and composer stay usable; the conditional preload usually settles the chunk first; M1 (c) measures it on a cold, throttled cache too |
 | R9 | The chat chunks grow | M9 budgets with HUNT's share named; no new dependency; CSS-only motion (D17) |
 | R10 | Lifting the start stack's state regresses one of its many rules (slots, hides, Undo, hold, floor, Retry) | The kept starter tests run unchanged; `useStartStack.test.tsx` covers the lifted state and A37 the keyboard; the docked layout renders the same composition as today |
 | R11 | Keeping the dock's DOM place while layouts change is harder than moving it | It is the only way to keep the textarea's focus through the send; A6 checks node, parent and index identity |
 | R12 | LOGS changes a word after CHATUI builds | The golden fixture is written from LOGS's code; any drift fails CHATUI's tests (4.3) |
+| R13 | Records by kind needs LOGS's requests 4 to 6; without them the panel never shows | It renders only a block LOGS produces, so a late request costs the panel, never a wrong figure; the Kind cell, "Rows shown" and the prose's counts by kind carry the distinction meanwhile (10.5); AS-BUILT records what shipped |
+| R14 | "Rows shown" counts beside the answer's exact counts by kind read as a contradiction | The visible label "Rows shown", the option names with their counts, the caption "Newest 6 of 12" and Records by kind's exact figures; the control appears only when the rows hold two kinds or more |
+| R15 | LOGS's fan-out event table carries up to 12 columns, wider than the 48rem column at 1440 with the nav open (the lane is 888 px, under the 8rem break-out threshold) | The last text column wraps before the table scrolls (D38); the table scrolls inside its panel under the fade; Expand and Full width on a wider screen give it room; a phone gets the list (D34); M6 runs 1440 x 900 with a 12-column fixture |
+| R16 | The hero now needs 652 px of section height (the first draft 608), so more short laptops get the docked start | One 88 px composer keeps 1536 x 864 laptops on the hero; the docked start is a designed state (D22), not a fallback; M6 runs 1280 x 800, 1366 x 657 and 1536 x 864 |
+| R17 | The lead switches size once when a streaming first paragraph passes 280 characters | It happens only while text is being written, only once and never back, and never on a restored or settled answer (D31); M1's variants never stream |
 
 ### 11.2 Open questions, with the recommended answer
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Hero on desktop and docked on phones, or one layout everywhere? | Hero where it fits by measurement (608 px of section height and 560 px of width, with hysteresis), docked elsewhere (D7, D22, 5.2): the keyboard and the thumb argue for the bottom on a phone, and a short laptop keeps today's two columns |
+| Q1 | Hero on desktop and docked on phones, or one layout everywhere? | Hero where it fits by measurement (652 px of section height and 560 px of width, with hysteresis), docked elsewhere (D7, D22, 5.2): the keyboard and the thumb argue for the bottom on a phone, and a short laptop keeps today's two columns |
 | Q2 | Should the default width move from Full width to Wide now that text is centred? | No. Keep Full width (Round 12's operator ask); the centred column already gives the calm reading line |
 | Q3 | Keep the trust line, and where? | Keep it, 8 px under the start composer, without "Read-only" (D16) |
 | Q4 | Sparkles as the assistant mark, or the organisation's logo? | Sparkles for 0.2.1: it signals "AI-written" in every product studied and stays legible at 14 px; the Console's own brand mark is the target and a known limitation (10.5) |
@@ -1938,9 +2458,12 @@ needed for the highlight, because 6.14 keeps the phone's structure.
 | Q6 | Should follow-ups stay chips on the Case Manager embed? | The embed's follow-ups take the one list like the Workspace; its case chips before the first message stay chips (D20, D29) |
 | Q7 | The Demo answered a cases question with an events count (3.4) | For LOGS (alerts versus events in the Demo planner); 10.7's capture step depends on it and names a fallback question |
 | Q8 | Should the structured hunt outcome get a renderer this round? | No (HUNT-D12); a later round can add a block after both packages settle |
-| Q9 | The entity block's "Events" count and the "Matching events" title also count alerts | For LOGS: "Records" and "Matching records" when a source's feeds include alerts would follow LOGS's own rule; CHATUI renders whatever LOGS sends (4.3) |
+| Q9 | The entity block's "Events" count and the "Matching events" title also count alerts | Resolved by the orchestrator: LOGS renames them "Records" and "Matching records" in every case; CHATUI renders whatever LOGS sends (4.3) |
 | Q10 | Will LOGS add `record_kind` to the three log tools' display keys? | Recommended, a one-line change per tool; without it the run log cannot name the kind filter (4.3, request 1) |
 | Q11 | Will LOGS export the read list's plural filter words from `record-kind.ts`? | Recommended, so chat and the AI investigation tab share one place for every kind word (4.3, request 2) |
+| Q12 | Will LOGS give the `record_kind` categories artifact a fixed title, dimension and words, export the dimension, and emit it from `investigate_entity` (4.3, requests 4 to 6)? | Recommended: request 4 is needed anyway (`GROUP_TITLES` must hold the new group field); requests 5 and 6 are a few lines each and make the operator's alerts-versus-event-logs answer visible on the first entity question |
+| Q13 | Should the hero's composer be taller than the docked one, as direction C drew it? | No: one height keeps the glide a pure move with nothing resized, and keeps the hero on 1536 x 864 laptops (D7, 5.2) |
+| Q14 | Should every block carry a visible provenance mark ("Measured · step 2"), as direction B drew it? | Not this round: the appeal judge read it as chrome on every block, and the ⋯ menu's first line already states who produced the values (`BlockCard.tsx:1-11`); a later round may surface it beside the caption if analysts ask |
 
 ---
 
@@ -2012,10 +2535,13 @@ Sources read for this SPEC (web search, December 2026) and the repository's own 
   the user and the password, never stored in the file), steps `start`, `answer`, `stream` (slows the
   NDJSON stream in the browser to one line per 700 ms to catch the run log), `report`, `phone`;
   converted to WebP at quality 80.
-- Mockup: open `mockup/chat-mockup.html` in any browser (no network); `node mockup/render-mockup.mjs
-  <out>` renders 22 PNGs (5 views x 2 devices x 2 themes, plus the start suggestions as rows in both
-  themes); the 16 in `mockup/` were converted to WebP at quality 82 with ImageMagick
-  (`convert in.png -quality 82 out.webp`). The first draft's mockup rendered 16 (4 views x 2 x 2).
+- Mockup: open `mockup/chat-mockup.html` in any browser (no network);
+  `PLAYWRIGHT_MODULE=<a folder holding node_modules/playwright> node mockup/render-mockup.mjs <out>`
+  renders the 21 PNGs of 6.15 under their final names (an optional second argument filters by name);
+  they were converted to WebP at quality 82 with ImageMagick (`convert in.png -quality 82 out.webp`).
+  The first draft's mockup rendered 22 and kept 16; it is in `directions/A/`.
+- Directions: each of `directions/B/`, `C/` and `D/` holds its `chat-mockup.html`, its
+  `render-mockup.mjs` (same usage) and its `DIRECTION.md`; `directions/A/` holds the first draft's.
 
 ---
 
@@ -2024,7 +2550,7 @@ Sources read for this SPEC (web search, December 2026) and the repository's own 
 Every point of `CRITIQUE.md` (2 blockers, 17 majors, 14 minors) was checked against the code on
 `92ace0fe` and against the LOGS, HUNT and REL SPECs as revised; each was confirmed. All 19 blockers
 and majors are resolved in this text, and where the critique asked for design changes, in the mockup
-and its screenshots (`mockup/01` to `16`, re-rendered; review copies of the PNGs are kept with the
+and its screenshots (`mockup/01` to `16` at the time, now kept in `directions/A/`, re-rendered; review copies of the PNGs are kept with the
 package's scratch screenshots). Twelve minors are resolved; two are resolved with one part declined,
 for the reasons given.
 
@@ -2068,3 +2594,33 @@ On the critique's notes on the open questions: Q1 is answered by measured fit wi
 (point 4); Q2, Q5, Q7 and Q8 stand as agreed; Q3 places the trust line under the composer without
 "Read-only" (point 23); Q4 keeps Sparkles with the brand mark recorded as the target (point 27); Q6
 puts follow-ups and zero-result suggestions in one list (point 15). Q9 to Q11 are new, for LOGS.
+
+### 12.1 After the design direction review
+
+The review (6.0) changed the look, not the machine. Every engineering resolution above still holds
+except where this table says how it changed.
+
+| Point | Resolution in section 12 | After the review |
+|---|---|---|
+| 1 | The pre-selection frame, the 1,000 ms ceiling, the layout hint | Kept unchanged (D8 (a), 5.1, 5.2) |
+| 2 | `COMPOSER_FOCUS_FRAME` byte for byte; New chat focuses the composer | Kept unchanged (D10); the composer's resting shadow stays `shadow-elev1` (C's `shadow-elev2` declined, G10). The point's note that `mockup/01` and `02` draw the frame no longer holds: the final 01 and 02 draw a cold load, which moves no focus and so shows neither the frame nor the hint (6.4, 6.15); the start capture after New chat shows the frame (10.7) |
+| 3 | The record-kind contract on what LOGS ships; one vocabulary; the golden fixture; requests 1 and 2 | Kept; the Kind cell is now LOGS's word with a glyph and no chip (`BellRing`, `Activity`, `CircleDashed`, D18); three requests added for Records by kind (4.3, requests 4 to 6, D33); the kind view control and the phone list read the same fixture (A43, A45) |
+| 4 | The hero by measured fit, with hysteresis, never re-decided on a height change | Kept; the numbers change with the final sizes: 652 px to fit, 700 px from docked, the spacer `clamp(1rem, calc(40cqh - 16.75rem), 12rem)` (5.2); M6 adds 1280 x 800 with the report open, 1536 x 864 and 1920 x 1080 at Full width with the strip, as the build judge asked |
+| 5, 6 | The lifted start stack and Ctrl+Z; a transcript header forces the docked start | Kept unchanged |
+| 7 | The Case Manager embed keeps its 42rem start-aligned column; `CONTENT_COL` byte for byte | Kept; simpler, since no `--chat-inset` exists anywhere (D2, D20) |
+| 8 | One inspector host, `beside` from measured geometry | Kept: the rule and the 640 px threshold are unchanged (D14, 5.7). Its reference widths are corrected (1440 with the navigation at 64 and the strip leaves 767 px, so the inspector is beside the conversation there; 1440 is modal with the rail docked), and so is the known limitation's window width (10.5) |
+| 9 | Boxes on the column edge, text rows inset 16 px, so compact and wide blocks share a text edge | Changed: boxes and the text outside them share the column edge and each box pads its own text (D2); a wide block breaks out only from a lane of the column plus 8rem (D3), so blocks either share both edges or stand out by at least 4rem a side. The critique's concern (two text edges a few pixels apart) is met by the break-out threshold instead of the inset. M6 and A1 assert the one edge |
+| 10 | Placeholders from `BlockFrame` with derived heights; the reveal gate | Kept; M10 adds the Records by kind panel |
+| 11 | Every running state on the process line with its mark form | Kept; the resting mark is the brand tile (D13) and the running timeline hangs from the mark (6.7); progress only where `step.progress` is sent (D39) |
+| 12, 13, 14 | The offline line; notice roles; `CHAT_FIELD_TEXT` | Kept unchanged |
+| 15 | Three token styles; zero-result suggestions as rows of the one list; fixed-height start cards; rows declined | Kept at three, restyled: the control chip filled, the data token unchanged, the category pill outlined; the Kind cell is no longer a token (D29). The one list keeps the widening rows but brings the hairlines back, with 44 px rows (D9). Start tiles keep one fixed height, now 104 px with the family eyebrow (D37). Rows stay declined, the reasons now written in 6.4 |
+| 16 | Prose headings above the body size | Kept; the body is now 16/28 and a short first paragraph a lead (D4, D31); a Brief's title is now `text-2xl` (20/26) rather than `text-xl`, in a 24 px padded document (D6, 6.9) |
+| 17, 18, 19 | Docs and REL inputs; part 2's cut rule; the measurement gate | Kept; the docs, CHANGELOG lines, limitations and capture steps are updated (section 10; the What's new details are now 273 characters); part 2's never-cut item 5 now includes the kind view control, the phone list and Records by kind (8.2) |
+| 22 | The mockup and the text agree | Kept as a rule; the mockup is redrawn as direction C with the grafts (6.15); the phone action row now keeps Sources and the cost (D40), superseding the narrow rule the first redraw followed |
+| 24 | The composer's centre at 40% of the conversation; the reserved catch-up slot | Kept, with the new spacer (5.2) |
+| 27 | Sparkles as the mark, the brand mark a known limitation | Kept; the tile is now inline at the start of the process line, with no gutter or spine (D13) |
+| 28 | Phone details | Kept; the phone toolbar gains the scope line (D35) and the event table becomes a list (D34) |
+| 31 | New colour pairs in the contrast gate | Kept and extended for the final design's pairs (6.3) |
+| 21 | Smaller code-fact and coordination errors (Appendix B rendered 22) | Kept; Appendix B now renders 21 views (6.15), and the first draft's 22-view script is in `directions/A/` |
+| 29 | Chunk budgets with the other packages' share; `RecordKind` fits the blocks chunk | Changed: the blocks chunk now also holds `KindView`, `EventList`, `KindShare`, the legend totals and the typed table cells, about 4,000 B net over today's 125,262 B, more than the first draft's 128,000 B budget left; M9's blocks budget is 131,000 B with each new module reported on its own line. The route budget (330,000 B, HUNT's share included) and the entry budget are unchanged |
+| 20, 23, 25, 26, 30, 32, 33 | As resolved | Kept unchanged |
