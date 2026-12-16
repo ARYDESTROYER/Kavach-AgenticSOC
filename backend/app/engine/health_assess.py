@@ -480,7 +480,8 @@ def parse_iso(value: Any) -> datetime | None:
 
 
 def iso(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).isoformat()
+    """ISO 8601 UTC to the second."""
+    return dt.astimezone(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def time_text(value: Any, now: datetime | None = None) -> str:

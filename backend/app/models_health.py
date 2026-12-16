@@ -600,8 +600,8 @@ class HealthHistory(BaseModel):
     started_at: str
     #: The last point's time.
     end_at: str
-    #: Ids in health SPEC 5.1, equal lengths.
-    series: dict[str, list[float | None]]
+    #: Ids in health SPEC 5.1, equal lengths (an integer when the point is whole).
+    series: dict[str, list[int | float | None]]
 
 
 class RuntimeHealth(BaseModel):

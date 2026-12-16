@@ -139,7 +139,21 @@ def _wall() -> datetime:
 
 
 def _iso(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).isoformat()
+    """ISO 8601 UTC to the second (the Health payload stays small)."""
+    return dt.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def iso_seconds(value: Any) -> str | None:
+    """Any ISO time as UTC to the second, or ``None`` when it does not parse."""
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return _iso(dt)
 
 
 # --------------------------------------------------------------------------- #
@@ -937,13 +951,23 @@ class SeriesRing:
         if last is not None:
             idx = idx[-last:]
         data = self._data[name]
-        return [None if math.isnan(data[i]) else round(data[i], 3) for i in idx]
+        return [_point(data[i]) for i in idx]
 
     def times(self, last: int | None = None) -> list[float]:
         idx = self._order()
         if last is not None:
             idx = idx[-last:]
         return [self._at[i] for i in idx]
+
+
+def _point(value: float) -> float | int | None:
+    """A trend point as JSON keeps it short: ``None`` for not measured, an integer when
+    whole, else one decimal."""
+    if math.isnan(value):
+        return None
+    if value.is_integer():
+        return int(value)
+    return round(value, 1)
 
 
 HOUR_SERIES: tuple[str, ...] = (
@@ -1187,6 +1211,71 @@ def _task_alive(task: Any) -> bool:
     return task is not None and not task.done()
 
 
+# The reads that need I/O, each bounded and cached in the hub (health SPEC 5.5 step 2).
+# ``collect`` starts every one it needs at once, so the slowest bounds the whole read.
+def _read_defs(state: Any, *, with_rows: bool, demo: bool) -> dict[str, tuple[float, Callable[[], Any], float]]:
+    """``{cache key: (ttl, factory, timeout)}`` for this read."""
+    from ..api.routes_models import _budget_gate, _events_share_reached_at
+    from ..llm.readiness import ai_runtime_status_for
+
+    async def read_budget() -> dict[str, Any]:
+        status = await _budget_gate(state).status()
+        share = status.get("events_share") if isinstance(status.get("events_share"), dict) else None
+        reached_at = None
+        if share and share.get("reached"):
+            reached_at = await _events_share_reached_at(state)
+        return {"status": status, "reached_at": reached_at}
+
+    async def read_jobs() -> dict[str, Any]:
+        return await state.jobs.status_counts(now_millis=int(_wall().timestamp() * 1000))
+
+    async def read_readiness() -> dict[str, Any]:
+        if demo:
+            # The Demo runs on the deterministic mock runtime whatever the stored model
+            # settings name (``ai_runtime_status_for`` reads the real settings).
+            return {"ready": True, "provider": "mock"}
+        return await ai_runtime_status_for(state)
+
+    defs: dict[str, tuple[float, Callable[[], Any], float]] = {
+        _readiness_key(state): (READINESS_TTL_S, read_readiness, SUB_READ_TIMEOUT_S),
+        "budget": (BUDGET_TTL_S, read_budget, SUB_READ_TIMEOUT_S),
+        "workers": (WORKERS_TTL_S, state.scheduler_health, SUB_READ_TIMEOUT_S),
+        "jobs": (JOBS_TTL_S, read_jobs, SUB_READ_TIMEOUT_S),
+    }
+    if with_rows:
+        defs[_rows_key(state, demo)] = (ROWS_TTL_S, _rows_factory(state, demo), SUB_READ_TIMEOUT_S)
+    return defs
+
+
+def _readiness_key(state: Any) -> str:
+    return f"readiness:{getattr(state, 'demo_run_id', None) or 'real'}"
+
+
+def _rows_key(state: Any, demo: bool) -> str:
+    return f"rows:{getattr(state, 'demo_run_id', None)}" if demo else "rows:real"
+
+
+def _rows_factory(state: Any, demo: bool) -> Callable[[], Any]:
+    if demo:
+        from .source_insights import enrich_demo_health_rows
+
+        return lambda: enrich_demo_health_rows(state, [dict(r) for r in state.demo_source_health_overlay()])
+    from ..api.routes import _sources_health_rows
+    from .source_insights import enrich_health_rows
+
+    async def build() -> list[dict[str, Any]]:
+        rows = await _sources_health_rows(state)
+        return await enrich_health_rows(state, rows)
+
+    return build
+
+
+async def _read(hub: HealthHub, defs: dict[str, tuple[float, Callable[[], Any], float]], key: str, *,
+                refresh: bool) -> _Cached:
+    ttl, factory, timeout = defs[key]
+    return await hub.cached(key, ttl, factory, timeout=timeout, refresh=refresh)
+
+
 def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns: list) -> Any:
     from .. import __version__
     from ..api.routes import _release_channel
@@ -1273,6 +1362,33 @@ def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns
     )
 
 
+async def _route_probe(state: Any, hub: HealthHub) -> None:
+    """Without a sampler the route probes the store itself, at most every 10 s."""
+    last = hub.probes[-1] if hub.probes else None
+    if last is not None and _mono() - last.mono < ROUTE_PROBE_TTL_S:
+        return
+    if hub._probe_task is None or hub._probe_task.done():
+        hub._probe_task = asyncio.ensure_future(probe_store(state))
+        try:
+            hub.record_probe(await asyncio.wait_for(asyncio.shield(hub._probe_task), STORE_PROBE_TIMEOUT_S + 0.5))
+        except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
+            pass
+    else:
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(asyncio.shield(hub._probe_task), STORE_PROBE_TIMEOUT_S + 0.5)
+
+
+async def _sizes_prefetch(state: Any, hub: HealthHub) -> None:
+    """The store sizes: stale while a refresh runs in the background, else read now
+    (bounded by 3 s)."""
+    entry = hub.cache.get("sizes")
+    if entry is not None and entry.value is not None:
+        if _mono() - entry.read_mono >= SIZES_TTL_S and (entry.task is None or entry.task.done()):
+            hub.spawn(hub.cached("sizes", SIZES_TTL_S, lambda: store_sizes(state), timeout=SIZES_TIMEOUT_S))
+        return
+    await hub.cached("sizes", SIZES_TTL_S, lambda: store_sizes(state), timeout=SIZES_TIMEOUT_S)
+
+
 async def _store_block(state: Any, hub: HealthHub, *, sampler_running: bool, with_sizes: bool,
                        unknowns: list, inputs: Any) -> Any:
     from ..api.routes_diagnostics import _schema_migration_block
@@ -1280,15 +1396,7 @@ async def _store_block(state: Any, hub: HealthHub, *, sampler_running: bool, wit
     from .health_assess import unknown
 
     if not sampler_running:
-        last = hub.probes[-1] if hub.probes else None
-        if last is None or _mono() - last.mono >= ROUTE_PROBE_TTL_S:
-            if hub._probe_task is None or hub._probe_task.done():
-                hub._probe_task = asyncio.ensure_future(probe_store(state))
-                try:
-                    hub.record_probe(await asyncio.wait_for(asyncio.shield(hub._probe_task),
-                                                            STORE_PROBE_TIMEOUT_S + 0.5))
-                except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
-                    pass
+        await _route_probe(state, hub)
     probes = list(hub.probes)
     inputs.store_probes = tuple(probes)
     if not probes:
@@ -1314,19 +1422,12 @@ async def _store_block(state: Any, hub: HealthHub, *, sampler_running: bool, wit
     migration = _schema_migration_block(state)
     sizes = None
     if with_sizes:
+        await _sizes_prefetch(state, hub)
         entry = hub.cache.get("sizes")
         if entry is not None and entry.value is not None:
-            # Stale while it refreshes in the background (never awaited past 3 s).
-            stale = _mono() - entry.read_mono >= SIZES_TTL_S
-            if stale and (entry.task is None or entry.task.done()):
-                hub.spawn(hub.cached("sizes", SIZES_TTL_S, lambda: store_sizes(state), timeout=SIZES_TIMEOUT_S))
             sizes = entry.value
         else:
-            entry = await hub.cached("sizes", SIZES_TTL_S, lambda: store_sizes(state), timeout=SIZES_TIMEOUT_S)
-            if entry.value is not None:
-                sizes = entry.value
-            else:
-                unknowns.append(unknown("store.sizes", entry.reason or "timeout_3"))
+            unknowns.append(unknown("store.sizes", (entry.reason if entry is not None else "") or "timeout_3"))
     return StoreBlock(
         backend=store_backend(state), store_type=st_type, persistent=persistent, top_bar=top_bar,
         reachable=None if last is None else bool(last.ok), latency_ms=None if last is None else last.ms,
@@ -1379,7 +1480,7 @@ def _row_state(row: dict[str, Any], *, collection_paused: bool, receiver: dict |
 
 
 async def _sources_block(state: Any, hub: HealthHub, *, with_rows: bool, refresh: bool, demo: bool,
-                         now: datetime, unknowns: list, inputs: Any) -> Any:
+                         now: datetime, unknowns: list, inputs: Any, defs: dict[str, Any]) -> Any:
     from ..connectors.registry import get_registry
     from ..models_health import CollectionReading, ReadClassCounts, SourceRow, SourcesBlock
     from . import receiver_status
@@ -1394,10 +1495,10 @@ async def _sources_block(state: Any, hub: HealthHub, *, with_rows: bool, refresh
     poller = getattr(state, "poller", None)
     poller_alive = _task_alive(getattr(poller, "_task", None))
     inputs.poller_alive = poller_alive if bg else None
-    if not bg:
+    if demo:
+        paused_reason = "demo"  # health SPEC 4.9: the Demo's collection reads paused for the Demo
+    elif not bg:
         paused_reason = "background_off"
-    elif demo:
-        paused_reason = "demo"
     elif kill:
         paused_reason = "kill_switch"
     elif not prefs.setup_complete:
@@ -1412,26 +1513,11 @@ async def _sources_block(state: Any, hub: HealthHub, *, with_rows: bool, refresh
     raw: list[dict[str, Any]] | None = None
     if demo:
         raw = [dict(r) for r in state.demo_source_health_overlay()]
-        if with_rows:
-            from .source_insights import enrich_demo_health_rows
-
-            entry = await hub.cached(f"rows:{state.demo_run_id}", ROWS_TTL_S,
-                                     lambda: enrich_demo_health_rows(state, [dict(r) for r in raw or []]),
-                                     refresh=refresh)
-            if entry.ok and entry.value is not None:
-                raw = entry.value
-    elif with_rows:
-        from ..api.routes import _sources_health_rows
-        from .source_insights import enrich_health_rows
-
-        async def build() -> list[dict[str, Any]]:
-            rows = await _sources_health_rows(state)
-            return await enrich_health_rows(state, rows)
-
-        entry = await hub.cached("rows:real", ROWS_TTL_S, build, refresh=refresh)
+    if with_rows:
+        entry = await _read(hub, defs, _rows_key(state, demo), refresh=refresh)
         if entry.ok and entry.value is not None:
             raw = [dict(r) for r in entry.value]
-        else:
+        elif not demo:
             unknowns.append(unknown("sources.rows", entry.reason or "failed"))
 
     snaps: dict[str, Any] = {}
@@ -1567,7 +1653,7 @@ async def _sources_block(state: Any, hub: HealthHub, *, with_rows: bool, refresh
                 source_id=sid, name=meta["name"], source_type=meta["source_type"], kind=meta["kind"],
                 enabled=meta["enabled"], state=state_word,  # type: ignore[arg-type]
                 reason=row.get("status_reason") if state_word in ("failing", "retrying") else None,
-                poll_error_kind=row.get("poll_error_kind"), last_poll_at=row.get("last_poll_at"),
+                poll_error_kind=row.get("poll_error_kind"), last_poll_at=iso_seconds(row.get("last_poll_at")),
                 last_event_at=_ms_to_iso(last_ms),
                 lag_seconds=max(0, (now_ms - last_ms) // 1000) if last_ms > 0 else None,
                 events_per_min=round(float(row.get("events_per_min") or 0.0), 2),
@@ -1575,7 +1661,10 @@ async def _sources_block(state: Any, hub: HealthHub, *, with_rows: bool, refresh
                 reads_granted_1h=counts["granted"] if counts else None,
                 reads_waited_1h=counts["waited"] if counts else None,
                 reads_refused_1h=counts["refused"] if counts else None,
-                reads_by_class={k: ReadClassCounts(**v) for k, v in counts["by_class"].items()} if counts else None,
+                # The split by class only where a read waited or was turned away (the
+                # cell's tooltip); the sums carry the zeros (the payload stays small).
+                reads_by_class=({k: ReadClassCounts(**v) for k, v in counts["by_class"].items()}
+                                if counts and (counts["waited"] or counts["refused"]) else None),
             ))
         rows_list.sort(key=lambda r: _SOURCE_ROW_ORDER.get(r.state, 3))
         rows_out = rows_list[:50]
@@ -1602,14 +1691,11 @@ def _limiter_merged(state: Any) -> bool:
 
 
 async def _ai_block(state: Any, hub: HealthHub, *, refresh: bool, demo: bool, unknowns: list,
-                    inputs: Any) -> Any:
-    from ..api.routes_models import _budget_gate, _events_share_reached_at
-    from ..llm.readiness import ai_runtime_status_for
+                    inputs: Any, defs: dict[str, Any]) -> Any:
     from ..models_health import AiBlock, BudgetReading, CallStats, ProviderRow, SpendFigures
     from .health_assess import unknown
 
-    entry = await hub.cached(f"readiness:{state.demo_run_id or 'real'}", READINESS_TTL_S,
-                             lambda: ai_runtime_status_for(state), refresh=refresh)
+    entry = await _read(hub, defs, _readiness_key(state), refresh=refresh)
     readiness = entry.value if entry.ok and isinstance(entry.value, dict) else None
     inputs.ai_readiness_read = readiness is not None
     if readiness is None:
@@ -1627,7 +1713,8 @@ async def _ai_block(state: Any, hub: HealthHub, *, refresh: bool, demo: bool, un
                 provider=str(row.get("provider") or "unknown"), channel=str(row.get("channel") or "completion"),
                 state=str(row.get("state") or "ok"), consecutive_failures=int(row.get("consecutive_failures") or 0),
                 last_failure_class=str(row.get("last_failure_class") or ""),
-                last_success_at=row.get("last_success_at") or None, last_failure_at=row.get("last_failure_at") or None,
+                last_success_at=iso_seconds(row.get("last_success_at")),
+                last_failure_at=iso_seconds(row.get("last_failure_at")),
             )
             for row in (snap.get("providers") or {}).values()
         ]
@@ -1642,16 +1729,7 @@ async def _ai_block(state: Any, hub: HealthHub, *, refresh: bool, demo: bool, un
     calls = CallStats(window_minutes=minutes, **counters.stats(minutes))
     stats15 = counters.stats(window_minutes(15))
     inputs.llm_calls_15m, inputs.llm_errors_15m = stats15["calls"], stats15["errors"]
-
-    async def read_budget() -> dict[str, Any]:
-        status = await _budget_gate(state).status()
-        share = status.get("events_share") if isinstance(status.get("events_share"), dict) else None
-        reached_at = None
-        if share and share.get("reached"):
-            reached_at = await _events_share_reached_at(state)
-        return {"status": status, "reached_at": reached_at}
-
-    budget_entry = await hub.cached("budget", BUDGET_TTL_S, read_budget, refresh=refresh)
+    budget_entry = await _read(hub, defs, "budget", refresh=refresh)
     budget = None
     if budget_entry.ok and isinstance(budget_entry.value, dict):
         status = budget_entry.value["status"]
@@ -1717,8 +1795,8 @@ def map_worker(worker_id: str, row: dict[str, Any], *, gate_reason: str | None, 
         cadence=cadence,  # type: ignore[arg-type]
         local_time=local_time if isinstance(local_time, str) and _LOCAL_TIME_RE.match(local_time) else None,
         zone=zone if isinstance(zone, str) and len(zone) <= 64 and _ZONE_RE.match(zone) else None,
-        last_attempt_at=last_attempt, last_success_at=last_success,
-        next_run_at=next_run if isinstance(next_run, str) and _parse_iso_ok(next_run) else None,
+        last_attempt_at=iso_seconds(last_attempt), last_success_at=iso_seconds(last_success),
+        next_run_at=iso_seconds(next_run) if isinstance(next_run, str) and _parse_iso_ok(next_run) else None,
         processed=int(processed) if isinstance(processed, int) else None,
         error=redacted, scope="process",
     )
@@ -1807,7 +1885,7 @@ def _builtin_workers(state: Any, sampler: Any) -> list[Any]:
 
 
 async def _background_block(state: Any, hub: HealthHub, *, refresh: bool, demo: bool, sampler: Any,
-                            unknowns: list, inputs: Any) -> Any:
+                            unknowns: list, inputs: Any, defs: dict[str, Any]) -> Any:
     from ..models_health import (
         BackgroundBlock,
         ChatReading,
@@ -1821,7 +1899,7 @@ async def _background_block(state: Any, hub: HealthHub, *, refresh: bool, demo: 
 
     bg = background_started()
     workers = None
-    entry = await hub.cached("workers", WORKERS_TTL_S, state.scheduler_health, refresh=refresh)
+    entry = await _read(hub, defs, "workers", refresh=refresh)
     if entry.ok and isinstance(entry.value, dict):
         gate_reason = _gate_reason(state)
         workers = _builtin_workers(state, sampler)
@@ -1831,9 +1909,7 @@ async def _background_block(state: Any, hub: HealthHub, *, refresh: bool, demo: 
     else:
         unknowns.append(unknown("background.workers", entry.reason or "failed"))
     # Jobs (shared): counts only.
-    now_ms = int(_wall().timestamp() * 1000)
-    jobs_entry = await hub.cached("jobs", JOBS_TTL_S, lambda: state.jobs.status_counts(now_millis=now_ms),
-                                  refresh=refresh)
+    jobs_entry = await _read(hub, defs, "jobs", refresh=refresh)
     inputs.jobs_read = (jobs_entry.read_mono, bool(jobs_entry.ok)) if jobs_entry.read_mono > -_INF else None
     if jobs_entry.ok and isinstance(jobs_entry.value, dict):
         counts = dict(jobs_entry.value)
@@ -1999,6 +2075,18 @@ async def collect(state: Any, *, with_rows: bool, refresh: bool = True, sampler:
     sampler_running = sampler is not None and sampler.running
     snap = HealthSnapshot(now=now, mono=mono, demo_active=demo, started_at=started_at(),
                           instance=instance_id(), inputs=inputs)
+    # Every bounded read at once (health SPEC 5.5 step 2): the slowest bounds the whole.
+    defs: dict[str, Any] = {}
+    try:
+        defs = _read_defs(state, with_rows=with_rows, demo=demo)
+        pending = [_read(hub, defs, key, refresh=refresh) for key in defs]
+        if with_rows:
+            pending.append(_sizes_prefetch(state, hub))
+        if not sampler_running:
+            pending.append(_route_probe(state, hub))
+        await asyncio.gather(*pending, return_exceptions=True)
+    except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
+        logger.debug("health prefetch failed", exc_info=True)
     try:
         snap.application = _application_block(state, hub, sample_cpu=not sampler_running or sampler is not None
                                               and sampler.in_tick, unknowns=unknowns)
@@ -2012,18 +2100,19 @@ async def collect(state: Any, *, with_rows: bool, refresh: bool = True, sampler:
         unknowns.append(unknown("store.probe", "failed"))
     try:
         snap.sources = await _sources_block(state, hub, with_rows=with_rows, refresh=refresh, demo=demo, now=now,
-                                            unknowns=unknowns, inputs=inputs)
+                                            unknowns=unknowns, inputs=inputs, defs=defs)
     except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
         logger.debug("health sources block failed", exc_info=True)
         unknowns.append(unknown("sources.read", "failed"))
     try:
-        snap.ai = await _ai_block(state, hub, refresh=refresh, demo=demo, unknowns=unknowns, inputs=inputs)
+        snap.ai = await _ai_block(state, hub, refresh=refresh, demo=demo, unknowns=unknowns, inputs=inputs,
+                                  defs=defs)
     except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
         logger.debug("health AI block failed", exc_info=True)
         unknowns.append(unknown("ai.readiness", "failed"))
     try:
         snap.background = await _background_block(state, hub, refresh=refresh, demo=demo, sampler=sampler,
-                                                  unknowns=unknowns, inputs=inputs)
+                                                  unknowns=unknowns, inputs=inputs, defs=defs)
     except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
         logger.debug("health background block failed", exc_info=True)
         unknowns.append(unknown("background.workers", "failed"))

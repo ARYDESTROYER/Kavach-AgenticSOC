@@ -25,6 +25,7 @@ import weakref
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 
 from ..audit.context import audit_context
 from ..audit.views import ViewRecorder
@@ -173,17 +174,31 @@ async def _reading_or_503(state: AppState) -> RuntimeHealth:
         raise HTTPException(status_code=503, detail=dict(UNAVAILABLE)) from None
 
 
+#: The list items whose ``None``-valued optional fields are left out of the body (the
+#: schema marks them optional, so an absent key and ``null`` mean the same): fifty
+#: source rows and the worker rows stay inside the 40 KiB budget (health SPEC 5.5).
+_SPARSE_LISTS: tuple[tuple[str, str], ...] = (("sources", "rows"), ("background", "workers"))
+
+
+def _body(view: RuntimeHealth) -> dict[str, Any]:
+    body = view.model_dump(mode="json")
+    for block, key in _SPARSE_LISTS:
+        items = (body.get(block) or {}).get(key)
+        if isinstance(items, list):
+            body[block][key] = [{k: v for k, v in item.items() if v is not None} for item in items]
+    return body
+
+
 @router.get("/health/runtime", response_model=RuntimeHealth)
 async def runtime_health_read(
     request: Request,
-    response: Response,
     history: Literal["none", "hour", "day"] = Query(default="hour"),
     state: AppState = Depends(get_state),
     _=Depends(_READ),
-) -> RuntimeHealth:
+) -> JSONResponse:
     """Every runtime signal this backend keeps, its verdict and reasons, for this
-    viewer (see the module docstring). Writes nothing."""
-    response.headers["Cache-Control"] = "no-store"
+    viewer (see the module docstring). Writes nothing. A source or worker row leaves
+    out its optional fields that are ``null``."""
     shared = await _reading_or_503(state)
     access = await resolve_access(request)
     view = health_assess.filter_for_viewer(shared, access.allows)
@@ -194,7 +209,7 @@ async def runtime_health_read(
                 view.history = sampler.history(history, demo=shared.demo_active)
             except Exception as exc:  # noqa: BLE001 (trends are optional)
                 logger.debug("health history failed (%s)", type(exc).__name__)
-    return view
+    return JSONResponse(_body(view), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/health/runtime/support", response_model=HealthSupportSummary)
