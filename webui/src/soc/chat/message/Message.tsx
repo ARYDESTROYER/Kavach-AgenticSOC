@@ -51,7 +51,6 @@ import { blockWidth } from '../blocks/layout';
 import { legacyTableBlock, parseBlocks, type AnswerBlock } from '../blocks/schema';
 import { isUnsavedTurn, type ChatAssistantItem, type ChatEngine } from '../useChatEngine';
 import { ActionRow } from './ActionRow';
-import { AddToCaseDialog } from './AddToCaseDialog';
 import { AnswerList } from './AnswerList';
 import { AnswerContents, AnswerEnd, LONG_ANSWER_CHARS, TOC_MIN_HEADINGS, useAnswerHeadings } from './AnswerContents';
 import { FeedbackButtons, FeedbackPanel, useAnswerFeedbackControls } from './AnswerFeedback';
@@ -216,15 +215,23 @@ function MessageView({
   const canComment = auth ? auth.hasPermission('cases', 'comment') : false;
 
   // The log is open while a fresh turn runs, collapses once answer text starts or the
-  // turn settles, and is reopened in place from the meta row. Restored turns: closed.
+  // turn settles, and is reopened in place from the process line. Restored turns: closed.
+  // Once the analyst toggles it, their choice wins for the rest of the turn (A14); a new
+  // run of the turn (Retry) starts over.
   const [logOpen, setLogOpen] = React.useState(running && !item.restored);
+  const logTouched = React.useRef(false);
+  const toggleLog = React.useCallback(() => {
+    logTouched.current = true;
+    setLogOpen((open) => !open);
+  }, []);
   const hasLiveText = !!live?.text;
   React.useEffect(() => {
-    if (running && hasLiveText) setLogOpen(false);
+    if (running && hasLiveText && !logTouched.current) setLogOpen(false);
   }, [running, hasLiveText]);
   const wasRunning = React.useRef(running);
   React.useEffect(() => {
-    if (wasRunning.current && !running) setLogOpen(false);
+    if (wasRunning.current && !running && !logTouched.current) setLogOpen(false);
+    if (!wasRunning.current && running) logTouched.current = false;
     wasRunning.current = running;
   }, [running]);
 
@@ -440,7 +447,7 @@ function MessageView({
             outcome={running ? null : outcome}
             productHelp={!running && productHelp}
             failed={failed}
-            log={hasLog || running ? { open: logOpen, onToggle: () => setLogOpen((open) => !open), controls: logId } : null}
+            log={hasLog || running ? { open: logOpen, onToggle: toggleLog, controls: logId } : null}
           />
           {hasLog || running ? (
             <RunLogList steps={steps} id={logId} hidden={!logOpen} notes={notes} onInspect={running ? null : onInspect} live={running} />
@@ -641,19 +648,27 @@ function MessageView({
       ) : null}
 
       {canAddToCase && addCaseMounted && response ? (
-        <AddToCaseDialog
-          open={addCaseOpen}
-          onOpenChange={setAddCaseOpen}
-          question={questionInContext ?? question}
-          answer={response.answer}
-          at={item.at}
-          citations={citations}
-          returnFocus={() => addCaseOpener.current ?? addCaseRef.current}
-        />
+        <React.Suspense fallback={null}>
+          <AddToCaseDialog
+            open={addCaseOpen}
+            onOpenChange={setAddCaseOpen}
+            question={questionInContext ?? question}
+            answer={response.answer}
+            at={item.at}
+            citations={citations}
+            returnFocus={() => addCaseOpener.current ?? addCaseRef.current}
+          />
+        </React.Suspense>
       ) : null}
     </article>
   );
 }
+
+/**
+ * "Add to case" loads on its first use, never with the page: the dialog and its snapshot
+ * builder are about 9 kB the Chat route keeps for others (SPEC 9.4 M9, Round 20).
+ */
+const AddToCaseDialog = React.lazy(() => import('./AddToCaseDialog').then((m) => ({ default: m.AddToCaseDialog })));
 
 /** Memoised: a settled turn re-renders only when its own props change. */
 export const Message = React.memo(MessageView);
