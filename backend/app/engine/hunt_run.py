@@ -1294,8 +1294,20 @@ def _lead_dict(run: Run, lead: sc.Lead, *, new: bool, earlier: int, first: str |
 # The report documents
 # --------------------------------------------------------------------------- #
 def _scope_entry(run: Run, src: Any, last: Mapping[str, Any] | None) -> dict[str, Any]:
+    """A source's scope row. ``feeds`` names the feeds the review reads, its declared Events
+    feeds only (HUNT-D3): an alerts feed of the same source is never read, so it is not
+    listed."""
+    from .record_kind import feed_record_kind
+
     feeds = []
-    for f in list(getattr(src, "feeds", []) or [])[:16]:
+    for f in list(getattr(src, "feeds", []) or []):
+        if len(feeds) >= 16:
+            break
+        try:
+            if feed_record_kind(f) != "event":
+                continue
+        except ValueError:  # an ignore feed is never read
+            continue
         fid = str(getattr(f, "id", "") or "")[:64]
         if fid:
             feeds.append({"feed_id": fid, "label": str(getattr(f, "label", "") or getattr(f, "name", "") or "")[:80]})

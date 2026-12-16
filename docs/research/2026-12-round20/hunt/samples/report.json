@@ -29,10 +29,6 @@
         "mode": "native",
         "feeds": [
           {
-            "feed_id": "ecs-alerts",
-            "label": "Detections"
-          },
-          {
             "feed_id": "ecs-logs",
             "label": "ECS event logs"
           }

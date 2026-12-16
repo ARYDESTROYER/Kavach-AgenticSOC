@@ -454,3 +454,21 @@ def test_a_cases_reset_during_a_run_leaves_no_report(run, monkeypatch) -> None:
         assert final.status in (JobStatus.CANCELLED, JobStatus.FAILED)
 
     run(go())
+
+
+def test_the_scope_names_only_the_events_feeds_it_reads() -> None:
+    """HUNT-D3: the review reads a source's declared Events feeds only, so a source's alerts
+    feed (and an ignore feed, or one that declares no role) is not listed as read."""
+    from types import SimpleNamespace
+
+    from app.config import IndexPattern
+
+    feeds = [
+        IndexPattern(id="alerts", pattern="logs-alerts-*", role="alerts", label="Detections"),
+        IndexPattern(id="events", pattern="logs-*", role="events", label="ECS event logs"),
+        IndexPattern(id="muted", pattern="logs-noise-*", role="ignore", label="Noise"),
+        IndexPattern(id="legacy", pattern="legacy-*", label="Legacy"),
+    ]
+    src = SimpleNamespace(source_id="siem", name="SIEM", mode="native", feeds=feeds, skipped_reason=None)
+    entry = hr._scope_entry(None, src, None)  # noqa: SLF001
+    assert entry["feeds"] == [{"feed_id": "events", "label": "ECS event logs"}]

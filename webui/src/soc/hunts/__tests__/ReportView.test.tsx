@@ -112,7 +112,9 @@ describe('the scope, the leads and the methods', () => {
     renderReport(reportSample());
     const scope = await screen.findByTestId('hunt-report-scope');
     expect(scope).toHaveTextContent('Elasticsearch (ECS logs)');
-    expect(scope).toHaveTextContent('Feeds: Detections, ECS event logs');
+    // The review reads the Events feeds only; the Demo source's alerts feed is not listed.
+    expect(scope).toHaveTextContent('Feeds: ECS event logs');
+    expect(scope).not.toHaveTextContent('Detections');
   });
 
   it('a lead card for each lead, in order', async () => {
