@@ -3395,6 +3395,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hunts/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Leads
+         * @description Lead rows from the lead day documents only: the last 14 reviewed dates by default and
+         *     at most 31 a request; ``more_in_reports`` counts the leads kept in their reports only.
+         */
+        get: operations["list_leads_api_hunts_leads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade Lead
+         * @description One grade (a later grade replaces the earlier one; both rows stay in the audit log).
+         */
+        post: operations["grade_lead_api_hunts_leads__lead_id__grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/investigate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Investigate Lead
+         * @description Promote (or use the open case the lead already is), then start a forced manual AI
+         *     investigation and answer at once (HUNT SPEC 5.4). The auto-close policy applies, as for any
+         *     investigation a person starts.
+         */
+        post: operations["investigate_lead_api_hunts_leads__lead_id__investigate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote Lead
+         * @description Make the lead a case (HUNT SPEC 5.4, HUNT-D17): audited before the case write; the
+         *     lead's events re-read on the read-only client; a held candidate taken by the assignee.
+         */
+        post: operations["promote_lead_api_hunts_leads__lead_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hunts/library": {
         parameters: {
             query?: never;
@@ -3404,6 +3488,26 @@ export interface paths {
         };
         /** Library */
         get: operations["library_api_hunts_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metrics
+         * @description 90 days from at most four month documents; precision only from 30 graded sample leads.
+         */
+        get: operations["metrics_api_hunts_metrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3456,6 +3560,49 @@ export interface paths {
         };
         /** Get Report */
         get: operations["get_report_api_hunts_reports__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Report
+         * @description The report as a file built on request: its slots and leads, plus up to 1,000 re-read
+         *     rows for a caller with ``sources:read``; every CSV cell through ``defuse_formula``; no cost
+         *     column without ``cost:view``. One ``hunt.report_downloaded`` row per download.
+         */
+        get: operations["download_report_api_hunts_reports__run_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Rows
+         * @description The events a lead (``?lead=<lead key>``) or the random review's candidates
+         *     (``?candidates=1``) rest on, re-read (HUNT SPEC 4.5).
+         */
+        get: operations["report_rows_api_hunts_reports__run_id__rows_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3545,6 +3692,45 @@ export interface paths {
         /** Enable Schedule */
         post: operations["enable_schedule_api_hunts_schedule_enable_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suppressions */
+        get: operations["list_suppressions_api_hunts_suppressions_get"];
+        put?: never;
+        /**
+         * Add Suppression
+         * @description Mark benign: suppress the lead's method family for its lead key (HUNT-D44); later
+         *     reports drop that method's finding of the key and count it.
+         */
+        post: operations["add_suppression_api_hunts_suppressions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/suppressions/{sup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Suppression */
+        delete: operations["remove_suppression_api_hunts_suppressions__sup_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12045,6 +12231,11 @@ export interface components {
          * @enum {string}
          */
         FeedbackOutcome: "true_positive" | "false_positive" | "true_negative" | "false_negative" | "unknown";
+        /** GradeBody */
+        GradeBody: {
+            /** Grade */
+            grade: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -12340,6 +12531,16 @@ export interface components {
              */
             location: string;
         };
+        /**
+         * HuntInvestigateStarted
+         * @description ``POST /api/hunts/leads/{lead_id}/investigate`` (202): the case and its AI run.
+         */
+        HuntInvestigateStarted: {
+            /** Case Id */
+            case_id: string;
+            /** Run Id */
+            run_id: string;
+        };
         /** HuntLastTest */
         HuntLastTest: {
             /** Finished At */
@@ -12353,6 +12554,10 @@ export interface components {
          */
         HuntLead: {
             ai_note?: components["schemas"]["HuntAiNote"] | null;
+            /** Case Id */
+            case_id?: string | null;
+            /** Case Number */
+            case_number?: string | null;
             /**
              * Earlier Reports
              * @default 0
@@ -12374,6 +12579,8 @@ export interface components {
             event_total_basis: "exact" | "at_least";
             /** First Report Date */
             first_report_date?: string | null;
+            /** Grade */
+            grade?: ("useful" | "benign" | "not_enough_information") | null;
             /** Labels */
             labels?: string[];
             /** Lead Id */
@@ -12405,6 +12612,69 @@ export interface components {
              */
             review_sample: boolean;
             score?: components["schemas"]["HuntLeadScore"];
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "graded" | "promoted" | "suppressed";
+        };
+        /**
+         * HuntLeadRow
+         * @description A lead's compact row in its reviewed date's document (HUNT SPEC 4.8). ``case_number``
+         *     is the case's display number (the operator's case number template, so text).
+         */
+        HuntLeadRow: {
+            /** Case Id */
+            case_id?: string | null;
+            /** Case Number */
+            case_number?: string | null;
+            entity: components["schemas"]["HuntEntity"];
+            /**
+             * Event Total
+             * @default 0
+             */
+            event_total: number;
+            /** Grade */
+            grade?: ("useful" | "benign" | "not_enough_information") | null;
+            /** Graded At */
+            graded_at?: string | null;
+            /** Graded By */
+            graded_by?: string | null;
+            /** Lead Id */
+            lead_id: string;
+            /** Methods */
+            methods?: string[];
+            /**
+             * New
+             * @default true
+             */
+            new: boolean;
+            pair?: components["schemas"]["HuntEntity"] | null;
+            /** Promoted At */
+            promoted_at?: string | null;
+            /** Promoted By */
+            promoted_by?: string | null;
+            /**
+             * Review Sample
+             * @default false
+             */
+            review_sample: boolean;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Score Total
+             * @default 0
+             */
+            score_total: number;
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "graded" | "promoted" | "suppressed";
         };
         /** HuntLeadScore */
         HuntLeadScore: {
@@ -12415,6 +12685,132 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * HuntLeadsPage
+         * @description ``GET /api/hunts/leads``: rows from the lead day documents only (HUNT SPEC 4.5, 4.8);
+         *     ``more_in_reports`` counts the leads of those dates kept in their reports only.
+         */
+        HuntLeadsPage: {
+            /** Items */
+            items?: components["schemas"]["HuntLeadRow"][];
+            /**
+             * More In Reports
+             * @default 0
+             */
+            more_in_reports: number;
+            /** Next */
+            next?: string | null;
+        };
+        /** HuntMethodMetrics */
+        HuntMethodMetrics: {
+            /**
+             * Benign
+             * @default 0
+             */
+            benign: number;
+            /**
+             * Graded Sample
+             * @default 0
+             */
+            graded_sample: number;
+            /**
+             * Investigated
+             * @default 0
+             */
+            investigated: number;
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /** Method */
+            method: string;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /**
+             * Not Enough Information
+             * @default 0
+             */
+            not_enough_information: number;
+            /** Precision */
+            precision?: number | null;
+            /** Precision Interval */
+            precision_interval?: number[] | null;
+            /**
+             * Promoted
+             * @default 0
+             */
+            promoted: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /**
+             * Useful
+             * @default 0
+             */
+            useful: number;
+        };
+        /** HuntMetrics */
+        HuntMetrics: {
+            /** By Method */
+            by_method?: components["schemas"]["HuntMethodMetrics"][];
+            cost_per_run?: components["schemas"]["HuntPercentiles"] | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Graded By Choice */
+            graded_by_choice?: {
+                [key: string]: number;
+            };
+            /**
+             * Missed Days
+             * @default 0
+             */
+            missed_days: number;
+            /** Outcomes */
+            outcomes?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            precision?: components["schemas"]["HuntMethodMetrics"];
+            reads_per_run?: components["schemas"]["HuntPercentiles"];
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            seconds_per_run?: components["schemas"]["HuntPercentiles"];
+            /**
+             * Suppressions Active
+             * @default 0
+             */
+            suppressions_active: number;
+            /** Techniques Covered */
+            techniques_covered?: string[];
+            /**
+             * Window Days
+             * @default 90
+             */
+            window_days: number;
         };
         /** HuntMissingFields */
         HuntMissingFields: {
@@ -12462,6 +12858,13 @@ export interface components {
              * @enum {string}
              */
             state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /** HuntPercentiles */
+        HuntPercentiles: {
+            /** Median */
+            median?: number | null;
+            /** P95 */
+            p95?: number | null;
         };
         /**
          * HuntPlanPreview
@@ -12517,6 +12920,28 @@ export interface components {
              * @default 0
              */
             worst_case_minutes: number;
+        };
+        /**
+         * HuntPromoted
+         * @description ``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:
+         *     the events went to an open case that already held the signature; ``policy_matched``: a
+         *     declared-benign policy covers the events and the case stays open (a person opened it).
+         */
+        HuntPromoted: {
+            /**
+             * Attached
+             * @default false
+             */
+            attached: boolean;
+            /** Case Id */
+            case_id: string;
+            /** Case Number */
+            case_number?: string | null;
+            /**
+             * Policy Matched
+             * @default false
+             */
+            policy_matched: boolean;
         };
         /**
          * HuntQueryText
@@ -12705,6 +13130,31 @@ export interface components {
             reserved?: {
                 [key: string]: number;
             };
+        };
+        /**
+         * HuntReportRow
+         * @description One event a report refers to, re-read (``GET /api/hunts/reports/{run_id}/rows``).
+         *     ``row`` is the Logs explorer's compact row (untrusted data, plain text) when ``ok``.
+         */
+        HuntReportRow: {
+            ref: components["schemas"]["HuntEventRef"];
+            /** Row */
+            row?: Record<string, never> | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "aged_out" | "source_unavailable" | "not_in_ring";
+        };
+        /** HuntReportRows */
+        HuntReportRows: {
+            /** Rows */
+            rows?: components["schemas"]["HuntReportRow"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** HuntReportSummary */
         HuntReportSummary: {
@@ -12998,6 +13448,58 @@ export interface components {
              * @default 0
              */
             count: number;
+        };
+        /** HuntSuppression */
+        HuntSuppression: {
+            /** Created At */
+            created_at: string;
+            /**
+             * Created By
+             * @default
+             */
+            created_by: string;
+            /** Expires At */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Lead Id */
+            lead_id?: string | null;
+            /** Lead Key */
+            lead_key: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "indicators" | "first_seen" | "rare" | "random" | "library";
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * HuntSuppressionsPage
+         * @description ``GET /api/hunts/suppressions``: every stored suppression, the active count and the
+         *     bound (500).
+         */
+        HuntSuppressionsPage: {
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /** Items */
+            items?: components["schemas"]["HuntSuppression"][];
+            /**
+             * Limit
+             * @default 500
+             */
+            limit: number;
         };
         /** HuntTelemetryFinding */
         HuntTelemetryFinding: {
@@ -14948,6 +15450,11 @@ export interface components {
             input_per_million: number;
             /** Output Per Million */
             output_per_million: number;
+        };
+        /** PromoteBody */
+        PromoteBody: {
+            /** Assignee */
+            assignee?: string | null;
         };
         /**
          * ProposalBulkRejectRequest
@@ -20342,6 +20849,17 @@ export interface components {
             protocol_version?: string | null;
             /** Updater Version */
             updater_version?: string | null;
+        };
+        /** SuppressionBody */
+        SuppressionBody: {
+            /** Days */
+            days?: number | null;
+            /** Lead Id */
+            lead_id: string;
+            /** Method */
+            method: string;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * TableStateBody
@@ -26515,6 +27033,149 @@ export interface operations {
             };
         };
     };
+    list_leads_api_hunts_leads_get: {
+        parameters: {
+            query?: {
+                method?: string | null;
+                state?: string | null;
+                grade?: string | null;
+                new?: boolean | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntLeadsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grade_lead_api_hunts_leads__lead_id__grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntLeadRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigate_lead_api_hunts_leads__lead_id__investigate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PromoteBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntInvestigateStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    promote_lead_api_hunts_leads__lead_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PromoteBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntPromoted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     library_api_hunts_library_get: {
         parameters: {
             query?: never;
@@ -26531,6 +27192,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    metrics_api_hunts_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntMetrics"];
                 };
             };
         };
@@ -26652,6 +27333,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HuntReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report_api_hunts_reports__run_id__download_get: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_rows_api_hunts_reports__run_id__rows_get: {
+        parameters: {
+            query?: {
+                lead?: string | null;
+                candidates?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReportRows"];
                 };
             };
             /** @description Validation Error */
@@ -26824,6 +27574,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suppressions_api_hunts_suppressions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntSuppressionsPage"];
+                };
+            };
+        };
+    };
+    add_suppression_api_hunts_suppressions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuppressionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntSuppression"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_suppression_api_hunts_suppressions__sup_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
             /** @description Validation Error */

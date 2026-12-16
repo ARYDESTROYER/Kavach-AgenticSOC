@@ -146,6 +146,12 @@ export interface HuntLeadScore {
   components?: HuntScoreComponent[];
 }
 
+/** A lead's state in its reviewed date's lead document. */
+export type HuntLeadState = 'open' | 'graded' | 'promoted' | 'suppressed';
+
+/** A person's grade of a lead ("Not enough information" stays out of the precision ratio). */
+export type HuntGrade = 'useful' | 'benign' | 'not_enough_information';
+
 export interface HuntEntity {
   kind: 'ip' | 'user' | 'host' | 'domain' | 'hash' | 'url' | 'network' | 'value';
   value: string;
@@ -182,6 +188,11 @@ export interface HuntLead {
   record_kind?: 'event';
   review_sample?: boolean;
   ai_note?: HuntAiNote | null;
+  /** Served only: the lead's state from its reviewed date's lead document. */
+  state?: HuntLeadState;
+  grade?: HuntGrade | null;
+  case_id?: string | null;
+  case_number?: string | null;
 }
 
 export interface HuntMissingFields {
@@ -451,25 +462,67 @@ export interface HuntLeadRow {
   new?: boolean;
   review_sample?: boolean;
   event_total?: number;
-  state?: 'open' | 'graded' | 'promoted' | 'suppressed';
-  grade?: 'useful' | 'benign' | 'not_enough_information' | null;
+  state?: HuntLeadState;
+  grade?: HuntGrade | null;
   graded_by?: string | null;
   graded_at?: string | null;
   case_id?: string | null;
-  case_number?: number | null;
+  /** The case's display number (the operator's case number template, so text). */
+  case_number?: string | null;
   promoted_by?: string | null;
   promoted_at?: string | null;
 }
 
+export interface HuntLeadsPage {
+  items?: HuntLeadRow[];
+  next?: string | null;
+  /** Leads of the dates read that are kept in their reports only. */
+  more_in_reports?: number;
+}
+
+export interface HuntPromoted {
+  case_id: string;
+  case_number?: string | null;
+  attached?: boolean;
+  policy_matched?: boolean;
+}
+
+export interface HuntInvestigateStarted {
+  case_id: string;
+  run_id: string;
+}
+
+export interface HuntReportRow {
+  ref: HuntEventRef;
+  status: 'ok' | 'aged_out' | 'source_unavailable' | 'not_in_ring';
+  /** The Logs explorer's compact row (untrusted data, plain text) when `ok`. */
+  row?: Record<string, unknown> | null;
+}
+
+export interface HuntReportRows {
+  rows?: HuntReportRow[];
+  total?: number;
+}
+
+export type HuntMethodFamily = 'indicators' | 'first_seen' | 'rare' | 'random' | 'library';
+
 export interface HuntSuppression {
   id: string;
-  method: 'indicators' | 'first_seen' | 'rare' | 'random' | 'library';
+  method: HuntMethodFamily;
   lead_key: string;
   label?: string;
   reason?: string;
   created_by?: string;
   created_at: string;
   expires_at: string;
+  /** The lead it was added from. */
+  lead_id?: string | null;
+}
+
+export interface HuntSuppressionsPage {
+  items?: HuntSuppression[];
+  active?: number;
+  limit?: number;
 }
 
 export interface HuntMethodMetrics {

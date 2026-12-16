@@ -7686,6 +7686,20 @@
         "title": "FeedbackOutcome",
         "type": "string"
       },
+      "GradeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grade"
+        ],
+        "title": "GradeBody",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8273,6 +8287,27 @@
         "title": "HuntHypothesis",
         "type": "object"
       },
+      "HuntInvestigateStarted": {
+        "description": "``POST /api/hunts/leads/{lead_id}/investigate`` (202): the case and its AI run.",
+        "properties": {
+          "case_id": {
+            "maxLength": 128,
+            "title": "Case Id",
+            "type": "string"
+          },
+          "run_id": {
+            "maxLength": 128,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "run_id"
+        ],
+        "title": "HuntInvestigateStarted",
+        "type": "object"
+      },
       "HuntLastTest": {
         "properties": {
           "finished_at": {
@@ -8310,6 +8345,30 @@
                 "type": "null"
               }
             ]
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "case_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Number"
           },
           "earlier_reports": {
             "default": 0,
@@ -8352,6 +8411,22 @@
               }
             ],
             "title": "First Report Date"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "useful",
+                  "benign",
+                  "not_enough_information"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
           },
           "labels": {
             "items": {
@@ -8411,6 +8486,17 @@
           },
           "score": {
             "$ref": "#/components/schemas/HuntLeadScore"
+          },
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "graded",
+              "promoted",
+              "suppressed"
+            ],
+            "title": "State",
+            "type": "string"
           }
         },
         "required": [
@@ -8419,6 +8505,172 @@
           "entity"
         ],
         "title": "HuntLead",
+        "type": "object"
+      },
+      "HuntLeadRow": {
+        "description": "A lead's compact row in its reviewed date's document (HUNT SPEC 4.8). ``case_number``\nis the case's display number (the operator's case number template, so text).",
+        "properties": {
+          "case_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "case_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Number"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/HuntEntity"
+          },
+          "event_total": {
+            "default": 0,
+            "title": "Event Total",
+            "type": "integer"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "useful",
+                  "benign",
+                  "not_enough_information"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "graded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graded At"
+          },
+          "graded_by": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graded By"
+          },
+          "lead_id": {
+            "pattern": "^hunt-[0-9a-f]{12}\\.[0-9a-f]{16}$",
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Methods",
+            "type": "array"
+          },
+          "new": {
+            "default": true,
+            "title": "New",
+            "type": "boolean"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HuntEntity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "promoted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted At"
+          },
+          "promoted_by": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted By"
+          },
+          "review_sample": {
+            "default": false,
+            "title": "Review Sample",
+            "type": "boolean"
+          },
+          "reviewed_date": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "Reviewed Date",
+            "type": "string"
+          },
+          "run_id": {
+            "pattern": "^hunt-[0-9a-f]{12}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score_total": {
+            "default": 0,
+            "title": "Score Total",
+            "type": "integer"
+          },
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "graded",
+              "promoted",
+              "suppressed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "run_id",
+          "reviewed_date",
+          "entity"
+        ],
+        "title": "HuntLeadRow",
         "type": "object"
       },
       "HuntLeadScore": {
@@ -8440,6 +8692,213 @@
           }
         },
         "title": "HuntLeadScore",
+        "type": "object"
+      },
+      "HuntLeadsPage": {
+        "description": "``GET /api/hunts/leads``: rows from the lead day documents only (HUNT SPEC 4.5, 4.8);\n``more_in_reports`` counts the leads of those dates kept in their reports only.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HuntLeadRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more_in_reports": {
+            "default": 0,
+            "title": "More In Reports",
+            "type": "integer"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "title": "HuntLeadsPage",
+        "type": "object"
+      },
+      "HuntMethodMetrics": {
+        "properties": {
+          "benign": {
+            "default": 0,
+            "title": "Benign",
+            "type": "integer"
+          },
+          "graded_sample": {
+            "default": 0,
+            "title": "Graded Sample",
+            "type": "integer"
+          },
+          "investigated": {
+            "default": 0,
+            "title": "Investigated",
+            "type": "integer"
+          },
+          "leads": {
+            "default": 0,
+            "title": "Leads",
+            "type": "integer"
+          },
+          "method": {
+            "maxLength": 80,
+            "title": "Method",
+            "type": "string"
+          },
+          "new_leads": {
+            "default": 0,
+            "title": "New Leads",
+            "type": "integer"
+          },
+          "not_enough_information": {
+            "default": 0,
+            "title": "Not Enough Information",
+            "type": "integer"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "precision_interval": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision Interval"
+          },
+          "promoted": {
+            "default": 0,
+            "title": "Promoted",
+            "type": "integer"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "useful": {
+            "default": 0,
+            "title": "Useful",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "HuntMethodMetrics",
+        "type": "object"
+      },
+      "HuntMetrics": {
+        "properties": {
+          "by_method": {
+            "items": {
+              "$ref": "#/components/schemas/HuntMethodMetrics"
+            },
+            "title": "By Method",
+            "type": "array"
+          },
+          "cost_per_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HuntPercentiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_withheld": {
+            "default": false,
+            "title": "Cost Withheld",
+            "type": "boolean"
+          },
+          "data_problems": {
+            "default": 0,
+            "title": "Data Problems",
+            "type": "integer"
+          },
+          "demo": {
+            "default": false,
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "graded_by_choice": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Graded By Choice",
+            "type": "object"
+          },
+          "missed_days": {
+            "default": 0,
+            "title": "Missed Days",
+            "type": "integer"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "precision": {
+            "$ref": "#/components/schemas/HuntMethodMetrics"
+          },
+          "reads_per_run": {
+            "$ref": "#/components/schemas/HuntPercentiles"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "seconds_per_run": {
+            "$ref": "#/components/schemas/HuntPercentiles"
+          },
+          "suppressions_active": {
+            "default": 0,
+            "title": "Suppressions Active",
+            "type": "integer"
+          },
+          "techniques_covered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Techniques Covered",
+            "type": "array"
+          },
+          "window_days": {
+            "default": 90,
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "title": "HuntMetrics",
         "type": "object"
       },
       "HuntMissingFields": {
@@ -8566,6 +9025,34 @@
         "title": "HuntOutcome",
         "type": "object"
       },
+      "HuntPercentiles": {
+        "properties": {
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
+          }
+        },
+        "title": "HuntPercentiles",
+        "type": "object"
+      },
       "HuntPlanPreview": {
         "description": "``POST /api/hunts/plan/preview``: the read plan and the readiness, nothing read.",
         "properties": {
@@ -8646,6 +9133,43 @@
           }
         },
         "title": "HuntPlanReads",
+        "type": "object"
+      },
+      "HuntPromoted": {
+        "description": "``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:\nthe events went to an open case that already held the signature; ``policy_matched``: a\ndeclared-benign policy covers the events and the case stays open (a person opened it).",
+        "properties": {
+          "attached": {
+            "default": false,
+            "title": "Attached",
+            "type": "boolean"
+          },
+          "case_id": {
+            "maxLength": 128,
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Number"
+          },
+          "policy_matched": {
+            "default": false,
+            "title": "Policy Matched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "HuntPromoted",
         "type": "object"
       },
       "HuntQueryText": {
@@ -9042,6 +9566,59 @@
           }
         },
         "title": "HuntReportPlan",
+        "type": "object"
+      },
+      "HuntReportRow": {
+        "description": "One event a report refers to, re-read (``GET /api/hunts/reports/{run_id}/rows``).\n``row`` is the Logs explorer's compact row (untrusted data, plain text) when ``ok``.",
+        "properties": {
+          "ref": {
+            "$ref": "#/components/schemas/HuntEventRef"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "aged_out",
+              "source_unavailable",
+              "not_in_ring"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status"
+        ],
+        "title": "HuntReportRow",
+        "type": "object"
+      },
+      "HuntReportRows": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HuntReportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "HuntReportRows",
         "type": "object"
       },
       "HuntReportSummary": {
@@ -9762,6 +10339,102 @@
           }
         },
         "title": "HuntSuppressedCounts",
+        "type": "object"
+      },
+      "HuntSuppression": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Created By",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^sup-[0-9a-f]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Label",
+            "type": "string"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "pattern": "^hunt-[0-9a-f]{12}\\.[0-9a-f]{16}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "lead_key": {
+            "pattern": "^[0-9a-f]{16}$",
+            "title": "Lead Key",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "indicators",
+              "first_seen",
+              "rare",
+              "random",
+              "library"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "lead_key",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "HuntSuppression",
+        "type": "object"
+      },
+      "HuntSuppressionsPage": {
+        "description": "``GET /api/hunts/suppressions``: every stored suppression, the active count and the\nbound (500).",
+        "properties": {
+          "active": {
+            "default": 0,
+            "title": "Active",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HuntSuppression"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "default": 500,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "HuntSuppressionsPage",
         "type": "object"
       },
       "HuntTelemetryFinding": {
@@ -13788,6 +14461,25 @@
           "output_per_million"
         ],
         "title": "PricingBody",
+        "type": "object"
+      },
+      "PromoteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          }
+        },
+        "title": "PromoteBody",
         "type": "object"
       },
       "ProposalBulkRejectRequest": {
@@ -24552,6 +25244,52 @@
         "title": "SupervisorIdentity",
         "type": "object"
       },
+      "SuppressionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "lead_id": {
+            "pattern": "^hunt-[0-9a-f]{12}\\.[0-9a-f]{16}$",
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "method": {
+            "maxLength": 80,
+            "title": "Method",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "lead_id",
+          "method"
+        ],
+        "title": "SuppressionBody",
+        "type": "object"
+      },
       "TableStateBody": {
         "description": "One table's column state (order / hidden / widths). An empty body clears it\n(the table reverts to its built-in default columns).",
         "properties": {
@@ -35147,6 +35885,342 @@
         "summary": "Health Ready"
       }
     },
+    "/api/hunts/leads": {
+      "get": {
+        "description": "Lead rows from the lead day documents only: the last 14 reviewed dates by default and\nat most 31 a request; ``more_in_reports`` counts the leads kept in their reports only.",
+        "operationId": "list_leads_api_hunts_leads_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "method",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Method"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grade",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grade"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "New"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntLeadsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Leads",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/leads/{lead_id}/grade": {
+      "post": {
+        "description": "One grade (a later grade replaces the earlier one; both rows stay in the audit log).",
+        "operationId": "grade_lead_api_hunts_leads__lead_id__grade_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hunt-[0-9a-f]{12}\\.[0-9a-f]{16}$",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntLeadRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grade Lead",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/leads/{lead_id}/investigate": {
+      "post": {
+        "description": "Promote (or use the open case the lead already is), then start a forced manual AI\ninvestigation and answer at once (HUNT SPEC 5.4). The auto-close policy applies, as for any\ninvestigation a person starts.",
+        "operationId": "investigate_lead_api_hunts_leads__lead_id__investigate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hunt-[0-9a-f]{12}\\.[0-9a-f]{16}$",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PromoteBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntInvestigateStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Investigate Lead",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/leads/{lead_id}/promote": {
+      "post": {
+        "description": "Make the lead a case (HUNT SPEC 5.4, HUNT-D17): audited before the case write; the\nlead's events re-read on the read-only client; a held candidate taken by the assignee.",
+        "operationId": "promote_lead_api_hunts_leads__lead_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hunt-[0-9a-f]{12}\\.[0-9a-f]{16}$",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PromoteBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntPromoted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote Lead",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
     "/api/hunts/library": {
       "get": {
         "operationId": "library_api_hunts_library_get",
@@ -35164,6 +36238,28 @@
           }
         },
         "summary": "Library",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/metrics": {
+      "get": {
+        "description": "90 days from at most four month documents; precision only from 30 graded sample leads.",
+        "operationId": "metrics_api_hunts_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Metrics",
         "tags": [
           "hunts"
         ]
@@ -35370,6 +36466,162 @@
         ]
       }
     },
+    "/api/hunts/reports/{run_id}/download": {
+      "get": {
+        "description": "The report as a file built on request: its slots and leads, plus up to 1,000 re-read\nrows for a caller with ``sources:read``; every CSV cell through ``defuse_formula``; no cost\ncolumn without ``cost:view``. One ``hunt.report_downloaded`` row per download.",
+        "operationId": "download_report_api_hunts_reports__run_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hunt-[0-9a-f]{12}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "ndjson",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Download Report Api Hunts Reports  Run Id  Download Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Report",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/reports/{run_id}/rows": {
+      "get": {
+        "description": "The events a lead (``?lead=<lead key>``) or the random review's candidates\n(``?candidates=1``) rest on, re-read (HUNT SPEC 4.5).",
+        "operationId": "report_rows_api_hunts_reports__run_id__rows_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hunt-[0-9a-f]{12}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lead",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{16}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lead"
+            }
+          },
+          {
+            "in": "query",
+            "name": "candidates",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Candidates"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntReportRows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Rows",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
     "/api/hunts/runs": {
       "post": {
         "operationId": "run_now_api_hunts_runs_post",
@@ -35569,6 +36821,111 @@
           }
         },
         "summary": "Enable Schedule",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/suppressions": {
+      "get": {
+        "operationId": "list_suppressions_api_hunts_suppressions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntSuppressionsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Suppressions",
+        "tags": [
+          "hunts"
+        ]
+      },
+      "post": {
+        "description": "Mark benign: suppress the lead's method family for its lead key (HUNT-D44); later\nreports drop that method's finding of the key and count it.",
+        "operationId": "add_suppression_api_hunts_suppressions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuppressionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntSuppression"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Suppression",
+        "tags": [
+          "hunts"
+        ]
+      }
+    },
+    "/api/hunts/suppressions/{sup_id}": {
+      "delete": {
+        "operationId": "remove_suppression_api_hunts_suppressions__sup_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sup_id",
+            "required": true,
+            "schema": {
+              "pattern": "^sup-[0-9a-f]{12}$",
+              "title": "Sup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Remove Suppression Api Hunts Suppressions  Sup Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Suppression",
         "tags": [
           "hunts"
         ]
