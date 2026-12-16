@@ -227,7 +227,8 @@
     {"action": "case.events_viewed", "category": "case_work", "label": "Case events viewed"},
     {"action": "logs.searched", "category": "access", "label": "Logs searched"},
     {"action": "team.viewed", "category": "access", "label": "Team activity viewed"},
-    {"action": "logs.event_viewed", "category": "access", "label": "Log event viewed"}
+    {"action": "logs.event_viewed", "category": "access", "label": "Log event viewed"},
+    {"action": "health.support_copied", "category": "access", "label": "Health diagnostics copied"}
   ],
   "actors": {
     "agent": [
