@@ -192,6 +192,7 @@ describe('links (HEALTH SPEC 4.8.1)', () => {
     });
     expect(linkTarget('#/sources')).toMatchObject({ kind: 'page', label: 'Open Sources', perm: { resource: 'sources', action: 'read' } });
     expect(linkTarget('#/tuning')).toMatchObject({ kind: 'page', label: 'Open Auto-tuning' });
+    expect(linkTarget('#/hunts')).toMatchObject({ kind: 'page', page: 'Hunts', label: 'Open Hunts' });
     expect(linkTarget('#/settings?s=keys')).toMatchObject({ kind: 'page', label: 'Open Secret keys' });
     expect(linkTarget('#/nowhere')).toBeNull();
   });

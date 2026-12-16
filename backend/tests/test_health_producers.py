@@ -387,7 +387,7 @@ def test_a_failing_daily_review_is_a_worker_check(monkeypatch: pytest.MonkeyPatc
         check = next(x for x in body["summary"]["checks"] if x["id"] == "worker_failing")
         assert check["args"]["worker"] == "daily_event_review"
         assert check["title"].startswith("Daily event review")
-        # The Hunts page route is final only at integration: the Background anchor.
-        assert check["link"] == "#/settings?s=health&a=health-background"
+        # HUNT part 3: the check opens the Hunts page (WORKER_LINKS, HealthLink).
+        assert check["link"] == "#/hunts"
         support = json.dumps(c.get("/api/health/runtime/support").json())
         assert "siem.internal.example" not in support and "hunt_job_lost" not in support
