@@ -14932,17 +14932,25 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
                     "below is the one that matched." if len(holding) == 1 else
                     f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, and their "
                     "queries are below.")
-    table = _block(result, "table", view="table", title=f"Matching {many}")
+    # Round 20 (CHATUI Q9): the table keeps the tool's own title, "Matching records".
+    table = _block(result, "table", view="table")
     roles_block = _block(result, "categories", nth=1, view="hbar") if roles else None
     start = 2 if roles else 1
-    counterparts = [_block(result, "categories", nth=n, view="hbar") for n in range(start, start + 3)]
+    # Round 20 (CHATUI request 5): with more than one kind, the profile's last categories block is
+    # "Records by kind"; the counterparts are the ones before it.
+    offered = sum(1 for entry in result.artifacts if entry.kind == "categories") if result is not None else 0
+    multi_kind = o.get("record_kind") is None and sum(1 for v in kinds.values() if _num(v)) > 1
+    kinds_block = _block(result, "categories", nth=offered, view="hbar") if multi_kind and offered else None
+    last = offered - 1 if kinds_block is not None else offered
+    counterparts = [_block(result, "categories", nth=n, view="hbar") if n <= last else None
+                    for n in range(start, start + 3)]
     entity = _block(result, "entity", view="entity")
     series = _block(result, "series")
     cases = _block(result, "case_list", view="case_list", title="Related cases")
     if ask.view == "table":
-        ordered = [entity, table, roles_block, series, *queries, *counterparts, cases]
+        ordered = [entity, table, roles_block, kinds_block, series, *queries, *counterparts, cases]
     else:
-        ordered = [entity, roles_block, counterparts[0], counterparts[1], series, table, *queries,
+        ordered = [entity, kinds_block, roles_block, counterparts[0], counterparts[1], series, table, *queries,
                    counterparts[2], cases]
     blocks = _keep(*ordered)[:12]
     follow_ups: list[str] = []

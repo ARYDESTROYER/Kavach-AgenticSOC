@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, AsyncIterator, ClassVar, Iterator, Literal
+from typing import Any, AsyncIterator, ClassVar, Iterator, Literal, Mapping
 
 from pydantic import Field, field_validator
 
@@ -882,6 +882,37 @@ def records_noun(kind: str | None, kinds_seen: Any = ()) -> str:
     if seen <= {"alert"}:
         return "alerts"
     return "records"
+
+
+#: Round 20 (CHATUI request 4): the dimension of a by-kind breakdown.
+RECORD_KIND_DIMENSION = "Record kind"
+
+
+def record_kind_pairs(pairs: Any) -> list[tuple[str, int]]:
+    """Counts by record kind as ``(kind, count)`` in the fixed order Alert, Event, Undeclared,
+    zero counts and unknown keys left out (CHATUI request 4, LOGS SPEC 4.8)."""
+    counts: dict[str, int] = {}
+    for key, value in (pairs.items() if isinstance(pairs, Mapping) else pairs or ()):
+        if key in RECORD_KIND_WORDS:
+            try:
+                counts[str(key)] = counts.get(str(key), 0) + int(value or 0)
+            except (TypeError, ValueError):
+                continue
+    return [(k, counts[k]) for k in RECORD_KIND_WORDS if counts.get(k)]
+
+
+def record_kind_categories(counts: Any, *, artifact_id: str, basis: str | None, window: str | None) -> Artifact | None:
+    """The "Records by kind" categories artifact (CHATUI requests 4 and 5): code-built words,
+    ``ordered`` in the fixed order. ``None`` when no kind has a record."""
+    pairs = record_kind_pairs(counts)
+    if not pairs:
+        return None
+    return Artifact(
+        id=artifact_id, kind="categories", title=GROUP_TITLES[RECORD_KIND_FIELD], title_trusted=True,
+        data={"labels": [kind_label(k) for k, _v in pairs], "values": [v for _k, v in pairs], "unit": "count",
+              "dimension": RECORD_KIND_DIMENSION, "other": 0, "ordered": True},
+        provenance="source", untrusted_labels=False, basis=basis, window=window,
+    )
 
 
 def _kinds_of(observation: dict[str, Any]) -> list[str]:
@@ -3044,6 +3075,9 @@ class LogStatsTool(ChatTool):
                 ))
                 continue
             pairs = top[f]
+            if f == RECORD_KIND_FIELD:
+                # Round 20 (CHATUI request 4): the kinds in their fixed order with their words.
+                pairs = record_kind_pairs(pairs)
             data: dict[str, Any] = {
                 "labels": [visible_text(k, 200) or EMPTY_VALUE_LABEL for k, _v in pairs],
                 "values": [v for _k, v in pairs],
@@ -3067,9 +3101,13 @@ class LogStatsTool(ChatTool):
                 data["labels"] = [LABEL_WORDS.get(k, k) for k, _v in pairs]
                 data["overlapping"] = True
                 data["other"] = 0
+            if f == RECORD_KIND_FIELD:
+                data["labels"] = [kind_label(k) for k, _v in pairs]
+                data["ordered"] = True
+                data["other"] = 0
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[f], title_trusted=True,
-                data=data, provenance="source", untrusted_labels=f != MATCHED_AS_FIELD,
+                data=data, provenance="source", untrusted_labels=f not in (MATCHED_AS_FIELD, RECORD_KIND_FIELD),
                 basis="sample" if (all_exact and merged_remainder) else basis,
                 total=population.get(f), truncated=other[f] > 0 or merged_remainder,
                 window=window.label,
@@ -3403,7 +3441,7 @@ _GROUP_DIMENSIONS = {"ip": "Source IP", "user": "User", "host": "Host", "rule": 
                      "domain": "Domain", "dns": "DNS query", "url_path": "URL path", "process": "Process",
                      "parent_process": "Parent process", "hash": "File hash", "outcome": "Outcome",
                      "category": "Category", "country": "Source country", "user_agent": "User agent",
-                     "matched_as": "Matched as"}
+                     "matched_as": "Matched as", "record_kind": RECORD_KIND_DIMENSION}
 
 
 def _add_log_comparison(

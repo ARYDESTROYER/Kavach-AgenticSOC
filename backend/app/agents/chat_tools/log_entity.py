@@ -51,7 +51,6 @@ from .common import (
     window_input,
 )
 from .logs import (
-    records_noun,
     ENTITY_WIDE_WINDOW,
     QUERY_TEXT_CHARS,
     ENTITY_WORDS,
@@ -68,6 +67,7 @@ from .logs import (
     _public_row,
     _rule_search,
     _stats_from_rows,
+    record_kind_categories,
     _strip_private,
     _target_read,
     aggregate_timeout_ms,
@@ -622,8 +622,8 @@ class InvestigateEntityTool(ChatTool):
                                                      "window": ENTITY_WIDE_WINDOW}}]
 
         artifacts: list[Artifact] = []
-        # Round 20 (CHATUI Q9): "events" only when every counted record is an event.
-        noun = records_noun(args.record_kind, [k for k, v in (observation.get("record_kinds") or {}).items() if v])
+        # Round 20 (CHATUI Q9, decided): the profile counts records of every kind, so its count is
+        # "Records" and its table "Matching records" in every case (alerts are never called events).
         count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         facts = [{"label": "Window", "value": window.label}]
         if seen.get("first_seen_note") and last_seen:
@@ -634,7 +634,7 @@ class InvestigateEntityTool(ChatTool):
         artifacts.append(Artifact(
             id="a1", kind="entity", title="Entity", title_trusted=True,
             data={"entity": {"kind": match.kind, "value": match.value},
-                  "counts": [kpi("events", noun.capitalize(), total, context=window.label, bound=not total_known),
+                  "counts": [kpi("events", "Records", total, context=window.label, bound=not total_known),
                              kpi("sources", "Sources answered", len(answered), context=f"of {len(profiles)}")],
                   "first_seen": first_seen, "last_seen": last_seen, "facts": facts},
             provenance="source", untrusted_labels=True, basis=basis, window=window.label,
@@ -661,6 +661,17 @@ class InvestigateEntityTool(ChatTool):
                 provenance="source", untrusted_labels=True,
                 basis="sample" if (len(answered) > 1 and rest) else basis, truncated=rest > 0, window=window.label,
             ))
+        kinds = observation.get("record_kinds") or {}
+        if args.record_kind is None and sum(1 for v in kinds.values() if v) > 1:
+            # Round 20 (CHATUI request 5): the counts by kind the profile computed, as the same
+            # "Records by kind" block log_stats draws, when the records hold more than one kind.
+            # After the counterparts, so their order among the categories blocks is unchanged.
+            by_kind = record_kind_categories(
+                kinds, artifact_id=f"a{len(artifacts) + 1}",
+                basis="exact" if observation.get("record_kinds_basis") == "exact" else "sample",
+                window=window.label)
+            if by_kind is not None:
+                artifacts.append(by_kind)
         if len(axis) >= 2 and by_role:
             ranked = [label for label, _n in roles.most_common(_TIMELINE_ROLES) if label in by_role]
             series = [{"key": label, "label": LABEL_WORDS.get(label, label),
@@ -679,7 +690,7 @@ class InvestigateEntityTool(ChatTool):
             table["event_refs"] = event_refs
         complete = total_known and total == len(rows)
         artifacts.append(Artifact(
-            id=f"a{len(artifacts) + 1}", kind="table", title=f"Matching {noun}", title_trusted=True, data=table,
+            id=f"a{len(artifacts) + 1}", kind="table", title="Matching records", title_trusted=True, data=table,
             provenance="source", untrusted_labels=True, basis="exact" if complete else "newest_n",
             total=total if total_known else None, truncated=not complete, window=window.label,
         ))
