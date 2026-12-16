@@ -1122,8 +1122,10 @@ def assess(
             severity = spec.severity
             if spec.id == "store_in_memory" and demo_active:
                 severity = "note"
-            if hold.data_since:
-                since_at, basis = hold.data_since, "data"
+            data_since = parse_iso(hold.data_since) if hold.data_since else None
+            if data_since is not None:
+                # The data's own time, to the second like every time on the wire.
+                since_at, basis = iso(data_since), "data"
             else:
                 since_at = since.get(key) or now_iso
                 basis = "observed"

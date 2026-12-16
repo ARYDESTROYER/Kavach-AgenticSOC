@@ -392,6 +392,8 @@ async def test_demo_mode_reads_the_demo_stack_and_the_real_server() -> None:
         overlay = {str(r.get("source_id")) for r in state.demo_source_health_overlay()}
         assert {r.source_id for r in reading.sources.rows or []} == overlay
         assert reading.sources.collection.paused_reason == "demo"
+        # A seeded Demo's simulated receivers read paused with its collection.
+        assert {r.state for r in reading.sources.rows or []} == {"paused"}
         assert "collection_stopped" not in {c.id for c in reading.summary.checks}
         assert reading.application.api.requests >= 1  # the real server's requests
         assert reading.background.notifications.sent == 1

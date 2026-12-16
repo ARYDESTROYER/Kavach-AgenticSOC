@@ -1658,8 +1658,14 @@ async def _sources_block(state: Any, hub: HealthHub, *, with_rows: bool, refresh
                 row["silent"] = sid in silent_ids
             receiver = receivers.get(sid)
             rec = {"state": receiver[0]} if receiver else (row.get("receiver") or None)
-            state_word = _row_state(row, collection_paused=paused_reason is not None and meta["kind"] == "pull",
-                                    receiver=rec)
+            if demo and meta["kind"] == "push":
+                # The Demo's simulated receivers: a live Demo receives, a seeded one is
+                # paused with the rest of the Demo's collection (health SPEC 4.9).
+                live = str(row.get("state") or "") == "live"
+                state_word = ("silent" if row.get("silent") else "receiving") if live else "paused"
+            else:
+                state_word = _row_state(row, collection_paused=paused_reason is not None and meta["kind"] == "pull",
+                                        receiver=rec)
             last_ms = int(row.get("last_event_millis") or 0)
             counts = limiter_by_source.get(sid)
             restarts = None
