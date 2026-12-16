@@ -3778,7 +3778,7 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "",
    "heading": "",
-   "text": "Every morning at 06:00 in its time zone, the **daily event review** reads the previous day's\nevent logs (not the alerts) on the Elasticsearch and push sources you choose. It finds\n**leads** by code: an indicator sweep, pairs never seen before, rare values, a seeded random\nsample of the day and two library hunts. It writes a report with the exact query of every\nread, sends an Inbox notice and adds a line to the Standup.\n\nThe review is **off by default**. It reads a whole day of your SIEM, so a SOC manager turns it\non after a passing source test. It never closes a case, never changes a source, and never\nsends a log value outside Agentic SOC; it calls an AI model only when\nlead triage is on.\n\nOpen **Triage → Workspace → Hunts**. The address is\n`#/hunts?tab=reports|leads|schedule|metrics`, with `run=` for one report and\n`lead=` for one lead.",
+   "text": "Every morning at 06:00 in its time zone, the **daily event review** reads the previous day's\nevent logs (not the alerts) on the Elasticsearch and push sources you choose. It finds\n**leads** by code: an indicator sweep, pairs never seen before, rare values, a seeded random\nsample of the day and two library hunts. It writes a report with the exact query of every\nread, sends an Inbox notice and adds a line to the Standup.\n\nThe review is **off by default**. It reads a whole day of your SIEM, so a SOC manager turns it\non after a passing source test. It never closes a case, never changes a source, and never\nsends a log value outside Agentic SOC; it calls an AI model only when\nlead triage is on.\n\nOpen **Triage → Workspace → Hunts**. The address is\n`#/hunts?tab=reports|leads|schedule|metrics`, with `run=` for one report and\n`lead=` for one lead (on the Reports tab, the lead's card in that report; on the\nLeads tab, the lead's sheet when the lead is in the dates shown). A link to a report that is no\nlonger listed opens that report, or says it is no longer kept, never another one.",
    "console": [
     "page:hunts"
    ]
@@ -3818,7 +3818,7 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "the-hunts-page",
    "heading": "The Hunts page",
-   "text": "The title row shows the review's state and one main action:\n\n| State | Chip | Action |\n|---|---|---|\n| Off, never turned on | Off | **Set up the review** (or \"Ask a SOC manager to turn it on.\") |\n| Off | Off | **Turn on** |\n| On | On · next run Thu 06:00 (Europe/London) | **Run now** |\n| Running | Running · Rare values, 3 of 7 | **Run now**, disabled (\"A daily event review is running.\") |\n| Paused | Paused | **Turn on again** |\n| Demo | Demo | none |",
+   "text": "The title row shows the review's state and one main action:\n\n| State | Chip | Action |\n|---|---|---|\n| Off, never turned on | Off | **Set up the review** (or \"Ask a SOC manager to turn it on.\"); on the Schedule tab, **Turn on** |\n| Off | Off | **Turn on** |\n| On | On · next run Thu 06:00 (Europe/London) | **Run now** |\n| Running | Running · Rare values, 3 of 7 | **Run now**, disabled (\"A daily event review is running.\") |\n| Paused | Paused | **Turn on again** |\n| Demo | Demo | none |\n\nThe page offers only what you may do. While role-based access is off, the server lets Super\nadmins and SOC managers change and turn on the review, those two and analysts and responders\nrun it, grade and promote, and Super admins, SOC managers and tier 2 analysts investigate a\nlead; the page follows the same rule. **Turn on** also needs permission to read sources, and\nsays so when you lack it. Closing a dialog returns focus to the button that opened it.",
    "console": []
   },
   {
@@ -3826,7 +3826,15 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "reports",
    "heading": "Reports",
-   "text": "A day list on the left (a select on a phone), newest first, each day with its outcome\n(Succeeded, Partial, Failed, Missed or Running), a **Manual** mark for a Run now report, and\nits leads and new leads. The list header names the zone its dates are in.\n\nThe chosen report shows:\n\n- **Header**: the reviewed day, when it started and finished, reads used of the cap, time,\n  cost (when you hold `cost:view`), \"History: 14 days\", and any gap (\"Finished with gaps: the\n  read limit was reached\").\n- **Sources**: one chip per source with the feeds read, or why it was not read.\n- **Leads**: the lead cards (below).\n- **Methods**: one row per method with its hypothesis (Actor, Behaviour, Location, Evidence),\n  its outcome and sentence, reads and leads, and the query sent to each source with **Copy**,\n  **Open in Logs** and **Show the request**. When a method read a source more than once, the\n  row says so; every read's query is in the audit log.\n- **Random review**: the strata sampled, with counts, how many were sampled and how often the\n  expected fields were filled; then the telemetry findings.\n- **Download**: **Download NDJSON** or **Download CSV** in the report's `⋯` menu (the report,\n  its methods and leads and, with `sources:read`, the leads' events re-read, at most 1,000).",
+   "text": "A day list on the left (a select on a phone), newest first, each day with its outcome\n(Succeeded, Partial, Failed, Missed or Running), a **Manual** mark for a Run now report, and\nits leads and new leads. The list header names the zone its dates are in.\n\nThe chosen report shows:",
+   "console": []
+  },
+  {
+   "id": "analyst/daily-event-review#reports:1",
+   "page": "analyst/daily-event-review.md",
+   "anchor": "reports",
+   "heading": "Reports",
+   "text": "- **Header**: the reviewed day, when it started and finished, reads used of the cap, time,\n  cost (when you hold `cost:view`), \"History: 14 days\", and any gap (\"Finished with gaps: the\n  read limit was reached\").\n- **Sources**: one chip per source with the feeds read, or why it was not read.\n- **Leads**: the lead cards (below).\n- **Methods**: one row per method with its hypothesis (Actor, Behaviour, Location, Evidence),\n  its outcome and sentence, reads and leads, and the query sent to each source: a line in the\n  Logs query language (or, for the indicator sweep, what it looks for), **Copy the request**\n  (the request as sent), **Open in Logs** and **Show the request**. A request too long to keep\n  whole says \"Shortened, the full request is in the audit log.\" beside the button. When a\n  method read a source more than once, the row says so; every read's query is in the audit\n  log.\n- **Random review**: the strata sampled, with counts, how many were sampled and how often the\n  expected fields were filled; then the telemetry findings.\n- **Download**: **Download NDJSON** or **Download CSV** in the report's `⋯` menu (the report,\n  its methods and leads and, with `sources:read`, the leads' events re-read, at most 1,000).",
    "console": []
   },
   {
@@ -3834,7 +3842,7 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "leads",
    "heading": "Leads",
-   "text": "A table of leads from the last 14 reviewed dates (choose a range of at most 31 days), with\nthe reviewed date, the entity, the methods, the score, New or Seen before, the state (Open,\nUseful, Benign, Not enough information, Promoted to case 1042, Suppressed until 12 Jan 2027)\nand the review sample mark. Filter by method, state, grade or new. When a day held more leads\nthan its list keeps, a row says how many more are in that day's report.\n\nThe table is one tab stop: Up and Down (or j and k) move between leads, Space selects, Enter\nopens the lead sheet, Escape closes it and returns focus to the row. The grading keys **1**\n(Useful), **2** (Benign) and **3** (Not enough information) work only while focus is in the\ntable, and the page announces what they did (\"Graded 3 leads Useful.\"). The selection bar has\nthe same grades as buttons. Holders of `hunts:manage` see the **Suppressions** list below the\ntable.",
+   "text": "A table of leads from the last 14 reviewed dates (choose a range of at most 31 days), with\nthe reviewed date, the entity, the methods, the score, New or Seen before, the state (Open,\nUseful, Benign, Not enough information, Promoted to case 1042, Suppressed until 12 Jan 2027)\nand the review sample mark. Filter by method, state, grade or new. When a day held more leads\nthan its list keeps, a row says how many more are in that day's report.\n\nThe table is one tab stop: Up and Down (or j and k) move between leads, Space selects, Enter\nopens the lead sheet, Escape closes it and returns focus to the row. The grading keys **1**\n(Useful), **2** (Benign) and **3** (Not enough information) work only while focus is in the\ntable, and the page announces what they did (\"Graded 3 leads Useful.\"); in Demo Mode they\nannounce why nothing changed. The selection bar has the same grades as buttons. Opening a\nlead writes its `run=` and `lead=` to the address, so the link opens the same sheet. Holders of `hunts:manage` see the **Suppressions** list below the\ntable.",
    "console": []
   },
   {
@@ -3850,7 +3858,7 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "schedule",
    "heading": "Schedule",
-   "text": "After a change of time zone while the review is on, the tab warns, for a viewer who can read\nthe audit log, which hours the change leaves unreviewed: \"Run the review once now to cover\nit.\"",
+   "text": "After a change of time zone while the review is on, the tab warns, for a viewer who can read\nthe audit log and run or change the review, which hours the change leaves unreviewed: \"Run\nthe review once now to cover it.\" The warning comes from the change's audit record, so\nreading it is recorded as a view of the audit log (once per plan change in a browser\nsession).",
    "console": []
   },
   {
@@ -3906,7 +3914,15 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "leads_1",
    "heading": "Leads",
-   "text": "Failures never count as \"unusually busy\", so a scan or a spray is not mistaken for a busy\nmachine. Labels such as \"Entity has an open case\" or \"Entity had case 1042\" inform, and never\nadd points. A run keeps at most 40 leads, 3 per entity, 5 per stratum of the random review and\neach method's own limit. A lead reads **New today**, or \"Seen in 2 earlier reports since 11\nDec 2026\".\n\n**A lead's events are read when you ask.** The card says how many events on how many sources;\n**Show the event** (or \"Show 3 of them\" when the report kept fewer than it counted) re-reads\nthem from their source, and each read is written to the audit log first. An event opens in\nthe one event sheet. Without `sources:read` you see counts and entity values only: \"You can\nsee counts and entity values. Ask for permission to read sources to see the events.\" Events\nthat have left their source read \"These events are no longer in SIEM.\" (for a push source,\n\"no longer in its newest 500\").\n\nEach run marks three of its leads, chosen by a hash nobody controls, as the **review sample**.\nLead precision is measured from those, so a person's choice of which leads to grade cannot\nflatter it.",
+   "text": "Failures never count as \"unusually busy\", so a scan or a spray is not mistaken for a busy\nmachine. Labels such as \"Entity has an open case\" or \"Entity had case 1042\" inform, and never\nadd points. A run keeps at most 40 leads, 3 per entity, 5 per stratum of the random review and\neach method's own limit. A lead reads **New today**, or \"Seen in 2 earlier reports since 11\nDec 2026\".\n\n**A lead's events are read when you ask.** The card says how many events on how many sources;\n**Show the event** (or \"Show 3 of them\" when the report kept fewer than it counted) re-reads\nthem from their source, and each read is written to the audit log first. An event opens in\nthe one event sheet. Without `sources:read` you see counts and entity values only: \"You can\nsee counts and entity values. Ask for permission to read sources to see the events.\" Events\nthat have left their source read \"These events are no longer in SIEM.\" (for a push source,\n\"no longer in its newest 500\"). A first-seen pair counted without its events kept is opened\nwith **Open in Logs** on both halves of the pair (for example `@user:\"sgupta\" AND\n@ip:\"10.20.1.0/24\"`), so Logs shows the pair's events rather than every event of the user\nthat day.",
+   "console": []
+  },
+  {
+   "id": "analyst/daily-event-review#leads_1:2",
+   "page": "analyst/daily-event-review.md",
+   "anchor": "leads_1",
+   "heading": "Leads",
+   "text": "Each run marks three of its leads, chosen by a hash nobody controls, as the **review sample**.\nLead precision is measured from those, so a person's choice of which leads to grade cannot\nflatter it.",
    "console": []
   },
   {
@@ -4018,7 +4034,7 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "demo-mode",
    "heading": "Demo Mode",
-   "text": "The Demo shows seven reports, one for each of the seven days before the Demo started (in UTC),\ncomputed by the real review over the Demo's **Elasticsearch (ECS logs)** source with owner\n\"Demo\", at no cost. They are read-only: every write is refused (\"Demo Mode is on. These\nreports are computed from the Demo events and cannot be changed.\"), and the Metrics tab shows\nseeded **Demo figures**. Turning on, Run now and lead triage are not available in Demo Mode.\nThe first visit computes the seven reports, which takes a few seconds.",
+   "text": "The Demo shows seven reports, one for each of the seven days before the Demo started (in UTC),\ncomputed by the real review over the Demo's **Elasticsearch (ECS logs)** source with owner\n\"Demo\", at no cost. They are read-only: every write is refused (\"Demo Mode is on. These\nreports are computed from the Demo events and cannot be changed.\"), and the Metrics tab shows\n**Demo figures**: the seven reports' runs, leads and per-run figures, with graded sample leads\nseeded before them so precision shows. Turning on, Run now and lead triage are not available in Demo Mode.\nThe first visit computes the seven reports, which takes a few seconds.",
    "console": []
   },
   {
