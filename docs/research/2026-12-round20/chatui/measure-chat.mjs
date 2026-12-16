@@ -15,7 +15,8 @@
  * `PLAYWRIGHT_MODULE`, else `/opt/node-tools/node_modules/playwright`; axe-core from
  * `webui/node_modules`.
  *
- * Measures (part 1 runs M1, M2, M3, M6, M7 and M9; part 2 adds M4, M5, M8 and M10):
+ * Measures (part 1 ran M1, M2, M3, M6, M7 and M9; part 2 added M4, M5, M8 and M10 and the
+ * answer's one-edge checks in M6):
  *
  *   M1  CLS from navigation to ready plus one second, in four variants: (a) `#/chat` for a
  *       viewer with no history (the conversation list answered empty), (b) `#/chat` for a
@@ -38,14 +39,34 @@
  *       same before and after the tiles land; the tablet's composer stays in view with a
  *       resizing keyboard; in a conversation the question bubble ends and the answer's
  *       prose starts on the column's edges; the step inspector's modality follows 5.7.
+ *   M4  INP-like: the longest Event Timing entry of each interaction (Send with Enter, open
+ *       the run log, toggle Report, open a history row, open a follow-up, open the step
+ *       inspector) in a restored conversation at 1440 x 900. Budget 120 ms each.
+ *   M5  During a Demo answer whose NDJSON stream the page receives one event per 700 ms
+ *       (a fetch wrapper installed before the page's scripts), asked in a new chat: the
+ *       longest task and the total blocking time from Send until the turn settles. Budgets
+ *       150 and 100 ms.
  *   M7  axe-core with colour contrast on the start (hero and docked), a settled answer,
- *       the offline line, the step inspector and the history Sheet, both themes. Budget 0.
+ *       the offline line, the step inspector and the history Sheet, both themes, with every
+ *       exchange laid out (a deferred one is audited as a reader meets it). Budget 0.
+ *   M8  Reduced motion (`prefers-reduced-motion: reduce`): every element's computed
+ *       transform in the chat page, sampled each frame for 400 ms after Send, after opening
+ *       the run log and after a block resolves; no transform may animate (change more
+ *       than once: a single change is a state drawn at once, such as a chevron turned on a
+ *       toggle, and is listed as "switched"). Budget 0 moving transforms.
  *   M9  Chunk sizes from the built `dist/` (the Vite manifest when there is one, else the
  *       chunks' own import statements). The Chat route as the SPEC's "today" column counts
  *       it: the `Chat` chunk plus the shared chat chunk (`useChatContext`, the modules the
  *       page shares with the Case Manager embed), budget 330,000 B; the whole static
  *       closure minus the entry's chunks is reported beside it. The blocks chunks
  *       `AnswerBlocks` and `BlockCard` (131,000 B); the entry (318,986 B).
+ *   M10 Placeholder equality: a restored conversation whose newest answer carries a chart,
+ *       a table of 4 rows and one of 14, a KPI group, a case list and a Records by kind
+ *       panel (the stored answer's blocks replaced in the page's own read of it), with the
+ *       blocks chunks held back 2.5 s so the placeholders show; each fixed-geometry
+ *       block's box when resolved (laid out in full, not at its content-visibility
+ *       intrinsic size) must equal its placeholder's box. Budget 1 px at 1440 x 900; the
+ *       phone run is reported, its case list being text-driven there.
  *
  * Ready on the chat page is: the conversation section is not `pending`, no restore loader
  * and no `[data-loading-layout]`, the dock's textarea is visible, and for a start screen
@@ -56,7 +77,7 @@
  *   --user, --password       the sign-in (or CHAT_MEASURE_USER, CHAT_MEASURE_PASSWORD)
  *   --themes light,dark      themes to run (the viewer's theme preference is set by API)
  *   --runs 3                 runs per timing measure (the median is reported)
- *   --only M1,M2,M3,M6,M7,M9 the measures to run
+ *   --only M1,...,M10        the measures to run (default all)
  *   --dist <dir>             the build for M9 (default webui/dist)
  *   --no-throttle            M1 without the throttled cold-cache runs
  *   --label <text>           a label stored in the JSON
@@ -83,10 +104,14 @@ const BUDGETS = {
   M2: { routeHeader: 100, routeReady: 200 },
   M3: { coldReady: 450, target: 400 },
   M6: { composerRestPx: 88, edgePx: 1 },
+  M4: { inp: 120 },
+  M5: { longestTask: 150, tbt: 100 },
   M7: { violations: 0 },
+  M8: { movingTransforms: 0 },
   M9: { chatRoute: 330_000, blocks: 131_000, entry: 318_986 },
+  M10: { px: 1 },
 };
-const ALL = ['M1', 'M2', 'M3', 'M6', 'M7', 'M9'];
+const ALL = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10'];
 const READY_TIMEOUT = 15_000;
 const THROTTLE = { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 };
 
@@ -126,7 +151,7 @@ function parseArgs(argv) {
     else if (arg === '--help' || arg === '-h') out.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
-  for (const m of out.only) if (!ALL.includes(m)) throw new Error(`Unknown or part 2 measure: ${m}`);
+  for (const m of out.only) if (!ALL.includes(m)) throw new Error(`Unknown measure: ${m}`);
   return out;
 }
 
@@ -162,8 +187,10 @@ const round = (x, d = 1) => (typeof x === 'number' && Number.isFinite(x) ? Math.
 /* ------------------------------------------------------------------------------------ */
 
 const INIT = `(() => {
-  const s = { shifts: [], composer: [], inputs: [] };
+  const s = { shifts: [], composer: [], inputs: [], events: [], longtasks: [] };
   window.__chatPerf = s;
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) s.events.push({ name: e.name, t: e.startTime, d: e.duration }); }).observe({ type: 'event', durationThreshold: 16, buffered: true }); } catch {}
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) s.longtasks.push({ t: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch {}
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) s.shifts.push({ t: e.startTime, v: e.value }); }).observe({ type: 'layout-shift', buffered: true }); } catch {}
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
     addEventListener(type, () => s.inputs.push(performance.now()), { capture: true, passive: true });
@@ -548,7 +575,7 @@ async function m6Start(browser, args, theme, size) {
       await page.evaluate(() => {
         try {
           localStorage.setItem('soc.chat.railCollapsed', '1');
-          localStorage.setItem('soc.chat.width', 'full');
+          localStorage.setItem('soc.chat.laneWidth', 'full');
         } catch {
           /* layout only */
         }
@@ -620,7 +647,7 @@ async function m6Conversation(browser, args, theme, conv, size) {
       await page.evaluate(() => {
         try {
           localStorage.setItem('soc.chat.railCollapsed', '1');
-          localStorage.setItem('soc.chat.width', 'full');
+          localStorage.setItem('soc.chat.laneWidth', 'full');
         } catch {
           /* layout only */
         }
@@ -634,14 +661,32 @@ async function m6Conversation(browser, args, theme, conv, size) {
       const frame = document.querySelector('[data-testid="composer-frame"]').getBoundingClientRect();
       const bubble = sec.querySelector('[data-message-id]:not(article)');
       const article = sec.querySelector('article');
-      const prose = article ? article.querySelector('p') : null;
+      // The prose, not the (hidden) run log that precedes it in the DOM.
+      const prose = article ? article.querySelector('[data-chat-markdown] p') : null;
       const page = document.querySelector('[data-testid="workspace-chat-page"]').getBoundingClientRect();
       const s = sec.getBoundingClientRect();
       const doc = document.scrollingElement;
+      const arts = [...sec.querySelectorAll('article')];
+      const last = arts[arts.length - 1] || null;
+      const line = last ? last.querySelector('[data-testid="process-line"]') : null;
+      const mark = line ? line.firstElementChild : null;
+      const meta = last ? last.querySelector('[data-testid="meta-row"]') : null;
+      const label = last ? last.querySelector('[data-testid="follow-ups-label"]') : null;
+      // Every block of every answer (a figure, a bare note or a Brief), its own box.
+      const blocks = [...sec.querySelectorAll('[data-testid="answer-blocks"] [data-block-type]')]
+        .filter((el) => !el.parentElement.closest('[data-block-type]'))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { type: el.getAttribute('data-block-type'), left: r.left, right: r.right, width: r.width };
+        });
       return {
         composer: { left: frame.left, right: frame.right, height: frame.height },
         bubble: bubble ? { right: bubble.getBoundingClientRect().right } : null,
         prose: prose ? { left: prose.getBoundingClientRect().left } : null,
+        mark: mark ? { left: mark.getBoundingClientRect().left } : null,
+        meta: meta ? { left: meta.getBoundingClientRect().left, right: meta.getBoundingClientRect().right } : null,
+        followUpsLabel: label ? { left: label.getBoundingClientRect().left } : null,
+        blocks,
         frameWidth: page.width,
         railZone: s.left - page.left,
         docScrolls: doc.scrollHeight > window.innerHeight + 1 || doc.scrollWidth > window.innerWidth + 1,
@@ -655,12 +700,23 @@ async function m6Conversation(browser, args, theme, conv, size) {
     check('composer at most 88px docked', g.composer.height <= BUDGETS.M6.composerRestPx + 0.5, round(g.composer.height));
     if (g.bubble) check('question bubble ends on the column\'s end edge', Math.abs(g.bubble.right - g.composer.right) <= 1, round(g.bubble.right - g.composer.right));
     if (g.prose) check('answer prose starts on the column\'s start edge', Math.abs(g.prose.left - g.composer.left) <= 1, round(g.prose.left - g.composer.left));
+    // One edge (Round 20 D2, part 2): the mark, the action row and the follow-ups label
+    // start on the column's start edge; a block that does not break out starts and ends
+    // on the column's edges.
+    if (g.mark) check('assistant mark on the column\'s start edge', Math.abs(g.mark.left - g.composer.left) <= 1, round(g.mark.left - g.composer.left));
+    if (g.meta) check('action row on the column\'s edges', Math.abs(g.meta.left - g.composer.left) <= 1 && Math.abs(g.meta.right - g.composer.right) <= 1, `${round(g.meta.left - g.composer.left)}, ${round(g.meta.right - g.composer.right)}`);
+    if (g.followUpsLabel) check('follow-ups label on the column\'s start edge', Math.abs(g.followUpsLabel.left - g.composer.left) <= 1, round(g.followUpsLabel.left - g.composer.left));
+    const column = g.composer.right - g.composer.left;
+    for (const [i, b] of g.blocks.entries()) {
+      if (b.width > column + 1) continue;
+      check(`block ${i + 1} (${b.type}) on the column's edges`, Math.abs(b.left - g.composer.left) <= 1 && Math.abs(b.right - g.composer.right) <= 1, `${round(b.left - g.composer.left)}, ${round(b.right - g.composer.right)}`);
+    }
     // The inspector (5.7): beside when 640px stay uncovered, modal otherwise.
-    const lookups = page.locator('[data-testid="meta-row"] button').filter({ hasText: /lookup/ }).last();
+    const lookups = page.locator('button[data-testid="process-lead"]').last();
     let inspector = null;
     if (await lookups.count()) {
       await lookups.click();
-      const inspect = page.locator('[data-testid="run-log-inspect"]').first();
+      const inspect = page.locator('[data-testid="run-log-inspect"]:visible').first();
       if (await inspect.count()) {
         await inspect.click();
         const sheet = page.locator('[data-testid="step-inspector"]');
@@ -685,9 +741,523 @@ async function runM6(browser, args, theme, conv) {
   const heights = Object.values(out.start).map((r) => r.geometry.composer.height);
   out.sameHeight = { ok: Math.max(...heights) - Math.min(...heights) <= 0.5, heights: heights.map((h) => round(h)) };
   if (conv) {
-    for (const size of [SIZES[4], SIZES[6]]) out.conversation[size.id] = await m6Conversation(browser, args, theme, conv, size);
+    for (const size of [SIZES[4], SIZES[6], SIZES[7]]) out.conversation[size.id] = await m6Conversation(browser, args, theme, conv, size);
+    out.conversation['1440x900 fan-out table'] = await m6FanOut(browser, args, theme, conv);
   }
   return out;
+}
+
+/* ------------------------------------------------------------------------------------ */
+/* Part 2 helpers: blocks injected into the page's own read of a stored answer.           */
+/* ------------------------------------------------------------------------------------ */
+
+const DAY = 86_400_000;
+const DAYS7 = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 9 + i)).toISOString());
+const GOLDEN = JSON.parse(readFileSync(resolve(REPO, 'webui/src/soc/chat/blocks/__fixtures__/record-kind.golden.json'), 'utf8'));
+
+/** The M10 answer: every fixed-geometry block kind the placeholders claim. */
+function m10Blocks() {
+  const table = (id, n) => ({
+    id,
+    type: 'table',
+    title: `Hosts (${n})`,
+    caption: 'Last 7 days',
+    provenance: 'source',
+    artifact_kind: 'table',
+    allowed_views: ['table'],
+    columns: [
+      { key: 'h', label: 'Host', type: 'entity', untrusted: true },
+      { key: 'n', label: 'Alerts', type: 'number', unit: 'count' },
+      { key: 's', label: 'Severity', type: 'severity' },
+    ],
+    rows: Array.from({ length: n }, (_, i) => [`web-${String(i + 1).padStart(2, '0')}`, 40 - i, ['critical', 'high', 'medium', 'low'][i % 4]]),
+  });
+  return [
+    {
+      id: 'm10-chart',
+      type: 'chart',
+      kind: 'bar',
+      stacked: true,
+      title: 'Cases by severity per day',
+      caption: 'Last 7 days',
+      provenance: 'code',
+      artifact_kind: 'series',
+      allowed_views: ['bar', 'line', 'table'],
+      unit: 'count',
+      x: { kind: 'time', bucket: 'day', values: DAYS7 },
+      series: ['critical', 'high', 'medium', 'low', 'info'].map((k, j) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), semantic: k, values: DAYS7.map((_, i) => (i + j) % 4) })),
+    },
+    table('m10-t4', 4),
+    table('m10-t14', 14),
+    {
+      id: 'm10-kpis',
+      type: 'kpi_group',
+      title: 'Posture now',
+      provenance: 'code',
+      artifact_kind: 'kpis',
+      allowed_views: ['kpi_group', 'table'],
+      items: [
+        { key: 'open', label: 'Open cases', value: 43, unit: 'count' },
+        { key: 'new', label: 'New today', value: 12, unit: 'count' },
+        { key: 'fp', label: 'False positive rate', value: 18.4, unit: 'percent' },
+        { key: 'mttr', label: 'MTTR', value: 5_400_000, unit: 'ms' },
+      ],
+    },
+    {
+      id: 'm10-cases',
+      type: 'case_list',
+      title: 'Newest open cases',
+      provenance: 'code',
+      artifact_kind: 'case_list',
+      allowed_views: ['case_list', 'table'],
+      items: Array.from({ length: 5 }, (_, i) => ({
+        case_id: `case-${1050 + i}`,
+        title: `Case ${i + 1}`,
+        severity: ['high', 'critical', 'medium', 'low', 'high'][i],
+        status: 'investigating',
+        risk: 40 + i * 9,
+        created_at: new Date(Date.UTC(2026, 11, 15, 6 - i)).toISOString(),
+      })),
+    },
+    {
+      id: 'm10-kinds',
+      type: 'chart',
+      kind: 'bar',
+      title: 'Records by kind',
+      caption: 'Last 7 days',
+      provenance: 'source',
+      artifact_kind: 'categories',
+      allowed_views: ['bar', 'table'],
+      unit: 'count',
+      x: { kind: 'category', label: 'Record kind', values: ['Alert', 'Event', 'Undeclared'] },
+      series: [{ key: 'count', label: 'Records', values: [3, 8, 1] }],
+    },
+    {
+      // A ranked list of ten (the bar list), cut from a longer list: its note shows.
+      id: 'm10-barlist',
+      type: 'chart',
+      kind: 'hbar',
+      title: 'Top users',
+      caption: 'Last 24 hours',
+      provenance: 'source',
+      artifact_kind: 'categories',
+      allowed_views: ['hbar', 'bar', 'table'],
+      unit: 'count',
+      truncated: true,
+      total: 40,
+      x: { kind: 'category', label: 'User', values: Array.from({ length: 10 }, (_, i) => `user-${i + 1}`) },
+      series: [{ key: 'value', label: 'Count', values: Array.from({ length: 10 }, (_, i) => 30 - i * 2) }],
+    },
+    {
+      // Twelve rows and two series: the drawn bar chart with its legend.
+      id: 'm10-hbar',
+      type: 'chart',
+      kind: 'hbar',
+      title: 'Alerts by rule',
+      caption: 'Last 7 days',
+      provenance: 'source',
+      artifact_kind: 'categories',
+      allowed_views: ['hbar', 'bar', 'table'],
+      unit: 'count',
+      x: { kind: 'category', label: 'Rule', values: Array.from({ length: 12 }, (_, i) => `rule-${i + 1}`) },
+      series: [
+        { key: 'open', label: 'Open', values: Array.from({ length: 12 }, (_, i) => 12 - i) },
+        { key: 'closed', label: 'Closed', values: Array.from({ length: 12 }, (_, i) => i + 1) },
+      ],
+    },
+  ];
+}
+
+/** Replace the newest stored answer's blocks in the page's own read of the conversation. */
+async function injectBlocks(page, convId, blocks) {
+  const re = new RegExp(`/api/chat/conversations/${convId.replace(/[^\w-]/g, '')}(\\?[^/]*)?$`);
+  await page.route(re, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    const body = await res.json();
+    const messages = body.messages || [];
+    const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.response);
+    if (last) last.response = { ...last.response, blocks };
+    return route.fulfill({ response: res, json: body });
+  });
+}
+
+/** Hold the blocks chunks back so the placeholders show. */
+async function delayBlocksChunks(page, ms) {
+  await page.route(/\/assets\/(AnswerBlocks|BlockCard)-[\w-]+\.js$/, async (route) => {
+    await new Promise((r) => setTimeout(r, ms));
+    return route.continue();
+  });
+}
+
+/** The longest Event Timing entry since `since` (an INP-like reading of one interaction). */
+async function longestEvent(page, since) {
+  return page.evaluate((since) => {
+    const xs = window.__chatPerf.events.filter((e) => e.t >= since);
+    return xs.length ? Math.max(...xs.map((e) => e.d)) : null;
+  }, since);
+}
+
+/** Wait until the newest answer settles. */
+async function waitSettled(page, timeout = 90_000) {
+  await page.waitForFunction(
+    () => {
+      const arts = document.querySelectorAll('[data-chat-conversation] article');
+      const last = arts[arts.length - 1];
+      return !!last && last.getAttribute('aria-busy') !== 'true' && !!last.querySelector('[data-testid="meta-row"], [role="note"]');
+    },
+    null,
+    { timeout },
+  );
+}
+
+/* ------------------------------------------------------------------------------------ */
+/* M4: interaction latency.                                                                */
+/* ------------------------------------------------------------------------------------ */
+
+async function runM4(browser, args, theme, conv) {
+  const { context, page } = await session(browser, args, theme, { width: 1440, height: 900 });
+  const out = {};
+  const measure = async (name, act) => {
+    const since = await page.evaluate(() => performance.now());
+    let ok;
+    try {
+      ok = await act();
+    } catch (err) {
+      out[name] = { measured: false, why: String(err).split('\n')[0].slice(0, 160) };
+      return;
+    }
+    await page.waitForTimeout(700);
+    out[name] = ok === false ? { measured: false } : { measured: true, ms: round(await longestEvent(page, since)) };
+  };
+  try {
+    await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
+    await waitReady(page, 'conversation', 0);
+    await page.waitForTimeout(800);
+    await measure('open the run log', async () => {
+      const lead = page.locator('button[data-testid="process-lead"]').last();
+      if (!(await lead.count())) return false;
+      await lead.click();
+      return true;
+    });
+    await measure('open the inspector', async () => {
+      const inspect = page.locator('[data-testid="run-log-inspect"]:visible').first();
+      if (!(await inspect.count())) return false;
+      await inspect.click();
+      await page.locator('[data-testid="step-inspector"]').waitFor({ timeout: 5000 });
+      return true;
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await measure('toggle Report', async () => {
+      const toggle = page.getByTestId('chat-report-toggle');
+      if (!(await toggle.count())) return false;
+      await toggle.click();
+      return true;
+    });
+    await page.getByTestId('chat-report-toggle').click().catch(() => {});
+    await page.waitForTimeout(400);
+    await measure('Send (Enter)', async () => {
+      const ta = page.locator('[data-chat-dock] textarea');
+      await ta.fill('How many cases are open right now?');
+      await ta.press('Enter');
+      return true;
+    });
+    await waitSettled(page).catch(() => {});
+    await page.waitForTimeout(600);
+    await measure('open a follow-up', async () => {
+      const row = page.locator('[data-answer-row="follow"]').first();
+      if (!(await row.count())) return false;
+      await row.click();
+      return true;
+    });
+    await waitSettled(page).catch(() => {});
+    await page.waitForTimeout(600);
+    await measure('open a history row', async () => {
+      const rows = page.locator('[data-testid="rail-row-title"]');
+      const n = await rows.count();
+      if (n < 2) return false;
+      await rows.nth(1).click();
+      return true;
+    });
+    await page.waitForTimeout(800);
+  } finally {
+    await context.close();
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------ */
+/* M5: main-thread work during a slowed answer.                                            */
+/* ------------------------------------------------------------------------------------ */
+
+/** One NDJSON event per `ms` from the chat stream (a fetch wrapper, before the page). */
+const SLOW_STREAM = (ms) => `(() => {
+  const real = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input && input.url;
+    const res = await real(input, init);
+    if (!url || !/\\/api\\/chat\\/stream/.test(url) || !res.body) return res;
+    const reader = res.body.getReader();
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    let buf = '';
+    let done = false;
+    const body = new ReadableStream({
+      async pull(controller) {
+        while (true) {
+          const nl = buf.indexOf('\\n');
+          if (nl >= 0) {
+            const line = buf.slice(0, nl + 1);
+            buf = buf.slice(nl + 1);
+            await new Promise((r) => setTimeout(r, ${ms}));
+            controller.enqueue(enc.encode(line));
+            return;
+          }
+          if (done) {
+            if (buf) controller.enqueue(enc.encode(buf));
+            buf = '';
+            controller.close();
+            return;
+          }
+          const chunk = await reader.read();
+          if (chunk.done) done = true;
+          else buf += dec.decode(chunk.value, { stream: true });
+        }
+      },
+    });
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  };
+})();`;
+
+async function runM5(browser, args, theme, conv) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await context.addInitScript(INIT);
+  await context.addInitScript(SLOW_STREAM(700));
+  const page = await context.newPage();
+  try {
+    await signIn(page, args);
+    await setTheme(page, theme);
+    // A new chat: the answer's own cost, not the cost of a history the earlier measures
+    // grew (the shared conversation gains a turn each run).
+    await page.goto(fresh(args, '#/chat'), { waitUntil: 'domcontentloaded' });
+    await waitReady(page, 'any', 0);
+    const newChat = page.getByRole('button', { name: /^New chat/ }).first();
+    if (await newChat.isVisible().catch(() => false)) await newChat.click().catch(() => {});
+    await waitReady(page, 'start', 0);
+    await page.waitForTimeout(1000);
+    const since = await page.evaluate(() => performance.now());
+    const ta = page.locator('[data-chat-dock] textarea');
+    await ta.fill('Show cases by severity per day for the last 7 days');
+    await ta.press('Enter');
+    await waitSettled(page, 180_000);
+    await page.waitForTimeout(1000);
+    // Awaited here, so the context closes only after the reading (a returned promise
+    // would let `finally` close the page under it).
+    return await page.evaluate((since) => {
+      const xs = window.__chatPerf.longtasks.filter((x) => x.t >= since);
+      const longest = xs.length ? Math.max(...xs.map((x) => x.d)) : 0;
+      const tbt = xs.reduce((a, x) => a + Math.max(0, x.d - 50), 0);
+      return { measured: true, longestTask: Math.round(longest), tbt: Math.round(tbt), tasks: xs.length, windowMs: Math.round(performance.now() - since) };
+    }, since);
+  } finally {
+    await context.close();
+  }
+}
+
+/* ------------------------------------------------------------------------------------ */
+/* M8: reduced motion.                                                                     */
+/* ------------------------------------------------------------------------------------ */
+
+/**
+ * Sample every chat element's transform each frame for `ms`; count those that MOVE: a
+ * transform that changes more than once (an animation passes through in-between values).
+ * A single change is a state switch drawn at once (a chevron turned on toggle), which
+ * reduced motion allows; those are listed as `switched`, not counted.
+ */
+async function movingTransforms(page, ms = 400) {
+  return page.evaluate(
+    (ms) =>
+      new Promise((done) => {
+        const root = document.querySelector('[data-testid="workspace-chat-page"]') || document.body;
+        const seen = new Map();
+        const changes = new Map();
+        const start = performance.now();
+        const describe = (el) =>
+          `${el.tagName.toLowerCase()}${el.getAttribute('data-testid') ? `[${el.getAttribute('data-testid')}]` : ''}.${String(el.getAttribute('class') || '').slice(0, 60)} in ${el.closest('[data-testid]')?.getAttribute('data-testid') || '?'}`;
+        const tick = () => {
+          for (const el of root.querySelectorAll('*')) {
+            const t = getComputedStyle(el).transform;
+            const prev = seen.get(el);
+            if (prev !== undefined && prev !== t) changes.set(el, (changes.get(el) || 0) + 1);
+            seen.set(el, t);
+          }
+          if (performance.now() - start < ms) requestAnimationFrame(tick);
+          else {
+            const moving = [...changes].filter(([, n]) => n > 1).map(([el]) => el);
+            const switched = [...changes].filter(([, n]) => n === 1).map(([el]) => el);
+            done({ moving: moving.length, examples: moving.slice(0, 3).map(describe), switched: switched.length, switchedExamples: switched.slice(0, 3).map(describe) });
+          }
+        };
+        tick();
+      }),
+    ms,
+  );
+}
+
+async function runM8(browser, args, theme, conv) {
+  const out = {};
+  const { context, page } = await session(browser, args, theme, { width: 1440, height: 900 }, { reducedMotion: 'reduce' });
+  try {
+    await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
+    await waitReady(page, 'conversation', 0);
+    await page.waitForTimeout(800);
+    const lead = page.locator('button[data-testid="process-lead"]').last();
+    if (await lead.count()) {
+      await lead.click();
+      out['after opening the run log'] = await movingTransforms(page);
+      await lead.click();
+    } else out['after opening the run log'] = { measured: false };
+    const ta = page.locator('[data-chat-dock] textarea');
+    await ta.fill('How many cases are open right now?');
+    await ta.press('Enter');
+    out['after Send'] = await movingTransforms(page);
+    await waitSettled(page).catch(() => {});
+  } finally {
+    await context.close();
+  }
+  // A block resolving: the blocks chunks held back so the card replaces its placeholder.
+  const second = await session(browser, args, theme, { width: 1440, height: 900 }, { reducedMotion: 'reduce' });
+  try {
+    await injectBlocks(second.page, conv.id, m10Blocks());
+    await delayBlocksChunks(second.page, 1500);
+    await second.page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
+    await second.page.locator('[data-testid="blocks-loading"]').first().waitFor({ timeout: 15_000 }).catch(() => {});
+    await second.page.waitForFunction(() => !document.querySelector('[data-testid="blocks-loading"]') && !!document.querySelector('[data-testid="answer-blocks"]'), null, { timeout: 20_000 });
+    out['after a block resolves'] = await movingTransforms(second.page);
+  } catch (err) {
+    out['after a block resolves'] = { measured: false, why: String(err).slice(0, 120) };
+  } finally {
+    await second.context.close();
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------ */
+/* M10: placeholder equality.                                                              */
+/* ------------------------------------------------------------------------------------ */
+
+async function runM10(browser, args, theme, conv, viewport = { width: 1440, height: 900 }) {
+  const { context, page } = await session(browser, args, theme, viewport);
+  try {
+    await injectBlocks(page, conv.id, m10Blocks());
+    await delayBlocksChunks(page, 2500);
+    await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
+    const loading = page.locator('[data-testid="blocks-loading"]').last();
+    await loading.waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(300);
+    const boxes = (sel) =>
+      page.evaluate((sel) => {
+        const arts = document.querySelectorAll('[data-chat-conversation] article');
+        const art = arts[arts.length - 1];
+        const top = art.getBoundingClientRect().top;
+        return [...art.querySelectorAll(sel)]
+          .filter((el) => !el.parentElement.closest('[data-block-type]'))
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { type: el.getAttribute('data-block-type'), top: r.top - top, height: r.height, width: r.width };
+          });
+      }, sel);
+    // The placeholder's outer box (its wrapper carries the block's type and placement).
+    const before = await boxes('[data-testid="blocks-loading"] [data-block-type]');
+    await page.waitForFunction(() => {
+      const arts = document.querySelectorAll('[data-chat-conversation] article');
+      const art = arts[arts.length - 1];
+      return !!art && !art.querySelector('[data-testid="blocks-loading"]') && !!art.querySelector('[data-testid="answer-blocks"]');
+    }, null, { timeout: 20_000 });
+    // A card off screen is laid out at its `contain-intrinsic-size` (content-visibility:
+    // auto, Round 13) until it is first seen; its true box is what the placeholder claims.
+    await page.addStyleTag({ content: '[data-testid="answer-blocks"] [data-block-type] { content-visibility: visible !important; }' });
+    await page.waitForTimeout(400);
+    const after = await boxes('[data-testid="answer-blocks"] [data-block-type]');
+    // What each resolved card's box holds: its padding, its header and the body below it.
+    const anatomy = await page.evaluate(() => {
+      const arts = document.querySelectorAll('[data-chat-conversation] article');
+      const art = arts[arts.length - 1];
+      return [...art.querySelectorAll('[data-testid="answer-blocks"] figure')]
+        .filter((el) => !el.parentElement.closest('figure'))
+        .map((fig) => {
+          const r = fig.getBoundingClientRect();
+          const cs = getComputedStyle(fig);
+          const cap = fig.querySelector('figcaption');
+          const c = cap ? cap.getBoundingClientRect() : null;
+          return {
+            type: fig.getAttribute('data-block-type'),
+            height: Math.round(r.height * 10) / 10,
+            width: Math.round(r.width),
+            padTop: parseFloat(cs.paddingTop),
+            padBottom: parseFloat(cs.paddingBottom),
+            header: c ? Math.round(c.height * 10) / 10 : null,
+            headerGap: c ? parseFloat(getComputedStyle(cap).marginBottom) : null,
+            body: c ? Math.round((r.bottom - parseFloat(cs.paddingBottom) - c.bottom - parseFloat(getComputedStyle(cap).marginBottom)) * 10) / 10 : null,
+          };
+        });
+    });
+    const ids = ['chart', 'table of 4', 'table of 14', 'KPI group', 'case list', 'Records by kind', 'bar list (cut)', 'bar chart of 12'];
+    const pairs = ids.map((id, i) => {
+      const a = before[i];
+      const b = after[i];
+      if (!a || !b) return { id, measured: false };
+      return { id, measured: true, placeholder: { top: round(a.top), height: round(a.height) }, resolved: { top: round(b.top), height: round(b.height) }, dHeight: round(b.height - a.height), dTop: round(b.top - a.top) };
+    });
+    return { viewport, placeholders: before.length, resolved: after.length, pairs, anatomy };
+  } finally {
+    await context.close();
+  }
+}
+
+/** R15: a 12-column fan-out event table at 1440 x 900 wraps its last text column, then scrolls in its panel. */
+async function m6FanOut(browser, args, theme, conv) {
+  const { context, page } = await session(browser, args, theme, { width: 1440, height: 900 });
+  try {
+    // R15 asks for a 12-column table; the golden rows leave three columns blank (the
+    // table hides an all-blank column), so the copy fills them with plausible values.
+    const FILL = { matched_as: 'source.ip', user: 'svc-backup', host: 'srv-web03', rule: 'Inbound connection' };
+    const wide = JSON.parse(JSON.stringify(GOLDEN.entity_table)).map((b) => {
+      if (b.type !== 'table') return b;
+      b.rows = b.rows.map((row) => row.map((cell, i) => (cell === null || cell === '' ? FILL[b.columns[i].key] ?? '-' : cell)));
+      return b;
+    });
+    await injectBlocks(page, conv.id, wide);
+    await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
+    await waitReady(page, 'conversation', 0);
+    await page.locator('[data-testid="answer-blocks"] table').last().waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    const g = await page.evaluate(() => {
+      const tables = document.querySelectorAll('[data-testid="answer-blocks"] table');
+      const table = tables[tables.length - 1];
+      let scroller = table.parentElement;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+      const slack = table.querySelector('td.w-full');
+      const doc = document.scrollingElement;
+      return {
+        columns: table.querySelectorAll('thead th').length,
+        slackWidth: slack ? slack.getBoundingClientRect().width : null,
+        slackClamped: slack ? !!slack.querySelector('.line-clamp-2') : false,
+        scrollsInPanel: scroller ? scroller.scrollWidth > scroller.clientWidth + 1 : false,
+        docScrolls: doc.scrollWidth > window.innerWidth + 1,
+      };
+    });
+    const checks = [];
+    const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+    check('fan-out table has its 12 columns', g.columns >= 12, g.columns);
+    check('last text column wraps at 8.5rem or more', g.slackClamped && (g.slackWidth ?? 0) >= 135, round(g.slackWidth));
+    check('table scrolls inside its panel', g.scrollsInPanel, null);
+    check('document does not scroll sideways', !g.docScrolls, null);
+    return { geometry: g, checks };
+  } finally {
+    await context.close();
+  }
 }
 
 /* ------------------------------------------------------------------------------------ */
@@ -695,6 +1265,12 @@ async function runM6(browser, args, theme, conv) {
 /* ------------------------------------------------------------------------------------ */
 
 async function runAxe(page, source) {
+  // An older exchange and its cards skip layout (`content-visibility: auto`) until they are
+  // scrolled near; axe reads the boxes of a skipped subtree as they are not drawn (targets
+  // overlapping, chips a few pixels apart), so the audit lays them out first, as a reader
+  // scrolling up meets them.
+  await page.addStyleTag({ content: '[data-exchange], [data-block-type] { content-visibility: visible !important; }' });
+  await page.waitForTimeout(200);
   await page.addScriptTag({ content: source });
   return page.evaluate(async () => {
     const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
@@ -746,10 +1322,10 @@ async function runM7(browser, args, theme, conv) {
     await state('step inspector', { width: 1440, height: 900 }, async (page) => {
       await page.goto(fresh(args, `#/chat?conversationId=${encodeURIComponent(conv.id)}`), { waitUntil: 'domcontentloaded' });
       await waitReady(page, 'conversation', 0);
-      const lookups = page.locator('[data-testid="meta-row"] button').filter({ hasText: /lookup/ }).last();
+      const lookups = page.locator('button[data-testid="process-lead"]').last();
       if (!(await lookups.count())) return false;
       await lookups.click();
-      const inspect = page.locator('[data-testid="run-log-inspect"]').first();
+      const inspect = page.locator('[data-testid="run-log-inspect"]:visible').first();
       if (!(await inspect.count())) return false;
       await inspect.click();
       await page.locator('[data-testid="step-inspector"]').waitFor({ timeout: 5000 });
@@ -867,6 +1443,29 @@ function collectFailures(report) {
       else if (r.violations.length) fail('M7', `${theme} ${name}`, r.violations.map((v) => `${v.id} (${v.nodes})`).join(', '), 0);
     }
   }
+  for (const [theme, m4] of Object.entries(report.M4 || {})) {
+    for (const [name, r] of Object.entries(m4)) if (r.measured && r.ms !== null && r.ms > BUDGETS.M4.inp) fail('M4', `${theme} ${name}`, r.ms, BUDGETS.M4.inp);
+  }
+  for (const [theme, r] of Object.entries(report.M5 || {})) {
+    if (r.longestTask > BUDGETS.M5.longestTask) fail('M5', `${theme} longest task`, r.longestTask, BUDGETS.M5.longestTask);
+    if (r.tbt > BUDGETS.M5.tbt) fail('M5', `${theme} total blocking time`, r.tbt, BUDGETS.M5.tbt);
+  }
+  for (const [theme, m8] of Object.entries(report.M8 || {})) {
+    for (const [name, r] of Object.entries(m8)) if (r.measured !== false && r.moving > BUDGETS.M8.movingTransforms) fail('M8', `${theme} ${name}`, `${r.moving} moving: ${r.examples.join(' | ')}`, 0);
+  }
+  for (const [theme, m10] of Object.entries(report.M10 || {})) {
+    for (const [where, run] of Object.entries(m10)) {
+      // On a phone a case list's rows wrap with their text (outside the claim), and the
+      // blocks after it move with it: the phone run checks each other block's height.
+      const phone = where === 'phone';
+      for (const p of run.pairs) {
+        if (phone && p.id === 'case list') continue;
+        if (!p.measured) fail('M10', `${theme} ${where} ${p.id}`, 'not measured', 'measured');
+        else if (Math.abs(p.dHeight) > BUDGETS.M10.px || (!phone && Math.abs(p.dTop) > BUDGETS.M10.px)) fail('M10', `${theme} ${where} ${p.id}`, `height ${p.dHeight}, top ${p.dTop}`, `${BUDGETS.M10.px} px`);
+      }
+    }
+  }
+  for (const e of report.errors || []) fail(e.measure, `${e.theme} error`, e.error, 'measured');
   if (report.M9?.measured) {
     if (report.M9.chatRoute.bytes > BUDGETS.M9.chatRoute) fail('M9', 'chat route', report.M9.chatRoute.bytes, BUDGETS.M9.chatRoute);
     if (report.M9.blocks.bytes > BUDGETS.M9.blocks) fail('M9', 'blocks', report.M9.blocks.bytes, BUDGETS.M9.blocks);
@@ -891,6 +1490,18 @@ function summary(report) {
   for (const [theme, m7] of Object.entries(report.M7 || {})) {
     lines.push(`M7 ${theme}: ${Object.entries(m7).map(([n, r]) => `${n} ${r.measured === false ? 'not measured' : r.violations.length}`).join('; ')}`);
   }
+  for (const [theme, m4] of Object.entries(report.M4 || {})) {
+    lines.push(`M4 ${theme}: ${Object.entries(m4).map(([n, r]) => `${n} ${r.measured ? `${r.ms} ms` : 'not measured'}`).join('; ')}`);
+  }
+  for (const [theme, r] of Object.entries(report.M5 || {})) lines.push(`M5 ${theme}: longest task ${r.longestTask} ms, TBT ${r.tbt} ms over ${r.windowMs} ms (${r.tasks} long tasks)`);
+  for (const [theme, m8] of Object.entries(report.M8 || {})) {
+    lines.push(`M8 ${theme}: ${Object.entries(m8).map(([n, r]) => `${n} ${r.measured === false ? 'not measured' : `${r.moving} moving`}`).join('; ')}`);
+  }
+  for (const [theme, m10] of Object.entries(report.M10 || {})) {
+    for (const [where, run] of Object.entries(m10)) {
+      lines.push(`M10 ${theme} ${where}: ${run.pairs.map((p) => (p.measured ? `${p.id} ${p.dHeight >= 0 ? '+' : ''}${p.dHeight}/${p.dTop >= 0 ? '+' : ''}${p.dTop}` : `${p.id} n/a`)).join('; ')}`);
+    }
+  }
   if (report.M9?.measured) lines.push(`M9: chat route ${report.M9.chatRoute.bytes} B (closure ${report.M9.chatRouteClosure.bytes} B), blocks ${report.M9.blocks.bytes} B, entry ${report.M9.entry.bytes} B`);
   lines.push(report.failures.length ? `FAILURES (${report.failures.length}):` : 'All budgets pass.');
   for (const f of report.failures) lines.push(`  ${f.measure} ${f.where}: ${typeof f.value === 'object' ? JSON.stringify(f.value) : f.value} (budget ${f.budget})`);
@@ -912,6 +1523,7 @@ async function main() {
     throttle: args.throttle ? THROTTLE : null,
     machine: { cpus: os.cpus().length, loadavg: os.loadavg().map((x) => round(x, 2)) },
     budgets: BUDGETS,
+    errors: [],
     failures: [],
   };
   if (args.only.includes('M9')) report.M9 = runM9(args.dist);
@@ -926,23 +1538,30 @@ async function main() {
       setup = await session(browser, args, args.themes[0] || 'light', { width: 1440, height: 900 });
       before = new Set((await listConversations(setup.page)).map((row) => row.id));
       conv = await ensureConversation(setup.page, args);
+      // One measure's error is recorded (and fails the gate) without losing the others;
+      // the JSON is written after every step, so a crash keeps what was measured.
+      const step = async (measure, theme, label, fn) => {
+        process.stderr.write(`${label}, ${theme}\n`);
+        try {
+          await fn();
+        } catch (err) {
+          report.errors.push({ measure, theme, error: String(err?.message || err).split('\n')[0] });
+        }
+        writeFileSync(args.out, `${JSON.stringify(report, null, 2)}\n`);
+      };
       for (const theme of args.themes) {
-        if (args.only.includes('M1')) {
-          process.stderr.write(`M1, ${theme}\n`);
-          (report.M1 ||= {})[theme] = await runM1(browser, args, theme, conv);
+        if (args.only.includes('M1')) await step('M1', theme, 'M1', async () => ((report.M1 ||= {})[theme] = await runM1(browser, args, theme, conv)));
+        if (args.only.includes('M2') || args.only.includes('M3')) await step('M2', theme, 'M2 and M3', async () => ((report.timing ||= {})[theme] = await runTiming(browser, args, theme)));
+        if (args.only.includes('M6')) await step('M6', theme, 'M6', async () => ((report.M6 ||= {})[theme] = await runM6(browser, args, theme, conv)));
+        if (args.only.includes('M7')) await step('M7', theme, 'M7', async () => ((report.M7 ||= {})[theme] = await runM7(browser, args, theme, conv)));
+        if (args.only.includes('M10')) {
+          await step('M10', theme, 'M10', async () => {
+            (report.M10 ||= {})[theme] = { desktop: await runM10(browser, args, theme, conv), phone: await runM10(browser, args, theme, conv, { width: 390, height: 844 }) };
+          });
         }
-        if (args.only.includes('M2') || args.only.includes('M3')) {
-          process.stderr.write(`M2 and M3, ${theme}\n`);
-          (report.timing ||= {})[theme] = await runTiming(browser, args, theme);
-        }
-        if (args.only.includes('M6')) {
-          process.stderr.write(`M6, ${theme}\n`);
-          (report.M6 ||= {})[theme] = await runM6(browser, args, theme, conv);
-        }
-        if (args.only.includes('M7')) {
-          process.stderr.write(`M7, ${theme}\n`);
-          (report.M7 ||= {})[theme] = await runM7(browser, args, theme, conv);
-        }
+        if (args.only.includes('M8')) await step('M8', theme, 'M8', async () => ((report.M8 ||= {})[theme] = await runM8(browser, args, theme, conv)));
+        if (args.only.includes('M4')) await step('M4', theme, 'M4', async () => ((report.M4 ||= {})[theme] = await runM4(browser, args, theme, conv)));
+        if (args.only.includes('M5')) await step('M5', theme, 'M5', async () => ((report.M5 ||= {})[theme] = await runM5(browser, args, theme, conv)));
       }
     } finally {
       if (setup) {

@@ -1,0 +1,5380 @@
+{
+  "at": "2026-12-16T15:00:56.521Z",
+  "label": "CHATUI part 2",
+  "url": "http://127.0.0.1:15642",
+  "runs": 3,
+  "measures": [
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+    "M8",
+    "M9",
+    "M10"
+  ],
+  "throttle": {
+    "offline": false,
+    "latency": 150,
+    "downloadThroughput": 209715.2,
+    "uploadThroughput": 96000
+  },
+  "machine": {
+    "cpus": 4,
+    "loadavg": [
+      1.75,
+      1.78,
+      2.59
+    ],
+    "loadavgAfter": [
+      0.86,
+      1.52,
+      2.16
+    ]
+  },
+  "budgets": {
+    "M1": {
+      "cls": 0.02,
+      "composerMovesBeforeInput": 0
+    },
+    "M2": {
+      "routeHeader": 100,
+      "routeReady": 200
+    },
+    "M3": {
+      "coldReady": 450,
+      "target": 400
+    },
+    "M6": {
+      "composerRestPx": 88,
+      "edgePx": 1
+    },
+    "M4": {
+      "inp": 120
+    },
+    "M5": {
+      "longestTask": 150,
+      "tbt": 100
+    },
+    "M7": {
+      "violations": 0
+    },
+    "M8": {
+      "movingTransforms": 0
+    },
+    "M9": {
+      "chatRoute": 330000,
+      "blocks": 131000,
+      "entry": 318986
+    },
+    "M10": {
+      "px": 1
+    }
+  },
+  "errors": [],
+  "failures": [
+    {
+      "measure": "M5",
+      "where": "dark total blocking time",
+      "value": 112,
+      "budget": 100
+    }
+  ],
+  "M9": {
+    "measured": true,
+    "chatRoute": {
+      "bytes": 320795,
+      "chunks": [
+        {
+          "file": "Chat-BlCKrjiO.js",
+          "bytes": 78749
+        },
+        {
+          "file": "useChatContext-2_IwleWn.js",
+          "bytes": 242046
+        }
+      ]
+    },
+    "chatRouteClosure": {
+      "bytes": 508539,
+      "chunks": [
+        {
+          "file": "useChatContext-2_IwleWn.js",
+          "bytes": 242046
+        },
+        {
+          "file": "Chat-BlCKrjiO.js",
+          "bytes": 78749
+        },
+        {
+          "file": "useReportExport-CmT7uwTn.js",
+          "bytes": 48339
+        },
+        {
+          "file": "format-G8j6vQ42.js",
+          "bytes": 34427
+        },
+        {
+          "file": "chat-api-TJB-ITdP.js",
+          "bytes": 27643
+        },
+        {
+          "file": "turn-runner-De-vgM60.js",
+          "bytes": 19171
+        },
+        {
+          "file": "command-Btt-nQyV.js",
+          "bytes": 14294
+        },
+        {
+          "file": "stream-events-BLH7zzGG.js",
+          "bytes": 12081
+        },
+        {
+          "file": "BlockFrame-DFitYNe-.js",
+          "bytes": 8924
+        },
+        {
+          "file": "activity-CwnZmG4a.js",
+          "bytes": 5242
+        },
+        {
+          "file": "time-BsRXWfeF.js",
+          "bytes": 4908
+        },
+        {
+          "file": "select-BSBfjSNf.js",
+          "bytes": 3442
+        },
+        {
+          "file": "CodeBlock-BOT0faMb.js",
+          "bytes": 2630
+        },
+        {
+          "file": "SegmentedControl-BM2oAJf0.js",
+          "bytes": 1469
+        },
+        {
+          "file": "clipboard-DyXrured.js",
+          "bytes": 1202
+        },
+        {
+          "file": "soft-breaks-C3MEBHeZ.js",
+          "bytes": 1098
+        },
+        {
+          "file": "plain-snippet-DLgHEgHR.js",
+          "bytes": 882
+        },
+        {
+          "file": "textarea-BJOs1d7m.js",
+          "bytes": 641
+        },
+        {
+          "file": "useElementWidth-CUjNzn6R.js",
+          "bytes": 596
+        },
+        {
+          "file": "semantic-labels-Li1z710w.js",
+          "bytes": 578
+        },
+        {
+          "file": "demo-identity-A21f1LPj.js",
+          "bytes": 177
+        }
+      ]
+    },
+    "promptbooks": [],
+    "blocks": {
+      "bytes": 118201,
+      "chunks": [
+        {
+          "file": "AnswerBlocks-CDiPHig3.js",
+          "bytes": 3610
+        },
+        {
+          "file": "BlockCard-zt04Kt3-.js",
+          "bytes": 114591
+        }
+      ]
+    },
+    "entry": {
+      "file": "index-n_K_U3yJ.js",
+      "bytes": 316622
+    }
+  },
+  "M1": {
+    "light": {
+      "a warm": {
+        "ready": true,
+        "readyMs": 525.3,
+        "layout": "hero",
+        "why": null,
+        "cls": 0.0005,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "a cold throttled": {
+        "ready": true,
+        "readyMs": 4673.4,
+        "layout": "hero",
+        "why": null,
+        "cls": 0.0005,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b warm": {
+        "ready": true,
+        "readyMs": 757.2,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b cold throttled": {
+        "ready": true,
+        "readyMs": 6290.3,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b-no-hint warm": {
+        "ready": true,
+        "readyMs": 730.6,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b-no-hint cold throttled": {
+        "ready": true,
+        "readyMs": 6267.7,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "c warm": {
+        "ready": true,
+        "readyMs": 747,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "c cold throttled": {
+        "ready": true,
+        "readyMs": 6284.3,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "d warm": {
+        "ready": true,
+        "readyMs": 271.3,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0152,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "d cold throttled": {
+        "ready": true,
+        "readyMs": 2066.1,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0025,
+        "composerMoves": 0,
+        "composerSamples": 1
+      }
+    },
+    "dark": {
+      "a warm": {
+        "ready": true,
+        "readyMs": 510,
+        "layout": "hero",
+        "why": null,
+        "cls": 0.0005,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "a cold throttled": {
+        "ready": true,
+        "readyMs": 4692.9,
+        "layout": "hero",
+        "why": null,
+        "cls": 0.0005,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b warm": {
+        "ready": true,
+        "readyMs": 925.8,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b cold throttled": {
+        "ready": true,
+        "readyMs": 6474.6,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b-no-hint warm": {
+        "ready": true,
+        "readyMs": 1329.6,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "b-no-hint cold throttled": {
+        "ready": true,
+        "readyMs": 6504.4,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "c warm": {
+        "ready": true,
+        "readyMs": 935.3,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "c cold throttled": {
+        "ready": true,
+        "readyMs": 6483.9,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0001,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "d warm": {
+        "ready": true,
+        "readyMs": 343.3,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0186,
+        "composerMoves": 0,
+        "composerSamples": 1
+      },
+      "d cold throttled": {
+        "ready": true,
+        "readyMs": 2068.9,
+        "layout": "conversation",
+        "why": null,
+        "cls": 0.0198,
+        "composerMoves": 0,
+        "composerSamples": 1
+      }
+    }
+  },
+  "timing": {
+    "light": {
+      "M2": {
+        "routeHeader": 83.1,
+        "routeReady": 198.4,
+        "runs": {
+          "header": [
+            83.1,
+            75.2,
+            83.2
+          ],
+          "ready": [
+            174.7,
+            198.4,
+            266.2
+          ]
+        }
+      },
+      "M3": {
+        "coldReady": 411.3,
+        "runs": [
+          411.3,
+          466.1,
+          408.4
+        ]
+      }
+    },
+    "dark": {
+      "M2": {
+        "routeHeader": 73,
+        "routeReady": 138.9,
+        "runs": {
+          "header": [
+            80.9,
+            73,
+            54
+          ],
+          "ready": [
+            138.9,
+            134.1,
+            191.2
+          ]
+        }
+      },
+      "M3": {
+        "coldReady": 358.2,
+        "runs": [
+          431,
+          295.5,
+          358.2
+        ]
+      }
+    }
+  },
+  "M6": {
+    "light": {
+      "start": {
+        "1280x560": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 504,
+              "width": 776,
+              "height": 504
+            },
+            "composer": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "top": 434,
+              "bottom": 520,
+              "width": 717.21875,
+              "height": 86
+            },
+            "start": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "width": 717.21875
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1280,
+              "height": 560
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 776x504)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 717.2
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1280x600": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 504,
+              "width": 776,
+              "height": 544
+            },
+            "composer": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "top": 474,
+              "bottom": 560,
+              "width": 717.21875,
+              "height": 86
+            },
+            "start": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "width": 717.21875
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1280,
+              "height": 600
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 776x544)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 717.2
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1280x800 report split": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 504,
+              "width": 776,
+              "height": 744
+            },
+            "composer": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "top": 309.59375,
+              "bottom": 395.59375,
+              "width": 717.21875,
+              "height": 86
+            },
+            "start": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "width": 717.21875
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 776x744)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 717.2
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "document does not scroll with the report split",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "column centred beside the report split",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px with the report split",
+              "ok": true,
+              "detail": 86
+            }
+          ]
+        },
+        "1366x657": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 504,
+              "width": 862,
+              "height": 601
+            },
+            "composer": {
+              "left": 551,
+              "right": 1319,
+              "top": 531,
+              "bottom": 617,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 551,
+              "right": 1319,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1366,
+              "height": 657
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 862x601)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1440x900": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 504,
+              "width": 936,
+              "height": 844
+            },
+            "composer": {
+              "left": 588,
+              "right": 1356,
+              "top": 349.59375,
+              "bottom": 435.59375,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 588,
+              "right": 1356,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 936x844)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "offline line shown",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px offline",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "document does not scroll offline",
+              "ok": true,
+              "detail": null
+            }
+          ]
+        },
+        "1536x864": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 504,
+              "width": 1032,
+              "height": 808
+            },
+            "composer": {
+              "left": 636,
+              "right": 1404,
+              "top": 335.1875,
+              "bottom": 421.1875,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 636,
+              "right": 1404,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1536,
+              "height": 864
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 1032x808)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1920x1080 strip full": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 288,
+              "width": 1632,
+              "height": 1024
+            },
+            "composer": {
+              "left": 720,
+              "right": 1488,
+              "top": 421.59375,
+              "bottom": 507.59375,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 720,
+              "right": 1488,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 1632x1024)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "390x844": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 0,
+              "width": 390,
+              "height": 788
+            },
+            "composer": {
+              "left": 26,
+              "right": 364,
+              "top": 718,
+              "bottom": 804,
+              "width": 338,
+              "height": 86
+            },
+            "start": {
+              "left": 26,
+              "right": 364,
+              "width": 338
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 390,
+              "height": 844
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 390x788)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 338
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "768x1024 tablet": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 240,
+              "width": 528,
+              "height": 968
+            },
+            "composer": {
+              "left": 266,
+              "right": 742,
+              "top": 898,
+              "bottom": 984,
+              "width": 476,
+              "height": 86
+            },
+            "start": {
+              "left": 266,
+              "right": 742,
+              "width": 476
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 768,
+              "height": 1024
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 528x968)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 476
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "tablet composer in view with the keyboard",
+              "ok": true,
+              "detail": "474 to 560 of 600"
+            },
+            {
+              "name": "tablet document does not scroll with the keyboard",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "tablet layout kept on a height change",
+              "ok": true,
+              "detail": "docked to docked"
+            }
+          ]
+        }
+      },
+      "conversation": {
+        "1440x900": {
+          "geometry": {
+            "composer": {
+              "left": 588,
+              "right": 1356,
+              "height": 86
+            },
+            "bubble": {
+              "right": 1356
+            },
+            "prose": {
+              "left": 588
+            },
+            "mark": {
+              "left": 588
+            },
+            "meta": {
+              "left": 588,
+              "right": 1356
+            },
+            "followUpsLabel": {
+              "left": 588
+            },
+            "blocks": [
+              {
+                "type": "entity",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "entity",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "timeline",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "mitre",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "report",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              }
+            ],
+            "frameWidth": 1200,
+            "railZone": 264,
+            "docScrolls": false,
+            "wideMax": "48rem"
+          },
+          "inspector": {
+            "modal": "true",
+            "expectedModal": "true",
+            "frameWidth": 1200,
+            "railZone": 264
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px docked",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "question bubble ends on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "answer prose starts on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "assistant mark on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "action row on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "follow-ups label on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "block 1 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 2 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 3 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 4 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 5 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 6 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 7 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 8 (timeline) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 9 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 10 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 11 (mitre) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 12 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 13 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 14 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 15 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 16 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 17 (report) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 18 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 19 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 20 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 21 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 22 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 23 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 24 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 25 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 26 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 27 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 28 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "inspector modality follows 5.7",
+              "ok": true,
+              "detail": "true (expected true)"
+            }
+          ]
+        },
+        "1920x1080 strip full": {
+          "geometry": {
+            "composer": {
+              "left": 720,
+              "right": 1488,
+              "height": 86
+            },
+            "bubble": {
+              "right": 1488
+            },
+            "prose": {
+              "left": 720
+            },
+            "mark": {
+              "left": 720
+            },
+            "meta": {
+              "left": 720,
+              "right": 1488
+            },
+            "followUpsLabel": {
+              "left": 720
+            },
+            "blocks": [
+              {
+                "type": "entity",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "entity",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "timeline",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "mitre",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "report",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              }
+            ],
+            "frameWidth": 1680,
+            "railZone": 48,
+            "docScrolls": false,
+            "wideMax": "100%"
+          },
+          "inspector": {
+            "modal": "false",
+            "expectedModal": "false",
+            "frameWidth": 1680,
+            "railZone": 48
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px docked",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "question bubble ends on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "answer prose starts on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "assistant mark on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "action row on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "follow-ups label on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "block 1 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 2 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 3 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 4 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 5 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 6 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 7 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 9 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 10 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 11 (mitre) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 13 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 14 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 15 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 16 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 19 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 20 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 21 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 22 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 24 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 25 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 26 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 27 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "inspector modality follows 5.7",
+              "ok": true,
+              "detail": "false (expected false)"
+            }
+          ]
+        },
+        "390x844": {
+          "geometry": {
+            "composer": {
+              "left": 26,
+              "right": 364,
+              "height": 86
+            },
+            "bubble": {
+              "right": 364
+            },
+            "prose": {
+              "left": 26
+            },
+            "mark": {
+              "left": 26
+            },
+            "meta": {
+              "left": 26,
+              "right": 364
+            },
+            "followUpsLabel": {
+              "left": 26
+            },
+            "blocks": [
+              {
+                "type": "entity",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "entity",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "timeline",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "mitre",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "report",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              }
+            ],
+            "frameWidth": 390,
+            "railZone": 0,
+            "docScrolls": false,
+            "wideMax": "48rem"
+          },
+          "inspector": {
+            "modal": "true",
+            "expectedModal": "true",
+            "frameWidth": 390,
+            "railZone": 0
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px docked",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "question bubble ends on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "answer prose starts on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "assistant mark on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "action row on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "follow-ups label on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "block 1 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 2 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 3 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 4 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 5 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 6 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 7 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 8 (timeline) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 9 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 10 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 11 (mitre) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 12 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 13 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 14 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 15 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 16 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 17 (report) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 18 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 19 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 20 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 21 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 22 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 23 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 24 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 25 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 26 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 27 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 28 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "inspector modality follows 5.7",
+              "ok": true,
+              "detail": "true (expected true)"
+            }
+          ]
+        },
+        "1440x900 fan-out table": {
+          "geometry": {
+            "columns": 12,
+            "slackWidth": 136,
+            "slackClamped": true,
+            "scrollsInPanel": true,
+            "docScrolls": false
+          },
+          "checks": [
+            {
+              "name": "fan-out table has its 12 columns",
+              "ok": true,
+              "detail": 12
+            },
+            {
+              "name": "last text column wraps at 8.5rem or more",
+              "ok": true,
+              "detail": 136
+            },
+            {
+              "name": "table scrolls inside its panel",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll sideways",
+              "ok": true,
+              "detail": null
+            }
+          ]
+        }
+      },
+      "sameHeight": {
+        "ok": true,
+        "heights": [
+          86,
+          86,
+          86,
+          86,
+          86,
+          86,
+          86,
+          86,
+          86
+        ]
+      }
+    },
+    "dark": {
+      "start": {
+        "1280x560": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 504,
+              "width": 776,
+              "height": 504
+            },
+            "composer": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "top": 434,
+              "bottom": 520,
+              "width": 717.21875,
+              "height": 86
+            },
+            "start": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "width": 717.21875
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1280,
+              "height": 560
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 776x504)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 717.2
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1280x600": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 504,
+              "width": 776,
+              "height": 544
+            },
+            "composer": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "top": 474,
+              "bottom": 560,
+              "width": 717.21875,
+              "height": 86
+            },
+            "start": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "width": 717.21875
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1280,
+              "height": 600
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 776x544)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 717.2
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1280x800 report split": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 504,
+              "width": 776,
+              "height": 744
+            },
+            "composer": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "top": 309.59375,
+              "bottom": 395.59375,
+              "width": 717.21875,
+              "height": 86
+            },
+            "start": {
+              "left": 533.390625,
+              "right": 1250.609375,
+              "width": 717.21875
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 776x744)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 717.2
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "document does not scroll with the report split",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "column centred beside the report split",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px with the report split",
+              "ok": true,
+              "detail": 86
+            }
+          ]
+        },
+        "1366x657": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 504,
+              "width": 862,
+              "height": 601
+            },
+            "composer": {
+              "left": 551,
+              "right": 1319,
+              "top": 531,
+              "bottom": 617,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 551,
+              "right": 1319,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1366,
+              "height": 657
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 862x601)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1440x900": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 504,
+              "width": 936,
+              "height": 844
+            },
+            "composer": {
+              "left": 588,
+              "right": 1356,
+              "top": 349.59375,
+              "bottom": 435.59375,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 588,
+              "right": 1356,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 936x844)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "offline line shown",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px offline",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "document does not scroll offline",
+              "ok": true,
+              "detail": null
+            }
+          ]
+        },
+        "1536x864": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 504,
+              "width": 1032,
+              "height": 808
+            },
+            "composer": {
+              "left": 636,
+              "right": 1404,
+              "top": 335.1875,
+              "bottom": 421.1875,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 636,
+              "right": 1404,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1536,
+              "height": 864
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 1032x808)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "1920x1080 strip full": {
+          "geometry": {
+            "layout": "hero",
+            "section": {
+              "left": 288,
+              "width": 1632,
+              "height": 1024
+            },
+            "composer": {
+              "left": 720,
+              "right": 1488,
+              "top": 421.59375,
+              "bottom": 507.59375,
+              "width": 768,
+              "height": 86
+            },
+            "start": {
+              "left": 720,
+              "right": 1488,
+              "width": 768
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "hero (expected hero at 1632x1024)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 768
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "hero composer top unchanged as the tiles land",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "390x844": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 0,
+              "width": 390,
+              "height": 788
+            },
+            "composer": {
+              "left": 26,
+              "right": 364,
+              "top": 718,
+              "bottom": 804,
+              "width": 338,
+              "height": 86
+            },
+            "start": {
+              "left": 26,
+              "right": 364,
+              "width": 338
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 390,
+              "height": 844
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 390x788)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 338
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            }
+          ]
+        },
+        "768x1024 tablet": {
+          "geometry": {
+            "layout": "docked",
+            "section": {
+              "left": 240,
+              "width": 528,
+              "height": 968
+            },
+            "composer": {
+              "left": 266,
+              "right": 742,
+              "top": 898,
+              "bottom": 984,
+              "width": 476,
+              "height": 86
+            },
+            "start": {
+              "left": 266,
+              "right": 742,
+              "width": 476
+            },
+            "docScrolls": false,
+            "viewport": {
+              "width": 768,
+              "height": 1024
+            }
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "layout matches 5.2",
+              "ok": true,
+              "detail": "docked (expected docked at 528x968)"
+            },
+            {
+              "name": "composer at most 88px at rest",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "column at most 48rem",
+              "ok": true,
+              "detail": 476
+            },
+            {
+              "name": "column centred in the section",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "start stack on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "tablet composer in view with the keyboard",
+              "ok": true,
+              "detail": "474 to 560 of 600"
+            },
+            {
+              "name": "tablet document does not scroll with the keyboard",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "tablet layout kept on a height change",
+              "ok": true,
+              "detail": "docked to docked"
+            }
+          ]
+        }
+      },
+      "conversation": {
+        "1440x900": {
+          "geometry": {
+            "composer": {
+              "left": 588,
+              "right": 1356,
+              "height": 86
+            },
+            "bubble": {
+              "right": 1356
+            },
+            "prose": {
+              "left": 588
+            },
+            "mark": {
+              "left": 588
+            },
+            "meta": {
+              "left": 588,
+              "right": 1356
+            },
+            "followUpsLabel": {
+              "left": 588
+            },
+            "blocks": [
+              {
+                "type": "entity",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "entity",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "timeline",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "mitre",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "report",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 588,
+                "right": 1356,
+                "width": 768
+              }
+            ],
+            "frameWidth": 1200,
+            "railZone": 264,
+            "docScrolls": false,
+            "wideMax": "48rem"
+          },
+          "inspector": {
+            "modal": "true",
+            "expectedModal": "true",
+            "frameWidth": 1200,
+            "railZone": 264
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px docked",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "question bubble ends on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "answer prose starts on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "assistant mark on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "action row on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "follow-ups label on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "block 1 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 2 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 3 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 4 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 5 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 6 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 7 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 8 (timeline) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 9 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 10 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 11 (mitre) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 12 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 13 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 14 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 15 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 16 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 17 (report) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 18 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 19 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 20 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 21 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 22 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 23 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 24 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 25 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 26 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 27 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 28 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 29 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 30 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 31 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 32 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 33 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "inspector modality follows 5.7",
+              "ok": true,
+              "detail": "true (expected true)"
+            }
+          ]
+        },
+        "1920x1080 strip full": {
+          "geometry": {
+            "composer": {
+              "left": 720,
+              "right": 1488,
+              "height": 86
+            },
+            "bubble": {
+              "right": 1488
+            },
+            "prose": {
+              "left": 720
+            },
+            "mark": {
+              "left": 720
+            },
+            "meta": {
+              "left": 720,
+              "right": 1488
+            },
+            "followUpsLabel": {
+              "left": 720
+            },
+            "blocks": [
+              {
+                "type": "entity",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "entity",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "timeline",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "mitre",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "report",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "kpi_group",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "case_list",
+                "left": 720,
+                "right": 1488,
+                "width": 768
+              },
+              {
+                "type": "chart",
+                "left": 338,
+                "right": 1870,
+                "width": 1532
+              }
+            ],
+            "frameWidth": 1680,
+            "railZone": 48,
+            "docScrolls": false,
+            "wideMax": "100%"
+          },
+          "inspector": {
+            "modal": "false",
+            "expectedModal": "false",
+            "frameWidth": 1680,
+            "railZone": 48
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px docked",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "question bubble ends on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "answer prose starts on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "assistant mark on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "action row on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "follow-ups label on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "block 1 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 2 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 3 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 4 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 5 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 6 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 7 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 9 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 10 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 11 (mitre) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 13 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 14 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 15 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 16 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 19 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 20 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 21 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 22 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 24 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 25 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 26 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 27 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 29 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 30 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 31 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 32 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "inspector modality follows 5.7",
+              "ok": true,
+              "detail": "false (expected false)"
+            }
+          ]
+        },
+        "390x844": {
+          "geometry": {
+            "composer": {
+              "left": 26,
+              "right": 364,
+              "height": 86
+            },
+            "bubble": {
+              "right": 364
+            },
+            "prose": {
+              "left": 26
+            },
+            "mark": {
+              "left": 26
+            },
+            "meta": {
+              "left": 26,
+              "right": 364
+            },
+            "followUpsLabel": {
+              "left": 26
+            },
+            "blocks": [
+              {
+                "type": "entity",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "entity",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "timeline",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "mitre",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "report",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "kpi_group",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "case_list",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              },
+              {
+                "type": "chart",
+                "left": 26,
+                "right": 364,
+                "width": 338
+              }
+            ],
+            "frameWidth": 390,
+            "railZone": 0,
+            "docScrolls": false,
+            "wideMax": "48rem"
+          },
+          "inspector": {
+            "modal": "true",
+            "expectedModal": "true",
+            "frameWidth": 390,
+            "railZone": 0
+          },
+          "checks": [
+            {
+              "name": "ready",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "composer at most 88px docked",
+              "ok": true,
+              "detail": 86
+            },
+            {
+              "name": "question bubble ends on the column's end edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "answer prose starts on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "assistant mark on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "action row on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "follow-ups label on the column's start edge",
+              "ok": true,
+              "detail": 0
+            },
+            {
+              "name": "block 1 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 2 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 3 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 4 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 5 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 6 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 7 (entity) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 8 (timeline) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 9 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 10 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 11 (mitre) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 12 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 13 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 14 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 15 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 16 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 17 (report) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 18 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 19 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 20 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 21 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 22 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 23 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 24 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 25 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 26 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 27 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 28 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 29 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 30 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 31 (kpi_group) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 32 (case_list) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "block 33 (chart) on the column's edges",
+              "ok": true,
+              "detail": "0, 0"
+            },
+            {
+              "name": "inspector modality follows 5.7",
+              "ok": true,
+              "detail": "true (expected true)"
+            }
+          ]
+        },
+        "1440x900 fan-out table": {
+          "geometry": {
+            "columns": 12,
+            "slackWidth": 136,
+            "slackClamped": true,
+            "scrollsInPanel": true,
+            "docScrolls": false
+          },
+          "checks": [
+            {
+              "name": "fan-out table has its 12 columns",
+              "ok": true,
+              "detail": 12
+            },
+            {
+              "name": "last text column wraps at 8.5rem or more",
+              "ok": true,
+              "detail": 136
+            },
+            {
+              "name": "table scrolls inside its panel",
+              "ok": true,
+              "detail": null
+            },
+            {
+              "name": "document does not scroll sideways",
+              "ok": true,
+              "detail": null
+            }
+          ]
+        }
+      },
+      "sameHeight": {
+        "ok": true,
+        "heights": [
+          86,
+          86,
+          86,
+          86,
+          86,
+          86,
+          86,
+          86,
+          86
+        ]
+      }
+    }
+  },
+  "M7": {
+    "light": {
+      "start hero": {
+        "measured": true,
+        "violations": []
+      },
+      "start docked phone": {
+        "measured": true,
+        "violations": []
+      },
+      "offline line": {
+        "measured": true,
+        "violations": []
+      },
+      "settled answer": {
+        "measured": true,
+        "violations": []
+      },
+      "step inspector": {
+        "measured": true,
+        "violations": []
+      },
+      "history sheet phone": {
+        "measured": true,
+        "violations": []
+      }
+    },
+    "dark": {
+      "start hero": {
+        "measured": true,
+        "violations": []
+      },
+      "start docked phone": {
+        "measured": true,
+        "violations": []
+      },
+      "offline line": {
+        "measured": true,
+        "violations": []
+      },
+      "settled answer": {
+        "measured": true,
+        "violations": []
+      },
+      "step inspector": {
+        "measured": true,
+        "violations": []
+      },
+      "history sheet phone": {
+        "measured": true,
+        "violations": []
+      }
+    }
+  },
+  "M10": {
+    "light": {
+      "desktop": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "placeholders": 8,
+        "resolved": 8,
+        "pairs": [
+          {
+            "id": "chart",
+            "measured": true,
+            "placeholder": {
+              "top": 260,
+              "height": 302
+            },
+            "resolved": {
+              "top": 260,
+              "height": 302
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 4",
+            "measured": true,
+            "placeholder": {
+              "top": 578,
+              "height": 279
+            },
+            "resolved": {
+              "top": 578,
+              "height": 279
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 14",
+            "measured": true,
+            "placeholder": {
+              "top": 873,
+              "height": 571
+            },
+            "resolved": {
+              "top": 873,
+              "height": 571
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "KPI group",
+            "measured": true,
+            "placeholder": {
+              "top": 1460,
+              "height": 174
+            },
+            "resolved": {
+              "top": 1460,
+              "height": 174
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "case list",
+            "measured": true,
+            "placeholder": {
+              "top": 1650,
+              "height": 268
+            },
+            "resolved": {
+              "top": 1650,
+              "height": 268
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "Records by kind",
+            "measured": true,
+            "placeholder": {
+              "top": 1934,
+              "height": 128
+            },
+            "resolved": {
+              "top": 1934,
+              "height": 128
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "bar list (cut)",
+            "measured": true,
+            "placeholder": {
+              "top": 2078,
+              "height": 596
+            },
+            "resolved": {
+              "top": 2078,
+              "height": 596
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "bar chart of 12",
+            "measured": true,
+            "placeholder": {
+              "top": 2690,
+              "height": 446
+            },
+            "resolved": {
+              "top": 2690,
+              "height": 446
+            },
+            "dHeight": 0,
+            "dTop": 0
+          }
+        ],
+        "anatomy": [
+          {
+            "type": "chart",
+            "height": 302,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 230
+          },
+          {
+            "type": "table",
+            "height": 279,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 207
+          },
+          {
+            "type": "table",
+            "height": 571,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 499
+          },
+          {
+            "type": "kpi_group",
+            "height": 174,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 102
+          },
+          {
+            "type": "case_list",
+            "height": 268,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 196
+          },
+          {
+            "type": "chart",
+            "height": 128,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 38,
+            "headerGap": 12,
+            "body": 42
+          },
+          {
+            "type": "chart",
+            "height": 596,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 38,
+            "headerGap": 12,
+            "body": 510
+          },
+          {
+            "type": "chart",
+            "height": 446,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 38,
+            "headerGap": 12,
+            "body": 360
+          }
+        ]
+      },
+      "phone": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "placeholders": 8,
+        "resolved": 8,
+        "pairs": [
+          {
+            "id": "chart",
+            "measured": true,
+            "placeholder": {
+              "top": 372,
+              "height": 324
+            },
+            "resolved": {
+              "top": 372,
+              "height": 324
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 4",
+            "measured": true,
+            "placeholder": {
+              "top": 712,
+              "height": 275
+            },
+            "resolved": {
+              "top": 712,
+              "height": 275
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 14",
+            "measured": true,
+            "placeholder": {
+              "top": 1003,
+              "height": 567
+            },
+            "resolved": {
+              "top": 1003,
+              "height": 567
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "KPI group",
+            "measured": true,
+            "placeholder": {
+              "top": 1586,
+              "height": 273
+            },
+            "resolved": {
+              "top": 1586,
+              "height": 273
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "case list",
+            "measured": true,
+            "placeholder": {
+              "top": 1875,
+              "height": 264
+            },
+            "resolved": {
+              "top": 1875,
+              "height": 586
+            },
+            "dHeight": 322,
+            "dTop": 0
+          },
+          {
+            "id": "Records by kind",
+            "measured": true,
+            "placeholder": {
+              "top": 2155,
+              "height": 180
+            },
+            "resolved": {
+              "top": 2477,
+              "height": 180
+            },
+            "dHeight": 0,
+            "dTop": 322
+          },
+          {
+            "id": "bar list (cut)",
+            "measured": true,
+            "placeholder": {
+              "top": 2351,
+              "height": 592
+            },
+            "resolved": {
+              "top": 2673,
+              "height": 592
+            },
+            "dHeight": 0,
+            "dTop": 322
+          },
+          {
+            "id": "bar chart of 12",
+            "measured": true,
+            "placeholder": {
+              "top": 2959,
+              "height": 442
+            },
+            "resolved": {
+              "top": 3281,
+              "height": 442
+            },
+            "dHeight": 0,
+            "dTop": 322
+          }
+        ],
+        "anatomy": [
+          {
+            "type": "chart",
+            "height": 324,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 256
+          },
+          {
+            "type": "table",
+            "height": 275,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 207
+          },
+          {
+            "type": "table",
+            "height": 567,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 499
+          },
+          {
+            "type": "kpi_group",
+            "height": 273,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 205
+          },
+          {
+            "type": "case_list",
+            "height": 586,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 518
+          },
+          {
+            "type": "chart",
+            "height": 180,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 38,
+            "headerGap": 12,
+            "body": 98
+          },
+          {
+            "type": "chart",
+            "height": 592,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 38,
+            "headerGap": 12,
+            "body": 510
+          },
+          {
+            "type": "chart",
+            "height": 442,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 38,
+            "headerGap": 12,
+            "body": 360
+          }
+        ]
+      }
+    },
+    "dark": {
+      "desktop": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "placeholders": 8,
+        "resolved": 8,
+        "pairs": [
+          {
+            "id": "chart",
+            "measured": true,
+            "placeholder": {
+              "top": 260,
+              "height": 302
+            },
+            "resolved": {
+              "top": 260,
+              "height": 302
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 4",
+            "measured": true,
+            "placeholder": {
+              "top": 578,
+              "height": 279
+            },
+            "resolved": {
+              "top": 578,
+              "height": 279
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 14",
+            "measured": true,
+            "placeholder": {
+              "top": 873,
+              "height": 571
+            },
+            "resolved": {
+              "top": 873,
+              "height": 571
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "KPI group",
+            "measured": true,
+            "placeholder": {
+              "top": 1460,
+              "height": 174
+            },
+            "resolved": {
+              "top": 1460,
+              "height": 174
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "case list",
+            "measured": true,
+            "placeholder": {
+              "top": 1650,
+              "height": 268
+            },
+            "resolved": {
+              "top": 1650,
+              "height": 268
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "Records by kind",
+            "measured": true,
+            "placeholder": {
+              "top": 1934,
+              "height": 128
+            },
+            "resolved": {
+              "top": 1934,
+              "height": 128
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "bar list (cut)",
+            "measured": true,
+            "placeholder": {
+              "top": 2078,
+              "height": 596
+            },
+            "resolved": {
+              "top": 2078,
+              "height": 596
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "bar chart of 12",
+            "measured": true,
+            "placeholder": {
+              "top": 2690,
+              "height": 446
+            },
+            "resolved": {
+              "top": 2690,
+              "height": 446
+            },
+            "dHeight": 0,
+            "dTop": 0
+          }
+        ],
+        "anatomy": [
+          {
+            "type": "chart",
+            "height": 302,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 230
+          },
+          {
+            "type": "table",
+            "height": 279,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 207
+          },
+          {
+            "type": "table",
+            "height": 571,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 499
+          },
+          {
+            "type": "kpi_group",
+            "height": 174,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 102
+          },
+          {
+            "type": "case_list",
+            "height": 268,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 24,
+            "headerGap": 12,
+            "body": 196
+          },
+          {
+            "type": "chart",
+            "height": 128,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 38,
+            "headerGap": 12,
+            "body": 42
+          },
+          {
+            "type": "chart",
+            "height": 596,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 38,
+            "headerGap": 12,
+            "body": 510
+          },
+          {
+            "type": "chart",
+            "height": 446,
+            "width": 768,
+            "padTop": 16,
+            "padBottom": 20,
+            "header": 38,
+            "headerGap": 12,
+            "body": 360
+          }
+        ]
+      },
+      "phone": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "placeholders": 8,
+        "resolved": 8,
+        "pairs": [
+          {
+            "id": "chart",
+            "measured": true,
+            "placeholder": {
+              "top": 372,
+              "height": 324
+            },
+            "resolved": {
+              "top": 372,
+              "height": 324
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 4",
+            "measured": true,
+            "placeholder": {
+              "top": 712,
+              "height": 275
+            },
+            "resolved": {
+              "top": 712,
+              "height": 275
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "table of 14",
+            "measured": true,
+            "placeholder": {
+              "top": 1003,
+              "height": 567
+            },
+            "resolved": {
+              "top": 1003,
+              "height": 567
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "KPI group",
+            "measured": true,
+            "placeholder": {
+              "top": 1586,
+              "height": 273
+            },
+            "resolved": {
+              "top": 1586,
+              "height": 273
+            },
+            "dHeight": 0,
+            "dTop": 0
+          },
+          {
+            "id": "case list",
+            "measured": true,
+            "placeholder": {
+              "top": 1875,
+              "height": 264
+            },
+            "resolved": {
+              "top": 1875,
+              "height": 586
+            },
+            "dHeight": 322,
+            "dTop": 0
+          },
+          {
+            "id": "Records by kind",
+            "measured": true,
+            "placeholder": {
+              "top": 2155,
+              "height": 180
+            },
+            "resolved": {
+              "top": 2477,
+              "height": 180
+            },
+            "dHeight": 0,
+            "dTop": 322
+          },
+          {
+            "id": "bar list (cut)",
+            "measured": true,
+            "placeholder": {
+              "top": 2351,
+              "height": 592
+            },
+            "resolved": {
+              "top": 2673,
+              "height": 592
+            },
+            "dHeight": 0,
+            "dTop": 322
+          },
+          {
+            "id": "bar chart of 12",
+            "measured": true,
+            "placeholder": {
+              "top": 2959,
+              "height": 442
+            },
+            "resolved": {
+              "top": 3281,
+              "height": 442
+            },
+            "dHeight": 0,
+            "dTop": 322
+          }
+        ],
+        "anatomy": [
+          {
+            "type": "chart",
+            "height": 324,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 256
+          },
+          {
+            "type": "table",
+            "height": 275,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 207
+          },
+          {
+            "type": "table",
+            "height": 567,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 499
+          },
+          {
+            "type": "kpi_group",
+            "height": 273,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 205
+          },
+          {
+            "type": "case_list",
+            "height": 586,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 24,
+            "headerGap": 12,
+            "body": 518
+          },
+          {
+            "type": "chart",
+            "height": 180,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 38,
+            "headerGap": 12,
+            "body": 98
+          },
+          {
+            "type": "chart",
+            "height": 592,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 38,
+            "headerGap": 12,
+            "body": 510
+          },
+          {
+            "type": "chart",
+            "height": 442,
+            "width": 338,
+            "padTop": 16,
+            "padBottom": 16,
+            "header": 38,
+            "headerGap": 12,
+            "body": 360
+          }
+        ]
+      }
+    }
+  },
+  "M8": {
+    "light": {
+      "after opening the run log": {
+        "moving": 0,
+        "examples": [],
+        "switched": 0,
+        "switchedExamples": []
+      },
+      "after Send": {
+        "moving": 0,
+        "examples": [],
+        "switched": 0,
+        "switchedExamples": []
+      },
+      "after a block resolves": {
+        "moving": 0,
+        "examples": [],
+        "switched": 0,
+        "switchedExamples": []
+      }
+    },
+    "dark": {
+      "after opening the run log": {
+        "moving": 0,
+        "examples": [],
+        "switched": 0,
+        "switchedExamples": []
+      },
+      "after Send": {
+        "moving": 0,
+        "examples": [],
+        "switched": 0,
+        "switchedExamples": []
+      },
+      "after a block resolves": {
+        "moving": 0,
+        "examples": [],
+        "switched": 0,
+        "switchedExamples": []
+      }
+    }
+  },
+  "M4": {
+    "light": {
+      "open the run log": {
+        "measured": true,
+        "ms": 24
+      },
+      "open the inspector": {
+        "measured": true,
+        "ms": 16
+      },
+      "toggle Report": {
+        "measured": true,
+        "ms": 48
+      },
+      "Send (Enter)": {
+        "measured": true,
+        "ms": 96
+      },
+      "open a follow-up": {
+        "measured": false
+      },
+      "open a history row": {
+        "measured": true,
+        "ms": 72
+      }
+    },
+    "dark": {
+      "open the run log": {
+        "measured": true,
+        "ms": 24
+      },
+      "open the inspector": {
+        "measured": true,
+        "ms": 32
+      },
+      "toggle Report": {
+        "measured": true,
+        "ms": 56
+      },
+      "Send (Enter)": {
+        "measured": true,
+        "ms": 96
+      },
+      "open a follow-up": {
+        "measured": false
+      },
+      "open a history row": {
+        "measured": true,
+        "ms": 72
+      }
+    }
+  },
+  "M5": {
+    "light": {
+      "measured": true,
+      "longestTask": 101,
+      "tbt": 85,
+      "tasks": 2,
+      "windowMs": 9035
+    },
+    "dark": {
+      "measured": true,
+      "longestTask": 127,
+      "tbt": 112,
+      "tasks": 2,
+      "windowMs": 9058
+    }
+  }
+}
