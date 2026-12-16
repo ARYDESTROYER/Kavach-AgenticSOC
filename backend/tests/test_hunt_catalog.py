@@ -215,7 +215,7 @@ def test_the_generator_is_deterministic_and_checks_staleness(tmp_path: Path) -> 
     first = gen.render(usecases)
     assert first == gen.render(gen.load(REPO))
     assert first.count("\n## HUC-") == 18
-    assert "—" not in first and "–" not in first
+    assert "\u2014" not in first and "\u2013" not in first
     out = tmp_path / "hunt-use-cases.md"
     assert gen.main(["--out", str(out)]) == 0
     assert gen.main(["--check", "--out", str(out)]) == 0

@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -706,12 +706,3 @@ def scale_counts(result: Any, factor: float, spec: Mapping[str, Any]) -> Any:
             fixed["sum_other_doc_count"] = round(answer["sum_other_doc_count"] * factor)
         out[name] = fixed
     return out
-
-
-def iter_values(value: Any) -> Iterable[Any]:
-    """A field value as a sequence of scalars (a list gives each non-null item)."""
-    if value is None:
-        return ()
-    if isinstance(value, list):
-        return [v for v in value if v is not None]
-    return (value,)
