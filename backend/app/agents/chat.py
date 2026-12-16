@@ -43,9 +43,10 @@ from pydantic import BaseModel
 
 from ..audit.audit_log import AuditLogger
 from ..config import Preferences
-from ..connectors.base import PullConnector
+from ..connectors.base import AuditWriteFailed, PullConnector
 from ..connectors.elastic import ElasticConnector
 from ..constants import ActionType, AuthorType, Role
+from ..engine.source_read_limiter import SourceBusy
 from ..es.base import BaseESClient
 from ..llm.gateway import BudgetBlocked, GatewayError, LLMGateway, UsageReceipt, estimate_message_tokens
 from ..models import (
@@ -148,6 +149,7 @@ from .chat_followups import ArtifactInfo, select_follow_ups, suggestion_question
 from .chat_tools import recall as recall_tool
 from .chat_tools.base import Artifact, ChatToolContext, ToolOutcome, render_tool_call_header, render_tool_signatures
 from .chat_tools.common import operator_tz, resolve_window
+from .chat_tools.logs import BUSY_SENTENCE
 from .chat_tools.taint import (
     KIND_ALIASES,
     REFUSED_TAINT,
@@ -228,6 +230,11 @@ _TOOL_FAILED = "The lookup failed"
 _LEGACY_LABEL = "Searched logs"
 _LEGACY_RUNNING_LABEL = "Searching logs"
 _LEGACY_FAILED = "The log search failed"
+#: Round 20 (LOGS SPEC 5.14): the end row's words for a legacy read refused before its send.
+_LEGACY_REFUSED_ENDINGS: dict[str, str] = {
+    "busy": "not read: the source was busy",
+    "audit_failed": "not read: the audit log could not be written",
+}
 # §4.8.1 compatibility carve-out: the caller may manage memory, but the turn read log
 # data, so the change waits for an explicit confirmation.
 _MEMORY_DEFERRED_REASON = "Not saved automatically because this answer read log data; confirm to save."
@@ -3521,6 +3528,9 @@ class _AgentTurn:
         log_source = self.source or self.ctx.log_source or self.engine._source
         started = time.monotonic()
         failure = "error"
+        # Round 20 (LOGS SPEC 5.14): a read refused before its send (the limiter, the pre-send
+        # audit write) is ``busy`` or ``audit_failed``, never a failed search.
+        refused: str | None = None
         read: dict[str, Any] = {}
         try:
             # Round 20 (LOGS-D7, SPEC 5.14): audited before the send, with the source's permit.
@@ -3530,20 +3540,40 @@ class _AgentTurn:
                                             timeout=self.cfg.tool_timeout_s)
         except asyncio.CancelledError:
             raise
+        except (SourceBusy, AuditWriteFailed) as exc:
+            tr = None
+            refused = "busy" if isinstance(exc, SourceBusy) else "audit_failed"
         except Exception as exc:  # noqa: BLE001 -- the query never drops the turn
             logger.warning("legacy chat query failed (%s)", type(exc).__name__)
             tr = None
             failure = "timeout" if isinstance(exc, asyncio.TimeoutError) else "error"
+        if tr is not None and not tr.ok and tr.error == AuditWriteFailed.sentence:
+            refused = "audit_failed"  # EsQueryTool answers a failed pre-send write as its error
         duration = int((time.monotonic() - started) * 1000)
         hits = (tr.data or {}).get("hits", []) if tr is not None and tr.ok and tr.data else []
         ok = tr is not None and tr.ok and tr.data is not None
+        ending = f"status={'ok' if ok else (refused or 'error')}"
+        if refused is not None:
+            ending += f": {_LEGACY_REFUSED_ENDINGS[refused]}"
         await self._audit(
             action_type=ActionType.ES_QUERY, source_id=self.ctx.source_id, tool_name="search_logs",
             query_text=tr.query if tr is not None else None,
             tool_input={**chips, "read_id": read["read_id"]} if read.get("read_id") else chips,
             outcome="success" if ok else "failure",
-            result_summary=f"turn={self.turn_id} step={index} status={'ok' if ok else 'error'}",
+            result_summary=f"turn={self.turn_id} step={index} {ending}",
         )
+        if refused is not None:
+            # Nothing reached the source: the run log and the model read the refusal, as for a
+            # chat tool's refused read (``skipped``).
+            sentence = BUSY_SENTENCE if refused == "busy" else AuditWriteFailed.sentence
+            if memo is not None:
+                memo.status = "skipped"
+            step = start.model_copy(update={"status": "skipped", "summary": sentence, "duration_ms": duration})
+            self.steps.append(step)
+            yield StepEndEvent(step=step)
+            self.messages.append({"role": "user", "content": render_tool_call_header(
+                self.ordinal, "search_logs", "skipped", sentence)})
+            return
         if not ok:
             if memo is not None:
                 memo.status = failure
