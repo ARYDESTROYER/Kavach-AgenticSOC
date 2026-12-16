@@ -1550,6 +1550,8 @@ _LOG_SEARCH_RE = re.compile(
     r"^\s*(?:please\s+)?(?:(?:can|could|would) (?:you|we|i)\s+)?(?:please\s+)?"
     r"(?:search|grep|query|scan|filter|find|look|check|show|see|list|get|pull)(?:\s+me)?"
     r"(?:\s+(?:in|through|at|into|across))?\s+(?:the\s+|our\s+|all\s+(?:the\s+)?)?(?:raw\s+)?"
+    # Round 20 (LOGS SPEC 5.12): "show me the event logs for host web-01", "the alert logs for ...".
+    r"(?:(?:event|alert)\s+)?"
     rf"{_LOG_NOUN}\s+"
     r"(?:for|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
     r"that match|which match|with|about|including|that include)\s+(?P<term>.+?)\s*$",
@@ -4562,6 +4564,44 @@ def _entity_log_call(kind: str, value: str, ask: Ask, view: PromptView, *, defau
     return Call("log_stats", {fld: value, "group_by": [group], **_log_window(ask, view, default)})
 
 
+#: Round 20 (LOGS SPEC 5.12, R20-D4): the words that ask for one record kind. "Alerts" and
+#: "detections" ask for alerts; "event logs", raw logs, activity logs and telemetry for events.
+_KIND_ALERT_RE = re.compile(r"\b(?:alerts?|detections?)\b")
+_KIND_EVENT_RE = re.compile(r"\b(?:event logs?|raw (?:logs?|events?)|telemetry|activity logs?)\b")
+#: The noun a kind-filtered log answer counts in.
+_KIND_NOUNS = {"alert": "alert", "event": "event log entry", "undeclared": "record"}
+
+
+def _question_kind(lowered: str) -> str | None:
+    """``alert`` or ``event`` when the question names one record kind (never both), else None."""
+    alert, event = bool(_KIND_ALERT_RE.search(lowered or "")), bool(_KIND_EVENT_RE.search(lowered or ""))
+    if alert != event:
+        return "alert" if alert else "event"
+    return None
+
+
+def _kind_arg(ask: Ask) -> dict[str, str]:
+    """The ``record_kind`` input of a log lookup the question asks for by kind."""
+    kind = _question_kind(ask.lowered)
+    return {"record_kind": kind} if kind else {}
+
+
+def _kinds_said(o: Mapping[str, Any]) -> str:
+    """Round 20 (R20-D4): the records' kinds in a sentence ("By kind: 3 alerts and 41 events.") when
+    they hold more than one kind, or when none is declared; never calls an undeclared record an
+    alert or an event."""
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
+    sentence = o.get("record_kinds_sentence")
+    if not held or not isinstance(sentence, str) or not sentence:
+        return ""
+    if len(held) > 1:
+        return f" By kind: {_plain(sentence)}."
+    if held == ["undeclared"] and not o.get("record_kind"):
+        return " Their feed declares no role, so they are not called alerts or events."
+    return ""
+
+
 def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, default: int | None) -> list[Call]:
     """SPEC §5.5: ``lookup_indicator`` ∥ ``search_logs(value)`` ∥ ``search_cases(entity)``."""
     calls: list[Call] = []
@@ -4572,7 +4612,7 @@ def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, defau
     # often as the source of a scan); a host or a user on its mapped field.
     log_filter = {"ip": _deep_log_filter("ip", value), "host": {"host": value}, "user": {"user": value}}.get(
         kind, {"contains": value})
-    calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default)}))
+    calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default), **_kind_arg(ask)}))
     calls.append(Call("search_cases", {"entity": value, "limit": 10}))
     return calls
 
@@ -6750,9 +6790,10 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     "top": _top_calls,
     # An explicit log search: the tool's own window (the chip, else 24 h) unless the
     # question names one.
-    "logs": lambda v, a: [Call("search_logs", {**dict(a.log_filter), **_log_window(a, v)})],
+    "logs": lambda v, a: [Call("search_logs", {**dict(a.log_filter), **_log_window(a, v), **_kind_arg(a)})],
     "log_count": lambda v, a: [Call("log_stats", {**dict(a.log_filter), "group_by": [a.field or "host"],
-                                                  "top_n": _top_n(a.lowered), **_log_window(a, v)})],
+                                                  "top_n": _top_n(a.lowered), **_log_window(a, v),
+                                                  **_kind_arg(a)})],
     "summary": lambda v, a: [
         Call("case_stats", {"group_by": ["severity"], **_windowed(a, v)}),
         Call("case_stats", {"bucket": _natural_bucket(a.win), **_windowed(a, v)}),
@@ -6771,7 +6812,8 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     # Round 18 (LOGQ SPEC §9): an entity's own log events in one lookup (its 7-day
     # default, widened once to 30 days by the tool), and a counterpart follow-up.
     "entity_logs": lambda v, a: [Call("investigate_entity", {
-        "value": a.entity[1], "kind": a.entity[0], **_win_args("search_logs", a, v)})] if a.entity else [],
+        "value": a.entity[1], "kind": a.entity[0], **_win_args("search_logs", a, v), **_kind_arg(a)})]
+    if a.entity else [],
     "entity_touch": lambda v, a: [Call("log_stats", {
         "entity": a.entity[1], "entity_kind": a.entity[0], "group_by": list(a.groups or ("host", "user")),
         "top_n": 10, **_win_args("log_stats", a, v)})] if a.entity else [],
@@ -7253,7 +7295,9 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
     if not total:
         return _no_log_events(o, what)
     matched = f" match {what}" if what else ""
-    text = _with_coverage(f"**{_plural(total, 'log event')}**{matched} {_in(_window(o))}", coverage) + "."
+    noun = _KIND_NOUNS.get(str(o.get("record_kind") or ""), "log event")
+    text = _with_coverage(f"**{_plural(total, noun)}**{matched} {_in(_window(o))}", coverage) + "."
+    text += _kinds_said(o)
     tops = o.get("top_values") if isinstance(o.get("top_values"), Mapping) else {}
     parts = []
     for fld in ("host", "user", "rule"):

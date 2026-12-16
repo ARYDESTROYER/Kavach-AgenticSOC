@@ -853,6 +853,7 @@ class AppState:
                 lookup=self._trial_lookup,
                 demo=False,
                 recipient_access=self._trial_recipient_access,
+                log_tool_context=self.tenant_log_tool_context,
             ))
             self._real_trial_shadows = service
         return service
@@ -968,6 +969,8 @@ class AppState:
             lookup=None,
             demo=True,
             recipient_access=self._trial_recipient_access,
+            # Round 20 (LOGS-D24): the Demo stack's own factory (its sources only).
+            log_tool_context=getattr(demo_stack, "log_tool_context", None),
         ))
 
     def _demo_library_view(self, demo_stack):
@@ -1518,6 +1521,20 @@ class AppState:
             self._source_read_limiter_configured = True
         return LIMITER
 
+    @property
+    def tenant_log_tool_context(self):
+        """Round 20 (LOGS-D24, SPEC 4.10): the tenant tool-context factory of the investigator's log
+        access v2 (``agents.investigator_logs.tenant_log_tool_context_factory``), built once. It
+        reads the tenant objects (``prefs.sources``, ``_real_ingest_service``, ``_real_cases``,
+        ``es_client_for_source``) when called, never ``demo_active``. HUNT's lead mode uses it."""
+        factory = getattr(self, "_tenant_log_tool_context", None)
+        if factory is None:
+            from .agents.investigator_logs import tenant_log_tool_context_factory
+
+            factory = tenant_log_tool_context_factory(self)
+            self._tenant_log_tool_context = factory
+        return factory
+
     def _limiter_rate(self) -> int:
         return int(self.prefs.caps.max_log_reads_per_minute_per_source)
 
@@ -1900,6 +1917,10 @@ class AppState:
             # attachment of the matching runbook to a case that needs a person.
             runbook_catalog=self._runbook_catalog,
             runbook_attacher=self._attach_runbook_to_real_case,
+            # Round 20 (LOGS-D24): the investigator's tool context, bound to the TENANT objects
+            # (never to the Demo switch): a real alert pushed while Demo Mode is on is
+            # investigated against tenant sources and the real case store only.
+            log_tool_context=self.tenant_log_tool_context,
         )
         # Round 19 (EVR, 4.4): what the events routing gate reads (the realtime baseline when
         # learning is on, the enrichment cache, the budget gate for the events share, the audit
@@ -4688,42 +4709,9 @@ class AppState:
         Demo Mode is disabled."""
         if self._demo is None:
             return []
-        from .engine.demo_sources import DEMO_SOURCE_SPECS
-
-        rows: list[dict] = []
-        elastic = getattr(self._demo, "elastic", None)
-        if elastic is not None:
-            # Round 18 (LOGQ SPEC §9): the Demo Elasticsearch source, listed first (the
-            # store a deployment queries most), read through the real connector.
-            rows.append(elastic.overlay_row())
-        for spec in DEMO_SOURCE_SPECS.values():
-            source_type = (
-                spec.source_type.value
-                if hasattr(spec.source_type, "value") else str(spec.source_type)
-            )
-            ingest_mode = (
-                spec.ingest_mode.value
-                if hasattr(spec.ingest_mode, "value") else str(spec.ingest_mode)
-            )
-            rows.append({
-                "id": spec.source_id,
-                "display_name": spec.display_name,
-                "source_type": source_type,
-                "category": spec.category,
-                "enabled": True,
-                "is_primary": False,
-                "ingest_mode": ingest_mode,
-                "protocol": spec.protocol,
-                "format": spec.wire_format,
-                "can_browse": True,
-                "demo": True,
-                "config": {
-                    "protocol": spec.protocol,
-                    "format": spec.wire_format,
-                },
-                "configured_secrets": [],
-            })
-        return rows
+        # Round 20 (LOGS-D24): the rows are the stack's own (``DemoStack.overlay_rows``), so the
+        # investigator's Demo factory reads the same list bound to its stack.
+        return self._demo.overlay_rows()
 
     def demo_source_connector(self, source_id: str):
         """Return one isolated native demo adapter by public source id.
@@ -4734,21 +4722,8 @@ class AppState:
         """
         if self._demo is None:
             return None
-        elastic = getattr(self._demo, "elastic", None)
-        if elastic is not None and source_id == elastic.source_id:
-            # Round 18: the real ElasticConnector over the Demo's in-memory store.
-            return elastic.connector
-        try:
-            from .engine.demo_sources import DEMO_SOURCE_SPECS
-
-            key = next(
-                (key for key, spec in DEMO_SOURCE_SPECS.items()
-                 if spec.source_id == source_id),
-                None,
-            )
-            return self._demo.sources.get(key) if key else None
-        except Exception:  # noqa: BLE001 — browse degrades to a normal not-found
-            return None
+        # Round 20 (LOGS-D24): the stack-bound form (``DemoStack.source_connector``).
+        return self._demo.source_connector(source_id)
 
     def demo_source_health_overlay(self) -> list[dict]:
         """Truthful, non-secret runtime health rows for the four demo adapters.
