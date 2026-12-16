@@ -89,7 +89,8 @@ def _fill_missing(state: AppState, snap: Any) -> None:
         snap.application = ApplicationBlock(
             version=__version__, release_channel="testing", commit_sha="unknown", build_time="unknown",
             provenance_complete=False, started_at=snap.started_at, uptime_seconds=runtime_health.uptime_seconds(),
-            background_started=runtime_health.background_started(), platform=runtime_health.platform_text(),
+            background_started=runtime_health.background_started(),
+            platform=runtime_health.fail_open(runtime_health.platform_text, "unknown", set(), "platform"),
             memory=ProcessMemory(), cpu=ProcessCpu(), event_loop=EventLoopReading(), api=ApiReading(),
             threads=0, asyncio_tasks=0,
         )

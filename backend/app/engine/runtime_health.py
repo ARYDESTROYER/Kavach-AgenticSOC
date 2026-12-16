@@ -1276,6 +1276,17 @@ async def _read(hub: HealthHub, defs: dict[str, tuple[float, Callable[[], Any], 
     return await hub.cached(key, ttl, factory, timeout=timeout, refresh=refresh)
 
 
+def fail_open(read: Callable[[], Any], default: Any, failed: set[str], name: str) -> Any:
+    """One probe of a block, fail-open: an exception is the ``default`` and the probe's
+    ``name`` in ``failed`` (its unknown reads "failed"); its text is never kept."""
+    try:
+        return read()
+    except Exception as exc:  # noqa: BLE001 (fail-open: a health read never raises)
+        failed.add(name)
+        logger.debug("health probe %s failed (%s)", name, type(exc).__name__)
+        return default
+
+
 def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns: list) -> Any:
     from .. import __version__
     from ..api.routes import _release_channel
@@ -1292,35 +1303,36 @@ def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns
     from .health_assess import unknown
 
     probe = hub.process
-    commit = build_stamp("TLSOC_BUILD_SHA")
-    built = build_stamp("TLSOC_BUILD_DATE")
+    failed: set[str] = set()
+    commit = fail_open(lambda: build_stamp("TLSOC_BUILD_SHA"), "unknown", failed, "build")
+    built = fail_open(lambda: build_stamp("TLSOC_BUILD_DATE"), "unknown", failed, "build")
     # Memory.
-    rss = probe.rss_bytes()
+    rss = fail_open(probe.rss_bytes, None, failed, "memory")
     if rss is None:
-        unknowns.append(unknown("process.memory", "platform"))
-    limits = probe.limits()
+        unknowns.append(unknown("process.memory", "failed" if "memory" in failed else "platform"))
+    limits = fail_open(probe.limits, {}, failed, "limits")
     if not limits.get("limit_read"):
-        unknowns.append(unknown("process.memory_limit", "platform"))
+        unknowns.append(unknown("process.memory_limit", "failed" if "limits" in failed else "platform"))
     limit = limits.get("limit_bytes")
     memory = ProcessMemory(
-        rss_bytes=rss, peak_rss_bytes=probe.peak_rss_bytes(), limit_bytes=limit,
+        rss_bytes=rss, peak_rss_bytes=fail_open(probe.peak_rss_bytes, None, failed, "peak"), limit_bytes=limit,
         limit_source=limits.get("limit_source") or "none",
         used_fraction=round(rss / limit, 4) if rss is not None and limit else None,
         cgroup_usage_bytes=limits.get("usage_bytes"),
     )
     # Processor.
     if sample_cpu:
-        probe.cpu_sample()
-    percent = probe.cpu_percent_1m()
+        fail_open(probe.cpu_sample, None, failed, "cpu")
+    percent = fail_open(probe.cpu_percent_1m, None, failed, "cpu")
     cores = limits.get("cores")
-    if percent is None and probe._cpu_last is None:
-        unknowns.append(unknown("process.cpu", "platform"))
+    if percent is None and (probe._cpu_last is None or "cpu" in failed):
+        unknowns.append(unknown("process.cpu", "failed" if "cpu" in failed else "platform"))
     cpu = ProcessCpu(
         percent_1m=percent, cores=cores,
         capacity_fraction=round(percent / 100.0 / cores, 4) if percent is not None and cores else None,
     )
     # Event loop.
-    loop = _loop_lag_block(state)
+    loop = fail_open(lambda: _loop_lag_block(state), {}, failed, "loop")
     if not loop.get("available"):
         unknowns.append(unknown("event_loop", "loop_off" if not loop.get("running") else "loop_warming"))
     event_loop = EventLoopReading(
@@ -1332,20 +1344,24 @@ def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns
     )
     # API.
     minutes = window_minutes(15)
-    api = ApiReading(window_minutes=minutes, **REQUEST_COUNTERS.stats(minutes))
+    api = fail_open(lambda: ApiReading(window_minutes=minutes, **REQUEST_COUNTERS.stats(minutes)),
+                None, failed, "api")
+    if api is None:
+        api = ApiReading(window_minutes=minutes)
+        unknowns.append(unknown("api.requests", "failed"))
     # Files and the data volume.
-    open_files, files_limit = probe.open_files()
+    open_files, files_limit = fail_open(probe.open_files, (None, None), failed, "files")
     if open_files is None:
-        unknowns.append(unknown("process.open_files", "platform"))
+        unknowns.append(unknown("process.open_files", "failed" if "files" in failed else "platform"))
     secrets = getattr(state, "secrets", None)
     paths = [str(getattr(secrets, "jobs_artifact_dir", "./data/job-artifacts") or "./data/job-artifacts")]
     if store_backend(state) == "sqlite":
         sqlite_path = _sqlite_file(str(getattr(secrets, "state_db_url", "") or ""))
         if sqlite_path:
             paths.append(os.path.dirname(os.path.abspath(sqlite_path)) or ".")
-    disk = probe.disk(paths)
+    disk = fail_open(lambda: probe.disk(paths), None, failed, "disk")
     if disk is None:
-        unknowns.append(unknown("process.data_volume", "platform"))
+        unknowns.append(unknown("process.data_volume", "failed" if "disk" in failed else "platform"))
     try:
         tasks = len(asyncio.all_tasks())
     except RuntimeError:
@@ -1355,7 +1371,8 @@ def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns
         provenance_complete=commit != "unknown" and built != "unknown",
         started_at=started_at(), uptime_seconds=uptime_seconds(), background_started=background_started(),
         python_version=_platform.python_version(), python_implementation=_platform.python_implementation(),
-        platform=platform_text(), libraries=library_versions(), memory=memory, cpu=cpu,
+        platform=fail_open(platform_text, "unknown", failed, "platform"),
+        libraries=fail_open(library_versions, {}, failed, "libraries"), memory=memory, cpu=cpu,
         event_loop=event_loop, api=api, threads=threading.active_count(), asyncio_tasks=tasks,
         open_files=open_files, open_files_limit=files_limit,
         data_volume=DiskReading(**disk) if disk is not None else None,
@@ -1997,9 +2014,14 @@ def _caches_block(state: Any, hub: HealthHub, unknowns: list) -> Any:
     from .health_assess import unknown
 
     cache = state.cache
-    status = cache.status() if hasattr(cache, "status") else {}
+    failed: set[str] = set()
+    status = fail_open(cache.status, {}, failed, "cache") if hasattr(cache, "status") else {}
+    if not isinstance(status, dict):
+        status = {}
     reachable = ping_ms = None
-    if status.get("configured") and status.get("connected"):
+    if "cache" in failed:
+        unknowns.append(unknown("caches.ping", "failed"))
+    elif status.get("configured") and status.get("connected"):
         if hub.ping is None:
             unknowns.append(unknown("caches.ping", "no_answer"))
         else:
@@ -2046,7 +2068,7 @@ def _audit_block() -> Any:
         writes_15m=writes_15, failed_15m=failed_15, writes_1h=writes_60, failed_1h=failed_60,
         last_write_at=AUDIT_COUNTER.last_write_at, last_failure_at=AUDIT_COUNTER.last_failure_at,
         failing_since=AUDIT_COUNTER.failing_since, failed_since_start=AUDIT_COUNTER.failed_since_start,
-        view_rows_dropped=dropped_total(),
+        view_rows_dropped=int(fail_open(dropped_total, 0, set(), "views") or 0),
     )
 
 
