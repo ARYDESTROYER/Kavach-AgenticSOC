@@ -46,3 +46,20 @@ async def test_an_old_or_running_report_reads_none() -> None:
     state = SimpleNamespace(hunt_store=_Store([_row("scheduled", NOW - timedelta(hours=40)),
                                                _row("scheduled", None, state="running")]), demo_active=False)
     assert await hs.daily_review(state, now=NOW) is None
+
+
+async def test_the_demo_reads_its_own_seeded_reports_only(monkeypatch) -> None:
+    """Round 20 HUNT part 3: in Demo Mode the line comes from the Demo's computed store, never
+    the real one, and nothing is read before the Demo's reports exist."""
+    from app.engine import demo_hunts
+
+    hs.drop_cache()
+    real = _Store([_row("scheduled", NOW - timedelta(hours=1), run="hunt-realrealreal")])
+    state = SimpleNamespace(hunt_store=real, demo_active=True)
+    monkeypatch.setattr(demo_hunts, "computed_store", lambda _s: None)
+    assert await hs.daily_review(state, now=NOW) is None
+    demo = _Store([_row("demo", NOW - timedelta(days=5), run="hunt-demodemodemo")])
+    monkeypatch.setattr(demo_hunts, "computed_store", lambda _s: demo)
+    line = await hs.daily_review(state, now=NOW)
+    assert line is not None and line["run_id"] == "hunt-demodemodemo"
+    assert real.reads == 0
