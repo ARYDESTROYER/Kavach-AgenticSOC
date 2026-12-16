@@ -1,7 +1,8 @@
 /**
  * Health › the toolbar row (HEALTH SPEC 6.2, 6.3, 6.7): the Checked line on its start, and
  * Hour or Day, Copy diagnostics and Refresh on its end. The Checked line's place is fixed at
- * every width: a failed refresh or a planned update changes its words, never the layout.
+ * every width: a failed refresh or a planned update changes its words, never the layout (it
+ * keeps two lines below 640 px, where those wrap).
  * Below 640 px the row stacks: the Checked line, the trend control at full width, then Copy
  * diagnostics and Refresh.
  */
@@ -32,19 +33,19 @@ function CheckedLine({ checkedAt, refreshFailed, plannedUpdate, onRefresh }: Pic
     return <span>{HEALTH_COPY.plannedUpdate}</span>;
   }
   if (refreshFailed && checkedAt) {
+    // One text flow, so "Try again" follows the time on the same line where it fits: on a
+    // phone the whole line takes the two lines the Checked line keeps for it.
     return (
-      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-        <StatusDot tone="warning" wrap>
-          {HEALTH_COPY.refreshFailed} <TimeText value={checkedAt} kind="event" />
-        </StatusDot>
+      <StatusDot tone="warning" wrap>
+        {HEALTH_COPY.refreshFailed} <TimeText value={checkedAt} kind="event" />{' '}
         <button
           type="button"
           onClick={onRefresh}
-          className="inline-flex min-h-6 items-center rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-1 rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {HEALTH_COPY.tryAgain}
         </button>
-      </span>
+      </StatusDot>
     );
   }
   if (!checkedAt) return <span aria-hidden="true">&nbsp;</span>;
@@ -70,7 +71,8 @@ export function HealthToolbar({
       className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
       data-testid="health-toolbar"
     >
-      <p className="min-h-6 text-sm tabular-nums text-muted-foreground" data-testid="health-checked">
+      {/* Two lines kept below 640 px, where a failed refresh or a planned update wraps. */}
+      <p className="min-h-10 text-sm tabular-nums text-muted-foreground sm:min-h-6" data-testid="health-checked">
         <CheckedLine checkedAt={checkedAt} refreshFailed={refreshFailed} plannedUpdate={plannedUpdate} onRefresh={onRefresh} />
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2">

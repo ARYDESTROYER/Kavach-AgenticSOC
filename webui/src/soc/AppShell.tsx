@@ -1720,7 +1720,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 health: that state belongs to the demo chip, and two chips both reading
                 "Demo mode" said one thing twice. A real outage (critical) still shows. */}
             {!isMobile && !healthPillHidden ? (
-              <Popover>
+              // Keyed on the page: following "Open Health for every check" closes it.
+              <Popover key={page}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <PopoverTrigger asChild>
