@@ -13803,8 +13803,11 @@ def _final_hunt_run(view: PromptView, ask: Ask) -> Final | None:
     outcome = o.get("outcome") if isinstance(o.get("outcome"), str) else ""
     word = _HUNT_OUTCOME_WORDS.get(outcome, "inconclusive")
     window = _window(o)
-    body = [f"The hunt **{name}** ({_code(o.get('hunt_id') or ask.hunt_id)}) {_in(window)} is **{word}**. "
-            + _plain(o.get("outcome_sentence"), 300)]
+    # The outcome callout (HUNT-07) says what a validated hunt found; the prose keeps the
+    # library's sentence only where it adds to it (nothing matched, part did not answer).
+    said = "" if outcome == "validated" else " " + _plain(o.get("outcome_sentence"), 300)
+    body = [f"The hunt **{name}** ({_code(o.get('hunt_id') or ask.hunt_id)}) {_in(window)} is **{word}**."
+            + said]
     behaviour = _plain(_dig(o, "hypothesis", "behavior"), 400).rstrip(".")
     if behaviour:
         body.append(f"Hypothesis: {behaviour}.")

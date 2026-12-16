@@ -115,7 +115,9 @@ async def test_password_spraying_is_validated_with_its_source_and_query_blocks(d
     assert _steps(first) == [("run_hunt", {"id": "hunt-auth-spray", "window": "now-7d"}, "ok")]
     answer = first.answer
     assert answer.startswith("The hunt **Password spraying from one source** (`hunt-auth-spray`) in the last 7 days "
-                             "is **validated**. The hunt found what its hypothesis describes.")
+                             "is **validated**.\n\nHypothesis:")
+    # The outcome callout carries the state sentence; the prose does not repeat it.
+    assert "The hunt found what its hypothesis describes." not in answer
     assert "Hypothesis: Failed sign-ins from one source across several accounts." in answer
     assert "- Finding `spray`: **1 candidate**, the top one `192.0.2.150` (180 events, 30 distinct values)." in answer
     assert re.search(r"- Context `then_success`: \*\*(at least )?[\d,]+ candidates?\*\*", answer)
