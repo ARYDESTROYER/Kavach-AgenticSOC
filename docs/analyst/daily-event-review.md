@@ -409,7 +409,7 @@ everyone together ("You have used today's 2 manual runs.").
 
 ## Keeping, deleting and exporting
 
-The report list keeps the last 90 days (at most 200 reports); the Leads tab reads the same
+The report list keeps the last 90 days (at most 200 reports), and the metrics cover the last 90
 days. A cases reset deletes the reports, leads and metrics and keeps the schedule and the
 suppressions; a factory reset deletes everything. `DELETE /api/hunts/reports` (with a fresh
 sign-in and the phrase `DELETE HUNT REPORTS`) deletes the reports without a reset. The data

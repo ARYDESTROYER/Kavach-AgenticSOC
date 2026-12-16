@@ -4010,7 +4010,7 @@
    "page": "analyst/daily-event-review.md",
    "anchor": "keeping-deleting-and-exporting",
    "heading": "Keeping, deleting and exporting",
-   "text": "The report list keeps the last 90 days (at most 200 reports); the Leads tab reads the same\ndays. A cases reset deletes the reports, leads and metrics and keeps the schedule and the\nsuppressions; a factory reset deletes everything. `DELETE /api/hunts/reports` (with a fresh\nsign-in and the phrase `DELETE HUNT REPORTS`) deletes the reports without a reset. The data\nexport includes the plan, the schedule (without its owner or salt), the reports, leads,\nsuppressions and metrics.",
+   "text": "The report list keeps the last 90 days (at most 200 reports), and the metrics cover the last 90\ndays. A cases reset deletes the reports, leads and metrics and keeps the schedule and the\nsuppressions; a factory reset deletes everything. `DELETE /api/hunts/reports` (with a fresh\nsign-in and the phrase `DELETE HUNT REPORTS`) deletes the reports without a reset. The data\nexport includes the plan, the schedule (without its owner or salt), the reports, leads,\nsuppressions and metrics.",
    "console": []
   },
   {
