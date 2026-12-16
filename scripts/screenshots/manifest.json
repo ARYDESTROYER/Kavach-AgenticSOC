@@ -10,7 +10,7 @@
       "theme": "light",
       "crop": null,
       "motion": true,
-      "height": 1200,
+      "scroll": "panel",
       "annotate": [
         {
           "n": 1,
@@ -399,12 +399,6 @@
       "crop": null,
       "motion": false,
       "annotate": [],
-      "allow": [
-        {
-          "text": "Square-root scale",
-          "reason": "The noise reduction chart's scale note. The sandbox's user name is root; this is the word, not a path or an account."
-        }
-      ],
       "pair": "hero-overview-dark",
       "used_by": [
         "INSTALL.md",
@@ -422,12 +416,6 @@
       "crop": null,
       "motion": false,
       "annotate": [],
-      "allow": [
-        {
-          "text": "Square-root scale",
-          "reason": "The noise reduction chart's scale note. The sandbox's user name is root; this is the word, not a path or an account."
-        }
-      ],
       "pair": "hero-overview-light",
       "used_by": [
         "INSTALL.md",

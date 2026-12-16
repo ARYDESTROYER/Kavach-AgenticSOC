@@ -28,6 +28,8 @@ export const UIX_FILES: readonly string[] = [
   'soc/pages/Roles.tsx',
   'soc/pages/Roles.api.ts',
   'soc/pages/Users.tsx',
+  // Round 20 REL: the setup wizard, whose copy the install figures show.
+  'soc/pages/Wizard.tsx',
   'soc/pages/Personas.tsx',
   'soc/pages/Docs.tsx',
   'soc/pages/Dashboards.tsx',

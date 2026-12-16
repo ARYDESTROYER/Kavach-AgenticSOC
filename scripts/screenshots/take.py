@@ -71,6 +71,19 @@ FEATURED_MAX_CSS = (752, 470)
 #: Shown name, shown address and port of the stand-in (REL-D4).
 SHOWN_HOST, SHOWN_ADDRESS, SHOWN_PORT = "elasticsearch", "172.18.0.4", 9200
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
+#: Account names too common to scan as a bare word (``root`` is in "Square-root scale",
+#: ``user`` in "'user.name' is set"): such a user name, and any under five characters, is
+#: matched only where a path or an account shows it (``/root``, ``root@host``); HOME, the
+#: repository path and the temporary folder already cover the paths themselves (REL-D29).
+COMMON_ACCOUNT_NAMES = frozenset({
+    "admin", "administrator", "analyst", "app", "codespace", "debian", "dev", "developer", "docker",
+    "ec2-user", "guest", "node", "operator", "owner", "pi", "root", "runner", "test", "ubuntu", "user",
+    "vagrant", "vscode",
+})
+MIN_BARE_USER_NAME = 5
+#: Characters that bound a needle by themselves: a needle that starts or ends with one needs
+#: no word boundary on that side (``/root`` matches in ``/home/x/root``).
+CONTEXT_CHARS = "/\\~@"
 #: Environment names a child may inherit (REL-D30); everything else is dropped.
 ENV_PASS = ("PATH", "HOME", "PLAYWRIGHT_BROWSERS_PATH")
 ENV_FIXED = {"LANG": "C.UTF-8", "TZ": "UTC"}
@@ -180,6 +193,8 @@ def validate(manifest: dict[str, Any], steps: dict[str, Any], root: Path = ROOT,
         for entry in target.get("allow") or []:
             if not isinstance(entry, dict) or not entry.get("text") or not entry.get("reason"):
                 errors.append(f"Target {tid} has an allow entry without its text and reason.")
+        if "canvas" in target and not (isinstance(target["canvas"], str) and target["canvas"].strip()):
+            errors.append(f"Target {tid} has a canvas field without its reason.")
         if not target.get("used_by"):
             errors.append(f"Target {tid} names no file that uses it.")
     return errors
@@ -376,8 +391,21 @@ def convert_binary() -> str | None:
 # --------------------------------------------------------------------------- #
 def _bounded(needle: str) -> re.Pattern[str]:
     """``needle`` as a whole token: no letter, digit or underscore on either side, so a
-    host name such as ``vm`` never matches inside a word."""
-    return re.compile(r"(?<![A-Za-z0-9_])" + re.escape(needle) + r"(?![A-Za-z0-9_])")
+    host name such as ``vm`` never matches inside a word. A side that is itself a path or
+    account character (``/``, ``\\``, ``~``, ``@``) is its own boundary."""
+    head = "" if needle[:1] in CONTEXT_CHARS else r"(?<![A-Za-z0-9_])"
+    tail = "" if needle[-1:] in CONTEXT_CHARS else r"(?![A-Za-z0-9_])"
+    return re.compile(head + re.escape(needle) + tail)
+
+
+def user_name_needles(user: str) -> list[str]:
+    """How the scan looks for the operating system user name: as a bare word when it is
+    distinctive, else only in a path or account context (``COMMON_ACCOUNT_NAMES``)."""
+    if not user:
+        return []
+    if len(user) >= MIN_BARE_USER_NAME and user.lower() not in COMMON_ACCOUNT_NAMES:
+        return [user]
+    return [f"/{user}", f"\\{user}", f"~{user}", f"{user}@", f"@{user}"]
 
 
 def privacy_hits(snapshot: dict[str, Any], forbidden: Iterable[str], allow: Iterable[str] = ()) -> list[str]:
@@ -404,6 +432,16 @@ def privacy_hits(snapshot: dict[str, Any], forbidden: Iterable[str], allow: Iter
         if needle and _bounded(str(needle)).search(shown) and needle not in hits:
             hits.append(str(needle))
     return hits
+
+
+def canvas_problems(target: dict[str, Any], snapshot: dict[str, Any]) -> list[str]:
+    """REL-D29: canvas pixels cannot be scanned, so a captured area that holds a visible
+    ``canvas`` needs the target's ``canvas`` reason in the manifest."""
+    count = int(snapshot.get("canvas") or 0)
+    if count and not str(target.get("canvas") or "").strip():
+        return [f"The captured area holds {count} canvas element(s) the privacy scan cannot read; "
+                "name the canvas and its reason in the target's canvas field."]
+    return []
 
 
 def fit_problems(annotations: Iterable[dict[str, Any]], frame: tuple[float, float]) -> list[str]:
@@ -540,7 +578,7 @@ def forbidden_strings(*, ports: Iterable[int], temp_dir: str, root: Path = ROOT,
     except OSError:
         pass
     try:
-        items.append(getpass.getuser())
+        items.extend(user_name_needles(getpass.getuser()))
     except (KeyError, OSError):
         pass
     items.extend(secrets_used)
@@ -560,7 +598,7 @@ def forbidden_kind(hit: str) -> str:
     if hit == socket.gethostname():
         return "the host name"
     try:
-        if hit == getpass.getuser():
+        if hit == getpass.getuser() or hit.strip(CONTEXT_CHARS) == getpass.getuser():
             return "the user name"
     except (KeyError, OSError):
         pass
@@ -590,19 +628,41 @@ def scrub(value: Any, forbidden: Iterable[str]) -> Any:
 # --------------------------------------------------------------------------- #
 # Processes
 # --------------------------------------------------------------------------- #
-def free_port(candidates: Iterable[int] | None = None, tries: int = 20) -> int:
-    """A free loopback port: from ``candidates`` when given, else a random high port."""
-    pool = list(candidates) if candidates is not None else [
-        secrets.randbelow(20_000) + 30_000 for _ in range(tries)
-    ]
-    for port in pool[:max(tries, len(pool))]:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            try:
-                probe.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-            return port
-    raise SetupError("No free loopback port was found.")
+#: How long a port in a set range may take to come free: a port an earlier scene closed sits
+#: in TIME_WAIT for about a minute, and ``run-demo.sh`` probes without SO_REUSEADDR.
+RANGE_WAIT_S = 120.0
+
+
+def _bindable(port: int) -> bool:
+    """Whether ``port`` binds on loopback the strict way (no SO_REUSEADDR), as the
+    ``run-demo.sh`` port check does."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+        return True
+
+
+def free_port(candidates: Iterable[int] | None = None, tries: int = 20, wait_s: float = RANGE_WAIT_S) -> int:
+    """A free loopback port: from ``candidates`` when given (never outside them, so a set
+    range is never left; it waits up to ``wait_s`` for one to come free), else a random
+    high port."""
+    if candidates is None:
+        for port in [secrets.randbelow(20_000) + 30_000 for _ in range(tries)]:
+            if _bindable(port):
+                return port
+        raise SetupError("No free loopback port was found.")
+    pool = list(candidates)
+    deadline = time.monotonic() + wait_s
+    while pool:
+        for port in pool:
+            if _bindable(port):
+                return port
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(1.0)
+    raise SetupError("No free loopback port is left in the range set for this run (SHOTS_*_PORTS).")
 
 
 def port_range(name: str) -> list[int] | None:
@@ -735,6 +795,7 @@ def finish_target(target: dict[str, Any], record: dict[str, Any], png: Path, for
     allow = [str(entry.get("text")) for entry in target.get("allow") or []]
     problems: list[str] = list(record.get("problems") or [])
     hits = privacy_hits(record.get("snapshot") or {}, forbidden, allow)
+    problems.extend(canvas_problems(target, record.get("snapshot") or {}))
     if hits:
         if os.environ.get("SHOTS_DEBUG"):
             # Local debugging only: where each hit sits, on stderr, never in the report.
@@ -835,7 +896,19 @@ class Run:
     procs: Processes = field(default_factory=Processes)
     results: list[dict[str, Any]] = field(default_factory=list)
     scene_facts: dict[str, Any] = field(default_factory=dict)
+    #: The current scene's forbidden strings: what its captures are scanned against.
     forbidden: list[str] = field(default_factory=list)
+    #: Every scene's forbidden strings so far: what the report and error messages are
+    #: scrubbed of, so a later scene never lets an earlier scene's port or password through.
+    seen_forbidden: list[str] = field(default_factory=list)
+
+    def use_forbidden(self, items: Iterable[str]) -> list[str]:
+        """Start a scene's forbidden list and add it to the run's union."""
+        self.forbidden = list(items)
+        for item in self.forbidden:
+            if item not in self.seen_forbidden:
+                self.seen_forbidden.append(item)
+        return self.forbidden
 
     def targets_for(self, scene: str) -> list[dict[str, Any]]:
         wanted = set(self.args.only.split(",")) if self.args.only else None
@@ -859,7 +932,7 @@ class Run:
         self.procs.started.remove(started)
         if not result_path.is_file():
             tail = (self.work / f"capture-{scene}.log").read_text(encoding="utf-8", errors="replace")[-4000:]
-            raise RuntimeError(f"capture.mjs wrote no result for the {scene} scene:\n{scrub(tail, self.forbidden)}")
+            raise RuntimeError(f"capture.mjs wrote no result for the {scene} scene:\n{scrub(tail, self.seen_forbidden)}")
         return json.loads(result_path.read_text(encoding="utf-8"))
 
     def finish(self, scene: str, targets: list[dict[str, Any]], outcome: dict[str, Any]) -> None:
@@ -888,7 +961,9 @@ class Run:
         backend_ports = port_range("BACKEND")
         web_ports = port_range("WEB")
         tls = make_tls(self.work)
-        stub_port = free_port(backend_ports)
+        # The stand-in is never shown and never reached from outside: its own range when
+        # set, else a random high port, so a one-port backend range serves the backend.
+        stub_port = free_port(port_range("STUB"))
         stub = self.procs.start(
             "es-stub",
             [sys.executable, str(HERE / "es_stub.py"), "--port", str(stub_port), "--cert", str(tls["cert"]),
@@ -900,7 +975,7 @@ class Run:
         stub_ctx = ssl.create_default_context(cafile=str(tls["ca"]))
         stub_ctx.check_hostname = False
         wait_http(f"https://127.0.0.1:{stub_port}/_security/_authenticate", context=stub_ctx, alive=stub)
-        backend_port = free_port([p for p in (backend_ports or []) if p != stub_port] or None)
+        backend_port = free_port(None if backend_ports is None else [p for p in backend_ports if p != stub_port])
         backend_cwd = self.work / "backend-cwd"
         backend_cwd.mkdir()
         stamp = build_stamp()
@@ -924,7 +999,7 @@ class Run:
         for name in ("live", "ready", "build-info"):
             with _NO_PROXY.open(f"http://127.0.0.1:{backend_port}/api/health/{name}", timeout=10) as answer:
                 health[name] = json.loads(answer.read().decode("utf-8"))
-        web_port = free_port(web_ports)
+        web_port = free_port(None if web_ports is None else [p for p in web_ports if p not in (stub_port, backend_port)])
         vite = self.procs.start(
             "vite",
             ["node", str(ROOT / "webui" / "node_modules" / "vite" / "bin" / "vite.js"), "--host", "127.0.0.1",
@@ -940,10 +1015,10 @@ class Run:
         api_key = base64.b64encode(secrets.token_bytes(24)).decode("ascii")
         tls_key = tls["key"].read_text(encoding="utf-8")
         key_lines = [line for line in tls_key.splitlines() if line and not line.startswith("-----")]
-        self.forbidden = forbidden_strings(
+        self.use_forbidden(forbidden_strings(
             ports=(stub_port, backend_port, web_port), temp_dir=str(self.work),
             secrets_used=[admin_password, analyst_temp, analyst_password, jwt, *key_lines[:3]],
-        )
+        ))
         try:
             outcome = self.capture("fresh", f"http://127.0.0.1:{web_port}", targets, {
                 "admin_password": admin_password, "analyst_temp": analyst_temp,
@@ -970,7 +1045,8 @@ class Run:
             if bundle.returncode != 0:
                 raise SetupError("The documentation toolchain could not be prepared (npm run docs:bundle failed).")
         backend_port = free_port(port_range("BACKEND"))
-        web_port = free_port([p for p in (port_range("WEB") or []) if p != backend_port] or None)
+        web_ports = port_range("WEB")
+        web_port = free_port(None if web_ports is None else [p for p in web_ports if p != backend_port])
         demo = self.procs.start(
             "run-demo",
             ["bash", str(ROOT / "scripts" / "run-demo.sh")],
@@ -979,7 +1055,7 @@ class Run:
                                        "DEMO_MODE": "seeded", "TLSOC_RELEASE_CHANNEL": "testing"}),
             log=self.work / "run-demo.log",
         )
-        self.forbidden = forbidden_strings(ports=(backend_port, web_port), temp_dir=str(self.work))
+        self.use_forbidden(forbidden_strings(ports=(backend_port, web_port), temp_dir=str(self.work)))
         try:
             wait_http(f"http://127.0.0.1:{backend_port}/api/health/live", timeout=240, alive=demo)
             wait_http(f"http://127.0.0.1:{web_port}/", timeout=240, alive=demo)
@@ -1008,7 +1084,7 @@ def write_report(run: Run, path: str, started: float) -> None:
         "scenes": run.scene_facts,
         "targets": run.results,
     }
-    clean = scrub(report, run.forbidden + [str(run.work)])
+    clean = scrub(report, run.seen_forbidden + [str(run.work)])
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(clean, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -1075,7 +1151,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"take.py: {exc}", file=sys.stderr)
                 code = 2
             except (RuntimeError, subprocess.CalledProcessError) as exc:
-                print(f"take.py: the {scene} scene stopped: {scrub(str(exc), run.forbidden)}", file=sys.stderr)
+                print(f"take.py: the {scene} scene stopped: {scrub(str(exc), run.seen_forbidden)}", file=sys.stderr)
                 code = max(code, 1)
                 for target in run.targets_for(scene):
                     if not any(r["id"] == target["id"] for r in run.results):

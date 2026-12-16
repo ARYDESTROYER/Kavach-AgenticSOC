@@ -120,30 +120,119 @@ function collectSnapshot() {
     }
   }
   const svg = [...document.querySelectorAll('svg text')].map((el) => el.textContent || '');
-  return { text: document.body.innerText, inputs, attrs, svg, canvas: document.querySelectorAll('canvas').length };
+  // Canvas pixels cannot be scanned: every visible canvas's box, so `shoot` can count the
+  // ones inside the captured area (REL-D29; `take.py` fails such a target without a reason).
+  const canvases = [...document.querySelectorAll('canvas')].filter(visible).map((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  return { text: document.body.innerText, inputs, attrs, svg, canvases };
 }
 
-/** The callouts: a 3 px amber ring with a 1 px ink line inside and a numbered amber disc. */
+/** How many of `boxes` overlap the captured area `frame` ({x, y, width, height}). */
+function boxesInside(boxes, frame) {
+  return boxes.filter(
+    (b) => b.x < frame.x + frame.width && frame.x < b.x + b.width && b.y < frame.y + frame.height && frame.y < b.y + b.height,
+  ).length;
+}
+
+/**
+ * Park the pointer where it hovers nothing a reader could take for a state: a step's last
+ * click leaves it over whatever opens beneath (a connector card drawn in its hover style),
+ * so before every capture it moves to the first corner whose element is not interactive.
+ */
+async function parkPointer(page, viewport) {
+  const spots = [
+    [viewport.width - 2, 1],
+    [viewport.width - 2, viewport.height - 2],
+    [1, viewport.height - 2],
+    [1, 1],
+  ];
+  for (const [x, y] of spots) {
+    const calm = await page.evaluate(
+      ([px, py]) => {
+        const el = document.elementFromPoint(px, py);
+        return (
+          !el ||
+          !el.closest(
+            'a, button, input, select, textarea, label, summary, tr, li, [role="button"], [role="link"], [role="option"], [role="row"], [role="menuitem"], [role="tab"], [tabindex]',
+          )
+        );
+      },
+      [x, y],
+    );
+    if (calm) {
+      await page.mouse.move(x, y);
+      return;
+    }
+  }
+  await page.mouse.move(spots[0][0], spots[0][1]);
+}
+
+/**
+ * The callouts: a 3 px amber ring with a 1 px ink line inside and a numbered amber disc.
+ * The disc sits just outside its ring's left edge, centred on the ring's height, so two
+ * targets that touch each keep their number beside their own ring (a disc at a top-left
+ * corner reads as the neighbour's above it). When that place would cover another ring, a
+ * disc already placed, visible text or a control, or leave the frame, the disc takes the
+ * first free of: the ring's top-left corner (10 px outward), above the ring's centre, the
+ * top-right corner and the right middle. With none free it keeps the first place that covers
+ * no ring or disc, else the left middle.
+ */
 async function drawCallouts(page, notes) {
   await page.evaluate((notes) => {
     const layer = document.createElement('div');
     layer.id = '__shots_callouts';
     layer.setAttribute('aria-hidden', 'true');
     layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
-    for (const note of notes) {
+    const D = 24;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const rings = notes.map(({ abs }) => ({ x: abs.x - 4, y: abs.y - 4, w: abs.width + 8, h: abs.height + 8 }));
+    const placed = [];
+    const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const inFrame = (d) => d.x >= 2 && d.y >= 2 && d.x + D <= W - 2 && d.y + D <= H - 2;
+    const onScreen = (r) => r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H;
+    // What a disc must not cover: visible text and the page's controls and icons.
+    const ink = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent || !node.textContent.trim()) continue;
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) if (onScreen(r)) ink.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    }
+    for (const el of document.querySelectorAll('svg, img, input, textarea, select, button, [role="checkbox"], [role="radio"], [role="switch"]')) {
+      const r = el.getBoundingClientRect();
+      if (onScreen(r) && getComputedStyle(el).visibility !== 'hidden') ink.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    }
+    notes.forEach((note, i) => {
       const { x, y, width, height } = note.abs;
-      const ring = document.createElement('div');
-      ring.style.cssText =
-        `position:fixed;left:${x - 4}px;top:${y - 4}px;width:${width + 8}px;height:${height + 8}px;` +
+      const ring = rings[i];
+      const candidates = [
+        { x: ring.x - 4 - D, y: ring.y + ring.h / 2 - D / 2 },
+        { x: x - 5 - 10 - D / 2, y: y - 5 - 10 - D / 2 },
+        { x: ring.x + ring.w / 2 - D / 2, y: ring.y - 4 - D },
+        { x: x + width + 5 + 10 - D / 2, y: y - 5 - 10 - D / 2 },
+        { x: ring.x + ring.w + 4, y: ring.y + ring.h / 2 - D / 2 },
+      ].map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), w: D, h: D }));
+      const blockers = [...rings.filter((_, j) => j !== i), ...placed];
+      const clear = (c) => inFrame(c) && !blockers.some((b) => overlaps(c, b));
+      const free = candidates.find((c) => clear(c) && !ink.some((b) => overlaps(c, b))) || candidates.find(clear);
+      const disc = free || { ...candidates[0], x: Math.max(2, candidates[0].x), y: Math.max(2, candidates[0].y) };
+      placed.push(disc);
+      const ringEl = document.createElement('div');
+      ringEl.style.cssText =
+        `position:fixed;left:${ring.x}px;top:${ring.y}px;width:${ring.w}px;height:${ring.h}px;` +
         'border:3px solid rgb(235,155,20);border-radius:8px;box-shadow:inset 0 0 0 1px rgb(17,24,39);box-sizing:border-box;';
-      const disc = document.createElement('div');
-      disc.textContent = String(note.n);
-      disc.style.cssText =
-        `position:fixed;left:${Math.max(2, x - 5 - 10 - 12)}px;top:${Math.max(2, y - 5 - 10 - 12)}px;width:24px;height:24px;` +
+      const discEl = document.createElement('div');
+      discEl.textContent = String(note.n);
+      discEl.style.cssText =
+        `position:fixed;left:${disc.x}px;top:${disc.y}px;width:${D}px;height:${D}px;` +
         'border-radius:12px;background:rgb(235,155,20);color:rgb(17,24,39);font:700 13px/24px system-ui,sans-serif;' +
         'text-align:center;box-shadow:0 0 0 1px rgb(17,24,39);';
-      layer.append(ring, disc);
-    }
+      layer.append(ringEl, discEl);
+    });
     document.documentElement.append(layer);
   }, notes);
 }
@@ -176,12 +265,21 @@ async function shoot(state, target, keys) {
   await page.setViewportSize(viewport);
   await page.emulateMedia({ colorScheme: target.theme, reducedMotion: target.motion ? 'no-preference' : 'reduce' });
   if (target.scroll) {
-    await keys[target.scroll].evaluate((el) => el.scrollIntoView({ block: 'start', inline: 'nearest' }));
+    // To the top of its scroll pane, 24 px below the pane's edge.
+    await keys[target.scroll].evaluate((el) => {
+      const before = el.style.scrollMarginTop;
+      el.style.scrollMarginTop = '24px';
+      el.scrollIntoView({ block: 'start', inline: 'nearest' });
+      el.style.scrollMarginTop = before;
+    });
   }
+  await parkPointer(page, viewport);
   await settle(page);
   const snapshot = await page.evaluate(collectSnapshot);
   const clip = await cropClip(page, target.crop, viewport);
   const frame = clip ? [clip.width, clip.height] : [viewport.width, viewport.height];
+  snapshot.canvas = boxesInside(snapshot.canvases || [], clip || { x: 0, y: 0, width: viewport.width, height: viewport.height });
+  delete snapshot.canvases;
   const annotations = [];
   for (const note of target.annotate || []) {
     const locator = keys[note.target];
@@ -283,6 +381,7 @@ const STEPS = {
       return b && !b.disabled;
     });
     return {
+      panel: page.locator('[data-login-slab]').first(),
       username: page.locator('#setup-username'),
       'display-name': page.locator('#setup-display'),
       password: page.locator('#setup-password'),
@@ -294,6 +393,8 @@ const STEPS = {
     const { page } = s;
     await page.getByRole('button', { name: /Create admin/ }).click();
     await page.getByRole('button', { name: /Skip for now & continue/ }).waitFor({ timeout: WAIT });
+    // The create-admin figure scrolled the page to its panel; this one starts at the top.
+    await page.evaluate(() => window.scrollTo(0, 0));
     return {};
   },
   async 'fresh.sign-in-username'(s) {

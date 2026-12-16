@@ -82,6 +82,15 @@ def test_the_validator_refuses_what_it_should() -> None:
     assert any("another scene" in e for e in take.validate(MANIFEST, steps, ROOT, outputs_exist=False))
 
 
+def test_the_validator_takes_a_canvas_reason_and_refuses_an_empty_one() -> None:
+    with_reason = json.loads(json.dumps(MANIFEST))
+    with_reason["targets"][0]["canvas"] = "The chart is drawn on a canvas of synthetic counts."
+    assert take.validate(with_reason, STEPS, ROOT, outputs_exist=False) == []
+    empty = json.loads(json.dumps(MANIFEST))
+    empty["targets"][0]["canvas"] = "  "
+    assert any("canvas field without its reason" in e for e in take.validate(empty, STEPS, ROOT, outputs_exist=False))
+
+
 def test_predecessors_and_dependants_follow_the_step_table() -> None:
     assert take.predecessors(STEPS, "fresh.test")[-2:] == ["fresh.choose-connector", "fresh.connect"]
     assert take.predecessors(STEPS, "fresh.create-admin") == []
@@ -388,6 +397,89 @@ def test_the_privacy_scan_skips_masked_passwords_and_honours_allow() -> None:
     # A short host name matches as a word only, never inside one.
     assert take.privacy_hits({"text": "environment, vmware"}, FORBID) == []
     assert take.privacy_hits({"text": "host vm answered"}, FORBID) == ["vm"]
+
+
+def test_a_canvas_in_the_captured_area_needs_its_reason() -> None:
+    """REL-D29: canvas pixels cannot be scanned, so a captured canvas needs a reason."""
+    assert take.canvas_problems({"id": "a"}, {"canvas": 0}) == []
+    assert take.canvas_problems({"id": "a"}, {}) == []
+    assert "canvas" in take.canvas_problems({"id": "a"}, {"canvas": 2})[0]
+    assert take.canvas_problems({"id": "a", "canvas": "A synthetic chart."}, {"canvas": 2}) == []
+    source = (SHOTS / "capture.mjs").read_text(encoding="utf-8")
+    assert "snapshot.canvas = boxesInside(" in source
+
+
+def test_a_common_user_name_is_matched_only_in_a_path_or_an_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REL1-M5: a scan that matched ``root`` or ``user`` as a word failed ordinary copy
+    ("Square-root scale", "'user.name' is set"); a common name is matched in context only."""
+    assert take.user_name_needles("root") == ["/root", "\\root", "~root", "root@", "@root"]
+    assert take.user_name_needles("kavachdev") == ["kavachdev"]
+    assert take.user_name_needles("ana") == ["/ana", "\\ana", "~ana", "ana@", "@ana"]
+    assert take.user_name_needles("") == []
+    for name, ordinary, leaks in (
+        ("root", "Square-root scale on the noise chart", ["ssh root@db", "/home/x/root/a.txt", "C:\\root\\a"]),
+        ("user", "'user.name' is set on 64% of events", ["~user/.ssh", "user@vm", "/home/user/repo"]),
+        ("admin", "soc-admin signed in", ["admin@host"]),
+    ):
+        needles = take.user_name_needles(name)
+        assert take.privacy_hits({"text": ordinary}, needles) == [], (name, ordinary)
+        for text in leaks:
+            assert take.privacy_hits({"text": text}, needles), (name, text)
+    distinctive = take.user_name_needles("kavachdev")
+    assert take.privacy_hits({"text": "signed in as kavachdev today"}, distinctive) == ["kavachdev"]
+    monkeypatch.setattr(take.getpass, "getuser", lambda: "root")
+    items = take.forbidden_strings(ports=(18651,), temp_dir="/tmp/x-shots")
+    assert "root" not in items and "root@" in items
+    assert take.forbidden_kind("root@") == "the user name"
+
+
+def test_the_manifest_needs_no_allow_entry_for_the_user_name() -> None:
+    for target in TARGETS:
+        for entry in target.get("allow") or []:
+            assert "user name" not in str(entry.get("reason")), target["id"]
+
+
+def test_a_set_port_range_is_never_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REL1-DOC-09: a range set for the run is used alone; with no free port the run stops."""
+    with pytest.raises(take.SetupError):
+        take.free_port([])
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen(1)
+        port = busy.getsockname()[1]
+        with pytest.raises(take.SetupError, match="range"):
+            take.free_port([port], wait_s=0)
+    monkeypatch.setenv("SHOTS_BACKEND_PORTS", "18657")
+    assert take.port_range("BACKEND") == [18657]
+    monkeypatch.delenv("SHOTS_STUB_PORTS", raising=False)
+    assert take.port_range("STUB") is None
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as spare:
+        spare.bind(("127.0.0.1", 0))
+        free = spare.getsockname()[1]
+    assert take.free_port([free], wait_s=0) == free
+    source = (SHOTS / "take.py").read_text(encoding="utf-8")
+    assert 'stub_port = free_port(port_range("STUB"))' in source
+    assert "or None)" not in source
+
+
+def test_the_report_is_scrubbed_of_every_scene_strings(tmp_path: Path) -> None:
+    """REL1-M1: the Demo scene used to replace the fresh scene's forbidden list, so a fresh
+    failure's port or password reached the report; the report scrubs the union."""
+    import argparse
+
+    run = take.Run(args=argparse.Namespace(only=None), manifest={"targets": []}, steps={"steps": []}, work=tmp_path)
+    run.use_forbidden(["127.0.0.1", "41234", "Doc-fresh-pass"])
+    run.scene_facts["fresh"] = {"error": "page.goto: net::ERR at http://127.0.0.1:41234/ with Doc-fresh-pass"}
+    run.results.append({"id": "install-01-create-admin", "status": "failed",
+                        "reasons": ["The step failed: page.goto at http://127.0.0.1:41234/"]})
+    run.use_forbidden(["127.0.0.1", "18657", "15657"])
+    assert run.forbidden == ["127.0.0.1", "18657", "15657"]
+    report = tmp_path / "report.json"
+    take.write_report(run, str(report), started=0.0)
+    text = report.read_text(encoding="utf-8")
+    for leak in ("41234", "Doc-fresh-pass", "127.0.0.1"):
+        assert leak not in text
+    assert "<redacted>" in text
 
 
 def test_the_forbidden_list_names_the_run_and_the_machine(tmp_path: Path) -> None:

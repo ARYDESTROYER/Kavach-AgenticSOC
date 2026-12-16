@@ -1145,7 +1145,7 @@ function SourcesStep({
       <StepHeading
         headingRef={headingRef}
         title="Connect the systems you already use"
-        description="Add pull, push, queue, or object-store sources. Agentic SOC normalizes each record into the same internal event model before correlation and triage."
+        description="Add pull, push, queue, or object-store sources. Agentic SOC normalises each record into the same internal event model before correlation and triage."
       />
 
       {demoMode ? (

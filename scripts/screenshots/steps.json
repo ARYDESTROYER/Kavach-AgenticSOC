@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "steps": [
-    {"name": "fresh.create-admin", "scene": "fresh", "after": null, "keys": ["username", "display-name", "password", "confirm", "create"]},
+    {"name": "fresh.create-admin", "scene": "fresh", "after": null, "keys": ["panel", "username", "display-name", "password", "confirm", "create"]},
     {"name": "fresh.secure-account", "scene": "fresh", "after": "fresh.create-admin", "keys": []},
     {"name": "fresh.sign-in-username", "scene": "fresh", "after": "fresh.secure-account", "keys": ["username", "continue"]},
     {"name": "fresh.sign-in-password", "scene": "fresh", "after": "fresh.sign-in-username", "keys": ["password", "remember", "sign-in"]},
