@@ -174,6 +174,8 @@ class AppState:
                 "campaign_correlation",
                 "baseline_producer",
                 "batch_jobs",
+                # Round 20 (HUNT SPEC 4.9.3): the daily event review's schedule loop.
+                "daily_event_review",
             )
         }
         # The single, long-lived streaming baseline model behind the EVENT-feed detection
@@ -662,6 +664,14 @@ class AppState:
         """The shared KV doc store backing every KV-over-KVStore store (public alias
         for the historically-private ``_kv``)."""
         return self._kv
+
+    @property
+    def hunt_store(self):
+        """Round 20 (HUNT SPEC 4.8): the daily event review's ``hunts`` documents, always
+        over the REAL KV (the review never runs on the Demo stack)."""
+        from .stores.hunts import hunt_store_for
+
+        return hunt_store_for(self._kv)
 
     @property
     def oidc_state(self):
@@ -3010,6 +3020,9 @@ class AppState:
             asyncio.create_task(self._tuner_scheduler_loop()),
             asyncio.create_task(self._campaign_scheduler_loop()),
             asyncio.create_task(self._batch_scheduler_loop()),
+            # Round 20 (HUNT SPEC 5.1): the daily event review's wall-clock loop. It runs
+            # whatever the shared gate says, so a gated fire date is recorded as missed.
+            asyncio.create_task(self._hunt_scheduler_loop()),
         ]
         logger.info("Background schedulers started; runtime feature gates apply per tick")
 
@@ -3162,6 +3175,17 @@ class AppState:
             except Exception:  # noqa: BLE001
                 pass
         workers: dict[str, Any] = {}
+        # Round 20 (HUNT SPEC 4.9.3, HEALTH-D25): the daily event review's row, in the shape
+        # the Health page reads (cadence ``daily``, ``local_time``, ``zone``, ``next_run_at``
+        # and a closed ``paused_reason``).
+        try:
+            from .engine.hunt_health import health_row
+
+            workers["daily_event_review"] = await health_row(
+                self, dict(self._scheduler_health["daily_event_review"]), gated=gated,
+            )
+        except Exception as exc:  # noqa: BLE001 - health stays explicit, never raises
+            logger.debug("daily event review health row unavailable: %s", exc)
         for name, cfg in configs.items():
             if name == "baseline_producer":
                 enabled = bool(cfg is not None and getattr(cfg, "enabled", False))
@@ -3188,6 +3212,28 @@ class AppState:
                 **dict(self._scheduler_health[name]),
             }
         return {"scheduler_runtime_running": self._scheduler_running, "workers": workers}
+
+    async def _hunt_scheduler_loop(self) -> None:
+        """Round 20 (HUNT SPEC 5.1): the daily event review's schedule loop. Every 60 seconds
+        (and once at startup) one :func:`app.engine.hunt_schedule.tick` reads the schedule
+        document strictly, repairs it, records missed days and claims a due fire date with
+        one compare-and-set write. Its health row records each pass; it never reads a log
+        itself (the run is a ``hunt_run`` job) and never calls ``decide()``."""
+        from .engine.hunt_schedule import TICK_SECONDS, tick
+
+        name = "daily_event_review"
+        while self._scheduler_running:
+            try:
+                self._scheduler_attempt(name)
+                outcome = await tick(self)
+                if outcome.error:
+                    self._scheduler_failure(name, outcome.error)
+                else:
+                    self._scheduler_success(name, processed=self._scheduler_health[name].get("processed", 0))
+            except Exception as exc:  # noqa: BLE001 - the loop must never die
+                self._scheduler_failure(name, exc)
+                logger.warning("daily event review scheduler tick failed: %s", exc)
+            await asyncio.sleep(TICK_SECONDS)
 
     async def _tuner_scheduler_loop(self) -> None:
         """Nightly threshold-tuning pass. Gated on ``prefs.threshold_tuning.enabled``;
