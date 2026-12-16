@@ -117,7 +117,7 @@ describe('the Inbox category (4.9.2)', () => {
   it('lists hunt_report with its label and blurb, off unless the person turns it on', () => {
     expect(NOTIFICATION_CATEGORIES).toContain('hunt_report');
     expect(CATEGORY_META.hunt_report).toEqual({ label: 'Daily event review', blurb: 'The daily event review finished, or was paused.' });
-    expect(DEFAULT_OFF_CATEGORIES.hunt_report).toBe("The review's owner and whoever starts a run get it unless they turn it off here.");
+    expect(DEFAULT_OFF_CATEGORIES.hunt_report).toBe("The review's owner and whoever starts a run get it unless they turn it off.");
   });
 
   it('the preferences matrix shows it off with its note, and other absent categories on', async () => {
@@ -125,7 +125,7 @@ describe('the Inbox category (4.9.2)', () => {
     const hunt = await screen.findByRole('switch', { name: 'Enable Daily event review notifications' });
     await waitFor(() => expect(hunt).toHaveAttribute('aria-checked', 'false'));
     expect(screen.getByTestId('notif-note-hunt_report')).toHaveTextContent(
-      "Off by default. The review's owner and whoever starts a run get it unless they turn it off here.",
+      "Off by default. The review's owner and whoever starts a run get it unless they turn it off.",
     );
     // Off, its In-app cell reads off too (it never claims the inbox records it), while an
     // ordinary category keeps the always-on mark.

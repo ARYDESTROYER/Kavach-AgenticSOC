@@ -167,3 +167,36 @@ on the overlays the script opens, both themes; the reduced-motion check finds no
   `--check` (1,362 chunks), backend `test_app_knowledge.py` (224), `test_hunt_standup.py`,
   `test_hunt_routes.py`, `test_hunt_run.py`, `test_hunt_demo.py`, `test_hunt_leads.py`,
   `test_sse_agent_step_channel.py`; the ruff fatal set is clean.
+
+## 8. Review fixes (part 3, after the reviews)
+
+| Finding | What changed |
+|---|---|
+| C3R-1 | `hunts/grants.ts` (new): `useHuntGrants()` mirrors the server's role floors while role-based access is off with sign-in on (`MANAGE_FLOOR` super_admin and soc_manager; `RUN_FLOOR` adds analyst_tier2, analyst_tier1, responder; `INVESTIGATE_FLOOR` super_admin, soc_manager, analyst_tier2), as `routes_hunts._floor` does. The title row, the Schedule tab, `useLeadGrants` (grades, Promote, Investigate, Mark benign, removing a suppression) and the enable dialog's Run once now read it. |
+| C3R-2 | The zone-change warning filters with `event: "hunt.schedule_changed"` (the structured action), not `action` (the action type). |
+| X3X-8 (in part) | The warning reads the audit log only while the review is on, for a viewer who may run or change it and read the audit log, once per plan revision in a browser session (`resetZoneGapCache` for tests). Each read is still an audit log view (known limitation; HUNT2-R5 allows no new wire field this round). |
+| C3R-3 | `SPEND_BOUNDS` (0 to 5, 0 to 20, 0.1 to 0.9, as `HuntingSpend`) bound the three spend fields. |
+| C3R-4 | `useHunts.listAllHuntReports` follows `next` (from the day after it, dropping repeated runs; at most three pages of 100); a linked `run=` opens that run (its report, or "This report is no longer kept"), never the newest. |
+| C3R-5 | Turn on and Turn on again need `sources:read` beside `hunts:manage`; without it the title row's button stays focusable with the reason as its tooltip ("Turning the review on also needs permission to read sources.") and the Schedule tab's is disabled with it as its title. |
+| X3X-1 | Day toggles are plain toggles: pressed reads `border-primary bg-primary/10 text-foreground` with a check glyph (`DAY_ON`), unpressed a quiet outline; forced colours outline the pressed day. |
+| X3X-2 | Never enabled, on the Schedule tab the title row's action is **Turn on** (the enable dialog); elsewhere it stays **Set up the review**. |
+| X3X-4 | `leadLogsOpts` opens a pair lead with `q` = both halves (`@user:"sgupta" AND @ip:"10.20.1.0/24"`); "Open in Logs shows it" for one event. |
+| X3X-5 | The enable dialog returns focus to the control that opened it (`openerRef`, with the title row's action as the fallback); each lead dialog returns focus to its own button (one ref per action; the phone menu's trigger in the compact layout). |
+| X3X-6 | After "Show the event" focus moves to the first event (or the events list, `tabIndex=-1`). |
+| X3X-7 | The Leads tab opens the sheet for `lead=` (with `run=`, that run's lead) once the rows hold it, and opening or closing a sheet writes or clears `run=` and `lead=`. |
+| X3X-9 | Inbox preferences: a default-off category that is off reads **In-app off** (no always-on check); its note reads "Off by default. The review's owner and whoever starts a run get it unless they turn it off." |
+| X3X-10 | Report query blocks: **Copy the request** (it copies the request as sent), "Shortened, the full request is in the audit log." beside it, and the indicator sweep's line "Watchlist and case indicators in every role field" (`QUERY_LINES`). |
+| X3X-11 | Seen before in Leads per day uses the chart kit's `chart-8` grey (bars and legend). |
+| X3X-12 | `METHOD_WORDS` and `FAMILY_WORDS` read the slot names ("First-seen pairs", "Rare values"). |
+| X3X-13 | "Records: Events" as one phrase; the lead sheet's subtitle names the report's zone; a grading key in Demo Mode announces the Demo reason. |
+| X3X-15 | A watchlist entry stacks below `sm` (Kind and Remove, then Value and Note at full width); on a phone By method is a `ListRows` list. |
+
+Tests: `HuntsPage.states.test.tsx` (floors, the Schedule tab's Turn on, Turn on without
+`sources:read`, focus return, `lead=`, the index paging, a linked run), `ScheduleTab.test.tsx`
+(floors, day toggles, spend bounds, the zone warning's filter, state and session cache, the
+watchlist row), `LeadCard.test.tsx` (floors, the pair query, the singular, focus after Show the
+event, focus back to each action), `LeadsTab.keyboard.test.tsx` (the Demo key, the sheet's
+zone), `MetricsTab.test.tsx` (the grey, the phone list), `ReportView.test.tsx` (Copy the
+request, the sweep's line, the shortened note, Records: Events), `mirrors.test.tsx` (In-app
+off).
+

@@ -176,7 +176,7 @@ export const CATEGORY_META: Record<string, { label: string; blurb: string }> = {
  * muted it, and to other readers only when they turned it on).
  */
 export const DEFAULT_OFF_CATEGORIES: Readonly<Record<string, string>> = {
-  hunt_report: "The review's owner and whoever starts a run get it unless they turn it off here.",
+  hunt_report: "The review's owner and whoever starts a run get it unless they turn it off.",
 };
 
 /** Channels selectable in the prefs matrix (in-app is implicit + always on). */

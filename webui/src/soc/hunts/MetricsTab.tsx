@@ -13,7 +13,7 @@ import { getHuntMetrics } from '@/lib/api-hunts';
 import { cn } from '@/lib/cn';
 import { fmtNumber } from '@/lib/format';
 import type { HuntMethodMetrics, HuntMetrics, HuntReportSummary } from '@/lib/types-hunts';
-import { ListRow, ListRows, Panel } from '@/design-system';
+import { Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
 import { KpiStrip } from '@/soc/components/KpiStrip';
@@ -127,26 +127,26 @@ export function MetricsTab({ reports, library, phone = false }: MetricsTabProps)
 
       <Panel title="By method" caption="precision from graded sample leads only" padding="none" data-testid="hunt-metrics-methods">
         {phone ? (
-          <ListRows aria-label="By method" data-testid="hunt-metrics-methods-list">
+          // The phone list pattern (ListRows' look, rows divided by hairlines): plain markup, so the
+          // Hunts chunk adds no shared chunk to the entry's preload map for one list.
+          // eslint-disable-next-line jsx-a11y/no-redundant-roles
+          <ul role="list" aria-label="By method" className="divide-y divide-border/70" data-testid="hunt-metrics-methods-list">
             {(metrics.by_method ?? []).map((m) => (
-              <ListRow
-                key={m.method}
-                title={methodWord(m.method, library)}
-                description={
-                  // The row's line wraps here (it would truncate): every figure stays readable.
-                  <span className="whitespace-normal" data-testid="hunt-method-figures">
+              <li key={m.method} className="flex min-w-0 items-start justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-base font-medium text-foreground">{methodWord(m.method, library)}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground" data-testid="hunt-method-figures">
                     {`${plural(m.runs ?? 0, 'run')}, ${plural(m.leads ?? 0, 'lead')} (${fmtNumber(m.new_leads ?? 0)} new), ${fmtNumber(m.graded_sample ?? 0)} graded (${fmtNumber(m.useful ?? 0)} useful, ${fmtNumber(m.benign ?? 0)} benign), ${fmtNumber(m.promoted ?? 0)} promoted`}
-                  </span>
-                }
-                className="items-start"
-                meta={
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
                   <ExplainTrigger explanation={explainPrecision(m)}>
                     <span>{typeof m.precision === 'number' ? pct(m.precision) : `${m.graded_sample ?? 0} of ${PRECISION_MIN_GRADED} graded`}</span>
                   </ExplainTrigger>
-                }
-              />
+                </span>
+              </li>
             ))}
-          </ListRows>
+          </ul>
         ) : (
         <div className="overflow-x-auto">
           <Table className="text-sm">

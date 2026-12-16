@@ -156,8 +156,14 @@ Deviations still open, which an operator can see:
   across sources).
 - **Mark benign stores one suppression per method family**: hiding a lead found by two families
   makes two suppressions (the dialog does it in one step).
-- **The Demo's metrics month is seeded** (30 graded sample leads over 16 runs) so precision shows;
-  grades and promotions are refused in Demo Mode.
+- **The Demo's metrics month is seeded**: 30 graded sample leads, 9 of them counted before the
+  seven reports so precision shows; the Metrics tab's runs, leads and per-run figures are the
+  seven reports'. Grades and promotions are refused in Demo Mode.
+- **The zone-change warning reads the audit log**: on the Schedule tab, after a change of time
+  zone while the review is on, the warning comes from the change's audit record, so a viewer
+  without `audit:view` sees no warning and each read (once per plan change in a browser
+  session) is recorded as a view of the audit log. A server-side field would remove both; it
+  was not added this round (HUNT2-R5).
 - **Plan preview while Demo Mode is on previews the deployment's real plan** (it reads no source
   and changes nothing).
 - **Before the first run the expected reads assume every indicator group** (addresses; users and
@@ -336,6 +342,23 @@ Elasticsearch 8.19 CI lane, saved hunts, Sigma import, the lab run, and the 9 dr
 - **Console map:** unchanged by step C; regenerate it and the knowledge corpus once more on the
   merged tree (CHATUI and the chat integration change chat pages), then rerun
   `test_app_knowledge.py` (DECISIONS LOGS2-R8).
+
+- **Review fixes after step C** (`STEP-3A.md` and `STEP-3B.md`, section 8 each): the Hunts page
+  follows the server's role floors while role-based access is off; Turn on needs
+  `sources:read`; the zone-change warning reads the right audit filter; spend bounds; the day
+  list reads every page; day toggles, the never-enabled Schedule tab, the pair lead's Logs link,
+  focus return, `lead=` on the Leads tab, query blocks, the Leads per day grey, one method
+  vocabulary, the phone layouts; a lead's AI note is shown only once its audit row is written;
+  the Demo's Metrics tab agrees with its reports; Health reads the review paused while Demo Mode
+  is on; Inbox preferences say In-app off for the review's category while it is off.
+- **For the orchestrator's ruling (HUNT3-C3R-7):** slot 2's tie-break (the pair's window events,
+  most first, after prevalence) goes beyond HUNT2-R9's words; it restores the `S - 6` pin and
+  leaves canary recall unchanged (a reviewer's 50-seed rerun matched `MEASURE.md`). Accept it
+  into HUNT2-R9, or revert the one `rank=` line in `slot_first_seen` with the `S - 6` lines in
+  `test_hunt_demo.py`.
+- **CHANGELOG, Fixed (part 3 review)**, if REL wants lines: a tier 1 analyst no longer sees the
+  daily event review's manage actions while role-based access is off; the zone-change warning
+  shows; a first-seen pair's Open in Logs shows the pair's events.
 
 ## 9. Step C gates (branch `r20/hunt-3`)
 

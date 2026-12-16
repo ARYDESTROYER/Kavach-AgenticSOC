@@ -178,3 +178,29 @@ check:types` (no drift), `npx tsc --noEmit` and `health-view.test.ts`. The ruff 
 - Known limitations: the Demo shows no AI note (its reports run slots 1 to 6); the member re-read
   reads one source; slot 7 adds no per-method precision row.
 - ROADMAP L: REV-08 is built (not cut).
+
+## 8. Review fixes (part 3, after the reviews)
+
+- **The note's audit row comes first (HUNT3-C3R-6).** `slot_lead_triage` writes the lead's
+  `hunt.lead_triaged` row before it stores the note, trying it `LEAD_ROW_ATTEMPTS` (2) times
+  (the row's event id makes the retry idempotent). A written note whose row cannot be written is
+  withheld: the lead reads "Not triaged: the investigation did not finish" (`failed`) with no
+  text, so "The full note is in the audit log." is never shown without the row. Tests:
+  `test_a_note_whose_audit_row_cannot_be_written_is_not_shown`,
+  `test_a_lead_row_that_fails_once_is_retried_and_the_note_kept`.
+- **The Demo's metrics agree with its reports (HUNT3-X3X-3, part 2 code).**
+  `demo_hunts._grade_sample` seeds the earlier graded sample leads as graded sample counts only
+  (no run, method run, lead or per-run entry), so the Metrics tab reads the seven reports' runs,
+  leads and per-run medians (7 runs, 11 reads a run in the seeded Demo) beside the 30 graded
+  sample leads. `test_hunt_demo.py::test_the_metrics_month_shows_thirty_graded_sample_leads`
+  pins runs, leads, the random method's runs and nonzero medians; `samples/metrics.json` is
+  captured again.
+- **The Health row while Demo Mode is on (HUNT3-X3X-14, part 2 code).** `hunt_health.health_row`
+  reports the row enabled and gated with `paused_reason` `demo` while the Demo is on (Health
+  reads "Paused, Demo mode" beside Settings' "On"), and takes the loop's tick as the last
+  attempt only while the review is on. Test:
+  `test_hunt_routes.py::test_the_health_row_reads_paused_for_the_demo_and_an_off_review_attempts_nothing`.
+- **The slot 2 tie-break (HUNT3-C3R-7)** stays as section 2 describes, for the orchestrator's
+  ruling: a reviewer's 50-seed rerun matched `MEASURE.md` exactly. Reverting it is the one
+  `rank=` line in `slot_first_seen` and the `S - 6` lines in `test_hunt_demo.py`.
+
