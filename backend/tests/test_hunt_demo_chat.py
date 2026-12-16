@@ -198,3 +198,15 @@ async def test_without_the_sources_grant_the_hunt_is_not_run(demo_state) -> None
     response = await _turn(demo_state, "Run the hunt hunt-auth-spray over the last 7 days.", grants)
     assert not [s for s in _steps(response) if s[0] == "run_hunt"]
     assert "192.0.2.150" not in response.answer
+
+
+def test_the_console_promptbooks_first_steps_all_route_to_a_hunt() -> None:
+    """``webui/src/lib/hunt-prompts.ts`` and the planner agree: every promptbook's first step is a
+    hunt the Demo answers."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "webui" / "src" / "lib" / "hunt-prompts.ts").read_text("utf-8")
+    firsts = re.findall(r"steps: \[\s*'([^']+)'", source)
+    assert len(firsts) == 6, firsts
+    intents = [demo_chat.classify(text).intent for text in firsts]
+    assert intents == ["hunt_run"] * 5 + ["hunt_rare"], list(zip(firsts, intents))
