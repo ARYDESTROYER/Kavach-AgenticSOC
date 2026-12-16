@@ -834,8 +834,12 @@ async def slot_first_seen(run: Run, slot: SlotState) -> None:
                 f = sc.Finding("first_seen", "first_seen", 2, _entity("user", user, pair[0]),
                                pair=_entity(pair_kind, second, pair[1]), refs=list(cand.refs)[:5],
                                event_total=int(cand.count), basis=result.result.basis,
+                               # HUNT-D10 and HUNT2-R9: the pair kind, the second value's
+                               # prevalence (fewest first), then the pair's events in the
+                               # window (most first) before the hash, so a new pair with more
+                               # activity on an untouched host outranks a single stray event.
                                rank=(rank, cand.detail.get("prevalence") if cand.detail.get("prevalence")
-                                     is not None else 10 ** 9))
+                                     is not None else 10 ** 9, -int(cand.count)))
                 f.score.add(sc.Component("first_seen", sc.POINTS["first_seen"],
                                          f"This pair was not seen in {days if isinstance(days, int) else run.plan.history_days} "
                                          "days of history."))
@@ -1258,7 +1262,9 @@ def _keep(run: Run, slot: SlotState, suppressed: set[tuple[str, str]]) -> list[s
     if slot.item == "random":
         return sc.cap_slot(kept, _cap_for(run, slot.item), run.seed, per_stratum=sc.PER_STRATUM,
                            floor=int(run.plan.lead_floor_points))
-    return sc.cap_slot(kept, _cap_for(run, slot.item), run.seed)
+    # Slot 2 takes its pair kinds in turn (HUNT2-R9): a day of new sign-in pairs never leaves
+    # no room for a first-time account on a host.
+    return sc.cap_slot(kept, _cap_for(run, slot.item), run.seed, interleave=slot.item == "first_seen")
 
 
 def _provisional_leads(run: Run, findings: Sequence[sc.Finding]) -> list[dict[str, Any]]:

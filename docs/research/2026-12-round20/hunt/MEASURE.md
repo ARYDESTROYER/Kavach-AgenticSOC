@@ -116,3 +116,35 @@ every figure and says nothing about a real cluster), measured with
 
 The Demo's figure is the real review engine run seven times over the Demo corpus on the fake;
 a concurrent first read waits for the same computation instead of starting another.
+
+## Part 3 step A (HUNT2-R9, slot 2's pair kinds in turn), 2026-12-16
+
+Same caveats: a shared four-CPU machine and the in-memory strict fake. The ruling HUNT2-R9: slot 2
+takes its two pair kinds in turn under its cap of four (round robin in HUNT-D10's order, sign-in
+pairs first), so a day of new sign-in pairs no longer leaves no room for a host pair. Measured
+with a scratch script that runs the real review over the canary `review` corpus for seeds 0 to
+49 under each seed's rotation, as `test_canary_recall_meets_each_gate` does, and also reports
+whether slot 2 itself found the first-seen sign-in canary.
+
+| Canary (gate) | Before: gated seeds | After: gated seeds | Before: all seeds | After: all seeds |
+|---|---|---|---|---|
+| watchlist address (1.0) | 50/50 | 50/50 | 50/50 | 50/50 |
+| first-seen sign-in (0.95) | 50/50 | 50/50 | 50/50 | 50/50 |
+| rare process (0.9, its rotation seeds) | 10/10 | 10/10 | 46/50 | 46/50 |
+| fail then success (0.9, its rotation seeds) | 17/17 | 17/17 | 41/50 | 41/50 |
+| burst (0.8) | 50/50 | 50/50 | 50/50 | 50/50 |
+| first-seen sign-in found by slot 2 itself | 50/50 | 50/50 | | |
+| slot 2 leads over 50 runs (sign-in pairs, host pairs) | 50, 50 | 50, 50 | | |
+
+The canary gate passes unchanged: on the canary corpus slot 2 finds one sign-in pair and one host
+pair a run, so the cap never binds there. The 50 seeds took 153 s before and 160 s after.
+
+**The Demo's `S - 6` pin.** Interleaving alone did not restore it: on that reviewed date nine
+host pairs share prevalence 0 (their hosts had no user in the history) and the hash decided which
+two of them took the slot's two host places; `r.alvarez` with `srv-dc03` lost on all seven start
+weekdays. Within a kind the order is now the prevalence (fewest first), then **the pair's events
+in the window (most first)**, then the score and the hash: `r.alvarez` on `srv-dc03` has two
+events against one for each of the other eight, so it takes a host place. With both changes the
+pin holds on all seven start weekdays (`test_hunt_demo.py`, 101 s), and the canary figures above
+are the same (measured again with the tie-break: identical). The tie-break is a scoring change
+beyond the ruling's words, reported in `STEP-3A.md` for the orchestrator.
