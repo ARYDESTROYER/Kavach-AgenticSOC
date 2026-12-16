@@ -30,9 +30,10 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import Field, field_validator
 
-from ...connectors.base import MATCHED_AS_FIELD, QueryRendering, StructuredQuery
+from ...connectors.base import MATCHED_AS_FIELD, AuditWriteFailed, QueryRendering, StructuredQuery
 from ...connectors.entity_fields import LABEL_WORDS, EntityMatch, validate_entity, value_matches
 from ...engine.log_rows import BrowseTarget, capture_renderings
+from ...engine.source_read_limiter import SourceBusy
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
     ToolInput,
@@ -88,7 +89,10 @@ from .logs import (
     search_timeout_ms,
     seen_bounds,
     shows_query,
-    source_read,
+    BUSY_SENTENCE,
+    connector_metered,
+    refusal_status,
+    scoped_read,
     unavailable_text,
     widened_note,
 )
@@ -193,6 +197,14 @@ class _Profile:
     reason: str | None = None
 
 
+def _refused_profile(name: str, exc: BaseException) -> "_Profile":
+    """Round 20: a source whose read was refused before the send (the limiter, the audit write)."""
+    status = refusal_status(exc) or "error"
+    profile = _Profile(name=name, status=status)
+    profile.reason = BUSY_SENTENCE if status == "busy" else AuditWriteFailed.sentence
+    return profile
+
+
 def _profile_from_aggregate(name: str, agg: Any) -> _Profile:
     profile = _Profile(name=name, native=True, exact=True, total=int(agg.total or 0))
     profile.unavailable = dict(getattr(agg, "unavailable", None) or {})
@@ -290,14 +302,23 @@ class InvestigateEntityTool(ChatTool):
                         window: Window, plan: _Plan) -> list[_Profile]:
         if plan.mode == "single":
             source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-            with source_read(source_id, plan.name, window) as sent:
-                try:
-                    profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match, window)
-                except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
-                    logger.warning("investigate_entity read failed on %s: %s", plan.name, exc)
-                    profile = _Profile(name=plan.name, status="error")
+            sink: dict[str, dict[str, Any]] = {}
+            try:
+                async with scoped_read(source_id, plan.name, window, metered=connector_metered(plan.connector),
+                                       announce_id=getattr(plan.connector, "connector_id", None) or source_id,
+                                       sink=sink):
+                    try:
+                        profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match,
+                                                                window)
+                    except (SourceBusy, AuditWriteFailed):
+                        raise
+                    except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
+                        logger.warning("investigate_entity read failed on %s: %s", plan.name, exc)
+                        profile = _Profile(name=plan.name, status="error")
+            except (SourceBusy, AuditWriteFailed) as exc:
+                profile = _refused_profile(plan.name, exc)
             profile.source_id = source_id
-            profile.sent = sent
+            profile.sent = sink.get(str(source_id))
             _mark_unsearchable(profile, match)
             return [profile]
         timeout = _aggregate_source_timeout(ctx)
@@ -323,14 +344,19 @@ class InvestigateEntityTool(ChatTool):
             return await self._target_profile(ctx, target, args, match, window)
 
         async def started(target: BrowseTarget) -> _Profile:
-            # Begun before the send, so a source that never answers is audited too.
-            with source_read(target.source_id, target.source_name, window) as record:
-                sent_reads[str(target.source_id)] = record
-                return await one(target)
+            # Begun before the send, so a source that never answers is audited too; the read
+            # record and its permit (Round 20) are opened before the source's own timer.
+            async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
+                                   sink=sent_reads):
+                return await asyncio.wait_for(one(target), timeout=timeout)
 
         async def guarded(target: BrowseTarget) -> _Profile:
             try:
-                return await asyncio.wait_for(started(target), timeout=timeout)
+                return await started(target)
+            except (SourceBusy, AuditWriteFailed) as exc:
+                refused = _refused_profile(target.source_name, exc)
+                refused.source_id, refused.mode = target.source_id, target.mode
+                return refused
             except asyncio.TimeoutError:
                 return _Profile(name=target.source_name, source_id=target.source_id, status="timeout",
                                 mode=target.mode)
@@ -750,13 +776,22 @@ class LogFieldsTool(ChatTool):
                 return refused
             if plan.mode == "single":
                 source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-                with source_read(source_id, plan.name, window) as sent:
-                    try:
-                        one = await self._connector_fields(ctx, plan.connector, plan.name, args, window)
-                    except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
-                        logger.warning("log_fields read failed on %s: %s", plan.name, exc)
-                        one = _Fields(name=plan.name, status="error")
-                one.source_id, one.sent = source_id, sent
+                sink: dict[str, dict[str, Any]] = {}
+                try:
+                    async with scoped_read(source_id, plan.name, window,
+                                           metered=connector_metered(plan.connector),
+                                           announce_id=getattr(plan.connector, "connector_id", None) or source_id,
+                                           sink=sink):
+                        try:
+                            one = await self._connector_fields(ctx, plan.connector, plan.name, args, window)
+                        except (SourceBusy, AuditWriteFailed):
+                            raise
+                        except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
+                            logger.warning("log_fields read failed on %s: %s", plan.name, exc)
+                            one = _Fields(name=plan.name, status="error")
+                except (SourceBusy, AuditWriteFailed) as exc:
+                    one = _Fields(name=plan.name, status=refusal_status(exc) or "error")
+                one.source_id, one.sent = source_id, sink.get(str(source_id))
                 listed = [one]
             else:
                 listed = await self._fanout(ctx, plan, args, window)
@@ -872,14 +907,18 @@ class LogFieldsTool(ChatTool):
         sent: dict[str, dict[str, Any]] = {}
 
         async def started(target: BrowseTarget) -> _Fields:
-            # Begun before the send, so a source that never answers is audited too.
-            with source_read(target.source_id, target.source_name, window) as record:
-                sent[str(target.source_id)] = record
-                return await one(target)
+            # Begun before the send, so a source that never answers is audited too (Round 20:
+            # with its permit, before the source's own timer).
+            async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
+                                   sink=sent):
+                return await asyncio.wait_for(one(target), timeout=_aggregate_source_timeout(ctx))
 
         async def guarded(target: BrowseTarget) -> _Fields:
             try:
-                return await asyncio.wait_for(started(target), timeout=_aggregate_source_timeout(ctx))
+                return await started(target)
+            except (SourceBusy, AuditWriteFailed) as exc:
+                return _Fields(name=target.source_name, source_id=target.source_id,
+                               status=refusal_status(exc) or "error")
             except asyncio.TimeoutError:
                 return _Fields(name=target.source_name, source_id=target.source_id, status="timeout")
             except Exception as exc:  # noqa: BLE001

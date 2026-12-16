@@ -53,12 +53,18 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, ClassVar, Iterator, Literal
+from typing import Any, AsyncIterator, ClassVar, Iterator, Literal
 
 from pydantic import Field, field_validator
 
 from ...config import ChatAgentConfig
-from ...connectors.base import EXTENDED_GROUP_FIELDS, MATCHED_AS_FIELD, StructuredQuery, watch_sent_query
+from ...connectors.base import (
+    EXTENDED_GROUP_FIELDS,
+    MATCHED_AS_FIELD,
+    AuditWriteFailed,
+    StructuredQuery,
+    watch_sent_query,
+)
 from ...connectors.entity_fields import (
     LABEL_WORDS,
     SKIP_ABSENT,
@@ -81,6 +87,7 @@ from ...engine.log_rows import (
     log_message,
 )
 from ...engine.severity_levels import SeverityTally, level_of_raw, level_ranges, source_scale_max
+from ...engine.source_read_limiter import SourceBusy, read_scope
 from ...utils import dotted_get
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
@@ -1030,9 +1037,12 @@ async def bounded_exact_total(ctx: ChatToolContext, conn: Any, args: _LogFilters
 
 async def _exact_source_total(
     ctx: ChatToolContext, source_id: str, args: _LogFilters, window: Window,
-    match: EntityMatch | None = None,
+    match: EntityMatch | None = None, *, record: dict[str, Any] | None = None,
 ) -> int | None:
-    """:func:`bounded_exact_total` for one fan-out source, resolved through the context."""
+    """:func:`bounded_exact_total` for one fan-out source, resolved through the context.
+    Round 20 (LOGS SPEC 4.4, S70): the recount re-enters the read's own record
+    (``read_scope(..., record=...)``), so it takes no second permit and writes no second
+    pre-send row."""
     if ctx.source_resolver is None:
         return None
     resolved = await resolve_source(ctx, source_id)
@@ -1040,13 +1050,42 @@ async def _exact_source_total(
         return None
     conn, _name, closer = resolved
     try:
-        return await bounded_exact_total(ctx, conn, args, window, match)
+        async with read_scope(getattr(conn, "connector_id", None) or source_id, record=record,
+                              metered=connector_metered(conn)):
+            return await bounded_exact_total(ctx, conn, args, window, match)
+    except (SourceBusy, AuditWriteFailed):
+        return None
     finally:
         if closer is not None:
             try:
                 await _maybe_await(closer())
             except Exception:  # noqa: BLE001
                 pass
+
+
+def connector_metered(conn: Any) -> bool:
+    """Whether an agent's read of ``conn`` takes a limiter permit (Round 20): every pull
+    connector does; a Demo simulator (a memory read) does not."""
+    from ...engine.log_rows import is_simulator
+
+    return not is_simulator(conn)
+
+
+def target_scope(window: Window | None, sink: dict[str, dict[str, Any]]):
+    """The ``fan_out`` scope of a chat read (Round 20): each target's read record and permit,
+    opened before its per-source timer starts (LOGS-D31)."""
+    def scope(target: BrowseTarget):
+        return scoped_read(target.source_id, target.source_name, window,
+                           metered=target.metered, sink=sink)
+    return scope
+
+
+def read_error_state(error: Any) -> str:
+    """A failed fan-out source's read status: ``timeout``, ``busy``, ``audit_failed`` or
+    ``error``."""
+    if error in ("timeout", "busy", "audit_failed"):
+        return str(error)
+    return "error"
 
 
 def _query_language(language: str | None) -> str:
@@ -1268,8 +1307,11 @@ def read_record(
     if query is None and isinstance(sent, dict) and sent.get("query"):
         query = text(sent.get("query"), QUERY_TEXT_CHARS) or None
         language = _query_language(sent.get("language")) if query else None
+    if isinstance(sent, dict) and sent.get("status") in REFUSED_READ_STATUSES and status in ("error", "sent"):
+        # Round 20 (LOGS SPEC 5.14): refused before any send (the limiter, the audit write).
+        status = str(sent["status"])
     answered = status in ("ok", "not_searchable")
-    return {
+    out = {
         "source_id": str(source_id) if source_id else None,
         "source_name": text(source_name or source_id or "", 120),
         "query": query,
@@ -1281,6 +1323,55 @@ def read_record(
         "time_from": text(window.time_from, 40) or None if window is not None else None,
         "time_to": text(window.time_to, 40) or None if window is not None else None,
     }
+    if isinstance(sent, dict) and sent.get("read_id"):
+        # Round 20 (LOGS-D7): the pre-send row's read id, so the end row names it too.
+        out["read_id"] = str(sent["read_id"])
+    return out
+
+
+#: Round 20 (LOGS SPEC 4.4, 4.5): read statuses of a read refused before any send.
+REFUSED_READ_STATUSES = ("busy", "audit_failed")
+#: The sentence a refused read answers with (to the model and in the run log).
+BUSY_SENTENCE = "Not read: the source is busy."
+
+
+def refusal_status(exc: BaseException) -> str | None:
+    """``busy`` (the limiter refused) or ``audit_failed`` (the pre-send row could not be
+    written), else ``None``."""
+    if isinstance(exc, SourceBusy):
+        return "busy"
+    if isinstance(exc, AuditWriteFailed):
+        return "audit_failed"
+    return None
+
+
+def refused_read_outcome(exc: BaseException, source_id: Any, source_name: Any,
+                         window: Window | None) -> ToolOutcome:
+    """The outcome of a single-source read refused before its send (Round 20): the busy or
+    audit sentence, ``skipped`` (nothing reached the source), and the read's end row."""
+    status = refusal_status(exc) or "error"
+    sentence = BUSY_SENTENCE if status == "busy" else AuditWriteFailed.sentence
+    failed = ToolOutcome.failure(sentence, status="skipped")
+    failed.reads = [read_record(source_id, source_name, None, None, False, window=window, status=status)]
+    return failed
+
+
+@contextlib.asynccontextmanager
+async def scoped_read(source_id: Any, source_name: Any, window: Window | None, *, metered: bool = True,
+                      announce_id: Any = None, sink: dict[str, dict[str, Any]] | None = None,
+                      ) -> AsyncIterator[dict[str, Any]]:
+    """Round 20 (LOGS SPEC 4.4, 4.5): one chat source read: its read record
+    (:func:`source_read`, begun before the send) and its read limiter permit
+    (``engine.source_read_limiter.read_scope``, taken before the read's own timer), so the
+    connector's ``announce_send`` writes the read's one pre-send row. ``announce_id`` is the id
+    the connector announces with (its ``connector_id``) when it differs from ``source_id``;
+    ``metered=False`` for a memory read (a push ring, a Demo simulator). ``sink`` collects the
+    record by source id. ``SourceBusy`` propagates (the record reads ``busy``)."""
+    with source_read(source_id, source_name, window) as record:
+        if sink is not None:
+            sink[str(source_id)] = record
+        async with read_scope(str(announce_id or source_id or ""), record=record, metered=metered):
+            yield record
 
 
 @contextlib.contextmanager
@@ -1297,6 +1388,8 @@ def source_read(source_id: Any, source_name: Any, window: Window | None) -> Iter
         journal.append(record)
     with watch_sent_query(record):
         yield record
+    if record.get("status") in REFUSED_READ_STATUSES:
+        return
     # The block ended without an error: the source answered (a read that raised, or that
     # the lookup's own time cancelled, stays ``sent``).
     record["status"] = "ok"
@@ -1513,23 +1606,29 @@ class SearchLogsTool(ChatTool):
         conn = plan.connector
         source_id = plan.source_id or getattr(conn, "connector_id", None)
         recount_note: str | None = None
-        with source_read(source_id, plan.name, window) as sent:
-            try:
-                searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
-                                              name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
-            except Exception as exc:  # noqa: BLE001 -- engine template only (§5.2)
-                logger.warning("search_logs failed on %s: %s", plan.name, exc)
-                failed = ToolOutcome.failure("The log source did not answer the search")
-                failed.reads = [read_record(source_id, plan.name, None, None, False, window=window,
-                                            status="error", sent=sent)]
-                return failed
-            total, total_exact = searched.total, searched.total_exact
-            if not total_exact and not args.ids and searched.recountable:
-                counted = await bounded_exact_total(ctx, conn, args, window, match)
-                if counted is not None:
-                    total, total_exact = counted, True
-                elif callable(getattr(conn, "aggregate", None)):
-                    recount_note = RECOUNT_UNFINISHED
+        try:
+            async with scoped_read(source_id, plan.name, window, metered=connector_metered(conn),
+                                   announce_id=getattr(conn, "connector_id", None) or source_id) as sent:
+                try:
+                    searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
+                                                  name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
+                except (SourceBusy, AuditWriteFailed):
+                    raise
+                except Exception as exc:  # noqa: BLE001 -- engine template only (§5.2)
+                    logger.warning("search_logs failed on %s: %s", plan.name, exc)
+                    failed = ToolOutcome.failure("The log source did not answer the search")
+                    failed.reads = [read_record(source_id, plan.name, None, None, False, window=window,
+                                                status="error", sent=sent)]
+                    return failed
+                total, total_exact = searched.total, searched.total_exact
+                if not total_exact and not args.ids and searched.recountable:
+                    counted = await bounded_exact_total(ctx, conn, args, window, match)
+                    if counted is not None:
+                        total, total_exact = counted, True
+                    elif callable(getattr(conn, "aggregate", None)):
+                        recount_note = RECOUNT_UNFINISHED
+        except (SourceBusy, AuditWriteFailed) as exc:
+            return refused_read_outcome(exc, source_id, plan.name, window)
         result = searched.result
         prefs = _effective(conn, ctx.prefs)
         fields = _entity_fields_of(conn, prefs, match) if match is not None else None
@@ -1583,10 +1682,9 @@ class SearchLogsTool(ChatTool):
 
         def wrap(target: BrowseTarget) -> BrowseTarget:
             async def read(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
-                # Begun before the send, so a source that never answers is audited too.
-                with source_read(target.source_id, target.source_name, window) as record:
-                    sent[str(target.source_id)] = record
-                    return await read_target(sq)
+                # Round 20: the read record and the permit are opened by ``scope`` (below),
+                # around this read's own timer.
+                return await read_target(sq)
 
             async def read_target(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
                 if args.ids:
@@ -1609,7 +1707,8 @@ class SearchLogsTool(ChatTool):
                     lower.add(target.source_id)
                 totals[target.source_id] = total
                 return rows, total
-            return BrowseTarget(target.source_id, target.source_name, target.mode, read)
+            return BrowseTarget(target.source_id, target.source_name, target.mode, read,
+                                announces=target.announces, simulated=target.simulated)
 
         sq = _structured_query(args, window, size=args.size, ids=args.ids, timeout_ms=timeout_ms)
         try:
@@ -1617,6 +1716,7 @@ class SearchLogsTool(ChatTool):
                 env = await fan_out(
                     [wrap(t) for t in plan.targets], sq,
                     per_source_timeout=_per_source_timeout(ctx), raw_errors=False,
+                    scope=target_scope(window, sent),
                 )
         except Exception as exc:  # noqa: BLE001
             logger.warning("search_logs fan-out failed: %s", exc)
@@ -1635,7 +1735,7 @@ class SearchLogsTool(ChatTool):
             if s.get("ok") and s.get("mode") == "search" and totals.get(s["source_id"]) == ES_TOTAL_CAP
         ]
         recounts = dict(zip(capped, await asyncio.gather(
-            *(_exact_source_total(ctx, sid, args, window, entity) for sid in capped)
+            *(_exact_source_total(ctx, sid, args, window, entity, record=sent.get(str(sid))) for sid in capped)
         ))) if capped else {}
         if ctx.source_resolver is not None and any(recounts.get(sid) is None for sid in capped):
             plan.notes.append(RECOUNT_UNFINISHED)
@@ -1673,7 +1773,7 @@ class SearchLogsTool(ChatTool):
             elif s.get("ok"):
                 state = "ok"
             else:
-                state = "timeout" if s.get("error") == "timeout" else "error"
+                state = read_error_state(s.get("error"))
             entry = {
                 "name": s.get("source_name"),
                 "status": state,
@@ -1685,6 +1785,8 @@ class SearchLogsTool(ChatTool):
             }
             if s.get("unsearchable"):
                 entry["reason"] = s["unsearchable"]
+            elif state in REFUSED_READ_STATUSES:
+                entry["reason"] = BUSY_SENTENCE if state == "busy" else AuditWriteFailed.sentence
             status.append(entry)
             # Every source the call sent a read to is audited, answered or not (#2).
             read = read_record(s.get("source_id"), s.get("source_name"), rendering,
@@ -2254,14 +2356,24 @@ class LogStatsTool(ChatTool):
         group_by: list[str], interval: str, *, severity: bool = False, match: EntityMatch | None = None,
     ) -> _SourceStats:
         source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-        with source_read(source_id, plan.name, window) as sent:
-            try:
-                stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by,
-                                                   interval, scale_max=source_scale_max(ctx.prefs, source_id),
-                                                   severity=severity, match=match)
-            except Exception as exc:  # noqa: BLE001 (stated as a failed source, and audited)
-                logger.warning("log_stats read failed on %s: %s", plan.name, exc)
-                stats = _SourceStats(name=plan.name, status="error")
+        sink: dict[str, dict[str, Any]] = {}
+        try:
+            async with scoped_read(source_id, plan.name, window, metered=connector_metered(plan.connector),
+                                   announce_id=getattr(plan.connector, "connector_id", None) or source_id,
+                                   sink=sink):
+                try:
+                    stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by,
+                                                       interval, scale_max=source_scale_max(ctx.prefs, source_id),
+                                                       severity=severity, match=match)
+                except (SourceBusy, AuditWriteFailed):
+                    raise
+                except Exception as exc:  # noqa: BLE001 (stated as a failed source, and audited)
+                    logger.warning("log_stats read failed on %s: %s", plan.name, exc)
+                    stats = _SourceStats(name=plan.name, status="error")
+        except (SourceBusy, AuditWriteFailed) as exc:
+            stats = _SourceStats(name=plan.name, status=refusal_status(exc) or "error")
+            stats.reason = BUSY_SENTENCE if stats.status == "busy" else AuditWriteFailed.sentence
+        sent = sink.get(str(source_id))
         stats.source_id = plan.source_id or (str(source_id) if source_id else None)
         stats.sent = sent
         _mark_unsearchable(stats, match)
@@ -2281,6 +2393,8 @@ class LogStatsTool(ChatTool):
                 agg, bucketed = await call_aggregate(
                     conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
                 )
+            except (SourceBusy, AuditWriteFailed):
+                raise
             except Exception as exc:  # noqa: BLE001 — degrade to the sample path
                 logger.info("aggregate on %s failed: %s", name, exc)
                 agg, bucketed = None, False
@@ -2298,6 +2412,8 @@ class LogStatsTool(ChatTool):
         try:
             searched = await _rule_search(ctx, conn, args, window, size=_STATS_SAMPLE, name=name, match=match,
                                           timeout_ms=search_timeout_ms(ctx))
+        except (SourceBusy, AuditWriteFailed):
+            raise
         except Exception as exc:  # noqa: BLE001 -- engine template only
             logger.warning("log_stats sample search failed on %s: %s", name, exc)
             return _SourceStats(name=name, status="error")
@@ -2361,6 +2477,8 @@ class LogStatsTool(ChatTool):
                                 if fold is None:
                                     fold = await self._sampled_fold(ctx, conn, target.source_name, args, window,
                                                                     scale, width, match=match)
+                    except (SourceBusy, AuditWriteFailed):
+                        raise
                     except Exception:  # noqa: BLE001 — degrade to the sample read
                         agg = None
                     finally:
@@ -2396,14 +2514,20 @@ class LogStatsTool(ChatTool):
         sent: dict[str, dict[str, Any]] = {}
 
         async def started(target: BrowseTarget) -> _SourceStats:
-            # Begun before the send, so a source that never answers is audited too.
-            with source_read(target.source_id, target.source_name, window) as record:
-                sent[str(target.source_id)] = record
-                return await one(target)
+            # Begun before the send, so a source that never answers is audited too; the read
+            # record and its permit (Round 20) are opened before the source's own timer.
+            async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
+                                   sink=sent):
+                return await asyncio.wait_for(one(target), timeout=timeout)
 
         async def guarded(target: BrowseTarget) -> _SourceStats:
             try:
-                return await asyncio.wait_for(started(target), timeout=timeout)
+                return await started(target)
+            except (SourceBusy, AuditWriteFailed) as exc:
+                refused = _SourceStats(name=target.source_name, status=refusal_status(exc) or "error",
+                                       mode=target.mode, source_id=target.source_id)
+                refused.reason = BUSY_SENTENCE if refused.status == "busy" else AuditWriteFailed.sentence
+                return refused
             except asyncio.TimeoutError:
                 return _SourceStats(name=target.source_name, status="timeout", mode=target.mode,
                                     source_id=target.source_id)

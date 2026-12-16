@@ -200,6 +200,117 @@ def note_sent_query(query: Any, language: str = "kuery") -> None:
         return
 
 
+def watched_read_record() -> dict[str, Any] | None:
+    """The read record the current task watches (:func:`watch_sent_query`), if any."""
+    return _SENT_QUERY.get()
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS SPEC 4.5, LOGS-D5): the send seam. Every log read an agent can make
+# announces itself here before the request leaves (``announce_send``): the query is noted
+# (as above), a metered send under a read class outside ``read_scope`` is refused
+# (``ReadNotScoped``, fail closed), and the caller's ``before_send`` callback (the audit row
+# written BEFORE the send, R20-D5) runs once per read record. People's own reads and the
+# poller set no read class and no callback, so for them this is ``note_sent_query``.
+# --------------------------------------------------------------------------- #
+#: ``(source_id, read record, query, language)``: awaited before the first request of a read.
+BeforeSend = Callable[[str | None, dict[str, Any], str | None, str], Awaitable[None]]
+
+
+class ReadNotScoped(Exception):
+    """A metered send under a read class whose source holds no permit (a programming error:
+    every agent read enters ``engine.source_read_limiter.read_scope`` first). Nothing is sent."""
+
+
+class AuditWriteFailed(Exception):
+    """The audit row a read writes before its send could not be written: the read is not sent."""
+
+    sentence = "Not read: the audit log could not be written."
+
+
+_BEFORE_SEND: ContextVar[BeforeSend | None] = ContextVar("connector_before_send", default=None)
+#: The read class of the running task (``chat``, ``investigation``, ``review``) and its optional
+#: monotonic deadline; ``None`` for an unclassed read (people's reads, the poller).
+_READ_CLASS: ContextVar[tuple[str, float | None] | None] = ContextVar("connector_read_class", default=None)
+#: The source ids the running task holds a read permit for (``read_scope``).
+_PERMITTED: ContextVar[frozenset[str] | None] = ContextVar("connector_read_permitted", default=None)
+
+
+@contextmanager
+def before_send_scope(callback: BeforeSend) -> Iterator[None]:
+    """Run ``callback`` before the first request of every read inside the block."""
+    token = _BEFORE_SEND.set(callback)
+    try:
+        yield
+    finally:
+        _BEFORE_SEND.reset(token)
+
+
+def current_before_send() -> BeforeSend | None:
+    return _BEFORE_SEND.get()
+
+
+@contextmanager
+def read_class_context(cls: str, deadline: float | None = None) -> Iterator[None]:
+    """Set the task's read class (the limiter's ``read_class_scope`` is the public name)."""
+    token = _READ_CLASS.set((str(cls), deadline))
+    try:
+        yield
+    finally:
+        _READ_CLASS.reset(token)
+
+
+def current_read_class_info() -> tuple[str, float | None] | None:
+    return _READ_CLASS.get()
+
+
+@contextmanager
+def permitted_source(source_id: str | None) -> Iterator[None]:
+    """Mark ``source_id`` as holding a read permit for the code inside the block."""
+    held = _PERMITTED.get() or frozenset()
+    token = _PERMITTED.set(held | {str(source_id or "")})
+    try:
+        yield
+    finally:
+        _PERMITTED.reset(token)
+
+
+def source_permitted(source_id: str | None) -> bool:
+    return str(source_id or "") in (_PERMITTED.get() or frozenset())
+
+
+async def announce_send(query: Any, language: str = "kuery", *, source_id: str | None,
+                        metered: bool = True) -> None:
+    """Announce one request a connector is about to send (Round 20, LOGS-D5).
+
+    1. note the query in the watched read record (:func:`note_sent_query`, as before);
+    2. a ``metered`` send while a read class is set, for a source that holds no permit from
+       ``read_scope``, raises :class:`ReadNotScoped` (nothing is sent);
+    3. when a ``before_send`` callback is set, await it once per watched read record (the
+       record's ``_announced`` key marks it), so paging, the aggregate retry, composite pages
+       and an exact recount ride on the read's one row; without a watched record it runs for
+       this send alone.
+
+    :class:`AuditWriteFailed` (and anything else the callback raises) propagates: the
+    request is not sent."""
+    note_sent_query(query, language)
+    if metered and _READ_CLASS.get() is not None and not source_permitted(source_id):
+        raise ReadNotScoped(f"a metered read of {source_id!r} was sent outside read_scope")
+    callback = _BEFORE_SEND.get()
+    if callback is None:
+        return
+    record = _SENT_QUERY.get()
+    text = str(query)[:_SENT_QUERY_CHARS] if query else None
+    lang = "kql" if str(language).lower() in ("kuery", "kql") else str(language)[:16]
+    if record is None:
+        await callback(source_id, {}, text, lang)
+        return
+    if record.get("_announced"):
+        return
+    await callback(source_id, record, text, lang)
+    record["_announced"] = True
+
+
 # --------------------------------------------------------------------------- #
 # Optional EXACT aggregation (chat revamp SPEC §5.3, the ``log_stats`` tool).
 #
@@ -254,8 +365,13 @@ MATCHED_AS_FIELD = "matched_as"
 AGGREGATE_INTERVALS: tuple[str, ...] = ("1m", "5m", "15m", "1h", "6h", "1d", "1w")
 
 
+#: Round 20 (LOGS SPEC 4.8): the record kind split (a ``filters`` aggregation over each kind's
+#: concrete indices, ``engine.record_kind.KindIndices``); its buckets do not overlap.
+RECORD_KIND_FIELD = "record_kind"
+
+
 def is_extended_group_field(logical: str) -> bool:
-    return logical in EXTENDED_GROUP_FIELDS or logical == MATCHED_AS_FIELD
+    return logical in EXTENDED_GROUP_FIELDS or logical in (MATCHED_AS_FIELD, RECORD_KIND_FIELD)
 
 
 def aggregate_field(prefs: Preferences, logical: str, overlay: Any = None) -> str | None:

@@ -28,8 +28,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from ..connectors.base import StructuredQuery
-from ..constants import DEFAULT_SEVERITY_SCALE_MAX, SourceType
+from ..connectors.base import AuditWriteFailed, StructuredQuery, announce_send
+from ..constants import DEFAULT_SEVERITY_SCALE_MAX, RECORD_KINDS, SourceType
 from ..ocsf.model import resolve_severity_scale_max
 from .severity_levels import (
     LEVELS_ASCENDING,
@@ -96,13 +96,19 @@ def log_message(src: dict[str, Any]) -> str:
     return ""
 
 
-def log_row(ev, scale_max: Any = None) -> dict[str, Any]:
+def log_row(ev, scale_max: Any = None, *, simulated: bool = False) -> dict[str, Any]:
     """Project a RawEvent → the browse-logs row contract. _raw is the full log
     document (log data, never secrets). Round 19 adds ``role`` and ``feed_id`` and,
     when the caller knows the source's severity ceiling (``scale_max``), the named
     ``level`` on that ceiling and the ceiling itself, so a pull source's native value
-    (a Wazuh ``rule.level`` 12 of 15) reads Critical, never Low on the 0 to 100 ladder."""
+    (a Wazuh ``rule.level`` 12 of 15) reads Critical, never Low on the 0 to 100 ladder.
+
+    Round 20 (LOGS SPEC 4.8): ``record_kind`` (``alert``, ``event`` or ``undeclared``, from the
+    feed's declared role; ``simulated`` for a Demo simulator's record). ``role`` stays as it was
+    for compatibility (an undeclared record reads ``events`` there, never here)."""
     import datetime as _dt
+
+    from .record_kind import record_kind_of
     ts_iso = ""
     if getattr(ev, "timestamp_millis", 0):
         ts_iso = _dt.datetime.fromtimestamp(ev.timestamp_millis / 1000, tz=_dt.timezone.utc).isoformat()
@@ -118,6 +124,7 @@ def log_row(ev, scale_max: Any = None) -> dict[str, Any]:
         # Round 19 (EVT SPEC 4.3, additive): the role of the feed the event came from
         # (``events`` or ``alerts``) and the feed's id (``""`` for a source without feeds).
         "role": getattr(ev, "index_role", None) or "events",
+        "record_kind": record_kind_of(ev, simulated=simulated),
         "feed_id": getattr(ev, "feed_id", None) or "",
         "_raw": ev.source or {},
     }
@@ -220,20 +227,33 @@ class LogFilter:
     # (``connectors.entity_fields``): natively by the Elastic family, in Python by every
     # other source. A validated ``EntityMatch``, never query text.
     entity: Any = None
+    # Round 20 (LOGS SPEC 4.8): one record kind (``alert``, ``event`` or ``undeclared``): a pull
+    # source reads only that kind's concrete indices (``LogFilterQuery.index_any``), a ring and
+    # a Demo simulator filter rows with ``engine.record_kind.record_kind_of``.
+    record_kind: str | None = None
 
     @property
     def active(self) -> bool:
         return (self.rule is not None or self.severity is not None or self.severity_gte is not None
-                or self.entity is not None)
+                or self.entity is not None or self.record_kind is not None)
 
     def echo(self) -> dict[str, Any]:
         """The ``filters`` object of the response: what the server applied. The entity
         keys appear only when an entity was applied (a request without one is echoed
-        key for key as before)."""
+        key for key as before); ``record_kind`` only when set (Round 20)."""
         out: dict[str, Any] = {"rule": self.rule, "severity": self.severity, "severity_gte": self.severity_gte}
         if self.entity is not None:
             out.update(entity=self.entity.value, entity_kind=self.entity.kind, entity_role=self.entity.role)
+        if self.record_kind is not None:
+            out["record_kind"] = self.record_kind
         return out
+
+    def kind_ok_event(self, ev: Any, *, simulated: bool = False) -> bool:
+        if self.record_kind is None:
+            return True
+        from .record_kind import record_kind_of
+
+        return record_kind_of(ev, simulated=simulated) == self.record_kind
 
     def entity_roles(self, doc: Any, identity: Any = None, fields: Any = None, prefs: Any = None) -> list[str]:
         """The "matched as" labels of one event document for this filter's entity
@@ -279,9 +299,13 @@ class LogFilter:
             return False
         return True
 
-    def matches_event(self, ev: Any, *, scale_max: Any, prefs: Any = None, entity_fields: Any = None) -> bool:
+    def matches_event(self, ev: Any, *, scale_max: Any, prefs: Any = None, entity_fields: Any = None,
+                      simulated: bool = False) -> bool:
         """Does one ``RawEvent`` pass every filter (the Python form of the native one)?
-        ``entity_fields`` are the source's own entity fields when the caller has them."""
+        ``entity_fields`` are the source's own entity fields when the caller has them;
+        ``simulated`` marks a Demo simulator's record (Round 20, the record kind)."""
+        if not self.kind_ok_event(ev, simulated=simulated):
+            return False
         if self.rule is not None and self.rule not in event_rule_identities(ev, prefs):
             return False
         if not self.entity_ok_event(ev, prefs=prefs, fields=entity_fields):
@@ -290,6 +314,8 @@ class LogFilter:
 
     def matches_row(self, row: dict[str, Any], *, scale_max: Any) -> bool:
         """The same test over a projected browse row (its shown rule and severity)."""
+        if self.record_kind is not None and row.get("record_kind") != self.record_kind:
+            return False
         if self.rule is not None and str(row.get("rule")) != self.rule:
             return False
         if not self.entity_ok_row(row):
@@ -299,7 +325,7 @@ class LogFilter:
     @classmethod
     def parse(
         cls, *, rule: Any = None, severity: Any = None, severity_gte: Any = None,
-        entity: Any = None, entity_kind: Any = None, entity_role: Any = None,
+        entity: Any = None, entity_kind: Any = None, entity_role: Any = None, record_kind: Any = None,
     ) -> "LogFilter":
         """Validate request parameters; raises ``ValueError`` naming the bad one. An
         empty parameter means "not filtered" (``?rule=`` is no filter), the way the
@@ -320,7 +346,15 @@ class LogFilter:
         elif any(isinstance(v, str) and v.strip() for v in (entity_kind, entity_role)):
             raise ValueError("entity_kind and entity_role need an entity")
         parsed = cls._parse_rule_levels(rule=rule, severity=severity, severity_gte=severity_gte)
-        return cls(rule=parsed.rule, severity=parsed.severity, severity_gte=parsed.severity_gte, entity=match)
+        kind = None
+        if not (record_kind is None or (isinstance(record_kind, str) and record_kind.strip() == "")):
+            from .record_kind import normalise_kind_filter
+
+            kind = normalise_kind_filter(record_kind)
+            if kind is not None and kind not in RECORD_KINDS:
+                raise ValueError("record_kind must be one of alert, event, undeclared")
+        return cls(rule=parsed.rule, severity=parsed.severity, severity_gte=parsed.severity_gte, entity=match,
+                   record_kind=kind)
 
     @classmethod
     def _parse_rule_levels(
@@ -358,6 +392,11 @@ class FilteredRead:
     total: int | None
     exact: bool
     relation: Literal["eq", "gte"] = "eq"
+    # Round 20 (LOGS SPEC 4.8): a record kind filter answered without a read. ``reason`` says
+    # why (a declared source without that kind: an exact zero; ``not_searchable``: its feeds
+    # declare no role, or its indices could not be listed, so there is no count at all).
+    reason: str | None = None
+    not_searchable: bool = False
 
 
 def search_total_relation(result: Any) -> Literal["eq", "gte"]:
@@ -493,6 +532,17 @@ class BrowseTarget:
     read: BrowseReader
     scale_max: float = DEFAULT_SEVERITY_SCALE_MAX
     filtered: FilteredReader | None = None
+    # Round 20 (LOGS SPEC 4.5): the reader announces each send (``connectors.base.announce_send``),
+    # so an agent's read of it can be audited before the send; and a Demo simulator, whose
+    # records are declared by construction (LOGS-D20).
+    announces: bool = False
+    simulated: bool = False
+
+    @property
+    def metered(self) -> bool:
+        """Whether an agent's read of this target takes a read limiter permit: a push ring and a
+        Demo simulator are memory reads and are never metered (LOGS-D6)."""
+        return self.mode == "search" and not self.simulated
 
 
 def clamp_browse_limit(limit: Any) -> int:
@@ -552,8 +602,10 @@ async def open_pull_connector(
                 pass
 
 
-def _log_filter_query(sq: StructuredQuery, log_filter: LogFilter, scale_max: float):
-    """``sq`` plus ``log_filter`` as the Elastic-family connectors compile it."""
+def _log_filter_query(sq: StructuredQuery, log_filter: LogFilter, scale_max: float, *,
+                      index_any: list[str] | None = None):
+    """``sq`` plus ``log_filter`` as the Elastic-family connectors compile it. Round 20:
+    ``index_any`` is the record kind filter's concrete indices (:func:`kind_indices_for`)."""
     from ..connectors.elastic import LogFilterQuery
 
     bounds = log_filter.severity_range(scale_max)
@@ -566,7 +618,53 @@ def _log_filter_query(sq: StructuredQuery, log_filter: LogFilter, scale_max: flo
     )
     if log_filter.entity is not None:
         data["entity_any"] = log_filter.entity
+    if index_any is not None:
+        data["index_any"] = list(index_any)
     return LogFilterQuery.model_validate(data)
+
+
+#: Round 20 (LOGS SPEC 4.8): the reasons a record kind filter reads no rows from a source.
+KIND_FEEDS_UNDECLARED = ("this source's feeds declare no role, so its alerts and events cannot be "
+                         "told apart")
+KIND_INDICES_UNLISTED = "its indices could not be listed"
+
+
+def kind_absent_reason(kind: str) -> str:
+    return {"alert": "this source has no alert feed", "event": "this source has no event feed",
+            "undeclared": "every feed of this source declares its role"}.get(kind, "")
+
+
+def window_end_ms(sq: StructuredQuery) -> int:
+    """The read window's end (epoch ms), capped at now: the index list freshness bound."""
+    from ..utils import now_utc
+
+    now_ms = int(now_utc().timestamp() * 1000)
+    _start, end = ring_window_millis(sq)
+    return min(now_ms, end) if end is not None else now_ms
+
+
+async def kind_indices_for(conn: Any, prefs: Any, source_id: str, record_kind: str | None,
+                           sq: StructuredQuery) -> tuple[list[str] | None, FilteredRead | None]:
+    """Round 20 (LOGS SPEC 4.8): a pull source's answer to a record kind filter, before any read.
+
+    ``(None, None)``: no kind filter. ``(indices, None)``: read those indices (``index_any``).
+    ``(None, read)``: answer without a read: an exact zero when the source's feeds declare
+    roles and none of that kind, ``not_searchable`` when its indices are all undeclared (and an
+    ``alert`` or ``event`` was asked) or cannot be listed. The list is read again first when it
+    may miss the window's newest index (LOGS-D27)."""
+    if record_kind is None:
+        return None, None
+    from .record_kind import source_kind_indices
+
+    held = await source_kind_indices(conn, prefs, source_id, fresh_after_ms=window_end_ms(sq))
+    if held is None:
+        return None, FilteredRead([], None, False, "gte", reason=KIND_INDICES_UNLISTED, not_searchable=True)
+    wanted = list(held.indices(record_kind))
+    if wanted:
+        return wanted, None
+    if record_kind in ("alert", "event") and held.kinds() == ("undeclared",):
+        return None, FilteredRead([], None, False, "gte", reason=KIND_FEEDS_UNDECLARED, not_searchable=True)
+    return None, FilteredRead([], 0, True, "eq", reason=kind_absent_reason(record_kind))
 
 
 def _source_entity_fields(conn: Any, prefs: Any, log_filter: LogFilter) -> Any:
@@ -616,8 +714,11 @@ def pull_filtered_reader(
             effective = conn._effective_prefs(prefs)
             native = source_counts_natively(conn)
             entity_fields = _source_entity_fields(conn, effective, log_filter)
+            index_any, answered = await kind_indices_for(conn, prefs, src.id, log_filter.record_kind, sq)
+            if answered is not None:
+                return answered
             try:
-                result = await conn.search(prefs, _log_filter_query(sq, log_filter, scale_max))
+                result = await conn.search(prefs, _log_filter_query(sq, log_filter, scale_max, index_any=index_any))
                 note_rendering(src.id, getattr(src, "display_name", None) or src.id, result)
             except Exception as exc:  # noqa: BLE001 (classified below)
                 if log_filter.rule is None or _http_status(exc) != 400:
@@ -625,8 +726,8 @@ def pull_filtered_reader(
                 logger.warning("filtered browse on %s: the rule clause was refused (%s); "
                                "filtering the newest events instead", src.id, exc)
                 unruled = LogFilter(severity=log_filter.severity, severity_gte=log_filter.severity_gte,
-                                    entity=log_filter.entity)
-                result = await conn.search(prefs, _log_filter_query(sq, unruled, scale_max))
+                                    entity=log_filter.entity, record_kind=log_filter.record_kind)
+                result = await conn.search(prefs, _log_filter_query(sq, unruled, scale_max, index_any=index_any))
                 note_rendering(src.id, getattr(src, "display_name", None) or src.id, result)
                 kept = [ev for ev in result.events
                         if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective,
@@ -728,6 +829,8 @@ def push_filtered_reader(
 
     async def _read(sq: StructuredQuery, log_filter: LogFilter) -> FilteredRead:
         start_ms, end_ms = ring_window_millis(sq)
+        # Round 20 (LOGS SPEC 4.5): a memory read, announced (audited before) but never metered.
+        await announce_send(None, "ring", source_id=src.id, metered=False)
         events = ingest_service.recent_events_for_source(src.id, BUFFER_FILTER_SCAN)
         kept = [
             ev for ev in events
@@ -747,11 +850,22 @@ def push_reader(src, *, ingest_service: Any) -> BrowseReader:
     async def _read(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
         # A live-tail ring has no match total to report — None keeps the saturated-page
         # heuristic in `browse_truncated`.
+        await announce_send(None, "ring", source_id=src.id, metered=False)
         rows = [log_row(ev)
                 for ev in ingest_service.recent_events_for_source(src.id, sq.size)]
         return rows, None
 
     return _read
+
+
+def is_simulator(conn: Any) -> bool:
+    """Round 20 (LOGS-D20): a Demo simulator (``NativeDemoSource``), whose records are declared
+    by construction; the Demo Elasticsearch source is not one (it reads its declared feeds)."""
+    try:
+        from .demo_sources import NativeDemoSource
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(conn, NativeDemoSource)
 
 
 def demo_reader(
@@ -769,7 +883,8 @@ def demo_reader(
             return [], None
         result = await conn.search(prefs, sq)
         note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id, result)
-        return [log_row(ev) for ev in result.events], result.total
+        simulated = is_simulator(conn)
+        return [log_row(ev, simulated=simulated) for ev in result.events], result.total
 
     return _read
 
@@ -791,10 +906,16 @@ def demo_filtered_reader(
         if conn is None:
             return FilteredRead([], None, True)
         bounds = log_filter.severity_range(scale_max)
-        if log_filter.entity is not None and callable(getattr(conn, "carve_outs_native", None)):
+        simulated = is_simulator(conn)
+        native_conn = callable(getattr(conn, "carve_outs_native", None))
+        if native_conn and (log_filter.entity is not None or log_filter.record_kind is not None):
             # Round 18: a Demo source built on the real Elasticsearch connector compiles
             # the entity (and the rule) natively, exactly as a tenant pull source does.
-            result = await conn.search(prefs, _log_filter_query(sq, log_filter, scale_max))
+            # Round 20: and a record kind as its concrete indices.
+            index_any, answered = await kind_indices_for(conn, prefs, source_id, log_filter.record_kind, sq)
+            if answered is not None:
+                return answered
+            result = await conn.search(prefs, _log_filter_query(sq, log_filter, scale_max, index_any=index_any))
             note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id,
                            result)
             effective = conn._effective_prefs(prefs)
@@ -810,18 +931,21 @@ def demo_filtered_reader(
             "severity_gte": _combined_floor(sq.severity_gte, bounds.gte),
         })
         matching = getattr(conn, "search_matching", None)
-        if log_filter.entity is not None and callable(matching):
+        if (log_filter.entity is not None or log_filter.record_kind is not None) and callable(matching):
             # Round 18: an adapter that holds its events in memory matches the entity
-            # over the whole window before its row cap, so the count is exact.
-            result = await matching(prefs, native, lambda ev: log_filter.matches_event(ev, scale_max=scale_max))
+            # over the whole window before its row cap, so the count is exact. Round 20: the
+            # record kind too (a simulator's records are declared by construction).
+            result = await matching(prefs, native, lambda ev: log_filter.matches_event(
+                ev, scale_max=scale_max, simulated=simulated))
             note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id,
                            result)
-            rows = [log_row(ev) for ev in result.events]
+            rows = [log_row(ev, simulated=simulated) for ev in result.events]
             return FilteredRead(rows, result.total, True)
         result = await conn.search(prefs, native)
         note_rendering(source_id, (getattr(conn, "config", None) or {}).get("display_name") or source_id, result)
-        kept = [ev for ev in result.events if log_filter.matches_event(ev, scale_max=scale_max)]
-        rows = [log_row(ev) for ev in kept]
+        kept = [ev for ev in result.events
+                if log_filter.matches_event(ev, scale_max=scale_max, simulated=simulated)]
+        rows = [log_row(ev, simulated=simulated) for ev in kept]
         if len(kept) == len(result.events) and bounds.lt is None and log_filter.entity is None:
             return FilteredRead(rows, result.total, True)
         complete = result.total is not None and int(result.total) <= len(result.events)
@@ -865,6 +989,7 @@ def tenant_browse_targets(
                 filtered=push_filtered_reader(
                     src, ingest_service=ingest_service, scale_max=DEFAULT_SEVERITY_SCALE_MAX,
                 ),
+                announces=True,
             ))
         elif registry.is_pull(src.source_type):
             # A pull event carries the source's NATIVE severity value: its own ceiling.
@@ -876,6 +1001,7 @@ def tenant_browse_targets(
                 filtered=pull_filtered_reader(
                     src, prefs=prefs, es_client_for_source=es_client_for_source, scale_max=scale,
                 ),
+                announces=bool(getattr(cls, "announces_sends", False)),
             ))
     return targets
 
@@ -899,12 +1025,17 @@ def demo_browse_targets(
         # over its ring (from/to/query all apply, and it reports a match total).
         # A Demo source never enters ``Preferences.sources``: its events are already on
         # the canonical 0 to 100 score, the default ceiling.
+        try:
+            simulated = is_simulator(demo_source_connector(sid))
+        except Exception:  # noqa: BLE001 - an unbuildable Demo source is read as not simulated
+            simulated = False
         targets.append(BrowseTarget(
             sid, row.get("display_name") or sid, "search",
             demo_reader(sid, prefs=prefs, demo_source_connector=demo_source_connector),
             filtered=demo_filtered_reader(
                 sid, prefs=prefs, demo_source_connector=demo_source_connector,
             ),
+            announces=True, simulated=simulated,
         ))
     return targets
 
@@ -919,6 +1050,14 @@ def _source_error(target: BrowseTarget, exc: BaseException, *, raw_errors: bool)
     the detail is logged server-side instead so it is not lost."""
     if isinstance(exc, asyncio.TimeoutError):
         return "timeout"
+    # Round 20 (LOGS SPEC 4.4, 4.5): a read the limiter refused or whose audit row could not be
+    # written was never sent; both are named, whatever the caller asked for.
+    from .source_read_limiter import SourceBusy
+
+    if isinstance(exc, SourceBusy):
+        return "busy"
+    if isinstance(exc, AuditWriteFailed):
+        return "audit_failed"
     if raw_errors:
         return str(exc)
     import logging
@@ -936,9 +1075,14 @@ async def fan_out(
     per_source_timeout: float,
     raw_errors: bool = True,
     log_filter: LogFilter | None = None,
+    scope: Callable[[BrowseTarget], Any] | None = None,
 ) -> dict[str, Any]:
     """Read every target concurrently and merge newest-first: the ``GET /api/logs``
     envelope, byte-for-byte.
+
+    Round 20 (LOGS SPEC 4.4, LOGS-D31): ``scope(target)`` (an async context manager, the chat
+    tools' read scope) is entered around each target's timed read, BEFORE its per-source timer
+    starts, so a limiter wait never eats the read's own time; ``GET /api/logs`` passes none.
 
     Resilient by design: each source runs under ``asyncio.wait_for`` and the whole set
     under ``gather(return_exceptions=True)``, so one slow or failing source degrades to
@@ -988,11 +1132,17 @@ async def fan_out(
         complete = target.mode == "search" and total is not None and int(total) <= len(rows)
         return FilteredRead(kept, len(kept) if complete else None, complete, "eq" if complete else "gte")
 
-    async def _guarded(target: BrowseTarget):
+    async def _timed(target: BrowseTarget):
         query = sq.model_copy(deep=True)
         if active is not None:
             return await asyncio.wait_for(_filtered(target, query, active), timeout=per_source_timeout)
         return await asyncio.wait_for(target.read(query), timeout=per_source_timeout)
+
+    async def _guarded(target: BrowseTarget):
+        if scope is None:
+            return await _timed(target)
+        async with scope(target):
+            return await _timed(target)
 
     results = await asyncio.gather(
         *[_guarded(target) for target in targets], return_exceptions=True
@@ -1043,6 +1193,11 @@ async def fan_out(
             # connector reported more matches than it returned).
             "truncated": src_truncated,
         }
+        if read is not None and read.reason:
+            # Round 20 (LOGS SPEC 4.8): a record kind filter answered without a read.
+            status["kind_reason"] = read.reason
+            if read.not_searchable:
+                status["not_searchable"] = True
         if filtering:
             # Round 14: was the rule/severity filter applied to the source's whole
             # population (True) or only after a bounded read (False, "at least")? And

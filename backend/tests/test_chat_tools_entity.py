@@ -360,7 +360,8 @@ async def test_a_fan_out_emits_one_query_artifact_and_audit_row_per_source() -> 
         assert opts["sourceId"] == q.data["source_id"] and opts["logEntity"] == IP and opts["logEntityKind"] == "ip"
     table = out.artifacts[0]
     assert table.data["open_in"]["opts"]["logEntity"] == IP and "sourceId" not in table.data["open_in"]["opts"]
-    rows = [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY]
+    rows = [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY
+            and (c.get("tool_input") or {}).get("status") != "sent"]
     assert sorted(r["source_id"] for r in rows) == ["alpha", "beta"]
     assert all(r["query_text"] and "related.ip" in r["query_text"] for r in rows)
     beta = next(r for r in rows if r["source_id"] == "beta")
@@ -394,7 +395,8 @@ async def test_a_single_source_call_audits_its_source_and_query() -> None:
     out = await build_toolbox(ctx).execute("log_stats", {"entity": IP, "group_by": ["dest_ip"]},
                                            turn_id="t", step=2, ordinal=1, taint=_ledger())
     assert out.ok
-    rows = [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY]
+    rows = [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY
+            and (c.get("tool_input") or {}).get("status") != "sent"]
     assert len(rows) == 1 and rows[0]["source_id"] == "es-main" and "related.ip" in rows[0]["query_text"]
 
 
@@ -402,7 +404,8 @@ async def test_a_refused_call_still_writes_one_row() -> None:
     audit = RecordingAudit()
     out = await build_toolbox(_ctx(audit=audit)).execute("search_logs", {"entity": "alice"}, turn_id="t", step=1)
     assert not out.ok
-    rows = [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY]
+    rows = [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY
+            and (c.get("tool_input") or {}).get("status") != "sent"]
     assert len(rows) == 1 and rows[0]["query_text"] is None
 
 

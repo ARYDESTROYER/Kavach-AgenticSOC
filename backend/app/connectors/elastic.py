@@ -29,7 +29,9 @@ from typing import Any
 from pydantic import Field
 
 from ..config import IndexPattern, Preferences
-from ..constants import DEFAULT_SEVERITY_SCALE_MAX, IndexRole, IngestMode, SourceType
+from ..constants import (
+    DATA_STREAM_BACKING_INDEX_PATTERN, DEFAULT_SEVERITY_SCALE_MAX, IndexRole, IngestMode, SourceType,
+)
 from ..es.base import BaseESClient
 from ..es.querybuilder import ids_query, late_arrival_query, poll_query
 from ..models import Cursor, RawEvent, make_cursor_event_key, split_cursor_event_key
@@ -47,9 +49,12 @@ from .base import (
     QueryRendering,
     SearchResult,
     StructuredQuery,
+    RECORD_KIND_FIELD,
+    AuditWriteFailed,
+    ReadNotScoped,
     aggregate_field,
+    announce_send,
     is_extended_group_field,
-    note_sent_query,
 )
 from .entity_fields import (
     KEYWORD_SUBFIELD,
@@ -117,6 +122,8 @@ def _http_status(exc: Exception) -> int | None:
 
 
 _BRACKETED_RE = re.compile(r"\[([^\[\]\s]{1,256})\]")
+# Round 20 (LOGS-D26): a data stream's backing index names its stream.
+_DATA_STREAM_BACKING_RE = re.compile(DATA_STREAM_BACKING_INDEX_PATTERN)
 # Round 12 (SPEC P0-5): calendar bucket widths the chat ``log_stats`` tool may ask for,
 # mapped to the ``calendar_interval`` unit (Elasticsearch and OpenSearch spell them the
 # same way). Everything in ``AGGREGATE_INTERVALS`` except ``1w`` stays a fixed width.
@@ -219,6 +226,9 @@ class LogFilterQuery(StructuredQuery):
     # search tracks hits to 10,000 and takes its exact total from an aggregate, so a
     # busy address never has to be counted inside the browse timeout.
     track_total_hits: bool | int | None = None
+    # Round 20 (LOGS SPEC 4.8): the concrete indices a record kind filter reads (from
+    # ``engine.record_kind.source_kind_indices``). ``None``: no clause; ``[]``: matches nothing.
+    index_any: list[str] | None = None
 
 
 def _num(value: float) -> str:
@@ -253,6 +263,14 @@ def _entity_rendering(body: dict[str, Any] | None, entity: EntityClause | None) 
         out["entity_fields"] = list(entity.fields_searched)
         out["entity_skipped"] = [{"field": path, "reason": reason} for path, reason in entity.skipped]
     return out
+
+
+def index_terms_kql(names: list[str]) -> str:
+    """Round 20: the KQL rendering of an ``_index`` terms clause (``_index : ("a" or "b")``);
+    an empty list matches nothing and reads ``not _index : *``."""
+    if not names:
+        return "not _index : *"
+    return "_index : (" + " or ".join(f'"{_kql_text(name)}"' for name in names) + ")"
 
 
 def _kql_text(value: Any) -> str:
@@ -387,6 +405,12 @@ def _log_filter_clauses(
         clause, text = rule_identity_clause(prefs, rule_any)
         clauses.append(clause)
         kql.append(text)
+    index_any = getattr(query, "index_any", None)
+    if isinstance(index_any, (list, tuple)):
+        # Round 20 (LOGS SPEC 4.8): a record kind filter, as the concrete indices of that kind.
+        names = [str(name) for name in index_any if isinstance(name, str) and name]
+        clauses.append({"terms": {"_index": names}})
+        kql.append(index_terms_kql(names))
     lt = getattr(query, "severity_lt", None)
     if lt is not None:
         clause, text = severity_upper_clause(
@@ -427,6 +451,8 @@ def _caps_store(key: tuple[Any, ...], caps: dict[str, FieldCap]) -> None:
 #: Why a Round 18 group field has no buckets (``AggregateResult.unavailable``).
 _NOT_IN_SOURCE = "not in this source"
 _NO_VALUE = "no value in the matching events"
+#: Round 20 (LOGS SPEC 4.8): a record kind split without the source's indices by kind.
+_KINDS_NOT_KNOWN = "record kinds not known for this source"
 
 
 def clear_field_caps_cache() -> None:
@@ -505,6 +531,9 @@ class ElasticConnector(PullConnector):
     """
 
     source_type = SourceType.ELASTICSEARCH
+    #: Round 20 (LOGS-D5): every agent-reachable read announces itself before the send
+    #: (inherited by OpenSearch and Wazuh). A connector without it is not read by v2.
+    announces_sends = True
 
     def __init__(
         self,
@@ -678,6 +707,32 @@ class ElasticConnector(PullConnector):
                 best, best_len = f, len(f.pattern)
         return best
 
+    async def _send_logs(self, pattern: str, body: dict[str, Any], kql: str | None) -> dict[str, Any]:
+        """Round 20 (LOGS SPEC 4.5): every log read a chat tool, the investigator or the daily
+        review can reach sends through here: :func:`announce_send` first (the query noted, a
+        metered read outside ``read_scope`` refused, the caller's audit row written BEFORE the
+        send, R20-D5), then the search on the read-only log client (#1). The poll paths and
+        ``test_connection`` keep calling the client directly."""
+        await announce_send(kql, source_id=self.connector_id)
+        return await self._es.search_logs(pattern, body)
+
+    def _feed_for_read_index(self, index: str) -> IndexPattern | None:
+        """Round 20 (LOGS-D26): :meth:`_feed_for_index`, else, when ``index`` is a data stream's
+        backing index (``.ds-<stream>-<yyyy.mm.dd>-<nnnnnn>``), the feed its stream name matches.
+
+        Used on READ paths only (search, the id reads, the Logs explorer's role filing and
+        ``engine.record_kind.source_kind_indices``), so a record a feed pattern such as
+        ``logs-*`` names by its stream carries that feed's role and kind. The poll paths keep
+        :meth:`_feed_for_index`, so ingestion, its per-feed partitions and events routing are
+        unchanged (#4)."""
+        feed = self._feed_for_index(index)
+        if feed is not None:
+            return feed
+        match = _DATA_STREAM_BACKING_RE.match(index or "")
+        if match is None:
+            return None
+        return self._feed_for_index(match.group("stream"))
+
     def _severity_scale_max(self, prefs: Preferences | None) -> float:
         """This source's DECLARED severity-ladder ceiling, for the floor comparison.
 
@@ -704,6 +759,8 @@ class ElasticConnector(PullConnector):
         events: list[RawEvent],
         feed: IndexPattern | None = None,
         prefs: Preferences | None = None,
+        *,
+        read_path: bool = False,
     ) -> list[RawEvent]:
         """Stamp source/feed provenance + per-feed role + severity_floor onto events.
 
@@ -720,14 +777,19 @@ class ElasticConnector(PullConnector):
 
         ``prefs`` is OPTIONAL (default ``None``) and is used only to resolve this
         source's DECLARED severity ceiling for that floor comparison — see
-        :meth:`_severity_scale_max`."""
+        :meth:`_severity_scale_max`.
+
+        ``read_path`` (Round 20, LOGS-D26): a read (search, the id reads) resolves the feed with
+        :meth:`_feed_for_read_index`, so a data stream's backing index is attributed to its
+        stream's feed; a poll keeps :meth:`_feed_for_index`."""
         name = self.config.get("display_name") or self.connector_id
         scale_max = self._severity_scale_max(prefs)
+        feed_of = self._feed_for_read_index if read_path else self._feed_for_index
         out: list[RawEvent] = []
         for ev in events:
             ev.source_id = self.connector_id
             ev.source_name = name
-            f = feed if feed is not None else self._feed_for_index(ev.index)
+            f = feed if feed is not None else feed_of(ev.index)
             if f is not None:
                 # Union path: drop an event owned by an ignore feed (carve-out mute).
                 if feed is None and f.role == IndexRole.IGNORE:
@@ -907,14 +969,15 @@ class ElasticConnector(PullConnector):
         window and filters for at most 20 ``fields``: one ``size: 0`` read on the
         read-only log key (#1) with one ``exists`` bucket per field. ``complete`` is
         False when the search answered from part of its data (every figure is then a
-        lower bound). ``None`` on any failure. Never raises."""
+        lower bound). ``None`` on any failure. Never raises, except (Round 20) the send seam's
+        ``AuditWriteFailed`` and ``ReadNotScoped``, when nothing was sent."""
         if query.ids:
             return None
         try:
             prefs = self._effective_prefs(prefs)
             names = [f for f in dict.fromkeys(fields) if isinstance(f, str) and f][:20]
             entity = await self._entity_for(prefs, query)
-            filters, _kql, _f, _t = self._aggregate_filters(prefs, query, entity=entity)
+            filters, presence_kql, _f, _t = self._aggregate_filters(prefs, query, entity=entity)
             body: dict[str, Any] = {
                 "size": 0, "track_total_hits": True, "query": {"bool": {"filter": filters}},
                 "aggs": {"present": {"filters": {"filters": {
@@ -922,12 +985,15 @@ class ElasticConnector(PullConnector):
             }
             if getattr(query, "timeout_ms", None):
                 body["timeout"] = f"{int(query.timeout_ms)}ms"
-            resp = await self._es.search_logs(prefs.data_view_pattern, body)
+            resp = await self._send_logs(prefs.data_view_pattern, body, presence_kql)
             hits_total = (resp.get("hits") or {}).get("total")
             total = int(hits_total.get("value") or 0) if isinstance(hits_total, dict) else int(hits_total or 0)
             buckets = ((resp.get("aggregations") or {}).get("present") or {}).get("buckets") or {}
             counts = {name: int((buckets.get(name) or {}).get("doc_count") or 0) for name in names}
             return total, counts, response_is_complete(resp)
+        except (AuditWriteFailed, ReadNotScoped):
+            # Round 20 (LOGS-D5): nothing was sent; the caller reports it.
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.info("field presence on %s failed: %s", self.connector_id, type(exc).__name__)
             return None
@@ -1587,8 +1653,8 @@ class ElasticConnector(PullConnector):
         _apply_timeout(body, query)
         kql = " and ".join(kql_parts) if kql_parts else "*"
         # Round 18 (LOGQ SPEC §7): a read that never answers is still audited with it.
-        note_sent_query(kql)
-        resp = await self._es.search_logs(prefs.data_view_pattern, body)
+        # Round 20 (LOGS-D5): announced first (the audit row written before the send).
+        resp = await self._send_logs(prefs.data_view_pattern, body, kql)
         return self._to_result(resp, prefs, kql, time_from, time_to, fields_searched=searched,
                                body=body if (entity is not None or query.timeout_ms) else None,
                                entity=entity)
@@ -1606,8 +1672,7 @@ class ElasticConnector(PullConnector):
         prefs = self._effective_prefs(prefs)
         body = ids_query(list(ids), size=size)
         kql = _kql_ids(ids)
-        note_sent_query(kql)
-        resp = await self._es.search_logs(prefs.data_view_pattern, body)
+        resp = await self._send_logs(prefs.data_view_pattern, body, kql)
         return self._to_result(resp, prefs, kql, None, None)
 
     async def fetch_by_keys(
@@ -1661,7 +1726,7 @@ class ElasticConnector(PullConnector):
             "size": size or max(1, count),
             "query": {"bool": {"should": should, "minimum_should_match": 1}},
         }
-        resp = await self._es.search_logs(prefs.data_view_pattern, body)
+        resp = await self._send_logs(prefs.data_view_pattern, body, kql)
         return self._to_result(resp, prefs, kql, None, None)
 
     # --------------------------------------------------------------------- #
@@ -1749,6 +1814,7 @@ class ElasticConnector(PullConnector):
         time_zone: str | None = None,
         roles: dict[str, dict[str, Any]] | None = None,
         bounds: bool = False,
+        kinds: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """``size: 0`` body: one ``terms`` + ``cardinality`` per group field, an
         optional ``date_histogram``, and the over-time split of the FIRST group's top
@@ -1764,8 +1830,11 @@ class ElasticConnector(PullConnector):
             histogram = ElasticConnector._histogram(time_field, interval, time_zone)
             aggs["over_time"] = {"date_histogram": {**histogram, "min_doc_count": 0}}
         for index, (logical, physical) in enumerate(fields.items()):
-            if logical == MATCHED_AS_FIELD:
-                split: dict[str, Any] = {"filters": {"filters": copy.deepcopy(roles or {})}}
+            if logical in (MATCHED_AS_FIELD, RECORD_KIND_FIELD):
+                # Round 20 (LOGS SPEC 4.8): ``record_kind`` is a ``filters`` split too, one
+                # bucket per kind over that kind's concrete indices (exact, not overlapping).
+                buckets = roles if logical == MATCHED_AS_FIELD else kinds
+                split: dict[str, Any] = {"filters": {"filters": copy.deepcopy(buckets or {})}}
                 if index == 0 and histogram:
                     split["aggs"] = {"over_time": {"date_histogram": dict(histogram)}}
                 aggs[f"g_{logical}"] = split
@@ -1806,8 +1875,14 @@ class ElasticConnector(PullConnector):
         *,
         time_zone: str | None = None,
         bounds: bool = False,
+        record_kind_indices: Any = None,
     ) -> AggregateResult | None:
         """Exact counts through ONE ``size: 0`` search on the read-only log key (#1).
+
+        Round 20 (LOGS SPEC 4.8): a ``record_kind`` group is a ``filters`` aggregation named
+        ``record_kind`` with one bucket per kind that has indices in ``record_kind_indices``
+        (an ``engine.record_kind.KindIndices``), exact; without it the group is ``unavailable``
+        ("record kinds not known for this source").
 
         Round 18 (LOGQ SPEC §4): an ``entity_any`` query is compiled with the source's
         field capabilities; ``matched_as`` is the entity's role split (overlapping
@@ -1845,7 +1920,19 @@ class ElasticConnector(PullConnector):
             fields: dict[str, str] = {}
             unavailable: dict[str, str] = {}
             roles: dict[str, dict[str, Any]] | None = None
+            kinds: dict[str, dict[str, Any]] | None = None
             for logical in wanted:
+                if logical == RECORD_KIND_FIELD:
+                    kind_list = (record_kind_indices.kinds()
+                                 if record_kind_indices is not None and callable(
+                                     getattr(record_kind_indices, "kinds", None)) else ())
+                    if not kind_list:
+                        unavailable[logical] = _KINDS_NOT_KNOWN
+                        continue
+                    kinds = {kind: {"terms": {"_index": list(record_kind_indices.indices(kind))}}
+                             for kind in kind_list}
+                    fields[logical] = ""
+                    continue
                 if logical == MATCHED_AS_FIELD:
                     if entity is None or entity.matches_nothing:
                         unavailable[logical] = _NOT_IN_SOURCE
@@ -1869,19 +1956,19 @@ class ElasticConnector(PullConnector):
             filters, kql, time_from, time_to = self._aggregate_filters(prefs, query, entity=entity)
             body = self._aggregate_body(
                 filters, fields, time_field=prefs.time_field, interval=iv, top_n=top, time_zone=zone,
-                roles=roles, bounds=bounds,
+                roles=roles, bounds=bounds, kinds=kinds,
             )
             _apply_timeout(body, query)
             retried: list[str] = []
-            note_sent_query(kql)
             try:
-                resp = await self._es.search_logs(prefs.data_view_pattern, body)
+                resp = await self._send_logs(prefs.data_view_pattern, body, kql)
             except Exception as exc:  # noqa: BLE001 — classified below
                 if _http_status(exc) != 400 or not fields:
                     raise
                 candidates = {
                     logical: physical for logical, physical in fields.items()
-                    if logical not in ("severity", MATCHED_AS_FIELD) and not physical.endswith(".keyword")
+                    if logical not in ("severity", MATCHED_AS_FIELD, RECORD_KIND_FIELD)
+                    and not physical.endswith(".keyword")
                 }
                 named = _fields_named_in(exc, candidates.values())
                 retried = [logical for logical, physical in candidates.items()
@@ -1892,10 +1979,10 @@ class ElasticConnector(PullConnector):
                 }
                 body = self._aggregate_body(
                     filters, keyword_fields, time_field=prefs.time_field, interval=iv, top_n=top,
-                    time_zone=zone, roles=roles, bounds=bounds,
+                    time_zone=zone, roles=roles, bounds=bounds, kinds=kinds,
                 )
                 _apply_timeout(body, query)
-                resp = await self._es.search_logs(prefs.data_view_pattern, body)
+                resp = await self._send_logs(prefs.data_view_pattern, body, kql)
             if not response_is_complete(resp):
                 # A failed shard or a timeout: every count and top list is missing that
                 # shard's share, so nothing here is exact; the caller samples instead.
@@ -1920,7 +2007,8 @@ class ElasticConnector(PullConnector):
                             self.connector_id)
                 return None
             for logical in fields:
-                if is_extended_group_field(logical) and result.total > 0 and not result.groups.get(logical):
+                if (is_extended_group_field(logical) and logical != RECORD_KIND_FIELD and result.total > 0
+                        and not result.groups.get(logical)):
                     # Round 18: no value in any matching event (or a field the source
                     # does not have when its capabilities are unknown): never an empty
                     # exact list (LOGQ SPEC §4).
@@ -1935,6 +2023,9 @@ class ElasticConnector(PullConnector):
             if MATCHED_AS_FIELD in fields:
                 result.overlapping = [MATCHED_AS_FIELD]
             return result
+        except (AuditWriteFailed, ReadNotScoped):
+            # Round 20 (LOGS-D5): nothing was sent; the caller reports it, never a sample.
+            raise
         except Exception as exc:  # noqa: BLE001 — degrade to the sample path
             logger.warning("aggregate failed for %s: %s", self.connector_id, exc)
             return None
@@ -1998,7 +2089,7 @@ class ElasticConnector(PullConnector):
                 prefs, query, entity=await self._entity_for(prefs, query))
             try:
                 total, rows, complete = await self._composite_pages(
-                    prefs, filters, physical, iv, zone, size, cap,
+                    prefs, filters, physical, iv, zone, size, cap, kql=kql,
                 )
                 retried: list[str] = []
             except Exception as exc:  # noqa: BLE001 (classified below)
@@ -2016,7 +2107,7 @@ class ElasticConnector(PullConnector):
                     for logical, path in physical.items()
                 }
                 total, rows, complete = await self._composite_pages(
-                    prefs, filters, keyword_paths, iv, zone, size, cap,
+                    prefs, filters, keyword_paths, iv, zone, size, cap, kql=kql,
                 )
             offset = 1 if iv is not None else 0
             names = list(physical)
@@ -2113,7 +2204,7 @@ class ElasticConnector(PullConnector):
 
             total, _times, complete = await self._composite_pages(
                 prefs, filters, {}, str(interval), zone, size, cap,
-                sub_aggs={"levels": {"filters": {"filters": named}}}, visit=collect,
+                sub_aggs={"levels": {"filters": {"filters": named}}}, visit=collect, kql=kql,
             )
             if overlapping:
                 logger.info("level series on %s: an event fell in two level ranges; not exact",
@@ -2142,6 +2233,7 @@ class ElasticConnector(PullConnector):
         *,
         sub_aggs: dict[str, Any] | None = None,
         visit: Callable[[tuple[Any, ...], dict[str, Any]], None] | None = None,
+        kql: str | None = None,
     ) -> tuple[int, list[tuple[tuple[Any, ...], int]], bool]:
         """Page one composite aggregation to its end or to ``cap`` combinations:
         ``(exact total, rows, complete)``. ``sub_aggs`` run inside every bucket and
@@ -2170,7 +2262,9 @@ class ElasticConnector(PullConnector):
                 "query": {"bool": {"filter": copy.deepcopy(filters)}},
                 "aggs": {"pairs": pairs_agg},
             }
-            resp = await self._es.search_logs(prefs.data_view_pattern, body)
+            # Round 20 (LOGS-D5): every page is announced; the read's one pre-send row rides
+            # on the first (the record's ``_announced`` mark).
+            resp = await self._send_logs(prefs.data_view_pattern, body, kql)
             if not response_is_complete(resp):
                 # One partial page (a failed shard, a timeout) makes the whole set a
                 # lower bound: the caller's ``None`` path states a sample instead.
@@ -2228,9 +2322,10 @@ class ElasticConnector(PullConnector):
         matrix: dict[str, list[AggregateBucket]] | None = None
         for index, logical in enumerate(logical_fields):
             terms = aggs.get(f"g_{logical}") or {}
-            if logical == MATCHED_AS_FIELD:
+            if logical in (MATCHED_AS_FIELD, RECORD_KIND_FIELD):
                 # Round 18: a ``filters`` split keyed by label; overlapping buckets, so
-                # no remainder and no distinct count (LOGQ SPEC §4).
+                # no remainder and no distinct count (LOGQ SPEC §4). Round 20: the record
+                # kind split reads the same way (its buckets do not overlap).
                 split = terms.get("buckets") if isinstance(terms.get("buckets"), dict) else {}
                 ranked = sorted(
                     ((str(label), b) for label, b in split.items() if isinstance(b, dict)
@@ -2393,7 +2488,7 @@ class ElasticConnector(PullConnector):
         hits = resp.get("hits", {}).get("hits", [])
         total = resp.get("hits", {}).get("total", {})
         total_val = total.get("value", len(hits)) if isinstance(total, dict) else len(hits)
-        events = self._tag_events([RawEvent.from_hit(h, prefs) for h in hits], prefs=prefs)
+        events = self._tag_events([RawEvent.from_hit(h, prefs) for h in hits], prefs=prefs, read_path=True)
         rendering = QueryRendering(
             query=kql,
             language="kuery",

@@ -396,6 +396,9 @@ class ReplayLogSource(PullConnector):
     """
 
     source_type = ElasticConnector.source_type
+    #: Round 20 (LOGS SPEC 4.5): its delegate is an ``ElasticConnector`` over the fixture, which
+    #: announces every send, so its reads write pre-send rows into the cell's isolated audit.
+    announces_sends = True
 
     def __init__(self, fixture: LoadedFixture, connector_id: str = "replay") -> None:
         self._es = InMemoryESClient()
