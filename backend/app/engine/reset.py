@@ -72,6 +72,7 @@ from ..constants import (
     CASES_WRITE_ALIAS,
     CONFIG_INDEX,
     CURSOR_INDEX,
+    HUNTS_NS,
     NOISE_KEY,
     NOISE_NS,
     RUNBOOK_RUNS_NS,
@@ -164,6 +165,10 @@ async def reset_service(
     # investigation first, so none of them writes a record after the trial store is
     # cleared below (each holds a copy of a case this reset removes).
     await _cancel_trial_shadows(app_state)
+    # Round 20 (HUNT SPEC 4.8): an active daily event review is cancelled first (every
+    # tier), so it writes no report after the reports are cleared; a row that resumes after
+    # a factory reset finds no schedule and ends superseded.
+    await cancel_active_hunt(app_state)
 
     # ---- Tier 1: cases + case-adjacent KV + live-tail rings (all tiers). ---------
     attempted.append("cases")
@@ -221,6 +226,19 @@ async def reset_service(
             cleared.append(f"kv:auto_close_review:{removed_reviews}")
         else:
             failed.append("kv:auto_close_review")
+
+    # Round 20 (HUNT SPEC 4.8): the daily event review's reports, their index, the lead
+    # index, the lead day documents and the metrics months name events and cases, so the
+    # cases tier (and the sources tier) removes them by key prefix. The schedule (with its
+    # day ring) and the suppressions stay. Factory is skipped: the wholesale KV purge
+    # removes the whole namespace.
+    if scope != ResetScope.FACTORY:
+        attempted.append("kv:hunts")
+        removed_hunts, hunts_ok = await clear_hunt_reports(app_state, cancel_active=False)
+        if hunts_ok:
+            cleared.append(f"kv:hunts:{removed_hunts}")
+        else:
+            failed.append("kv:hunts")
 
     # Round 15 WP4 (SPEC D5.9): screenshots belong to cases, so the cases tier (and
     # therefore the sources tier) removes every document of the ``case_files``
@@ -616,6 +634,115 @@ async def _cancel_trial_shadows(app_state: Any) -> int:
         except Exception as exc:  # noqa: BLE001
             logger.warning("runbook trial work not cancelled (%s); continuing", exc)
     return cancelled
+
+
+#: The ``hunts`` documents a reports purge removes (by key prefix, never the namespace tag:
+#: every ``hunts`` document carries the same tag, and the schedule and suppressions stay).
+HUNT_REPORT_PREFIXES: tuple[str, ...] = ("r-", "x-", "l-", "m-")
+HUNT_REPORT_KEYS: tuple[str, ...] = ("index", "lead_index")
+
+
+async def cancel_active_hunt(app_state: Any) -> bool:
+    """Ask the active ``hunt_run`` job (if any) to stop, through the job registry's
+    cooperative cancellation, the ``_cancel_trial_shadows`` way. Best effort."""
+    try:
+        from ..stores.hunts import SCHEDULE_KEY, hunt_store_for
+
+        doc = await hunt_store_for(app_state.kv).read(SCHEDULE_KEY)
+    except Exception:  # noqa: BLE001 - nothing to cancel when the schedule cannot be read
+        return False
+    active = doc.get("active_run") if isinstance(doc, dict) else None
+    job_id = active.get("job_id") if isinstance(active, dict) else None
+    jobs = getattr(app_state, "jobs", None)
+    if not job_id or jobs is None:
+        return False
+    try:
+        job = await jobs.get(str(job_id))
+        if job is None:
+            return False
+        await jobs.request_cancel(job.job_id, job.actor, job.actor_generation)
+        runner = getattr(app_state, "job_runner", None)
+        if runner is not None:
+            runner.notify()
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("daily event review run not cancelled (%s); continuing", exc)
+        return False
+
+
+async def clear_hunt_reports(app_state: Any, *, cancel_active: bool = True) -> tuple[int, bool]:
+    """Remove the daily event review's report documents, the index, the lead index, the
+    lead day documents and the metrics months (HUNT SPEC 4.8), then clear ``active_run``.
+    SQL deletes them by key in one statement; Elasticsearch pages the config index for the
+    ``hunts`` documents other than the schedule and the suppressions and deletes each by
+    id. Returns ``(removed, ok)``."""
+    if cancel_active:
+        await cancel_active_hunt(app_state)
+    removed = 0
+    ok = True
+    if _is_sql(app_state):
+        likes = " or ".join(f"key like '{p}%'" for p in HUNT_REPORT_PREFIXES)
+        keys = ", ".join(f"'{k}'" for k in HUNT_REPORT_KEYS)
+        try:
+            removed = await _sql_delete_all(
+                app_state, "kv", where=f"namespace = '{HUNTS_NS}' and ({likes} or key in ({keys}))", strict=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("hunt report clear failed (%s); continuing", exc)
+            ok = False
+    else:
+        es = getattr(app_state, "es", None)
+        if es is None:
+            return 0, False
+        keep = [f"{HUNTS_NS}:schedule", f"{HUNTS_NS}:suppressions"]
+        query = {"bool": {"should": [
+            {"term": {"hunt_store": HUNTS_NS}},
+            {"term": {"hunt_store.keyword": HUNTS_NS}},
+        ], "minimum_should_match": 1, "must_not": [{"ids": {"values": keep}}]}}
+        wanted = tuple(f"{HUNTS_NS}:{p}" for p in HUNT_REPORT_PREFIXES) + \
+            tuple(f"{HUNTS_NS}:{k}" for k in HUNT_REPORT_KEYS)
+        try:
+            while True:
+                resp = await es.search(CONFIG_INDEX, {"size": 500, "from": 0, "query": query, "_source": False})
+                hits = resp.get("hits", {}).get("hits", [])
+                if not hits:
+                    break
+                progress = 0
+                for hit in hits:
+                    doc_id = str(hit.get("_id") or "")
+                    exact = doc_id in (f"{HUNTS_NS}:{k}" for k in HUNT_REPORT_KEYS)
+                    if not (exact or any(doc_id.startswith(w) for w in wanted[:len(HUNT_REPORT_PREFIXES)])):
+                        continue
+                    if await es.delete_doc(CONFIG_INDEX, doc_id, refresh=True):
+                        removed += 1
+                        progress += 1
+                if progress == 0:
+                    logger.warning("hunt report clear made no progress on a %d-hit page", len(hits))
+                    ok = False
+                    break
+        except Exception as exc:  # noqa: BLE001 - reported; the reset continues
+            logger.warning("hunt report clear failed (%s); cleared %d so far", exc, removed)
+            ok = False
+    try:
+        from ..stores.hunts import SCHEDULE_KEY, hunt_store_for
+
+        store = hunt_store_for(app_state.kv)
+        raw, _rev = await store.read_doc(SCHEDULE_KEY)
+        if raw and raw.get("active_run"):
+            def clear(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+                payload["active_run"] = None
+                return payload
+
+            await store.mutate(SCHEDULE_KEY, clear)
+    except Exception as exc:  # noqa: BLE001 - the loop's repair clears it later
+        logger.warning("hunt active run not cleared (%s)", exc)
+    try:
+        from .hunt_standup import drop_cache
+
+        drop_cache()
+    except Exception:  # noqa: BLE001
+        pass
+    return removed, ok
 
 
 async def _clear_runbook_trials(app_state: Any) -> tuple[int, bool]:

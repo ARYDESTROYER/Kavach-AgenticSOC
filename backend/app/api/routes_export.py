@@ -706,6 +706,10 @@ async def _knowledge_catalog_groups(state: AppState) -> dict[str, list[Any]]:
         await trials_store.export_rows([str(row["id"]) for row in operator_runbook_library])
         if trials_store is not None else []
     )
+    # Round 20 (HUNT SPEC 4.8): the daily event review's plan, schedule (no owner, no seed
+    # salt), reports, lead rows, suppressions and metrics, as references and aggregates
+    # (the class of values cases already carry). Strict: an outage fails the scope.
+    hunts = await state.hunt_store.export_rows(state.prefs.hunting.model_dump(mode="json"))
     memories = list(await state.memory.list_strict(active_only=False))
     documents = list(await state.rag_service.snapshot_documents_strict())
     custom_models = list(await state.custom_models.list_models_strict())
@@ -736,6 +740,9 @@ async def _knowledge_catalog_groups(state: AppState) -> dict[str, list[Any]]:
             "records": sum(1 for row in runbook_trials if row.get("kind") == "record"),
             "rows_dropped": 0,
         },
+        "hunts": {kind: sum(1 for row in hunts if row.get("kind") == kind)
+                  for kind in ("plan", "schedule", "report_summary", "report", "lead_row", "suppression",
+                               "metrics_month")},
         "policy": (
             "operator runbooks include every version with its sanitized authoritative "
             "Markdown; built-in runbooks are safe versioned references only"
@@ -752,6 +759,7 @@ async def _knowledge_catalog_groups(state: AppState) -> dict[str, list[Any]]:
         "bundled_runbooks": [],
         "bundled_playbooks": [],
         "runbook_trials": runbook_trials,
+        "hunts": hunts,
         "memory": memories,
         # Metadata only: corpus chunks can contain upstream/log or operator-pasted
         # secrets and remain deliberately excluded from portable export.

@@ -559,6 +559,47 @@ class HuntStore:
         return written_core, written_detail
 
 
+    async def export_rows(self, plan: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+        """The Intelligence export's ``hunts`` group (HUNT SPEC 4.8 "Resets and export"): the
+        plan, the schedule state and day ring without the owner and without the seed salt,
+        the report summaries and reports (references and aggregates), the lead rows, the
+        suppressions and the metrics months. Strict: a read that fails raises."""
+        rows: list[dict[str, Any]] = []
+        if plan is not None:
+            rows.append({"kind": "plan", "plan": dict(plan)})
+        schedule = await self.read(SCHEDULE_KEY)
+        if schedule:
+            hidden = {"owner", "owner_display", "owner_generation", "owner_auth_off", "salt", "waiting"}
+            rows.append({"kind": "schedule", **{k: v for k, v in schedule.items() if k not in hidden}})
+        index = await self.read(INDEX_KEY)
+        summaries = [r for r in index.get("rows") or [] if isinstance(r, dict)]
+        dates: list[str] = []
+        for summary in summaries:
+            rows.append({"kind": "report_summary", **summary})
+            run_id = str(summary.get("run_id") or "")
+            found = await self.read_report(run_id) if run_id else None
+            if found is not None:
+                report = report_payload(*found)
+                report.pop("_pending", None)
+                rows.append({"kind": "report", "report": report})
+            date = str(summary.get("reviewed_date") or "")
+            if date and date not in dates:
+                dates.append(date)
+        for date in dates:
+            day = await self.read(leads_key(date))
+            for row in day.get("rows") or []:
+                if isinstance(row, dict):
+                    rows.append({"kind": "lead_row", **row})
+        for row in (await self.read(SUPPRESSIONS_KEY)).get("rows") or []:
+            if isinstance(row, dict):
+                rows.append({"kind": "suppression", **row})
+        for month in sorted({d[:7] for d in dates}, reverse=True)[:METRICS_MONTHS]:
+            metrics = await self.read(metrics_key(month))
+            if metrics:
+                rows.append({"kind": "metrics_month", "month": month, **metrics})
+        return rows
+
+
 class RevisionConflict(Exception):
     """The document's revision is not the one the caller expected."""
 

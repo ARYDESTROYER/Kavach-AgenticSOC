@@ -94,6 +94,9 @@ SAMPLE_SOURCE_FIELDS: tuple[str, ...] = (
     "event.category", "event.action", "event.outcome", "event.dataset", "event.module", "process.name",
     "dns.question.name", "url.domain", "url.path", "user_agent.original",
 )
+#: What the daily review's sample keeps (the identity fields and ``event.ingested`` for its
+#: late-data check, HUNT SPEC 4.12.5 step 6; the review never sends a row to a model).
+REVIEW_SOURCE_FIELDS: tuple[str, ...] = (*SAMPLE_SOURCE_FIELDS, "event.ingested")
 NOT_SEEN_IN_HISTORY_READ = "not_seen_in_history_read"
 #: The sentence a cut history read's candidate carries (HUNT-D8).
 NOT_SEEN_SENTENCE = "not seen in the part of the history read"
@@ -420,18 +423,19 @@ def event_ref(source_id: str, index: Any, doc_id: Any, at_ms: int | None) -> dic
             "at": iso_ms(at_ms) if at_ms is not None else None}
 
 
-def hit_row(hit: Mapping[str, Any], time_field: str = "@timestamp") -> dict[str, Any]:
+def hit_row(hit: Mapping[str, Any], time_field: str = "@timestamp",
+            fields: Sequence[str] = SAMPLE_SOURCE_FIELDS) -> dict[str, Any]:
     """A ``top_hits`` hit as a row: its index, id, score, time and identity fields."""
     src = hit.get("_source") if isinstance(hit.get("_source"), Mapping) else {}
     return {"index": str(hit.get("_index") or ""), "id": str(hit.get("_id") or ""),
             "score": hit.get("_score"), "at_ms": as_ms(dotted(src, time_field)),
-            "source": {k: v for k in SAMPLE_SOURCE_FIELDS if (v := dotted(src, k)) is not None}}
+            "source": {k: v for k in fields if (v := dotted(src, k)) is not None}}
 
 
-def held_row(ev: HeldEvent) -> dict[str, Any]:
+def held_row(ev: HeldEvent, fields: Sequence[str] = SAMPLE_SOURCE_FIELDS) -> dict[str, Any]:
     return {"index": ev.index, "id": ev.id, "score": ev.score, "at_ms": ev.timestamp_millis,
             "record_kind": ev.record_kind,
-            "source": {k: v for k in SAMPLE_SOURCE_FIELDS if (v := dotted(ev.source, k)) is not None}}
+            "source": {k: v for k in fields if (v := dotted(ev.source, k)) is not None}}
 
 
 def _composite(sources: Sequence[tuple[str, str]], *, size: int = COMPOSITE_PAGE, after: Any = None,
@@ -1152,12 +1156,14 @@ class Sample(Primitive):
     ring_ok = True
 
     def __init__(self, n: int, seed: int, *, dataset_field: str = "event.dataset",
-                 per_stratum: int = SAMPLE_PER_STRATUM) -> None:
+                 per_stratum: int = SAMPLE_PER_STRATUM,
+                 source_fields: Sequence[str] = SAMPLE_SOURCE_FIELDS) -> None:
         super().__init__()
         self.n = max(1, int(n))
         self.seed = int(seed) & 0x7FFFFFFF
         self.dataset_field = dataset_field
         self.per_stratum = max(1, int(per_stratum))
+        self.source_fields = tuple(source_fields)
 
     def _sources(self) -> list[tuple[str, str]]:
         return [("index", "_index"), ("dataset", self.dataset_field), ("outcome", "event.outcome")]
@@ -1168,7 +1174,7 @@ class Sample(Primitive):
 
     def draw_body(self, scope: Scope, size: int, *, probability: float | None = None) -> dict[str, Any]:
         hits = {"top_hits": {"size": self.per_stratum, "sort": [{"_score": "desc"}],
-                             "_source": {"includes": list(SAMPLE_SOURCE_FIELDS)}}}
+                             "_source": {"includes": list(self.source_fields)}}}
         strata = {"composite": _composite(self._sources(), size=max(1, min(COMPOSITE_PAGE, size)), missing=True),
                   "aggs": {"hits": hits}}
         aggs: dict[str, Any] = {"strata": strata}
@@ -1220,7 +1226,7 @@ class Sample(Primitive):
             raw = _raw_key(b, ["index", "dataset", "outcome"])
             hits = ((b.get("hits") or {}).get("hits") or {}).get("hits") or []
             by_key[(raw["index"], raw["dataset"], raw["outcome"])] = [
-                hit_row(h, scope.time_field) for h in hits if isinstance(h, Mapping)]
+                hit_row(h, scope.time_field, self.source_fields) for h in hits if isinstance(h, Mapping)]
         drawn: list[dict[str, Any]] = []
         for s in strata:
             pool = [r for k in s.keys for r in by_key.get(k, [])]
@@ -1251,7 +1257,7 @@ class Sample(Primitive):
         for s in sorted(strata, key=lambda s: s.label):
             pool = sorted((ev for k in s.keys for ev in groups.get(k, [])), key=lambda e: (e.timestamp_millis, e.id))
             for ev in rng.sample(pool, min(s.allocated, len(pool))):
-                drawn.append({**held_row(ev), "stratum": list(s.label)})
+                drawn.append({**held_row(ev, self.source_fields), "stratum": list(s.label)})
         self.result.window_total = len(kept)
         self.result.possible = len(kept)
         self.result.rows = drawn
@@ -1488,7 +1494,7 @@ def run_plan(primitive: Primitive, scope: Scope, answer: Callable[[HuntRequest],
 
 __all__ = [
     "BUDGETS", "MAX_REQUESTS_PER_READ", "NOT_IP_TYPED_NOTE", "NOT_SEEN_IN_HISTORY_READ", "NOT_SEEN_SENTENCE",
-    "RARITY_FIELDS",
+    "RARITY_FIELDS", "REVIEW_SOURCE_FIELDS",
     "RING_HISTORY_SENTENCE", "SAMPLE_SOURCE_FIELDS", "Candidate", "Distinct", "FirstSeen", "HeldEvent",
     "HourOfWeek", "HuntRequest", "NotSearchable", "Primitive", "PrimitiveResult", "Rare", "RarityHistory",
     "Reply", "RingScope", "Sample", "Scope", "SequencePrimitive", "Stratum", "Sweep", "SweepValue", "allocate",

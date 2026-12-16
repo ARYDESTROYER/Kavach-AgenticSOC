@@ -52,6 +52,7 @@ _TRIGGER_LABEL = {
     "closed": "Case closed",
     "manual": "Case notification",
     "digest_daily": "Daily digest",
+    "daily_review": "Daily event review",
     "test": "Test notification",
 }
 
@@ -65,6 +66,7 @@ _TRIGGER_TEMPLATE = {
     "closed": "case.resolved",
     "manual": "case.new",
     "digest_daily": "digest.daily",
+    "daily_review": "daily_review",
     "test": "test",
 }
 
@@ -394,6 +396,23 @@ _DIGEST_TEXT = (
 
 _DEFAULT_SUBJECT = "[{{org_name}}] {{label}}: {{title}}"
 
+# Round 20 (HUNT SPEC 4.9.2, HUNT-D16): the daily event review's line and a link to its
+# report; counts, the reviewed date and the zone only, never a log value.
+_DAILY_REVIEW_HTML = (
+    _SHELL_HEAD
+    + '<p style="line-height:1.5">{{summary}}</p>'
+    + '{{#case_url}}<p style="margin-top:18px">'
+    '<a href="{{case_url}}" style="background:{{{accent_color}}};color:#fff;'
+    'text-decoration:none;padding:9px 16px;border-radius:7px;font-size:14px">Open the report</a>'
+    "</p>{{/case_url}}"
+    + _SHELL_FOOT
+)
+_DAILY_REVIEW_TEXT = (
+    "{{label}}: {{title}}\n\n"
+    "{{summary}}\n"
+    "{{#case_url}}\nOpen: {{case_url}}{{/case_url}}"
+)
+
 # id → {subject, html, text}. case.new/escalation/resolved/test share the rich
 # shell; digest.daily uses the digest variant.
 _BUILTIN_TEMPLATES: dict[str, dict[str, str]] = {
@@ -402,12 +421,31 @@ _BUILTIN_TEMPLATES: dict[str, dict[str, str]] = {
     "case.resolved": {"subject": _DEFAULT_SUBJECT, "html": _DEFAULT_HTML, "text": _DEFAULT_TEXT},
     "digest.daily": {"subject": _DEFAULT_SUBJECT, "html": _DIGEST_HTML, "text": _DIGEST_TEXT},
     "test": {"subject": _DEFAULT_SUBJECT, "html": _DEFAULT_HTML, "text": _DEFAULT_TEXT},
+    "daily_review": {"subject": _DEFAULT_SUBJECT, "html": _DAILY_REVIEW_HTML, "text": _DAILY_REVIEW_TEXT},
 }
 
 
 def builtin_template_ids() -> list[str]:
-    """The 5 preloaded built-in template ids (for the providers/preview UI)."""
+    """The 6 preloaded built-in template ids (for the providers/preview UI)."""
     return list(_BUILTIN_TEMPLATES.keys())
+
+
+def daily_review_url(base_url: str, run_id: str) -> str:
+    """The Console link to one daily event review report (``#/hunts?run=``)."""
+    base = (base_url or "").rstrip("/")
+    if not base:
+        return ""
+    return f"{base}/#/hunts?run={_plain(run_id, 40)}"
+
+
+def daily_review_case(summary: Any, line: str, *, base_url: str = "") -> dict[str, Any]:
+    """The daily event review as the renderer's case projection: the run id, the reviewed
+    date and zone as the title, the notice line as the summary (counts only)."""
+    get = (lambda k: summary.get(k)) if isinstance(summary, dict) else (lambda k: getattr(summary, k, None))
+    title = f"{get('reviewed_date') or ''} ({get('zone') or 'UTC'})"
+    return {"case_id": str(get("run_id") or ""), "title": title, "summary": line, "risk_score": 0.0,
+            "status": str(get("state") or ""), "rule_ids": [], "entity": None,
+            "_url": daily_review_url(base_url, str(get("run_id") or ""))}
 
 
 def _logo_block(logo_data_url: str) -> str:
@@ -504,6 +542,9 @@ def render(
     else:
         bdict = {"org_name": org_name}
 
+    if trigger == "daily_review" and isinstance(case, dict):
+        meta["case_url"] = str(case.get("_url") or "")
+        meta["entity"] = ""
     ctx = _build_ctx(case, trigger, meta, label=label, branding=bdict)
 
     # Pick the built-in default template, then layer operator overrides per part.
