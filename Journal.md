@@ -15213,3 +15213,101 @@
 - Tests: on the merged tree, the promptbook, Demo chat planner, Demo chat end to end, app knowledge, Demo cache and golden set files: 1,061 passed and 1 failed, the golden question "Where are the runbook settings?", which fails since the Health section was added ahead of the Runbooks bullet in the Settings page's new or moved list; it goes to the integration review fixes. `check_docs` passes (93 pages).
 - Status: in progress.
 - Next: HUNT part 3 finishes and merges (expect conflicts in the Demo planner and the chat Help Center page); then the integration review of the whole tree, its fixes, the full gates, the REL part 2a records and the pull request into Testing.
+
+### 2026-12-16 19:20Z, HUNT part 3 step A (backend), slot 2 ruling, lead triage (REV-08), Health link to Hunts
+- Context: Round 20 HUNT part 3, the backend step: the HUNT2-R9 ruling, REV-08 lead triage (SPEC 5.6), the Health link to the Hunts page, and the backend the Console of SPEC section 6 still needed.
+- Did: Slot 2 now takes its two pair kinds in turn under its cap (hunt_scoring.interleave_findings, cap_slot(interleave=)). Inside a kind it orders by prevalence, then the pair's events in the window (most first), then the hash; this tie-break goes beyond the ruling and was needed to restore the S - 6 Demo pin, which now holds on all seven start weekdays. Built engine/hunt_triage.py for slot 7, off by default:
+  - The top lead_triage_top_k leads by score are triaged.
+  - Each lead gets one member re-read on one source, audited before it is sent under the review read class.
+  - Then one investigation in LOGS' lead mode (cap 3) through tenant_log_tool_context and build_log_access_run, on HUNT's own gateway, with every usage row on the hunt surface.
+  - The tenant budget gate runs first, then HuntSpendGuard (the run cap, the daily cap on the budget's UTC day and the budget headroom).
+  - An audit wrapper stamps surface hunt, the run id and the lead id.
+  - No enrichment tool, no case, no decide().
+  - The note and its grounded refs become the lead's ai_note, and its hunt.lead_triaged row holds the full text.
+  - Slot 7 never makes a run partial; HuntScheduleState.triage_available is true in this version.
+
+  Also: HealthLink "#/hunts" with WORKER_LINKS and PAGE_NAMES; suppressed_until on suppressed lead rows, with an expired suppression shown as open; hunt_reports words slot 7 apart; types regenerated; STEP-3A.md, MEASURE.md and the samples updated.
+- Tests:
+  - test_hunt_triage.py (24, new; includes the injection gate) passes.
+  - test_hunt_demo.py with the S - 6 pin and test_hunt_scoring.py pass.
+  - test_hunt_canaries.py and the other hunt files pass (758 passed, 1 skipped, plus reruns).
+  - The Health files pass (161).
+  - Canary recall over 50 seeds is unchanged (gated 100% for every kind).
+  - Ruff fatal set clean; check:types shows no drift; tsc clean.
+  - The decide(), risk, signatures and case manager files are byte-identical.
+- Status: done (the backend step); the slot 2 tie-break waits for an orchestrator ruling.
+- Next: step B builds the Hunts page and the enable flow on these fields (STEP-3A.md section 5); the orchestrator rules on the slot 2 tie-break and adds the prompt-library.ts line after CHATUI merges; REL takes the CHANGELOG, known-limitation and ROADMAP lines listed in STEP-3A.md section 7.
+
+### 2026-12-16 21:40Z, HUNT part 3 step B (Console), the Hunts page, the enable flow and the mirrors
+- Context: Round 20 HUNT SPEC section 6 and 9.3, REV-04: the Console for the daily event review, built on step A's backend.
+- Did: Added the Hunts page under Workspace (hunts:read, a lazy chunk at webui/src/soc/hunts/**). It has a title row with a state chip and one main action and four tabs. Reports shows the day list and report with source chips, lead cards, method queries with Copy and Open in Logs, the random review and a download. Leads has a one-tab-stop table, grading keys that work only inside it, a lead sheet and suppressions at the manage floor. Schedule covers when, what it reads, limits, live expected reads, the library with ES|QL, owner and history, and the zone-change warning. Metrics takes precision only from 30 graded sample leads and has an Explain on every figure. Added the one-click enable dialog with source readiness and Run once now. Added router keys tab, run and lead (the lead key), and the hunts topic frames hunt.run, hunt.schedule and hunt.lead. Mirrors: the Settings Automation group (anchor automation-daily-event-review), the Inbox hunt_report category and Notifications on_daily_review switch (both off by default), the Jobs label with a hunt_run job opening its report and no toast, the Standup line with Open the report, and an audit hunt target opening the Hunts page. Regenerated the Console map and knowledge corpus (1,362 chunks), and added the Hunts page to the smoothness script. Backend: the stream now serves the hunts topic (a part 2 bug), the schedule answer carries its resolved zone (additive), and the Standup line reads the Demo's seeded reports in Demo Mode. Wrote STEP-3B.md with the deviations and step C's to-do list. decide(), risk, signatures and the case manager are unchanged. No new route, audit action, namespace, setting or dependency.
+- Tests: Vitest full suite: 934 files, 11,521 tests passed, 1 skipped. The strict stderr gate is still flagged by one HEALTH test that prints the same act warning at the step's base. Lint 0/0, check:types no drift, gates pass. Stamped entry 317,935 B (+695 B, inside HUNT's 700 B) and bundle-first-paint 34/34. check_docs passes (93 pages), the knowledge check is current, test_app_knowledge passes (224), and the hunt backend suites pass. Seeded Demo: axe 0 on every Hunts screen in both themes on desktop and phone. Hunts smoothness, light/dark: cold ready 523/373 ms, route ready 100/80 ms, CLS 0, INP 48/40 ms.
+- Status: done (step B).
+- Next: step C writes the Help Center pages (SPEC 10.1) and the 10.6 screenshots. The orchestrator adds the prompt-library.ts line after CHATUI merges. REL takes the records listed in STEP-3B.md. The golden-set test "where are the runbook settings" fails at the step's base and needs an owner.
+
+### 2026-12-16 22:08Z, HUNT part 3 step C (docs), Hunts page, enable flow, lead triage and the hunting docs
+- Context: Round 20 package HUNT, part 3 (the last part), steps A to C, SPEC sections 6, 5.6, 7.3, 8 part 3, 9.3 and 10: lead triage (REV-08), the Hunts page and its mirrors, then the Help Center and the records hand-off.
+- Did: Lead triage (REV-08, off by default) re-reads a lead's source and records its reading without changing the lead or any case (#3). It goes through the one gateway (#6) and keeps log values fenced (#9).
+- Did: a lazy Hunts page under Workspace with four tabs:
+  - Reports: the newest report first, with scope, leads, data problems and the review sample.
+  - Leads: the lead card and lead sheet with the lead's events, Explain, grading, Promote, Investigate and Mark benign.
+  - Schedule: the library, and the enable flow (owner, fresh sign-in, passing source test).
+  - Metrics: precision with its Wilson interval.
+- Did: mirrors of the review elsewhere in the Console: the Settings group, Roles, Inbox, Notifications, Jobs, Standup and audit labels.
+- Did: Help Center pages for threat hunting, the daily event review, the generated hunt use cases, the hunt library and hunt evaluation. HUNT's sections were added to the permissions, API, configuration, chat, background jobs, automation, notifications and Demo pages. The use-case generator now writes front matter. The knowledge corpus was regenerated and four golden questions added.
+- Did: fixed a report's scope to name only the declared Events feeds the review reads (HUNT-D3), with a test.
+- Did: wrote the records hand-off for REL: CHANGELOG lines, What's new highlights with screenshots, known limitations and open deviations, the DEPLOY rollback line for the hunts namespace, the AGENTS and HANDOFF lines, ROADMAP section L changes and the measured figures.
+- Did: decide(), engine/risk.py, engine/signatures.py and engine/case_manager.py unchanged; no new dependency, index or table.
+- Tests (step C): check_docs passed (98 pages); hunt use cases current (18: 9 tested, 9 draft); knowledge corpus current (1,448 chunks).
+- Tests (step C): backend knowledge, catalog, hidden-character and push-readiness tests 282 passed; hunt run, Demo, route, store, canary and lead tests 96 passed. One chat golden test still fails, as it did before this step. Ruff fatal set clean.
+- Tests (step C): Hunts Vitest 137 passed; lint 0 errors, 0 warnings; check:types no drift; npm run gates all pass.
+- Tests (step C): stamped build clean, entry chunk 317,935 B (+695 B of HUNT's 700 B); bundle-first-paint 34 of 34.
+- Status: done.
+- Next: the orchestrator adds the hunt line to prompt-library.ts after CHATUI merges. Regenerate the console map and knowledge corpus on the merged tree. REL writes the records from the HUNT hand-off for REL. A later fix should remove old hunt report documents by age.
+
+### 2026-12-16 23:30Z, HUNT part 3 fixer, the review findings on the Hunts page, lead triage and the Demo
+- Context: Round 20 HUNT part 3. I checked the 22 findings of the two independent reviews (C3R-1 to C3R-7, X3X-1 to X3X-15) and fixed them on r20/hunt-3.
+- Did:
+  - Backend:
+    - A lead triage note is shown only after its `hunt.lead_triaged` audit row is written. The row is tried twice; if it still fails, the lead reads Not triaged with reason failed.
+    - The Demo seeds its earlier graded sample leads as graded counts only, so its Metrics tab agrees with its seven reports (7 runs, 66 leads, 11 reads a run).
+    - The daily event review's scheduler health row reads Paused, Demo mode while the Demo is on, and an off review records no attempt.
+  - Console:
+    - New `hunts/grants.ts` copies the server's role floors for when role-based access is off.
+    - Turn on also needs sources:read.
+    - The zone-change warning filters the audit log by `event` and reads it less often.
+    - The spend fields are bounded to what the server accepts.
+    - The day list reads every page of the index, and a linked report opens that report.
+  - Hunts page:
+    - Day toggles draw the pressed day as the strong state.
+    - When the review was never enabled, the Schedule tab's title row offers Turn on.
+    - A pair lead's Open in Logs searches both halves of the pair.
+    - Focus returns to the control that opened a dialog, and Show the event moves focus to the event.
+    - `lead=` works on the Leads tab.
+    - Query blocks say Copy the request and show the shortened note beside it.
+    - Seen before is drawn in the chart kit grey.
+    - Each method has one name.
+    - Copy and zone fixes.
+    - Phone layouts for the watchlist and By method.
+  - Elsewhere:
+    - In Inbox preferences the review's category reads In-app off while it is off.
+    - Both In-app marks are now named images, which also clears an axe violation the page already had.
+  - Records: the Help Center page, the knowledge corpus (1,450 chunks), the metrics sample, STEP-3A and STEP-3B section 8, and HANDOFF-REL were updated.
+  - The slot 2 tie-break (C3R-7) was left for the orchestrator's ruling. The audit-view cost of the zone warning is recorded as a known limitation.
+- Tests:
+  - Backend: the touched and pinned hunt and health files pass, test_app_knowledge passes, and the ruff fatal set is clean.
+  - `decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py` are unchanged.
+  - Vitest: the Hunts suite plus the Inbox and notification files, 226 passed. Lint 0 errors and 0 warnings; check:types shows no drift; gates pass.
+  - Stamped entry 317,935 B (HUNT +695 B of its 700 B); bundle-first-paint 34 of 34; check_docs 98 pages.
+  - Seeded Demo live checks and screenshots: axe 0, no horizontal scroll at 390 px.
+- Status: done; the C3R-7 ruling is open with the orchestrator.
+- Next:
+  - Orchestrator: rule on the slot 2 tie-break, add the prompt-library line after CHATUI merges, and merge r20/hunt-3. Expect conflicts in demo_chat.py and docs/analyst/chat.md.
+  - REL: take the HUNT-final screenshots and the updated known limitations from HANDOFF-REL.
+
+### 2026-12-16 23:40Z, orchestrator, Round 20 HUNT part 3 merged
+- Context: HUNT part 3 finished: the slot 2 fix, lead triage (REV-08) and the Health link (step A), the Hunts page with the enable flow and the Console mirrors (step B), the Help Center pages (step C), then contract and experience reviews (22 findings) and a fix pass.
+- Did: merged `r20/hunt-3` into `claude/round20`; only the knowledge corpus conflicted, regenerated (1,458 chunks); the Console map, the generated types (no drift) and the docs check (98 pages) are current; the hunting page now says the Demo answers every promptbook step (the chat integration's fix). Rulings: HUNT3-C3R-7, slot 2's tie-break by the pair's window events after prevalence, is accepted into HUNT2-R9 (it restores the first-time admin sign-in pin on all seven weekdays and leaves canary recall unchanged); HUNT3-X3X-8 (the zone-change warning still records an audit view, once per plan revision in a session) is a known limitation; the old report documents kept past 90 days go to the integration review fixes.
+- Tests: on the merged tree, the promptbook, Demo chat planner, app knowledge, hunt Demo, hunt routes, triage, Health route and producer contract files: 516 passed; the Hunts, chat and Health Vitest suites: 184 files, 2,846 passed.
+- Status: in progress.
+- Next: the integration review of the whole tree with adversarial verification, its fixes, the full gates, the REL part 2a records and the pull request into Testing.
