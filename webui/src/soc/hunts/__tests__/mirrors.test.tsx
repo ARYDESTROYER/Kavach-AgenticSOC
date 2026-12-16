@@ -130,6 +130,9 @@ describe('the Inbox category (4.9.2)', () => {
     // Off, its In-app cell reads off too (it never claims the inbox records it), while an
     // ordinary category keeps the always-on mark.
     expect(screen.getByTestId('notif-inapp-off-hunt_report')).toHaveAttribute('aria-label', 'In-app off');
+    // Named images, so the cells are announced (an aria-label on a plain span is not).
+    expect(screen.getByRole('img', { name: 'In-app off' })).toBe(screen.getByTestId('notif-inapp-off-hunt_report'));
+    expect(screen.getAllByRole('img', { name: 'In-app always on' }).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('notif-inapp-off-mention')).toBeNull();
     fireEvent.click(hunt);
     await waitFor(() => expect(screen.queryByTestId('notif-inapp-off-hunt_report')).toBeNull());

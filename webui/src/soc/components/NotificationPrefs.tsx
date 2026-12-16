@@ -309,6 +309,9 @@ export function NotificationPrefs({ className, onSaved }: NotificationPrefsProps
                       <span
                         className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground"
                         title="Off: the inbox does not record this category for you"
+                        // A named image: an aria-label on a plain span is not announced (axe
+                        // aria-prohibited-attr).
+                        role="img"
                         aria-label="In-app off"
                         data-testid={`notif-inapp-off-${cat}`}
                       >
@@ -318,6 +321,7 @@ export function NotificationPrefs({ className, onSaved }: NotificationPrefsProps
                       <span
                         className="inline-flex size-6 items-center justify-center rounded-full bg-success/10 text-success"
                         title="The in-app inbox always records this category"
+                        role="img"
                         aria-label="In-app always on"
                       >
                         <Check className="size-3.5" aria-hidden />

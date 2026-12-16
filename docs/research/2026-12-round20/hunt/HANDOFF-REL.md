@@ -57,9 +57,15 @@ declared Events feeds only; it now lists the Events feeds it read.
 
 ## 2. What's new highlights
 
-Screenshots are in the round's scratch folder, `shots/HUNT-p3/final/` (seeded Demo, 1440 x 900
-light and dark, 390 x 844 phone, deviceScaleFactor 1); the enable dialog was taken with Demo Mode
-off (`shots/HUNT-p3/final/hunts-enable-*`). File names follow SPEC 10.6 with the view appended.
+Screenshots are in the round's scratch folder, `shots/HUNT-final/` (retaken after the part 3
+review fixes; seeded Demo, 1440 x 900 light and dark, 390 x 844 phone, deviceScaleFactor 1); the
+enable dialog and `hunts-schedule-off-*`, `hunts-schedule-setup-*` and `hunts-days-*` were taken
+with Demo Mode off. File names follow SPEC 10.6 with the view appended. The fixes add
+`hunts-report-methods-*` (query blocks), `hunts-pair-lead-card-*` and `hunts-pair-logs-*` (a pair
+lead's Logs link), `hunts-days-*` (day toggles), `hunts-schedule-setup-*` (Turn on in the title
+row), `hunts-watchlist-phone-*`, `hunts-metrics-methods-phone-*`, `health-workers-*` (Paused,
+Demo mode) and `inbox-prefs-*` (In-app off). The older `shots/HUNT-p3/final/` set shows the page
+before the fixes (16 runs on the Metrics tab, the old day toggles).
 
 1. **Title:** A daily event review at 06:00
    **Text (SPEC 10.5):** Every morning the review reads the previous day's event logs, not the
@@ -307,11 +313,12 @@ Elasticsearch 8.19 CI lane, saved hunts, Sigma import, the lab run, and the 9 dr
   B): cold ready 523 ms light and 373 ms dark (every-page budget 600; the UIX budget 400 is passed
   in light), route ready 100 and 80 ms, CLS 0.000, longest task 63 and 60 ms, TBT 26 and 10 ms,
   INP on the Leads table 48 and 40 ms; axe 0 on every tab in both themes; reduced motion clean.
-- **Entry chunk** (stamped build as CI builds it): 317,935 B after step C (step C changed no
-  Console source code), +695 B over 317,240 B before HUNT part 3; HUNT holds 700 B (DECISIONS).
+- **Entry chunk** (stamped build as CI builds it): 317,935 B after step C and again after the
+  review fixes, +695 B over 317,240 B before HUNT part 3; HUNT holds 700 B (DECISIONS).
   The Round 19 baseline was 316,622 B and the budget is 318,986 B.
-- **Help Center:** 98 public pages (93 before step C); the knowledge corpus 1,448 chunks (1,362
-  before step C); the console map is unchanged by step C.
+- **Help Center:** 98 public pages (93 before step C); the knowledge corpus 1,450 chunks after
+  the review fixes (1,448 after step C, 1,362 before it); the console map is unchanged by step C
+  and the fixes.
 
 ## 8. Notes for the integration and the orchestrator
 

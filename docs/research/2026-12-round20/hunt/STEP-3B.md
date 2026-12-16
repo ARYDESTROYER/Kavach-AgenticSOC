@@ -184,12 +184,12 @@ on the overlays the script opens, both themes; the reduced-motion check finds no
 | X3X-5 | The enable dialog returns focus to the control that opened it (`openerRef`, with the title row's action as the fallback); each lead dialog returns focus to its own button (one ref per action; the phone menu's trigger in the compact layout). |
 | X3X-6 | After "Show the event" focus moves to the first event (or the events list, `tabIndex=-1`). |
 | X3X-7 | The Leads tab opens the sheet for `lead=` (with `run=`, that run's lead) once the rows hold it, and opening or closing a sheet writes or clears `run=` and `lead=`. |
-| X3X-9 | Inbox preferences: a default-off category that is off reads **In-app off** (no always-on check); its note reads "Off by default. The review's owner and whoever starts a run get it unless they turn it off." |
+| X3X-9 | Inbox preferences: a default-off category that is off reads **In-app off** (no always-on check); its note reads "Off by default. The review's owner and whoever starts a run get it unless they turn it off." Both In-app marks are named images (`role="img"`), which also clears an axe `aria-prohibited-attr` on the always-on mark that the page had before. |
 | X3X-10 | Report query blocks: **Copy the request** (it copies the request as sent), "Shortened, the full request is in the audit log." beside it, and the indicator sweep's line "Watchlist and case indicators in every role field" (`QUERY_LINES`). |
 | X3X-11 | Seen before in Leads per day uses the chart kit's `chart-8` grey (bars and legend). |
 | X3X-12 | `METHOD_WORDS` and `FAMILY_WORDS` read the slot names ("First-seen pairs", "Rare values"). |
 | X3X-13 | "Records: Events" as one phrase; the lead sheet's subtitle names the report's zone; a grading key in Demo Mode announces the Demo reason. |
-| X3X-15 | A watchlist entry stacks below `sm` (Kind and Remove, then Value and Note at full width); on a phone By method is a `ListRows` list. |
+| X3X-15 | A watchlist entry stacks below `sm` (Kind and Remove, then Value and Note at full width); on a phone By method is a list of rows in the `ListRows` pattern (plain markup: importing `ListRows` added the `list-row` and `route-link` chunks to the entry's preload map, 7 B over HUNT's 700 B). |
 
 Tests: `HuntsPage.states.test.tsx` (floors, the Schedule tab's Turn on, Turn on without
 `sources:read`, focus return, `lead=`, the index paging, a linked run), `ScheduleTab.test.tsx`
@@ -199,4 +199,13 @@ event, focus back to each action), `LeadsTab.keyboard.test.tsx` (the Demo key, t
 zone), `MetricsTab.test.tsx` (the grey, the phone list), `ReportView.test.tsx` (Copy the
 request, the sweep's line, the shortened note, Records: Events), `mirrors.test.tsx` (In-app
 off).
+
+Checked in the seeded Demo (ports of this step): the Metrics tab reads 7 runs, 66 leads and 11 reads
+a run; Seen before is 4.64:1 (light) and 8.16:1 (dark) against its panel; a pair lead's Open in
+Logs opens `@user:"sgupta" AND @ip:"10.20.1.0/24"` with its one event; Show the event moves focus
+to "Open event at 08:58:06 from Elasticsearch (ECS logs)"; with Demo Mode off, the never-enabled
+Schedule tab's title row reads Turn on, Tue and Sat off read `aria-pressed=false` drawn quiet, and
+Escape in the enable dialog returns focus to the Schedule tab's Turn on; Health reads the daily
+event review "Paused, Demo mode"; axe 0 on every capture. Stamped entry 317,935 B (+695 B over
+317,240 B), `bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1` 34 of 34.
 
