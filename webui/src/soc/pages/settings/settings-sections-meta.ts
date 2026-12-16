@@ -660,7 +660,7 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'case_policy', anchor: 'case-policy-priority', label: 'Priority matrix', keywords: ['priority', 'impact', 'urgency', 'p1', 'p2', 'matrix'] },
   { section: 'case_policy', anchor: 'case-policy-suppression', label: 'Suppression rules', keywords: ['suppression', 'suppress', 'drop', 'mute', 'benign', 'noise'] },
   // General › Automation (Round 20, HUNT SPEC 6.1): the daily event review's link group.
-  { section: 'automation', anchor: 'automation-daily-event-review', label: 'Daily event review', keywords: ['hunt', 'hunts', 'threat hunting', 'daily event review', '06:00', 'morning review', 'leads', 'random sample', 'first seen', 'rare', 'schedule'] },
+  { section: 'automation', anchor: 'automation-daily-event-review', label: 'Daily event review', keywords: ['hunt', 'hunts', 'threat hunting', '06:00', 'morning review', 'leads', 'random sample', 'first seen', 'rare', 'schedule'] },
   // Integrations › Knowledge & threat context
   { section: 'knowledge', anchor: 'knowledge-rag', label: 'Retrieval', keywords: ['rag', 'retrieval', 'top k', 'vector', 'bm25'] },
   { section: 'knowledge', anchor: 'knowledge-threat', label: 'Threat context panel', keywords: ['threat context', 'ioc', 'mitre', 'reputation'] },
