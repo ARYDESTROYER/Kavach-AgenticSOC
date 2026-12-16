@@ -112,12 +112,15 @@ ROTATION_OVERRIDE: ContextVar[Any] = ContextVar("hunt_rotation_override", defaul
 
 @contextlib.contextmanager
 def rotation_override(rotation: Any) -> Any:
-    """Run the review inside the block with a fixed rotation (the canary harness only)."""
+    """Run the review inside the block with a fixed rotation (the canary harness and the
+    Demo's seven reports only)."""
     token = ROTATION_OVERRIDE.set(rotation)
     try:
         yield rotation
     finally:
-        ROTATION_OVERRIDE.reset(token)
+        # A run the loop dropped at shutdown is closed in another context.
+        with contextlib.suppress(ValueError):
+            ROTATION_OVERRIDE.reset(token)
 
 
 class ManualRunRefused(Exception):

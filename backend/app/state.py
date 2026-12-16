@@ -1739,6 +1739,8 @@ class AppState:
             "runbooks": self.runbook_library,
             "runbook_runs": self.runbook_runs,
             "rule_versions": getattr(self, "rule_versions", None),
+            # Round 20 (HUNT-D14): the daily event review's store of the ACTIVE view.
+            "hunts": self.active_hunt_store,
             # Round 12 (P1-4): the caller's chat answer ratings, over the ACTIVE chat
             # KV (the demo stack's in Demo Mode), read as aggregates only.
             "chat_feedback": self._chat_feedback_store(),
@@ -1750,6 +1752,17 @@ class AppState:
                 prefs=prefs, query_source_for=self.active_source_for_id,
             ))
         return ChatToolContext(**fields)
+
+    async def active_hunt_store(self, wait: bool = True):
+        """The daily event review's store of the ACTIVE view (Round 20, HUNT-D14): the Demo's
+        seven computed reports while Demo Mode is on (``engine/demo_hunts.py``), else the real
+        ``hunts`` store. ``wait=False`` never starts the Demo's computation: ``None`` until a
+        Hunts read or ``hunt_reports`` has computed it (the starters read it so)."""
+        if self._demo is not None:
+            from .engine import demo_hunts
+
+            return await demo_hunts.demo_store(self) if wait else demo_hunts.computed_store(self)
+        return self.hunt_store
 
     def _chat_feedback_store(self):
         """The chat feedback store over the ACTIVE chat KV (Round 12, P1-4), or None

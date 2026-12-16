@@ -2483,7 +2483,18 @@ def _starter_slots(client: TestClient) -> dict[str, dict[str, Any]]:
         "hunt": {"technique": technique, "n": technique_n},
         "approvals": {"n": 2}, "approvals_one": {}, "platform": {}, "demo": {}, "triage": {}, "posture": {},
         "report": {}, "explain_metric": {}, "learn_app": {}, "connect_source": {},
+        # Round 20 (HUNT-D14): the Demo's newest seeded morning review, read from its store.
+        "daily_review": _daily_review_slots(client),
     }
+
+
+def _daily_review_slots(client: TestClient) -> dict[str, Any]:
+    async def read() -> dict[str, Any]:
+        store = await _state(client).active_hunt_store()
+        rows = (await store.read("index")).get("rows") or []
+        return {"n": int(rows[0]["leads"]), "k": int(rows[0]["new_leads"])}
+
+    return client.portal.call(read)  # type: ignore[union-attr]
 
 
 def _report_section_text(response: dict[str, Any], heading: str) -> str:
@@ -2575,7 +2586,9 @@ def test_every_send_template_is_covered() -> None:
                "shift_handoff", "weekly", "monthly", "hunt", "approvals", "approvals_one", "platform", "demo",
                "triage", "posture", "report", "explain_metric", "learn_app", "connect_source",
                # Polish round PB5: the wordings without a reference the length rule uses.
-               "noisy_rule_unnamed", "silent_source_unnamed"}
+               "noisy_rule_unnamed", "silent_source_unnamed",
+               # Round 20 (HUNT-D14): the morning's daily event review.
+               "daily_review"}
     assert set(_SEND_TEMPLATES) == covered, set(_SEND_TEMPLATES) ^ covered
 
 

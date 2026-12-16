@@ -187,6 +187,15 @@ async def demo_store(state: Any) -> Any:
         raise
 
 
+def computed_store(state: Any) -> Any:
+    """The Demo's store when its seven reports are already computed, else ``None`` (never
+    starts the computation)."""
+    task = _TASKS.get(str(getattr(state, "demo_run_id", "") or ""))
+    if task is None or not task.done() or task.cancelled() or task.exception() is not None:
+        return None
+    return task.result()
+
+
 async def _compute(state: Any) -> Any:
     from . import hunt_run
     from .hunt_reader import LIMITER_OVERRIDE
@@ -207,8 +216,11 @@ async def _compute(state: Any) -> Any:
             await _one_run(state, store, s_day, k)
         await _finish_demo(store, s_day)
     finally:
-        hunt_run.QUIET.reset(quiet)
-        LIMITER_OVERRIDE.reset(token)
+        # A computation the loop dropped at shutdown is closed in another context.
+        with contextlib.suppress(ValueError):
+            hunt_run.QUIET.reset(quiet)
+        with contextlib.suppress(ValueError):
+            LIMITER_OVERRIDE.reset(token)
     LAST_SECONDS[str(getattr(state, "demo_run_id", "") or "")] = round(asyncio.get_running_loop().time() - started, 3)
     return store
 
@@ -403,5 +415,5 @@ def reset() -> None:
 
 __all__ = [
     "DEMO_LIBRARY", "DEMO_OWNER", "DEMO_SALT", "DEMO_WATCHLIST", "LAST_SECONDS", "demo_prefs", "demo_source",
-    "demo_start_ms", "demo_store", "demo_today", "reset", "run_id_for", "schedule_view", "start_date",
+    "computed_store", "demo_start_ms", "demo_store", "demo_today", "reset", "run_id_for", "schedule_view", "start_date",
 ]

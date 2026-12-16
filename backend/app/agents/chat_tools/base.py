@@ -306,6 +306,10 @@ class ChatToolContext:
     runbook_runs: Any = None
     playbooks: Any = None
     rule_versions: Any = None
+    # Round 20 (HUNT SPEC 4.10.1, HUNT-D14): ``await hunts()`` is the daily event review's
+    # store of the ACTIVE view (the Demo's seven reports while Demo Mode is on), which
+    # ``hunt_reports`` and the ``daily_review`` starter read. None = no review here.
+    hunts: Callable[[], Any] | None = None
     # Round 12 (SYNTHESIS-chat P1-4): the caller's chat answer ratings
     # (``stores.chat_feedback.ChatFeedbackStore`` over the ACTIVE chat KV). Tools read
     # aggregates only (``breakdown``), never a comment. None = not measured.

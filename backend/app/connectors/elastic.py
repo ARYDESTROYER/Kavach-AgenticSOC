@@ -229,6 +229,11 @@ class LogFilterQuery(StructuredQuery):
     # Round 20 (LOGS SPEC 4.8): the concrete indices a record kind filter reads (from
     # ``engine.record_kind.source_kind_indices``). ``None``: no clause; ``[]``: matches nothing.
     index_any: list[str] | None = None
+    # Round 20 (HUNT-D27): a model's ``where`` condition in the filter grammar, already checked
+    # under ``FieldPolicy.MODEL`` and compiled for this source with bound values (never query
+    # text, ``engine.hunt_grammar``), and its KQL rendering. ``None``: no clause.
+    where_clause: dict[str, Any] | None = None
+    where_kql: str | None = None
 
 
 def _num(value: float) -> str:
@@ -411,6 +416,11 @@ def _log_filter_clauses(
         names = [str(name) for name in index_any if isinstance(name, str) and name]
         clauses.append({"terms": {"_index": names}})
         kql.append(index_terms_kql(names))
+    where = getattr(query, "where_clause", None)
+    if isinstance(where, dict) and where:
+        # Round 20 (HUNT-D27): the compiled ``where`` condition (bound values, typed by caps).
+        clauses.append(where)
+        kql.append(str(getattr(query, "where_kql", None) or "*"))
     lt = getattr(query, "severity_lt", None)
     if lt is not None:
         clause, text = severity_upper_clause(

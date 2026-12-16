@@ -1,5 +1,5 @@
-"""Hunting tools: ``hunt_analyze``, ``run_hunt`` and ``hunt_library`` (Round 20, HUNT SPEC
-4.10.1, 5.5, HUNT-05, HUNT-06).
+"""Hunting tools: ``hunt_analyze``, ``run_hunt``, ``hunt_library`` and ``hunt_reports`` (Round 20,
+HUNT SPEC 4.10.1, 5.5, HUNT-05, HUNT-06, HUNT-D14).
 
 A model chooses a primitive, its fields and, optionally, filter conditions in the
 restricted filter grammar (``where``, ``first``, ``then``, checked under
@@ -1210,6 +1210,155 @@ class HuntLibraryTool(ChatTool):
                            rows=len(entries))
 
 
+# --------------------------------------------------------------------------- #
+# hunt_reports (HUNT-D14): the daily event review's reports and leads, no log read
+# --------------------------------------------------------------------------- #
+#: The most leads one ``hunt_reports`` answer lists (the report keeps at most 40).
+REPORT_LEADS = 40
+#: The report kinds the morning review reads first: a scheduled run (the Demo's seeded ones).
+MORNING_KINDS: tuple[str, ...] = ("scheduled", "demo")
+NO_REVIEW = "The daily event review has no report yet. Turn it on in Hunts, Schedule, or run it once now."
+SLOT_WORDS: dict[str, str] = {"validated": "found something", "invalidated": "found nothing",
+                              "inconclusive": "could not decide", "failed_no_data": "had no data",
+                              "not_run": "did not run"}
+
+
+class HuntReportsInput(ToolInput):
+    kind: Literal["latest", "report", "leads"] = "latest"
+    run_id: str | None = Field(default=None, pattern=r"^hunt-[0-9a-f]{12}$")
+    date: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+
+    @field_validator("kind", "run_id", "date", mode="before")
+    @classmethod
+    def _blank(cls, value: Any) -> Any:
+        return none_if_blank(value)
+
+
+def _entity_text(item: Any) -> str | None:
+    if not isinstance(item, Mapping):
+        return None
+    value = str(item.get("value") or "")
+    return f"{item.get('kind')} {value}" if value else None
+
+
+def _lead_view(lead: Mapping[str, Any]) -> dict[str, Any]:
+    """A lead as the model sees it: counts, methods and entity values (data), never an AI note."""
+    entity = lead.get("entity") or {}
+    pair = lead.get("pair") or None
+    return {
+        "lead_id": lead.get("lead_id"), "entity": {"kind": entity.get("kind"), "value": text(entity.get("value"), 256)},
+        **({"pair": {"kind": pair.get("kind"), "value": text(pair.get("value"), 256)}} if isinstance(pair, Mapping)
+           else {}),
+        "methods": list(lead.get("methods") or [])[:6], "score": int((lead.get("score") or {}).get("total") or
+                                                                       lead.get("score_total") or 0),
+        "new": bool(lead.get("new")), "review_sample": bool(lead.get("review_sample")),
+        "event_total": int(lead.get("event_total") or 0),
+        **({"state": lead.get("state")} if lead.get("state") else {}),
+        **({"grade": lead.get("grade")} if lead.get("grade") else {}),
+    }
+
+
+def _leads_table(leads: Sequence[Mapping[str, Any]], title: str) -> Artifact:
+    """The leads as a ``source`` provenance table: their values come from logs, so none may
+    license a third-party lookup (the taint rule)."""
+    rows = [[_entity_text(x.get("entity")), _entity_text(x.get("pair")), ", ".join(x.get("methods") or []),
+             int((x.get("score") or {}).get("total") or x.get("score_total") or 0),
+             "New today" if x.get("new") else "Seen before", int(x.get("event_total") or 0)]
+            for x in leads[:REPORT_LEADS]]
+    return Artifact(id="a1", kind="table", title=title, title_trusted=True, provenance="source", total=len(leads),
+                    data={"columns": [column("entity", "Entity", untrusted=True), column("pair", "With", untrusted=True),
+                                      column("methods", "Found by"), column("score", "Score", "number"),
+                                      column("new", "New"), column("events", "Events", "number")],
+                          "rows": rows})
+
+
+class HuntReportsTool(ChatTool):
+    name: ClassVar[str] = "hunt_reports"
+    label: ClassVar[str] = "Read the daily event review"
+    running_label: ClassVar[str] = "Reading the daily event review"
+    scope: ClassVar[str] = "platform"
+    requires: ClassVar[tuple[tuple[str, str], ...]] = (("hunts", "read"),)
+    data_source: ClassVar[str] = "The daily event review's reports (no log read)"
+    signature: ClassVar[str] = (
+        "hunt_reports(kind=latest|report|leads, run_id?, date?) -- the daily event review's reports and leads "
+        "(no log read)"
+    )
+    display_keys: ClassVar[tuple[str, ...]] = ("kind", "run_id", "date")
+
+    async def run(self, ctx: ChatToolContext, **inp: Any) -> ToolOutcome:
+        from ...stores.hunts import HuntStoreUnavailable, leads_key, report_payload
+
+        args, error = parse_input(HuntReportsInput, inp)
+        if error is not None:
+            return error
+        provider = getattr(ctx, "hunts", None)
+        if provider is None:
+            return ToolOutcome.failure("The daily event review is not available here.")
+        try:
+            store = await provider()
+            index = await store.read("index")
+            summaries = [r for r in index.get("rows") or [] if isinstance(r, dict)]
+            if args.kind == "leads":
+                reviewed = args.date or next((str(r.get("reviewed_date")) for r in summaries), None)
+                if reviewed is None:
+                    return ToolOutcome(ok=True, summary="no report yet", observation={"note": NO_REVIEW}, rows=0)
+                day = await store.read(leads_key(reviewed))
+                rows = [r for r in day.get("rows") or [] if isinstance(r, dict)]
+                rows.sort(key=lambda r: (-int(r.get("score_total") or 0), str(r.get("lead_id"))))
+                observation = {"reviewed_date": reviewed, "leads": [_lead_view(r) for r in rows[:REPORT_LEADS]],
+                               "more_in_reports": int(day.get("more_in_reports") or 0),
+                               "link": f"#/hunts?tab=leads&from={reviewed}&to={reviewed}"}
+                return ToolOutcome(ok=True, summary=f"{_noun(len(rows), 'lead')} of {reviewed}",
+                                   observation=observation, artifacts=[_leads_table(rows, f"Leads of {reviewed}")],
+                                   rows=len(rows))
+            summary_row = None
+            if args.kind == "report":
+                if not args.run_id:
+                    return ToolOutcome.failure("Invalid input: kind=report needs a run_id from hunt_reports")
+                summary_row = next((r for r in summaries if r.get("run_id") == args.run_id), None)
+            else:
+                pool = [r for r in summaries if r.get("state") != "running"]
+                summary_row = next((r for r in pool if r.get("kind") in MORNING_KINDS), None) or \
+                    next(iter(pool), None)
+            if summary_row is None:
+                note = NO_REVIEW if args.kind == "latest" else "This report is no longer kept."
+                return ToolOutcome(ok=True, summary="no report", observation={"note": note}, rows=0)
+            found = await store.read_report(str(summary_row.get("run_id")))
+        except HuntStoreUnavailable:
+            return ToolOutcome.failure("The daily event review's store cannot be read right now.")
+        if found is None:
+            return ToolOutcome(ok=True, summary="no report", observation={"note": "This report is no longer kept."},
+                               rows=0)
+        report = report_payload(*found)
+        leads = [x for x in report.get("leads") or [] if isinstance(x, dict)]
+        slots = [{"slot": s.get("slot"), "method": s.get("hunt_id") or s.get("method"), "outcome": s.get("outcome"),
+                  "outcome_words": SLOT_WORDS.get(str(s.get("outcome")), str(s.get("outcome"))),
+                  **({"not_run_reason": s.get("not_run_reason")} if s.get("not_run_reason") else {}),
+                  "reads": s.get("reads"), "leads": s.get("leads")} for s in report.get("slots") or []]
+        observation = {
+            "report": {k: report.get(k) for k in ("run_id", "kind", "reviewed_date", "fire_date", "zone", "state",
+                                                  "failure_code", "history_days")},
+            "window": report.get("window"), "leads_total": len(leads),
+            "new_leads": sum(1 for x in leads if x.get("new")), "data_problems": int(summary_row.get("data_problems")
+                                                                                       or 0),
+            "telemetry": [{"kind": t.get("kind"), "sentence": t.get("sentence")} for t in report.get("telemetry") or []
+                          ][:10],
+            "slots": slots, "leads": [_lead_view(x) for x in leads[:REPORT_LEADS]],
+            "reads_used": (report.get("reads") or {}).get("used"),
+            "link": f"#/hunts?run={report.get('run_id')}",
+            "note": "Leads are things to look at, not findings. No leads means nothing matched, never no threat.",
+        }
+        artifacts = [_leads_table(leads, f"Daily event review of {report.get('reviewed_date')}")]
+        artifacts.append(Artifact(
+            id="a2", kind="table", title="Methods", title_trusted=True, provenance="code", total=len(slots),
+            data={"columns": [column("slot", "Slot", "number"), column("method", "Method"),
+                              column("outcome", "Outcome"), column("reads", "Reads", "number"),
+                              column("leads", "Leads", "number")],
+                  "rows": [[s["slot"], s["method"], s["outcome_words"], s["reads"], s["leads"]] for s in slots]}))
+        summary = f"review of {report.get('reviewed_date')}: {_noun(len(leads), 'lead')}"
+        return ToolOutcome(ok=True, summary=summary, observation=observation, artifacts=artifacts, rows=len(leads))
+
+
 def run_hunt_outcome(observation: Mapping[str, Any]) -> dict[str, str] | None:
     """The code outcome a ``run_hunt`` observation states (``{hunt_id, state}``), for HUNT-07's
     comparison of the model's stated state with code's (item 7 reads it)."""
@@ -1220,6 +1369,7 @@ def run_hunt_outcome(observation: Mapping[str, Any]) -> dict[str, str] | None:
 
 
 __all__ = [
-    "HUNT_FIELDS", "HuntAnalyzeInput", "HuntAnalyzeTool", "HuntLibraryTool", "RunHuntInput", "RunHuntTool",
+    "HUNT_FIELDS", "HuntAnalyzeInput", "HuntAnalyzeTool", "HuntLibraryTool", "HuntReportsTool", "RunHuntInput",
+    "RunHuntTool",
     "kinds_line", "run_hunt_outcome",
 ]
