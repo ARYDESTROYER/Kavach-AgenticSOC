@@ -134,8 +134,10 @@ _FIXED_RE = re.compile(r"^\d+(ms|s|m|h|d)$")
 #: ``now``, then any ``+N``/``-N`` of s, m, h or d, then an optional rounding to one.
 _NOW_RE = re.compile(r"^now((?:[+-]\d+[smhd])*)(?:/([smhd]))?$")
 _UNIT_MS = {"s": 1_000, "m": 60_000, "h": 3_600_000, "d": 86_400_000}
-_QS_CLAUSE_RE = re.compile(r"^[A-Za-z0-9_@.\-]+:[^\s:()\"*?\\]+$")
-_QS_WORD_RE = re.compile(r"^[^\s:()\"*?\\]+$")
+#: A ``query_string`` clause strict mode reads: one field and one plain value, neither
+#: starting with ``-`` or ``+`` (Lucene's prohibit and require prefixes), with none of
+#: the query syntax's reserved characters in it.
+_QS_CLAUSE_RE = re.compile(r"^[A-Za-z0-9_@.][A-Za-z0-9_@.\-]*:[^\s:()\"*?\\+\-=<>!{}\[\]^~/&|][^\s:()\"*?\\+=<>!{}\[\]^~/&|]*$")
 
 
 def _raise(path: str, detail: str = "") -> None:
@@ -279,17 +281,29 @@ def _check_query(query: Any, path: str, has_clock: bool) -> None:
 
 
 def _check_query_string(text: str, path: str) -> None:
-    """The fake reads ``field:value`` clauses joined by spaces or AND, and bare words
-    searched in ``message``; anything else (OR, NOT, brackets, quotes, patterns) would
-    be read wrongly, so strict mode refuses it."""
+    """Strict mode accepts only what the fake and Elasticsearch read alike:
+    ``field:value`` clauses joined by an explicit upper-case ``AND``.
+
+    The fake ANDs clauses joined by bare spaces, where Elasticsearch's
+    ``default_operator`` is OR; it reads a lower-case ``and`` as AND, where Elasticsearch
+    reads a search word; it searches a bare word only in ``message``, where Elasticsearch
+    searches every field; and it matches an empty query to everything. Each of those,
+    and OR, NOT, brackets, quotes, patterns and the other reserved characters, is
+    refused."""
     words = [w for w in re.split(r"\s+", text.strip()) if w]
-    for word in words:
-        if word in ("OR", "NOT", "or", "not", "||", "&&", "!"):
-            _raise(path, f"the operator {word!r}")
-        if word in ("AND", "and"):
+    if not words:
+        _raise(path, "an empty query")
+    for i, word in enumerate(words):
+        if i % 2:
+            if word != "AND":
+                _raise(path, f"{word!r} where an explicit AND must join two clauses")
             continue
-        if not (_QS_CLAUSE_RE.fullmatch(word) or _QS_WORD_RE.fullmatch(word)):
-            _raise(path, f"the term {word!r}")
+        if word in ("AND", "OR", "NOT", "and", "or", "not", "||", "&&", "!"):
+            _raise(path, f"the operator {word!r}")
+        if _QS_CLAUSE_RE.fullmatch(word) is None:
+            _raise(path, f"the term {word!r} (only field:value)")
+    if len(words) % 2 == 0:
+        _raise(path, f"a trailing {words[-1]!r}")
 
 
 def _check_function_score(spec: Any, path: str, has_clock: bool) -> None:
@@ -391,6 +405,11 @@ def _check_histogram_interval(opts: Mapping[str, Any], path: str) -> None:
         _raise(f"{path}.calendar_interval", f"interval {calendar!r}")
     if fixed is not None and _FIXED_RE.fullmatch(str(fixed)) is None:
         _raise(f"{path}.fixed_interval", f"interval {fixed!r}")
+    zone = opts.get("time_zone")
+    if fixed is not None and zone is not None and str(zone) not in _UTC_ZONES:
+        # Elasticsearch rounds a fixed interval in local time (a 1d bucket starts at
+        # local midnight); the fake's fixed widths are UTC arithmetic.
+        _raise(f"{path}.time_zone", "a fixed_interval is bucketed in UTC only")
 
 
 def _check_aggs(aggs: Any, path: str, has_clock: bool) -> None:
@@ -609,10 +628,16 @@ def query_score(
     query: Any, doc_id: str, src: Mapping[str, Any], index: str, seq_no: int,
     matches: Callable[[Any, str, Any, str], bool],
 ) -> float:
-    """The score of a matching document: ``function_score`` with ``random_score`` gives
-    its random value (times ``weight``; ``boost_mode`` ``multiply`` multiplies by the
-    inner query's score, 1 for any match); a ``bool`` sums the scores of its matching
-    ``must`` and ``should`` clauses (filter context scores 0); any other clause 1."""
+    """The score of a matching document, as Elasticsearch scores it.
+
+    ``function_score`` with ``random_score`` gives its random value (times ``weight``);
+    ``boost_mode`` ``replace`` keeps that value, while ``multiply`` (Elasticsearch's
+    default) multiplies it by the inner query's score. A ``bool`` sums the scores of its
+    matching ``must`` and ``should`` clauses, so one holding only ``filter`` (or
+    ``must_not``) clauses scores 0, and ``multiply`` over it gives every document 0, as
+    on a real cluster: a seeded draw over a filter window must send ``replace``. An
+    empty ``bool`` is ``match_all`` (1); any other clause scores 1 (a constant-score
+    stand-in, which keeps the order a random value sets)."""
     if not isinstance(query, dict) or not query:
         return 1.0
     (key, spec), = list(query.items())[:1]
@@ -635,8 +660,11 @@ def query_score(
         value = random_score_value(seed, index, key_value) * float(fn.get("weight", 1.0) or 1.0)
         if spec.get("boost_mode", "multiply") == "replace":
             return value
-        return value * (inner if inner > 0 else 1.0)
+        # No substitute for a 0 inner score: Elasticsearch multiplies it through.
+        return value * inner
     if key == "bool" and isinstance(spec, dict):
+        if not any(spec.get(name) for name in ("must", "should", "filter", "must_not")):
+            return 1.0  # an empty bool is match_all
         total = 0.0
         for name in ("must", "should"):
             for clause in spec.get(name) or []:

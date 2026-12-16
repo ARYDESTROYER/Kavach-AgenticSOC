@@ -2,11 +2,15 @@
 mode, clock and sampling support.
 
 Every expected answer here is built by hand from the documents, never by calling the
-fake's own evaluators, so a regression in the fake cannot re-pin itself.
+fake's own evaluators, so a regression in the fake cannot re-pin itself: the random
+scores and the sampler's draw are computed by this file's own SHA-256 helpers, written
+from the formulas of SPEC 4.12.7, and the fake's two formula functions are pinned to
+literal values (``test_the_draw_formulas_are_the_spec_formulas``).
 """
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
 from typing import Any
 
@@ -60,6 +64,23 @@ def _seq(index: str, did: str) -> int:
     return [d for (i, d, *_rest) in ROWS if i == index].index(did)
 
 
+def _unit(text: str) -> float:
+    """SPEC 4.12.7's draw, written out here: the first 8 bytes of SHA-256 of ``text``,
+    big-endian, over 2^64."""
+    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], "big") / 2**64
+
+
+def _score(seed: int, index: str, seq_no: int) -> float:
+    """``random_score`` on ``_seq_no``: SHA-256(``seed:index:seq_no``)."""
+    return _unit(f"{seed}:{index}:{seq_no}")
+
+
+def _kept(seed: int, index: str, doc_id: str, probability: float) -> bool:
+    """``random_sampler``: kept when SHA-256(``sampler:seed:index:id``) falls under the
+    probability (every document at 1)."""
+    return probability >= 1 or _unit(f"sampler:{seed}:{index}:{doc_id}") < probability
+
+
 # --------------------------------------------------------------------------- #
 # 1. _index and _id as composite sources and terms fields
 # --------------------------------------------------------------------------- #
@@ -92,7 +113,7 @@ async def test_composite_sub_aggregations_see_index_id_and_score() -> None:
                                     "idx": {"terms": {"field": "_index"}}}}}}
     resp = await es.search_logs("logs-*", body)
     alice = next(b for b in resp["aggregations"]["g"]["buckets"] if b["key"] == {"u": "alice"})
-    expected = sorted(((random_score_value(7, i, _seq(i, d)), i, d) for (i, d, u, *_r) in ROWS if u == "alice"),
+    expected = sorted(((_score(7, i, _seq(i, d)), i, d) for (i, d, u, *_r) in ROWS if u == "alice"),
                       reverse=True)
     assert [(h["_index"], h["_id"]) for h in alice["top"]["hits"]["hits"]] == [(i, d) for (_s, i, d) in expected]
     assert [h["_score"] for h in alice["top"]["hits"]["hits"]] == pytest.approx([s for (s, _i, _d) in expected])
@@ -109,7 +130,7 @@ async def test_random_score_is_deterministic_by_seed_and_reads_seq_no() -> None:
     second = await _client().search_logs("logs-*", body)
     order = [(h["_index"], h["_id"]) for h in first["hits"]["hits"]]
     assert order == [(h["_index"], h["_id"]) for h in second["hits"]["hits"]]
-    expected = sorted(((random_score_value(42, i, _seq(i, d)), i, d) for (i, d, *_r) in ROWS), reverse=True)
+    expected = sorted(((_score(42, i, _seq(i, d)), i, d) for (i, d, *_r) in ROWS), reverse=True)
     assert order == [(i, d) for (_s, i, d) in expected]
     assert [h["_score"] for h in first["hits"]["hits"]] == pytest.approx([s for (s, _i, _d) in expected])
 
@@ -123,6 +144,53 @@ async def test_seq_no_follows_insertion_order_and_sorts() -> None:
     resp = await _client().search_logs("logs-b", {"size": 10, "sort": [{"_seq_no": "desc"}]})
     assert [h["_id"] for h in resp["hits"]["hits"]] == ["b3", "b2", "b1"]
     assert [h["sort"] for h in resp["hits"]["hits"]] == [[2], [1], [0]]
+
+
+def test_the_draw_formulas_are_the_spec_formulas() -> None:
+    """Literal pins (the first 8 bytes of each SHA-256, in hex), so a change to either
+    formula shifts every canary seed's sample visibly rather than silently."""
+    pins = {("42", "logs-a", 0): 0x8B2B3B80E0B9F6A0, ("42", "logs-b", 2): 0xA19297F1A953EFE4,
+            ("7", "logs-a", 1): 0x181F786173696F9D}
+    for (seed, index, seq_no), head in pins.items():
+        assert random_score_value(int(seed), index, seq_no) == head / 2**64
+        assert _score(int(seed), index, seq_no) == head / 2**64
+    # sampler:11:big-1:d0 reads 0.3014 and sampler:11:big-1:d1 reads 0.9471.
+    assert 0x4D26040B6D4CF7AC / 2**64 == pytest.approx(0.30136132506349955)
+    assert sampler_keeps(11, "big-1", "d0", 0.31) is True and sampler_keeps(11, "big-1", "d0", 0.30) is False
+    assert sampler_keeps(11, "big-1", "d1", 0.5) is False and sampler_keeps(11, "big-1", "d1", 1.0) is True
+    assert _kept(11, "big-1", "d0", 0.31) and not _kept(11, "big-1", "d0", 0.30)
+    # sampler:0:big-1:d7 reads 0.3312: an absent seed reads 0.
+    assert sampler_keeps(0, "big-1", "d7", 0.34) and not sampler_keeps(0, "big-1", "d7", 0.33)
+
+
+async def test_multiply_over_a_filter_only_query_scores_zero_as_elasticsearch() -> None:
+    """Elasticsearch scores a filter-only ``bool`` 0, so ``boost_mode`` ``multiply`` (its
+    default) gives every document 0 and the draw is not random; ``replace`` keeps the
+    random value. A scoring clause (``must``) or an empty ``bool`` (``match_all``)
+    scores 1, so ``multiply`` keeps the random value there."""
+    window = {"bool": {"filter": [{"term": {"event.outcome": "failure"}}]}}
+    fails = [(i, d) for (i, d, _u, _h, outcome, _c) in ROWS if outcome == "failure"]
+    fn = [{"random_score": {"seed": 5, "field": "_seq_no"}}]
+
+    for mode in ({}, {"boost_mode": "multiply"}):
+        flat = await _client().search_logs("logs-*", {"size": 10, "query": {"function_score": {
+            "query": window, "functions": fn, **mode}}})
+        assert [h["_score"] for h in flat["hits"]["hits"]] == [0.0] * len(fails)
+        # Every tie: index, then insertion order, as Elasticsearch breaks equal scores.
+        assert [(h["_index"], h["_id"]) for h in flat["hits"]["hits"]] == fails
+
+    expected = sorted(((_score(5, i, _seq(i, d)), i, d) for (i, d) in fails), reverse=True)
+    drawn = await _client().search_logs("logs-*", {"size": 10, "query": {"function_score": {
+        "query": window, "functions": fn, "boost_mode": "replace"}}})
+    assert [(h["_index"], h["_id"]) for h in drawn["hits"]["hits"]] == [(i, d) for (_s, i, d) in expected]
+    assert [h["_score"] for h in drawn["hits"]["hits"]] == pytest.approx([s for (s, _i, _d) in expected])
+
+    for inner in ({"bool": {"must": [{"term": {"event.outcome": "failure"}}]}}, {"bool": {}}):
+        scored = await _client().search_logs("logs-*", {"size": 10, "query": {"function_score": {
+            "query": inner, "functions": fn}}})
+        assert all(h["_score"] > 0 for h in scored["hits"]["hits"])
+        assert [h["_score"] for h in scored["hits"]["hits"]] == pytest.approx(sorted(
+            (_score(5, h["_index"], _seq(h["_index"], h["_id"])) for h in scored["hits"]["hits"]), reverse=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -161,7 +229,7 @@ async def test_random_sampler_is_exact_at_one_and_scaled_by_seed_below() -> None
     body = {"size": 0, "aggs": {"s": {"random_sampler": {"probability": 0.25, "seed": 11},
                                       "aggs": {"u": {"terms": {"field": "user.name"}},
                                                "n": {"value_count": {"field": "user.name"}}}}}}
-    kept = [n for n in range(400) if sampler_keeps(11, "big-1", f"d{n}", 0.25)]
+    kept = [n for n in range(400) if _kept(11, "big-1", f"d{n}", 0.25)]
     resp = await es.search_logs("big-*", body)
     sample = resp["aggregations"]["s"]
     assert sample["doc_count"] == len(kept) and sample["probability"] == 0.25 and sample["seed"] == 11
@@ -173,10 +241,10 @@ async def test_random_sampler_is_exact_at_one_and_scaled_by_seed_below() -> None
     other = await es.search_logs("big-*", {"size": 0, "aggs": {"s": {"random_sampler": {
         "probability": 0.25, "seed": 12}}}})
     assert other["aggregations"]["s"]["doc_count"] == sum(
-        1 for n in range(400) if sampler_keeps(12, "big-1", f"d{n}", 0.25))
+        1 for n in range(400) if _kept(12, "big-1", f"d{n}", 0.25))
     absent_seed = await es.search_logs("big-*", {"size": 0, "aggs": {"s": {"random_sampler": {"probability": 0.25}}}})
     assert absent_seed["aggregations"]["s"]["doc_count"] == sum(
-        1 for n in range(400) if sampler_keeps(0, "big-1", f"d{n}", 0.25))
+        1 for n in range(400) if _kept(0, "big-1", f"d{n}", 0.25))
 
 
 # --------------------------------------------------------------------------- #
@@ -299,6 +367,22 @@ async def test_inject_partial_picks_searches_with_when() -> None:
     ({"query": {"range": {"@timestamp": {"gte": "yesterday"}}}}, "query.range.@timestamp.gte"),
     ({"query": {"range": {"@timestamp": {"gte": "now-1w"}}}}, "query.range.@timestamp.gte"),
     ({"query": {"query_string": {"query": "a:1 OR b:2"}}}, "query.query_string"),
+    # Elasticsearch joins bare spaces with OR (the fake ANDs them), reads a lower-case
+    # ``and`` as a word, searches a bare word in every field (the fake: ``message``),
+    # and reads ``/`` as a pattern.
+    ({"query": {"query_string": {"query": "user.name:alice host.name:ws-1"}}}, "query.query_string"),
+    ({"query": {"query_string": {"query": "user.name:alice and host.name:ws-1"}}}, "query.query_string"),
+    ({"query": {"query_string": {"query": "user.name:alice AND"}}}, "query.query_string"),
+    ({"query": {"query_string": {"query": "alice"}}}, "query.query_string"),
+    ({"query": {"query_string": {"query": "source.ip:198.51.100.0/24"}}}, "query.query_string"),
+    ({"query": {"query_string": {"query": "-user.name:alice"}}}, "query.query_string"),
+    ({"query": {"query_string": {"query": "  "}}}, "query.query_string"),
+    # Elasticsearch rounds a fixed interval in local time; the fake's widths are UTC.
+    ({"aggs": {"a": {"date_histogram": {"field": "@timestamp", "fixed_interval": "1d", "time_zone": "+05:30"}}}},
+     "aggs.a.date_histogram.time_zone"),
+    ({"aggs": {"a": {"composite": {"sources": [{"d": {"date_histogram": {
+        "field": "@timestamp", "fixed_interval": "1h", "time_zone": "Asia/Kolkata"}}}]}}}},
+     "aggs.a.composite.sources[0].d.date_histogram.time_zone"),
     ({"query": {"function_score": {"query": {"match_all": {}}, "functions": [{"field_value_factor": {}}]}}},
      "query.function_score.functions[0]"),
     ({"collapse": {"field": "user.name"}}, "collapse"),
@@ -367,6 +451,29 @@ async def test_every_strict_aggregation_entry_answers(key: str) -> None:
     es = _client(strict=True)
     resp = await es.search_logs("logs-*", {"size": 0, "aggs": {"a": STRICT_TABLE_AGGS[key]}})
     assert "a" in resp["aggregations"] and es.refusals == []
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_the_match_long_form_reads_its_query(strict: bool) -> None:
+    es = _client(strict=strict)
+    short = await es.search_logs("logs-*", {"query": {"match": {"user.name": "alice"}}, "size": 10})
+    long = await es.search_logs("logs-*", {"query": {"match": {"user.name": {"query": "alice"}}}, "size": 10})
+    assert [h["_id"] for h in long["hits"]["hits"]] == ["a1", "a2", "b2"]
+    assert [h["_id"] for h in short["hits"]["hits"]] == ["a1", "a2", "b2"]
+    assert es.refusals == []
+
+
+async def test_strict_reads_explicit_and_query_strings_and_utc_fixed_intervals() -> None:
+    es = _client(strict=True)
+    both = await es.search_logs("logs-*", {"size": 10, "query": {"query_string": {
+        "query": "user.name:alice AND event.outcome:failure AND event.category:authentication"}}})
+    assert [h["_id"] for h in both["hits"]["hits"]] == ["a1", "b2"]
+    one = await es.search_logs("logs-*", {"size": 10, "query": {"query_string": {"query": "host.name:ws-1"}}})
+    assert [h["_id"] for h in one["hits"]["hits"]] == ["a1", "a2", "b1"]
+    hourly = await es.search_logs("logs-*", {"size": 0, "aggs": {"t": {"date_histogram": {
+        "field": "@timestamp", "fixed_interval": "1h", "time_zone": "UTC"}}}})
+    assert [(b["key"], b["doc_count"]) for b in hourly["aggregations"]["t"]["buckets"]] == [(T0_MS, 6)]
+    assert es.refusals == []
 
 
 async def test_strict_histogram_fills_empty_buckets_between_the_first_and_last() -> None:

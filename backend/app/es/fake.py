@@ -1166,6 +1166,10 @@ def _matches(
         return dotted_get(src, query["exists"]["field"]) is not None
     if "match" in query:
         (field, value), = query["match"].items()
+        if isinstance(value, dict):
+            # Round 20 (HUNT-10): the long form ``{field: {"query": ...}}`` reads its
+            # ``query``, as ``match_phrase`` does (it compared the object's text before).
+            value = value.get("query", "")
         actual = dotted_get(src, field)
         return actual is not None and str(value).lower() in str(actual).lower()
     if "match_phrase" in query:
@@ -1211,6 +1215,9 @@ def _matches(
         # space/AND-separated ``field:value`` clauses (ALL must match). Enough to
         # exercise a feed-scoping filter without a real Lucene parser. A clause with
         # no ``:`` is treated as a free-text substring over the ``message`` field.
+        # Elasticsearch joins bare spaces with OR and searches a bare word in every
+        # field, so strict mode (Round 20) accepts only ``field:value`` clauses joined
+        # by an explicit ``AND`` (``fake_sampling._check_query_string``).
         qs = str(query["query_string"].get("query", "")).strip()
         if not qs:
             return True
