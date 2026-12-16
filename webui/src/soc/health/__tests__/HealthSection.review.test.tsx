@@ -60,7 +60,8 @@ describe('keyboard focus stays on the page (HX-2)', () => {
     const read = pending<RuntimeHealth>();
     readMock.mockReturnValueOnce(read.promise);
     const button = refreshButton();
-    button.focus();
+    // Refresh opens its tooltip on keyboard focus (a state update), so focus it inside act.
+    act(() => button.focus());
     fireEvent.click(button);
     // Busy, not disabled: a disabled focused button drops the keyboard to the page.
     await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
