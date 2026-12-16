@@ -144,3 +144,61 @@ describe('British spelling in the UIX copy (D26)', () => {
     expect(texts.filter((t) => AMERICAN.some((re) => re.test(t)))).toHaveLength(4);
   });
 });
+
+/**
+ * Round 20 REL (SPEC section 6, acceptance 19): the What's new copy. The generated notes
+ * (`whats-new/release-notes.gen.json`) are not a source file the guard above parses, so
+ * every string a person reads in them (titles, summaries, details, alt texts, captions) is
+ * read here against the same list. Published releases are history and never change (REL-D8),
+ * so only a release that is not yet published is read.
+ */
+const NOTES_FILE = path.join(SRC, 'soc', 'whats-new', 'release-notes.gen.json');
+/** Keys whose values are identifiers, paths or enumerations, never copy. */
+const NOTES_NON_COPY = new Set(['id', 'help', 'docs', 'light', 'dark', 'page', 'requires', 'kind', 'area', 'version', 'status', 'date', 'schema', 'generated_by', 'latest']);
+
+/** Every copy string of the releases not yet published, with its JSON path. */
+export function notesCopy(notes: unknown): { where: string; text: string }[] {
+  const out: { where: string; text: string }[] = [];
+  const walk = (value: unknown, where: string, key: string) => {
+    if (typeof value === 'string') {
+      if (!NOTES_NON_COPY.has(key)) out.push({ where, text: value });
+    } else if (Array.isArray(value)) {
+      value.forEach((item, i) => walk(item, `${where}[${i}]`, key));
+    } else if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value)) walk(v, `${where}.${k}`, k);
+    }
+  };
+  const releases = (notes as { releases?: { status?: string; version?: string }[] }).releases ?? [];
+  for (const release of releases) {
+    if (release.status === 'released') continue;
+    walk(release, `releases(${release.version})`, '');
+  }
+  return out;
+}
+
+describe("British spelling in the What's new notes (REL acceptance 19)", () => {
+  const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8')) as unknown;
+
+  it('reads the copy of every release not yet published', () => {
+    expect(notesCopy(notes).length).toBeGreaterThan(40);
+  });
+
+  it('finds no American spelling and no "Demo Mode" in the notes a person reads', () => {
+    const hits = notesCopy(notes)
+      .filter((copy) => AMERICAN.some((re) => re.test(copy.text)))
+      .map((copy) => `${copy.where}: ${copy.text.slice(0, 120)}`);
+    expect(hits).toEqual([]);
+  });
+
+  it('fails a planted American spelling in a copy of the notes (self-test)', () => {
+    const planted = JSON.parse(JSON.stringify(notes)) as {
+      releases: { status: string; updates: { highlights: { summary: string; help: string }[] }[] }[];
+    };
+    const open = planted.releases.find((r) => r.status !== 'released');
+    expect(open).toBeDefined();
+    open!.updates[0].highlights[0].summary = 'Customize the color of each panel.';
+    open!.updates[0].highlights[0].help = 'administration/customization/';
+    const hits = notesCopy(planted).filter((copy) => AMERICAN.some((re) => re.test(copy.text)));
+    expect(hits.map((h) => h.text)).toEqual(['Customize the color of each panel.']);
+  });
+});
