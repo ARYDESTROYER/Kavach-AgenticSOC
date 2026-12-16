@@ -11,7 +11,7 @@ of pre-send rows); this file adds step B (the investigator) and states what part
 
 ### 1.1 The v2 adapter (`backend/app/agents/investigator_logs.py`, SPEC 4.10)
 
-- `LogAccessOptions` (frozen dataclass): `cap`, `max_window`, `opening="case"`
+- `LogAccessOptions` (frozen dataclass): `cap`, `max_window="30d"`, `opening="case"`
   (`"case" | "entity_only" | "off"`), `opening_entities=()`, `sources="all"`,
   `enrich_counterparts=False`, `surface=""`, `actor="investigator"`, `actor_type="agent"`,
   `on_behalf_of=None`, `read_class="investigation"`. `options_for(prefs, *, surface,
@@ -29,8 +29,11 @@ of pre-send rows); this file adds step B (the investigator) and states what part
   LogAccessRun`. A run holds the context, a `TaintLedger(max_log_reads=cap)`, the read records,
   the refs, the ungrounded count and the fail-safe record. Its tools (`run.tools(enrich=...)`):
   `investigate_entity`, `log_stats`, `search_logs`, `log_fields` (the chat tools behind the
-  adapter, keys checked against `TOOL_KEYS`), `es_query` (ids mode: member ids and refs already
-  seen), `surrounding_events` (`ref`, `minutes`) and `enrich` behind the allowlist (LOGS-D13).
+  adapter, keys checked against `tool_keys(tool)`: the SPEC 4.10 table, where the shared filters of
+  `search_logs` and `log_stats`, `filter_keys()`, and their schemas are read from
+  `ADAPTER_PASSTHROUGH_KEYS` at call time, so HUNT's one line admits and forwards `where`),
+  `es_query` (ids mode: member ids and refs already seen), `surrounding_events` (`ref`,
+  `minutes`) and `enrich` behind the allowlist (LOGS-D13).
 - Windows: the case window (first seen minus 1 hour to last seen plus 15 minutes, clamped to
   `max_window`), `widen` of `24h`, `7d` or `30d` with a `widen_reason`
   (`no_activity_in_window`, `need_baseline`, `need_first_seen_history`, `other`) and an optional
@@ -49,9 +52,10 @@ of pre-send rows); this file adds step B (the investigator) and states what part
   digests that keep their refs).
 - Grounding (5.7, LOGS-D10, LOGS-D30): `run.ground(verdict, cluster)` keeps member ids
   (`cited: "member"`), sample refs `Rn.m` (`cited: "sample"`, the native id in `event_ids`) and read
-  refs `Rn` (`read_refs`, and up to 10 rows the model did not see as `cited: "read"`, never in
-  `event_ids`); drops anything else and counts it; fills `queries` (at most 4) and the legacy
-  `query`; sets `reproduce_query` from the cited read with most refs on the origin source, else
+  refs `Rn` (`read_refs`, and up to 10 rows the model did not see, newest first, as `cited:
+  "read"`, never in `event_ids`); drops anything else and counts it; fills `queries` (at most 4,
+  `grammar` from `engine.hunt_grammar.grammar_text` of the read's `where` text when that module is
+  present, else null) and the legacy `query`; sets `reproduce_query` from the cited read with most refs on the origin source, else
   `entity_kql`; when dropped citations are at least as many as kept ones on a verdict that cited
   anything, the verdict becomes `NEEDS_HUMAN` at 0.0 with `FAIL_SAFE_ACTION` and `run.fail_safe`
   records the model's verdict (the case manager's `decide()` is not touched).
@@ -221,9 +225,11 @@ With the fail-safe: `"grounding_fail_safe": {"model_verdict": "FALSE_POSITIVE",
 ```
 
 A sample ref adds `{"cited": "sample", "read_ref": "R4.1"}` and its native id to `event_ids`; a read
-ref with unseen rows adds up to 10 `{"cited": "read", "read_ref": "R4"}` and one `queries` entry per
-source that held a cited row: `{"source_id", "source_name", "language": "kql" | "ring" | "other",
-"query", "grammar": null}`. On a Demo simulator the legacy `query` is the simulator's announced
+ref with unseen rows adds up to 10 `{"cited": "read", "read_ref": "R4"}` (its newest rows the model
+was not shown) and one `queries` entry per source that held a cited row: `{"source_id",
+"source_name", "language": "kql" | "ring" | "other", "query", "grammar"}`; `grammar` stays null until
+HUNT-05 adds `where` (then `engine.hunt_grammar.grammar_text(<the read's where text>)`, left out when
+it raises or is over 2,000 characters). On a Demo simulator the legacy `query` is the simulator's announced
 structured query (language `other`).
 
 ### 2.6 Settings (`GET /api/settings`, `prefs`)
@@ -289,6 +295,7 @@ No new HTTP route or error code in part 1. The words the adapter and the reads u
 | The audit store refused the pre-send row | Not read: the audit log could not be written. |
 | A trial's 101st read | Not read: the trial's audit bound is reached. |
 | The limiter refused | Not read: the source is busy. |
+| A chat read refused before its send (its end row) | not read: the source was busy / not read: the audit log could not be written |
 | No kind on a source's feeds | this source's feeds declare no role, so its alerts and events cannot be told apart |
 | A source without the kind | this source has no alert feed / this source has no event feed |
 | A pre-send row with no outcome | Read sent; no outcome recorded |
@@ -296,6 +303,9 @@ No new HTTP route or error code in part 1. The words the adapter and the reads u
 ## 4. Deviations, with reasons
 
 Step A's are in `STEP-A.md` section 2. Step B's:
+
+Deviations 1 and 2 await an orchestrator ruling (review finding LOGS1-R9); part 1 leaves both as
+they are.
 
 1. **Demo pin (5.13): no `event_ref` on another source.** No seeded case's entity, host or user
    appears on a second Demo source inside its case window (checked over all 80 seeded cases), so
@@ -315,16 +325,35 @@ Step A's are in `STEP-A.md` section 2. Step B's:
    widened fan-out still reads the other sources and lists the origin as aged out.
 6. **The formatter's draft** leaves out the evidence references (LOGS-D4: v1's formatter input is
    unchanged; grounding fills them after the formatter in v2).
-7. **Demo health rows** carry `read_limiter` too (the SPEC named the real rows; HEALTH reads both).
-8. **Undeclared-only Demo answers** count "records", not "log events" (R20-D4), and the entity
-   profile's count, table title and sentences use "events", "alerts" or "records" by what it holds
-   (CHATUI Q9).
+7. **Demo health rows** carry `read_limiter` too (the SPEC named the real rows; HEALTH reads both;
+   `webui/src/lib/types.ts` says so: a simulator's row reads zeros).
+8. **Undeclared-only Demo answers** count "records", not "log events" (R20-D4). The entity
+   profile's count, table title and sentences still choose "events", "alerts" or "records" by what
+   it holds; that is NOT CHATUI Q9 as decided (DECISIONS, CHATUI design review: "Records" and
+   "Matching records" in every case), which part 2 applies (section 5, item 5).
 9. **The token measurement** lifts `max_tokens` (an upper bound: the 60%-left digest clause never
    fires early) and the real tools' observations reach 2,200 to 5,800 characters, not always the
    6,000 bound (MEASURE.md).
 10. **A pinned Round 16 test** (`test_round16_xfdemo.py`, the paced Demo under a short time cap)
     now sets the v2 cap, since the Demo investigates in v2 and v2's cap is
     `investigator_logs.timeout_seconds` (at least 30 s).
+11. **A chat read of a connector that does not announce its sends** (a third-party pull connector
+    with no `announces_sends`, or a fan-out target with `announces=False`) is announced for once in
+    `scoped_read(..., announces=False)`, after the permit and before the read, so its pre-send row
+    is written before the send; that row names no query (the connector never said it). Every
+    shipped connector announces, so no shipped read changes. A tenant pull target of a third-party
+    type with `browse` is read through the Elastic family connector but marked by its registry
+    class, so its row names no query either (left as is: v2 already leaves such sources out).
+12. **The limiter's wake-ups** are one future per waiter, not one `asyncio.Condition` per source:
+    the waiter at the head of its line sleeps until the next token's arrival (holding the chat
+    reserve until it lapses, and for a review read until a review grant leaves the 60 s window),
+    and a waiter behind another sleeps until a waiter ahead leaves its queue (granted, refused or
+    cancelled), which wakes the new heads. Same behaviour as SPEC 4.4 asks, and it works with the
+    injected sleep the fake-clock tests drive.
+13. **`EvidenceQuery.grammar`** calls `engine.hunt_grammar.grammar_text` with the read's `where`
+    text; HUNT SPEC 4.12.4 names its argument `conditions`. If HUNT's function takes parsed
+    conditions, HUNT part 2 changes the one call in `investigator_logs._grammar_text` (the read
+    keeps the text on `ReadRecord.where`).
 
 ## 5. What part 2 must do (SPEC section 8, part 2)
 
@@ -344,9 +373,12 @@ Step A's are in `STEP-A.md` section 2. Step B's:
    column (6.3, A8), the Settings group (6.4) and, last, the comparison panel; `types.ts` sync,
    console map and knowledge regeneration.
 5. `webui/src/lib/record-kind.ts` with the plural filter words `recordKindFilterWord` (CHATUI
-   D18/Q9 asks LOGS for it); the backend side of that request (`record_kind` in the display keys of
-   `search_logs`, `log_stats` and `investigate_entity`, and "Records"/"Matching records" titles
-   when a block counts more than one kind) is done.
+   D18 asks LOGS for it). Of the backend side, `record_kind` in the display keys of `search_logs`,
+   `log_stats` and `investigate_entity` is done. CHATUI Q9 is NOT done as decided: DECISIONS (CHATUI
+   design review) says the entity profile's count "Events" becomes "Records" and the table title
+   "Matching events" becomes "Matching records" in every case (`agents/chat_tools/log_entity.py`,
+   today chosen by `records_noun` in `agents/chat_tools/logs.py`); part 2 applies it with Requests 4
+   to 7 and re-pins the Demo transcripts and CHATUI's golden fixture.
 6. Docs (section 10), Demo screenshots, axe, the smoothness measurements, `HANDOFF-REL.md`, the
    full gates.
 
@@ -361,5 +393,21 @@ Step A's are in `STEP-A.md` section 2. Step B's:
 | A source's indices by kind | `await engine.record_kind.source_kind_indices(conn, prefs, source_id: str, *, fresh_after_ms: int \| None = None) -> KindIndices \| None`; `KindIndices.indices("event")` |
 | The event-only filter | `connectors.elastic.LogFilterQuery.index_any` |
 | The before-send hook | `connectors.base.before_send_scope(callback: BeforeSend) -> Iterator[None]` |
-| Lead mode | `LogAccessOptions(cap=3, max_window=..., opening="entity_only", opening_entities=((kind, value), ...), actor="daily_event_review", actor_type="service", on_behalf_of=<owner>, surface="hunt", read_class=READ_CLASS_REVIEW)`; `await build_log_access_run(tenant_log_tool_context_factory(state), cluster, prefs, *, case_id, audit, options, budget) -> LogAccessRun` (or `state.tenant_log_tool_context`); `await Investigator.investigate(cluster, enrichment, rag_chunks, prefs, budget, *, surface, case_id=None, persona=None, runbook=None, memory=None, precedent=None, cost_sink=None, logs=run)` accepts it whatever `investigator_logs.mode` is (tested in `test_investigator_logs_adapter.py`, lead mode) |
-| Evidence grammar | `models.EvidenceQuery.grammar` (null until HUNT-05; HUNT adds `"where"` to `ADAPTER_PASSTHROUGH_KEYS` in `agents/investigator_logs.py`, one line) |
+| Lead mode | `LogAccessOptions(cap=3, opening="entity_only", opening_entities=((kind, value), ...), actor="daily_event_review", actor_type="service", on_behalf_of=<owner>, surface="hunt", read_class=READ_CLASS_REVIEW)`; `await build_log_access_run(tenant_log_tool_context_factory(state), cluster, prefs, *, case_id, audit, options, budget) -> LogAccessRun` (or `state.tenant_log_tool_context`); `await Investigator.investigate(cluster, enrichment, rag_chunks, prefs, budget, *, surface, case_id=None, persona=None, runbook=None, memory=None, precedent=None, cost_sink=None, logs=run)` accepts it whatever `investigator_logs.mode` is (tested in `test_investigator_logs_adapter.py`, lead mode) |
+| Evidence grammar | `models.EvidenceQuery.grammar` (null until HUNT-05; HUNT adds `"where"` to `ADAPTER_PASSTHROUGH_KEYS` in `agents/investigator_logs.py`, one line: it is then a key of `search_logs` and `log_stats` with a string schema of at most 2,048 characters, forwarded to the chat tool, kept on `ReadRecord.where`, and grounding fills `grammar` with `engine.hunt_grammar.grammar_text(<where text>)`; tested by patching that tuple in `test_investigator_logs_adapter.py` and `test_investigator_logs_grounding.py`) |
+| Nested reads | `read_scope` reuses a watched read record only when it is the same source's; a read of source B inside a read of source A takes B's own permit, record and pre-send row |
+
+## 7. Review fixes after part 1 (LOGS1-R1 to LOGS1-R10)
+
+| Finding | What changed |
+|---|---|
+| R1 | `tool_keys(tool)` and `filter_keys()` replace the static `TOOL_KEYS`; the filters of `search_logs` and `log_stats` and their schemas (`_FILTER_SCHEMAS`, a bounded string for any other filter) follow `ADAPTER_PASSTHROUGH_KEYS` at call time; `ReadRecord.where`; `_grammar_text` fills `EvidenceQuery.grammar` |
+| R2 | `scoped_read(..., announces=)` and `connector_announces(conn)`: a quiet connector or target is announced for before the read on every chat read path (deviation 11) |
+| R3 | `read_scope` reuses a watched record only when it is the same source's |
+| R4 | a cited read adds its newest unseen rows |
+| R5 | the agent loop's legacy read says busy or audit failed (section 3) |
+| R6 | the limiter sleeps until a token or a wake-up, never polling (deviation 12) |
+| R7 | `LogAccessOptions.max_window` defaults to `"30d"` |
+| R8 | section 5, item 5 and deviation 8 say CHATUI Q9 is a part 2 item |
+| R9 | not changed: deviations 1 and 2 await an orchestrator ruling |
+| R10 | the `SourceHealthRow.read_limiter` comment says Demo rows carry it |

@@ -165,15 +165,20 @@ The "Round 20 (LOGS)" block in `constants.py` after `ROUTING_SIGNAL_RANK`: `Reco
   <source name>"`; the read id is stored on the read record; a failed write marks the record
   `audit_failed` and raises `AuditWriteFailed` (nothing is sent).
 - Chat reads take their permit and record in `logs.scoped_read(source_id, source_name, window, *,
-  metered, announce_id, sink)` (`source_read` plus `read_scope`); `target_scope(window, sink)` for
-  fan-outs; the exact recount re-enters `read_scope(record=...)` (no second permit, no second row).
+  metered, announce_id, sink, announces=True)` (`source_read` plus `read_scope`; with
+  `announces=False`, a connector or target that does not announce its sends, the read is announced
+  for once after the permit and before the read, review fix LOGS1-R2); `target_scope(window, sink)`
+  for fan-outs; the exact recount re-enters `read_scope(record=...)` (no second permit, no second row).
   `REFUSED_READ_STATUSES = ("busy", "audit_failed")`, `BUSY_SENTENCE`, `refusal_status(exc)`,
   `refused_read_outcome(exc, source_id, source_name, window)` (status `skipped`).
 - End-of-call rows (`_record_reads`) keep every Round 18 field and add `tool_input.read_id`; a busy
   or audit-refused read has no pre-send row and no read id.
 - Compatibility mode: `agents/chat.compat_read_scope(log_source, audit, *, actor, case_id, prefix)`
   (async context manager yielding the read record) wraps both `EsQueryTool` sites; their end rows
-  name the read id.
+  name the read id. A read refused before its send reads busy or audit failed at both sites (the
+  agent loop's step is `skipped` with the sentence, and its end row ends `status=busy: not read: the
+  source was busy` or `status=audit_failed: not read: the audit log could not be written`, review
+  fix LOGS1-R5).
 
 ### 1.7 Folding in the readers (SPEC 4.16, LOGS-D25)
 

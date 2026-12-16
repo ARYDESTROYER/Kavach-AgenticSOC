@@ -929,7 +929,8 @@ export interface SourceHealthRow {
   /** `held` on the Demo Elasticsearch row (events in the Demo copy, never ingested). */
   volume_unit?: 'held' | 'ingested';
   /** Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source over the last 60
-   * minutes, per class. Process-local; absent on Demo rows. */
+   * minutes, per class. Process-local. Demo rows carry it too: a Demo simulator's memory reads
+   * take no permit, so its row reads zeros. */
   read_limiter?: SourceReadLimiterCounters;
   /** `true` on the Demo-Mode overlay rows (never a real configured source). */
   demo?: boolean;
