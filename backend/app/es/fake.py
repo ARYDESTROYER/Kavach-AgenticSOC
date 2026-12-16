@@ -973,7 +973,7 @@ def _aggs_need_meta(aggs: Any) -> bool:
     ``top_hits``, ``random_sampler``, ``_seq_no``): only then does the evaluator pass
     each row's :class:`RowMeta` (other bodies keep the two-argument form tests wrap)."""
     text = repr(aggs)
-    return any(token in text for token in ("'_id'", "top_hits", "random_sampler", "_seq_no", "_score"))
+    return any(token in text for token in ("'_id'", "'top_hits'", "'random_sampler'", "'_seq_no'", "'_score'"))
 
 
 def _flatten(src: Any, prefix: str = "") -> list[tuple[str, Any]]:
@@ -1277,20 +1277,40 @@ def _is_ip_field(field: str) -> bool:
     return field == "ip" or field.endswith(".ip")
 
 
+@functools.lru_cache(maxsize=262_144)
+def _parsed_ip(text: str) -> Any:
+    """An address parsed once (``None`` when ``text`` is not one): every ``ip`` term
+    compares each document's value, so a scan re-reads the same few addresses."""
+    try:
+        return ipaddress.ip_address(text.strip())
+    except ValueError:
+        return None
+
+
+@functools.lru_cache(maxsize=4_096)
+def _parsed_ip_term(text: str) -> tuple[Any, Any] | None:
+    """A term value as ``(network, address)`` (one of them set), ``None`` when it is
+    neither an address nor a network."""
+    try:
+        network = ipaddress.ip_network(text, strict=False) if "/" in text else None
+        address = None if network is not None else ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    return network, address
+
+
 def _ip_match(actual: Any, value: Any) -> bool:
     """An ``ip`` field term: equal addresses (in any spelling), or an address inside
     a CIDR value. A value that is not an address falls back to text equality."""
     values = actual if isinstance(actual, list) else [actual]
     text = str(value).strip()
-    try:
-        network = ipaddress.ip_network(text, strict=False) if "/" in text else None
-        address = None if network is not None else ipaddress.ip_address(text)
-    except ValueError:
+    parsed = _parsed_ip_term(text)
+    if parsed is None:
         return any(str(a) == text for a in values)
+    network, address = parsed
     for item in values:
-        try:
-            candidate = ipaddress.ip_address(str(item).strip())
-        except ValueError:
+        candidate = _parsed_ip(str(item))
+        if candidate is None:
             continue
         if network is not None and candidate.version == network.version and candidate in network:
             return True
